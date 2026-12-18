@@ -20,6 +20,10 @@ Decided (Jyve, 2026-12-18):
 - Traffic can be crashed into for damage, but traffic and damage are a later milestone.
 - Night for most of the time; dawn marks the end of a session.
 - Desktop only (no touch controls).
+- Districts are never built by hand: every value (block size, height, type...) can be
+  overridden in the inspector or from scripts, plus a height texture to raise areas.
+- Roads are always wet. The hoverbike can go anywhere, drains included.
+- Style: cyberpunk with a hint of fantasy (Shadowrun-like in spirit).
 - Code: VehicleControllers' type prefixes plus explicit types, e.g.
   `var intHealth: int = 100`, never `:=`.
 
@@ -70,6 +74,7 @@ City (master seed, bounds)
          └─ Alleys (cut through some blocks)
 Road graph (arterials, diagonals, streets, alleys) + junctions
 Sewer graph (coarse, under the road graph)
+Subway network (2 km station grid, lines under the main roads, below the sewer)
 ```
 
 ### 3.1 Seeds
@@ -164,15 +169,30 @@ Two override resources, both in the same style as `NoiseTerrainCellOverride`:
 - any of: `style`, `seed` (re-roll just this cell), `grid_angle_degrees`, `block_size`,
   `height_min` / `height_max`, `skyscraper_chance`, `alley_chance`
 - `poi` (a POI type or scene to place here)
-- `layout_scene` (a hand-built cell that replaces the generated streets and buildings; the
-  generator still connects the border roads to its marked exits)
 
 **`CityBlockOverride`** (one per block):
 
 - `cell: Vector2i` plus `block: Vector2i` (the block's coordinate on its district grid)
-- `lot_types` / `building_scene` / `no_tall_buildings` / `sewer_access` / `plaza`
+- any of: `block_type`, `lot_size`, `height_min` / `height_max`, `lot_types`,
+  `no_tall_buildings`, `sewer_access`, `plaza`
 
-The city settings hold an array of each. A debug overlay (and the map tool) prints every
+No districts are built by hand: everything is tuned through values. Every value the
+generator reads (size, height, type of a block or district) can be overridden, either in the
+inspector or from a script:
+
+- **Inspector**: the city settings hold an array of each override resource.
+- **Script**: the same resources can be made and added in code
+  (`CityGen.add_cell_override(resCellOverride)`), and a `CityOverrideProvider` script can be
+  set on the city to return overrides for any cell id it is asked about, which suits rules
+  like "every cell along this line is gothic" in an endless city. Overrides are applied the
+  first time a cell is made, and remade cells pick them up again.
+- **Height texture**: an optional `height_map` texture (a painted image or a
+  `NoiseTexture2D`), tiled across the endless city at a set scale (`height_map_metres`),
+  that raises building heights where it is bright, so some areas of the city tower over
+  others. A second strength value can also lift the ground itself (hills, with the roads
+  following), off by default.
+
+The city settings hold the arrays and the texture. A debug overlay (and the map tool) prints every
 cell id and block id, so you can see what to type into an override. Block ids stay valid as
 long as that district's grid angle and block size don't change.
 
@@ -197,7 +217,18 @@ long as that district's grid angle and block size don't change.
 - **Cables**: catenary curves strung across roads between facing buildings, 15 to 60 m up,
   denser in the gothic quarter and alleys, sparse over arterials. Built per road segment
   from the `cables` seed, as one mesh per chunk.
-- **Night** for the whole session: fog, wet road shader, neon signs as emissive placeholders. Dawn light only at the end of a session.
+- **Night** for the whole session: fog, **always-wet roads** (a wet road shader with
+  puddles and neon reflections), neon signs as emissive placeholders. Dawn light only at
+  the end of a session.
+- **Style: cyberpunk with a hint of fantasy** (Shadowrun-like in spirit): corporate glass
+  towers and arcologies next to old gothic stone, and magic living alongside the tech. For
+  the placeholders that means a few fantasy touches mixed in: glowing runes and wards on
+  gothic doorways, talisman and herbalist shops among the noodle bars, stained glass lit
+  like neon, gargoyles on the cornices, and an occasional landmark that is plainly arcane
+  (a floating-stone spire, a tree grown through a tower). A `fantasy_amount` setting per
+  district style (and overridable per cell) sets how much shows: low in the corporate core,
+  high in the gothic quarter. Extra `CityProps` slots: `arcane_shops`, `arcane_landmarks`,
+  `gothic_details` (gargoyles, rune signs).
 
 ## 5. Streaming and performance
 
@@ -220,7 +251,7 @@ long as that district's grid angle and block size don't change.
 
 ## 6. Traffic (later milestone)
 
-Moved after the city generation work (M8). The road graph keeps lanes and junction types
+Moved after the city generation work (M9). The road graph keeps lanes and junction types
 from M1, so traffic can be added without changing the generator. Cars can be crashed into
 and cause damage; the damage model is designed with it.
 
@@ -249,7 +280,7 @@ and cause damage; the damage model is designed with it.
   comes up to the surface between districts.
 - **Access points** placed on lots marked as candidates (3.4): back from a main road, near an
   alley, on a lot with no skyscraper. Big ones are the trench entrances below; small ones
-  are stairs down from an alley, or grates.
+  are stairs down from an alley, or grates. The hoverbike can go anywhere in the drains, trunks and branches alike.
 - **Entrance look** (from Jyve's reference photo): a deep, open concrete trench sunk into the
   city between buildings, about 8 to 12 m deep and as wide as a street, with sheer stained
   concrete walls, safety railings and fencing along the top edge at pavement level, a
@@ -265,7 +296,40 @@ and cause damage; the damage model is designed with it.
 - For deliveries the drains are **shortcuts**: on foot or by bike they cut across districts
   more directly than the roads.
 
-## 8. Points of interest and delivery addresses
+## 8. Subway
+
+Below the drains, a metro network: deeper, straighter and sparser than anything above.
+
+- **Depth**: tunnels and stations about 20 to 30 m down, always below the sewer (8 to 15 m),
+  so the two never collide; only the entrance shafts pass the sewer level, and they keep
+  clear of drain tunnels.
+- **Stations about every 2 km.** Like the districts, they come from a jittered grid (2 km
+  squares), so the network goes on forever and each station has a stable id (`Vector2i`).
+  Each station snaps to the nearest big junction on an arterial or diagonal inside its
+  square.
+- **Lines roughly follow the main roads**: each station links to its neighbours on the
+  station grid (east and north; diagonally now and then where a diagonal avenue runs that
+  way), and the tunnel follows the arterial / diagonal route between them, smoothed into
+  wide curves (a tunnel can't turn like a street). Where it would bend too tightly, it cuts
+  straight under the blocks instead. Where two lines meet, the station is an interchange
+  with an extra platform level.
+- **Entrances**: 2 to 4 per station, on the pavement or a plaza beside the main road at the
+  junction: a stair (and an escalator placeholder) down under a canopy with a lit sign, the
+  classic cyberpunk glow at street level. Corner lots at the junction can be reserved for
+  them, like POIs.
+- **Inside**: a concourse below the street, then the platforms. Placeholder kit: entrance
+  stairs, concourse, platform hall (island or side platforms), tunnel straight / curve,
+  crossover, interchange shaft. Tunnels carry a track bed and a walkway, so they can be
+  walked or ridden by bike or hoverbike (not cars).
+- **Links to the drains** (suggestion): an occasional maintenance door from a drain chamber
+  into a subway tunnel, for a hidden shortcut.
+- **Overrides**: `CitySubwayOverride` with the station id: move it, rename it, change its
+  entrance count, or turn it off. Station names come from the seed (or the nearest
+  landmark) and show on the map.
+- **Trains**: a later milestone with traffic (Q). Like traffic, they only run near the
+  player, on a timetable worked out from the clock, so nothing is simulated far away.
+
+## 9. Points of interest and delivery addresses
 
 The game is pizza delivery, so the city has to give it places to start from and doors to
 deliver to. The generator only makes the data and placeholders; picking orders is game
@@ -289,7 +353,7 @@ work.
   only by things that should shift between nights (shop signs, closed roads, roadworks,
   a block rebuilt). Layout, roads and addresses never change with it. Not built yet.
 
-## 9. Reuse from the other repos
+## 10. Reuse from the other repos
 
 - **SolarPunkGlider**: title scene, title menu, options, pause menu, loading cover, `Ui`
   theme helpers, `GameSettings` (seed, options, saving to `user://settings.cfg`), music;
@@ -313,7 +377,7 @@ work.
   `var vc3Target: Vector3 = Vector3.ZERO`, never `:=`. SolarPunkGlider's code mostly uses
   `:=` and plain names, so anything copied from it is converted as it comes in.
 
-## 10. Milestones
+## 11. Milestones
 
 Each milestone is one or more PRs, and ends with something Jyve can run and look at.
 No builds are run without Jyve's OK. City generation comes first; traffic and damage are
@@ -328,14 +392,15 @@ near the end.
 | M4 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
 | M5 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
 | M6 | **Sewer**: coarse drain graph, tunnel kit, trench entrances, open channels, stairs and grates on candidate lots | Walk or ride down an entrance into the drains and come out in another district |
-| M7 | **Atmosphere**: night lighting, fog, wet roads, neon, steam from grates, city sound; dawn light as the end-of-session look | It looks and sounds like the place at night, and dawn reads as the end |
-| M8 | **Traffic and damage**: lane graph, lights from the clock, roundabout give-way, short looping cars near the player, crashes and damage | Light traffic that behaves, appearing only around you, that you can crash into |
-| M9 | **Hand-off to the game**: the `night` hook, polish, performance pass, desktop export | |
+| M7 | **Subway**: station grid and ids, lines along the main roads, curved tunnels, stations with entrances, concourse and platforms, `CitySubwayOverride`, stations on the map | Walk down a station entrance on a main road, along a tunnel, and up at the next station about 2 km away |
+| M8 | **Atmosphere**: night lighting, fog, wet roads, neon, steam from grates, city sound; dawn light as the end-of-session look | It looks and sounds like the place at night, and dawn reads as the end |
+| M9 | **Traffic and damage**: lane graph, lights from the clock, roundabout give-way, short looping cars near the player, crashes and damage | Light traffic that behaves, appearing only around you, that you can crash into |
+| M10 | **Hand-off to the game**: the `night` hook, polish, performance pass, desktop export | |
 
 M1 is the one to get right: everything else reads its data, and the PNG map lets the layout
 be tuned quickly without building any 3D.
 
-## 11. Suggestions
+## 12. Suggestions
 
 - **Chamfered corners for the Eixample style.** Cheap to make and instantly recognisable,
   and they give traffic and the camera room at corners.
@@ -350,9 +415,7 @@ be tuned quickly without building any 3D.
 - **Later**: elevated roads or a monorail on pillars over the diagonals; rooftop routes for
   the hoverbike.
 
-## 12. Open questions
+## 13. Open questions
 
-1. **Hand-made cells**: will you build some districts by hand (`layout_scene`), or only tweak
-   parameters?
-2. **Hoverbike in the drains**: allowed everywhere, or only in the bigger trunk tunnels?
-3. **Rain**: always wet roads at night, or sometimes dry?
+1. **Subway trains**: should trains run (and can you ride them between stations), or are
+   the tunnels just walkable spaces for now? When they run, can you be hit by one?
