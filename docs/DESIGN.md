@@ -5,8 +5,26 @@ skyscrapers with gothic buildings in between, cables strung high over the roads,
 that mixes ordered grids with big roads cutting across at odd angles, roundabouts and traffic
 lights, alleys through the blocks, and a storm drain under it all that you can get down into.
 
-This is a living document. Anything marked **(Q)** is an open question for Jyve (also listed
-at the end). Nothing here is code yet.
+It is the city for a night-shift pizza delivery game: the player makes courier runs through
+the night, and dawn ends the session. **This project covers the city generation only**; the
+delivery game, the dawn break and the city changing between nights are later work, and the
+design only leaves hooks for them.
+
+Decided (Jyve, 2026-12-18):
+
+- Courier runs (pizza delivery, night shift). Dawn ends a session.
+- The city goes on forever.
+- Getting around: walking, bicycle, hoverbike and cars. A new car controller using the
+  rolling ball method. Walking, the bicycle and the hoverbike fit the small spaces (sewer,
+  alleys, stairs); cars do not.
+- Traffic can be crashed into for damage, but traffic and damage are a later milestone.
+- Night for most of the time; dawn marks the end of a session.
+- Desktop only (no touch controls).
+- Code: VehicleControllers' type prefixes plus explicit types, e.g.
+  `var intHealth: int = 100`, never `:=`.
+
+This is a living document. Open questions are listed at the end.
+Nothing here is code yet.
 
 ## 1. Reference reading
 
@@ -99,9 +117,12 @@ Road classes:
 
 Steps:
 
-1. **Diagonals first.** 2 to 4 long straight lines across the city from the layout seed (or
-   placed by hand). They ignore district borders, like Barcelona's Diagonal or the cutting
-   roads in picture 1.
+1. **Diagonals first.** Long straight avenues that ignore district borders, like
+   Barcelona's Diagonal or the cutting roads in picture 1. Because the city never ends,
+   they come from a much coarser jittered grid of "avenue regions" (around 3 km): each
+   region seeds 0 to 2 lines, each running across that region and its neighbours, so a
+   diagonal stretches several kilometres and then ends at a big junction or roundabout.
+   Any chunk can work out which diagonals cross it by checking the nearby regions only.
 2. **Arterials** follow Voronoi edges, but not all of them: enough to make a connected
    network with no dead ends, with some edges dropped so not every district is ringed.
    Edges are straightened or gently curved so they don't zigzag.
@@ -176,18 +197,32 @@ long as that district's grid angle and block size don't change.
 - **Cables**: catenary curves strung across roads between facing buildings, 15 to 60 m up,
   denser in the gothic quarter and alleys, sparse over arterials. Built per road segment
   from the `cables` seed, as one mesh per chunk.
-- **Night by default** (Q): fog, wet road shader, neon signs as emissive placeholders.
+- **Night** for the whole session: fog, wet road shader, neon signs as emissive placeholders. Dawn light only at the end of a session.
 
 ## 5. Streaming and performance
 
-- The **layout data** (graph, districts, blocks, lots) for the whole city is generated at
-  load; it is small and fast.
+- **The city never ends**, so nothing is generated for "the whole city". Layout data
+  (districts, roads, blocks, lots, sewer) is generated **per district cell on demand**,
+  from that cell's seed and its 3x3 (diagonals: the avenue regions) neighbourhood only, and
+  cached. A cell's result never depends on which cells were made first, so walking away
+  and back gives the same city.
+- Border roads shared by two cells are made from both cells' ids in a fixed order, so both
+  sides agree without talking to each other.
+- **Floating origin**: far from the start, float precision makes the world jitter. When the
+  player is more than about 2 km from the origin, everything shifts back so the player is
+  near zero again (the city's own coordinates stay in whole cells plus an offset).
+- Cells and their meshes far behind are freed; cell overrides still apply when the cell is
+  made again.
 - **Meshes** are built per chunk (around 200 m) in rings around the player, nearest first,
   behind the SolarPunkGlider-style loading cover for the first ring.
 - Distant chunks use merged low-detail boxes; Godot visibility ranges handle the switch.
 - Building meshes of a type share materials so they batch; props use `MultiMeshInstance3D`.
 
-## 6. Traffic
+## 6. Traffic (later milestone)
+
+Moved after the city generation work (M8). The road graph keeps lanes and junction types
+from M1, so traffic can be added without changing the generator. Cars can be crashed into
+and cause damage; the damage model is designed with it.
 
 - A **lane graph** built from the road graph: lanes along each edge, connectors through each
   junction (which lane can go where).
@@ -200,18 +235,21 @@ long as that district's grid angle and block size don't change.
   junction seed, so it is always right without being simulated far away.
 - Cars are kinematic path followers, not physics bodies: speed eases toward the limit, slows
   for the car ahead, stops at red, gives way at roundabouts by checking the circulating
-  lane. If the player hits one it switches to a simple physics body. (Q: consequences.)
+  lane. If the player hits one it switches to a simple physics body and both take damage.
 
 ## 7. Sewer / storm drain
 
-- A **coarse graph**, built on the district graph, not the street grid: a big trunk drain
+- A **coarse graph**, built on the district graph, not the street grid: a trunk drain
   under each arterial and diagonal, branch tunnels into each district, chambers where they
-  meet. Depth 8 to 15 m.
+  meet. Depth 8 to 15 m. Generated per cell like the roads, so it goes on forever too.
+- **Small spaces**: the tunnels are sized for walking, the bicycle and the hoverbike
+  (pipes about 3 to 4 m across, chambers bigger), **not cars**. A car can get no further
+  than the top of an entrance.
 - **Open areas**: a few open concrete channels (like an urban flood channel) where a trunk
-  comes up to the surface between districts, which you can drive into from ramps.
+  comes up to the surface between districts.
 - **Access points** placed on lots marked as candidates (3.4): back from a main road, near an
-  alley, on a lot with no skyscraper. Big ones are ramps (drive in), small ones are stairs
-  or grates (on foot, or visual only) (Q).
+  alley, on a lot with no skyscraper. Big ones are the trench entrances below; small ones
+  are stairs down from an alley, or grates.
 - **Entrance look** (from Jyve's reference photo): a deep, open concrete trench sunk into the
   city between buildings, about 8 to 12 m deep and as wide as a street, with sheer stained
   concrete walls, safety railings and fencing along the top edge at pavement level, a
@@ -219,55 +257,80 @@ long as that district's grid angle and block size don't change.
   far end wall that is the way into the tunnels. The floor is rough concrete slabs with a
   shallow water channel down the middle. As a placeholder kit piece: `drain_entrance`
   (trench walls, railings, ramp, end wall with pipe mouth, floor with water strip),
-  sized to fit one lot or a row of lots, long axis on the district grid.
-- Tunnel sections are a small kit (straight, bend, T, cross, chamber, ramp, outfall) placed
-  along the graph, with collision.
+  sized to fit one lot or a row of lots, long axis on the district grid. A barrier at the
+  top of the ramp lets bikes and people through but not cars.
+- Tunnel sections are a small kit (straight, bend, T, cross, chamber, stairs, ramp,
+  outfall) placed along the graph, with collision.
 - Overridable per cell like everything else (`sewer_access`, no tunnels here).
+- For deliveries the drains are **shortcuts**: on foot or by bike they cut across districts
+  more directly than the roads.
 
-## 8. Points of interest
+## 8. Points of interest and delivery addresses
 
-- POI types (first pass): market hall, cathedral, corporate plaza, rooftop pad, garage /
-  workshop, sewer entrance, viewpoint.
+The game is pizza delivery, so the city has to give it places to start from and doors to
+deliver to. The generator only makes the data and placeholders; picking orders is game
+work.
+
+- **Addresses**: every lot with a building gets a stable address, `cell + block + lot`, with
+  a door position on its street (or on an alley, for the awkward deliveries) and a
+  placeholder door marker. A building can have several doors (flats in a tower). A made-up
+  street name per road and a house number from the seed make it readable
+  ("14 Carrer Nòria").
+- **Pizza shops**: a POI type, placed about one per few districts (an option), with a
+  pickup spot and parking for the bike / hoverbike / car.
+- Other POI types (first pass): market hall, cathedral, corporate plaza, rooftop pad,
+  garage / workshop, sewer entrance, viewpoint.
 - Placed by override, or by chance per district style (each style has a list), never two of
   a kind too close together.
 - A POI reserves whole lots or the whole block, and can ask for a junction type next to it
   (a roundabout in front of the cathedral).
-- Shown on the map and with a holo marker. What you *do* at one depends on gameplay (Q).
+- Shown on the map with a holo marker.
+- **Hook for the dawn change**: the city takes a `night` number as well as the seed, used
+  only by things that should shift between nights (shop signs, closed roads, roadworks,
+  a block rebuilt). Layout, roads and addresses never change with it. Not built yet.
 
 ## 9. Reuse from the other repos
 
 - **SolarPunkGlider**: title scene, title menu, options, pause menu, loading cover, `Ui`
-  theme helpers, `GameSettings` (seed, options, saving to `user://settings.cfg`), music,
-  touch controls; the placeholder building helpers and the `FarmProps` slot pattern; the
-  cell override pattern; the `tools/` scripts for screenshots and a top-down map
-  (`valley_map.gd` becomes `city_map.gd`).
-- **VehicleControllers**: there is no car controller yet. The closest are `TankController`
-  (ground driving with `cbGroundHeight` or rays, its own chase camera, inputs added to the
-  InputMap, AI driving through overrides) and `HoverBikeController` (fits cyberpunk). The
-  plan is a new `CarController` in VehicleControllers, written in the tank's style and
-  conventions, then copied in here (Q).
-- **Coding rules**: explicit types on every declaration, `var fltSpeed: float = 0.0`, never
-  `:=`. SolarPunkGlider's code mostly uses `:=`, so anything copied from it is converted as
-  it comes in. Whether to use VehicleControllers' type-prefix names (`flt`, `bol`, `vc3`,
-  `nod`...) is open (Q).
+  theme helpers, `GameSettings` (seed, options, saving to `user://settings.cfg`), music;
+  the placeholder building helpers and the `FarmProps` slot pattern; the cell override
+  pattern; the `tools/` scripts for screenshots and a top-down map (`valley_map.gd` becomes
+  `city_map.gd`). Touch controls are left out (desktop only).
+- **VehicleControllers**:
+  - `HoverBikeController`: used as it is (brought up to the coding rules).
+  - **New `CarController`, rolling ball method**: a `RigidBody3D` sphere does all the
+    physics and rolls along the ground; the car model follows it, turns towards the steering
+    direction and leans and pitches from the acceleration, with ray-cast wheels for looks.
+    Cheap, stable on kerbs and slopes, and easy to tune. Written in the `TankController`
+    style (drop-in node, model found by name, own chase camera, InputMap actions added if
+    missing), as a PR to VehicleControllers, then copied in here.
+  - **New `BicycleController`**, the same rolling ball method on a smaller ball, with a lean
+    into turns.
+  - **Walking**: a simple `CharacterBody3D` (new, `WalkController`), getting on and off
+    whatever is parked nearby.
+- **Coding rules**: VehicleControllers' type prefixes and an explicit type on every
+  declaration: `var intHealth: int = 100`, `var fltSpeed: float = 0.0`,
+  `var vc3Target: Vector3 = Vector3.ZERO`, never `:=`. SolarPunkGlider's code mostly uses
+  `:=` and plain names, so anything copied from it is converted as it comes in.
 
 ## 10. Milestones
 
 Each milestone is one or more PRs, and ends with something Jyve can run and look at.
-No builds are run without Jyve's OK.
+No builds are run without Jyve's OK. City generation comes first; traffic and damage are
+near the end.
 
 | # | Milestone | Done when |
 | --- | --- | --- |
-| M0 | **Project skeleton**: Godot 4.8 project, folders, title / options / pause / loading cover adapted from SolarPunkGlider, empty world with a free-fly camera, city settings resource with the master seed | Play shows the title, Drive opens an empty ground plane |
-| M1 | **Layout data and map tool**: jittered-grid Voronoi districts with ids, styles, diagonals, arterials, district grids, junction merge and types, blocks, alleys, lots, both override resources; a tool that draws the layout to a PNG with ids | Same seed gives the same map; an override changes only its own cell; the map shows grids, diagonals, roundabouts and alleys like the references |
-| M2 | **Roads in 3D**: road, pavement and kerb meshes, junction polygons, chamfered corners, roundabouts, lane markings, collision; chunked building around the camera | Fly over a full city of roads with no gaps or overlaps at junctions |
-| M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps`, lot types by district style and height profile, window shader, cables over roads, distance LOD | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
-| M4 | **Driving**: `CarController` (or hoverbike) with chase camera, keys / pad / touch, a minimap and full map | Drive anywhere on the roads, smoothly, round roundabouts and down alleys |
-| M5 | **Traffic**: lane graph, lights from the clock with visible signal heads, roundabout give-way, short looping cars near the player, spawn / despawn | Light traffic that behaves at lights and roundabouts, appearing only around you |
-| M6 | **Points of interest**: POI types, placement by style and override, reserved lots, markers on the map | A handful of landmark placeholders, findable from the map |
-| M7 | **Sewer**: coarse drain graph, tunnel kit, open channels, access ramps and grates on candidate lots, surface-to-tunnel transitions | Drive (or walk) down a ramp into the drains and out somewhere else |
-| M8 | **Atmosphere**: night lighting, fog, wet roads, neon, steam from grates, city sound | It looks and sounds like the place |
-| M9 | **Gameplay layer** (depends on answers below), polish, performance pass, export targets | |
+| M0 | **Project skeleton**: Godot 4.8 project, folders, title / options / pause / loading cover adapted from SolarPunkGlider (desktop only), empty world with a free-fly camera, city settings resource with the master seed | Play shows the title, Start opens an empty ground plane |
+| M1 | **Layout data and map tool**: jittered-grid Voronoi districts with ids, generated per cell on demand; styles, diagonals from avenue regions, arterials, district grids, junction merge and types, blocks, alleys, lots, addresses; both override resources; a tool that draws any area to a PNG with ids | Same seed gives the same map; an override changes only its own cell; any area, however far out, comes out the same each time and joins its neighbours; the map looks like the references |
+| M2 | **Roads in 3D**: road, pavement and kerb meshes, junction polygons, chamfered corners, roundabouts, lane markings, signal heads, collision; chunk streaming and floating origin | Fly kilometres out over roads with no gaps or overlaps at junctions and no jitter |
+| M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps`, lot types by district style and height profile, window shader, door markers, cables over roads, distance LOD | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
+| M4 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
+| M5 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
+| M6 | **Sewer**: coarse drain graph, tunnel kit, trench entrances, open channels, stairs and grates on candidate lots | Walk or ride down an entrance into the drains and come out in another district |
+| M7 | **Atmosphere**: night lighting, fog, wet roads, neon, steam from grates, city sound; dawn light as the end-of-session look | It looks and sounds like the place at night, and dawn reads as the end |
+| M8 | **Traffic and damage**: lane graph, lights from the clock, roundabout give-way, short looping cars near the player, crashes and damage | Light traffic that behaves, appearing only around you, that you can crash into |
+| M9 | **Hand-off to the game**: the `night` hook, polish, performance pass, desktop export | |
 
 M1 is the one to get right: everything else reads its data, and the PNG map lets the layout
 be tuned quickly without building any 3D.
@@ -277,26 +340,19 @@ be tuned quickly without building any 3D.
 - **Chamfered corners for the Eixample style.** Cheap to make and instantly recognisable,
   and they give traffic and the camera room at corners.
 - **Stable ids from the jittered grid**, not from Voronoi order, so overrides never break
-  when the seed's other cells change.
+  and the endless city is the same every time.
 - **Per-system sub-seeds**, so restyling buildings doesn't move roads or sewers.
 - **Lights from the clock**, so there's nothing to simulate off-screen.
 - **The PNG map tool early**, to tune the layout in seconds.
-- **The sewer as shortcuts**: if the drains connect districts more directly than the
-  roads, they become worth using (escapes, short cuts, hidden POIs).
-- **Later**: elevated roads or a monorail on pillars over the diagonals, for vertical
-  layering that suits the cyberpunk look; rooftop routes for the hoverbike.
+- **The sewer as a bike and foot shortcut**, which gives a real reason to leave the car.
+- **Awkward deliveries**: doors that face only an alley or sit up stairs reward the bike,
+  hoverbike or walking over the car.
+- **Later**: elevated roads or a monorail on pillars over the diagonals; rooftop routes for
+  the hoverbike.
 
 ## 12. Open questions
 
-1. **What does the player do?** Free roam and explore, courier / delivery runs, chases,
-   races, finding hidden places? This decides what POIs and the sewer are for.
-2. **Which vehicle?** A new car controller, the hoverbike, both, and is there on foot?
-3. **How big a city?** A fixed size (say 2 x 2 km to start), or endless in every direction?
-4. **Traffic consequences**: can you crash into cars, is there damage, police, pedestrians?
-5. **Sewer**: driven through, walked, or both? Should trunk drains be car-sized?
-6. **Time and weather**: always night and rain, or a time-of-day choice like SolarPunkGlider?
-7. **Coding style**: does "explicit declaration" mean `var x: float = 0.0` and never `:=`?
-   Use the VehicleControllers type prefixes (`flt`, `bol`, `vc3`...) too?
-8. **Platforms**: desktop only, or web and touch as with SolarPunkGlider?
-9. **Hand-made cells**: will you build some districts by hand (`layout_scene`), or only tweak
+1. **Hand-made cells**: will you build some districts by hand (`layout_scene`), or only tweak
    parameters?
+2. **Hoverbike in the drains**: allowed everywhere, or only in the bigger trunk tunnels?
+3. **Rain**: always wet roads at night, or sometimes dry?
