@@ -212,6 +212,14 @@ long as that district's grid angle and block size don't change.
 - **Access points** placed on lots marked as candidates (3.4): back from a main road, near an
   alley, on a lot with no skyscraper. Big ones are ramps (drive in), small ones are stairs
   or grates (on foot, or visual only) (Q).
+- **Entrance look** (from Jyve's reference photo): a deep, open concrete trench sunk into the
+  city between buildings, about 8 to 12 m deep and as wide as a street, with sheer stained
+  concrete walls, safety railings and fencing along the top edge at pavement level, a
+  ramp running down one end to the floor, and a large round outfall pipe (about 3 m) in the
+  far end wall that is the way into the tunnels. The floor is rough concrete slabs with a
+  shallow water channel down the middle. As a placeholder kit piece: `drain_entrance`
+  (trench walls, railings, ramp, end wall with pipe mouth, floor with water strip),
+  sized to fit one lot or a row of lots, long axis on the district grid.
 - Tunnel sections are a small kit (straight, bend, T, cross, chamber, ramp, outfall) placed
   along the graph, with collision.
 - Overridable per cell like everything else (`sewer_access`, no tunnels here).
