@@ -20,6 +20,10 @@ Decided (Jyve, 2026-12-18):
 - Traffic can be crashed into for damage, but traffic and damage are a later milestone.
 - Night for most of the time; dawn marks the end of a session.
 - Desktop only (no touch controls).
+- Districts are never built by hand: every value (block size, height, type...) can be
+  overridden in the inspector or from scripts, plus a height texture to raise areas.
+- Roads are always wet. The hoverbike can go anywhere, drains included.
+- Style: cyberpunk with a hint of fantasy (Shadowrun-like in spirit).
 - Code: VehicleControllers' type prefixes plus explicit types, e.g.
   `var intHealth: int = 100`, never `:=`.
 
@@ -165,15 +169,30 @@ Two override resources, both in the same style as `NoiseTerrainCellOverride`:
 - any of: `style`, `seed` (re-roll just this cell), `grid_angle_degrees`, `block_size`,
   `height_min` / `height_max`, `skyscraper_chance`, `alley_chance`
 - `poi` (a POI type or scene to place here)
-- `layout_scene` (a hand-built cell that replaces the generated streets and buildings; the
-  generator still connects the border roads to its marked exits)
 
 **`CityBlockOverride`** (one per block):
 
 - `cell: Vector2i` plus `block: Vector2i` (the block's coordinate on its district grid)
-- `lot_types` / `building_scene` / `no_tall_buildings` / `sewer_access` / `plaza`
+- any of: `block_type`, `lot_size`, `height_min` / `height_max`, `lot_types`,
+  `no_tall_buildings`, `sewer_access`, `plaza`
 
-The city settings hold an array of each. A debug overlay (and the map tool) prints every
+No districts are built by hand: everything is tuned through values. Every value the
+generator reads (size, height, type of a block or district) can be overridden, either in the
+inspector or from a script:
+
+- **Inspector**: the city settings hold an array of each override resource.
+- **Script**: the same resources can be made and added in code
+  (`CityGen.add_cell_override(resCellOverride)`), and a `CityOverrideProvider` script can be
+  set on the city to return overrides for any cell id it is asked about, which suits rules
+  like "every cell along this line is gothic" in an endless city. Overrides are applied the
+  first time a cell is made, and remade cells pick them up again.
+- **Height texture**: an optional `height_map` texture (a painted image or a
+  `NoiseTexture2D`), tiled across the endless city at a set scale (`height_map_metres`),
+  that raises building heights where it is bright, so some areas of the city tower over
+  others. A second strength value can also lift the ground itself (hills, with the roads
+  following), off by default.
+
+The city settings hold the arrays and the texture. A debug overlay (and the map tool) prints every
 cell id and block id, so you can see what to type into an override. Block ids stay valid as
 long as that district's grid angle and block size don't change.
 
@@ -198,7 +217,18 @@ long as that district's grid angle and block size don't change.
 - **Cables**: catenary curves strung across roads between facing buildings, 15 to 60 m up,
   denser in the gothic quarter and alleys, sparse over arterials. Built per road segment
   from the `cables` seed, as one mesh per chunk.
-- **Night** for the whole session: fog, wet road shader, neon signs as emissive placeholders. Dawn light only at the end of a session.
+- **Night** for the whole session: fog, **always-wet roads** (a wet road shader with
+  puddles and neon reflections), neon signs as emissive placeholders. Dawn light only at
+  the end of a session.
+- **Style: cyberpunk with a hint of fantasy** (Shadowrun-like in spirit): corporate glass
+  towers and arcologies next to old gothic stone, and magic living alongside the tech. For
+  the placeholders that means a few fantasy touches mixed in: glowing runes and wards on
+  gothic doorways, talisman and herbalist shops among the noodle bars, stained glass lit
+  like neon, gargoyles on the cornices, and an occasional landmark that is plainly arcane
+  (a floating-stone spire, a tree grown through a tower). A `fantasy_amount` setting per
+  district style (and overridable per cell) sets how much shows: low in the corporate core,
+  high in the gothic quarter. Extra `CityProps` slots: `arcane_shops`, `arcane_landmarks`,
+  `gothic_details` (gargoyles, rune signs).
 
 ## 5. Streaming and performance
 
@@ -250,7 +280,7 @@ and cause damage; the damage model is designed with it.
   comes up to the surface between districts.
 - **Access points** placed on lots marked as candidates (3.4): back from a main road, near an
   alley, on a lot with no skyscraper. Big ones are the trench entrances below; small ones
-  are stairs down from an alley, or grates.
+  are stairs down from an alley, or grates. The hoverbike can go anywhere in the drains, trunks and branches alike.
 - **Entrance look** (from Jyve's reference photo): a deep, open concrete trench sunk into the
   city between buildings, about 8 to 12 m deep and as wide as a street, with sheer stained
   concrete walls, safety railings and fencing along the top edge at pavement level, a
@@ -387,9 +417,5 @@ be tuned quickly without building any 3D.
 
 ## 13. Open questions
 
-1. **Hand-made cells**: will you build some districts by hand (`layout_scene`), or only tweak
-   parameters?
-2. **Hoverbike in the drains**: allowed everywhere, or only in the bigger trunk tunnels?
-3. **Rain**: always wet roads at night, or sometimes dry?
-4. **Subway trains**: should trains run (and can you ride them between stations), or are
+1. **Subway trains**: should trains run (and can you ride them between stations), or are
    the tunnels just walkable spaces for now? When they run, can you be hit by one?
