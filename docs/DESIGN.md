@@ -307,12 +307,22 @@ Below the drains, a metro network: deeper, straighter and sparser than anything 
   squares), so the network goes on forever and each station has a stable id (`Vector2i`).
   Each station snaps to the nearest big junction on an arterial or diagonal inside its
   square.
-- **Lines roughly follow the main roads**: each station links to its neighbours on the
-  station grid (east and north; diagonally now and then where a diagonal avenue runs that
-  way), and the tunnel follows the arterial / diagonal route between them, smoothed into
-  wide curves (a tunnel can't turn like a street). Where it would bend too tightly, it cuts
-  straight under the blocks instead. Where two lines meet, the station is an interchange
-  with an extra platform level.
+- **Lines are big loops.** Each line is a closed loop that takes you a decent distance,
+  and to go further you change trains where two loops meet. For the endless city:
+  - Loop centres sit on a jittered grid about 6 km apart (every third station square),
+    each with a stable id (`Vector2i`), like the districts.
+  - Each loop is a ring through the 6 to 10 stations around its centre, about 3 to 4 km
+    out, taken in order round the ring: roughly 15 to 25 km of line, so a full lap is a
+    long ride.
+  - Neighbouring rings overlap, so they cross or touch near the border between them. The
+    generator makes sure every loop shares at least one station with each of its four
+    neighbours (moving the nearest station onto both rings if needed): those shared
+    stations are the **interchanges**, with a platform level per line. Any trip across the
+    city is a chain of loops and changes.
+  - Between stations a line follows the arterial / diagonal route, smoothed into wide
+    curves (a tunnel can't turn like a street); where a bend would be too tight, it cuts
+    straight under the blocks instead.
+  - Each loop gets a colour and a name from the seed, for the station signs and the map.
 - **Entrances**: 2 to 4 per station, on the pavement or a plaza beside the main road at the
   junction: a stair (and an escalator placeholder) down under a canopy with a lit sign, the
   classic cyberpunk glow at street level. Corner lots at the junction can be reserved for
@@ -326,8 +336,16 @@ Below the drains, a metro network: deeper, straighter and sparser than anything 
 - **Overrides**: `CitySubwayOverride` with the station id: move it, rename it, change its
   entrance count, or turn it off. Station names come from the seed (or the nearest
   landmark) and show on the map.
-- **Trains**: a later milestone with traffic (Q). Like traffic, they only run near the
-  player, on a timetable worked out from the clock, so nothing is simulated far away.
+- **Trains** run round each loop in both directions on a timetable worked out from the
+  clock (position = function of time and loop length), so every train is always in the
+  right place without simulating it. Only trains near the player are actually built and
+  moved.
+- **Riding**: walk (or wheel the bike, or ride the hoverbike) onto the platform, board when
+  the doors open, and ride; a simple stop display shows the next station and the
+  interchanges. The train you're on is always simulated. While you ride underground, the
+  city around the station ahead is generated and streamed in, so it's ready when you
+  climb out. Change trains at an interchange by walking to the other platform level.
+- Trains can hit you on the track (the damage model comes with traffic, M9).
 
 ## 9. Points of interest and delivery addresses
 
@@ -392,7 +410,7 @@ near the end.
 | M4 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
 | M5 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
 | M6 | **Sewer**: coarse drain graph, tunnel kit, trench entrances, open channels, stairs and grates on candidate lots | Walk or ride down an entrance into the drains and come out in another district |
-| M7 | **Subway**: station grid and ids, lines along the main roads, curved tunnels, stations with entrances, concourse and platforms, `CitySubwayOverride`, stations on the map | Walk down a station entrance on a main road, along a tunnel, and up at the next station about 2 km away |
+| M7 | **Subway**: station grid and ids, loop lines and interchanges, curved tunnels, stations with entrances, concourse and platforms, trains on a clock timetable, riding and changing trains, streaming the destination, `CitySubwayOverride`, lines and stations on the map | Walk down an entrance, ride a loop, change at an interchange and come up in a district far away, already built |
 | M8 | **Atmosphere**: night lighting, fog, wet roads, neon, steam from grates, city sound; dawn light as the end-of-session look | It looks and sounds like the place at night, and dawn reads as the end |
 | M9 | **Traffic and damage**: lane graph, lights from the clock, roundabout give-way, short looping cars near the player, crashes and damage | Light traffic that behaves, appearing only around you, that you can crash into |
 | M10 | **Hand-off to the game**: the `night` hook, polish, performance pass, desktop export | |
@@ -417,5 +435,4 @@ be tuned quickly without building any 3D.
 
 ## 13. Open questions
 
-1. **Subway trains**: should trains run (and can you ride them between stations), or are
-   the tunnels just walkable spaces for now? When they run, can you be hit by one?
+None at the moment.
