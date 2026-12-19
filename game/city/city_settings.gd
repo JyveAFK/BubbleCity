@@ -52,6 +52,22 @@ const INT_MASK_32: int = 0xFFFFFFFF
 ## Chance that a street meeting an arterial gets traffic lights rather than give way.
 @export_range(0.0, 1.0) var fltStreetLightsChance: float = 0.25
 
+@export_group("Shore and bridges (M2)")
+## Blocks keep at least this far back from the water: the strip between is the waterfront
+## road (a promenade on the seawall, then the carriageway), metres.
+@export var fltWaterfrontWidth: float = 18.0
+## The promenade along the top of the seawall, metres.
+@export var fltPromenadeWidth: float = 4.0
+## The shoreline is traced on a grid of squares this size, each split 4 x 4 where the shore
+## crosses it, metres (smaller: a smoother coast, slower shore cells).
+@export var fltShoreStep: float = 24.0
+## A bridge's middle rises at most this high over the land (its grade stays under 5%), metres.
+@export var fltBridgeRise: float = 6.0
+## Crossings of a lake longer than this are low floating bridges (like I-90); shorter ones,
+## and crossings of the sea, are arched bridges on piers. Metres. The longest crossing is the
+## region's fltBridgeMaxSpan.
+@export var fltFloatingBridgeMin: float = 250.0
+
 @export_group("Region")
 ## The region's values: water, city size, bands each way, lakes (CityRegionPreset). Left
 ## empty: the Endless preset.
@@ -88,6 +104,9 @@ const INT_MASK_32: int = 0xFFFFFFFF
 @export var intWorkers: int = 0
 ## Milliseconds a frame may spend adding finished cells to the scene.
 @export var fltAddBudgetMs: float = 3.0
+## Cells whose centre is within this of the camera get collision (roads, kerbs, seawall,
+## bridges), one cell a frame, metres.
+@export var fltCollisionRadius: float = 900.0
 
 
 ## The style values for a CityDistrictStyle.Style.

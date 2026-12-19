@@ -16,8 +16,14 @@ extends RefCounted
 ## - Blocks are the grid's squares inside the district's border roads, cut by any diagonal;
 ##   lots are cut on the district grid, so a block cut at an angle still has square lots,
 ##   and the leftover corners become kiosks and plazas. Long blocks may get an alley.
-## - Water (CityRegion) is known first: cells all in water aren't built, blocks and lots in
-##   water are dropped, and roads stop at the water (bridges come with M2).
+## - Water (CityRegion) is known first: cells all in water aren't built, blocks keep back
+##   from the shore to leave room for the waterfront road and seawall (M2), lots in water are
+##   dropped, roads stop at the water, and arterials and diagonal avenues cross it on bridges
+##   (floating bridges over long lake crossings) where the crossing is short enough. Shore
+##   districts trace their coast (CityShore) for the road sheet and the seawall.
+## - M2: junctions are known across borders (corners, avenue crossings and the neighbour's
+##   street ends are decided from ids alone), so roundabout rings are kept clear of every
+##   block that they reach and each border road's markings break where any street meets it.
 ##
 ## Everything a cell makes is in the cell's local metres (CityCellData), so it is exact
 ## however far out it is.
@@ -26,6 +32,8 @@ extends RefCounted
 signal cells_changed(arrCells: Array[Vector2i])
 
 const VC2I_NONE: Vector2i = Vector2i(-2147483647, -2147483647)
+## Roads are tested for water this often along their whole line, metres.
+const FLT_WATER_STEP: float = 10.0
 
 var resSettings: CitySettings
 var objRegion: CityRegion
@@ -293,6 +301,35 @@ func _edge_id(vc2iA: Vector2i, vc2iB: Vector2i) -> int:
 	return CitySettings.hash_ints([intLayoutSeed, 22, vc2iLo.x, vc2iLo.y, vc2iHi.x, vc2iHi.y])
 
 
+## What meets at the corner of three districts: Vector2(JunctionType, roundabout radius).
+## Decided from the three ids alone, so all three cells agree whichever of them asks.
+func corner_junction(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i) -> Vector2:
+	var arrIds: Array[Vector2i] = [vc2iA, vc2iB, vc2iC]
+	arrIds.sort_custom(func(vc2iX: Vector2i, vc2iY: Vector2i) -> bool: return _less(vc2iX, vc2iY))
+	var intArterials: int = 0
+	for arrPair: Array in [[0, 1], [1, 2], [0, 2]]:
+		var vc2iX: Vector2i = arrIds[int(arrPair[0])]
+		var vc2iY: Vector2i = arrIds[int(arrPair[1])]
+		if (cell_builds(vc2iX) or cell_builds(vc2iY)) and edge_is_arterial(vc2iX, vc2iY):
+			intArterials += 1
+	var fltRoll: float = CitySettings.rand01([intLayoutSeed, 53, arrIds[0].x, arrIds[0].y, arrIds[1].x, arrIds[1].y, arrIds[2].x, arrIds[2].y])
+	if intArterials >= 3 and fltRoll < resSettings.fltRoundaboutChance:
+		return Vector2(CityCellData.JunctionType.ROUNDABOUT, resSettings.fltArterialWidth * 1.1)
+	if intArterials >= 2:
+		return Vector2(CityCellData.JunctionType.LIGHTS, 0.0)
+	return Vector2(CityCellData.JunctionType.GIVE_WAY, 0.0)
+
+
+## What a diagonal avenue crossing a district border is: Vector2(JunctionType, radius). The
+## same answer from both sides of the border.
+func avenue_crossing(intAvenueId: int, vc2iA: Vector2i, vc2iB: Vector2i) -> Vector2:
+	if not edge_is_arterial(vc2iA, vc2iB):
+		return Vector2(CityCellData.JunctionType.GIVE_WAY, 0.0)
+	if CitySettings.rand01([intLayoutSeed, 54, intAvenueId, _edge_id(vc2iA, vc2iB)]) < resSettings.fltRoundaboutChance:
+		return Vector2(CityCellData.JunctionType.ROUNDABOUT, resSettings.fltDiagonalWidth * 1.15)
+	return Vector2(CityCellData.JunctionType.LIGHTS, 0.0)
+
+
 ## The diagonal avenues that pass near a district, in its local metres: a list of
 ## [Vector2 start, Vector2 end, int avenue id]. Each avenue region (a coarse jittered grid)
 ## seeds 0 to intAvenuesMax long straight avenues; only nearby regions are checked.
@@ -342,39 +379,84 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objData.arrNeighbours = arrVor[1]
 	objData.fltGroundStep = maxf(resSettings.fltGroundStep, 5.0)
 	objData.fltWaterLevel = objRegion.resPreset.fltWaterLevel
+	objData.fltWaterfrontWidth = resSettings.fltWaterfrontWidth
+	objData.fltPromenadeWidth = resSettings.fltPromenadeWidth
 	objData.fltDensity = _best_density(vc2iCell, objData.pckPolygon)
 	_make_ground(objData)
 	objData.bolBuilt = cell_builds(vc2iCell)
 	if not objData.bolBuilt:
+		# Nothing built, but a bridge may still cross the water here (M2).
+		_make_water_bridges(objData)
 		return objData
 
-	var resOverride: CityCellOverride = cell_override(vc2iCell)
-	objData.intSeed = resSettings.cell_seed(vc2iCell)
-	if resOverride != null and resOverride.intSeed >= 0:
-		objData.intSeed = CitySettings.hash_ints([intLayoutSeed, resOverride.intSeed, vc2iCell.x, vc2iCell.y])
-	objData.intStyle = pick_style(vc2iCell, objData.pckPolygon)
-	var resStyle: CityDistrictStyle = resSettings.style(objData.intStyle)
-	if resOverride != null:
-		if resOverride.intStyle >= 0:
-			objData.intStyle = resOverride.intStyle
-			resStyle = resSettings.style(objData.intStyle)
-		resStyle = _style_with_override(resStyle, resOverride)
-		objData.strPoi = resOverride.strPoi
+	var dicPlan: Dictionary = cell_plan(vc2iCell, objData.pckPolygon)
+	objData.intSeed = dicPlan["seed"]
+	objData.intStyle = dicPlan["style"]
+	var resStyle: CityDistrictStyle = dicPlan["res_style"]
+	objData.strPoi = dicPlan["poi"]
 	objData.colTint = resStyle.colTint
-	var arrSite: Array[float] = site_world(vc2iCell)
-	objData.fltGridAngle = objRegion.neighbourhood_angle(arrSite[0], arrSite[1]) \
-		+ deg_to_rad((CitySettings.rand01([objData.intSeed, 4]) - 0.5) * 2.0 * resStyle.fltAngleJitterDegrees)
-	if resOverride != null and resOverride.fltGridAngleDegrees >= 0.0:
-		objData.fltGridAngle = deg_to_rad(resOverride.fltGridAngleDegrees)
+	objData.fltGridAngle = dicPlan["angle"]
+	objData.bolShore = _near_water(objData)
 
 	var pckInsets: PackedFloat32Array = _make_border_roads(objData)
-	var arrDiagonals: Array = _make_diagonals(objData)
-	var dicGrid: Dictionary = _make_grid(objData, resStyle)
+	for fltInset: float in pckInsets:
+		objData.pckBorderWidths.append(fltInset * 2.0)
+	var dicAvenues: Dictionary = {}
+	var arrDiagonals: Array = _make_diagonals(objData, dicAvenues)
+	var dicGrid: Dictionary = dicPlan["grid"]
 	_make_streets(objData, resStyle, dicGrid)
+	_make_virtual_roads(objData)
+	_finish_near_junctions(objData)
 	_make_blocks(objData, resStyle, dicGrid, pckInsets, arrDiagonals)
 	_make_addresses(objData)
-	_cut_roads_at_water(objData)
+	_cut_roads_at_water(objData, dicAvenues)
+	if objData.bolShore:
+		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4)
 	return objData
+
+
+## What a district is before anything is laid out in it, from its id, the seed, the region
+## and its override only: {seed, style, res_style (the style's values with the override on
+## top), poi, angle (radians), grid}. Neighbours ask it too, to find where this district's
+## streets meet their shared border, so it must stay exactly what make_cell uses.
+func cell_plan(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
+	var resOverride: CityCellOverride = cell_override(vc2iCell)
+	var intSeed: int = resSettings.cell_seed(vc2iCell)
+	if resOverride != null and resOverride.intSeed >= 0:
+		intSeed = CitySettings.hash_ints([intLayoutSeed, resOverride.intSeed, vc2iCell.x, vc2iCell.y])
+	var intStyle: int = pick_style(vc2iCell, pckPoly)
+	var resStyle: CityDistrictStyle = resSettings.style(intStyle)
+	var strPoi: String = ""
+	if resOverride != null:
+		if resOverride.intStyle >= 0:
+			intStyle = resOverride.intStyle
+			resStyle = resSettings.style(intStyle)
+		resStyle = _style_with_override(resStyle, resOverride)
+		strPoi = resOverride.strPoi
+	var arrSite: Array[float] = site_world(vc2iCell)
+	var fltAngle: float = objRegion.neighbourhood_angle(arrSite[0], arrSite[1]) \
+		+ deg_to_rad((CitySettings.rand01([intSeed, 4]) - 0.5) * 2.0 * resStyle.fltAngleJitterDegrees)
+	if resOverride != null and resOverride.fltGridAngleDegrees >= 0.0:
+		fltAngle = deg_to_rad(resOverride.fltGridAngleDegrees)
+	var dicGrid: Dictionary = _grid_for(pckPoly, site_local(vc2iCell, vc2iCell), fltAngle, intSeed, resStyle)
+	return {"seed": intSeed, "style": intStyle, "res_style": resStyle, "poi": strPoi, "angle": fltAngle, "grid": dicGrid}
+
+
+## True if water is inside the district or within the waterfront width of its outline.
+func _near_water(objData: CityCellData) -> bool:
+	for intBand: int in objData.pckGroundBands:
+		if intBand == CityRegion.Band.WATER:
+			return true
+	var fltReach: float = resSettings.fltWaterfrontWidth + 10.0
+	var intCount: int = objData.pckPolygon.size()
+	for intI: int in range(intCount):
+		var vc2A: Vector2 = objData.pckPolygon[intI]
+		var vc2B: Vector2 = objData.pckPolygon[(intI + 1) % intCount]
+		for vc2P: Vector2 in [vc2A, (vc2A + vc2B) * 0.5]:
+			var vc2Out: Vector2 = (vc2P - objData.vc2Site).normalized() * fltReach
+			if objRegion.is_water(objData.fltOriginX + vc2P.x + vc2Out.x, objData.fltOriginZ + vc2P.y + vc2Out.y):
+				return true
+	return false
 
 
 ## A copy of the style with a cell override's values on top.
@@ -445,8 +527,11 @@ func _make_border_roads(objData: CityCellData) -> PackedFloat32Array:
 		objRoad.intLanes = 2 if bolArterial else 1
 		objRoad.intRoadId = _edge_id(vc2iCell, vc2iOther)
 		objRoad.strName = CityNames.road_name(objRoad.intRoadId, objRoad.intClass)
+		objRoad.intBorderEdge = intI
+		objRoad.bolOuterHalf = not bolOtherBuilt
 		objData.arrRoads.append(objRoad)
-	# Corners: where three districts meet. The lowest built cell of the three records it.
+	# Corners: where three districts meet. The lowest built cell of the three records it;
+	# the others still know what it is (it decides from the three ids alone).
 	for intI: int in range(intCount):
 		var vc2iP: Vector2i = objData.arrNeighbours[(intI + intCount - 1) % intCount]
 		var vc2iQ: Vector2i = objData.arrNeighbours[intI]
@@ -454,38 +539,39 @@ func _make_border_roads(objData: CityCellData) -> PackedFloat32Array:
 		for vc2iC: Vector2i in [vc2iP, vc2iQ]:
 			if _less(vc2iC, vc2iOwner) and cell_builds(vc2iC):
 				vc2iOwner = vc2iC
+		var vc2Type: Vector2 = corner_junction(vc2iCell, vc2iP, vc2iQ)
 		if vc2iOwner != vc2iCell:
+			_add_junction_to(objData.arrNearJunctions, objData.pckPolygon[intI], int(vc2Type.x), vc2Type.y, 3)
 			continue
-		var intArterials: int = int(edge_is_arterial(vc2iCell, vc2iP)) + int(edge_is_arterial(vc2iCell, vc2iQ))
-		if cell_builds(vc2iP) or cell_builds(vc2iQ):
-			intArterials += int(edge_is_arterial(vc2iP, vc2iQ))
-		var objJunction: CityCellData.Junction = CityCellData.Junction.new()
-		objJunction.vc2Position = objData.pckPolygon[intI]
-		objJunction.intArms = 3
-		if intArterials >= 3 and CitySettings.rand01([objData.intSeed, 51, intI]) < resSettings.fltRoundaboutChance:
-			objJunction.intType = CityCellData.JunctionType.ROUNDABOUT
-			objJunction.fltRadius = resSettings.fltArterialWidth * 1.1
-		elif intArterials >= 2:
-			objJunction.intType = CityCellData.JunctionType.LIGHTS
-		else:
-			objJunction.intType = CityCellData.JunctionType.GIVE_WAY
-		objData.arrJunctions.append(objJunction)
+		_add_junction(objData, objData.pckPolygon[intI], int(vc2Type.x), vc2Type.y, 3)
 	return pckInsets
 
 
 ## The diagonal avenues' pieces inside this district, plus their junctions: lights where they
 ## cross an arterial, roundabouts where two cross or one ends. Returns the pieces as
-## [start, end, width] for cutting the blocks.
-func _make_diagonals(objData: CityCellData) -> Array:
+## [start, end, width] for cutting the blocks; dicAvenues is filled with every nearby
+## avenue's whole line (id -> [start, end]) for the bridges. Junctions this cell doesn't
+## record but that reach it (on borders the neighbour draws, or roundabouts just outside)
+## go in its near junctions.
+func _make_diagonals(objData: CityCellData, dicAvenues: Dictionary) -> Array:
 	var arrPieces: Array = []
 	var arrFull: Array = avenues_near(objData.vc2iCell)
 	var pckPoly: PackedVector2Array = objData.pckPolygon
 	var intCount: int = pckPoly.size()
 	var fltWidth: float = resSettings.fltDiagonalWidth
+	var fltReach: float = fltWidth * 1.3 + resSettings.fltPavementWidth + 30.0
 	for intAv: int in range(arrFull.size()):
 		var arrAvenue: Array = arrFull[intAv]
 		var vc2A: Vector2 = arrAvenue[0]
 		var vc2B: Vector2 = arrAvenue[1]
+		var intAvenueId: int = int(arrAvenue[2])
+		dicAvenues[intAvenueId] = [vc2A, vc2B]
+		# Ends inside this district: a roundabout; just outside: its ring may reach here.
+		for vc2End: Vector2 in [vc2A, vc2B]:
+			if CityGeom.contains_convex(pckPoly, vc2End):
+				_add_junction(objData, vc2End, CityCellData.JunctionType.ROUNDABOUT, fltWidth * 1.1, 3)
+			elif CityGeom.closest_on_boundary(pckPoly, vc2End).distance_to(vc2End) < fltReach:
+				_add_junction_to(objData.arrNearJunctions, vc2End, CityCellData.JunctionType.ROUNDABOUT, fltWidth * 1.1, 3)
 		var pckPiece: PackedVector2Array = CityGeom.clip_segment_convex(vc2A, vc2B, pckPoly)
 		if pckPiece.size() < 2 or pckPiece[0].distance_to(pckPiece[1]) < 1.0:
 			continue
@@ -495,48 +581,51 @@ func _make_diagonals(objData: CityCellData) -> Array:
 		objRoad.intClass = CityCellData.RoadClass.DIAGONAL
 		objRoad.fltWidth = fltWidth
 		objRoad.intLanes = 2
-		objRoad.intRoadId = int(arrAvenue[2])
+		objRoad.intRoadId = intAvenueId
 		objRoad.strName = CityNames.road_name(objRoad.intRoadId, objRoad.intClass)
 		objData.arrRoads.append(objRoad)
 		arrPieces.append([pckPiece[0], pckPiece[1], fltWidth])
-		# Ends inside this district: a roundabout.
-		for vc2End: Vector2 in [vc2A, vc2B]:
-			if CityGeom.contains_convex(pckPoly, vc2End):
-				_add_junction(objData, vc2End, CityCellData.JunctionType.ROUNDABOUT, fltWidth * 1.1, 3)
-		# Crossing the border roads this cell draws.
+		# Crossing the border roads: recorded where this cell draws the border road.
 		for intI: int in range(intCount):
 			var vc2iOther: Vector2i = objData.arrNeighbours[intI]
-			if cell_builds(vc2iOther) and _less(vc2iOther, objData.vc2iCell):
-				continue
 			var varCross: Variant = CityGeom.segment_cross(vc2A, vc2B, pckPoly[intI], pckPoly[(intI + 1) % intCount])
 			if varCross == null:
 				continue
-			var bolArterial: bool = edge_is_arterial(objData.vc2iCell, vc2iOther)
-			var intType: int = CityCellData.JunctionType.LIGHTS if bolArterial else CityCellData.JunctionType.GIVE_WAY
-			if bolArterial and CitySettings.rand01([objData.intSeed, 52, intAv, intI]) < resSettings.fltRoundaboutChance:
-				_add_junction(objData, varCross, CityCellData.JunctionType.ROUNDABOUT, fltWidth * 1.15, 4)
+			var vc2Type: Vector2 = avenue_crossing(intAvenueId, objData.vc2iCell, vc2iOther)
+			if cell_builds(vc2iOther) and _less(vc2iOther, objData.vc2iCell):
+				_add_junction_to(objData.arrNearJunctions, varCross, int(vc2Type.x), vc2Type.y, 4)
 			else:
-				_add_junction(objData, varCross, intType, 0.0, 4)
-	# Two diagonals crossing inside this district.
+				_add_junction(objData, varCross, int(vc2Type.x), vc2Type.y, 4)
+	# Two diagonals crossing inside this district (or close enough for the ring to reach).
 	for intI: int in range(arrFull.size()):
 		for intJ: int in range(intI + 1, arrFull.size()):
 			var arrP: Array = arrFull[intI]
 			var arrQ: Array = arrFull[intJ]
 			var varCross: Variant = CityGeom.segment_cross(arrP[0], arrP[1], arrQ[0], arrQ[1])
-			if varCross == null or not CityGeom.contains_convex(pckPoly, varCross):
+			if varCross == null:
+				continue
+			var bolInside: bool = CityGeom.contains_convex(pckPoly, varCross)
+			if not bolInside and CityGeom.closest_on_boundary(pckPoly, varCross).distance_to(varCross) > fltReach:
 				continue
 			var vc2DirP: Vector2 = (arrP[1] - arrP[0]).normalized()
 			var vc2DirQ: Vector2 = (arrQ[1] - arrQ[0]).normalized()
-			if absf(vc2DirP.dot(vc2DirQ)) < 0.9:
-				_add_junction(objData, varCross, CityCellData.JunctionType.ROUNDABOUT, fltWidth * 1.3, 4)
+			var intType: int = CityCellData.JunctionType.ROUNDABOUT if absf(vc2DirP.dot(vc2DirQ)) < 0.9 else CityCellData.JunctionType.LIGHTS
+			var fltRadius: float = fltWidth * 1.3 if intType == CityCellData.JunctionType.ROUNDABOUT else 0.0
+			if bolInside:
+				_add_junction(objData, varCross, intType, fltRadius, 4)
 			else:
-				_add_junction(objData, varCross, CityCellData.JunctionType.LIGHTS, 0.0, 4)
+				_add_junction_to(objData.arrNearJunctions, varCross, intType, fltRadius, 4)
 	return arrPieces
 
 
 func _add_junction(objData: CityCellData, vc2At: Vector2, intType: int, fltRadius: float, intArms: int) -> void:
-	# Merge with one already very close (junction merge): the bigger kind wins.
-	for objOld: CityCellData.Junction in objData.arrJunctions:
+	_add_junction_to(objData.arrJunctions, vc2At, intType, fltRadius, intArms)
+
+
+## Adds a junction to a list, merged with one already very close (junction merge): the
+## bigger kind wins.
+static func _add_junction_to(arrList: Array[CityCellData.Junction], vc2At: Vector2, intType: int, fltRadius: float, intArms: int) -> void:
+	for objOld: CityCellData.Junction in arrList:
 		if objOld.vc2Position.distance_to(vc2At) < 8.0:
 			if intType > objOld.intType:
 				objOld.intType = intType
@@ -548,27 +637,27 @@ func _add_junction(objData: CityCellData, vc2At: Vector2, intType: int, fltRadiu
 	objJunction.intType = intType
 	objJunction.fltRadius = fltRadius
 	objJunction.intArms = intArms
-	objData.arrJunctions.append(objJunction)
+	arrList.append(objJunction)
 
 
 ## The district's street grid: its axes and the street positions along each (index -> metres
 ## from the site). Gothic grids vary each street's spacing.
-func _make_grid(objData: CityCellData, resStyle: CityDistrictStyle) -> Dictionary:
-	var vc2U: Vector2 = Vector2(cos(objData.fltGridAngle), sin(objData.fltGridAngle))
+func _grid_for(pckPoly: PackedVector2Array, vc2Site: Vector2, fltAngle: float, intSeed: int, resStyle: CityDistrictStyle) -> Dictionary:
+	var vc2U: Vector2 = Vector2(cos(fltAngle), sin(fltAngle))
 	var vc2V: Vector2 = Vector2(-vc2U.y, vc2U.x)
 	var fltUMin: float = INF
 	var fltUMax: float = -INF
 	var fltVMin: float = INF
 	var fltVMax: float = -INF
-	for vc2P: Vector2 in objData.pckPolygon:
-		var vc2D: Vector2 = vc2P - objData.vc2Site
+	for vc2P: Vector2 in pckPoly:
+		var vc2D: Vector2 = vc2P - vc2Site
 		fltUMin = minf(fltUMin, vc2D.dot(vc2U))
 		fltUMax = maxf(fltUMax, vc2D.dot(vc2U))
 		fltVMin = minf(fltVMin, vc2D.dot(vc2V))
 		fltVMax = maxf(fltVMax, vc2D.dot(vc2V))
-	return {"u": vc2U, "v": vc2V, "origin": objData.vc2Site,
-		"u_lines": _grid_lines(objData.intSeed, 61, fltUMin, fltUMax, resStyle.fltBlockSize, resStyle.fltBlockJitter),
-		"v_lines": _grid_lines(objData.intSeed, 62, fltVMin, fltVMax, resStyle.block_size_v(), resStyle.fltBlockJitter)}
+	return {"u": vc2U, "v": vc2V, "origin": vc2Site,
+		"u_lines": _grid_lines(intSeed, 61, fltUMin, fltUMax, resStyle.fltBlockSize, resStyle.fltBlockJitter),
+		"v_lines": _grid_lines(intSeed, 62, fltVMin, fltVMax, resStyle.block_size_v(), resStyle.fltBlockJitter)}
 
 
 ## Street positions covering fltMin to fltMax: index -> metres. Each street sits at
@@ -598,32 +687,19 @@ func _make_streets(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: 
 	var pckPoly: PackedVector2Array = objData.pckPolygon
 	var dicU: Dictionary = dicGrid["u_lines"]
 	var dicV: Dictionary = dicGrid["v_lines"]
-	for intAxis: int in range(2):
-		var dicLines: Dictionary = dicU if intAxis == 0 else dicV
-		var vc2Dir: Vector2 = dicGrid["v"] if intAxis == 0 else dicGrid["u"]
-		for varK: Variant in dicLines:
-			var fltPos: float = dicLines[varK]
-			var vc2P0: Vector2 = _grid_point(dicGrid, fltPos, 0.0) if intAxis == 0 else _grid_point(dicGrid, 0.0, fltPos)
-			var pckSeg: PackedVector2Array = CityGeom.clip_line_convex(vc2P0, vc2Dir, pckPoly)
-			if pckSeg.size() < 2 or pckSeg[0].distance_to(pckSeg[1]) < 20.0:
-				continue
-			var objRoad: CityCellData.Road = CityCellData.Road.new()
-			objRoad.vc2A = pckSeg[0]
-			objRoad.vc2B = pckSeg[1]
-			objRoad.intClass = CityCellData.RoadClass.STREET
-			objRoad.fltWidth = resStyle.fltStreetWidth
-			objRoad.intLanes = 1
-			objRoad.intRoadId = CitySettings.hash_ints([objData.intSeed, 63, intAxis, int(varK)])
-			objRoad.strName = CityNames.road_name(objRoad.intRoadId, objRoad.intClass)
-			objData.arrRoads.append(objRoad)
-			for intEnd: int in range(2):
-				var vc2End: Vector2 = pckSeg[intEnd]
-				var intEdge: int = _nearest_edge(pckPoly, vc2End)
-				var bolArterial: bool = edge_is_arterial(objData.vc2iCell, objData.arrNeighbours[intEdge])
-				var intType: int = CityCellData.JunctionType.GIVE_WAY
-				if bolArterial and CitySettings.rand01([objData.intSeed, 64, intAxis, int(varK), intEnd]) < resSettings.fltStreetLightsChance:
-					intType = CityCellData.JunctionType.LIGHTS
-				_add_junction(objData, vc2End, intType, 0.0, 3)
+	for dicLine: Dictionary in _street_lines(objData.vc2iCell, objData.intSeed, pckPoly, objData.arrNeighbours, dicGrid):
+		var objRoad: CityCellData.Road = CityCellData.Road.new()
+		objRoad.vc2A = dicLine["a"]
+		objRoad.vc2B = dicLine["b"]
+		objRoad.intClass = CityCellData.RoadClass.STREET
+		objRoad.fltWidth = resStyle.fltStreetWidth
+		objRoad.intLanes = 1
+		objRoad.intRoadId = CitySettings.hash_ints([objData.intSeed, 63, int(dicLine["axis"]), int(dicLine["k"])])
+		objRoad.strName = CityNames.road_name(objRoad.intRoadId, objRoad.intClass)
+		objData.arrRoads.append(objRoad)
+		var arrTypes: Array = dicLine["types"]
+		_add_junction(objData, objRoad.vc2A, int(arrTypes[0]), 0.0, 3)
+		_add_junction(objData, objRoad.vc2B, int(arrTypes[1]), 0.0, 3)
 	# Street crossings inside the district.
 	var pckInner: PackedVector2Array = CityGeom.inset_convex(pckPoly, 8.0)
 	var intCross: int = CityCellData.JunctionType.ALL_WAY_STOP if objData.intStyle == CityDistrictStyle.Style.EIXAMPLE else CityCellData.JunctionType.GIVE_WAY
@@ -636,6 +712,96 @@ func _make_streets(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: 
 				objJunction.intType = intCross
 				objJunction.intArms = 4
 				objData.arrJunctions.append(objJunction)
+
+
+## A district's grid streets clipped to its outline: a list of {a, b, axis, k, types (the
+## junction at each end), edges (the outline edge each end is on)}. From the district's own
+## values only, so a neighbour can ask it about this district too.
+func _street_lines(vc2iCell: Vector2i, intSeed: int, pckPoly: PackedVector2Array, arrNeighbours: Array[Vector2i], dicGrid: Dictionary) -> Array[Dictionary]:
+	var arrOut: Array[Dictionary] = []
+	var dicU: Dictionary = dicGrid["u_lines"]
+	var dicV: Dictionary = dicGrid["v_lines"]
+	for intAxis: int in range(2):
+		var dicLines: Dictionary = dicU if intAxis == 0 else dicV
+		var vc2Dir: Vector2 = dicGrid["v"] if intAxis == 0 else dicGrid["u"]
+		for varK: Variant in dicLines:
+			var fltPos: float = dicLines[varK]
+			var vc2P0: Vector2 = _grid_point(dicGrid, fltPos, 0.0) if intAxis == 0 else _grid_point(dicGrid, 0.0, fltPos)
+			var pckSeg: PackedVector2Array = CityGeom.clip_line_convex(vc2P0, vc2Dir, pckPoly)
+			if pckSeg.size() < 2 or pckSeg[0].distance_to(pckSeg[1]) < 20.0:
+				continue
+			var arrTypes: Array[int] = []
+			var arrEdges: Array[int] = []
+			for intEnd: int in range(2):
+				var intEdge: int = _nearest_edge(pckPoly, pckSeg[intEnd])
+				var bolArterial: bool = edge_is_arterial(vc2iCell, arrNeighbours[intEdge])
+				var intType: int = CityCellData.JunctionType.GIVE_WAY
+				if bolArterial and CitySettings.rand01([intSeed, 64, intAxis, int(varK), intEnd]) < resSettings.fltStreetLightsChance:
+					intType = CityCellData.JunctionType.LIGHTS
+				arrTypes.append(intType)
+				arrEdges.append(intEdge)
+			arrOut.append({"a": pckSeg[0], "b": pckSeg[1], "axis": intAxis, "k": int(varK), "types": arrTypes, "edges": arrEdges})
+	return arrOut
+
+
+## The roads this cell doesn't draw that meet the ones it does (for markings and stop lines):
+## each border road the neighbour draws, and on each border this cell draws, the stubs of the
+## neighbour's streets that end on it (with their T junctions added to the near junctions).
+func _make_virtual_roads(objData: CityCellData) -> void:
+	var pckPoly: PackedVector2Array = objData.pckPolygon
+	var intCount: int = pckPoly.size()
+	for intI: int in range(intCount):
+		var vc2iOther: Vector2i = objData.arrNeighbours[intI]
+		if not cell_builds(vc2iOther):
+			continue
+		var bolArterial: bool = edge_is_arterial(objData.vc2iCell, vc2iOther)
+		if _less(vc2iOther, objData.vc2iCell):
+			var objBorder: CityCellData.Road = CityCellData.Road.new()
+			objBorder.vc2A = pckPoly[intI]
+			objBorder.vc2B = pckPoly[(intI + 1) % intCount]
+			objBorder.intClass = CityCellData.RoadClass.ARTERIAL if bolArterial else CityCellData.RoadClass.STREET
+			objBorder.fltWidth = objData.pckBorderWidths[intI]
+			objBorder.intLanes = 2 if bolArterial else 1
+			objBorder.intBorderEdge = intI
+			objBorder.intRoadId = _edge_id(objData.vc2iCell, vc2iOther)
+			objData.arrVirtualRoads.append(objBorder)
+			continue
+		# This cell draws this border: where do the neighbour's streets meet it?
+		var arrVor: Array = voronoi(vc2iOther)
+		var pckOther: PackedVector2Array = arrVor[0]
+		var arrOtherNeighbours: Array[Vector2i] = []
+		arrOtherNeighbours.assign(arrVor[1])
+		var dicPlan: Dictionary = cell_plan(vc2iOther, pckOther)
+		var resStyle: CityDistrictStyle = dicPlan["res_style"]
+		var vc2Shift: Vector2 = Vector2(vc2iOther - objData.vc2iCell) * fltCell
+		for dicLine: Dictionary in _street_lines(vc2iOther, int(dicPlan["seed"]), pckOther, arrOtherNeighbours, dicPlan["grid"]):
+			var arrEdges: Array = dicLine["edges"]
+			var arrTypes: Array = dicLine["types"]
+			for intEnd: int in range(2):
+				if arrOtherNeighbours[int(arrEdges[intEnd])] != objData.vc2iCell:
+					continue
+				var vc2End: Vector2 = (dicLine["a"] if intEnd == 0 else dicLine["b"]) + vc2Shift
+				var vc2Far: Vector2 = (dicLine["b"] if intEnd == 0 else dicLine["a"]) + vc2Shift
+				var vc2In: Vector2 = (vc2Far - vc2End).normalized()
+				var objStub: CityCellData.Road = CityCellData.Road.new()
+				objStub.vc2A = vc2End + vc2In * 8.0
+				objStub.vc2B = vc2End - vc2In * 1.0
+				objStub.intClass = CityCellData.RoadClass.STREET
+				objStub.fltWidth = resStyle.fltStreetWidth
+				objStub.intRoadId = CitySettings.hash_ints([int(dicPlan["seed"]), 63, int(dicLine["axis"]), int(dicLine["k"])])
+				objData.arrVirtualRoads.append(objStub)
+				_add_junction_to(objData.arrNearJunctions, vc2End, int(arrTypes[intEnd]), 0.0, 3)
+
+
+## The near junctions: everything this cell records, plus what its neighbours record that
+## reaches it (already gathered).
+func _finish_near_junctions(objData: CityCellData) -> void:
+	var arrExtra: Array[CityCellData.Junction] = objData.arrNearJunctions
+	objData.arrNearJunctions = []
+	for objJunction: CityCellData.Junction in objData.arrJunctions:
+		objData.arrNearJunctions.append(objJunction)
+	for objJunction: CityCellData.Junction in arrExtra:
+		_add_junction_to(objData.arrNearJunctions, objJunction.vc2Position, objJunction.intType, objJunction.fltRadius, objJunction.intArms)
 
 
 static func _nearest_edge(pckPoly: PackedVector2Array, vc2P: Vector2) -> int:
@@ -663,6 +829,11 @@ func _make_blocks(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: D
 	var fltHalfStreet: float = resStyle.fltStreetWidth * 0.5
 	var arrUKeys: Array = dicU.keys()
 	var arrVKeys: Array = dicV.keys()
+	# Roundabouts' rings (and their pavement) are kept clear of blocks.
+	var arrCircles: Array[Vector3] = []
+	for objJunction: CityCellData.Junction in objData.arrNearJunctions:
+		if objJunction.intType == CityCellData.JunctionType.ROUNDABOUT and objJunction.fltRadius > 0.0:
+			arrCircles.append(Vector3(objJunction.vc2Position.x, objJunction.vc2Position.y, objJunction.fltRadius))
 	arrUKeys.sort()
 	arrVKeys.sort()
 	for intIu: int in range(arrUKeys.size() - 1):
@@ -681,8 +852,10 @@ func _make_blocks(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: D
 				continue
 			var arrPieces: Array[PackedVector2Array] = _cut_by_diagonals(pckClipped, arrDiagonals)
 			for intPiece: int in range(arrPieces.size()):
-				var pckPiece: PackedVector2Array = arrPieces[intPiece]
-				if CityGeom.area(pckPiece) < 40.0:
+				var pckPiece: PackedVector2Array = _clear_roundabouts(arrPieces[intPiece], arrCircles)
+				if objData.bolShore and pckPiece.size() >= 3:
+					pckPiece = _shore_clip(objData, pckPiece)
+				if pckPiece.size() < 3 or CityGeom.area(pckPiece) < 40.0:
 					continue
 				_make_block(objData, resStyle, dicGrid, Vector2i(intKu, intKv), intPiece, pckPiece,
 					Rect2(fltU0, fltV0, fltU1 - fltU0, fltV1 - fltV0))
@@ -702,6 +875,73 @@ static func _grid_rect(dicGrid: Dictionary, fltU0: float, fltU1: float, fltV0: f
 	for vc2UV: Vector2 in arrUV:
 		pckOut.append(_grid_point(dicGrid, vc2UV.x, vc2UV.y))
 	return CityGeom.positive(pckOut)
+
+
+## A block kept clear of every roundabout ring that reaches it: cut along the line square to
+## the ring's centre, at the ring's edge (blocks stay convex). arrCircles: (x, z, radius).
+static func _clear_roundabouts(pckBlock: PackedVector2Array, arrCircles: Array[Vector3]) -> PackedVector2Array:
+	var pckOut: PackedVector2Array = pckBlock
+	for vc3Circle: Vector3 in arrCircles:
+		if pckOut.size() < 3:
+			return PackedVector2Array()
+		var vc2C: Vector2 = Vector2(vc3Circle.x, vc3Circle.y)
+		var fltR: float = vc3Circle.z
+		var bolInside: bool = CityGeom.contains_convex(pckOut, vc2C)
+		if not bolInside and CityGeom.closest_on_boundary(pckOut, vc2C).distance_to(vc2C) >= fltR:
+			continue
+		var vc2Away: Vector2 = CityGeom.centroid(pckOut) - vc2C
+		if bolInside or vc2Away.length_squared() < 0.01:
+			return PackedVector2Array()
+		vc2Away = vc2Away.normalized()
+		# Keep vc2Away . (p - c) >= r, i.e. (-vc2Away) . p <= -(vc2Away . c + r).
+		pckOut = CityGeom.clip_half_plane(pckOut, -vc2Away, -(vc2Away.dot(vc2C) + fltR))
+	return pckOut if pckOut.size() >= 3 else PackedVector2Array()
+
+
+## A shore block cut back so it keeps fltWaterfrontWidth from the water, leaving room for the
+## waterfront road and the seawall's promenade. The shore is taken as a straight line across
+## the block (the coast bends over hundreds of metres, a block is about a hundred): its
+## direction from where water is found round the block's points, its position from the
+## nearest water straight out that way. Empty if water is all round it.
+func _shore_clip(objData: CityCellData, pckBlock: PackedVector2Array) -> PackedVector2Array:
+	var fltSetback: float = resSettings.fltWaterfrontWidth
+	var arrPoints: Array[Vector2] = [CityGeom.centroid(pckBlock)]
+	var intCount: int = pckBlock.size()
+	for intI: int in range(intCount):
+		arrPoints.append(pckBlock[intI])
+		arrPoints.append((pckBlock[intI] + pckBlock[(intI + 1) % intCount]) * 0.5)
+	var vc2Toward: Vector2 = Vector2.ZERO
+	var bolNear: bool = false
+	for vc2P: Vector2 in arrPoints:
+		for intK: int in range(8):
+			var fltA: float = TAU * float(intK) / 8.0
+			var vc2Dir: Vector2 = Vector2(cos(fltA), sin(fltA))
+			var vc2Q: Vector2 = vc2P + vc2Dir * fltSetback
+			if objRegion.is_water(objData.fltOriginX + vc2Q.x, objData.fltOriginZ + vc2Q.y):
+				vc2Toward += vc2Dir
+				bolNear = true
+	if not bolNear:
+		return pckBlock
+	if vc2Toward.length() < 0.5:
+		return PackedVector2Array()
+	var vc2N: Vector2 = vc2Toward.normalized()
+	# March out from the three points nearest the water until it is found.
+	arrPoints.sort_custom(func(vc2X: Vector2, vc2Y: Vector2) -> bool: return vc2X.dot(vc2N) > vc2Y.dot(vc2N))
+	var fltShore: float = INF
+	var fltStep: float = 3.0
+	for intI: int in range(mini(3, arrPoints.size())):
+		var vc2P: Vector2 = arrPoints[intI]
+		var fltT: float = 0.0
+		while fltT <= fltSetback * 2.0 + fltStep:
+			var vc2Q: Vector2 = vc2P + vc2N * fltT
+			if objRegion.is_water(objData.fltOriginX + vc2Q.x, objData.fltOriginZ + vc2Q.y):
+				fltShore = minf(fltShore, vc2N.dot(vc2P) + fltT)
+				break
+			fltT += fltStep
+	if fltShore == INF:
+		return pckBlock
+	var pckOut: PackedVector2Array = CityGeom.clip_half_plane(pckBlock, vc2N, fltShore - fltSetback)
+	return pckOut if pckOut.size() >= 3 and CityGeom.area(pckOut) >= 60.0 else PackedVector2Array()
 
 
 ## A block outline cut by every diagonal that crosses it (the road's width taken out), as
@@ -1019,47 +1259,197 @@ func _make_addresses(objData: CityCellData) -> void:
 				bolSewerDone = true
 
 
-## Roads stop at the water (bridges come with M2): each road is checked every 20 m and only
-## its dry stretches are kept. Junctions in the water go too.
-func _cut_roads_at_water(objData: CityCellData) -> void:
+## Roads at the water (M2): each road is checked along its whole line on a fixed 10 m
+## spacing (the same spots from every cell), and each stretch over water is either cut out
+## (the road stops at the seawall) or, for arterials and diagonal avenues, bridged when the
+## crossing is no longer than the region's fltBridgeMaxSpan and lands in the city at both
+## ends. Long lake crossings are floating bridges. Junctions in the water go.
+## dicAvenues: avenue id -> [start, end] of each diagonal's whole line.
+func _cut_roads_at_water(objData: CityCellData, dicAvenues: Dictionary) -> void:
+	if not objData.bolShore:
+		return # No water in or near the district: nothing to test.
 	var arrKept: Array[CityCellData.Road] = []
 	for objRoad: CityCellData.Road in objData.arrRoads:
-		var fltLen: float = objRoad.vc2A.distance_to(objRoad.vc2B)
-		var intSteps: int = maxi(1, ceili(fltLen / 20.0))
-		var fltRunStart: float = -1.0
-		var bolAllDry: bool = true
-		var arrRuns: Array[Vector2] = []
-		for intS: int in range(intSteps + 1):
-			var fltT: float = float(intS) / float(intSteps)
-			var vc2P: Vector2 = objRoad.vc2A.lerp(objRoad.vc2B, fltT)
-			var bolWet: bool = objRegion.is_water(objData.fltOriginX + vc2P.x, objData.fltOriginZ + vc2P.y)
-			if bolWet:
-				bolAllDry = false
-				if fltRunStart >= 0.0:
-					arrRuns.append(Vector2(fltRunStart, maxf(fltRunStart, fltT - 0.5 / float(intSteps))))
-					fltRunStart = -1.0
-			elif fltRunStart < 0.0:
-				fltRunStart = 0.0 if intS == 0 else fltT - 0.5 / float(intSteps)
-		if bolAllDry:
-			arrKept.append(objRoad)
-			continue
-		if fltRunStart >= 0.0:
-			arrRuns.append(Vector2(fltRunStart, 1.0))
-		for vc2Run: Vector2 in arrRuns:
-			if (vc2Run.y - vc2Run.x) * fltLen < 8.0:
-				continue
-			var objPiece: CityCellData.Road = CityCellData.Road.new()
-			objPiece.vc2A = objRoad.vc2A.lerp(objRoad.vc2B, vc2Run.x)
-			objPiece.vc2B = objRoad.vc2A.lerp(objRoad.vc2B, vc2Run.y)
-			objPiece.intClass = objRoad.intClass
-			objPiece.fltWidth = objRoad.fltWidth
-			objPiece.intLanes = objRoad.intLanes
-			objPiece.strName = objRoad.strName
-			objPiece.intRoadId = objRoad.intRoadId
-			arrKept.append(objPiece)
+		_split_at_water(objData, objRoad, dicAvenues, arrKept, false)
 	objData.arrRoads = arrKept
 	var arrJunctions: Array[CityCellData.Junction] = []
 	for objJunction: CityCellData.Junction in objData.arrJunctions:
 		if not objRegion.is_water(objData.fltOriginX + objJunction.vc2Position.x, objData.fltOriginZ + objJunction.vc2Position.y):
 			arrJunctions.append(objJunction)
 	objData.arrJunctions = arrJunctions
+	var arrNear: Array[CityCellData.Junction] = []
+	for objJunction: CityCellData.Junction in objData.arrNearJunctions:
+		if not objRegion.is_water(objData.fltOriginX + objJunction.vc2Position.x, objData.fltOriginZ + objJunction.vc2Position.y):
+			arrNear.append(objJunction)
+	objData.arrNearJunctions = arrNear
+
+
+## A cell with no city: only the bridge pieces of diagonal avenues crossing its water.
+func _make_water_bridges(objData: CityCellData) -> void:
+	var dicAvenues: Dictionary = {}
+	var arrKept: Array[CityCellData.Road] = []
+	for arrAvenue: Array in avenues_near(objData.vc2iCell):
+		var vc2A: Vector2 = arrAvenue[0]
+		var vc2B: Vector2 = arrAvenue[1]
+		dicAvenues[int(arrAvenue[2])] = [vc2A, vc2B]
+		var pckPiece: PackedVector2Array = CityGeom.clip_segment_convex(vc2A, vc2B, objData.pckPolygon)
+		if pckPiece.size() < 2 or pckPiece[0].distance_to(pckPiece[1]) < 1.0:
+			continue
+		var objRoad: CityCellData.Road = CityCellData.Road.new()
+		objRoad.vc2A = pckPiece[0]
+		objRoad.vc2B = pckPiece[1]
+		objRoad.intClass = CityCellData.RoadClass.DIAGONAL
+		objRoad.fltWidth = resSettings.fltDiagonalWidth
+		objRoad.intLanes = 2
+		objRoad.intRoadId = int(arrAvenue[2])
+		objRoad.strName = CityNames.road_name(objRoad.intRoadId, objRoad.intClass)
+		_split_at_water(objData, objRoad, dicAvenues, arrKept, true)
+	objData.arrRoads = arrKept
+
+
+## Splits one road into its dry pieces and bridge pieces, added to arrOut (bolBridgesOnly:
+## the dry pieces are left out).
+func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenues: Dictionary, arrOut: Array[CityCellData.Road], bolBridgesOnly: bool) -> void:
+	# The road's whole line: a diagonal's whole avenue, otherwise the road itself.
+	var vc2FullA: Vector2 = objRoad.vc2A
+	var vc2FullB: Vector2 = objRoad.vc2B
+	var bolBridgeable: bool = objRoad.intClass == CityCellData.RoadClass.ARTERIAL
+	if objRoad.intClass == CityCellData.RoadClass.DIAGONAL and dicAvenues.has(objRoad.intRoadId):
+		var arrLine: Array = dicAvenues[objRoad.intRoadId]
+		vc2FullA = arrLine[0]
+		vc2FullB = arrLine[1]
+		bolBridgeable = true
+	var fltFullLen: float = vc2FullA.distance_to(vc2FullB)
+	if fltFullLen < 1.0:
+		if not bolBridgesOnly:
+			arrOut.append(objRoad)
+		return
+	var vc2Dir: Vector2 = (vc2FullB - vc2FullA) / fltFullLen
+	var fltU0: float = (objRoad.vc2A - vc2FullA).dot(vc2Dir)
+	var fltU1: float = (objRoad.vc2B - vc2FullA).dot(vc2Dir)
+	var bolFlip: bool = fltU1 < fltU0
+	if bolFlip:
+		var fltSwap: float = fltU0
+		fltU0 = fltU1
+		fltU1 = fltSwap
+	var arrRuns: Array[Vector3] = _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, fltU0, fltU1, bolBridgeable)
+	if arrRuns.is_empty():
+		if not bolBridgesOnly:
+			arrOut.append(objRoad)
+		return
+	var fltCursor: float = fltU0
+	var arrPieces: Array[Vector3] = [] # (from, to, deck kind; -1 for dry), along the whole line
+	for vc3Run: Vector3 in arrRuns:
+		var fltA: float = maxf(vc3Run.x, fltU0)
+		var fltB: float = minf(vc3Run.y, fltU1)
+		if fltA > fltCursor:
+			arrPieces.append(Vector3(fltCursor, fltA, -1.0))
+		if int(vc3Run.z) > 0 and fltB > fltA:
+			arrPieces.append(Vector3(fltA, fltB, vc3Run.z))
+			var vc2LandA: Vector2 = vc2FullA + vc2Dir * vc3Run.x
+			var vc2LandB: Vector2 = vc2FullA + vc2Dir * vc3Run.y
+			objData.pckBridgeEnds.append(vc2LandA)
+			objData.pckBridgeEnds.append(vc2LandB)
+		fltCursor = maxf(fltCursor, fltB)
+	if fltCursor < fltU1:
+		arrPieces.append(Vector3(fltCursor, fltU1, -1.0))
+	for intI: int in range(arrPieces.size()):
+		var vc3Piece: Vector3 = arrPieces[intI]
+		var bolDeck: bool = vc3Piece.z > 0.0
+		if not bolDeck:
+			if bolBridgesOnly:
+				continue
+			# Short dry bits are dropped unless they join a bridge to the land.
+			var bolTouchesDeck: bool = (intI > 0 and arrPieces[intI - 1].z > 0.0) or (intI + 1 < arrPieces.size() and arrPieces[intI + 1].z > 0.0)
+			if vc3Piece.y - vc3Piece.x < (1.0 if bolTouchesDeck else 8.0):
+				continue
+		var objPiece: CityCellData.Road = CityCellData.Road.new()
+		objPiece.vc2A = vc2FullA + vc2Dir * vc3Piece.x
+		objPiece.vc2B = vc2FullA + vc2Dir * vc3Piece.y
+		objPiece.intClass = objRoad.intClass
+		objPiece.fltWidth = objRoad.fltWidth
+		objPiece.intLanes = objRoad.intLanes
+		objPiece.strName = objRoad.strName
+		objPiece.intRoadId = objRoad.intRoadId
+		objPiece.intBorderEdge = objRoad.intBorderEdge
+		objPiece.bolOuterHalf = objRoad.bolOuterHalf
+		if bolDeck:
+			objPiece.intDeck = int(vc3Piece.z)
+			# The whole crossing this piece is part of.
+			for vc3Run: Vector3 in arrRuns:
+				if vc3Run.x <= vc3Piece.x + 0.01 and vc3Run.y >= vc3Piece.y - 0.01:
+					objPiece.fltSpanStart = vc3Run.x - vc3Piece.x
+					objPiece.fltSpanLength = vc3Run.y - vc3Run.x
+					break
+			if objPiece.intDeck == CityCellData.Deck.BRIDGE:
+				objPiece.fltRise = minf(resSettings.fltBridgeRise, 0.05 * objPiece.fltSpanLength / PI)
+		arrOut.append(objPiece)
+
+
+## The stretches of a line over water that touch [fltU0, fltU1] (metres along the line from
+## vc2FullA), as Vector3(from, to, kind): kind 0 cut, Deck.BRIDGE or Deck.FLOATING. The line
+## is tested every FLT_WATER_STEP metres from its start, so every cell sees the same
+## stretches; a bridgeable stretch is followed past [fltU0, fltU1] to its true ends, and each
+## end is found to about half a metre.
+func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFullLen: float, fltU0: float, fltU1: float, bolBridgeable: bool) -> Array[Vector3]:
+	var fltStep: float = FLT_WATER_STEP
+	var fltMaxSpan: float = objRegion.resPreset.fltBridgeMaxSpan
+	var arrOut: Array[Vector3] = []
+	var intK0: int = floori(fltU0 / fltStep)
+	var intK1: int = ceili(fltU1 / fltStep)
+	var intK: int = intK0
+	while intK <= intK1:
+		if not _line_wet(objData, vc2FullA, vc2Dir, float(intK) * fltStep):
+			intK += 1
+			continue
+		# A wet run starts here: find its first and last wet spots (past the piece if bridging).
+		var intFirst: int = intK
+		var intLast: int = intK
+		var intLimit: int = ceili(fltMaxSpan / fltStep) + 2
+		var bolOpen: bool = false
+		while intLast + 1 <= intK1 and _line_wet(objData, vc2FullA, vc2Dir, float(intLast + 1) * fltStep):
+			intLast += 1
+		if bolBridgeable:
+			var intBack: int = intFirst
+			while intBack - 1 >= 0 and intLast - intBack < intLimit and _line_wet(objData, vc2FullA, vc2Dir, float(intBack - 1) * fltStep):
+				intBack -= 1
+			intFirst = intBack
+			while float(intLast + 1) * fltStep <= fltFullLen and intLast - intFirst < intLimit \
+					and _line_wet(objData, vc2FullA, vc2Dir, float(intLast + 1) * fltStep):
+				intLast += 1
+			bolOpen = intFirst - 1 < 0 or float(intLast + 1) * fltStep > fltFullLen or intLast - intFirst >= intLimit
+		var fltFrom: float = _shore_on_line(objData, vc2FullA, vc2Dir, float(intFirst - 1) * fltStep, float(intFirst) * fltStep)
+		var fltTo: float = _shore_on_line(objData, vc2FullA, vc2Dir, float(intLast + 1) * fltStep, float(intLast) * fltStep)
+		var intKind: int = 0
+		if bolBridgeable and not bolOpen and fltTo - fltFrom <= fltMaxSpan:
+			var vc2LandA: Vector2 = vc2FullA + vc2Dir * (fltFrom - 2.0)
+			var vc2LandB: Vector2 = vc2FullA + vc2Dir * (fltTo + 2.0)
+			if cell_builds(cell_at(objData.fltOriginX + vc2LandA.x, objData.fltOriginZ + vc2LandA.y)) \
+					and cell_builds(cell_at(objData.fltOriginX + vc2LandB.x, objData.fltOriginZ + vc2LandB.y)):
+				intKind = CityCellData.Deck.BRIDGE
+				var vc2Mid: Vector2 = vc2FullA + vc2Dir * ((fltFrom + fltTo) * 0.5)
+				if fltTo - fltFrom >= resSettings.fltFloatingBridgeMin and objRegion.is_lake(objData.fltOriginX + vc2Mid.x, objData.fltOriginZ + vc2Mid.y):
+					intKind = CityCellData.Deck.FLOATING
+		if fltTo > fltU0 and fltFrom < fltU1:
+			arrOut.append(Vector3(fltFrom, fltTo, float(intKind)))
+		intK = maxi(intLast, intK) + 1
+	return arrOut
+
+
+func _line_wet(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltU: float) -> bool:
+	var vc2P: Vector2 = vc2FullA + vc2Dir * fltU
+	return objRegion.is_water(objData.fltOriginX + vc2P.x, objData.fltOriginZ + vc2P.y)
+
+
+## Where the shore is between a dry spot and a wet spot on a line (metres along it), to about
+## half a metre.
+func _shore_on_line(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltDry: float, fltWet: float) -> float:
+	var fltA: float = fltDry
+	var fltB: float = fltWet
+	for intI: int in range(5):
+		var fltMid: float = (fltA + fltB) * 0.5
+		if _line_wet(objData, vc2FullA, vc2Dir, fltMid):
+			fltB = fltMid
+		else:
+			fltA = fltMid
+	return (fltA + fltB) * 0.5

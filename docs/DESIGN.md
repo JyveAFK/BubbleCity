@@ -48,7 +48,8 @@ Decided (Jyve, 2026-12-18):
   the light's angle.
 
 This is a living document. Open questions are listed at the end.
-Nothing here is code yet.
+M0, M1 and M2 are written; what was built and how it differs from the plan is noted at the
+end of section 12.
 
 ## 1. Reference reading
 
@@ -670,9 +671,56 @@ layout be tuned quickly without starting the game.
   an arterial into the next district.
 - Junctions are recorded as positions with a type (give way, all-way stop, lights,
   roundabout); the full node / edge graph that traffic needs comes with M2.
-- Roads stop at the water for now; bridges come with M2.
+- Roads stop at the water for now; bridges come with M2 (done, see M2 as built).
 - Region heights (hills, mountains, the base height) are stored in the presets for M4 but
   not used yet.
+
+### M2 as built (first pass)
+
+Written, not yet run (Jyve runs it first).
+
+- **One road sheet per district.** The carriageway is a single flat sheet over the district's
+  land (the whole outline, or the traced land on the shore). Blocks are raised pavement slabs
+  with 15 cm kerbs on top of it, so junctions of any shape, chamfered corners and the
+  waterfront road are simply the road left between blocks. Neighbouring outlines meet
+  exactly, so there are no gaps or overlaps at borders or junctions. Block corners are rounded
+  (2.5 m kerb radius) and alleys split their block's slab, down at road level.
+- **Border roads where the other district has no city**: the drawing cell paves the far half
+  too.
+- **Junctions known across borders.** Corner junctions and avenue-border crossings are now
+  decided from the cell ids alone (this moved a few M1 roundabouts), and each cell asks its
+  neighbours' grids where their streets end on the borders it draws. So every block that a
+  roundabout ring reaches is cut clear of it, and every border road's markings break, with stop
+  lines and signals, where any street meets it from either side.
+- **Markings** (traffic on the right, as in Seattle): streets have a dashed centre line;
+  arterials double yellow, lane lines and edge lines; diagonal avenues a raised planted
+  median with lane and edge lines (double yellow on their bridges). Markings break at every
+  crossing. Approaches get a stop line and zebra crossing at lights and all-way stops, and a
+  dashed give-way line where the narrower road gives way and at roundabout entries.
+  Roundabouts have a grass island and a dashed lane ring.
+- **Signals**: a pole on the right-hand kerb at each lights approach, an arm over the lanes and
+  a three-lamp head facing the traffic. Which lamp is lit is fixed for now; M10 runs them from
+  the clock.
+- **Shore.** Shore districts trace the coast on a 24 m grid, split 4 x 4 where the shore
+  crosses (marching squares, edges found to about 40 cm). Blocks keep `fltWaterfrontWidth`
+  (18 m) back from the water; the strip left is the waterfront road with a dashed centre line,
+  then a 4 m promenade and a stone parapet on a seawall that drops into the water. The parapet
+  opens where bridges land; streets that reach the water end at the parapet.
+- **Bridges.** Roads are tested for water every 10 m along their whole line (the same spots
+  from every cell). Arterials and diagonal avenues bridge a crossing up to the region's
+  `fltBridgeMaxSpan` if both ends land in the city; streets stop at the water. Crossings of a
+  lake longer than `fltFloatingBridgeMin` (250 m) are floating bridges, flat on pontoons like
+  I-90; the rest are arched (rising at most `fltBridgeRise`, under 5%) on piers every 40 m,
+  with railings. Bridges over cells with no city are still drawn.
+- **Collision**: one concave shape per cell (road sheet, kerbs, islands, medians, seawall,
+  parapet, bridges, signal poles), made one cell a frame for cells within
+  `fltCollisionRadius` (900 m). The M0 ground's flat collision plane is still there under it;
+  falling into the water waits for M5.
+- **Look**: a wet road shader (puddles that are nearly mirror-smooth, repeating every 400 m so
+  the floating origin never moves them); markings glow a little so they read at night.
+- **Not yet**: no lane arrows or street name signs; medians stay closed where a border road's
+  other side isn't known (border arterials have painted double yellow, not medians); the
+  waterfront road's centre line is dashes along the traced shore, not a true offset line.
 
 ## 13. Open questions
 
