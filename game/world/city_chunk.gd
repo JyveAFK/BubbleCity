@@ -17,6 +17,8 @@ const FLT_STREET_RANGE: float = 1400.0
 
 static var matBlockout: ShaderMaterial
 static var matRoad: ShaderMaterial
+## How much the building windows glow (CityNight.set_windows): 1 at night, 0 in the day.
+static var fltWindows: float = 1.0
 
 var vc2iCell: Vector2i
 var objData: CityCellData
@@ -34,6 +36,7 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 	if matBlockout == null:
 		matBlockout = ShaderMaterial.new()
 		matBlockout.shader = SHD_BLOCKOUT
+		matBlockout.set_shader_parameter("window_on", fltWindows)
 	if matRoad == null:
 		matRoad = ShaderMaterial.new()
 		matRoad.shader = SHD_ROAD
@@ -124,3 +127,11 @@ func _mesh(strName: String, arrArrays: Array) -> MeshInstance3D:
 	nodMesh.mesh = mshOut
 	nodMesh.material_override = matBlockout
 	return nodMesh
+
+
+## Sets how much the lit windows glow on every building (0 turns their emission off, for
+## daytime). Kept for the material if no chunk has made it yet.
+static func set_windows(fltOn: float) -> void:
+	fltWindows = clampf(fltOn, 0.0, 1.0)
+	if matBlockout != null:
+		matBlockout.set_shader_parameter("window_on", fltWindows)

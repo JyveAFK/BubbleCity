@@ -26,25 +26,26 @@ const STR_TIME_SHORT: Array[String] = ["Dusk", "Midnight", "Before dawn", "Clock
 ## For each fixed time of night (DUSK, MIDNIGHT, BEFORE_DAWN), then the two extra looks the
 ## clock passes through (SUNRISE, DAY): the sky's top and horizon colours, fog colour, ambient
 ## colour and energy, and the light: its angle (pitch, yaw degrees), colour and energy.
-## These are what apply_time() sets on the scene's Sun and environment.
+## These are what apply_time() sets on the scene's Sun and environment. "windows" is how
+## much the lit building windows glow (1 at night, 0 in daylight), set by set_windows().
 const DIC_TIME_ARRAY: Array[Dictionary] = [
 	{"top": Color(0.05, 0.06, 0.16), "horizon": Color(0.55, 0.22, 0.3), "fog": Color(0.25, 0.13, 0.2),
 		"ambient": Color(0.42, 0.33, 0.5), "ambient_energy": 0.5,
-		"light": Vector3(-6.0, -100.0, 0.0), "light_colour": Color(1.0, 0.5, 0.35), "light_energy": 0.35},
+		"light": Vector3(-6.0, -100.0, 0.0), "light_colour": Color(1.0, 0.5, 0.35), "light_energy": 0.35, "windows": 1.0},
 	{"top": Color(0.01, 0.008, 0.03), "horizon": Color(0.22, 0.07, 0.2), "fog": Color(0.09, 0.05, 0.12),
 		"ambient": Color(0.25, 0.22, 0.4), "ambient_energy": 0.35,
-		"light": Vector3(-38.0, 150.0, 0.0), "light_colour": Color(0.6, 0.7, 1.0), "light_energy": 0.25},
+		"light": Vector3(-38.0, 150.0, 0.0), "light_colour": Color(0.6, 0.7, 1.0), "light_energy": 0.25, "windows": 1.0},
 	{"top": Color(0.03, 0.05, 0.12), "horizon": Color(0.36, 0.31, 0.44), "fog": Color(0.2, 0.2, 0.28),
 		"ambient": Color(0.35, 0.38, 0.52), "ambient_energy": 0.45,
-		"light": Vector3(-5.0, 80.0, 0.0), "light_colour": Color(0.78, 0.72, 0.88), "light_energy": 0.18},
+		"light": Vector3(-5.0, 80.0, 0.0), "light_colour": Color(0.78, 0.72, 0.88), "light_energy": 0.18, "windows": 1.0},
 	# SUNRISE (clock only).
 	{"top": Color(0.2, 0.32, 0.55), "horizon": Color(0.95, 0.6, 0.45), "fog": Color(0.6, 0.5, 0.5),
 		"ambient": Color(0.6, 0.55, 0.6), "ambient_energy": 0.6,
-		"light": Vector3(-8.0, 95.0, 0.0), "light_colour": Color(1.0, 0.7, 0.5), "light_energy": 0.7},
+		"light": Vector3(-8.0, 95.0, 0.0), "light_colour": Color(1.0, 0.7, 0.5), "light_energy": 0.7, "windows": 0.35},
 	# DAY (the clock, and MIDDAY): overcast city daylight.
 	{"top": Color(0.35, 0.5, 0.75), "horizon": Color(0.7, 0.75, 0.82), "fog": Color(0.62, 0.66, 0.72),
 		"ambient": Color(0.75, 0.78, 0.85), "ambient_energy": 0.8,
-		"light": Vector3(-55.0, 20.0, 0.0), "light_colour": Color(1.0, 0.97, 0.9), "light_energy": 1.1},
+		"light": Vector3(-55.0, 20.0, 0.0), "light_colour": Color(1.0, 0.97, 0.9), "light_energy": 1.1, "windows": 0.0},
 ]
 const INT_SUNRISE: int = 3
 const INT_DAY: int = 4
@@ -92,6 +93,12 @@ static func short_name(intWhich: int) -> String:
 		var dicNow: Dictionary = Time.get_time_dict_from_system()
 		return "Clock %02d:%02d" % [int(dicNow["hour"]), int(dicNow["minute"])]
 	return STR_TIME_SHORT[clampi(intWhich, 0, STR_TIME_SHORT.size() - 1)]
+
+
+## How much the lit building windows glow (0 to 1) for time_values(): 0 in the day, so the
+## windows' emission is off. Sets the shared building material's window_on (CityChunk).
+static func set_windows(dicTime: Dictionary) -> void:
+	CityChunk.set_windows(float(dicTime.get("windows", 1.0)))
 
 
 ## A mix of two time_values() dictionaries, fltF from 0 (dicA) to 1 (dicB).
