@@ -21,7 +21,13 @@ Decided (Jyve, 2026-12-18):
 - Night for most of the time; dawn marks the end of a session.
 - Desktop only (no touch controls).
 - Districts are never built by hand: every value (block size, height, type...) can be
-  overridden in the inspector or from scripts, plus a height texture to raise areas.
+  overridden in the inspector or from scripts, plus a height texture that raises building
+  heights in some areas.
+- Terrain (Jyve, 2026-12-19): gently sloping hills from
+  [NoisyTerrain](https://github.com/JyveAFK/NoisyTerrain), with the ground itself lifted
+  (roads, blocks, sewer and subway all follow it). **But the city is built flat first**, so
+  the layout of streets and buildings can be judged on its own; the hills come in their own
+  milestone (M4) once that structure is settled. See 3.6.
 - Roads are always wet. The hoverbike can go anywhere, drains included.
 - Style: cyberpunk with a hint of fantasy (Shadowrun-like in spirit).
 - Code: VehicleControllers' type prefixes plus explicit types, e.g.
@@ -75,6 +81,7 @@ City (master seed, bounds)
 Road graph (arterials, diagonals, streets, alleys) + junctions
 Sewer graph (coarse, under the road graph)
 Subway network (2 km station grid, lines under the main roads, below the sewer)
+Ground height (flat until M4, then NoisyTerrain hills: one height function for everything)
 ```
 
 ### 3.1 Seeds
@@ -189,12 +196,83 @@ inspector or from a script:
 - **Height texture**: an optional `height_map` texture (a painted image or a
   `NoiseTexture2D`), tiled across the endless city at a set scale (`height_map_metres`),
   that raises building heights where it is bright, so some areas of the city tower over
-  others. A second strength value can also lift the ground itself (hills, with the roads
-  following), off by default.
+  others. It only changes building heights; the ground itself comes from the terrain (3.6).
 
 The city settings hold the arrays and the texture. A debug overlay (and the map tool) prints every
 cell id and block id, so you can see what to type into an override. Block ids stay valid as
 long as that district's grid angle and block size don't change.
+
+### 3.6 Terrain: gentle hills (M4, after the flat city)
+
+Until M4 the ground is flat (height 0 everywhere), so the street and building layout can be
+looked at and tuned on its own. Everything is written to ask one function for ground height
+from the start (`CityGen.ground_height(x, z)`, returning 0 for now), so switching the hills
+on later changes no layout code.
+
+**Source.** [NoisyTerrain](https://github.com/JyveAFK/NoisyTerrain)'s `addons/noise_terrain`
+is copied in (converted to the coding rules as it comes in, like SolarPunkGlider code; it was
+made in Godot 4.5.1, so check it in 4.8 when it arrives). What the city uses from it:
+
+- **`NoiseTerrainSettings` as the height function.** A small subclass,
+  `CityTerrainSettings`, overrides `_noise_height()` with gentle hills only: no mountains,
+  ridges, dunes, lakes or sea. Heights come only from world position and seed, are safe on
+  worker threads, and can be asked for any spot in any order, which is exactly what the
+  per-cell, on-demand city needs. Starting values: about 30 m between hilltop and valley
+  over about 2 km, plus a 6 m ripple over about 600 m, so most slopes stay under 5% and
+  hardly any pass 8%. A map tool check reports the steepest road in an area.
+- **`NoiseTerrainCellOverride`** for hand-tuned ground by value, not by hand-building: a
+  height texture in ADD mode for one big hill, REPLACE for a flat basin, per 4 km terrain
+  cell. A per-district `ground_scale` (0 = flat, 1 = normal hills) in `CityCellOverride` and
+  per district style (the corporate core sits on flatter ground, the gothic quarter on the
+  steepest), blended over about 100 m from the district border so there is never a step.
+- **The `NoiseTerrain` node** draws the ground only far out, past the city's own built
+  chunks, as the horizon and a safety net: trees and water off, sunk about 1 m inside the
+  built ring so it never shows through the city's ground. Its floating origin becomes the
+  one floating origin for the whole game (its `shift_distance` set to the city's ~2 km; the
+  city moves its nodes on `origin_shifted`), so there are never two origins fighting.
+
+**Roads.** The road graph stays 2D; heights are added when it is meshed.
+
+- Every node and every sample along an edge (about every 5 m) takes the ground height, so
+  roads follow the hills. Because the hills are this gentle, no smoothing is needed and road
+  and ground always agree.
+- A road is level from kerb to kerb (a slight crown only). Where the ground slopes across
+  it, the pavements take up the difference, then a low wall or steps at the lot line.
+- Junctions are a flat plane at the node's height, and approaches blend into it over a few
+  metres; roundabouts stay nearly level (under 3%).
+- Target grades: streets up to 8%, arterials and diagonals up to 5%. Where a stretch is
+  steeper, the road is cut in (retaining walls) or built up (an embankment) along it, and
+  alleys may turn into stairs, which suits walking and bikes.
+
+**Blocks and lots.**
+
+- The ground inside a block follows the terrain. Each lot gets a flat pad at its kerb
+  height; a building stands on the lowest corner of its footprint, with its base walls
+  carried down so nothing floats. Steep lots step into terraces with retaining walls and
+  steps; courtyards and plazas are terraced the same way.
+- The gothic quarter on a hill is the classic look: stepped streets, stair alleys, the
+  cathedral on the top.
+
+**Sewer.** Depths are measured from the street above.
+
+- Tunnels stay 8 to 15 m under the street but must also fall gently so water drains, so they
+  follow a smoothed version of the ground. Where the ground drops faster, a drop chamber
+  (stairs or a ramp down) keeps them in the band.
+- Open flood channels are placed where trunks cross valleys (low ground), which is where
+  real ones would be. Trench entrances are dug from their own lot's pad.
+
+**Subway.** It needs the gentlest grades of all (up to about 3.5%) and must stay below the
+sewer.
+
+- Each station's track level is the lowest ground along its own line segments (to the next
+  stations either way), minus 22 m. Between stations the track runs straight from one level
+  to the next, so it is always at least 22 m under the ground, below the sewer, and never
+  steep. Each station can work this out from its own neighbours, so it stays per-cell and
+  stable.
+- Stations on hills end up deeper below the street, with longer stairs and escalators.
+
+**Look (with M9).** Water runs downhill along the gutters, and puddles only gather on the
+flatter stretches and in dips (the wet road shader reads the slope).
 
 ## 4. Buildings, cables and look
 
@@ -251,7 +329,7 @@ long as that district's grid angle and block size don't change.
 
 ## 6. Traffic (later milestone)
 
-Moved after the city generation work (M9). The road graph keeps lanes and junction types
+Moved after the city generation work (M10). The road graph keeps lanes and junction types
 from M1, so traffic can be added without changing the generator. Cars can be crashed into
 and cause damage; the damage model is designed with it.
 
@@ -345,7 +423,7 @@ Below the drains, a metro network: deeper, straighter and sparser than anything 
   interchanges. The train you're on is always simulated. While you ride underground, the
   city around the station ahead is generated and streamed in, so it's ready when you
   climb out. Change trains at an interchange by walking to the other platform level.
-- Trains can hit you on the track (the damage model comes with traffic, M9).
+- Trains can hit you on the track (the damage model comes with traffic, M10).
 
 ## 9. Points of interest and delivery addresses
 
@@ -403,17 +481,18 @@ near the end.
 
 | # | Milestone | Done when |
 | --- | --- | --- |
-| M0 | **Project skeleton**: Godot 4.8 project, folders, title / options / pause / loading cover adapted from SolarPunkGlider (desktop only), empty world with a free-fly camera, city settings resource with the master seed | Play shows the title, Start opens an empty ground plane |
+| M0 | **Project skeleton**: Godot 4.8 project, folders, title / options / pause / loading cover adapted from SolarPunkGlider (desktop only), empty world with a free-fly camera, city settings resource with the master seed | Play shows the title, Start opens an empty flat ground plane |
 | M1 | **Layout data and map tool**: jittered-grid Voronoi districts with ids, generated per cell on demand; styles, diagonals from avenue regions, arterials, district grids, junction merge and types, blocks, alleys, lots, addresses; both override resources; a tool that draws any area to a PNG with ids | Same seed gives the same map; an override changes only its own cell; any area, however far out, comes out the same each time and joins its neighbours; the map looks like the references |
 | M2 | **Roads in 3D**: road, pavement and kerb meshes, junction polygons, chamfered corners, roundabouts, lane markings, signal heads, collision; chunk streaming and floating origin | Fly kilometres out over roads with no gaps or overlaps at junctions and no jitter |
 | M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps`, lot types by district style and height profile, window shader, door markers, cables over roads, distance LOD | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
-| M4 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
-| M5 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
-| M6 | **Sewer**: coarse drain graph, tunnel kit, trench entrances, open channels, stairs and grates on candidate lots | Walk or ride down an entrance into the drains and come out in another district |
-| M7 | **Subway**: station grid and ids, loop lines and interchanges, curved tunnels, stations with entrances, concourse and platforms, trains on a clock timetable, riding and changing trains, streaming the destination, `CitySubwayOverride`, lines and stations on the map | Walk down an entrance, ride a loop, change at an interchange and come up in a district far away, already built |
-| M8 | **Atmosphere**: night lighting, fog, wet roads, neon, steam from grates, city sound; dawn light as the end-of-session look | It looks and sounds like the place at night, and dawn reads as the end |
-| M9 | **Traffic and damage**: lane graph, lights from the clock, roundabout give-way, short looping cars near the player, crashes and damage | Light traffic that behaves, appearing only around you, that you can crash into |
-| M10 | **Hand-off to the game**: the `night` hook, polish, performance pass, desktop export | |
+| M4 | **Terrain: gentle hills** (once the flat city's structure is settled): NoisyTerrain addon brought in, `CityTerrainSettings`, `ground_height` switched from flat to hills, roads, junctions, lots and buildings on slopes (3.6), far ground from the `NoiseTerrain` node, one floating origin, height shading on the map tool | The same city now rolls over gentle hills with no gaps, floating buildings or roads cutting through the ground |
+| M5 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
+| M6 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
+| M7 | **Sewer**: coarse drain graph, tunnel kit, trench entrances, open channels, stairs and grates on candidate lots | Walk or ride down an entrance into the drains and come out in another district |
+| M8 | **Subway**: station grid and ids, loop lines and interchanges, curved tunnels, stations with entrances, concourse and platforms, trains on a clock timetable, riding and changing trains, streaming the destination, `CitySubwayOverride`, lines and stations on the map | Walk down an entrance, ride a loop, change at an interchange and come up in a district far away, already built |
+| M9 | **Atmosphere**: night lighting, fog, wet roads, neon, steam from grates, city sound; dawn light as the end-of-session look | It looks and sounds like the place at night, and dawn reads as the end |
+| M10 | **Traffic and damage**: lane graph, lights from the clock, roundabout give-way, short looping cars near the player, crashes and damage | Light traffic that behaves, appearing only around you, that you can crash into |
+| M11 | **Hand-off to the game**: the `night` hook, polish, performance pass, desktop export | |
 
 M1 is the one to get right: everything else reads its data, and the PNG map lets the layout
 be tuned quickly without building any 3D.
