@@ -40,7 +40,7 @@ func _ready() -> void:
 		nodSeedRow.add_child(nodPrevious)
 	nodSeedRow.add_child(Ui.button("Random", func() -> void: nodSeedBox.value = randi() % 100000))
 	nodColumn.add_child(Ui.row("City seed", nodSeedRow, 160.0))
-	nodColumn.add_child(Ui.row("Time of night", Ui.options(CityNight.STR_TIME_NAMES, GameSettings.intTimeOfNight,
+	nodColumn.add_child(Ui.row("Time of day", Ui.options(CityNight.STR_TIME_NAMES, GameSettings.intTimeOfNight,
 		func(intIndex: int) -> void: GameSettings.intTimeOfNight = intIndex), 160.0))
 	nodColumn.add_child(Ui.row("Region", Ui.options(CityRegionPreset.STR_PRESET_NAMES, GameSettings.intRegionPreset,
 		func(intIndex: int) -> void: GameSettings.intRegionPreset = intIndex), 160.0))

@@ -380,7 +380,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objData.fltGroundStep = maxf(resSettings.fltGroundStep, 5.0)
 	objData.fltWaterLevel = objRegion.resPreset.fltWaterLevel
 	objData.fltWaterfrontWidth = resSettings.fltWaterfrontWidth
-	objData.fltPromenadeWidth = resSettings.fltPromenadeWidth
+	objData.fltShoreParkWidth = resSettings.fltShoreParkWidth
 	objData.bolDriveOnLeft = resSettings.bolDriveOnLeft
 	objData.fltDensity = _best_density(vc2iCell, objData.pckPolygon)
 	_make_ground(objData)
@@ -412,7 +412,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	_make_addresses(objData)
 	_cut_roads_at_water(objData, dicAvenues)
 	if objData.bolShore:
-		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4)
+		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, maxf(resSettings.fltShoreParkWidth, 0.0))
 	return objData
 
 
@@ -478,8 +478,9 @@ static func _style_with_override(resStyle: CityDistrictStyle, resOverride: CityC
 	return resOut
 
 
-## The ground's squares: a world-aligned grid, each square belonging to the district its
-## centre is in (so neighbouring cells tile exactly), marked land band or water.
+## The ground's squares: a world-aligned grid, every square the district's outline touches
+## (each is clipped to the outline when drawn, so neighbouring cells tile exactly whether
+## they draw squares or, built, their own outline), marked land band or water by its centre.
 func _make_ground(objData: CityCellData) -> void:
 	var fltStep: float = objData.fltGroundStep
 	var rctBox: Rect2 = Rect2(objData.pckPolygon[0], Vector2.ZERO)
@@ -494,8 +495,14 @@ func _make_ground(objData: CityCellData) -> void:
 			var fltWx: float = (float(intX) + 0.5) * fltStep
 			var fltWz: float = (float(intZ) + 0.5) * fltStep
 			var vc2Local: Vector2 = Vector2(fltWx - objData.fltOriginX, fltWz - objData.fltOriginZ)
+			# Every square the outline touches (the mesher clips it to the outline), so this
+			# cell's ground meets a built neighbour's exactly, with no sawtooth gaps.
 			if not CityGeom.contains_convex(objData.pckPolygon, vc2Local):
-				continue
+				var fltH: float = fltStep * 0.5
+				var pckSquare: PackedVector2Array = PackedVector2Array([vc2Local + Vector2(-fltH, -fltH), vc2Local + Vector2(fltH, -fltH),
+					vc2Local + Vector2(fltH, fltH), vc2Local + Vector2(-fltH, fltH)])
+				if CityGeom.clip_convex(pckSquare, objData.pckPolygon).size() < 3:
+					continue
 			var vc4S: Vector4 = objRegion.sample_packed(fltWx, fltWz)
 			var intBand: int = int(vc4S.y)
 			if vc4S.x > 0.5:
@@ -934,7 +941,7 @@ static func _clear_roundabouts(pckBlock: PackedVector2Array, arrCircles: Array[V
 
 
 ## A shore block cut back so it keeps fltWaterfrontWidth from the water, leaving room for the
-## waterfront road and the seawall's promenade. The shore is taken as a straight line across
+## park and footpath along the seawall. The shore is taken as a straight line across
 ## the block (the coast bends over hundreds of metres, a block is about a hundred): its
 ## direction from where water is found round the block's points, its position from the
 ## nearest water straight out that way. Empty if water is all round it.
@@ -960,23 +967,48 @@ func _shore_clip(objData: CityCellData, pckBlock: PackedVector2Array) -> PackedV
 	if vc2Toward.length() < 0.5:
 		return PackedVector2Array()
 	var vc2N: Vector2 = vc2Toward.normalized()
-	# March out from the three points nearest the water until it is found.
-	arrPoints.sort_custom(func(vc2X: Vector2, vc2Y: Vector2) -> bool: return vc2X.dot(vc2N) > vc2Y.dot(vc2N))
+	# The shore along vc2N: the most landward water found from any of the block's points.
+	# A point already in the water marches back towards the land; a dry one marches out.
+	# (Taking the most landward one matters: a block reaching well out into the water would
+	# otherwise be cut at its far end and left standing in the sea.)
 	var fltShore: float = INF
 	var fltStep: float = 3.0
-	for intI: int in range(mini(3, arrPoints.size())):
-		var vc2P: Vector2 = arrPoints[intI]
-		var fltT: float = 0.0
-		while fltT <= fltSetback * 2.0 + fltStep:
-			var vc2Q: Vector2 = vc2P + vc2N * fltT
-			if objRegion.is_water(objData.fltOriginX + vc2Q.x, objData.fltOriginZ + vc2Q.y):
-				fltShore = minf(fltShore, vc2N.dot(vc2P) + fltT)
+	var fltBack: float = 400.0
+	for vc2P: Vector2 in arrPoints:
+		var fltAt: float = vc2N.dot(vc2P)
+		if _wet_local(objData, vc2P):
+			var fltT: float = fltStep
+			while fltT <= fltBack and _wet_local(objData, vc2P - vc2N * fltT):
+				fltT += fltStep
+			fltShore = minf(fltShore, fltAt - fltT + fltStep * 0.5)
+			continue
+		var fltOut: float = fltStep
+		while fltOut <= fltSetback + fltStep:
+			if _wet_local(objData, vc2P + vc2N * fltOut):
+				fltShore = minf(fltShore, fltAt + fltOut - fltStep * 0.5)
 				break
-			fltT += fltStep
+			fltOut += fltStep
 	if fltShore == INF:
 		return pckBlock
 	var pckOut: PackedVector2Array = CityGeom.clip_half_plane(pckBlock, vc2N, fltShore - fltSetback)
 	return pckOut if pckOut.size() >= 3 and CityGeom.area(pckOut) >= 60.0 else PackedVector2Array()
+
+
+## True if a road (not an alley) passes within a pavement's width of the lot, so cars can
+## get to it.
+func _road_reaches(objData: CityCellData, pckLot: PackedVector2Array) -> bool:
+	var fltReach: float = resSettings.fltPavementWidth + 2.0
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.intClass == CityCellData.RoadClass.ALLEY:
+			continue
+		for vc2P: Vector2 in pckLot:
+			if CityGeom.closest_on_segment(vc2P, objRoad.vc2A, objRoad.vc2B).distance_to(vc2P) < objRoad.fltWidth * 0.5 + fltReach:
+				return true
+	return false
+
+
+func _wet_local(objData: CityCellData, vc2P: Vector2) -> bool:
+	return objRegion.is_water(objData.fltOriginX + vc2P.x, objData.fltOriginZ + vc2P.y)
 
 
 ## A block outline cut by every diagonal that crosses it (the road's width taken out), as
@@ -1033,6 +1065,7 @@ func _make_block(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: Di
 	objBlock.vc2iBlock = vc2iBlock
 	objBlock.intPiece = intPiece
 	objBlock.pckPolygon = pckPiece
+	objBlock.bolWet = bolShore
 	var fltRoll: float = CitySettings.rand01([intBlockSeed, 71])
 	if fltRoll < resStyle.fltParkChance:
 		objBlock.intType = CityCellData.BlockType.PARK
@@ -1159,16 +1192,25 @@ func _make_lots(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: Dic
 			var fltArea: float = CityGeom.area(pckLot)
 			if fltArea < 6.0:
 				continue
+			# On the shore: a lot mostly in the water goes; one partly in it has no building,
+			# but is parking if a road reaches it, or a small park if not.
+			var bolPartWet: bool = false
 			if bolShore:
-				var vc2C: Vector2 = CityGeom.centroid(pckLot)
-				if objRegion.is_water(objData.fltOriginX + vc2C.x, objData.fltOriginZ + vc2C.y):
+				if _wet_local(objData, CityGeom.centroid(pckLot)):
 					continue
+				for vc2Corner: Vector2 in pckLot:
+					if _wet_local(objData, vc2Corner):
+						bolPartWet = true
+						break
 			var objLot: CityCellData.Lot = CityCellData.Lot.new()
 			objLot.intIndex = intIndex
 			objLot.pckPolygon = pckLot
 			objLot.fltLit = CitySettings.rand01([intBlockSeed, intIndex, 81])
 			var fltFull: float = (fltU1 - fltU0 - fltGap * 2.0) * (fltV1 - fltV0 - fltGap * 2.0)
-			if bolCourtyard:
+			if bolPartWet:
+				objLot.intType = CityCellData.LotType.PARKING if _road_reaches(objData, pckLot) else CityCellData.LotType.PARK
+				objBlock.bolWet = true
+			elif bolCourtyard:
 				objLot.intType = CityCellData.LotType.COURTYARD
 			elif fltArea < fltFull * 0.35:
 				# The leftover corner where a diagonal cut the block.

@@ -16,6 +16,9 @@ extends RefCounted
 ##   other roads cross, with stop lines, give-way lines and zebra crossings at junctions, and
 ##   signal heads at traffic lights. Border roads are painted by the cell that draws them,
 ##   which also knows where the other district's streets meet them (CityCellData.arrVirtualRoads).
+## - On the shore (Jyve, 2026-12-19) a park band with a footpath and parapet runs along the
+##   seawall; roads that reach the water end at it, except where a bridge lands. Blocks stand
+##   just behind it, and anything partly in the water is drawn on the land only.
 ## - Traffic keeps to the right (the template city is Seattle), or to the left where
 ##   CitySettings.bolDriveOnLeft is on.
 
@@ -53,6 +56,12 @@ const FLT_MIN_STRETCH: float = 15.0
 const FLT_ZEBRA_ROOM: float = 25.0
 ## Road class (CityCellData.RoadClass order) to rank: who gives way to whom.
 const INT_CLASS_RANK: Array[int] = [2, 3, 1, 0]
+## The shore park stands this high (a little over the pavements, so it never fights them).
+const Y_PARK: float = 0.17
+## The footpath along the top of the seawall, metres.
+const FLT_FOOTPATH: float = 3.0
+## No shore park, footpath or parapet this close to where a bridge lands, metres.
+const FLT_BRIDGE_CLEAR: float = 22.0
 ## How far into a road a block corner is rounded (the kerb radius), metres.
 const FLT_KERB_RADIUS: float = 2.5
 ## The raised median down the middle of a diagonal avenue, metres.
@@ -77,7 +86,7 @@ class Gap:
 ## shore, bridges and collision.
 static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilder]) -> void:
 	var objCol: CityMeshBuilder = dicB["collision"]
-	_land(objData, dicB["roads"], dicB["water"], objCol)
+	_land(objData, dicB["roads"], dicB["water"], dicB["slabs"], objCol)
 	_blocks(objData, dicB["slabs"], objCol)
 	_islands(objData, dicB["slabs"], dicB["markings"], objCol)
 	for pckIsland: PackedVector2Array in objData.arrIslands:
@@ -86,7 +95,7 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 		objCol.prism(pckRound, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
 	_markings(objData, dicB["markings"], dicB["slabs"], dicB["street"], objCol)
 	if objData.bolShore:
-		_shore(objData, dicB["slabs"], dicB["street"], dicB["markings"], objCol)
+		_shore(objData, dicB["slabs"], dicB["street"], objCol)
 	build_bridges(objData, dicB)
 	if objData.strPoi != "":
 		dicB["street"].prism(CityGeom.circle(objData.vc2Site, 3.0, 6), 0.0, 120.0, COL_POI, COL_POI, false, 0.0)
@@ -101,11 +110,15 @@ static func build_bridges(objData: CityCellData, dicB: Dictionary[String, CityMe
 
 # ---------------------------------------------------------------- road sheet and water
 
-static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: CityMeshBuilder, objSlabs: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	if objData.bolShore:
 		for pckPiece: PackedVector2Array in objData.arrLandPieces:
 			objRoads.flat(pckPiece, 0.0, COL_ASPHALT)
 			objCol.flat(pckPiece, 0.0, COL_ASPHALT)
+		# The park band along the water: roads that reach the shore end at its kerb.
+		for pckPiece: PackedVector2Array in objData.arrParkPieces:
+			objSlabs.prism(pckPiece, 0.0, Y_PARK, COL_KERB, COL_GRASS, false, 0.0)
+			objCol.prism(pckPiece, 0.0, Y_PARK, COL_KERB, COL_KERB, false, 0.0)
 		# The water under the whole district; the land sheet and seawall cover it on land.
 		objWater.flat(objData.pckPolygon, objData.fltWaterLevel, COL_WATER)
 	else:
@@ -152,6 +165,12 @@ static func _blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objCol: Ci
 			arrParts = arrSplit
 		for pckPart: PackedVector2Array in arrParts:
 			var pckRound: PackedVector2Array = rounded(pckPart, FLT_KERB_RADIUS)
+			if objBlock.bolWet and objData.bolShore:
+				# Partly in the water: only the parts on land.
+				for pckDry: PackedVector2Array in on_land(objData, pckRound):
+					objSlabs.prism(pckDry, 0.0, Y_KERB, COL_KERB, colPavement, false, 0.0)
+					objCol.prism(pckDry, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
+				continue
 			objSlabs.prism(pckRound, 0.0, Y_KERB, COL_KERB, colPavement, false, 0.0)
 			objCol.prism(pckRound, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
 
@@ -533,15 +552,11 @@ static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, fltSi
 
 # ---------------------------------------------------------------- shore
 
-## Along the shoreline: the seawall's face down into the water, a promenade with a kerb, a
-## stone parapet at the edge (with gaps where bridges land), and the waterfront road's centre
-## line behind it.
-static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: CityMeshBuilder, objMarks: CityMeshBuilder,
-		objCol: CityMeshBuilder) -> void:
-	var fltPromenade: float = objData.fltPromenadeWidth
+## Along the shoreline: the seawall's face down into the water, and (except where bridges
+## land) a footpath on top of the shore park with a stone parapet at the edge.
+static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltLow: float = objData.fltWaterLevel - 2.5
-	var colPavement: Color = COL_PAVEMENT
-	var fltLane: float = fltPromenade + (objData.fltWaterfrontWidth - fltPromenade) * 0.5
+	var fltWalk: float = minf(FLT_FOOTPATH, objData.fltShoreParkWidth)
 	for intI: int in range(0, objData.pckShore.size() - 1, 2):
 		var vc2P: Vector2 = objData.pckShore[intI]
 		var vc2Q: Vector2 = objData.pckShore[intI + 1]
@@ -553,30 +568,44 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		# Land is on the left of P -> Q (CityGeom's winding), the water on the right.
 		var vc2In: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x)
 		var vc3Water: Vector3 = Vector3(-vc2In.x, 0.0, -vc2In.y)
-		objStreet.quad_out(_v3(vc2P, 0.0), _v3(vc2Q, 0.0), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
-		objCol.quad_out(_v3(vc2P, 0.0), _v3(vc2Q, 0.0), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
-		var vc2Mid: Vector2 = (vc2P + vc2Q) * 0.5
-		var bolBridge: bool = false
-		for vc2End: Vector2 in objData.pckBridgeEnds:
-			if vc2End.distance_to(vc2Mid) < 16.0:
-				bolBridge = true
-				break
-		if bolBridge:
+		objStreet.quad_out(_v3(vc2P, Y_PARK), _v3(vc2Q, Y_PARK), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
+		objCol.quad_out(_v3(vc2P, Y_PARK), _v3(vc2Q, Y_PARK), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
+		if _near_bridge(objData, (vc2P + vc2Q) * 0.5):
 			continue
-		var pckWalk: PackedVector2Array = PackedVector2Array([vc2P, vc2Q, vc2Q + vc2In * fltPromenade, vc2P + vc2In * fltPromenade])
-		objSlabs.prism(pckWalk, 0.0, Y_KERB, COL_KERB, colPavement, false, 0.0)
-		objCol.prism(pckWalk, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
+		if fltWalk > 0.5:
+			var pckWalk: PackedVector2Array = PackedVector2Array([vc2P, vc2Q, vc2Q + vc2In * fltWalk, vc2P + vc2In * fltWalk])
+			objSlabs.prism(pckWalk, Y_PARK, Y_PARK + 0.03, COL_KERB, COL_PAVEMENT, false, 0.0)
 		var vc2WallA: Vector2 = vc2P - vc2Dir * 0.05 + vc2In * 0.25
 		var vc2WallB: Vector2 = vc2Q + vc2Dir * 0.05 + vc2In * 0.25
-		objStreet.wall(vc2WallA, vc2WallB, Y_KERB, Y_KERB, 0.9, 0.4, COL_STONE)
-		objCol.wall(vc2WallA, vc2WallB, Y_KERB, Y_KERB, 0.9, 0.4, COL_STONE)
-		if objData.fltWaterfrontWidth >= fltPromenade + 8.0:
-			var fltDash: float = minf(3.0, fltLen * 0.6)
-			var vc2C: Vector2 = vc2Mid + vc2In * fltLane
-			var vc2H: Vector2 = vc2Dir * (fltDash * 0.5)
-			var vc2W: Vector2 = vc2In * 0.06
-			objMarks.quad_out(_v3(vc2C - vc2H - vc2W, Y_MARK), _v3(vc2C + vc2H - vc2W, Y_MARK), _v3(vc2C + vc2H + vc2W, Y_MARK),
-				_v3(vc2C - vc2H + vc2W, Y_MARK), Vector3.UP, COL_WHITE)
+		objStreet.wall(vc2WallA, vc2WallB, Y_PARK, Y_PARK, 0.9, 0.4, COL_STONE)
+		objCol.wall(vc2WallA, vc2WallB, Y_PARK, Y_PARK, 0.9, 0.4, COL_STONE)
+
+
+## True near where a bridge lands (no park, footpath or parapet there: the road goes on).
+static func _near_bridge(objData: CityCellData, vc2At: Vector2) -> bool:
+	for vc2End: Vector2 in objData.pckBridgeEnds:
+		if vc2End.distance_to(vc2At) < FLT_BRIDGE_CLEAR:
+			return true
+	return false
+
+
+## The parts of a convex polygon that are on land (the shore tracer's land and park pieces).
+static func on_land(objData: CityCellData, pckPoly: PackedVector2Array) -> Array[PackedVector2Array]:
+	var arrOut: Array[PackedVector2Array] = []
+	var rctPoly: Rect2 = Rect2(pckPoly[0], Vector2.ZERO)
+	for vc2P: Vector2 in pckPoly:
+		rctPoly = rctPoly.expand(vc2P)
+	for arrPieces: Array[PackedVector2Array] in [objData.arrLandPieces, objData.arrParkPieces]:
+		for pckPiece: PackedVector2Array in arrPieces:
+			var rctPiece: Rect2 = Rect2(pckPiece[0], Vector2.ZERO)
+			for vc2P: Vector2 in pckPiece:
+				rctPiece = rctPiece.expand(vc2P)
+			if not rctPiece.intersects(rctPoly):
+				continue
+			var pckPart: PackedVector2Array = CityGeom.clip_convex(pckPiece, pckPoly)
+			if pckPart.size() >= 3 and absf(CityGeom.area(pckPart)) > 0.05:
+				arrOut.append(pckPart)
+	return arrOut
 
 
 # ---------------------------------------------------------------- bridges

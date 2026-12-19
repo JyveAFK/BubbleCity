@@ -55,11 +55,12 @@ const INT_MASK_32: int = 0xFFFFFFFF
 @export var bolDriveOnLeft: bool = false
 
 @export_group("Shore and bridges (M2)")
-## Blocks keep at least this far back from the water: the strip between is the waterfront
-## road (a promenade on the seawall, then the carriageway), metres.
-@export var fltWaterfrontWidth: float = 18.0
-## The promenade along the top of the seawall, metres.
-@export var fltPromenadeWidth: float = 4.0
+## Blocks keep at least this far back from the water (lots still partly in the water become
+## parking, or a small park where no road reaches them), metres.
+@export var fltWaterfrontWidth: float = 12.0
+## Along the water a band this wide is a park with a footpath on the seawall, not road: roads
+## that run down to the shore end there (except where a bridge lands), metres.
+@export var fltShoreParkWidth: float = 10.0
 ## The shoreline is traced on a grid of squares this size, each split 4 x 4 where the shore
 ## crosses it, metres (smaller: a smoother coast, slower shore cells).
 @export var fltShoreStep: float = 24.0
