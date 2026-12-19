@@ -9,6 +9,12 @@ extends RefCounted
 ##   Shift        fast (x5)               Mouse wheel  slower / faster (walking pace to ~1 km/s)
 ##   Right mouse  hold to look round (or Tab to capture the mouse)
 ##   Esc          menu (pauses)
+##
+## Exploring (M1):
+##   B            district borders and cell ids on the ground
+##   T            teleport to coordinates
+##   1 / 2 / 3    jump 10 / 100 / 1000 km ahead
+##   F3           show / hide the debug overlay
 
 const DIC_KEYS: Dictionary[String, Array] = {
 	"fly_forward": [KEY_W, KEY_UP],
@@ -20,6 +26,12 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"fly_fast": [KEY_SHIFT],
 	"fly_capture_mouse": [KEY_TAB],
 	"city_pause": [KEY_ESCAPE],
+	"city_borders": [KEY_B],
+	"city_teleport": [KEY_T],
+	"city_jump_10": [KEY_1],
+	"city_jump_100": [KEY_2],
+	"city_jump_1000": [KEY_3],
+	"city_hud": [KEY_F3],
 }
 const DIC_BUTTONS: Dictionary[String, Array] = {
 	"fly_up": [JOY_BUTTON_RIGHT_SHOULDER],

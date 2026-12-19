@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CityRegionPreset" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://game/city/region/city_region_preset.gd" id="1_preset"]
+[ext_resource type="Script" path="res://game/city/region/city_region_edge.gd" id="2_edge"]
+[ext_resource type="Script" path="res://game/city/overrides/city_water_override.gd" id="3_water"]
+
+[sub_resource type="Resource" id="Resource_north"]
+script = ExtResource("2_edge")
+fltFarmlandAt = 8000.0
+fltPlainsAt = 14000.0
+
+[sub_resource type="Resource" id="Resource_south"]
+script = ExtResource("2_edge")
+fltFarmlandAt = 8000.0
+fltPlainsAt = 14000.0
+
+[sub_resource type="Resource" id="Resource_east"]
+script = ExtResource("2_edge")
+fltWaterAt = 1200.0
+
+[sub_resource type="Resource" id="Resource_west"]
+script = ExtResource("2_edge")
+fltFarmlandAt = 8000.0
+fltPlainsAt = 14000.0
+
+[resource]
+script = ExtResource("1_preset")
+strName = "Lake and islands"
+fltIslandChance = 0.35
+fltIslandSize = 900.0
+fltCityRadius = 7000.0
+fltFringeWidth = 2000.0
+fltEdgeNoiseMetres = 500.0
+resNorth = SubResource("Resource_north")
+resSouth = SubResource("Resource_south")
+resEast = SubResource("Resource_east")
+resWest = SubResource("Resource_west")

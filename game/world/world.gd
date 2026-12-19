@@ -1,12 +1,15 @@
 extends Node3D
-## The world scene's root (M0): an empty, endless flat ground at night with a free-fly
-## camera. As it enters the tree it copies the city settings and sets the master seed chosen
-## on the title screen (GameSettings.intCitySeed); the sky and light follow the time of night
-## chosen there (GameSettings.intTimeOfNight, CityNight). Esc pauses (PauseMenu); the loading cover
-## hides the first frames. M1 adds the streamed city and the floating origin here.
+## The world scene's root (M1): the endless city streamed round a free-fly camera, as a flat
+## 3D blockout, with a floating origin so it holds together however far out you fly.
 ##
-## Made in code unless already in the scene: a FlyCamera, WorldEnvironment, Moon
-## (DirectionalLight3D) and CityGround placed in the scene are used as they are.
+## As it enters the tree it copies the city settings and sets the master seed (and region
+## preset, if one was picked) from the title screen. The Sun and WorldEnvironment are nodes in
+## game/world.tscn, so they can be edited there; the time of night (or the machine's clock)
+## only sets their colours and angle (CityNight.apply_time), unless bolTimeSetsLook is off.
+##
+## Keys (CityControls): Esc pauses (PauseMenu), B shows district borders and cell ids, T
+## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 hides the overlay.
+## The loading cover waits for the first ring of cells round the camera.
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
 const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
@@ -14,6 +17,11 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 ## The city's settings. Left empty: res://game/city/city_settings.tres. The world works on a
 ## copy, with the seed from the title screen.
 @export var resCitySettings: CitySettings
+## The scene's sun (or moon) and its WorldEnvironment.
+@export var nodSun: DirectionalLight3D
+@export var nodEnvironment: WorldEnvironment
+## Off: the time of night leaves the Sun and environment exactly as edited in the scene.
+@export var bolTimeSetsLook: bool = true
 ## Where the camera starts, and the point it looks at.
 @export var vc3StartPosition: Vector3 = Vector3(0.0, 60.0, 120.0)
 @export var vc3StartLookAt: Vector3 = Vector3(0.0, 0.0, 0.0)
@@ -22,7 +30,19 @@ var nodCamera: FlyCamera
 var nodPause: PauseMenu
 var nodConfirm: ConfirmPopup
 var nodCover: LoadingCover
+var nodTeleport: TeleportPopup
 var nodHud: Label
+var nodOrigin: CityOrigin
+var nodStreamer: CityStreamer
+var objLayout: CityLayout
+var resEnv: Environment
+var bolHud: bool = true
+var bolBorders: bool = false
+## The district under the camera, and what the HUD shows for it.
+var vc2iHudCell: Vector2i = Vector2i(2147483647, 0)
+var dicHudCell: Dictionary = {}
+var fltHudWait: float = 0.0
+var fltClockWait: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -31,49 +51,76 @@ func _enter_tree() -> void:
 		resCitySettings = load(STR_SETTINGS_PATH) as CitySettings
 	resCitySettings = resCitySettings.duplicate(true) as CitySettings
 	resCitySettings.intMasterSeed = GameSettings.intCitySeed
+	var intPreset: int = clampi(GameSettings.intRegionPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
+	if intPreset > 0:
+		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset
+		if resPreset != null:
+			resCitySettings.resRegionPreset = resPreset
 
 
 func _ready() -> void:
-	print("[World] City seed %d (layout sub-seed %d), %s" % [resCitySettings.intMasterSeed, resCitySettings.system_seed("layout"),
-		CityNight.STR_TIME_SHORT[clampi(GameSettings.intTimeOfNight, 0, 2)]])
-	var fltView: float = GameSettings.view_distance()
-	var nodEnv: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if nodEnv == null:
-		nodEnv = WorldEnvironment.new()
-		nodEnv.name = "WorldEnvironment"
-		add_child(nodEnv)
-	if nodEnv.environment == null:
-		nodEnv.environment = CityNight.make_environment(fltView, GameSettings.intTimeOfNight)
-	else:
-		# One set in the editor: a copy, so the time of night doesn't change the saved resource.
-		nodEnv.environment = nodEnv.environment.duplicate(true)
-	var nodMoon: DirectionalLight3D = get_node_or_null("Moon") as DirectionalLight3D
-	if nodMoon == null:
-		nodMoon = CityNight.make_moon(GameSettings.intTimeOfNight)
-		add_child(nodMoon)
-	CityNight.apply_time(CityNight.time_values(GameSettings.intTimeOfNight), nodMoon, nodEnv.environment)
+	_setup_look()
 	nodCamera = _find_existing("FlyCamera") as FlyCamera
 	if nodCamera == null:
 		nodCamera = FlyCamera.new()
 		nodCamera.name = "FlyCamera"
 		add_child(nodCamera)
 	nodCamera.current = true
-	_to_start()
+	nodCamera.position = vc3StartPosition
+	nodCamera.look_toward(vc3StartLookAt)
+
+	nodOrigin = CityOrigin.new()
+	nodOrigin.name = "CityOrigin"
+	nodOrigin.nodTarget = nodCamera
+	add_child(nodOrigin)
+	objLayout = CityLayout.new(resCitySettings)
+	CityGen.objLayout = objLayout
+	nodStreamer = CityStreamer.new()
+	nodStreamer.name = "City"
+	add_child(nodStreamer)
+	nodStreamer.setup(objLayout, nodOrigin, nodCamera)
+	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
+		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
+
+	# The horizon past the built ring: the M0 grid ground, a little below the city's own.
 	var nodGround: CityGround = _find_existing("CityGround") as CityGround
 	if nodGround == null:
 		nodGround = CityGround.new()
 		nodGround.name = "CityGround"
+		nodGround.fltHeightOffset = -3.0
 		add_child(nodGround)
 	nodGround.nodCamera = nodCamera
 	_make_ui()
+
+
+## The scene's Sun and WorldEnvironment, set for the time of night.
+func _setup_look() -> void:
+	if nodEnvironment == null:
+		nodEnvironment = _find_existing("WorldEnvironment") as WorldEnvironment
+	if nodSun == null:
+		nodSun = _find_existing("DirectionalLight3D") as DirectionalLight3D
+	if nodEnvironment == null or nodSun == null:
+		push_warning("[World] The scene needs a WorldEnvironment and a Sun (DirectionalLight3D): see game/world.tscn")
+	if nodEnvironment != null and nodEnvironment.environment != null:
+		# A copy, so the time of night never changes the saved resource.
+		nodEnvironment.environment = nodEnvironment.environment.duplicate(true)
+		resEnv = nodEnvironment.environment
+	_apply_time()
+
+
+func _apply_time() -> void:
+	if bolTimeSetsLook:
+		CityNight.apply_time(CityNight.time_values(GameSettings.intTimeOfNight), nodSun, resEnv)
 
 
 func _make_ui() -> void:
 	var nodLayer: CanvasLayer = CanvasLayer.new()
 	nodLayer.name = "Ui"
 	add_child(nodLayer)
-	nodHud = Ui.text("", 16)
-	nodHud.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	nodHud = Ui.text("", 15)
+	nodHud.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	nodHud.add_theme_constant_override("shadow_offset_x", 1)
+	nodHud.add_theme_constant_override("shadow_offset_y", 1)
 	nodHud.position = Vector2(16, 12)
 	nodLayer.add_child(nodHud)
 	nodPause = PauseMenu.new()
@@ -87,29 +134,118 @@ func _make_ui() -> void:
 	nodConfirm = ConfirmPopup.new()
 	nodConfirm.name = "ConfirmPopup"
 	nodLayer.add_child(nodConfirm)
+	nodTeleport = TeleportPopup.new()
+	nodTeleport.name = "TeleportPopup"
+	nodLayer.add_child(nodTeleport)
+	nodTeleport.teleport_to.connect(_teleport)
+	nodTeleport.teleport_to_cell.connect(func(vc2iCell: Vector2i) -> void:
+		var arrSite: Array[float] = objLayout.site_world(vc2iCell)
+		_teleport(arrSite[0], arrSite[1]))
+	nodTeleport.closed.connect(func() -> void: nodCamera.set_process(true))
 	var nodCoverLayer: CanvasLayer = CanvasLayer.new()
 	nodCoverLayer.name = "CoverLayer"
 	nodCoverLayer.layer = 10
 	add_child(nodCoverLayer)
 	nodCover = LoadingCover.new()
 	nodCover.name = "LoadingCover"
+	nodCover.cbIsReady = nodStreamer.first_ring_ready
 	nodCoverLayer.add_child(nodCover)
-	nodCover.set_stage("Laying out the ground...", 0.5)
+	nodCover.set_stage("Laying out the districts...", 0.05)
+	nodStreamer.chunk_added.connect(func(_vc2iCell: Vector2i) -> void:
+		if nodCover != null and not nodCover.bolIsCleared:
+			nodCover.set_stage("Building the city round you...", 0.1 + 0.9 * nodStreamer.first_ring_progress()))
 
 
-func _process(_fltDelta: float) -> void:
+func _process(fltDelta: float) -> void:
+	if GameSettings.intTimeOfNight == CityNight.TimeOfNight.CLOCK:
+		fltClockWait -= fltDelta
+		if fltClockWait <= 0.0:
+			fltClockWait = 5.0
+			_apply_time()
 	if nodHud == null or nodCamera == null:
 		return
+	fltHudWait -= fltDelta
+	if fltHudWait > 0.0:
+		return
+	fltHudWait = 0.1
+	nodHud.visible = bolHud
+	if bolHud:
+		nodHud.text = _hud_text()
+
+
+func _hud_text() -> String:
 	var vc3At: Vector3 = nodCamera.global_position
-	nodHud.text = "Seed %d   ·   %s   ·   %s   ·   x %.0f  z %.0f  height %.0f m   ·   %.1f km from the start" % [
-		resCitySettings.intMasterSeed, CityNight.STR_TIME_SHORT[clampi(GameSettings.intTimeOfNight, 0, 2)], _speed_text(nodCamera.fltSpeed), vc3At.x, vc3At.z,
-		vc3At.y - CityGen.ground_height(vc3At.x, vc3At.z), Vector2(vc3At.x, vc3At.z).length() / 1000.0]
+	var fltX: float = nodOrigin.world_x(vc3At.x)
+	var fltZ: float = nodOrigin.world_z(vc3At.z)
+	var vc2iCell: Vector2i = objLayout.cell_at(fltX, fltZ)
+	if vc2iCell != vc2iHudCell:
+		vc2iHudCell = vc2iCell
+		dicHudCell = objLayout.cell_summary(vc2iCell)
+	var dicRegion: Dictionary = objLayout.objRegion.sample(fltX, fltZ)
+	var strLand: String = "Water" if dicRegion["water"] else str(dicRegion["band_name"])
+	var arrLines: Array[String] = [
+		"Seed %d   ·   %s   ·   %s   ·   %s" % [resCitySettings.intMasterSeed, CityNight.short_name(GameSettings.intTimeOfNight),
+			objLayout.objRegion.resPreset.strName, _speed_text(nodCamera.fltSpeed)],
+		"World x %s  z %s m   ·   height %.0f m   ·   %s km from the start" % [_big(fltX), _big(fltZ),
+			vc3At.y - CityGen.ground_height(fltX, fltZ), _big(sqrt(fltX * fltX + fltZ * fltZ) / 1000.0, 1)],
+		"District %d, %d   ·   %s   ·   density %.2f   ·   %s" % [vc2iCell.x, vc2iCell.y, dicHudCell.get("style_name", "?"),
+			float(dicHudCell.get("density", 0.0)), strLand],
+		"Cells %d built, %d being made (ring %.1f km)   ·   origin shifts %d, origin at %s, %s" % [nodStreamer.loaded_count(),
+			nodStreamer.pending_count(), nodStreamer.fltRing / 1000.0, nodOrigin.intShifts, _big(float(nodOrigin.intOriginX)), _big(float(nodOrigin.intOriginZ))],
+		"B borders  ·  T teleport  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide",
+	]
+	return "\n".join(arrLines)
 
 
 func _unhandled_input(evInput: InputEvent) -> void:
-	if evInput.is_action_pressed("city_pause") and not get_tree().paused:
+	if get_tree().paused or nodTeleport.visible:
+		return
+	if evInput.is_action_pressed("city_pause"):
 		get_viewport().set_input_as_handled()
 		_pause()
+	elif evInput.is_action_pressed("city_borders"):
+		bolBorders = not bolBorders
+		nodStreamer.set_debug(bolBorders)
+	elif evInput.is_action_pressed("city_hud"):
+		bolHud = not bolHud
+		fltHudWait = 0.0
+	elif evInput.is_action_pressed("city_teleport"):
+		get_viewport().set_input_as_handled()
+		_open_teleport()
+	elif evInput.is_action_pressed("city_jump_10"):
+		_jump(10000.0)
+	elif evInput.is_action_pressed("city_jump_100"):
+		_jump(100000.0)
+	elif evInput.is_action_pressed("city_jump_1000"):
+		_jump(1000000.0)
+
+
+func _open_teleport() -> void:
+	nodCamera.set_process(false)
+	nodCamera.vc3Velocity = Vector3.ZERO
+	nodCamera.bolLooking = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var vc3At: Vector3 = nodCamera.global_position
+	nodTeleport.open("%.0f, %.0f" % [nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)])
+
+
+## Jumps fltMetres ahead (the way the camera faces, along the ground).
+func _jump(fltMetres: float) -> void:
+	var vc3Ahead: Vector3 = -nodCamera.global_transform.basis.z
+	var vc2Dir: Vector2 = Vector2(vc3Ahead.x, vc3Ahead.z)
+	if vc2Dir.length_squared() < 0.0001:
+		vc2Dir = Vector2(0.0, -1.0)
+	vc2Dir = vc2Dir.normalized()
+	var vc3At: Vector3 = nodCamera.global_position
+	_teleport(nodOrigin.world_x(vc3At.x) + float(vc2Dir.x) * fltMetres, nodOrigin.world_z(vc3At.z) + float(vc2Dir.y) * fltMetres)
+
+
+## Moves the camera to world x, z (keeping its height); the city round it is made afresh.
+func _teleport(fltX: float, fltZ: float) -> void:
+	print("[World] Teleport to %.1f, %.1f" % [fltX, fltZ])
+	nodCamera.vc3Velocity = Vector3.ZERO
+	nodOrigin.teleport(fltX, fltZ)
+	nodStreamer.clear_all()
 
 
 func _pause() -> void:
@@ -132,18 +268,40 @@ func _back_to_title() -> void:
 		return
 	get_tree().paused = false
 	GameSettings.save_settings()
+	CityGen.objLayout = null
 	get_tree().change_scene_to_file(STR_TITLE_SCENE)
 
 
+## Back to the start: the origin back at zero and the camera where it began.
 func _to_start() -> void:
-	nodCamera.global_position = vc3StartPosition
 	nodCamera.vc3Velocity = Vector3.ZERO
-	nodCamera.look_toward(vc3StartLookAt)
+	nodOrigin.teleport(vc3StartPosition.x, vc3StartPosition.z)
+	nodCamera.global_position = vc3StartPosition - Vector3(float(nodOrigin.intOriginX), 0.0, float(nodOrigin.intOriginZ))
+	nodCamera.look_toward(nodCamera.global_position + (vc3StartLookAt - vc3StartPosition))
+	nodStreamer.clear_all()
 
 
 ## The fly speed in words: m/s, and km/h for scale.
 func _speed_text(fltSpeed: float) -> String:
 	return "%.1f m/s (%.0f km/h)" % [fltSpeed, fltSpeed * 3.6]
+
+
+## A big number with thousands separators ("1,234,567"), intDecimals after the point.
+static func _big(fltValue: float, intDecimals: int = 0) -> String:
+	var intScale: int = 1
+	for intI: int in range(intDecimals):
+		intScale *= 10
+	var intScaled: int = roundi(absf(fltValue) * float(intScale))
+	var strSign: String = "-" if fltValue < 0.0 and intScaled != 0 else ""
+	var strWhole: String = str(intScaled / intScale)
+	var strOut: String = ""
+	while strWhole.length() > 3:
+		strOut = "," + strWhole.substr(strWhole.length() - 3) + strOut
+		strWhole = strWhole.substr(0, strWhole.length() - 3)
+	strOut = strWhole + strOut
+	if intDecimals > 0:
+		strOut += "." + str(intScaled % intScale).pad_zeros(intDecimals)
+	return strSign + strOut
 
 
 ## The first node of this class already in the scene (anywhere under this one), or null.

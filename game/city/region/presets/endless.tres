@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CityRegionPreset" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/city/region/city_region_preset.gd" id="1_preset"]
+[ext_resource type="Script" path="res://game/city/region/city_region_edge.gd" id="2_edge"]
+[ext_resource type="Script" path="res://game/city/overrides/city_water_override.gd" id="3_water"]
+
+[resource]
+script = ExtResource("1_preset")
+strName = "Endless"
+fltCityRadius = 0.0
+fltDowntownRadius = 1200.0

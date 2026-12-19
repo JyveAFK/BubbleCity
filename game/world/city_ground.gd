@@ -1,8 +1,9 @@
 class_name CityGround
 extends Node3D
-## The M0 ground: one big flat plane at CityGen.ground_height (0), with the grid shader, that
-## follows the camera in major-grid steps so it never ends, plus a flat collision plane.
-## M1 replaces it with the streamed city chunks.
+## A flat plane at CityGen.ground_height (0) plus fltHeightOffset, with the grid shader, that
+## follows the camera in major-grid steps so it never ends, plus a flat collision plane at the
+## ground. The title shows it as the empty ground; in the world (M1) it sits a few metres down,
+## under the streamed city's own ground, as the horizon past the built ring.
 
 const SHD_GRID: Shader = preload("res://game/world/ground_grid.gdshader")
 
@@ -12,6 +13,8 @@ const SHD_GRID: Shader = preload("res://game/world/ground_grid.gdshader")
 @export var fltHalfSize: float = 0.0
 ## The plane moves in steps of this many metres, to match the grid's major lines.
 @export var fltStep: float = 100.0
+## The plane's height above the ground (the collision stays at the ground).
+@export var fltHeightOffset: float = 0.0
 
 var nodPlane: MeshInstance3D
 
@@ -49,4 +52,4 @@ func _follow() -> void:
 	var vc3At: Vector3 = nodCam.global_position
 	var fltX: float = snappedf(vc3At.x, fltStep)
 	var fltZ: float = snappedf(vc3At.z, fltStep)
-	nodPlane.global_position = Vector3(fltX, CityGen.ground_height(fltX, fltZ), fltZ)
+	nodPlane.global_position = Vector3(fltX, CityGen.ground_height(fltX, fltZ) + fltHeightOffset, fltZ)

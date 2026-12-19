@@ -1,8 +1,10 @@
 @tool
 class_name CitySettings
 extends Resource
-## The city's settings: for M0, the master seed and the sub-seeds drawn from it (DESIGN.md 3.1).
-## Later milestones add the region, district and override values here.
+## The city's settings: the master seed and the sub-seeds drawn from it (DESIGN.md 3.1), the
+## district cells, roads and styles (3.2 to 3.4), the overrides (3.5), the region (3.7) and
+## the streaming (5). Every value the generator reads is here or in a resource hung off here,
+## so districts are tuned by value, never built by hand.
 ##
 ## Every seed is a pure function of the master seed and ids, never of the order things are
 ## made in, so a cell made again (or made on another thread) always comes out the same. The
@@ -18,6 +20,104 @@ const INT_MASK_32: int = 0xFFFFFFFF
 ## (GameSettings.intCitySeed).
 @export var intMasterSeed: int = 2026
 
+@export_group("District cells")
+## One district per square of this size, its centre jittered inside (a jittered grid). Cell
+## ids are the squares' coordinates, so they never change. Metres.
+@export var fltCellSize: float = 400.0
+## How far a district's centre can move from its square's middle, as a share of the size.
+@export_range(0.0, 0.45) var fltCellJitter: float = 0.35
+## One CityDistrictStyle per style, in CityDistrictStyle.Style order. A missing entry uses
+## the built-in values (the button below fills the list with them, to edit).
+@export var arrStyles: Array[CityDistrictStyle] = []
+@export_tool_button("Fill the styles with the built-in values") var cbFillStyles: Callable = fill_default_styles
+
+@export_group("Roads")
+## Share of district borders that are arterials (2 + 2 lanes); the rest are ordinary streets.
+@export_range(0.0, 1.0) var fltArterialChance: float = 0.55
+@export var fltArterialWidth: float = 22.0
+@export var fltDiagonalWidth: float = 26.0
+@export var fltAlleyWidth: float = 4.5
+## District borders that aren't arterials are ordinary two-lane streets this wide.
+@export var fltBorderStreetWidth: float = 11.0
+## Pavement round each block, metres.
+@export var fltPavementWidth: float = 3.0
+## Diagonal avenues: one coarse jittered grid of "avenue regions" this size, each seeding 0 to
+## fltAvenuesMax long straight avenues, fltAvenueLengthMin to Max long, metres.
+@export var fltAvenueRegionSize: float = 3000.0
+@export var intAvenuesMax: int = 2
+@export var fltAvenueLengthMin: float = 4000.0
+@export var fltAvenueLengthMax: float = 9000.0
+## Chance that a junction of three arterials (or two big roads) is a roundabout.
+@export_range(0.0, 1.0) var fltRoundaboutChance: float = 0.35
+## Chance that a street meeting an arterial gets traffic lights rather than give way.
+@export_range(0.0, 1.0) var fltStreetLightsChance: float = 0.25
+
+@export_group("Region")
+## The region's values: water, city size, bands each way, lakes (CityRegionPreset). Left
+## empty: the Endless preset.
+@export var resRegionPreset: CityRegionPreset
+## Values that win over the preset: property name to value, e.g. "fltCityRadius": 3000, or
+## "west.fltWaterAt": 1500 for one direction's band.
+@export var dicRegionOverrides: Dictionary = {}
+
+@export_group("Overrides")
+@export var arrCellOverrides: Array[CityCellOverride] = []
+@export var arrBlockOverrides: Array[CityBlockOverride] = []
+## Lakes and fills on top of the preset's own.
+@export var arrWaterOverrides: Array[CityWaterOverride] = []
+## Overrides by rule, for any cell asked about (extend CityOverrideProvider).
+@export var resOverrideProvider: CityOverrideProvider
+## Raises building heights where it is bright (only building heights), tiled across the city
+## every fltHeightMapMetres. A painted image or a NoiseTexture2D.
+@export var texHeightMap: Texture2D
+@export var fltHeightMapMetres: float = 4000.0
+## Brightest spots multiply heights by 1 + this.
+@export var fltHeightMapBoost: float = 1.5
+
+@export_group("Streaming")
+## The ring of cells kept built round the camera, metres; it grows with height by
+## fltRingPerHeight metres per metre up, to at most fltRingMax.
+@export var fltRingRadius: float = 2200.0
+@export var fltRingPerHeight: float = 1.2
+@export var fltRingMax: float = 5000.0
+## The ring that must be built before the loading cover clears, metres.
+@export var fltFirstRing: float = 700.0
+## The ground's squares (land, water and bands), metres.
+@export var fltGroundStep: float = 20.0
+## Worker threads making cells (0: one less than the processor count, at most 4).
+@export var intWorkers: int = 0
+## Milliseconds a frame may spend adding finished cells to the scene.
+@export var fltAddBudgetMs: float = 3.0
+
+
+## The style values for a CityDistrictStyle.Style.
+func style(intStyle: int) -> CityDistrictStyle:
+	if intStyle >= 0 and intStyle < arrStyles.size() and arrStyles[intStyle] != null:
+		return arrStyles[intStyle]
+	return CityDistrictStyle.default_for(intStyle)
+
+
+## Fills arrStyles with the built-in values (keeps any already set), so they can be edited.
+func fill_default_styles() -> void:
+	var arrNew: Array[CityDistrictStyle] = []
+	for intI: int in range(CityDistrictStyle.STR_STYLE_NAMES.size()):
+		if intI < arrStyles.size() and arrStyles[intI] != null:
+			arrNew.append(arrStyles[intI])
+		else:
+			arrNew.append(CityDistrictStyle.default_for(intI))
+	arrStyles = arrNew
+	notify_property_list_changed()
+
+
+## The region values to use: the preset (Endless if none) with dicRegionOverrides on top.
+func region_preset() -> CityRegionPreset:
+	var resPreset: CityRegionPreset = resRegionPreset
+	if resPreset == null:
+		resPreset = load(CityRegionPreset.STR_PRESET_PATHS[1]) as CityRegionPreset
+	if resPreset == null:
+		resPreset = CityRegionPreset.new()
+	return resPreset.with_overrides(dicRegionOverrides)
+
 
 ## The sub-seed for one system ("layout", "buildings", ...), from the master seed.
 func system_seed(strSystem: String) -> int:
@@ -32,6 +132,11 @@ func cell_seed(vc2iCell: Vector2i) -> int:
 ## A block's seed inside its cell: hash(cell_seed, block_id).
 func block_seed(vc2iCell: Vector2i, vc2iBlock: Vector2i) -> int:
 	return hash_ints([cell_seed(vc2iCell), vc2iBlock.x, vc2iBlock.y])
+
+
+## A number from 0 to 1 (never 1) from a list of ints, stable everywhere.
+static func rand01(arrValues: Array) -> float:
+	return float(hash_ints(arrValues)) / 4294967296.0
 
 
 ## Mixes a list of ints into one non-negative 32-bit seed (murmur3-style finaliser on each

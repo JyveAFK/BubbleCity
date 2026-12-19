@@ -6,8 +6,10 @@ extends Node3D
 ## (no music yet). The view eases to the time of night picked on the menu, as the glider's
 ## title eases to its time of day.
 ##
-## A Camera3D, WorldEnvironment or Moon (DirectionalLight3D) already in the scene is used as it
-## is instead of a new one; only what is missing is made.
+## The Sun (DirectionalLight3D) and WorldEnvironment are nodes in game/title.tscn, so they can be
+## edited there; the time of night only sets their colours and angle (CityNight.apply_time).
+## On the machine's clock (CityNight.TimeOfNight.CLOCK) the view keeps following the time.
+## A Camera3D already in the scene is used as it is.
 
 const STR_WORLD_SCENE: String = "res://game/world.tscn"
 
@@ -16,12 +18,18 @@ const STR_WORLD_SCENE: String = "res://game/world.tscn"
 @export var fltCircleRadius: float = 160.0
 ## Seconds for one circle.
 @export var fltCircleTime: float = 120.0
+## The scene's sun (or moon) and its WorldEnvironment.
+@export var nodSun: DirectionalLight3D
+@export var nodEnvironment: WorldEnvironment
+## Off: the time of night leaves the Sun and environment exactly as edited in the scene.
+@export var bolTimeSetsLook: bool = true
 
 var nodCamera: Camera3D
 var nodTitle: TitleMenu
-var nodMoon: DirectionalLight3D
 var resEnv: Environment
 var fltTime: float = 0.0
+## Seconds until the clock's look is next brought up to date.
+var fltClockWait: float = 0.0
 ## The time of night shown now (-1 before the first), its values as shown (eased between), and
 ## the tween easing them.
 var intShownTime: int = -1
@@ -32,18 +40,16 @@ var objTween: Tween
 func _ready() -> void:
 	GameSettings.setup()
 	var fltView: float = GameSettings.view_distance()
-	var nodEnv: WorldEnvironment = _find_existing("WorldEnvironment") as WorldEnvironment
-	if nodEnv == null:
-		nodEnv = WorldEnvironment.new()
-		nodEnv.name = "WorldEnvironment"
-		add_child(nodEnv)
-	if nodEnv.environment == null:
-		nodEnv.environment = CityNight.make_environment(fltView, GameSettings.intTimeOfNight)
-	resEnv = nodEnv.environment
-	nodMoon = _find_existing("DirectionalLight3D") as DirectionalLight3D
-	if nodMoon == null:
-		nodMoon = CityNight.make_moon(GameSettings.intTimeOfNight)
-		add_child(nodMoon)
+	if nodEnvironment == null:
+		nodEnvironment = _find_existing("WorldEnvironment") as WorldEnvironment
+	if nodSun == null:
+		nodSun = _find_existing("DirectionalLight3D") as DirectionalLight3D
+	if nodEnvironment == null or nodSun == null:
+		push_warning("[Title] The scene needs a WorldEnvironment and a Sun (DirectionalLight3D): see game/title.tscn")
+	if nodEnvironment != null and nodEnvironment.environment != null:
+		# A copy, so the time of night never changes the saved resource.
+		nodEnvironment.environment = nodEnvironment.environment.duplicate(true)
+		resEnv = nodEnvironment.environment
 	nodCamera = _find_existing("Camera3D") as Camera3D
 	if nodCamera == null:
 		nodCamera = Camera3D.new()
@@ -69,6 +75,11 @@ func _process(fltDelta: float) -> void:
 	fltTime += fltDelta
 	if intShownTime != GameSettings.intTimeOfNight:
 		_apply_time_of_night(intShownTime < 0)
+	elif intShownTime == CityNight.TimeOfNight.CLOCK and (objTween == null or not objTween.is_running()):
+		fltClockWait -= fltDelta
+		if fltClockWait <= 0.0:
+			fltClockWait = 1.0
+			_show_time(CityNight.time_values(CityNight.TimeOfNight.CLOCK))
 	_place()
 
 
@@ -89,7 +100,8 @@ func _apply_time_of_night(bolAtOnce: bool) -> void:
 
 func _show_time(dicTime: Dictionary) -> void:
 	dicShown = dicTime
-	CityNight.apply_time(dicTime, nodMoon, resEnv)
+	if bolTimeSetsLook:
+		CityNight.apply_time(dicTime, nodSun, resEnv)
 
 
 ## Start: the loading cover comes up at once (the same one the world shows while it builds),

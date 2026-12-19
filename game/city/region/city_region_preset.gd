@@ -1,0 +1,101 @@
+@tool
+class_name CityRegionPreset
+extends Resource
+## A full set of region values (DESIGN.md 3.7): water, city size, the bands each way, lakes,
+## islands, hills and mountains. CitySettings.resRegionPreset picks one, and any value in
+## CitySettings.dicRegionOverrides wins over it (keys are these property names, e.g.
+## "fltCityRadius", or "north.fltWaterAt" for a direction's value).
+## The heights (water level as a height, hills, mountains) are kept for M4; while the city is
+## flat (M1 to M3) the region only decides land or water, bands and density.
+
+## The presets the title screen offers, in order; index 0 keeps the city settings' own.
+const STR_PRESET_NAMES: Array[String] = ["From the city settings", "Endless: the city goes on forever",
+	"Seattle: sea to the west, long lakes, mountains east", "Lake and islands", "Sea with lakes",
+	"Inland: farmland and plains all round"]
+const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/endless.tres",
+	"res://game/city/region/presets/seattle.tres", "res://game/city/region/presets/lake_and_islands.tres",
+	"res://game/city/region/presets/sea_with_lakes.tres", "res://game/city/region/presets/inland.tres"]
+
+@export var strName: String = "Region"
+@export_group("Water")
+## The water surface's height. While the city is flat it sits a little below the city's
+## ground (0), behind a seawall.
+@export var fltWaterLevel: float = -1.5
+## Inside a water band: how often ground rises back above the water, and how big, metres.
+@export_range(0.0, 1.0) var fltIslandChance: float = 0.0
+@export var fltIslandSize: float = 900.0
+## Random lakes: how often (0: none), how big (metres across), and stretched along an angle
+## so they come out long and narrow.
+@export_range(0.0, 1.0) var fltLakeChance: float = 0.0
+@export var fltLakeSize: float = 900.0
+@export var fltLakeStretch: float = 3.0
+@export var fltLakeAngleDegrees: float = 0.0
+## Lakes, channels and islands placed by value.
+@export var arrWaterOverrides: Array[CityWaterOverride] = []
+## No random water nearer the start than this, metres.
+@export var fltStartClearRadius: float = 300.0
+@export_group("City size")
+## How far the city reaches from the start, metres (0: forever).
+@export var fltCityRadius: float = 0.0
+## The tower core round the start, metres (0: none; towers still cluster elsewhere).
+@export var fltDowntownRadius: float = 1200.0
+## How far the city takes to thin out, at its radius and ahead of each band, metres.
+@export var fltFringeWidth: float = 1500.0
+## Below this density (0 to 1) there is no city.
+@export var fltMinCityDensity: float = 0.08
+@export_group("Bands")
+@export var resNorth: CityRegionEdge
+@export var resSouth: CityRegionEdge
+@export var resEast: CityRegionEdge
+@export var resWest: CityRegionEdge
+## How far band edges and coasts wander, metres, and the size of the wiggles.
+@export var fltEdgeNoiseMetres: float = 500.0
+@export var fltEdgeNoiseScale: float = 2500.0
+@export_group("Villages (M3)")
+@export var fltVillageSpacing: float = 3000.0
+@export var fltVillageSize: float = 250.0
+@export_group("Hills and mountains (M4)")
+@export var fltHillsStartAt: float = 0.0
+@export var fltHillsFullAt: float = 0.0
+@export var fltHillHeight: float = 30.0
+@export var fltHillSize: float = 2000.0
+@export var bolHillsHaveBuildings: bool = true
+@export var fltHillBuildMaxSlope: float = 0.12
+@export_group("Crossings (M2, M8)")
+@export var fltBridgeMaxSpan: float = 700.0
+@export var fltSubwayMaxUnderwater: float = 1500.0
+
+
+## The four edges in order north, south, east, west (missing ones as empty edges).
+func edges() -> Array[CityRegionEdge]:
+	var arrOut: Array[CityRegionEdge] = []
+	for resEdge: CityRegionEdge in [resNorth, resSouth, resEast, resWest]:
+		arrOut.append(resEdge if resEdge != null else CityRegionEdge.new())
+	return arrOut
+
+
+## A copy with dicOverrides applied ("fltCityRadius": 3000, "west.fltWaterAt": 1500...).
+func with_overrides(dicOverrides: Dictionary) -> CityRegionPreset:
+	var resOut: CityRegionPreset = duplicate(true) as CityRegionPreset
+	var arrEdges: Array[CityRegionEdge] = resOut.edges()
+	resOut.resNorth = arrEdges[0]
+	resOut.resSouth = arrEdges[1]
+	resOut.resEast = arrEdges[2]
+	resOut.resWest = arrEdges[3]
+	var dicEdges: Dictionary[String, CityRegionEdge] = {"north": resOut.resNorth, "south": resOut.resSouth,
+		"east": resOut.resEast, "west": resOut.resWest}
+	for varKey: Variant in dicOverrides:
+		var strKey: String = str(varKey)
+		var varValue: Variant = dicOverrides[varKey]
+		if strKey.contains("."):
+			var strEdge: String = strKey.get_slice(".", 0).to_lower()
+			var strProp: String = strKey.get_slice(".", 1)
+			if dicEdges.has(strEdge) and strProp in dicEdges[strEdge]:
+				dicEdges[strEdge].set(strProp, varValue)
+			else:
+				push_warning("[CityRegion] Unknown region override '%s'" % strKey)
+		elif strKey in resOut:
+			resOut.set(strKey, varValue)
+		else:
+			push_warning("[CityRegion] Unknown region override '%s'" % strKey)
+	return resOut
