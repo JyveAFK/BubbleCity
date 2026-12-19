@@ -1,6 +1,6 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: volumes, view (detail and fullscreen), the fly camera's mouse look, and
+## The options card: volumes, view (detail, fullscreen and road puddles), the fly camera's mouse look, and
 ## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
 ## Adapted from SolarPunkGlider's options card (desktop only: no touch rows).
 
@@ -53,6 +53,13 @@ func _ready() -> void:
 		GameSettings.bolFullscreen = bolOn
 		_changed())
 	nodLeft.add_child(nodFullscreen)
+	var nodPuddles: CheckBox = CheckBox.new()
+	nodPuddles.text = "Puddles on the roads"
+	nodPuddles.button_pressed = GameSettings.bolPuddles
+	nodPuddles.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolPuddles = bolOn
+		_changed())
+	nodLeft.add_child(nodPuddles)
 
 	nodLeft.add_child(Ui.text("Fly camera", 26))
 	nodLeft.add_child(Ui.row("Mouse look", Ui.slider(GameSettings.fltMouseSensitivity, 0.2, 3.0, 0.05,
