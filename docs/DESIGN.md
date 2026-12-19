@@ -28,6 +28,9 @@ Decided (Jyve, 2026-12-18):
   (roads, blocks, sewer and subway all follow it). **But the city is built flat first**, so
   the layout of streets and buildings can be judged on its own; the hills come in their own
   milestone (M4) once that structure is settled. See 3.6.
+- M1 is an infinite, streamed city with a floating origin that can be explored by flying
+  around (Jyve, 2026-12-19), so the city can be checked for coherence far from the start
+  before any detail goes in. See 5 and 11.
 - Roads are always wet. The hoverbike can go anywhere, drains included.
 - Style: cyberpunk with a hint of fantasy (Shadowrun-like in spirit).
 - Code: VehicleControllers' type prefixes plus explicit types, e.g.
@@ -317,13 +320,25 @@ flatter stretches and in dips (the wet road shader reads the slope).
   and back gives the same city.
 - Border roads shared by two cells are made from both cells' ids in a fixed order, so both
   sides agree without talking to each other.
-- **Floating origin**: far from the start, float precision makes the world jitter. When the
-  player is more than about 2 km from the origin, everything shifts back so the player is
-  near zero again (the city's own coordinates stay in whole cells plus an offset).
+- **Floating origin** (from M1): far from the start, float precision makes the world jitter.
+  When the player (or the fly camera) is more than about 2 km from the origin, everything
+  shifts back so the player is near zero again. The city's own coordinates stay in whole
+  cells plus a local offset (integer cell x/z and a float inside the cell), so a position a
+  thousand kilometres out is as exact as one at the start. A `CityOrigin` node owns the
+  shift and emits `origin_shifted(offset: Vector3)` with a `shift_distance` export, the
+  same shape as NoisyTerrain's, so in M4 one of the two can hand over to the other without
+  changing anything that listens (3.6).
 - Cells and their meshes far behind are freed; cell overrides still apply when the cell is
   made again.
 - **Meshes** are built per chunk (around 200 m) in rings around the player, nearest first,
-  behind the SolarPunkGlider-style loading cover for the first ring.
+  behind the SolarPunkGlider-style loading cover for the first ring. Generation runs on a
+  worker thread with a per-frame budget for adding nodes, so flying fast never stalls a frame;
+  the ring radius grows with camera height so the view from high up is filled too.
+- **The M1 blockout** is what streams first: flat road ribbons coloured by road class,
+  pavements as raised slabs, roundabout discs, block slabs tinted by district style, and one
+  box per lot sized from the height profile and height texture. It is cheap enough that the
+  ring can reach several kilometres, and later milestones swap each piece for the real mesh
+  in the same chunk slot (roads in M2, buildings in M3).
 - Distant chunks use merged low-detail boxes; Godot visibility ranges handle the switch.
 - Building meshes of a type share materials so they batch; props use `MultiMeshInstance3D`.
 
@@ -482,9 +497,9 @@ near the end.
 | # | Milestone | Done when |
 | --- | --- | --- |
 | M0 | **Project skeleton**: Godot 4.8 project, folders, title / options / pause / loading cover adapted from SolarPunkGlider (desktop only), empty world with a free-fly camera, city settings resource with the master seed | Play shows the title, Start opens an empty flat ground plane |
-| M1 | **Layout data and map tool**: jittered-grid Voronoi districts with ids, generated per cell on demand; styles, diagonals from avenue regions, arterials, district grids, junction merge and types, blocks, alleys, lots, addresses; both override resources; a tool that draws any area to a PNG with ids | Same seed gives the same map; an override changes only its own cell; any area, however far out, comes out the same each time and joins its neighbours; the map looks like the references |
-| M2 | **Roads in 3D**: road, pavement and kerb meshes, junction polygons, chamfered corners, roundabouts, lane markings, signal heads, collision; chunk streaming and floating origin | Fly kilometres out over roads with no gaps or overlaps at junctions and no jitter |
-| M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps`, lot types by district style and height profile, window shader, door markers, cables over roads, distance LOD | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
+| M1 | **Infinite explorable city (flat blockout)**: the layout data (jittered-grid Voronoi districts with ids, generated per cell on demand; styles, diagonals from avenue regions, arterials, district grids, junction merge and types, blocks, alleys, lots, addresses; both override resources); chunk streaming in rings on a worker thread and the floating origin (5); the blockout in 3D (road ribbons by class, pavements, roundabouts, block slabs by district, one box per lot from the height profile); an exploring fly camera (speed from walking pace up to ~1 km/s, scroll to change speed, climb high for an overview); a debug overlay with the true world position in cells, current district id and style, distance from start, chunks loaded and shifts so far; a teleport-to-coordinates and "jump 10 / 100 / 1000 km" key; a toggle for district borders and cell ids drawn on the ground; the map tool that draws any area to a PNG with ids | Fly in a straight line for tens of kilometres in any direction, or jump 1000 km out, and the city is still a coherent city: districts, arterials and diagonals keep joining across cell borders, nothing repeats in an obvious pattern, there are no gaps, seams or jitter, and frames stay smooth while flying fast. Flying away and back (or jumping to the same coordinates twice) gives the same city, an override changes only its own cell, and the PNG of an area matches what you fly over |
+| M2 | **Roads in 3D**: road, pavement and kerb meshes replacing the blockout ribbons in the same chunks, junction polygons, chamfered corners, roundabouts, lane markings, signal heads, collision | Fly kilometres out over roads with no gaps or overlaps at junctions |
+| M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps` replacing the blockout lot boxes, lot types by district style and height profile, window shader, door markers, cables over roads, distance LOD | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
 | M4 | **Terrain: gentle hills** (once the flat city's structure is settled): NoisyTerrain addon brought in, `CityTerrainSettings`, `ground_height` switched from flat to hills, roads, junctions, lots and buildings on slopes (3.6), far ground from the `NoiseTerrain` node, one floating origin, height shading on the map tool | The same city now rolls over gentle hills with no gaps, floating buildings or roads cutting through the ground |
 | M5 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
 | M6 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
@@ -494,8 +509,10 @@ near the end.
 | M10 | **Traffic and damage**: lane graph, lights from the clock, roundabout give-way, short looping cars near the player, crashes and damage | Light traffic that behaves, appearing only around you, that you can crash into |
 | M11 | **Hand-off to the game**: the `night` hook, polish, performance pass, desktop export | |
 
-M1 is the one to get right: everything else reads its data, and the PNG map lets the layout
-be tuned quickly without building any 3D.
+M1 is the one to get right: everything else reads its data and streams through its chunks.
+Being able to fly far out from the start shows early whether the endless city holds together
+(coherent districts and roads, no visible repeats, no seams), and the PNG map still lets the
+layout be tuned quickly without starting the game.
 
 ## 12. Suggestions
 
