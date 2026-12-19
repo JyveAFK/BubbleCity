@@ -16,7 +16,8 @@ extends RefCounted
 ##   other roads cross, with stop lines, give-way lines and zebra crossings at junctions, and
 ##   signal heads at traffic lights. Border roads are painted by the cell that draws them,
 ##   which also knows where the other district's streets meet them (CityCellData.arrVirtualRoads).
-## - Traffic keeps to the right (the template city is Seattle).
+## - Traffic keeps to the right (the template city is Seattle), or to the left where
+##   CitySettings.bolDriveOnLeft is on.
 
 const Y_MARK: float = 0.04
 const Y_OUTER: float = 0.03
@@ -43,6 +44,15 @@ const COL_POI: Color = Color(0.2, 0.95, 1.0, 3.0)
 const COL_LAMPS_ON: Array[Color] = [Color(1.0, 0.08, 0.04, 4.0), Color(1.0, 0.6, 0.05, 4.0), Color(0.1, 1.0, 0.45, 4.0)]
 const COL_LAMPS_OFF: Array[Color] = [Color(0.2, 0.03, 0.02, 0.05), Color(0.2, 0.12, 0.02, 0.05), Color(0.02, 0.2, 0.08, 0.05)]
 
+## Roads crossing at less than this (the sine of the angle, 0.5 = 30 degrees) run alongside
+## or merge rather than cross.
+const FLT_SHALLOW: float = 0.5
+## A stretch between two junctions shorter than this is part of the junction (unpainted).
+const FLT_MIN_STRETCH: float = 15.0
+## Zebra crossings need at least this much road between junctions.
+const FLT_ZEBRA_ROOM: float = 25.0
+## Road class (CityCellData.RoadClass order) to rank: who gives way to whom.
+const INT_CLASS_RANK: Array[int] = [2, 3, 1, 0]
 ## How far into a road a block corner is rounded (the kerb radius), metres.
 const FLT_KERB_RADIUS: float = 2.5
 ## The raised median down the middle of a diagonal avenue, metres.
@@ -70,6 +80,10 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 	_land(objData, dicB["roads"], dicB["water"], objCol)
 	_blocks(objData, dicB["slabs"], objCol)
 	_islands(objData, dicB["slabs"], dicB["markings"], objCol)
+	for pckIsland: PackedVector2Array in objData.arrIslands:
+		var pckRound: PackedVector2Array = rounded(pckIsland, 1.2)
+		dicB["slabs"].prism(pckRound, 0.0, Y_KERB, COL_KERB, COL_GRASS, false, 0.0)
+		objCol.prism(pckRound, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
 	_markings(objData, dicB["markings"], dicB["slabs"], dicB["street"], objCol)
 	if objData.bolShore:
 		_shore(objData, dicB["slabs"], dicB["street"], dicB["markings"], objCol)
@@ -222,11 +236,17 @@ static func _mark_road(objData: CityCellData, objRoad: CityCellData.Road, arrCro
 	var vc2R: Vector2 = Vector2(-vc2D.y, vc2D.x)
 	var arrGaps: Array[Gap] = []
 	for objQ: CityCellData.Road in arrCrossers:
-		if objQ == objRoad:
+		if objQ == objRoad or (objQ.intRoadId == objRoad.intRoadId and objQ.intClass == objRoad.intClass):
 			continue
 		var vc2Q: Vector2 = objQ.direction()
 		var fltSin: float = absf(vc2D.cross(vc2Q))
-		if fltSin < 0.25:
+		if fltSin < FLT_SHALLOW:
+			# Running alongside or merging at a shallow angle: where this road runs inside the
+			# bigger one, only the bigger one is painted, and this one gives way as it joins.
+			if _outranks(objQ, objRoad):
+				var vc2Inside: Vector2 = _inside_stretch(objRoad, objQ)
+				if vc2Inside.y > vc2Inside.x:
+					arrGaps.append(_gap(vc2Inside.x, vc2Inside.y, CityCellData.JunctionType.GIVE_WAY, true))
 			continue
 		var varCross: Variant = CityGeom.segment_cross(objRoad.vc2A - vc2D * 0.5, objRoad.vc2B + vc2D * 0.5, objQ.vc2A - vc2Q * 0.5, objQ.vc2B + vc2Q * 0.5)
 		if varCross == null:
@@ -235,9 +255,7 @@ static func _mark_road(objData: CityCellData, objRoad: CityCellData.Road, arrCro
 		var fltS: float = (vc2X - objRoad.vc2A).dot(vc2D)
 		var fltHalf: float = objQ.fltWidth * 0.5 / fltSin + objRoad.fltWidth * 0.5 * absf(vc2D.dot(vc2Q)) / fltSin + 1.0
 		var intType: int = _junction_type_at(objData, vc2X)
-		var bolMinor: bool = objRoad.fltWidth < objQ.fltWidth - 0.5 \
-			or (absf(objRoad.fltWidth - objQ.fltWidth) <= 0.5 and objRoad.intRoadId < objQ.intRoadId)
-		arrGaps.append(_gap(fltS - fltHalf, fltS + fltHalf, intType, bolMinor))
+		arrGaps.append(_gap(fltS - fltHalf, fltS + fltHalf, intType, _outranks(objQ, objRoad)))
 	for vc3Circle: Vector3 in arrCircles:
 		var vc2C: Vector2 = Vector2(vc3Circle.x, vc3Circle.y)
 		var fltRing: float = vc3Circle.z + 1.0
@@ -268,17 +286,61 @@ static func _mark_road(objData: CityCellData, objRoad: CityCellData.Road, arrCro
 		var objAfter: Gap = arrMerged[intI] if intI < arrMerged.size() else null
 		var fltP0: float = fltCursor
 		var fltP1: float = fltLen if objAfter == null else maxf(objAfter.fltFrom, fltCursor)
-		if fltP1 - fltP0 > 1.0:
+		var bolClosed0: bool = objBefore != null and objBefore.fltTo > 0.0
+		var bolClosed1: bool = objAfter != null and objAfter.fltFrom < fltLen
+		# A short stretch between two junctions is part of the junction: nothing painted, so
+		# the two junctions' lines and crossings never double up.
+		var bolInJunction: bool = bolClosed0 and bolClosed1 and fltP1 - fltP0 < FLT_MIN_STRETCH
+		if fltP1 - fltP0 > 1.0 and not bolInJunction:
 			var fltBack0: float = 0.0
 			var fltBack1: float = 0.0
-			if objBefore != null and objBefore.fltTo > 0.0:
-				fltBack0 = _approach(objRoad, fltP0, -1, objBefore.intTypeTo, objBefore.bolMinorTo, fltP1 - fltP0, objMarks, objStreet, objCol)
-			if objAfter != null and objAfter.fltFrom < fltLen:
-				fltBack1 = _approach(objRoad, fltP1, 1, objAfter.intTypeFrom, objAfter.bolMinorFrom, fltP1 - fltP0, objMarks, objStreet, objCol)
+			if bolClosed0:
+				fltBack0 = _approach(objData, objRoad, fltP0, -1, objBefore.intTypeTo, objBefore.bolMinorTo, fltP1 - fltP0, arrCrossers,
+					objMarks, objStreet, objCol)
+			if bolClosed1:
+				fltBack1 = _approach(objData, objRoad, fltP1, 1, objAfter.intTypeFrom, objAfter.bolMinorFrom, fltP1 - fltP0, arrCrossers,
+					objMarks, objStreet, objCol)
 			_lane_lines(objRoad, fltP0 + fltBack0, fltP1 - fltBack1, objMarks, objSlabs, objCol)
 		if objAfter != null:
 			fltCursor = maxf(fltCursor, objAfter.fltTo)
 		objBefore = objAfter
+
+
+## True if road A is the bigger road (diagonal avenue, then arterial, then street; then the
+## wider; then by id), so road B gives way to it and stops its markings inside it.
+static func _outranks(objA: CityCellData.Road, objB: CityCellData.Road) -> bool:
+	var fltA: float = float(INT_CLASS_RANK[objA.intClass]) * 1000.0 + objA.fltWidth
+	var fltB: float = float(INT_CLASS_RANK[objB.intClass]) * 1000.0 + objB.fltWidth
+	if absf(fltA - fltB) > 0.25:
+		return fltA > fltB
+	return objA.intRoadId > objB.intRoadId
+
+
+## The stretch of road A (metres along it, as Vector2(from, to)) whose middle line runs inside
+## road B's carriageway, sampled every 2 m (empty, from > to, if none).
+static func _inside_stretch(objA: CityCellData.Road, objB: CityCellData.Road) -> Vector2:
+	var fltLen: float = objA.length()
+	var vc2D: Vector2 = objA.direction()
+	var fltReach: float = objB.fltWidth * 0.5 + 0.5
+	# Quick test: closest approach of the two segments.
+	var fltNear: float = minf(minf(CityGeom.closest_on_segment(objA.vc2A, objB.vc2A, objB.vc2B).distance_to(objA.vc2A),
+		CityGeom.closest_on_segment(objA.vc2B, objB.vc2A, objB.vc2B).distance_to(objA.vc2B)),
+		minf(CityGeom.closest_on_segment(objB.vc2A, objA.vc2A, objA.vc2B).distance_to(objB.vc2A),
+		CityGeom.closest_on_segment(objB.vc2B, objA.vc2A, objA.vc2B).distance_to(objB.vc2B)))
+	if fltNear > fltReach and CityGeom.segment_cross(objA.vc2A, objA.vc2B, objB.vc2A, objB.vc2B) == null:
+		return Vector2(1.0, 0.0)
+	var fltFrom: float = INF
+	var fltTo: float = -INF
+	var intSteps: int = maxi(1, ceili(fltLen / 2.0))
+	for intK: int in range(intSteps + 1):
+		var fltS: float = fltLen * float(intK) / float(intSteps)
+		var vc2P: Vector2 = objA.vc2A + vc2D * fltS
+		if CityGeom.closest_on_segment(vc2P, objB.vc2A, objB.vc2B).distance_to(vc2P) < fltReach:
+			fltFrom = minf(fltFrom, fltS)
+			fltTo = maxf(fltTo, fltS)
+	if fltFrom == INF:
+		return Vector2(1.0, 0.0)
+	return Vector2(fltFrom - 1.0, fltTo + 1.0)
 
 
 static func _gap(fltFrom: float, fltTo: float, intType: int, bolMinor: bool) -> Gap:
@@ -310,15 +372,18 @@ static func _junction_type_at(objData: CityCellData, vc2At: Vector2) -> int:
 ## coming back. A stop line (lights, all-way stop) with a zebra crossing in front, or a
 ## dashed give-way line (giving way, roundabouts), and a signal at lights. Returns how far
 ## back from fltS the lane markings stop.
-static func _approach(objRoad: CityCellData.Road, fltS: float, intSign: int, intType: int, bolMinor: bool, fltRoom: float,
-		objMarks: CityMeshBuilder, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> float:
+static func _approach(objData: CityCellData, objRoad: CityCellData.Road, fltS: float, intSign: int, intType: int, bolMinor: bool, fltRoom: float,
+		arrCrossers: Array[CityCellData.Road], objMarks: CityMeshBuilder, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> float:
 	var fltSign: float = float(intSign)
+	# The side this traffic's lanes are on: the right of its way, or the left where the city
+	# drives on the left.
+	var fltSide: float = fltSign * (-1.0 if objData.bolDriveOnLeft else 1.0)
 	var fltHalf: float = objRoad.fltWidth * 0.5
 	var bolStop: bool = intType == CityCellData.JunctionType.LIGHTS or intType == CityCellData.JunctionType.ALL_WAY_STOP
 	var bolGiveWay: bool = intType == CityCellData.JunctionType.ROUNDABOUT or (intType == CityCellData.JunctionType.GIVE_WAY and bolMinor)
 	if not bolStop and not bolGiveWay:
 		return 0.0
-	var bolZebra: bool = bolStop and objRoad.fltWidth >= 8.0 and fltRoom > 12.0
+	var bolZebra: bool = bolStop and objRoad.fltWidth >= 8.0 and fltRoom >= FLT_ZEBRA_ROOM
 	var fltLineAt: float = fltS - fltSign * (4.2 if bolZebra else 0.6)
 	if bolZebra:
 		# Bars along the road, across its whole width, between the junction and the stop line.
@@ -328,9 +393,9 @@ static func _approach(objRoad: CityCellData.Road, fltS: float, intSign: int, int
 		while fltOff + 0.5 <= fltHalf - 0.5:
 			_road_rect(objMarks, objRoad, minf(fltZ0, fltZ1), maxf(fltZ0, fltZ1), fltOff, fltOff + 0.5, Y_MARK, COL_WHITE)
 			fltOff += 1.1
-	# The line across the lanes coming in (the right-hand half for this traffic).
-	var fltIn0: float = fltSign * 0.15
-	var fltIn1: float = fltSign * (fltHalf - 0.3)
+	# The line across the lanes coming in.
+	var fltIn0: float = fltSide * 0.15
+	var fltIn1: float = fltSide * (fltHalf - 0.3)
 	var fltL0: float = minf(fltIn0, fltIn1)
 	var fltL1: float = maxf(fltIn0, fltIn1)
 	var fltS0: float = minf(fltLineAt, fltLineAt - fltSign * 0.4)
@@ -343,7 +408,7 @@ static func _approach(objRoad: CityCellData.Road, fltS: float, intSign: int, int
 			_road_rect(objMarks, objRoad, fltS0, fltS1, fltOff, minf(fltOff + 0.6, fltL1), Y_MARK, COL_WHITE)
 			fltOff += 1.0
 	if intType == CityCellData.JunctionType.LIGHTS:
-		_signal(objRoad, fltLineAt - fltSign * 0.6, intSign, objStreet, objCol)
+		_signal(objRoad, fltLineAt - fltSign * 0.6, intSign, fltSide, arrCrossers, objStreet, objCol)
 	return (fltS - fltLineAt) * fltSign + 1.0
 
 
@@ -429,22 +494,30 @@ static func _surface_y(objRoad: CityCellData.Road, fltS: float) -> float:
 
 
 ## A traffic signal for the traffic coming up to fltS (intSign as in _approach): a pole on
-## the right-hand kerb, an arm out over the lanes, and a head facing the traffic. Which lamp
-## is lit is fixed for now (M10 runs them from the clock).
-static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+## the kerb on its lanes' side (fltSide: 1 right of the road's way, -1 left), an arm out over
+## the lanes, and a head facing the traffic. No signal where the pole would stand in another
+## road (where roads merge there is no kerb). Which lamp is lit is fixed for now (M10 runs
+## them from the clock).
+static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, fltSide: float, arrCrossers: Array[CityCellData.Road],
+		objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltSign: float = float(intSign)
 	var vc2D: Vector2 = objRoad.direction()
 	var vc2R: Vector2 = Vector2(-vc2D.y, vc2D.x)
 	var fltHalf: float = objRoad.fltWidth * 0.5
-	var vc2Base: Vector2 = objRoad.vc2A + vc2D * fltS + vc2R * (fltSign * (fltHalf + 0.7))
+	var vc2Base: Vector2 = objRoad.vc2A + vc2D * fltS + vc2R * (fltSide * (fltHalf + 0.7))
+	for objQ: CityCellData.Road in arrCrossers:
+		if objQ == objRoad:
+			continue
+		if CityGeom.closest_on_segment(vc2Base, objQ.vc2A, objQ.vc2B).distance_to(vc2Base) < objQ.fltWidth * 0.5 + 0.6:
+			return
 	var vc3R: Vector3 = Vector3(vc2R.x, 0.0, vc2R.y)
 	var vc3D: Vector3 = Vector3(vc2D.x, 0.0, vc2D.y)
 	objStreet.box(_v3(vc2Base, 3.0), vc3R * 0.12, Vector3(0.0, 3.0, 0.0), vc3D * 0.12, COL_POLE)
 	objCol.box(_v3(vc2Base, 3.0), vc3R * 0.12, Vector3(0.0, 3.0, 0.0), vc3D * 0.12, COL_POLE)
 	var fltArm: float = minf(fltHalf, 6.5)
-	var vc2ArmMid: Vector2 = vc2Base - vc2R * (fltSign * fltArm * 0.5)
+	var vc2ArmMid: Vector2 = vc2Base - vc2R * (fltSide * fltArm * 0.5)
 	objStreet.box(_v3(vc2ArmMid, 5.85), vc3R * (fltArm * 0.5), Vector3(0.0, 0.08, 0.0), vc3D * 0.08, COL_POLE)
-	var vc2Head: Vector2 = vc2Base - vc2R * (fltSign * (fltArm - 0.4))
+	var vc2Head: Vector2 = vc2Base - vc2R * (fltSide * (fltArm - 0.4))
 	objStreet.box(_v3(vc2Head, 5.1), vc3R * 0.22, Vector3(0.0, 0.62, 0.0), vc3D * 0.2, COL_HEAD)
 	# The lamps on the face towards the traffic (which drives along fltSign * D).
 	var vc3Face: Vector3 = -vc3D * fltSign
