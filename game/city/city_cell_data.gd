@@ -9,11 +9,20 @@ enum RoadClass { ARTERIAL, DIAGONAL, STREET, ALLEY }
 enum JunctionType { GIVE_WAY, ALL_WAY_STOP, LIGHTS, ROUNDABOUT }
 enum BlockType { BUILDINGS, PLAZA, PARK, LANDMARK, COURTYARD_BLOCK }
 enum Deck { GROUND, BRIDGE, FLOATING }
-enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK, PARKING }
+enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK, PARKING, CONTAINERS }
+## Piers on the waterfront (M3): a plain pier, a container quay with cranes, a ferry terminal.
+enum PierKind { PIER, CRANES, FERRY }
+## Buildings out past the city (M3), the SolarPunkGlider placeholders: houses round a
+## village's crossroads and the farmsteads in the fields.
+enum RuralKind { COTTAGE, FARMHOUSE, BARN, SHED, SILO, CHAPEL }
 
 const STR_ROAD_CLASS_NAMES: Array[String] = ["Arterial", "Diagonal avenue", "Street", "Alley"]
 const STR_LOT_TYPE_NAMES: Array[String] = ["Empty", "Skyscraper", "Mid-rise", "Gothic", "Shop", "Warehouse",
-	"Landmark", "Courtyard", "Plaza", "Kiosk", "Park", "Parking"]
+	"Landmark", "Courtyard", "Plaza", "Kiosk", "Park", "Parking", "Container yard"]
+## The ModelOverride ids the rural placeholders are meant to go by (Jyve's tool for swapping
+## them for real models later), by RuralKind.
+const STR_RURAL_MODEL_IDS: Array[String] = ["village/cottage", "village/farmhouse", "village/barn", "village/shed",
+	"village/silo", "village/chapel"]
 
 
 class Road:
@@ -169,6 +178,30 @@ var arrParkPieces: Array[PackedVector2Array] = []
 var arrParking: Array[Parking] = []
 
 
+## A pier (M3): a deck from the shore out over the water, along vc2Dir from vc2Root.
+class Pier:
+	extends RefCounted
+	var intKind: int = 0 # PierKind.PIER
+	var vc2Root: Vector2
+	## Out over the water.
+	var vc2Dir: Vector2 = Vector2.RIGHT
+	var fltLength: float = 40.0
+	var fltWidth: float = 10.0
+	## The deck's outline.
+	var pckPolygon: PackedVector2Array
+	var intSeed: int = 0
+
+
+## A building out past the city (M3): which placeholder, where its footprint's middle is,
+## which way its front (door) faces, radians from +z, and its seed.
+class RuralBuilding:
+	extends RefCounted
+	var intKind: int = 0 # RuralKind.COTTAGE
+	var vc2Position: Vector2
+	var fltAngle: float = 0.0
+	var intSeed: int = 0
+
+
 ## A car park on a block cut back from the water: the outline, and the cut line the bays
 ## run along (vc2Normal . p = fltLine, vc2Normal pointing at the water).
 class Parking:
@@ -176,6 +209,17 @@ class Parking:
 	var pckPolygon: PackedVector2Array
 	var vc2Normal: Vector2
 	var fltLine: float = 0.0
+
+
+## How much magic shows in the district (its style's fltFantasyAmount, M3 details).
+var fltFantasy: float = 0.0
+## Shore districts (M3): piers, container quays and ferry terminals along the water.
+var arrPiers: Array[Pier] = []
+## Out past the city (M3): village and farm buildings standing in this cell (each in the one
+## cell its middle is in), and the village lanes that cross it (whole dry pieces; the mesher
+## clips their ribbons to the outline, so they meet the next cell's exactly).
+var arrRural: Array[RuralBuilding] = []
+var arrVillageRoads: Array[Road] = []
 
 
 ## A local position as world metres (x, z), in 64-bit floats.

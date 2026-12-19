@@ -10,6 +10,9 @@ var pckVerts: PackedVector3Array = PackedVector3Array()
 var pckNormals: PackedVector3Array = PackedVector3Array()
 var pckColours: PackedColorArray = PackedColorArray()
 var pckUvs: PackedVector2Array = PackedVector2Array()
+## M3: building walls carry their own coordinates (metres along the wall, scaled so a whole
+## number of window columns fits, and metres above the building's foot); zero elsewhere.
+var pckUv2s: PackedVector2Array = PackedVector2Array()
 
 func is_empty() -> bool:
 	return pckVerts.is_empty()
@@ -23,6 +26,7 @@ func _tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Col
 		pckNormals.append(vc3N)
 		pckColours.append(colIn)
 		pckUvs.append(vc2Uv)
+		pckUv2s.append(Vector2.ZERO)
 
 
 ## A flat polygon (convex, local x z) facing up at height fltY.
@@ -121,6 +125,109 @@ func wall(vc2A: Vector2, vc2B: Vector2, fltYA: float, fltYB: float, fltHeight: f
 			Vector3(vc2Out.x, 0.0, vc2Out.y), colIn)
 
 
+## A triangle whose front faces vc3Out (the winding is turned round if needed).
+func tri_out(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3Out: Vector3, colIn: Color, vc2Uv: Vector2 = Vector2.ZERO) -> void:
+	var vc3N: Vector3 = vc3Out.normalized()
+	var vc3Front: Vector3 = -((vc3B - vc3A).cross(vc3C - vc3A))
+	if vc3Front.dot(vc3N) < 0.0:
+		_tri(vc3A, vc3C, vc3B, vc3N, colIn, vc2Uv)
+	else:
+		_tri(vc3A, vc3B, vc3C, vc3N, colIn, vc2Uv)
+
+
+## A triangle facing the way its corners wind (Godot's clockwise front), normal worked out.
+func tri_auto(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, colIn: Color, vc2Uv: Vector2 = Vector2.ZERO) -> void:
+	var vc3N: Vector3 = -((vc3B - vc3A).cross(vc3C - vc3A))
+	if vc3N.length_squared() < 0.0000001:
+		return
+	_tri(vc3A, vc3B, vc3C, vc3N.normalized(), colIn, vc2Uv)
+
+
+## A box (transformed by xfIn) of full size vc3Size round its origin, all faces out. For the
+## placeholders (CityPlaceholders), which are built in their own frame and placed with xfIn.
+func box_xf(xfIn: Transform3D, vc3Size: Vector3, colIn: Color, vc2Uv: Vector2 = Vector2.ZERO) -> void:
+	var vc3H: Vector3 = vc3Size * 0.5
+	var vc3C: Vector3 = xfIn.origin
+	var vc3X: Vector3 = xfIn.basis.x * vc3H.x
+	var vc3Y: Vector3 = xfIn.basis.y * vc3H.y
+	var vc3Z: Vector3 = xfIn.basis.z * vc3H.z
+	for arrFace: Array in [[vc3X, vc3Y, vc3Z], [-vc3X, vc3Y, vc3Z], [vc3Y, vc3Z, vc3X], [-vc3Y, vc3Z, vc3X], [vc3Z, vc3X, vc3Y], [-vc3Z, vc3X, vc3Y]]:
+		var vc3F: Vector3 = arrFace[0]
+		var vc3U: Vector3 = arrFace[1]
+		var vc3V: Vector3 = arrFace[2]
+		var vc3Mid: Vector3 = vc3C + vc3F
+		var vc3Out: Vector3 = vc3F if vc3F.length_squared() > 0.0000001 else Vector3.UP
+		var vc3P0: Vector3 = vc3Mid - vc3U - vc3V
+		var vc3P1: Vector3 = vc3Mid + vc3U - vc3V
+		var vc3P2: Vector3 = vc3Mid + vc3U + vc3V
+		var vc3P3: Vector3 = vc3Mid - vc3U + vc3V
+		tri_out(vc3P0, vc3P1, vc3P2, vc3Out, colIn, vc2Uv)
+		tri_out(vc3P0, vc3P2, vc3P3, vc3Out, colIn, vc2Uv)
+
+
+## A cone or cylinder along +y from vc3Base (radius fltR0 at the foot, fltR1 at the top;
+## fltR1 0 makes a point), intSides round, coloured colFoot to colTop.
+func cone(vc3Base: Vector3, fltR0: float, fltR1: float, fltHeight: float, intSides: int, colFoot: Color, colTop: Color) -> void:
+	var fltSlope: float = (fltR0 - fltR1) / maxf(fltHeight, 0.001)
+	for intI: int in range(intSides):
+		var fltA0: float = TAU * float(intI) / float(intSides)
+		var fltA1: float = TAU * float(intI + 1) / float(intSides)
+		var vc3D0: Vector3 = Vector3(cos(fltA0), 0.0, sin(fltA0))
+		var vc3D1: Vector3 = Vector3(cos(fltA1), 0.0, sin(fltA1))
+		var vc3Out: Vector3 = ((vc3D0 + vc3D1) * 0.5 + Vector3(0.0, fltSlope, 0.0)).normalized()
+		var vc3P00: Vector3 = vc3Base + vc3D0 * fltR0
+		var vc3P10: Vector3 = vc3Base + vc3D1 * fltR0
+		var vc3P01: Vector3 = vc3Base + vc3D0 * fltR1 + Vector3(0.0, fltHeight, 0.0)
+		var vc3P11: Vector3 = vc3Base + vc3D1 * fltR1 + Vector3(0.0, fltHeight, 0.0)
+		tri_out(vc3P00, vc3P10, vc3P01, vc3Out, colFoot)
+		if fltR1 > 0.0:
+			tri_out(vc3P10, vc3P11, vc3P01, vc3Out, colTop)
+	if fltR1 > 0.0:
+		var vc3Top: Vector3 = vc3Base + Vector3(0.0, fltHeight, 0.0)
+		for intI: int in range(intSides):
+			var fltA0: float = TAU * float(intI) / float(intSides)
+			var fltA1: float = TAU * float(intI + 1) / float(intSides)
+			tri_out(vc3Top, vc3Top + Vector3(cos(fltA0), 0.0, sin(fltA0)) * fltR1, vc3Top + Vector3(cos(fltA1), 0.0, sin(fltA1)) * fltR1,
+				Vector3.UP, colTop)
+
+
+## A building (M3): the polygon from fltY0 up to fltY1 with a flat roof and walls for the
+## building shader. UV.x is the window style (whole part, CityBuildings.WindowStyle) plus the
+## building's own seed (fractional part, 0 to 0.99); UV.y the share of windows lit. Each wall
+## gets UV2 = (metres along it, stretched a little so a whole number of fltColumn wide window
+## columns fits, metres above fltY0), so windows line up with the building's corners.
+func building(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: Color, colRoof: Color, intStyle: int, fltLit: float,
+		fltSeed: float, fltColumn: float) -> void:
+	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
+	var intCount: int = pckP.size()
+	if intCount < 3:
+		return
+	flat(pckP, fltY1, colRoof)
+	var vc2Uv: Vector2 = Vector2(float(intStyle) + clampf(fltSeed, 0.0, 0.99), fltLit)
+	var fltH: float = fltY1 - fltY0
+	for intI: int in range(intCount):
+		var vc2A: Vector2 = pckP[intI]
+		var vc2B: Vector2 = pckP[(intI + 1) % intCount]
+		var vc2D: Vector2 = vc2B - vc2A
+		var fltLen: float = vc2D.length()
+		if fltLen < 0.01:
+			continue
+		var fltU1: float = fltLen
+		if fltColumn > 0.0:
+			fltU1 = maxf(1.0, roundf(fltLen / fltColumn)) * fltColumn
+		var vc2Out: Vector2 = Vector2(vc2D.y, -vc2D.x) / fltLen
+		var vc3N: Vector3 = Vector3(vc2Out.x, 0.0, vc2Out.y)
+		var arrCorners: Array[Vector3] = [Vector3(vc2A.x, fltY0, vc2A.y), Vector3(vc2B.x, fltY0, vc2B.y),
+			Vector3(vc2B.x, fltY1, vc2B.y), Vector3(vc2A.x, fltY1, vc2A.y)]
+		var arrWall: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(fltU1, 0.0), Vector2(fltU1, fltH), Vector2(0.0, fltH)]
+		for intK: int in [0, 1, 2, 0, 2, 3]:
+			pckVerts.append(arrCorners[intK])
+			pckNormals.append(vc3N)
+			pckColours.append(colWall)
+			pckUvs.append(vc2Uv)
+			pckUv2s.append(arrWall[intK])
+
+
 ## The arrays for ArrayMesh.add_surface_from_arrays().
 func arrays() -> Array:
 	var arrOut: Array = []
@@ -129,4 +236,5 @@ func arrays() -> Array:
 	arrOut[Mesh.ARRAY_NORMAL] = pckNormals
 	arrOut[Mesh.ARRAY_COLOR] = pckColours
 	arrOut[Mesh.ARRAY_TEX_UV] = pckUvs
+	arrOut[Mesh.ARRAY_TEX_UV2] = pckUv2s
 	return arrOut

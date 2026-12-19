@@ -392,9 +392,11 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	_make_ground(objData)
 	objData.bolBuilt = cell_builds(vc2iCell)
 	if not objData.bolBuilt:
-		# Nothing built, but a bridge may still cross the water here (M2).
+		# Nothing built, but a bridge may still cross the water here (M2), and out past the
+		# city there may be villages and farms (M3).
 		_make_water_bridges(objData)
 		_trace_coast(objData)
+		CityVillages.plan(objData, objRegion, resSettings.system_seed("villages"))
 		return objData
 
 	var dicPlan: Dictionary = cell_plan(vc2iCell, objData.pckPolygon)
@@ -403,6 +405,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	var resStyle: CityDistrictStyle = dicPlan["res_style"]
 	objData.strPoi = dicPlan["poi"]
 	objData.colTint = resStyle.colTint
+	objData.fltFantasy = resStyle.fltFantasyAmount
 	objData.fltGridAngle = dicPlan["angle"]
 	objData.bolShore = _near_water(objData)
 
@@ -421,6 +424,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	_cut_roads_at_water(objData, dicAvenues)
 	if objData.bolShore:
 		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, maxf(resSettings.fltShoreParkWidth, 0.0))
+		CityPort.plan(objData, objRegion)
 	return objData
 
 
@@ -1341,11 +1345,18 @@ func _pick_building(objData: CityCellData, resStyle: CityDistrictStyle, objLot: 
 			CityDistrictStyle.Style.OPEN:
 				objLot.intType = CityCellData.LotType.SHOP
 			CityDistrictStyle.Style.WATERFRONT:
-				objLot.intType = CityCellData.LotType.WAREHOUSE if fltR < 0.8 else CityCellData.LotType.SHOP
+				# M3: a share of the warehouse lots are open container yards.
+				if fltR < 0.25:
+					objLot.intType = CityCellData.LotType.CONTAINERS
+				else:
+					objLot.intType = CityCellData.LotType.WAREHOUSE if fltR < 0.85 else CityCellData.LotType.SHOP
 			_:
 				objLot.intType = CityCellData.LotType.MIDRISE
 		objLot.fltHeight = lerpf(fltHeightMin, fltHeightMax, fltRollHeight)
-		if objLot.intType == CityCellData.LotType.SHOP:
+		if objLot.intType == CityCellData.LotType.CONTAINERS:
+			# Flat: the stacks of containers are drawn on the yard (CityBuildings).
+			objLot.fltHeight = 0.0
+		elif objLot.intType == CityCellData.LotType.SHOP:
 			objLot.fltHeight = clampf(objLot.fltHeight * 0.35, 3.5, 10.0)
 		elif objLot.intType == CityCellData.LotType.WAREHOUSE:
 			objLot.fltHeight = clampf(objLot.fltHeight * 0.6, 7.0, 16.0)

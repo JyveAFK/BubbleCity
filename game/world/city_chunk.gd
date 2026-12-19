@@ -1,22 +1,30 @@
 class_name CityChunk
 extends Node3D
 ## One district cell in the scene: the meshes CityBlockout and CityStreets filled on a
-## worker thread (roads, pavements, markings, signals, shore and bridges since M2; the lot
-## boxes until M3), the debug borders and the cell's id label, and its collision once the
+## worker thread (roads, pavements, markings, signals, shore and bridges since M2; buildings
+## with shader windows, their details, cables, piers and villages since M3), the debug borders and the cell's id label, and its collision once the
 ## camera comes near (CityStreamer asks for it, one cell a frame). Placed at the cell's square
 ## corner relative to the floating origin (CityStreamer moves it when the origin shifts).
 
 const SHD_BLOCKOUT: Shader = preload("res://game/world/blockout.gdshader")
 const SHD_ROAD: Shader = preload("res://game/world/road.gdshader")
+const SHD_BUILDING: Shader = preload("res://game/world/building.gdshader")
 ## Low buildings, pavements and lights stop being drawn this far away, metres.
 const FLT_LOW_RANGE: float = 1800.0
 ## Road markings and street furniture (signals, railings, the seawall's parapet) stop being
 ## drawn this far away, metres.
 const FLT_MARKINGS_RANGE: float = 900.0
 const FLT_STREET_RANGE: float = 1400.0
+## M3: doors, signs, roof clutter, bollards and lamps; the cables over the streets; and the
+## village and farm buildings past the city, metres.
+const FLT_DETAILS_RANGE: float = 700.0
+const FLT_CABLES_RANGE: float = 1100.0
+const FLT_VILLAGE_RANGE: float = 3500.0
 
 static var matBlockout: ShaderMaterial
 static var matRoad: ShaderMaterial
+## The buildings' material (M3): blockout colours plus windows (building.gdshader).
+static var matBuilding: ShaderMaterial
 ## How much the building windows glow (CityNight.set_windows): 1 at night, 0 in the day.
 static var fltWindows: float = 1.0
 ## Whether the roads show puddles (GameSettings.bolPuddles, the options card).
@@ -39,6 +47,10 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		matBlockout = ShaderMaterial.new()
 		matBlockout.shader = SHD_BLOCKOUT
 		matBlockout.set_shader_parameter("window_on", fltWindows)
+	if matBuilding == null:
+		matBuilding = ShaderMaterial.new()
+		matBuilding.shader = SHD_BUILDING
+		matBuilding.set_shader_parameter("window_on", fltWindows)
 	if matRoad == null:
 		matRoad = ShaderMaterial.new()
 		matRoad.shader = SHD_ROAD
@@ -59,6 +71,8 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		match strSurface:
 			"roads", "markings", "slabs":
 				nodMesh.material_override = matRoad
+			"low", "tall", "details", "cables", "village":
+				nodMesh.material_override = matBuilding
 		match strSurface:
 			"slabs":
 				nodMesh.visibility_range_end = FLT_LOW_RANGE * 1.5
@@ -69,6 +83,20 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 			"street":
 				nodMesh.visibility_range_end = FLT_STREET_RANGE
 				nodMesh.visibility_range_end_margin = 100.0
+				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			"details":
+				nodMesh.visibility_range_end = FLT_DETAILS_RANGE
+				nodMesh.visibility_range_end_margin = 80.0
+				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			"cables":
+				nodMesh.visibility_range_end = FLT_CABLES_RANGE
+				nodMesh.visibility_range_end_margin = 100.0
+				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			"village":
+				nodMesh.visibility_range_end = FLT_VILLAGE_RANGE
+				nodMesh.visibility_range_end_margin = 200.0
 				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(nodMesh)
 	nodDebug = Node3D.new()
@@ -138,6 +166,8 @@ static func set_windows(fltOn: float) -> void:
 	fltWindows = clampf(fltOn, 0.0, 1.0)
 	if matBlockout != null:
 		matBlockout.set_shader_parameter("window_on", fltWindows)
+	if matBuilding != null:
+		matBuilding.set_shader_parameter("window_on", fltWindows)
 
 
 ## Turns the puddles on the roads on or off everywhere. Kept for the material if no chunk has

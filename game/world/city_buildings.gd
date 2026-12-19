@@ -1,0 +1,504 @@
+class_name CityBuildings
+extends RefCounted
+## M3's meshes for one cell (DESIGN.md 4), filled on a worker thread like CityStreets:
+##
+## - The city's buildings stay the procedural blockout Jyve likes (one prism per lot from the
+##   height profile, coloured by type), now with windows from the building shader in a style
+##   per lot type (curtain walls on towers, pointed gothic windows, shop fronts, high
+##   warehouse strips), each building lit from its own seed.
+## - Details close up: a lit door at every address, awnings and neon signs on shops, roof
+##   clutter (antennas with beacons on towers, plant rooms, water tanks, small gothic spires,
+##   and a tall spire on gothic landmarks), and stacks of containers on container yards.
+## - Cables strung across the streets between facing buildings, 15 to 60 m up (lower over
+##   alleys), dense in the gothic quarter and alleys, sparse over arterials, some hung with
+##   lanterns. One mesh per chunk.
+## - The working waterfront: piers on piles with bollards and lamps, container quays with
+##   gantry cranes and stacks, and a ferry terminal (CityPort plans where).
+## - Out past the city: the village and farm buildings (SolarPunkGlider's placeholders,
+##   CityPlaceholders) and the village lanes (CityVillages plans where).
+
+enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE }
+
+## Window column widths by WindowStyle, metres (the building shader uses the same).
+const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0]
+const Y_SLAB: float = 0.15
+## Where lots start back from a road's edge: the pavement, and the lots' own gap.
+const FLT_PAVEMENT: float = 3.0
+## The park band's top along the shore (CityStreets.Y_PARK): piers' decks are level with it.
+const Y_DECK: float = 0.17
+
+const COL_DOOR: Color = Color(0.05, 0.05, 0.06, 0.0)
+const COL_DOOR_LAMP: Color = Color(1.0, 0.78, 0.5, 2.5)
+const COL_RUNES: Array[Color] = [Color(0.35, 0.65, 1.0, 3.0), Color(0.7, 0.35, 1.0, 3.0), Color(0.3, 1.0, 0.6, 3.0)]
+const COL_NEON: Array[Color] = [Color(1.0, 0.15, 0.6, 3.5), Color(0.1, 0.9, 1.0, 3.5), Color(1.0, 0.55, 0.1, 3.0),
+	Color(0.55, 1.0, 0.2, 3.0), Color(0.75, 0.3, 1.0, 3.5)]
+const COL_AWNINGS: Array[Color] = [Color(0.5, 0.12, 0.12, 0.0), Color(0.12, 0.3, 0.35, 0.0), Color(0.4, 0.35, 0.1, 0.0),
+	Color(0.2, 0.2, 0.22, 0.0)]
+const COL_ROOF_KIT: Color = Color(0.3, 0.3, 0.32, 0.0)
+const COL_TANK: Color = Color(0.36, 0.28, 0.22, 0.0)
+const COL_ANTENNA: Color = Color(0.4, 0.4, 0.42, 0.0)
+const COL_BEACON: Color = Color(1.0, 0.08, 0.04, 4.0)
+const COL_SPIRE: Color = Color(0.25, 0.22, 0.28, 0.0)
+const COL_CABLE: Color = Color(0.04, 0.04, 0.05, 0.0)
+const COL_LANTERNS: Array[Color] = [Color(1.0, 0.6, 0.25, 3.0), Color(1.0, 0.2, 0.3, 3.0), Color(0.3, 0.9, 1.0, 3.0), Color(0.8, 0.4, 1.0, 3.0)]
+const COL_LANE: Color = Color(0.11, 0.105, 0.1, 0.0)
+const COL_LAMP: Color = Color(1.0, 0.85, 0.6, 3.0)
+const COL_POLE: Color = Color(0.12, 0.12, 0.13, 0.0)
+
+## Cables: how far apart along a road (metres) by road class, and by district style for
+## streets; how high (metres) at least over streets and over alleys, and at most.
+const FLT_CABLE_ARTERIAL: float = 70.0
+const FLT_CABLE_ALLEY: float = 9.0
+const ARR_CABLE_STREET: Array[float] = [30.0, 26.0, 12.0, 20.0, 60.0, 36.0]
+const FLT_CABLE_LOW: float = 15.0
+const FLT_CABLE_LOW_ALLEY: float = 6.0
+const FLT_CABLE_LOW_GOTHIC: float = 8.0
+const FLT_CABLE_HIGH: float = 60.0
+const INT_CABLE_SEGMENTS: int = 6
+## The lot lookup's bucket size, metres.
+const FLT_BUCKET: float = 20.0
+
+
+## The window style for a lot type in a district style.
+static func window_style(intLotType: int, intDistrictStyle: int) -> int:
+	match intLotType:
+		CityCellData.LotType.SKYSCRAPER:
+			return WindowStyle.TOWER
+		CityCellData.LotType.GOTHIC:
+			return WindowStyle.GOTHIC
+		CityCellData.LotType.SHOP:
+			return WindowStyle.SHOP
+		CityCellData.LotType.WAREHOUSE:
+			return WindowStyle.WAREHOUSE
+		CityCellData.LotType.LANDMARK:
+			return WindowStyle.GOTHIC if intDistrictStyle == CityDistrictStyle.Style.GOTHIC else WindowStyle.OFFICE
+		CityCellData.LotType.KIOSK:
+			return WindowStyle.NONE
+	return WindowStyle.OFFICE
+
+
+## The UV for lit window panes (WindowStyle.PANE) on a building with this seed.
+static func pane_uv(intSeed: int) -> Vector2:
+	return Vector2(float(WindowStyle.PANE) + 0.99 * CitySettings.rand01([intSeed, 91]), 0.45)
+
+
+# ---------------------------------------------------------------- buildings and details
+
+## One building lot: the prism with its windows (into objOut: the low or tall surface) and
+## its details close up (objDetails).
+static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color, objOut: CityMeshBuilder, objDetails: CityMeshBuilder) -> void:
+	var intStyle: int = window_style(objLot.intType, objData.intStyle)
+	var fltSeed: float = CitySettings.rand01([objData.intSeed, objLot.intIndex, int(objLot.vc2Door.x * 10.0), 92])
+	var fltTop: float = Y_SLAB + objLot.fltHeight
+	var colRoof: Color = colLot.lightened(0.15)
+	if objLot.intType == CityCellData.LotType.KIOSK:
+		# Kiosks keep their glow: a lit box on the corner.
+		objOut.prism(objLot.pckPolygon, Y_SLAB, fltTop, colLot, colRoof, false, 0.0)
+	else:
+		objOut.building(objLot.pckPolygon, Y_SLAB, fltTop, colLot, colRoof, intStyle, objLot.fltLit, fltSeed, ARR_COLUMNS[intStyle])
+	var intSeed: int = CitySettings.hash_ints([objData.intSeed, objLot.intIndex, int(fltSeed * 100000.0)])
+	if objLot.strAddress != "":
+		_door(objData, objLot, objDetails, intSeed)
+	_roof(objData, objLot, fltTop, objDetails, intSeed)
+
+
+## The edge of a polygon nearest a point on it: [a, b, outward normal].
+static func _edge_at(pckPoly: PackedVector2Array, vc2P: Vector2) -> Array[Vector2]:
+	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
+	var intCount: int = pckP.size()
+	var fltBest: float = INF
+	var vc2BestA: Vector2 = pckP[0]
+	var vc2BestB: Vector2 = pckP[1 % intCount]
+	var vc2BestOut: Vector2 = Vector2.RIGHT
+	for intI: int in range(intCount):
+		var vc2A: Vector2 = pckP[intI]
+		var vc2B: Vector2 = pckP[(intI + 1) % intCount]
+		if vc2A.distance_squared_to(vc2B) < 0.0001:
+			continue
+		var fltD: float = CityGeom.closest_on_segment(vc2P, vc2A, vc2B).distance_squared_to(vc2P)
+		if fltD < fltBest:
+			fltBest = fltD
+			var vc2D: Vector2 = (vc2B - vc2A).normalized()
+			vc2BestA = vc2A
+			vc2BestB = vc2B
+			vc2BestOut = Vector2(vc2D.y, -vc2D.x)
+	var arrOut: Array[Vector2] = [vc2BestA, vc2BestB, vc2BestOut]
+	return arrOut
+
+
+## A door at the lot's address: a dark doorway with a lamp over it (glowing runes instead on
+## some gothic doors, by the district's fantasy amount); shops also get an awning and a neon
+## sign over the shop window.
+static func _door(objData: CityCellData, objLot: CityCellData.Lot, objOut: CityMeshBuilder, intSeed: int) -> void:
+	var arrEdge: Array[Vector2] = _edge_at(objLot.pckPolygon, objLot.vc2Door)
+	var vc2Along: Vector2 = (arrEdge[1] - arrEdge[0]).normalized()
+	var vc2Out: Vector2 = arrEdge[2]
+	var fltEdgeLen: float = arrEdge[0].distance_to(arrEdge[1])
+	# Keep the door on the wall, a little in from its corners.
+	var fltT: float = clampf((objLot.vc2Door - arrEdge[0]).dot(vc2Along), minf(1.5, fltEdgeLen * 0.5), maxf(fltEdgeLen - 1.5, fltEdgeLen * 0.5))
+	var vc2At: Vector2 = arrEdge[0] + vc2Along * fltT
+	var basWall: Basis = Basis(Vector3(vc2Along.x, 0.0, vc2Along.y), Vector3.UP, Vector3(vc2Out.x, 0.0, vc2Out.y))
+	var xfDoor: Transform3D = Transform3D(basWall, Vector3(vc2At.x, Y_SLAB, vc2At.y))
+	var bolTall: bool = objLot.fltHeight >= 60.0
+	var fltDoorW: float = 4.0 if bolTall else 1.6
+	var fltDoorH: float = 3.6 if bolTall else 2.5
+	CityPlaceholders.box(objOut, xfDoor, Vector3(0.0, fltDoorH * 0.5, 0.06), Vector3(fltDoorW, fltDoorH, 0.14), COL_DOOR)
+	var bolRunes: bool = objLot.intType == CityCellData.LotType.GOTHIC and CitySettings.rand01([intSeed, 1]) < objData.fltFantasy * 0.6
+	if bolRunes:
+		var colRune: Color = COL_RUNES[CitySettings.hash_ints([intSeed, 2]) % COL_RUNES.size()]
+		# A glowing frame of runes round the doorway.
+		CityPlaceholders.box(objOut, xfDoor, Vector3(-fltDoorW * 0.5 - 0.15, fltDoorH * 0.5, 0.08), Vector3(0.12, fltDoorH, 0.08), colRune)
+		CityPlaceholders.box(objOut, xfDoor, Vector3(fltDoorW * 0.5 + 0.15, fltDoorH * 0.5, 0.08), Vector3(0.12, fltDoorH, 0.08), colRune)
+		CityPlaceholders.box(objOut, xfDoor, Vector3(0.0, fltDoorH + 0.15, 0.08), Vector3(fltDoorW + 0.42, 0.12, 0.08), colRune)
+	else:
+		CityPlaceholders.box(objOut, xfDoor, Vector3(0.0, fltDoorH + 0.35, 0.25), Vector3(0.5, 0.2, 0.3), COL_DOOR_LAMP)
+	if objLot.intType == CityCellData.LotType.SHOP and objLot.fltHeight >= 3.4 and fltEdgeLen > 4.0:
+		var fltW: float = minf(fltEdgeLen - 1.0, 7.0)
+		var vc2Mid: Vector2 = arrEdge[0] + vc2Along * (fltEdgeLen * 0.5)
+		var xfShop: Transform3D = Transform3D(basWall, Vector3(vc2Mid.x, Y_SLAB, vc2Mid.y))
+		var colAwning: Color = COL_AWNINGS[CitySettings.hash_ints([intSeed, 3]) % COL_AWNINGS.size()]
+		CityPlaceholders.box_turned(objOut, xfShop, Basis(Vector3.RIGHT, 0.3), Vector3(0.0, 3.05, 0.75), Vector3(fltW, 0.08, 1.6), colAwning)
+		# Talisman and herbalist shops among the noodle bars: their signs glow in the runes'
+		# colours.
+		var colSign: Color = COL_NEON[CitySettings.hash_ints([intSeed, 4]) % COL_NEON.size()]
+		if CitySettings.rand01([intSeed, 5]) < objData.fltFantasy * 0.5:
+			colSign = COL_RUNES[CitySettings.hash_ints([intSeed, 6]) % COL_RUNES.size()]
+		var fltSignY: float = minf(4.1, Y_SLAB + objLot.fltHeight - 0.6)
+		if CitySettings.rand01([intSeed, 7]) < 0.5:
+			CityPlaceholders.box(objOut, xfShop, Vector3(0.0, fltSignY, 0.12), Vector3(minf(fltW * 0.6, 3.5), 0.6, 0.12), colSign)
+		else:
+			# A blade sign standing out from the wall.
+			CityPlaceholders.box(objOut, xfShop, Vector3(fltW * 0.5 - 0.3, fltSignY + 0.6, 0.7), Vector3(0.12, 2.2, 1.1), colSign)
+
+
+## A spot on the roof for something fltR across: near the middle, moved by the seed, kept
+## inside the roof.
+static func _roof_spot(pckPoly: PackedVector2Array, intSeed: int, intSalt: int, fltR: float) -> Variant:
+	var vc2C: Vector2 = CityGeom.centroid(pckPoly)
+	var pckIn: PackedVector2Array = CityGeom.inset_convex(pckPoly, fltR + 0.5)
+	if pckIn.size() < 3:
+		return null
+	for intTry: int in range(4):
+		var fltA: float = CitySettings.rand01([intSeed, intSalt, intTry]) * TAU
+		var fltD: float = CitySettings.rand01([intSeed, intSalt, intTry, 1])
+		var rctBox: Rect2 = CityStreets._box(pckIn)
+		var vc2P: Vector2 = vc2C + Vector2(cos(fltA), sin(fltA)) * fltD * minf(rctBox.size.x, rctBox.size.y) * 0.45
+		if CityGeom.contains_convex(pckIn, vc2P):
+			return vc2P
+	if CityGeom.contains_convex(pckIn, vc2C):
+		return vc2C
+	return null
+
+
+## Roof clutter by type: towers get a plant room and antennas with red beacons, others plant
+## boxes and water tanks, gothic houses a small spire now and then, gothic landmarks a tall one.
+static func _roof(objData: CityCellData, objLot: CityCellData.Lot, fltTop: float, objOut: CityMeshBuilder, intSeed: int) -> void:
+	var fltArea: float = CityGeom.area(objLot.pckPolygon)
+	match objLot.intType:
+		CityCellData.LotType.SKYSCRAPER:
+			var varPlant: Variant = _roof_spot(objLot.pckPolygon, intSeed, 10, 5.0)
+			if varPlant != null:
+				var vc2P: Vector2 = varPlant
+				objOut.box(Vector3(vc2P.x, fltTop + 2.5, vc2P.y), Vector3(4.5, 0.0, 0.0), Vector3(0.0, 2.5, 0.0), Vector3(0.0, 0.0, 4.5), COL_ROOF_KIT)
+			var intAntennas: int = 1 + CitySettings.hash_ints([intSeed, 11]) % 3
+			for intA: int in range(intAntennas):
+				var varSpot: Variant = _roof_spot(objLot.pckPolygon, intSeed, 12 + intA, 1.0)
+				if varSpot == null:
+					continue
+				var vc2S: Vector2 = varSpot
+				var fltH: float = lerpf(8.0, 30.0, CitySettings.rand01([intSeed, 20 + intA])) * (1.0 if intA == 0 else 0.5)
+				objOut.box(Vector3(vc2S.x, fltTop + fltH * 0.5, vc2S.y), Vector3(0.25, 0.0, 0.0), Vector3(0.0, fltH * 0.5, 0.0), Vector3(0.0, 0.0, 0.25), COL_ANTENNA)
+				objOut.box(Vector3(vc2S.x, fltTop + fltH + 0.3, vc2S.y), Vector3(0.35, 0.0, 0.0), Vector3(0.0, 0.3, 0.0), Vector3(0.0, 0.0, 0.35), COL_BEACON)
+		CityCellData.LotType.LANDMARK:
+			if objData.intStyle == CityDistrictStyle.Style.GOTHIC or objData.fltFantasy >= 0.5:
+				var rctBox: Rect2 = CityStreets._box(objLot.pckPolygon)
+				var fltR: float = minf(rctBox.size.x, rctBox.size.y) * 0.16
+				var vc2C: Vector2 = CityGeom.centroid(objLot.pckPolygon)
+				objOut.cone(Vector3(vc2C.x, fltTop, vc2C.y), fltR, 0.0, objLot.fltHeight * 0.7, 8, COL_SPIRE, COL_SPIRE.lightened(0.2))
+				objOut.box(Vector3(vc2C.x, fltTop + objLot.fltHeight * 0.7 + 0.5, vc2C.y), Vector3(0.4, 0.0, 0.0), Vector3(0.0, 0.5, 0.0), Vector3(0.0, 0.0, 0.4),
+					COL_RUNES[CitySettings.hash_ints([intSeed, 30]) % COL_RUNES.size()])
+		CityCellData.LotType.GOTHIC:
+			if CitySettings.rand01([intSeed, 31]) < 0.35:
+				var varSpot: Variant = _roof_spot(objLot.pckPolygon, intSeed, 32, 1.4)
+				if varSpot != null:
+					var vc2S: Vector2 = varSpot
+					var fltR: float = lerpf(0.9, 1.6, CitySettings.rand01([intSeed, 33]))
+					objOut.cone(Vector3(vc2S.x, fltTop, vc2S.y), fltR, 0.0, lerpf(3.5, 8.0, CitySettings.rand01([intSeed, 34])), 4, COL_SPIRE, COL_SPIRE)
+	if objLot.intType == CityCellData.LotType.SKYSCRAPER or objLot.intType == CityCellData.LotType.KIOSK or fltArea < 80.0:
+		return
+	var intUnits: int = CitySettings.hash_ints([intSeed, 40]) % 4
+	for intU: int in range(intUnits):
+		var bolTank: bool = CitySettings.rand01([intSeed, 41 + intU]) < 0.35
+		var varSpot: Variant = _roof_spot(objLot.pckPolygon, intSeed, 50 + intU, 2.0)
+		if varSpot == null:
+			continue
+		var vc2S: Vector2 = varSpot
+		if bolTank:
+			# A wooden water tank on legs, with a conical lid.
+			for vc2Leg: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(1.0, 1.0), Vector2(-1.0, 1.0)]:
+				objOut.box(Vector3(vc2S.x + vc2Leg.x, fltTop + 0.8, vc2S.y + vc2Leg.y), Vector3(0.1, 0.0, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 0.0, 0.1), COL_POLE)
+			objOut.cone(Vector3(vc2S.x, fltTop + 1.6, vc2S.y), 1.5, 1.5, 2.6, 8, COL_TANK, COL_TANK)
+			objOut.cone(Vector3(vc2S.x, fltTop + 4.2, vc2S.y), 1.6, 0.0, 1.0, 8, COL_TANK.darkened(0.3), COL_TANK.darkened(0.3))
+		else:
+			var fltA: float = CitySettings.rand01([intSeed, 60 + intU]) * PI
+			var vc3X: Vector3 = Vector3(cos(fltA), 0.0, sin(fltA))
+			var vc3Z: Vector3 = Vector3(-sin(fltA), 0.0, cos(fltA))
+			objOut.box(Vector3(vc2S.x, fltTop + 0.7, vc2S.y), vc3X * 1.2, Vector3(0.0, 0.7, 0.0), vc3Z * 0.8, COL_ROOF_KIT)
+
+
+## A container yard: rows of stacked containers on the lot, lined up with its longest edge,
+## with driving lanes between every pair of rows.
+static func containers(objData: CityCellData, objLot: CityCellData.Lot, objOut: CityMeshBuilder) -> void:
+	var pckP: PackedVector2Array = CityGeom.positive(objLot.pckPolygon)
+	var intCount: int = pckP.size()
+	var vc2U: Vector2 = Vector2.RIGHT
+	var fltLong: float = 0.0
+	for intI: int in range(intCount):
+		var vc2D: Vector2 = pckP[(intI + 1) % intCount] - pckP[intI]
+		if vc2D.length() > fltLong:
+			fltLong = vc2D.length()
+			vc2U = vc2D.normalized()
+	var vc2V: Vector2 = Vector2(-vc2U.y, vc2U.x)
+	var fltU0: float = INF
+	var fltU1: float = -INF
+	var fltV0: float = INF
+	var fltV1: float = -INF
+	for vc2P: Vector2 in pckP:
+		fltU0 = minf(fltU0, vc2P.dot(vc2U))
+		fltU1 = maxf(fltU1, vc2P.dot(vc2U))
+		fltV0 = minf(fltV0, vc2P.dot(vc2V))
+		fltV1 = maxf(fltV1, vc2P.dot(vc2V))
+	var vc3S: Vector3 = CityPlaceholders.VC3_CONTAINER
+	var fltStepU: float = vc3S.x + 0.6
+	var fltStepV: float = vc3S.z + 0.25
+	var basC: Basis = Basis(Vector3(vc2U.x, 0.0, vc2U.y), Vector3.UP, Vector3(vc2V.x, 0.0, vc2V.y))
+	var intRow: int = 0
+	var fltV: float = fltV0 + 2.0 + fltStepV * 0.5
+	while fltV < fltV1 - 2.0:
+		var intCol: int = 0
+		var fltU: float = fltU0 + 2.0 + fltStepU * 0.5
+		while fltU < fltU1 - 2.0:
+			var vc2C: Vector2 = vc2U * fltU + vc2V * fltV
+			var bolInside: bool = true
+			for vc2K: Vector2 in [vc2U * (vc3S.x * 0.5) + vc2V * (vc3S.z * 0.5), vc2U * (vc3S.x * 0.5) - vc2V * (vc3S.z * 0.5)]:
+				if not CityGeom.contains_convex(pckP, vc2C + vc2K) or not CityGeom.contains_convex(pckP, vc2C - vc2K):
+					bolInside = false
+			if bolInside:
+				var intStack: int = CitySettings.hash_ints([objData.intSeed, objLot.intIndex, intRow, intCol]) % 5
+				for intLevel: int in range(intStack):
+					var intC: int = CitySettings.hash_ints([objData.intSeed, objLot.intIndex, intRow, intCol, intLevel])
+					CityPlaceholders.container(objOut, Transform3D(basC, Vector3(vc2C.x, Y_SLAB + 0.05 + float(intLevel) * vc3S.y, vc2C.y)), Vector3.ZERO, intC)
+			fltU += fltStepU
+			intCol += 1
+		intRow += 1
+		# A lane for the straddle carriers after every second row.
+		fltV += fltStepV + (6.0 if intRow % 2 == 0 else 0.0)
+
+
+# ---------------------------------------------------------------- cables
+
+## Cables across the cell's ground roads between buildings that face each other.
+static func cables(objData: CityCellData, objOut: CityMeshBuilder) -> void:
+	var dicLots: Dictionary[Vector2i, Array] = _lot_buckets(objData)
+	var intRoad: int = 0
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		intRoad += 1
+		if objRoad.intDeck != CityCellData.Deck.GROUND or objRoad.intClass == CityCellData.RoadClass.DIAGONAL:
+			continue
+		var fltLen: float = objRoad.length()
+		if fltLen < 20.0:
+			continue
+		var fltSpacing: float = FLT_CABLE_ARTERIAL
+		var fltLow: float = FLT_CABLE_LOW
+		match objRoad.intClass:
+			CityCellData.RoadClass.ALLEY:
+				fltSpacing = FLT_CABLE_ALLEY
+				fltLow = FLT_CABLE_LOW_ALLEY
+			CityCellData.RoadClass.STREET:
+				fltSpacing = ARR_CABLE_STREET[clampi(objData.intStyle, 0, ARR_CABLE_STREET.size() - 1)]
+				# The gothic quarter's houses are low (9 to 22 m), so its cables hang lower.
+				if objData.intStyle == CityDistrictStyle.Style.GOTHIC:
+					fltLow = FLT_CABLE_LOW_GOTHIC
+		var vc2D: Vector2 = objRoad.direction()
+		var vc2N: Vector2 = Vector2(-vc2D.y, vc2D.x)
+		var fltReach: float = objRoad.fltWidth * 0.5 + (0.6 if objRoad.intClass == CityCellData.RoadClass.ALLEY else FLT_PAVEMENT) + 1.2
+		var intStation: int = 0
+		var fltS: float = 10.0 + fltSpacing * 0.5 * CitySettings.rand01([objData.intSeed, intRoad, 700])
+		while fltS < fltLen - 10.0:
+			var intSeed: int = CitySettings.hash_ints([objData.intSeed, intRoad, intStation, 701])
+			fltS += fltSpacing * lerpf(0.7, 1.3, CitySettings.rand01([intSeed, 1]))
+			intStation += 1
+			if CitySettings.rand01([intSeed, 2]) > 0.75:
+				continue
+			var fltSkew: float = (CitySettings.rand01([intSeed, 3]) - 0.5) * minf(fltSpacing * 0.5, 8.0)
+			var vc2A: Vector2 = objRoad.vc2A + vc2D * (fltS - fltSkew * 0.5) + vc2N * fltReach
+			var vc2B: Vector2 = objRoad.vc2A + vc2D * (fltS + fltSkew * 0.5) - vc2N * fltReach
+			var fltTop: float = minf(_height_at(dicLots, vc2A), _height_at(dicLots, vc2B)) - 1.0
+			var fltHigh: float = minf(fltTop, FLT_CABLE_HIGH)
+			if fltHigh < fltLow:
+				continue
+			var intCables: int = 1 + CitySettings.hash_ints([intSeed, 4]) % (3 if objRoad.intClass == CityCellData.RoadClass.ALLEY or objData.intStyle == CityDistrictStyle.Style.GOTHIC else 2)
+			var fltY: float = lerpf(fltLow, fltHigh, pow(CitySettings.rand01([intSeed, 5]), 1.5))
+			for intC: int in range(intCables):
+				var fltYA: float = clampf(fltY + float(intC) * 0.7, fltLow, fltHigh)
+				var fltYB: float = clampf(fltYA + (CitySettings.rand01([intSeed, 6, intC]) - 0.5) * 4.0, fltLow, fltHigh)
+				var vc2Shift: Vector2 = vc2D * (float(intC) * 0.5)
+				var bolLanterns: bool = CitySettings.rand01([intSeed, 7, intC]) < 0.1 + objData.fltFantasy * 0.4
+				_cable(objOut, Vector3(vc2A.x + vc2Shift.x, fltYA, vc2A.y + vc2Shift.y), Vector3(vc2B.x + vc2Shift.x, fltYB, vc2B.y + vc2Shift.y),
+					lerpf(0.04, 0.1, CitySettings.rand01([intSeed, 8, intC])), bolLanterns, CitySettings.hash_ints([intSeed, 9, intC]))
+
+
+## The cell's building lots in FLT_BUCKET squares, for finding the building at a spot.
+static func _lot_buckets(objData: CityCellData) -> Dictionary[Vector2i, Array]:
+	var dicOut: Dictionary[Vector2i, Array] = {}
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.fltHeight <= 0.0 or objLot.intType == CityCellData.LotType.KIOSK:
+				continue
+			var rctBox: Rect2 = CityStreets._box(objLot.pckPolygon)
+			for intZ: int in range(floori(rctBox.position.y / FLT_BUCKET), floori(rctBox.end.y / FLT_BUCKET) + 1):
+				for intX: int in range(floori(rctBox.position.x / FLT_BUCKET), floori(rctBox.end.x / FLT_BUCKET) + 1):
+					var vc2iKey: Vector2i = Vector2i(intX, intZ)
+					if not dicOut.has(vc2iKey):
+						dicOut[vc2iKey] = []
+					dicOut[vc2iKey].append(objLot)
+	return dicOut
+
+
+## The roof height of the building standing at a spot (0 if none).
+static func _height_at(dicLots: Dictionary[Vector2i, Array], vc2P: Vector2) -> float:
+	var vc2iKey: Vector2i = Vector2i(floori(vc2P.x / FLT_BUCKET), floori(vc2P.y / FLT_BUCKET))
+	if not dicLots.has(vc2iKey):
+		return 0.0
+	for varLot: Variant in dicLots[vc2iKey]:
+		var objLot: CityCellData.Lot = varLot
+		if CityGeom.contains_convex(objLot.pckPolygon, vc2P):
+			return Y_SLAB + objLot.fltHeight
+	return 0.0
+
+
+## One sagging cable from A to B (a parabola close enough to a catenary), as thin boxes,
+## some hung with lanterns.
+static func _cable(objOut: CityMeshBuilder, vc3A: Vector3, vc3B: Vector3, fltSagShare: float, bolLanterns: bool, intSeed: int) -> void:
+	var fltSpan: float = Vector2(vc3B.x - vc3A.x, vc3B.z - vc3A.z).length()
+	var fltSag: float = fltSpan * fltSagShare
+	var fltThick: float = 0.07
+	var vc3Prev: Vector3 = vc3A
+	for intI: int in range(1, INT_CABLE_SEGMENTS + 1):
+		var fltT: float = float(intI) / float(INT_CABLE_SEGMENTS)
+		var vc3P: Vector3 = vc3A.lerp(vc3B, fltT) - Vector3(0.0, fltSag * 4.0 * fltT * (1.0 - fltT), 0.0)
+		_segment(objOut, vc3Prev, vc3P, fltThick, COL_CABLE)
+		vc3Prev = vc3P
+	if not bolLanterns:
+		return
+	var colLantern: Color = COL_LANTERNS[intSeed % COL_LANTERNS.size()]
+	var intCount: int = maxi(1, floori(fltSpan / 2.5) - 1)
+	for intL: int in range(intCount):
+		var fltT: float = float(intL + 1) / float(intCount + 1)
+		var vc3P: Vector3 = vc3A.lerp(vc3B, fltT) - Vector3(0.0, fltSag * 4.0 * fltT * (1.0 - fltT) + 0.35, 0.0)
+		objOut.box(vc3P, Vector3(0.16, 0.0, 0.0), Vector3(0.0, 0.22, 0.0), Vector3(0.0, 0.0, 0.16), colLantern)
+
+
+## A thin box from A to B.
+static func _segment(objOut: CityMeshBuilder, vc3A: Vector3, vc3B: Vector3, fltThick: float, colIn: Color) -> void:
+	var vc3D: Vector3 = vc3B - vc3A
+	var fltLen: float = vc3D.length()
+	if fltLen < 0.01:
+		return
+	var vc3X: Vector3 = vc3D / fltLen
+	var vc3Z: Vector3 = vc3X.cross(Vector3.UP)
+	if vc3Z.length_squared() < 0.0001:
+		vc3Z = Vector3.FORWARD
+	vc3Z = vc3Z.normalized()
+	var vc3Y: Vector3 = vc3Z.cross(vc3X).normalized()
+	objOut.box((vc3A + vc3B) * 0.5, vc3X * (fltLen * 0.5 + fltThick * 0.5), vc3Y * (fltThick * 0.5), vc3Z * (fltThick * 0.5), colIn)
+
+
+# ---------------------------------------------------------------- waterfront
+
+## The cell's piers (CityPort): decks on piles with bollards (and their collision), lamps on
+## plain piers, gantry cranes and stacks on container quays, the hall on the ferry terminal.
+static func piers(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityMeshBuilder, objDetails: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var fltWater: float = objData.fltWaterLevel
+	for objPier: CityCellData.Pier in objData.arrPiers:
+		var bolPlain: bool = objPier.intKind == CityCellData.PierKind.PIER
+		var colDeck: Color = CityPlaceholders.COL_DECK if bolPlain else CityPlaceholders.COL_CONCRETE
+		objLow.prism(objPier.pckPolygon, Y_DECK - 0.6, Y_DECK, colDeck.darkened(0.3), colDeck, false, 0.0)
+		objCol.prism(objPier.pckPolygon, Y_DECK - 0.6, Y_DECK, colDeck, colDeck, false, 0.0)
+		var vc2Dir: Vector2 = objPier.vc2Dir
+		var vc2Side: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x)
+		var fltHalf: float = objPier.fltWidth * 0.5
+		var basPier: Basis = Basis(Vector3(vc2Side.x, 0.0, vc2Side.y), Vector3.UP, Vector3(vc2Dir.x, 0.0, vc2Dir.y))
+		# Piles under the deck, and bollards along both edges.
+		var intAcross: int = maxi(2, ceili(objPier.fltWidth / 8.0) + 1)
+		var fltS: float = 4.0
+		while fltS <= objPier.fltLength - 1.0:
+			for intK: int in range(intAcross):
+				var fltO: float = lerpf(-fltHalf + 0.6, fltHalf - 0.6, float(intK) / float(intAcross - 1))
+				var vc2P: Vector2 = objPier.vc2Root + vc2Dir * fltS + vc2Side * fltO
+				var fltPileH: float = (Y_DECK - 0.6) - (fltWater - 2.0)
+				objLow.box(Vector3(vc2P.x, fltWater - 2.0 + fltPileH * 0.5, vc2P.y), Vector3(0.3, 0.0, 0.0), Vector3(0.0, fltPileH * 0.5, 0.0), Vector3(0.0, 0.0, 0.3), CityPlaceholders.COL_PILE)
+			for fltSideK: float in [-1.0, 1.0]:
+				var vc2B: Vector2 = objPier.vc2Root + vc2Dir * fltS + vc2Side * ((fltHalf - 0.5) * fltSideK)
+				objDetails.cone(Vector3(vc2B.x, Y_DECK, vc2B.y), 0.22, 0.22, 0.6, 6, CityPlaceholders.COL_BOLLARD, CityPlaceholders.COL_BOLLARD)
+			fltS += 8.0
+		match objPier.intKind:
+			CityCellData.PierKind.PIER:
+				var fltL: float = 6.0
+				while fltL < objPier.fltLength:
+					var vc2L: Vector2 = objPier.vc2Root + vc2Dir * fltL + vc2Side * (fltHalf - 1.2) * (1.0 if int(fltL / 14.0) % 2 == 0 else -1.0)
+					objDetails.box(Vector3(vc2L.x, Y_DECK + 2.0, vc2L.y), Vector3(0.08, 0.0, 0.0), Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, 0.08), COL_POLE)
+					objDetails.box(Vector3(vc2L.x, Y_DECK + 4.1, vc2L.y), Vector3(0.25, 0.0, 0.0), Vector3(0.0, 0.15, 0.0), Vector3(0.0, 0.0, 0.25), COL_LAMP)
+					fltL += 14.0
+			CityCellData.PierKind.CRANES:
+				# Cranes along one long side, facing out over the water to where ships berth;
+				# stacks of containers on the rest of the deck.
+				var fltCraneSide: float = 1.0 if CitySettings.rand01([objPier.intSeed, 10]) < 0.5 else -1.0
+				var vc2Out: Vector2 = vc2Side * fltCraneSide
+				var basCrane: Basis = Basis(Vector3(vc2Dir.x, 0.0, vc2Dir.y), Vector3.UP, Vector3(vc2Out.x, 0.0, vc2Out.y))
+				var intCranes: int = 1 if objPier.fltLength < 85.0 else 2
+				for intC: int in range(intCranes):
+					var fltAt: float = objPier.fltLength * (0.5 if intCranes == 1 else (0.3 + 0.45 * float(intC)))
+					var vc2C: Vector2 = objPier.vc2Root + vc2Dir * fltAt + vc2Out * fltHalf
+					CityPlaceholders.gantry_crane(objTall, Transform3D(basCrane, Vector3(vc2C.x, Y_DECK, vc2C.y)), CitySettings.hash_ints([objPier.intSeed, 20, intC]))
+				var vc3S: Vector3 = CityPlaceholders.VC3_CONTAINER
+				var basStack: Basis = Basis(Vector3(vc2Dir.x, 0.0, vc2Dir.y), Vector3.UP, Vector3(vc2Side.x, 0.0, vc2Side.y))
+				var fltV: float = -fltHalf + 2.0 + vc3S.z * 0.5
+				var intRow: int = 0
+				# Rows on the far side from the cranes, clear of their legs (19 m in).
+				while fltV < fltHalf - 2.0:
+					if fltV * fltCraneSide > fltHalf - 20.0:
+						fltV += vc3S.z + 0.25
+						intRow += 1
+						continue
+					var fltU: float = 8.0
+					var intCol: int = 0
+					while fltU < objPier.fltLength - 8.0:
+						var vc2P: Vector2 = objPier.vc2Root + vc2Dir * fltU + vc2Side * fltV
+						var intStack: int = CitySettings.hash_ints([objPier.intSeed, 30, intRow, intCol]) % 4
+						for intLevel: int in range(intStack):
+							CityPlaceholders.container(objLow, Transform3D(basStack, Vector3(vc2P.x, Y_DECK + float(intLevel) * vc3S.y, vc2P.y)), Vector3.ZERO,
+								CitySettings.hash_ints([objPier.intSeed, 31, intRow, intCol, intLevel]))
+						fltU += vc3S.x + 0.6
+						intCol += 1
+					fltV += vc3S.z + 0.25
+					intRow += 1
+			CityCellData.PierKind.FERRY:
+				var fltHall: float = objPier.fltLength * 0.45
+				var vc2H: Vector2 = objPier.vc2Root + vc2Dir * (objPier.fltLength - fltHall * 0.5 - 4.0)
+				CityPlaceholders.ferry_terminal(objLow, Transform3D(basPier, Vector3(vc2H.x, Y_DECK, vc2H.y)), objPier.fltWidth - 4.0, fltHall)
+
+
+# ---------------------------------------------------------------- out past the city
+
+## The village and farm buildings standing in a cell with no city, and its village lanes
+## (clipped to the outline, so they meet the next cell's exactly).
+static func rural(objData: CityCellData, objVillage: CityMeshBuilder, objRoads: CityMeshBuilder) -> void:
+	for objB: CityCellData.RuralBuilding in objData.arrRural:
+		var xfB: Transform3D = Transform3D(Basis(Vector3.UP, objB.fltAngle), Vector3(objB.vc2Position.x, 0.0, objB.vc2Position.y))
+		CityPlaceholders.rural(objVillage, objB.intKind, xfB, objB.intSeed, pane_uv(objB.intSeed))
+	for objRoad: CityCellData.Road in objData.arrVillageRoads:
+		var pckLane: PackedVector2Array = CityGeom.clip_convex(CityGeom.ribbon(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth), objData.pckPolygon)
+		if pckLane.size() >= 3:
+			# The cross lane a hair above the main one, where they overlap at the crossroads.
+			objRoads.flat(pckLane, 0.03 if objRoad.intClass == CityCellData.RoadClass.STREET else 0.045, COL_LANE)
