@@ -28,6 +28,8 @@ const INT_MAX_SEED: int = 99999999
 static var dicVolume: Dictionary[String, float] = {"Master": 0.9, "Music": 0.6, "Effects": 0.8}
 static var intDetail: int = Detail.MEDIUM
 static var bolFullscreen: bool = false
+## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
+static var bolPuddles: bool = true
 ## Mouse look speed, as a multiple of the default.
 static var fltMouseSensitivity: float = 1.0
 static var bolInvertY: bool = false
@@ -85,6 +87,7 @@ static func time_seed() -> int:
 
 
 static func apply() -> void:
+	CityChunk.set_puddles(bolPuddles)
 	for strBus: String in dicVolume:
 		var intIndex: int = AudioServer.get_bus_index(strBus)
 		if intIndex >= 0:
@@ -110,6 +113,7 @@ static func save_settings() -> void:
 		objConfig.set_value("volume", strBus, dicVolume[strBus])
 	objConfig.set_value("view", "detail", intDetail)
 	objConfig.set_value("view", "fullscreen", bolFullscreen)
+	objConfig.set_value("view", "puddles", bolPuddles)
 	objConfig.set_value("fly", "mouse_sensitivity", fltMouseSensitivity)
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
@@ -131,6 +135,7 @@ static func load_settings() -> void:
 		dicVolume[strBus] = float(objConfig.get_value("volume", strBus, dicVolume[strBus]))
 	intDetail = clampi(int(objConfig.get_value("view", "detail", intDetail)), 0, STR_DETAIL_NAMES.size() - 1)
 	bolFullscreen = bool(objConfig.get_value("view", "fullscreen", bolFullscreen))
+	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))

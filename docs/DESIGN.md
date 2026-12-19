@@ -734,6 +734,8 @@ Written, not yet run (Jyve runs it first).
   falling into the water waits for M5.
 - **Look**: a wet road shader (puddles that are nearly mirror-smooth, repeating every 400 m so
   the floating origin never moves them); markings glow a little so they read at night.
+  Puddles never form on grass (verges, parks, islands), and "Puddles on the roads" on the
+  options card turns them off (Jyve, 2026-12-19).
 - **After the first run (Jyve, 2026-12-19)**: where roads run alongside each other or merge
   at a shallow angle (under 30 degrees), only the bigger road (avenue, then arterial, then
   street) is painted there and the smaller one gives way as it joins; every cell also knows

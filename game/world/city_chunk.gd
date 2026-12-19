@@ -19,6 +19,8 @@ static var matBlockout: ShaderMaterial
 static var matRoad: ShaderMaterial
 ## How much the building windows glow (CityNight.set_windows): 1 at night, 0 in the day.
 static var fltWindows: float = 1.0
+## Whether the roads show puddles (GameSettings.bolPuddles, the options card).
+static var bolPuddles: bool = true
 
 var vc2iCell: Vector2i
 var objData: CityCellData
@@ -40,6 +42,7 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 	if matRoad == null:
 		matRoad = ShaderMaterial.new()
 		matRoad.shader = SHD_ROAD
+		matRoad.set_shader_parameter("puddles_on", 1.0 if bolPuddles else 0.0)
 	if dicSurfaces.has("collision"):
 		pckCollision = dicSurfaces["collision"]
 	for strSurface: String in CityBlockout.STR_SURFACES:
@@ -135,3 +138,11 @@ static func set_windows(fltOn: float) -> void:
 	fltWindows = clampf(fltOn, 0.0, 1.0)
 	if matBlockout != null:
 		matBlockout.set_shader_parameter("window_on", fltWindows)
+
+
+## Turns the puddles on the roads on or off everywhere. Kept for the material if no chunk has
+## made it yet.
+static func set_puddles(bolOn: bool) -> void:
+	bolPuddles = bolOn
+	if matRoad != null:
+		matRoad.set_shader_parameter("puddles_on", 1.0 if bolPuddles else 0.0)
