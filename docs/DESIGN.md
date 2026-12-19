@@ -31,6 +31,11 @@ Decided (Jyve, 2026-12-18):
 - M1 is an infinite, streamed city with a floating origin that can be explored by flying
   around (Jyve, 2026-12-19), so the city can be checked for coherence far from the start
   before any detail goes in. See 5 and 11.
+- Water, coasts and what lies past the city (Jyve, 2026-12-19), with Seattle as the template:
+  a water level, lakes and islands, and per direction (N / S / E / W) the distances where
+  farmland, plains, desert, mountains or water begin. The city is biggest around the start
+  and wears out into villages and open, playable terrain. Hills and mountains are set by
+  values too. Presets hold the values, and any of them can be overridden. See 3.7.
 - Roads are always wet. The hoverbike can go anywhere, drains included.
 - Style: cyberpunk with a hint of fantasy (Shadowrun-like in spirit).
 - Code: VehicleControllers' type prefixes plus explicit types, e.g.
@@ -75,7 +80,9 @@ their district's grid even where a road cuts across at an angle.**
 ## 3. World structure
 
 ```
-City (master seed, bounds)
+Region (3.7: water level, lakes, city size, per-direction bands, hills and mountains)
+ └─ decides for any (x, z): land or water, city or which band, base ground height
+City (master seed)
  └─ District cell (Voronoi cell, stable id Vector2i)
      ├─ style, grid angle, block size, height profile, POI, overrides
      └─ Block (stable id: cell id + grid coordinate Vector2i)
@@ -84,7 +91,8 @@ City (master seed, bounds)
 Road graph (arterials, diagonals, streets, alleys) + junctions
 Sewer graph (coarse, under the road graph)
 Subway network (2 km station grid, lines under the main roads, below the sewer)
-Ground height (flat until M4, then NoisyTerrain hills: one height function for everything)
+Ground height (flat until M4, then the region's base height plus NoisyTerrain hills: one
+height function for everything)
 ```
 
 ### 3.1 Seeds
@@ -118,6 +126,7 @@ District styles (first pass, all placeholders):
 | Gothic quarter | irregular (jittered grid, bent streets) | small, mixed shapes, many alleys | gothic townhouses, a cathedral or two, low |
 | Mixed fringe | grid with some bends | medium | mid-rise, warehouses, a few towers |
 | Open / plaza | none or a few paths | one big lot | park, market hall, POI |
+| Waterfront (on the shore, 3.7) | waterfront road plus short streets down to the water | long, cut by the shoreline | piers, warehouses, port cranes, ferry terminal, the odd tower |
 
 ### 3.3 Roads
 
@@ -217,8 +226,9 @@ is copied in (converted to the coding rules as it comes in, like SolarPunkGlider
 made in Godot 4.5.1, so check it in 4.8 when it arrives). What the city uses from it:
 
 - **`NoiseTerrainSettings` as the height function.** A small subclass,
-  `CityTerrainSettings`, overrides `_noise_height()` with gentle hills only: no mountains,
-  ridges, dunes, lakes or sea. Heights come only from world position and seed, are safe on
+  `CityTerrainSettings`, overrides `_noise_height()`: inside the city, gentle hills only;
+  the water, lakes, dunes and mountains come from the region's bands and values (3.7), which
+  reuse NoisyTerrain's own lake, ridge and dune noise. Heights come only from world position and seed, are safe on
   worker threads, and can be asked for any spot in any order, which is exactly what the
   per-cell, on-demand city needs. Starting values: about 30 m between hilltop and valley
   over about 2 km, plus a 6 m ripple over about 600 m, so most slopes stay under 5% and
@@ -229,7 +239,8 @@ made in Godot 4.5.1, so check it in 4.8 when it arrives). What the city uses fro
   per district style (the corporate core sits on flatter ground, the gothic quarter on the
   steepest), blended over about 100 m from the district border so there is never a step.
 - **The `NoiseTerrain` node** draws the ground only far out, past the city's own built
-  chunks, as the horizon and a safety net: trees and water off, sunk about 1 m inside the
+  chunks: the horizon, a safety net, and the playable land past the city (3.7). Water on
+  at the region's `water_level`, trees on outside the city; sunk about 1 m inside the
   built ring so it never shows through the city's ground. Its floating origin becomes the
   one floating origin for the whole game (its `shift_distance` set to the city's ~2 km; the
   city moves its nodes on `origin_shifted`), so there are never two origins fighting.
@@ -277,6 +288,116 @@ sewer.
 **Look (with M9).** Water runs downhill along the gutters, and puddles only gather on the
 flatter stretches and in dips (the wet road shader reads the slope).
 
+### 3.7 Region: water, coasts, city size and what lies beyond
+
+Seattle is the template: downtown right on the shore, a working waterfront and port, long
+north-south lakes inside the city, islands across the water, and hills and mountains on the
+horizon. The aim is to make maps like that (a city by a big lake or among islands, or on a
+sea with lakes scattered around) from values alone.
+
+**One function, decided first.** `CityRegion.sample(x, z)` answers, for any spot, from the
+seed and the settings only: land or water, which band it is in (city, farmland, plains,
+desert, mountains, water) and how far into it, the city density, and the base ground height.
+Like everything else it can be asked about any spot in any order on a worker thread, so the
+endless streaming and the floating origin are unchanged. Water has to be known **before**
+the districts and roads are laid out, so this layer comes in M1, not with the hills in M4.
+
+**Water level.** One `water_level` for the whole world. Anywhere the base ground is below it
+is water. Lakes, coasts and islands all come from the base ground dipping under that one
+level, which is how NoisyTerrain already works (`sea_level`, lake noise), so its code is
+reused. Raising or lowering the level floods or drains the low ground.
+
+**Bands per direction.** Each of north, south, east and west has a `CityRegionEdge`
+resource with a distance from the start (metres) for where each band begins:
+
+| Value | Meaning |
+| --- | --- |
+| `farmland_at` | farmland begins (fields, farm buildings, the odd village) |
+| `plains_at` | open plains begin (grass, scattered villages) |
+| `desert_at` | desert begins (NoisyTerrain's dunes in dry ground) |
+| `mountains_at` | mountains begin (see hills and mountains below) |
+| `water_at` | the land drops below the water level (sea or a huge lake) |
+| `blend_width` | how far one band fades into the next |
+
+0 means "not used". Each band runs from its own distance to the next distance that is set,
+and the last one carries on forever. If every value is 0 the city goes on forever in that
+direction, as before. Farmland, plains and desert at 0 but water at 2000 gives the city, then
+ocean from 2 km out.
+
+- **Smudged borders.** The distance is warped by noise (`edge_noise_metres`,
+  `edge_noise_scale`) before it is compared, so the coast gets bays, headlands and spits
+  (Elliott Bay, Alki Point) and the edge of the farmland wanders instead of running straight.
+- **Corners.** Where two directions both have bands (say water to the west and mountains to
+  the north), the spot takes the band of whichever direction it is further into, and the
+  same noise bends the line between them.
+- **Islands in the sea.** Inside a water band, `island_chance` and `island_size` lift some
+  ground back above the water, like Bainbridge or Mercer Island.
+
+**City size.** `city_radius` sets how far the city reaches from the start, and
+`downtown_radius` how big the tower core is. Density falls from the core outwards: corporate
+core, then the mid-rise styles, then a fringe that thins out (`fringe_width`). The city also
+thins out ahead of the first band that is set in each direction, so it never stops dead at a
+field. Past the city, `village_spacing` and `village_size` place villages (a few blocks of
+low buildings round a crossroads) in farmland and plains. Arterials that reach the edge carry
+on as country roads and highways to the villages and beyond.
+
+**Lakes.** Both kinds, as Jyve asked:
+
+- **Random**: lake noise, stretched along an angle (`lake_stretch`, `lake_angle_degrees`) so
+  lakes come out long and narrow like Lake Washington and Lake Union, with `lake_chance` and
+  `lake_size`. Works inside the city and out.
+- **Placed by values**: `CityWaterOverride` resources in the same style as
+  `NoiseTerrainCellOverride`: a position, size, rotation and a shape texture, in ADD mode (dig
+  a lake or channel) or REMOVE mode (fill water back in, for an island or a land bridge).
+  They can also come from a script, like the other overrides (3.5).
+
+**Hills and mountains.** All set by values, so the land can roll from gentle hills through
+foothills to mountains, or go straight from flat plains to a steep wall:
+
+| Value | Meaning |
+| --- | --- |
+| `hills_start_at` | distance from the start where hills begin (0 = everywhere, as in 3.6) |
+| `hills_full_at` | where they reach full size (they ramp up in between) |
+| `hill_height`, `hill_size` | how tall and how wide the hills are |
+| `hills_have_buildings` | if off, the city doesn't build on hilly ground above `hill_build_max_slope`: it becomes parks, woods and the odd house, like a green ridge between districts |
+| `foothill_width` | per direction: how far before `mountains_at` the ground starts rising (0 = plains straight into mountains) |
+| `mountain_height`, `mountain_steepness` | per direction: how high, and from rounded (0) to sharp ridged (1) |
+
+Inside the city the hills stay within the grades in 3.6 unless these values say otherwise.
+
+**Presets.** `CityRegionPreset` resources hold a full set of values. The city settings pick
+one, and any value set on the settings overrides the preset. First presets:
+
+- **Seattle**: sea from about 1.5 km to the west with islands, two long lakes to the east
+  inside the city, hills inside the city, mountains far to the east.
+- **Lake and islands**: the city on the shore of a big lake to one side, islands in it.
+- **Sea with lakes**: coast on one side, land on the others scattered with lakes.
+- **Inland**: no water bands, farmland then plains all round, mountains one way.
+- **Endless**: no bands at all, the city goes on forever (the M1 test).
+
+**What water does to the city.**
+
+- A district cell entirely in water is not built. Blocks in cells on the shore are cut at the
+  waterline, and lots that end up too small become waterfront plazas or piers.
+- A **waterfront road** follows the coast (like Alaskan Way), with a seawall, and shore
+  districts take a **Waterfront** style: piers, warehouses, a container port with cranes, a
+  ferry terminal (unused until ferries come).
+- **Bridges** carry arterials and diagonals across water up to `bridge_max_span`: ordinary
+  bridges over channels, long low floating bridges over lakes (like I-90 and 520). Land the
+  roads can't reach is left to the hoverbike (and later, ferries).
+- **Sewers** drain out to the water through outfalls in the seawall.
+- **Subway** lines tunnel under water up to `subway_max_underwater`; past that, a line turns
+  back at the shore.
+- Cars that drive into the water sink and respawn on the nearest road (detail with M5).
+
+**Out past the city.** Farmland, plains, desert and mountains are normal NoisyTerrain ground
+that can be driven, ridden and flown over, not just a backdrop. NoisyTerrain's own cell
+overrides can place a scene by hand out there, such as something in a hidden valley.
+
+**Flat first.** While the city is flat (M1 to M3), the region only decides land or water,
+bands and density: city land is at height 0, and the water surface sits a little below it
+behind a seawall. The base height, hills and mountains switch on with M4.
+
 ## 4. Buildings, cables and look
 
 - **Placeholders** built in code with the box, tri and cone helpers from SolarPunkGlider's
@@ -313,7 +434,7 @@ flatter stretches and in dips (the wet road shader reads the slope).
 
 ## 5. Streaming and performance
 
-- **The city never ends**, so nothing is generated for "the whole city". Layout data
+- **The world never ends** (the city itself may thin out into the region's bands, 3.7), so nothing is generated for "the whole city". Layout data
   (districts, roads, blocks, lots, sewer) is generated **per district cell on demand**,
   from that cell's seed and its 3x3 (diagonals: the avenue regions) neighbourhood only, and
   cached. A cell's result never depends on which cells were made first, so walking away
@@ -497,10 +618,10 @@ near the end.
 | # | Milestone | Done when |
 | --- | --- | --- |
 | M0 | **Project skeleton**: Godot 4.8 project, folders, title / options / pause / loading cover adapted from SolarPunkGlider (desktop only), empty world with a free-fly camera, city settings resource with the master seed | Play shows the title, Start opens an empty flat ground plane |
-| M1 | **Infinite explorable city (flat blockout)**: the layout data (jittered-grid Voronoi districts with ids, generated per cell on demand; styles, diagonals from avenue regions, arterials, district grids, junction merge and types, blocks, alleys, lots, addresses; both override resources); chunk streaming in rings on a worker thread and the floating origin (5); the blockout in 3D (road ribbons by class, pavements, roundabouts, block slabs by district, one box per lot from the height profile); an exploring fly camera (speed from walking pace up to ~1 km/s, scroll to change speed, climb high for an overview); a debug overlay with the true world position in cells, current district id and style, distance from start, chunks loaded and shifts so far; a teleport-to-coordinates and "jump 10 / 100 / 1000 km" key; a toggle for district borders and cell ids drawn on the ground; the map tool that draws any area to a PNG with ids | Fly in a straight line for tens of kilometres in any direction, or jump 1000 km out, and the city is still a coherent city: districts, arterials and diagonals keep joining across cell borders, nothing repeats in an obvious pattern, there are no gaps, seams or jitter, and frames stay smooth while flying fast. Flying away and back (or jumping to the same coordinates twice) gives the same city, an override changes only its own cell, and the PNG of an area matches what you fly over |
-| M2 | **Roads in 3D**: road, pavement and kerb meshes replacing the blockout ribbons in the same chunks, junction polygons, chamfered corners, roundabouts, lane markings, signal heads, collision | Fly kilometres out over roads with no gaps or overlaps at junctions |
-| M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps` replacing the blockout lot boxes, lot types by district style and height profile, window shader, door markers, cables over roads, distance LOD | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
-| M4 | **Terrain: gentle hills** (once the flat city's structure is settled): NoisyTerrain addon brought in, `CityTerrainSettings`, `ground_height` switched from flat to hills, roads, junctions, lots and buildings on slopes (3.6), far ground from the `NoiseTerrain` node, one floating origin, height shading on the map tool | The same city now rolls over gentle hills with no gaps, floating buildings or roads cutting through the ground |
+| M1 | **Infinite explorable city (flat blockout)**: the layout data (jittered-grid Voronoi districts with ids, generated per cell on demand; styles, diagonals from avenue regions, arterials, district grids, junction merge and types, blocks, alleys, lots, addresses; both override resources); the region layer (3.7: water level, per-direction bands, city size and density falloff, random lakes, `CityWaterOverride`, presets), with cells in water skipped and the blockout showing water as a flat blue plane and bands as coloured ground; chunk streaming in rings on a worker thread and the floating origin (5); the blockout in 3D (road ribbons by class, pavements, roundabouts, block slabs by district, one box per lot from the height profile); an exploring fly camera (speed from walking pace up to ~1 km/s, scroll to change speed, climb high for an overview); a debug overlay with the true world position in cells, current district id and style, distance from start, chunks loaded and shifts so far; a teleport-to-coordinates and "jump 10 / 100 / 1000 km" key; a toggle for district borders and cell ids drawn on the ground; the map tool that draws any area to a PNG with ids, water and bands | With the Endless preset, fly in a straight line for tens of kilometres in any direction, or jump 1000 km out, and the city is still a coherent city: districts, arterials and diagonals keep joining across cell borders, nothing repeats in an obvious pattern, there are no gaps, seams or jitter, and frames stay smooth while flying fast. Flying away and back (or jumping to the same coordinates twice) gives the same city, an override changes only its own cell, and the PNG of an area matches what you fly over. With the Seattle preset, the city thins out towards each band, the coast has bays and headlands, and the lakes are long and narrow |
+| M2 | **Roads in 3D**: road, pavement and kerb meshes replacing the blockout ribbons in the same chunks, junction polygons, chamfered corners, roundabouts, lane markings, signal heads, collision; shorelines: seawall, waterfront road, roads cut at the water, bridges and floating bridges | Fly kilometres out over roads with no gaps or overlaps at junctions, and along the coast and over the bridges |
+| M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps` replacing the blockout lot boxes, lot types by district style and height profile, window shader, door markers, cables over roads, distance LOD; the Waterfront style (piers, warehouses, port, ferry terminal) and villages past the city | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
+| M4 | **Terrain: gentle hills** (once the flat city's structure is settled): NoisyTerrain addon brought in, `CityTerrainSettings`, `ground_height` switched from flat to the region's base height plus hills, hill and mountain values (3.7), farmland, plains, desert and mountains as playable NoisyTerrain ground, the water surface, roads, junctions, lots and buildings on slopes (3.6), far ground from the `NoiseTerrain` node, one floating origin, height shading on the map tool | The same city now rolls over gentle hills with no gaps, floating buildings or roads cutting through the ground, and the Seattle preset rolls from hilly city to foothills and mountains across the water |
 | M5 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
 | M6 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
 | M7 | **Sewer**: coarse drain graph, tunnel kit, trench entrances, open channels, stairs and grates on candidate lots | Walk or ride down an entrance into the drains and come out in another district |
@@ -526,6 +647,9 @@ layout be tuned quickly without starting the game.
 - **The sewer as a bike and foot shortcut**, which gives a real reason to leave the car.
 - **Awkward deliveries**: doors that face only an alley or sit up stairs reward the bike,
   hoverbike or walking over the car.
+- **Later: ferries** (Jyve wants these noted): ferry lines from the waterfront terminals to
+  islands and across lakes, on a clock timetable like the subway, carrying the player and a
+  car or bike, so islands the bridges don't reach are still part of the city.
 - **Later**: elevated roads or a monorail on pillars over the diagonals; rooftop routes for
   the hoverbike.
 
