@@ -34,6 +34,7 @@ const COL_LOTS: Dictionary[int, Color] = {
 	CityCellData.LotType.COURTYARD: Color(0.16, 0.24, 0.14, 0.0),
 	CityCellData.LotType.PLAZA: Color(0.3, 0.3, 0.34, 0.04),
 	CityCellData.LotType.PARK: Color(0.1, 0.3, 0.12, 0.04),
+	CityCellData.LotType.PARKING: Color(0.13, 0.13, 0.15, 0.02),
 	CityCellData.LotType.EMPTY: Color(0.2, 0.2, 0.2, 0.0),
 }
 const COL_BORDER: Color = Color(1.0, 0.15, 0.75, 2.5)
@@ -69,7 +70,18 @@ static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder) -> voi
 	for intI: int in range(objData.pckGroundCentres.size()):
 		var intBand: int = objData.pckGroundBands[intI]
 		var fltY: float = objData.fltWaterLevel if intBand == CityRegion.Band.WATER else 0.0
-		objOut.square(objData.pckGroundCentres[intI], fltHalf, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)])
+		var vc2C: Vector2 = objData.pckGroundCentres[intI]
+		var pckSquare: PackedVector2Array = PackedVector2Array([vc2C + Vector2(-fltHalf, -fltHalf), vc2C + Vector2(fltHalf, -fltHalf),
+			vc2C + Vector2(fltHalf, fltHalf), vc2C + Vector2(-fltHalf, fltHalf)])
+		var bolInside: bool = true
+		for vc2P: Vector2 in pckSquare:
+			if not CityGeom.contains_convex(objData.pckPolygon, vc2P):
+				bolInside = false
+				break
+		if not bolInside:
+			# Squares on the outline are clipped to it, so they meet the next cell exactly.
+			pckSquare = CityGeom.clip_convex(pckSquare, objData.pckPolygon)
+		objOut.flat(pckSquare, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)])
 
 
 ## The lots on the blocks (the blocks' pavements and kerbs are CityStreets' since M2): flat
@@ -79,7 +91,12 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			var colLot: Color = COL_LOTS.get(objLot.intType, COL_LOTS[CityCellData.LotType.EMPTY])
 			if objLot.fltHeight <= 0.0:
-				objSlabs.flat(objLot.pckPolygon, Y_SLAB + 0.05, colLot)
+				if objBlock.bolWet and objData.bolShore:
+					# Lots that reach the water draw only the part that is on land.
+					for pckDry: PackedVector2Array in CityStreets.on_land(objData, objLot.pckPolygon):
+						objSlabs.flat(pckDry, Y_SLAB + 0.05, colLot)
+				else:
+					objSlabs.flat(objLot.pckPolygon, Y_SLAB + 0.05, colLot)
 				continue
 			var colRoof: Color = colLot.lightened(0.15)
 			var bolWindows: bool = objLot.intType != CityCellData.LotType.KIOSK and objLot.intType != CityCellData.LotType.WAREHOUSE

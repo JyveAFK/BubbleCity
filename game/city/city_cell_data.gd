@@ -9,11 +9,11 @@ enum RoadClass { ARTERIAL, DIAGONAL, STREET, ALLEY }
 enum JunctionType { GIVE_WAY, ALL_WAY_STOP, LIGHTS, ROUNDABOUT }
 enum BlockType { BUILDINGS, PLAZA, PARK, LANDMARK, COURTYARD_BLOCK }
 enum Deck { GROUND, BRIDGE, FLOATING }
-enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK }
+enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK, PARKING }
 
 const STR_ROAD_CLASS_NAMES: Array[String] = ["Arterial", "Diagonal avenue", "Street", "Alley"]
 const STR_LOT_TYPE_NAMES: Array[String] = ["Empty", "Skyscraper", "Mid-rise", "Gothic", "Shop", "Warehouse",
-	"Landmark", "Courtyard", "Plaza", "Kiosk", "Park"]
+	"Landmark", "Courtyard", "Plaza", "Kiosk", "Park", "Parking"]
 
 
 class Road:
@@ -94,6 +94,8 @@ class Block:
 	var pckPolygon: PackedVector2Array
 	var intType: int = 0 # BlockType.BUILDINGS
 	var arrLots: Array[Lot] = []
+	## Partly in the water (its slab is drawn on the land only).
+	var bolWet: bool = false
 
 
 var vc2iCell: Vector2i
@@ -145,9 +147,11 @@ var bolDriveOnLeft: bool = false
 ## Slivers left between roads too small for a block (where roads run close alongside or
 ## meet at a shallow angle): kerbed traffic islands.
 var arrIslands: Array[PackedVector2Array] = []
-## The waterfront strip between blocks and the water, and the promenade on the seawall, metres.
-var fltWaterfrontWidth: float = 18.0
-var fltPromenadeWidth: float = 4.0
+## How far blocks keep back from the water, and the park band along it, metres.
+var fltWaterfrontWidth: float = 12.0
+var fltShoreParkWidth: float = 10.0
+## Shore districts: the park band along the water (convex pieces, not in arrLandPieces).
+var arrParkPieces: Array[PackedVector2Array] = []
 
 
 ## A local position as world metres (x, z), in 64-bit floats.

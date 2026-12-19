@@ -2,7 +2,8 @@ class_name CityNight
 extends RefCounted
 ## The night look shared by the title and the world: a dark sky with a city glow on the
 ## horizon, the light (the moon, or the sun low down at dusk and dawn), and haze, for each time
-## of night (GameSettings.intTimeOfNight: dusk, midnight, just before dawn), or for the time of
+## of night (GameSettings.intTimeOfNight: dusk, midnight, just before dawn, or the middle of
+## the day), or for the time of
 ## day on the machine's own clock (CLOCK), which follows the real hour round all 24.
 ## The title eases between them as the picker changes; the world sets the chosen one as it
 ## loads, and with CLOCK keeps following the clock.
@@ -14,12 +15,13 @@ extends RefCounted
 ## (fog density, glow, tonemap, shadows, the sky's curves...) is as edited.
 ## Adapted from SolarPunkGlider's time of day. A placeholder until M9 (atmosphere).
 
-enum TimeOfNight { DUSK, MIDNIGHT, BEFORE_DAWN, CLOCK }
+## MIDDAY is last so saved choices keep their numbers.
+enum TimeOfNight { DUSK, MIDNIGHT, BEFORE_DAWN, CLOCK, MIDDAY }
 
 const STR_TIME_NAMES: Array[String] = ["Dusk: the last light going, the city waking up",
 	"Midnight: moonlight and haze", "Just before dawn: a grey glow in the east",
-	"The machine's clock: the time of day where you are"]
-const STR_TIME_SHORT: Array[String] = ["Dusk", "Midnight", "Before dawn", "Clock"]
+	"The machine's clock: the time of day where you are", "Middle of the day: overcast daylight"]
+const STR_TIME_SHORT: Array[String] = ["Dusk", "Midnight", "Before dawn", "Clock", "Midday"]
 
 ## For each fixed time of night (DUSK, MIDNIGHT, BEFORE_DAWN), then the two extra looks the
 ## clock passes through (SUNRISE, DAY): the sky's top and horizon colours, fog colour, ambient
@@ -39,7 +41,7 @@ const DIC_TIME_ARRAY: Array[Dictionary] = [
 	{"top": Color(0.2, 0.32, 0.55), "horizon": Color(0.95, 0.6, 0.45), "fog": Color(0.6, 0.5, 0.5),
 		"ambient": Color(0.6, 0.55, 0.6), "ambient_energy": 0.6,
 		"light": Vector3(-8.0, 95.0, 0.0), "light_colour": Color(1.0, 0.7, 0.5), "light_energy": 0.7},
-	# DAY (clock only): overcast city daylight.
+	# DAY (the clock, and MIDDAY): overcast city daylight.
 	{"top": Color(0.35, 0.5, 0.75), "horizon": Color(0.7, 0.75, 0.82), "fog": Color(0.62, 0.66, 0.72),
 		"ambient": Color(0.75, 0.78, 0.85), "ambient_energy": 0.8,
 		"light": Vector3(-55.0, 20.0, 0.0), "light_colour": Color(1.0, 0.97, 0.9), "light_energy": 1.1},
@@ -59,6 +61,8 @@ const ARR_CLOCK_KEYS: Array[Vector2] = [
 static func time_values(intWhich: int) -> Dictionary:
 	if intWhich == TimeOfNight.CLOCK:
 		return time_values_at_hour(clock_hour())
+	if intWhich == TimeOfNight.MIDDAY:
+		return DIC_TIME_ARRAY[INT_DAY].duplicate()
 	return DIC_TIME_ARRAY[clampi(intWhich, 0, TimeOfNight.BEFORE_DAWN)].duplicate()
 
 

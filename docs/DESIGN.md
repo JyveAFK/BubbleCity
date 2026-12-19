@@ -43,6 +43,8 @@ Decided (Jyve, 2026-12-18):
 - Seed and time (Jyve, 2026-12-19, with M1): each new launch starts the seed at the time
   on the machine's clock as HHMMSS, saved at once (the previous launch's seed can be brought
   back). The time-of-night picker also offers the machine's own time of day, followed live.
+  A "Middle of the day" choice (overcast daylight) was added after M2 for looking at the
+  city in daylight; the title row is now "Time of day".
 - The Sun and WorldEnvironment are nodes in the scenes (with a shared environment
   resource), so they can be edited there; the time of night only sets their colours and
   the light's angle.
@@ -727,9 +729,17 @@ Written, not yet run (Jyve runs it first).
   pole stands where another road is. Slivers between roads too small for a block are kerbed
   traffic islands instead of open road. `CitySettings.bolDriveOnLeft` mirrors lanes, stop
   lines and signals for a city that drives on the left.
+- **Water edge, after the second run (Jyve, 2026-12-19)**: no road follows the coast any
+  more. Along every shore runs a park band (`fltShoreParkWidth`, 10 m of grass) with a 3 m
+  footpath and parapet on the seawall; streets that reach the water stop there as dead ends,
+  and only bridges carry on across (the band opens 22 m either side of a bridge end). Blocks
+  are clipped back from the most landward water along their edge, so no block slab sits in
+  the sea. A lot partly in the water becomes parking if a road reaches it, else a small
+  park, and only its dry part is drawn; a lot whose middle is wet is dropped. The ground
+  squares on a cell's outline are clipped to it, so unbuilt cells meet built ones without
+  the triangular gaps that showed the old grid plane underneath.
 - **Not yet**: no lane arrows or street name signs; medians stay closed where a border road's
-  other side isn't known (border arterials have painted double yellow, not medians); the
-  waterfront road's centre line is dashes along the traced shore, not a true offset line.
+  other side isn't known (border arterials have painted double yellow, not medians).
 
 ## 13. Open questions
 
