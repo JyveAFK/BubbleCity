@@ -1,18 +1,29 @@
 class_name CityChunk
 extends Node3D
-## One district cell in the scene (M1 blockout): the meshes CityBlockout filled on a worker
-## thread, plus the debug borders and the cell's id label. Placed at the cell's square corner
-## relative to the floating origin (CityStreamer moves it when the origin shifts).
+## One district cell in the scene: the meshes CityBlockout and CityStreets filled on a
+## worker thread (roads, pavements, markings, signals, shore and bridges since M2; the lot
+## boxes until M3), the debug borders and the cell's id label, and its collision once the
+## camera comes near (CityStreamer asks for it, one cell a frame). Placed at the cell's square
+## corner relative to the floating origin (CityStreamer moves it when the origin shifts).
 
 const SHD_BLOCKOUT: Shader = preload("res://game/world/blockout.gdshader")
+const SHD_ROAD: Shader = preload("res://game/world/road.gdshader")
 ## Low buildings, pavements and lights stop being drawn this far away, metres.
 const FLT_LOW_RANGE: float = 1800.0
+## Road markings and street furniture (signals, railings, the seawall's parapet) stop being
+## drawn this far away, metres.
+const FLT_MARKINGS_RANGE: float = 900.0
+const FLT_STREET_RANGE: float = 1400.0
 
 static var matBlockout: ShaderMaterial
+static var matRoad: ShaderMaterial
 
 var vc2iCell: Vector2i
 var objData: CityCellData
 var nodDebug: Node3D
+## The collision triangles' corners, kept until the collision is made.
+var pckCollision: PackedVector3Array = PackedVector3Array()
+var nodBody: StaticBody3D
 
 
 ## Fills the chunk from a worker's result: the cell's layout and its surfaces' arrays.
@@ -23,19 +34,36 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 	if matBlockout == null:
 		matBlockout = ShaderMaterial.new()
 		matBlockout.shader = SHD_BLOCKOUT
+	if matRoad == null:
+		matRoad = ShaderMaterial.new()
+		matRoad.shader = SHD_ROAD
+	if dicSurfaces.has("collision"):
+		pckCollision = dicSurfaces["collision"]
 	for strSurface: String in CityBlockout.STR_SURFACES:
-		if not dicSurfaces.has(strSurface) or strSurface == "debug":
+		if not dicSurfaces.has(strSurface) or strSurface == "debug" or strSurface == "collision":
 			continue
 		var nodMesh: MeshInstance3D = _mesh(strSurface, dicSurfaces[strSurface])
 		match strSurface:
-			"ground", "roads", "slabs":
+			"ground", "water", "roads", "markings", "slabs":
 				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			"low":
 				nodMesh.visibility_range_end = FLT_LOW_RANGE
 				nodMesh.visibility_range_end_margin = 150.0
 				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if strSurface == "slabs":
-			nodMesh.visibility_range_end = FLT_LOW_RANGE * 1.5
+		match strSurface:
+			"roads", "markings", "slabs":
+				nodMesh.material_override = matRoad
+		match strSurface:
+			"slabs":
+				nodMesh.visibility_range_end = FLT_LOW_RANGE * 1.5
+			"markings":
+				nodMesh.visibility_range_end = FLT_MARKINGS_RANGE
+				nodMesh.visibility_range_end_margin = 100.0
+				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			"street":
+				nodMesh.visibility_range_end = FLT_STREET_RANGE
+				nodMesh.visibility_range_end_margin = 100.0
+				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(nodMesh)
 	nodDebug = Node3D.new()
 	nodDebug.name = "Debug"
@@ -59,6 +87,28 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 	nodDebug.add_child(nodLabel)
 	add_child(nodDebug)
 	set_debug(bolDebug)
+
+
+## True once the collision is made (or if the cell has none).
+func has_collision() -> bool:
+	return nodBody != null or pckCollision.is_empty()
+
+
+## Makes the cell's collision: one static body with the roads, kerbs, islands, seawall and
+## bridges as one concave shape (both faces solid, so winding never matters).
+func make_collision() -> void:
+	if has_collision():
+		return
+	var shpFaces: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+	shpFaces.backface_collision = true
+	shpFaces.set_faces(pckCollision)
+	nodBody = StaticBody3D.new()
+	nodBody.name = "Collision"
+	var nodShape: CollisionShape3D = CollisionShape3D.new()
+	nodShape.shape = shpFaces
+	nodBody.add_child(nodShape)
+	add_child(nodBody)
+	pckCollision = PackedVector3Array()
 
 
 func set_debug(bolOn: bool) -> void:

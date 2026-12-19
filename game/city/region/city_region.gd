@@ -189,6 +189,30 @@ func is_water(fltX: float, fltZ: float) -> bool:
 	return sample_packed(fltX, fltZ).x > 0.5
 
 
+## True for water that is a lake (random or placed) rather than the sea of a direction's
+## water band: lakes get floating bridges (M2).
+func is_lake(fltX: float, fltZ: float) -> bool:
+	if not is_water(fltX, fltZ):
+		return false
+	var fltNoise: float = resPreset.fltEdgeNoiseMetres
+	var fltNoiseScale: float = maxf(resPreset.fltEdgeNoiseScale, 10.0)
+	for intDir: int in range(4):
+		var arrS: Array = arrStarts[intDir]
+		if arrS.is_empty():
+			continue
+		var vc2Dir: Vector2 = ARR_DIRECTIONS[intDir]
+		var fltD: float = fltX * vc2Dir.x + fltZ * vc2Dir.y
+		fltD += noise_at(noiEdge, fltX + 7919.0 * float(intDir + 1), fltZ - 4271.0 * float(intDir + 1), fltNoiseScale) * fltNoise
+		var intDirBand: int = Band.CITY
+		for varS: Variant in arrS:
+			var vc2S: Vector2 = varS
+			if fltD >= vc2S.x:
+				intDirBand = int(vc2S.y)
+		if intDirBand == Band.WATER:
+			return false
+	return true
+
+
 ## Low-frequency noise (-1 to 1) that picks between the mid-density styles.
 func style_noise(fltX: float, fltZ: float) -> float:
 	return noise_at(noiStyle, fltX, fltZ, FLT_STYLE_SCALE)

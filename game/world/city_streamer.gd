@@ -58,6 +58,7 @@ func _process(_fltDelta: float) -> void:
 	_collect()
 	_start_tasks()
 	_add_ready()
+	_add_collision()
 
 
 ## The camera's world position [x, z], 64-bit.
@@ -189,6 +190,29 @@ func _add_ready() -> void:
 		_place(nodChunk)
 		dicChunks[vc2iCell] = nodChunk
 		chunk_added.emit(vc2iCell)
+
+
+## Gives the nearest chunk without collision inside fltCollisionRadius its collision (one a
+## frame, so it never stalls).
+func _add_collision() -> void:
+	if dicChunks.is_empty():
+		return
+	var arrAt: Array[float] = _camera_world_xz()
+	var fltRadius: float = resSettings.fltCollisionRadius
+	var nodBest: CityChunk = null
+	var fltBest: float = fltRadius * fltRadius
+	for vc2iCell: Vector2i in dicChunks:
+		var nodChunk: CityChunk = dicChunks[vc2iCell]
+		if nodChunk.has_collision():
+			continue
+		var fltDx: float = nodChunk.objData.fltOriginX + float(nodChunk.objData.vc2Site.x) - arrAt[0]
+		var fltDz: float = nodChunk.objData.fltOriginZ + float(nodChunk.objData.vc2Site.y) - arrAt[1]
+		var fltD: float = fltDx * fltDx + fltDz * fltDz
+		if fltD < fltBest:
+			fltBest = fltD
+			nodBest = nodChunk
+	if nodBest != null:
+		nodBest.make_collision()
 
 
 ## A chunk at its cell's square corner, relative to the floating origin (exact: whole metres

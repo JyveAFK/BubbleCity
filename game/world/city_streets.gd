@@ -1,0 +1,576 @@
+class_name CityStreets
+extends RefCounted
+## Roads in 3D (DESIGN.md 3.3, 3.7, M2): turns one cell's layout into the road, pavement,
+## marking, signal, shore and bridge meshes that replace the M1 blockout's ribbons, plus the
+## triangles for its collision. Runs on a worker thread: it only fills CityMeshBuilder
+## arrays (CityMeshBuilder); CityChunk makes the meshes.
+##
+## How the pieces fit with no gaps and no overlaps:
+## - The carriageway is one flat sheet over the district's land at height 0 (the whole
+##   outline, or the shore tracer's land pieces), so junctions of any shape, chamfered
+##   corners and the waterfront road are simply where no block stands. Neighbouring districts'
+##   outlines meet exactly, so their sheets do too.
+## - Blocks are raised slabs (the pavement) with kerbs, their corners rounded, split by their
+##   alleys (alleys are down at road level, with no pavement).
+## - Markings are painted 4 cm over the road along each road this cell draws, broken where
+##   other roads cross, with stop lines, give-way lines and zebra crossings at junctions, and
+##   signal heads at traffic lights. Border roads are painted by the cell that draws them,
+##   which also knows where the other district's streets meet them (CityCellData.arrVirtualRoads).
+## - Traffic keeps to the right (the template city is Seattle).
+
+const Y_MARK: float = 0.04
+const Y_OUTER: float = 0.03
+const Y_DECK: float = 0.05
+## The kerb (CityBlockout.Y_SLAB, where the lots stand).
+const Y_KERB: float = 0.15
+
+const COL_ASPHALT: Color = Color(0.075, 0.075, 0.085, 0.0)
+const COL_PAVEMENT: Color = Color(0.33, 0.33, 0.34, 0.0)
+const COL_KERB: Color = Color(0.52, 0.52, 0.5, 0.02)
+const COL_WHITE: Color = Color(0.85, 0.85, 0.82, 0.18)
+const COL_YELLOW: Color = Color(0.95, 0.72, 0.15, 0.22)
+const COL_GRASS: Color = Color(0.1, 0.22, 0.1, 0.02)
+const COL_SEAWALL: Color = Color(0.26, 0.26, 0.28, 0.0)
+const COL_STONE: Color = Color(0.45, 0.44, 0.42, 0.02)
+const COL_POLE: Color = Color(0.12, 0.12, 0.13, 0.0)
+const COL_HEAD: Color = Color(0.04, 0.04, 0.04, 0.0)
+const COL_STEEL: Color = Color(0.24, 0.26, 0.3, 0.02)
+const COL_RAIL: Color = Color(0.5, 0.52, 0.55, 0.08)
+const COL_PONTOON: Color = Color(0.2, 0.2, 0.2, 0.0)
+const COL_WATER: Color = Color(0.03, 0.1, 0.22, 0.25)
+const COL_POI: Color = Color(0.2, 0.95, 1.0, 3.0)
+## Signal lamps, lit and dark: red, amber, green.
+const COL_LAMPS_ON: Array[Color] = [Color(1.0, 0.08, 0.04, 4.0), Color(1.0, 0.6, 0.05, 4.0), Color(0.1, 1.0, 0.45, 4.0)]
+const COL_LAMPS_OFF: Array[Color] = [Color(0.2, 0.03, 0.02, 0.05), Color(0.2, 0.12, 0.02, 0.05), Color(0.02, 0.2, 0.08, 0.05)]
+
+## How far into a road a block corner is rounded (the kerb radius), metres.
+const FLT_KERB_RADIUS: float = 2.5
+## The raised median down the middle of a diagonal avenue, metres.
+const FLT_MEDIAN: float = 2.0
+
+
+## A stretch of a road where its markings stop (another road crosses, or a roundabout), and
+## what traffic meets at each end of it.
+class Gap:
+	extends RefCounted
+	var fltFrom: float = 0.0
+	var fltTo: float = 0.0
+	## The junction met at fltFrom (coming from smaller distances) and at fltTo (coming back).
+	var intTypeFrom: int = 0
+	var intTypeTo: int = 0
+	## True if this road gives way there.
+	var bolMinorFrom: bool = false
+	var bolMinorTo: bool = false
+
+
+## A built cell: the road sheet, water, pavements, markings, signals, roundabout islands,
+## shore, bridges and collision.
+static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilder]) -> void:
+	var objCol: CityMeshBuilder = dicB["collision"]
+	_land(objData, dicB["roads"], dicB["water"], objCol)
+	_blocks(objData, dicB["slabs"], objCol)
+	_islands(objData, dicB["slabs"], dicB["markings"], objCol)
+	_markings(objData, dicB["markings"], dicB["slabs"], dicB["street"], objCol)
+	if objData.bolShore:
+		_shore(objData, dicB["slabs"], dicB["street"], dicB["markings"], objCol)
+	build_bridges(objData, dicB)
+	if objData.strPoi != "":
+		dicB["street"].prism(CityGeom.circle(objData.vc2Site, 3.0, 6), 0.0, 120.0, COL_POI, COL_POI, false, 0.0)
+
+
+## Only the bridges (also for cells with no city that a bridge crosses).
+static func build_bridges(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilder]) -> void:
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.intDeck != CityCellData.Deck.GROUND:
+			_bridge(objData, objRoad, dicB["roads"], dicB["markings"], dicB["street"], dicB["collision"])
+
+
+# ---------------------------------------------------------------- road sheet and water
+
+static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	if objData.bolShore:
+		for pckPiece: PackedVector2Array in objData.arrLandPieces:
+			objRoads.flat(pckPiece, 0.0, COL_ASPHALT)
+			objCol.flat(pckPiece, 0.0, COL_ASPHALT)
+		# The water under the whole district; the land sheet and seawall cover it on land.
+		objWater.flat(objData.pckPolygon, objData.fltWaterLevel, COL_WATER)
+	else:
+		objRoads.flat(objData.pckPolygon, 0.0, COL_ASPHALT)
+		objCol.flat(objData.pckPolygon, 0.0, COL_ASPHALT)
+	# The far half of border roads whose other district has no city.
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if not objRoad.bolOuterHalf or objRoad.intDeck != CityCellData.Deck.GROUND:
+			continue
+		var vc2D: Vector2 = objRoad.direction()
+		var vc2Out: Vector2 = Vector2(vc2D.y, -vc2D.x) * (objRoad.fltWidth * 0.5)
+		var pckHalf: PackedVector2Array = PackedVector2Array([objRoad.vc2A, objRoad.vc2B, objRoad.vc2B + vc2Out, objRoad.vc2A + vc2Out])
+		objRoads.flat(pckHalf, Y_OUTER, COL_ASPHALT)
+		objCol.flat(pckHalf, Y_OUTER, COL_ASPHALT)
+
+
+# ---------------------------------------------------------------- blocks and islands
+
+## Each block's pavement: a slab with kerbs, its corners rounded, split by its alley.
+static func _blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var arrAlleys: Array[CityCellData.Road] = []
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.intClass == CityCellData.RoadClass.ALLEY:
+			arrAlleys.append(objRoad)
+	var colPavement: Color = COL_PAVEMENT.lerp(objData.colTint, 0.15)
+	colPavement.a = 0.0
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		var arrParts: Array[PackedVector2Array] = [objBlock.pckPolygon]
+		for objAlley: CityCellData.Road in arrAlleys:
+			if not CityGeom.contains_convex(objBlock.pckPolygon, (objAlley.vc2A + objAlley.vc2B) * 0.5):
+				continue
+			var vc2D: Vector2 = objAlley.direction()
+			var vc2N: Vector2 = Vector2(vc2D.y, -vc2D.x)
+			var fltC: float = vc2N.dot(objAlley.vc2A)
+			var fltHalf: float = objAlley.fltWidth * 0.5
+			var arrSplit: Array[PackedVector2Array] = []
+			for pckPart: PackedVector2Array in arrParts:
+				var pckOne: PackedVector2Array = CityGeom.clip_half_plane(pckPart, vc2N, fltC - fltHalf)
+				var pckTwo: PackedVector2Array = CityGeom.clip_half_plane(pckPart, -vc2N, -(fltC + fltHalf))
+				if pckOne.size() >= 3:
+					arrSplit.append(pckOne)
+				if pckTwo.size() >= 3:
+					arrSplit.append(pckTwo)
+			arrParts = arrSplit
+		for pckPart: PackedVector2Array in arrParts:
+			var pckRound: PackedVector2Array = rounded(pckPart, FLT_KERB_RADIUS)
+			objSlabs.prism(pckRound, 0.0, Y_KERB, COL_KERB, colPavement, false, 0.0)
+			objCol.prism(pckRound, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
+
+
+## A convex polygon with each corner rounded off fltRadius metres into its edges (less on
+## short edges); nearly straight corners are left as they are.
+static func rounded(pckPoly: PackedVector2Array, fltRadius: float) -> PackedVector2Array:
+	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
+	var intCount: int = pckP.size()
+	var pckOut: PackedVector2Array = PackedVector2Array()
+	for intI: int in range(intCount):
+		var vc2V: Vector2 = pckP[intI]
+		var vc2Prev: Vector2 = pckP[(intI + intCount - 1) % intCount]
+		var vc2Next: Vector2 = pckP[(intI + 1) % intCount]
+		var fltLp: float = vc2V.distance_to(vc2Prev)
+		var fltLn: float = vc2V.distance_to(vc2Next)
+		if fltLp < 0.01 or fltLn < 0.01:
+			continue
+		var vc2Dp: Vector2 = (vc2Prev - vc2V) / fltLp
+		var vc2Dn: Vector2 = (vc2Next - vc2V) / fltLn
+		var fltT: float = minf(fltRadius, 0.3 * minf(fltLp, fltLn))
+		if vc2Dp.dot(vc2Dn) < -0.985 or fltT < 0.3:
+			pckOut.append(vc2V)
+			continue
+		var vc2From: Vector2 = vc2V + vc2Dp * fltT
+		var vc2To: Vector2 = vc2V + vc2Dn * fltT
+		for intK: int in range(5):
+			var fltU: float = float(intK) / 4.0
+			pckOut.append(vc2From * (1.0 - fltU) * (1.0 - fltU) + vc2V * 2.0 * (1.0 - fltU) * fltU + vc2To * fltU * fltU)
+	return pckOut
+
+
+## Roundabouts this cell records: a grass island with a kerb, and the ring's lane line.
+static func _islands(objData: CityCellData, objSlabs: CityMeshBuilder, objMarks: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	for objJunction: CityCellData.Junction in objData.arrJunctions:
+		if objJunction.intType != CityCellData.JunctionType.ROUNDABOUT or objJunction.fltRadius <= 0.0:
+			continue
+		var pckIsland: PackedVector2Array = CityGeom.circle(objJunction.vc2Position, objJunction.fltRadius * 0.42, 24)
+		objSlabs.prism(pckIsland, 0.0, 0.25, COL_KERB, COL_GRASS, false, 0.0)
+		objCol.prism(pckIsland, 0.0, 0.25, COL_KERB, COL_KERB, false, 0.0)
+		_dashed_ring(objMarks, objJunction.vc2Position, objJunction.fltRadius * 0.71, COL_WHITE)
+
+
+static func _dashed_ring(objMarks: CityMeshBuilder, vc2C: Vector2, fltR: float, colIn: Color) -> void:
+	var intCount: int = maxi(12, int(TAU * fltR / 4.0))
+	for intK: int in range(0, intCount, 2):
+		var fltA0: float = TAU * float(intK) / float(intCount)
+		var fltA1: float = TAU * (float(intK) + 0.8) / float(intCount)
+		var vc2U0: Vector2 = Vector2(cos(fltA0), sin(fltA0))
+		var vc2U1: Vector2 = Vector2(cos(fltA1), sin(fltA1))
+		objMarks.quad_out(_v3(vc2C + vc2U0 * (fltR - 0.07), Y_MARK), _v3(vc2C + vc2U1 * (fltR - 0.07), Y_MARK),
+			_v3(vc2C + vc2U1 * (fltR + 0.07), Y_MARK), _v3(vc2C + vc2U0 * (fltR + 0.07), Y_MARK), Vector3.UP, colIn)
+
+
+# ---------------------------------------------------------------- markings and signals
+
+static func _markings(objData: CityCellData, objMarks: CityMeshBuilder, objSlabs: CityMeshBuilder, objStreet: CityMeshBuilder,
+		objCol: CityMeshBuilder) -> void:
+	var arrCrossers: Array[CityCellData.Road] = []
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.intDeck == CityCellData.Deck.GROUND and objRoad.intClass != CityCellData.RoadClass.ALLEY:
+			arrCrossers.append(objRoad)
+	for objRoad: CityCellData.Road in objData.arrVirtualRoads:
+		arrCrossers.append(objRoad)
+	var arrCircles: Array[Vector3] = []
+	for objJunction: CityCellData.Junction in objData.arrNearJunctions:
+		if objJunction.intType == CityCellData.JunctionType.ROUNDABOUT and objJunction.fltRadius > 0.0:
+			arrCircles.append(Vector3(objJunction.vc2Position.x, objJunction.vc2Position.y, objJunction.fltRadius))
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.intDeck != CityCellData.Deck.GROUND or objRoad.intClass == CityCellData.RoadClass.ALLEY:
+			continue
+		_mark_road(objData, objRoad, arrCrossers, arrCircles, objMarks, objSlabs, objStreet, objCol)
+
+
+## One road's markings, broken at its junctions, with what each approach needs.
+static func _mark_road(objData: CityCellData, objRoad: CityCellData.Road, arrCrossers: Array[CityCellData.Road], arrCircles: Array[Vector3],
+		objMarks: CityMeshBuilder, objSlabs: CityMeshBuilder, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var fltLen: float = objRoad.length()
+	if fltLen < 2.0:
+		return
+	var vc2D: Vector2 = objRoad.direction()
+	var vc2R: Vector2 = Vector2(-vc2D.y, vc2D.x)
+	var arrGaps: Array[Gap] = []
+	for objQ: CityCellData.Road in arrCrossers:
+		if objQ == objRoad:
+			continue
+		var vc2Q: Vector2 = objQ.direction()
+		var fltSin: float = absf(vc2D.cross(vc2Q))
+		if fltSin < 0.25:
+			continue
+		var varCross: Variant = CityGeom.segment_cross(objRoad.vc2A - vc2D * 0.5, objRoad.vc2B + vc2D * 0.5, objQ.vc2A - vc2Q * 0.5, objQ.vc2B + vc2Q * 0.5)
+		if varCross == null:
+			continue
+		var vc2X: Vector2 = varCross
+		var fltS: float = (vc2X - objRoad.vc2A).dot(vc2D)
+		var fltHalf: float = objQ.fltWidth * 0.5 / fltSin + objRoad.fltWidth * 0.5 * absf(vc2D.dot(vc2Q)) / fltSin + 1.0
+		var intType: int = _junction_type_at(objData, vc2X)
+		var bolMinor: bool = objRoad.fltWidth < objQ.fltWidth - 0.5 \
+			or (absf(objRoad.fltWidth - objQ.fltWidth) <= 0.5 and objRoad.intRoadId < objQ.intRoadId)
+		arrGaps.append(_gap(fltS - fltHalf, fltS + fltHalf, intType, bolMinor))
+	for vc3Circle: Vector3 in arrCircles:
+		var vc2C: Vector2 = Vector2(vc3Circle.x, vc3Circle.y)
+		var fltRing: float = vc3Circle.z + 1.0
+		var fltPerp: float = absf(vc2R.dot(vc2C - objRoad.vc2A))
+		if fltPerp >= fltRing:
+			continue
+		var fltSc: float = (vc2C - objRoad.vc2A).dot(vc2D)
+		var fltChord: float = sqrt(fltRing * fltRing - fltPerp * fltPerp)
+		arrGaps.append(_gap(fltSc - fltChord, fltSc + fltChord, CityCellData.JunctionType.ROUNDABOUT, true))
+	# Merge overlapping gaps, keeping what is met at each outer end.
+	arrGaps.sort_custom(func(objX: Gap, objY: Gap) -> bool: return objX.fltFrom < objY.fltFrom)
+	var arrMerged: Array[Gap] = []
+	for objGap: Gap in arrGaps:
+		if objGap.fltTo < 0.0 or objGap.fltFrom > fltLen:
+			continue
+		if not arrMerged.is_empty() and objGap.fltFrom <= arrMerged[-1].fltTo:
+			var objLast: Gap = arrMerged[-1]
+			if objGap.fltTo > objLast.fltTo:
+				objLast.fltTo = objGap.fltTo
+				objLast.intTypeTo = objGap.intTypeTo
+				objLast.bolMinorTo = objGap.bolMinorTo
+			continue
+		arrMerged.append(objGap)
+	# Paint between the gaps.
+	var fltCursor: float = 0.0
+	var objBefore: Gap = null
+	for intI: int in range(arrMerged.size() + 1):
+		var objAfter: Gap = arrMerged[intI] if intI < arrMerged.size() else null
+		var fltP0: float = fltCursor
+		var fltP1: float = fltLen if objAfter == null else maxf(objAfter.fltFrom, fltCursor)
+		if fltP1 - fltP0 > 1.0:
+			var fltBack0: float = 0.0
+			var fltBack1: float = 0.0
+			if objBefore != null and objBefore.fltTo > 0.0:
+				fltBack0 = _approach(objRoad, fltP0, -1, objBefore.intTypeTo, objBefore.bolMinorTo, fltP1 - fltP0, objMarks, objStreet, objCol)
+			if objAfter != null and objAfter.fltFrom < fltLen:
+				fltBack1 = _approach(objRoad, fltP1, 1, objAfter.intTypeFrom, objAfter.bolMinorFrom, fltP1 - fltP0, objMarks, objStreet, objCol)
+			_lane_lines(objRoad, fltP0 + fltBack0, fltP1 - fltBack1, objMarks, objSlabs, objCol)
+		if objAfter != null:
+			fltCursor = maxf(fltCursor, objAfter.fltTo)
+		objBefore = objAfter
+
+
+static func _gap(fltFrom: float, fltTo: float, intType: int, bolMinor: bool) -> Gap:
+	var objGap: Gap = Gap.new()
+	objGap.fltFrom = fltFrom
+	objGap.fltTo = fltTo
+	objGap.intTypeFrom = intType
+	objGap.intTypeTo = intType
+	objGap.bolMinorFrom = bolMinor
+	objGap.bolMinorTo = bolMinor
+	return objGap
+
+
+## The kind of junction at a spot: the nearest junction the cell knows of within 10 m, or
+## give way (a street crossing a diagonal avenue, which records none).
+static func _junction_type_at(objData: CityCellData, vc2At: Vector2) -> int:
+	var intType: int = CityCellData.JunctionType.GIVE_WAY
+	var fltBest: float = 10.0
+	for objJunction: CityCellData.Junction in objData.arrNearJunctions:
+		var fltD: float = objJunction.vc2Position.distance_to(vc2At)
+		if fltD < fltBest:
+			fltBest = fltD
+			intType = objJunction.intType
+	return intType
+
+
+## What traffic meets as it comes up to a junction at fltS: intSign 1 for traffic going the
+## road's way (the junction ahead at fltS, its lanes on the road's right), -1 for traffic
+## coming back. A stop line (lights, all-way stop) with a zebra crossing in front, or a
+## dashed give-way line (giving way, roundabouts), and a signal at lights. Returns how far
+## back from fltS the lane markings stop.
+static func _approach(objRoad: CityCellData.Road, fltS: float, intSign: int, intType: int, bolMinor: bool, fltRoom: float,
+		objMarks: CityMeshBuilder, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> float:
+	var fltSign: float = float(intSign)
+	var fltHalf: float = objRoad.fltWidth * 0.5
+	var bolStop: bool = intType == CityCellData.JunctionType.LIGHTS or intType == CityCellData.JunctionType.ALL_WAY_STOP
+	var bolGiveWay: bool = intType == CityCellData.JunctionType.ROUNDABOUT or (intType == CityCellData.JunctionType.GIVE_WAY and bolMinor)
+	if not bolStop and not bolGiveWay:
+		return 0.0
+	var bolZebra: bool = bolStop and objRoad.fltWidth >= 8.0 and fltRoom > 12.0
+	var fltLineAt: float = fltS - fltSign * (4.2 if bolZebra else 0.6)
+	if bolZebra:
+		# Bars along the road, across its whole width, between the junction and the stop line.
+		var fltZ0: float = fltS - fltSign * 0.5
+		var fltZ1: float = fltS - fltSign * 3.5
+		var fltOff: float = -fltHalf + 0.6
+		while fltOff + 0.5 <= fltHalf - 0.5:
+			_road_rect(objMarks, objRoad, minf(fltZ0, fltZ1), maxf(fltZ0, fltZ1), fltOff, fltOff + 0.5, Y_MARK, COL_WHITE)
+			fltOff += 1.1
+	# The line across the lanes coming in (the right-hand half for this traffic).
+	var fltIn0: float = fltSign * 0.15
+	var fltIn1: float = fltSign * (fltHalf - 0.3)
+	var fltL0: float = minf(fltIn0, fltIn1)
+	var fltL1: float = maxf(fltIn0, fltIn1)
+	var fltS0: float = minf(fltLineAt, fltLineAt - fltSign * 0.4)
+	var fltS1: float = maxf(fltLineAt, fltLineAt - fltSign * 0.4)
+	if bolStop:
+		_road_rect(objMarks, objRoad, fltS0, fltS1, fltL0, fltL1, Y_MARK, COL_WHITE)
+	else:
+		var fltOff: float = fltL0
+		while fltOff < fltL1:
+			_road_rect(objMarks, objRoad, fltS0, fltS1, fltOff, minf(fltOff + 0.6, fltL1), Y_MARK, COL_WHITE)
+			fltOff += 1.0
+	if intType == CityCellData.JunctionType.LIGHTS:
+		_signal(objRoad, fltLineAt - fltSign * 0.6, intSign, objStreet, objCol)
+	return (fltS - fltLineAt) * fltSign + 1.0
+
+
+## The lane lines on one painted stretch, by road class: a dashed centre line on streets;
+## double yellow, lane lines and edge lines on arterials; a raised median, lane lines and edge
+## lines on diagonal avenues (painted double yellow on their bridges).
+static func _lane_lines(objRoad: CityCellData.Road, fltS0: float, fltS1: float, objMarks: CityMeshBuilder, objSlabs: CityMeshBuilder,
+		objCol: CityMeshBuilder) -> void:
+	if fltS1 - fltS0 < 0.5:
+		return
+	var fltHalf: float = objRoad.fltWidth * 0.5
+	match objRoad.intClass:
+		CityCellData.RoadClass.STREET:
+			_paint(objMarks, objRoad, fltS0, fltS1, 0.0, 0.12, 3.0, 5.0, COL_WHITE)
+		CityCellData.RoadClass.ARTERIAL:
+			_paint(objMarks, objRoad, fltS0, fltS1, 0.12, 0.1, 0.0, 0.0, COL_YELLOW)
+			_paint(objMarks, objRoad, fltS0, fltS1, -0.12, 0.1, 0.0, 0.0, COL_YELLOW)
+			for fltSide: float in [1.0, -1.0]:
+				_paint(objMarks, objRoad, fltS0, fltS1, fltSide * (0.2 + (fltHalf - 0.2) * 0.5), 0.12, 3.0, 6.0, COL_WHITE)
+				_paint(objMarks, objRoad, fltS0, fltS1, fltSide * (fltHalf - 0.45), 0.12, 0.0, 0.0, COL_WHITE)
+		CityCellData.RoadClass.DIAGONAL:
+			var fltMid: float = FLT_MEDIAN * 0.5
+			if objRoad.intDeck == CityCellData.Deck.GROUND:
+				var vc2D: Vector2 = objRoad.direction()
+				var vc2R: Vector2 = Vector2(-vc2D.y, vc2D.x)
+				var vc2A: Vector2 = objRoad.vc2A + vc2D * fltS0
+				var vc2B: Vector2 = objRoad.vc2A + vc2D * fltS1
+				var pckMedian: PackedVector2Array = PackedVector2Array([vc2A + vc2R * fltMid, vc2B + vc2R * fltMid, vc2B - vc2R * fltMid, vc2A - vc2R * fltMid])
+				pckMedian = rounded(pckMedian, 0.9)
+				objSlabs.prism(pckMedian, 0.0, Y_KERB, COL_KERB, COL_GRASS, false, 0.0)
+				objCol.prism(pckMedian, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
+			else:
+				_paint(objMarks, objRoad, fltS0, fltS1, 0.15, 0.12, 0.0, 0.0, COL_YELLOW)
+				_paint(objMarks, objRoad, fltS0, fltS1, -0.15, 0.12, 0.0, 0.0, COL_YELLOW)
+			for fltSide: float in [1.0, -1.0]:
+				_paint(objMarks, objRoad, fltS0, fltS1, fltSide * (fltMid + (fltHalf - fltMid) * 0.5), 0.12, 3.0, 6.0, COL_WHITE)
+				_paint(objMarks, objRoad, fltS0, fltS1, fltSide * (fltHalf - 0.45), 0.12, 0.0, 0.0, COL_WHITE)
+
+
+## One line along a road from fltS0 to fltS1, fltOff to the right of its middle, solid
+## (fltDash 0) or dashed.
+static func _paint(objMarks: CityMeshBuilder, objRoad: CityCellData.Road, fltS0: float, fltS1: float, fltOff: float, fltWidth: float,
+		fltDash: float, fltGap: float, colIn: Color) -> void:
+	var fltO0: float = fltOff - fltWidth * 0.5
+	var fltO1: float = fltOff + fltWidth * 0.5
+	var bolDeck: bool = objRoad.intDeck != CityCellData.Deck.GROUND
+	if fltDash <= 0.0:
+		# Solid; on a bridge in short pieces so it follows the deck's curve.
+		var fltPiece: float = 6.0 if bolDeck else 1.0e9
+		var fltS: float = fltS0
+		while fltS < fltS1 - 0.01:
+			var fltNext: float = minf(fltS + fltPiece, fltS1)
+			_road_rect(objMarks, objRoad, fltS, fltNext, fltO0, fltO1, Y_MARK, colIn)
+			fltS = fltNext
+		return
+	var fltDashS: float = fltS0 + fltGap * 0.5
+	while fltDashS < fltS1:
+		_road_rect(objMarks, objRoad, fltDashS, minf(fltDashS + fltDash, fltS1), fltO0, fltO1, Y_MARK, colIn)
+		fltDashS += fltDash + fltGap
+
+
+## A flat rectangle on a road: from fltS0 to fltS1 along it, fltO0 to fltO1 to its right,
+## fltLift over its surface (which rises over a bridge).
+static func _road_rect(objOut: CityMeshBuilder, objRoad: CityCellData.Road, fltS0: float, fltS1: float, fltO0: float, fltO1: float,
+		fltLift: float, colIn: Color) -> void:
+	if fltS1 - fltS0 < 0.01 or fltO1 - fltO0 < 0.01:
+		return
+	var vc2D: Vector2 = objRoad.direction()
+	var vc2R: Vector2 = Vector2(-vc2D.y, vc2D.x)
+	var fltY0: float = _surface_y(objRoad, fltS0) + fltLift
+	var fltY1: float = _surface_y(objRoad, fltS1) + fltLift
+	var vc2P0: Vector2 = objRoad.vc2A + vc2D * fltS0
+	var vc2P1: Vector2 = objRoad.vc2A + vc2D * fltS1
+	objOut.quad_out(_v3(vc2P0 + vc2R * fltO0, fltY0), _v3(vc2P1 + vc2R * fltO0, fltY1), _v3(vc2P1 + vc2R * fltO1, fltY1),
+		_v3(vc2P0 + vc2R * fltO1, fltY0), Vector3.UP, colIn)
+
+
+## The road's surface height fltS along it (0 on the ground, the deck on a bridge).
+static func _surface_y(objRoad: CityCellData.Road, fltS: float) -> float:
+	if objRoad.intDeck == CityCellData.Deck.GROUND:
+		return 0.0
+	return objRoad.height_at(fltS) + Y_DECK
+
+
+## A traffic signal for the traffic coming up to fltS (intSign as in _approach): a pole on
+## the right-hand kerb, an arm out over the lanes, and a head facing the traffic. Which lamp
+## is lit is fixed for now (M10 runs them from the clock).
+static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var fltSign: float = float(intSign)
+	var vc2D: Vector2 = objRoad.direction()
+	var vc2R: Vector2 = Vector2(-vc2D.y, vc2D.x)
+	var fltHalf: float = objRoad.fltWidth * 0.5
+	var vc2Base: Vector2 = objRoad.vc2A + vc2D * fltS + vc2R * (fltSign * (fltHalf + 0.7))
+	var vc3R: Vector3 = Vector3(vc2R.x, 0.0, vc2R.y)
+	var vc3D: Vector3 = Vector3(vc2D.x, 0.0, vc2D.y)
+	objStreet.box(_v3(vc2Base, 3.0), vc3R * 0.12, Vector3(0.0, 3.0, 0.0), vc3D * 0.12, COL_POLE)
+	objCol.box(_v3(vc2Base, 3.0), vc3R * 0.12, Vector3(0.0, 3.0, 0.0), vc3D * 0.12, COL_POLE)
+	var fltArm: float = minf(fltHalf, 6.5)
+	var vc2ArmMid: Vector2 = vc2Base - vc2R * (fltSign * fltArm * 0.5)
+	objStreet.box(_v3(vc2ArmMid, 5.85), vc3R * (fltArm * 0.5), Vector3(0.0, 0.08, 0.0), vc3D * 0.08, COL_POLE)
+	var vc2Head: Vector2 = vc2Base - vc2R * (fltSign * (fltArm - 0.4))
+	objStreet.box(_v3(vc2Head, 5.1), vc3R * 0.22, Vector3(0.0, 0.62, 0.0), vc3D * 0.2, COL_HEAD)
+	# The lamps on the face towards the traffic (which drives along fltSign * D).
+	var vc3Face: Vector3 = -vc3D * fltSign
+	var vc3Front: Vector3 = _v3(vc2Head, 0.0) + vc3Face * 0.21
+	var intLit: int = CitySettings.hash_ints([roundi(vc2Head.x * 10.0), roundi(vc2Head.y * 10.0)]) % 3
+	for intLamp: int in range(3):
+		var vc3C: Vector3 = vc3Front + Vector3(0.0, 5.5 - 0.4 * float(intLamp), 0.0)
+		var colLamp: Color = COL_LAMPS_ON[intLamp] if intLamp == intLit else COL_LAMPS_OFF[intLamp]
+		var vc3U: Vector3 = vc3R * 0.13
+		var vc3V: Vector3 = Vector3(0.0, 0.13, 0.0)
+		objStreet.quad_out(vc3C - vc3U - vc3V, vc3C + vc3U - vc3V, vc3C + vc3U + vc3V, vc3C - vc3U + vc3V, vc3Face, colLamp)
+
+
+# ---------------------------------------------------------------- shore
+
+## Along the shoreline: the seawall's face down into the water, a promenade with a kerb, a
+## stone parapet at the edge (with gaps where bridges land), and the waterfront road's centre
+## line behind it.
+static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: CityMeshBuilder, objMarks: CityMeshBuilder,
+		objCol: CityMeshBuilder) -> void:
+	var fltPromenade: float = objData.fltPromenadeWidth
+	var fltLow: float = objData.fltWaterLevel - 2.5
+	var colPavement: Color = COL_PAVEMENT
+	var fltLane: float = fltPromenade + (objData.fltWaterfrontWidth - fltPromenade) * 0.5
+	for intI: int in range(0, objData.pckShore.size() - 1, 2):
+		var vc2P: Vector2 = objData.pckShore[intI]
+		var vc2Q: Vector2 = objData.pckShore[intI + 1]
+		var vc2D: Vector2 = vc2Q - vc2P
+		var fltLen: float = vc2D.length()
+		if fltLen < 0.01:
+			continue
+		var vc2Dir: Vector2 = vc2D / fltLen
+		# Land is on the left of P -> Q (CityGeom's winding), the water on the right.
+		var vc2In: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x)
+		var vc3Water: Vector3 = Vector3(-vc2In.x, 0.0, -vc2In.y)
+		objStreet.quad_out(_v3(vc2P, 0.0), _v3(vc2Q, 0.0), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
+		objCol.quad_out(_v3(vc2P, 0.0), _v3(vc2Q, 0.0), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
+		var vc2Mid: Vector2 = (vc2P + vc2Q) * 0.5
+		var bolBridge: bool = false
+		for vc2End: Vector2 in objData.pckBridgeEnds:
+			if vc2End.distance_to(vc2Mid) < 16.0:
+				bolBridge = true
+				break
+		if bolBridge:
+			continue
+		var pckWalk: PackedVector2Array = PackedVector2Array([vc2P, vc2Q, vc2Q + vc2In * fltPromenade, vc2P + vc2In * fltPromenade])
+		objSlabs.prism(pckWalk, 0.0, Y_KERB, COL_KERB, colPavement, false, 0.0)
+		objCol.prism(pckWalk, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
+		var vc2WallA: Vector2 = vc2P - vc2Dir * 0.05 + vc2In * 0.25
+		var vc2WallB: Vector2 = vc2Q + vc2Dir * 0.05 + vc2In * 0.25
+		objStreet.wall(vc2WallA, vc2WallB, Y_KERB, Y_KERB, 0.9, 0.4, COL_STONE)
+		objCol.wall(vc2WallA, vc2WallB, Y_KERB, Y_KERB, 0.9, 0.4, COL_STONE)
+		if objData.fltWaterfrontWidth >= fltPromenade + 8.0:
+			var fltDash: float = minf(3.0, fltLen * 0.6)
+			var vc2C: Vector2 = vc2Mid + vc2In * fltLane
+			var vc2H: Vector2 = vc2Dir * (fltDash * 0.5)
+			var vc2W: Vector2 = vc2In * 0.06
+			objMarks.quad_out(_v3(vc2C - vc2H - vc2W, Y_MARK), _v3(vc2C + vc2H - vc2W, Y_MARK), _v3(vc2C + vc2H + vc2W, Y_MARK),
+				_v3(vc2C - vc2H + vc2W, Y_MARK), Vector3.UP, COL_WHITE)
+
+
+# ---------------------------------------------------------------- bridges
+
+## One bridge piece: the deck (following the crossing's arch, or flat on the water for a
+## floating bridge) with its sides and underside, railings, piers or pontoons, and markings.
+## Where the crossing starts or ends in this piece the deck runs a little onto the land.
+static func _bridge(objData: CityCellData, objRoad: CityCellData.Road, objRoads: CityMeshBuilder, objMarks: CityMeshBuilder,
+		objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var fltLen: float = objRoad.length()
+	if fltLen < 0.5:
+		return
+	var vc2D: Vector2 = objRoad.direction()
+	var vc2R: Vector2 = Vector2(-vc2D.y, vc2D.x)
+	var fltHalf: float = objRoad.fltWidth * 0.5
+	var bolFloating: bool = objRoad.intDeck == CityCellData.Deck.FLOATING
+	var fltThick: float = 0.7 if bolFloating else 1.2
+	var fltS0: float = 0.0
+	var fltS1: float = fltLen
+	if absf(objRoad.fltSpanStart) < 0.05:
+		fltS0 = -2.5
+	if absf(objRoad.fltSpanStart + objRoad.fltSpanLength - fltLen) < 0.05:
+		fltS1 = fltLen + 2.5
+	var intSteps: int = maxi(1, ceili((fltS1 - fltS0) / 5.0))
+	for intK: int in range(intSteps):
+		var fltA: float = fltS0 + (fltS1 - fltS0) * float(intK) / float(intSteps)
+		var fltB: float = fltS0 + (fltS1 - fltS0) * float(intK + 1) / float(intSteps)
+		var fltYA: float = _surface_y(objRoad, fltA)
+		var fltYB: float = _surface_y(objRoad, fltB)
+		var vc2A: Vector2 = objRoad.vc2A + vc2D * fltA
+		var vc2B: Vector2 = objRoad.vc2A + vc2D * fltB
+		var vc3AL: Vector3 = _v3(vc2A - vc2R * fltHalf, fltYA)
+		var vc3AR: Vector3 = _v3(vc2A + vc2R * fltHalf, fltYA)
+		var vc3BL: Vector3 = _v3(vc2B - vc2R * fltHalf, fltYB)
+		var vc3BR: Vector3 = _v3(vc2B + vc2R * fltHalf, fltYB)
+		var vc3Down: Vector3 = Vector3(0.0, -fltThick, 0.0)
+		objRoads.quad_out(vc3AL, vc3BL, vc3BR, vc3AR, Vector3.UP, COL_ASPHALT)
+		objCol.quad_out(vc3AL, vc3BL, vc3BR, vc3AR, Vector3.UP, COL_ASPHALT)
+		objStreet.quad_out(vc3AL + vc3Down, vc3BL + vc3Down, vc3BR + vc3Down, vc3AR + vc3Down, Vector3.DOWN, COL_STEEL)
+		objStreet.quad_out(vc3AL, vc3BL, vc3BL + vc3Down, vc3AL + vc3Down, Vector3(-vc2R.x, 0.0, -vc2R.y), COL_STEEL)
+		objStreet.quad_out(vc3AR, vc3BR, vc3BR + vc3Down, vc3AR + vc3Down, Vector3(vc2R.x, 0.0, vc2R.y), COL_STEEL)
+		for fltSide: float in [1.0, -1.0]:
+			var vc2Off: Vector2 = vc2R * (fltSide * (fltHalf - 0.15))
+			objStreet.wall(vc2A + vc2Off, vc2B + vc2Off, fltYA, fltYB, 1.1, 0.3, COL_RAIL)
+			objCol.wall(vc2A + vc2Off, vc2B + vc2Off, fltYA, fltYB, 1.1, 0.3, COL_RAIL)
+	# Piers (arched bridges) or pontoons (floating bridges), spaced along the whole crossing
+	# so they line up across cells.
+	var fltSpacing: float = 18.0 if bolFloating else 40.0
+	var intFirst: int = maxi(1, ceili((0.0 - objRoad.fltSpanStart) / fltSpacing))
+	var intLast: int = floori((fltLen - objRoad.fltSpanStart) / fltSpacing)
+	for intP: int in range(intFirst, intLast + 1):
+		var fltRel: float = float(intP) * fltSpacing
+		if fltRel >= objRoad.fltSpanLength - fltSpacing * 0.4:
+			break
+		var fltS: float = objRoad.fltSpanStart + fltRel
+		var vc2At: Vector2 = objRoad.vc2A + vc2D * fltS
+		var fltTop: float = _surface_y(objRoad, fltS) - fltThick
+		var vc3Along: Vector3 = Vector3(vc2D.x, 0.0, vc2D.y)
+		var vc3Across: Vector3 = Vector3(vc2R.x, 0.0, vc2R.y)
+		if bolFloating:
+			var fltBottom: float = objData.fltWaterLevel - 1.2
+			objStreet.box(_v3(vc2At, (fltTop + fltBottom) * 0.5), vc3Along * 7.0, Vector3(0.0, (fltTop - fltBottom) * 0.5, 0.0), vc3Across * (fltHalf + 1.0), COL_PONTOON)
+		else:
+			var fltFoot: float = objData.fltWaterLevel - 4.0
+			objStreet.box(_v3(vc2At, (fltTop + fltFoot) * 0.5), vc3Along * 1.2, Vector3(0.0, (fltTop - fltFoot) * 0.5, 0.0), vc3Across * (fltHalf * 0.7), COL_SEAWALL)
+	_lane_lines(objRoad, fltS0, fltS1, objMarks, objStreet, objCol)
+
+
+static func _v3(vc2P: Vector2, fltY: float) -> Vector3:
+	return Vector3(vc2P.x, fltY, vc2P.y)

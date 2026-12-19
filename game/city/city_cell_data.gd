@@ -8,6 +8,7 @@ extends RefCounted
 enum RoadClass { ARTERIAL, DIAGONAL, STREET, ALLEY }
 enum JunctionType { GIVE_WAY, ALL_WAY_STOP, LIGHTS, ROUNDABOUT }
 enum BlockType { BUILDINGS, PLAZA, PARK, LANDMARK, COURTYARD_BLOCK }
+enum Deck { GROUND, BRIDGE, FLOATING }
 enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK }
 
 const STR_ROAD_CLASS_NAMES: Array[String] = ["Arterial", "Diagonal avenue", "Street", "Alley"]
@@ -27,6 +28,31 @@ class Road:
 	## A stable id for the road this piece belongs to (shared by all pieces of a diagonal or a
 	## border road), used for street names and house numbers.
 	var intRoadId: int = 0
+	## Border roads: the outline edge it runs along (-1: not a border road).
+	var intBorderEdge: int = -1
+	## Border roads whose other district isn't built: this cell also paves the far half.
+	var bolOuterHalf: bool = false
+	## Deck.GROUND on the land; BRIDGE or FLOATING for a piece over water (M2).
+	var intDeck: int = 0
+	## Bridges: where the whole crossing starts, metres along this piece from vc2A (0 or less,
+	## as the crossing may begin in another cell), how long it is, and how high its middle is.
+	var fltSpanStart: float = 0.0
+	var fltSpanLength: float = 0.0
+	var fltRise: float = 0.0
+
+	func length() -> float:
+		return vc2A.distance_to(vc2B)
+
+	func direction() -> Vector2:
+		return (vc2B - vc2A).normalized()
+
+	## The road's height fltS metres along it from vc2A (0 on the ground; a gentle arch over
+	## a bridge's span, the same in every cell the crossing passes through).
+	func height_at(fltS: float) -> float:
+		if intDeck != 1 or fltSpanLength <= 0.0:
+			return 0.0
+		var fltT: float = clampf((fltS - fltSpanStart) / fltSpanLength, 0.0, 1.0)
+		return fltRise * sin(PI * fltT)
 
 
 class Junction:
@@ -97,6 +123,26 @@ var pckGroundCentres: PackedVector2Array = PackedVector2Array()
 var pckGroundBands: PackedByteArray = PackedByteArray()
 var fltGroundStep: float = 20.0
 var fltWaterLevel: float = -1.5
+## Each outline edge's border road width (edge i from point i to point i + 1).
+var pckBorderWidths: PackedFloat32Array = PackedFloat32Array()
+## Roads this cell doesn't draw that meet the ones it does: border roads the neighbour draws
+## and the neighbour's street ends on shared borders. Read for markings and stop lines only.
+var arrVirtualRoads: Array[Road] = []
+## Every junction that matters to this cell (its own, plus corners, crossings and street ends
+## recorded by its neighbours, and roundabouts close enough to reach its blocks).
+var arrNearJunctions: Array[Junction] = []
+## True if water is in or close to the district (it then has a shoreline).
+var bolShore: bool = false
+## Shore districts: the land inside the outline as convex pieces (the rest is water), and
+## the shoreline as pairs of points (land on the left going from the first to the second,
+## the way CityGeom winds polygons, so the water is to the right).
+var arrLandPieces: Array[PackedVector2Array] = []
+var pckShore: PackedVector2Array = PackedVector2Array()
+## Where bridges meet the shore (the seawall leaves a gap there).
+var pckBridgeEnds: PackedVector2Array = PackedVector2Array()
+## The waterfront strip between blocks and the water, and the promenade on the seawall, metres.
+var fltWaterfrontWidth: float = 18.0
+var fltPromenadeWidth: float = 4.0
 
 
 ## A local position as world metres (x, z), in 64-bit floats.
