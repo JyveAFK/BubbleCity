@@ -11,6 +11,8 @@ uniform float floor_height = 3.5;
 uniform float window_width = 4.0;
 uniform vec3 window_color : source_color = vec3(1.0, 0.78, 0.5);
 uniform float window_glow = 1.4;
+// 1 at night, 0 in the day (CityChunk.set_windows): scales only the windows' glow.
+uniform float window_on = 1.0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -40,7 +42,7 @@ void fragment() {
 		float in_column = step(0.25, fract(along / window_width));
 		// 400 m / 4 m = 100 columns: the pattern repeats with every origin shift.
 		float lit = step(hash12(vec2(mod(column, 100.0), storey) + UV.y * 17.0), UV.y);
-		emit += window_color * in_row * in_column * lit * window_glow;
+		emit += window_color * in_row * in_column * lit * window_glow * window_on;
 		ALBEDO *= 1.0 - in_row * in_column * 0.5;
 	}
 	EMISSION = emit;

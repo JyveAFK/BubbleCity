@@ -109,8 +109,11 @@ func _setup_look() -> void:
 
 
 func _apply_time() -> void:
+	var dicTime: Dictionary = CityNight.time_values(GameSettings.intTimeOfNight)
+	# The windows follow the time even when the scene's own sky and light are kept.
+	CityNight.set_windows(dicTime)
 	if bolTimeSetsLook:
-		CityNight.apply_time(CityNight.time_values(GameSettings.intTimeOfNight), nodSun, resEnv)
+		CityNight.apply_time(dicTime, nodSun, resEnv)
 
 
 func _make_ui() -> void:
