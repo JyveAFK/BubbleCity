@@ -1,0 +1,140 @@
+class_name OptionsMenu
+extends PanelContainer
+## The options card: volumes, view (detail and fullscreen), the fly camera's mouse look, and
+## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
+## Adapted from SolarPunkGlider's options card (desktop only: no touch rows).
+
+signal closed
+
+var dicBindButtons: Dictionary[String, Button] = {}
+var strWaiting: String = ""
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_theme_stylebox_override("panel", Ui.card_style(0.92))
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	grow_vertical = Control.GROW_DIRECTION_BOTH
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var nodOuter: VBoxContainer = VBoxContainer.new()
+	nodOuter.add_theme_constant_override("separation", 12)
+	add_child(nodOuter)
+	nodOuter.add_child(Ui.title("Options", 36))
+	var nodColumns: HBoxContainer = HBoxContainer.new()
+	nodColumns.add_theme_constant_override("separation", 36)
+	nodOuter.add_child(nodColumns)
+	var nodLeft: VBoxContainer = VBoxContainer.new()
+	nodLeft.add_theme_constant_override("separation", 10)
+	nodLeft.custom_minimum_size = Vector2(440, 0)
+	nodColumns.add_child(nodLeft)
+	var nodRight: VBoxContainer = VBoxContainer.new()
+	nodRight.add_theme_constant_override("separation", 8)
+	nodRight.custom_minimum_size = Vector2(440, 0)
+	nodColumns.add_child(nodRight)
+
+	nodLeft.add_child(Ui.text("Sound", 26))
+	var dicBusNames: Dictionary[String, String] = {"Master": "Master volume", "Music": "Music", "Effects": "Effects"}
+	for strBus: String in GameSettings.dicVolume:
+		nodLeft.add_child(Ui.row(dicBusNames.get(strBus, strBus), Ui.slider(GameSettings.dicVolume[strBus], 0.0, 1.0, 0.01,
+			func(fltValue: float) -> void:
+				GameSettings.dicVolume[strBus] = fltValue
+				_changed())))
+
+	nodLeft.add_child(Ui.text("View", 26))
+	nodLeft.add_child(Ui.row("Detail", Ui.options(GameSettings.STR_DETAIL_NAMES, GameSettings.intDetail,
+		func(intIndex: int) -> void:
+			GameSettings.intDetail = intIndex
+			_changed())))
+	var nodFullscreen: CheckBox = CheckBox.new()
+	nodFullscreen.text = "Fullscreen"
+	nodFullscreen.button_pressed = GameSettings.bolFullscreen
+	nodFullscreen.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolFullscreen = bolOn
+		_changed())
+	nodLeft.add_child(nodFullscreen)
+
+	nodLeft.add_child(Ui.text("Fly camera", 26))
+	nodLeft.add_child(Ui.row("Mouse look", Ui.slider(GameSettings.fltMouseSensitivity, 0.2, 3.0, 0.05,
+		func(fltValue: float) -> void:
+			GameSettings.fltMouseSensitivity = fltValue
+			_changed())))
+	var nodInvert: CheckBox = CheckBox.new()
+	nodInvert.text = "Invert up / down"
+	nodInvert.button_pressed = GameSettings.bolInvertY
+	nodInvert.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolInvertY = bolOn
+		_changed())
+	nodLeft.add_child(nodInvert)
+	nodLeft.add_child(Ui.text("The mouse wheel changes the flying speed, from walking\npace up to about a kilometre a second. Detail sets how\nfar you see.", 15))
+
+	nodRight.add_child(Ui.text("Controls", 26))
+	nodRight.add_child(Ui.text("Click one, then press the new key or pad button.", 15))
+	for strAction: String in GameSettings.DIC_ACTIONS:
+		var nodBind: Button = Button.new()
+		nodBind.clip_text = true
+		nodBind.custom_minimum_size = Vector2(220, 0)
+		nodBind.pressed.connect(_start_rebind.bind(strAction, nodBind))
+		dicBindButtons[strAction] = nodBind
+		nodRight.add_child(Ui.row(GameSettings.DIC_ACTIONS[strAction], nodBind, 190.0))
+	nodRight.add_child(Ui.button("Reset controls", func() -> void:
+		GameSettings.reset_controls()
+		_changed()))
+	_refresh_bindings()
+
+	var nodBack: Button = Ui.button("Back", func() -> void:
+		_cancel_rebind()
+		closed.emit(), 50.0)
+	nodOuter.add_child(nodBack)
+	visibility_changed.connect(func() -> void:
+		if visible:
+			nodBack.grab_focus.call_deferred())
+
+
+func _changed() -> void:
+	GameSettings.apply()
+	GameSettings.save_settings()
+	_refresh_bindings()
+
+
+func _refresh_bindings() -> void:
+	for strAction: String in dicBindButtons:
+		dicBindButtons[strAction].text = GameSettings.binding_text(strAction)
+
+
+func _start_rebind(strAction: String, nodBind: Button) -> void:
+	_cancel_rebind()
+	strWaiting = strAction
+	nodBind.text = "Press a key or button…"
+
+
+func _cancel_rebind() -> void:
+	strWaiting = ""
+	_refresh_bindings()
+
+
+func _input(evInput: InputEvent) -> void:
+	if strWaiting == "" or not visible:
+		return
+	var evNew: InputEvent = null
+	if evInput is InputEventKey and evInput.pressed and not evInput.echo:
+		var evKey: InputEventKey = evInput as InputEventKey
+		var evNewKey: InputEventKey = InputEventKey.new()
+		evNewKey.physical_keycode = evKey.physical_keycode if evKey.physical_keycode != 0 else evKey.keycode
+		evNew = evNewKey
+	elif evInput is InputEventJoypadButton and evInput.pressed:
+		var evNewButton: InputEventJoypadButton = InputEventJoypadButton.new()
+		evNewButton.button_index = (evInput as InputEventJoypadButton).button_index
+		evNew = evNewButton
+	elif evInput is InputEventJoypadMotion and absf((evInput as InputEventJoypadMotion).axis_value) > 0.6:
+		var evMotion: InputEventJoypadMotion = evInput as InputEventJoypadMotion
+		var evNewMotion: InputEventJoypadMotion = InputEventJoypadMotion.new()
+		evNewMotion.axis = evMotion.axis
+		evNewMotion.axis_value = signf(evMotion.axis_value)
+		evNew = evNewMotion
+	if evNew == null:
+		return
+	get_viewport().set_input_as_handled()
+	GameSettings.rebind(strWaiting, evNew)
+	strWaiting = ""
+	_changed()
