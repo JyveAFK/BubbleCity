@@ -10,10 +10,12 @@ extends RefCounted
 ## and their pieces meet exactly): squares fltCoarse wide where the whole square edge is one
 ## kind are land or water as they are; squares the shore crosses are split intSub x intSub
 ## and each small square is cut along the shore (marching squares), with the crossing on each
-## edge found by halving to about 40 cm. Squares next to those are split too, so the park band
-## is traced finely: a small square is park if water is within fltParkWidth of it (by the
-## grid's own samples) and no bridge lands nearby. Everything is clipped to the district's
-## outline, and each shoreline segment belongs to the district its middle is in.
+## edge found by halving to about 40 cm. Everything is clipped to the district's outline, and
+## each shoreline segment belongs to the district its middle is in.
+## The park band is built from the shoreline itself (also the stretch just outside the
+## outline, so it runs on smoothly into the next district): a strip fltParkWidth wide inland
+## of each segment and a disc at each joint, clipped to the land, so its inland edge is a
+## smooth curve rather than steps. It leaves a gap where a bridge lands.
 
 
 ## Fills objData.arrLandPieces, objData.arrParkPieces and objData.pckShore.
@@ -28,29 +30,106 @@ static func build(objData: CityCellData, objRegion: CityRegion, fltCoarse: float
 	var intZ0: int = floori((objData.fltOriginZ + rctBox.position.y) / fltCoarse)
 	var intZ1: int = floori((objData.fltOriginZ + rctBox.end.y) / fltCoarse)
 	var objTracer: Tracer = Tracer.new(objData, objRegion, fltFine, intSub)
-	objTracer.intParkCells = ceili(fltParkWidth / fltFine)
-	# A coarse square near the shore is split even if it is all land, so the park band is
-	# traced finely: as many squares out as the band is wide.
-	var intNear: int = 1 + floori(fltParkWidth / fltCoarse)
-	for intCz: int in range(intZ0, intZ1 + 1):
-		for intCx: int in range(intX0, intX1 + 1):
+	# Coarse squares out past the outline by the band's width too: their shoreline (only)
+	# feeds the band, so it doesn't stop short at the district's edge.
+	var intPad: int = ceili(maxf(fltParkWidth, 0.0) / fltCoarse)
+	for intCz: int in range(intZ0 - intPad, intZ1 + intPad + 1):
+		for intCx: int in range(intX0 - intPad, intX1 + intPad + 1):
 			var intI0: int = intCx * intSub
 			var intJ0: int = intCz * intSub
-			# Skip squares wholly outside the outline.
-			if not objTracer.square_touches(intI0, intJ0, intSub):
+			var bolTouches: bool = objTracer.square_touches(intI0, intJ0, intSub)
+			var bolSplit: bool = objTracer.mixed(intCx, intCz) or objTracer.mixed(intCx - 1, intCz) or objTracer.mixed(intCx + 1, intCz) \
+				or objTracer.mixed(intCx, intCz - 1) or objTracer.mixed(intCx, intCz + 1)
+			if not bolTouches:
+				if bolSplit:
+					for intB: int in range(intSub):
+						for intA: int in range(intSub):
+							objTracer.fine_square(intI0 + intA, intJ0 + intB, false)
 				continue
-			var bolSplit: bool = false
-			for intDz: int in range(-intNear, intNear + 1):
-				for intDx: int in range(-intNear, intNear + 1):
-					if objTracer.mixed(intCx + intDx, intCz + intDz):
-						bolSplit = true
 			if not bolSplit:
 				if not objTracer.wet(intI0, intJ0):
-					objTracer.add_land(objTracer.square(intI0, intJ0, intSub), false)
+					objTracer.add_land(objTracer.square(intI0, intJ0, intSub))
 				continue
 			for intB: int in range(intSub):
 				for intA: int in range(intSub):
-					objTracer.fine_square(intI0 + intA, intJ0 + intB)
+					objTracer.fine_square(intI0 + intA, intJ0 + intB, true)
+	if fltParkWidth > 0.5:
+		_make_band(objData, objTracer.pckAllShore, fltParkWidth)
+
+
+## The park band: for each shoreline segment (not where a bridge lands) a strip fltWidth
+## wide on its land side, and a disc at each of its ends, each clipped to every land piece
+## it overlaps.
+static func _make_band(objData: CityCellData, pckSegments: PackedVector2Array, fltWidth: float) -> void:
+	# Land pieces in buckets BUCKET metres square (by their box's corner), to find the ones
+	# near a shape quickly. A piece is never wider than a coarse square.
+	var arrLandBoxes: Array[Rect2] = []
+	var dicBuckets: Dictionary[Vector2i, PackedInt32Array] = {}
+	var fltMaxSize: float = 0.0
+	for intK: int in range(objData.arrLandPieces.size()):
+		var rctPiece: Rect2 = _box(objData.arrLandPieces[intK])
+		arrLandBoxes.append(rctPiece)
+		fltMaxSize = maxf(fltMaxSize, maxf(rctPiece.size.x, rctPiece.size.y))
+		var vc2iB: Vector2i = Vector2i(floori(rctPiece.position.x / FLT_BUCKET), floori(rctPiece.position.y / FLT_BUCKET))
+		if not dicBuckets.has(vc2iB):
+			dicBuckets[vc2iB] = PackedInt32Array()
+		dicBuckets[vc2iB].append(intK)
+	var dicDiscs: Dictionary[Vector2i, bool] = {}
+	for intI: int in range(0, pckSegments.size() - 1, 2):
+		var vc2P: Vector2 = pckSegments[intI]
+		var vc2Q: Vector2 = pckSegments[intI + 1]
+		var vc2D: Vector2 = vc2Q - vc2P
+		var fltLen: float = vc2D.length()
+		if fltLen < 0.01:
+			continue
+		var vc2Mid: Vector2 = (vc2P + vc2Q) * 0.5
+		var bolBridge: bool = false
+		for vc2End: Vector2 in objData.pckBridgeEnds:
+			if vc2End.distance_to(vc2Mid) < FLT_BRIDGE_CLEAR:
+				bolBridge = true
+				break
+		if bolBridge:
+			continue
+		# Land is on the left of P -> Q, the water on the right.
+		var vc2In: Vector2 = Vector2(-vc2D.y, vc2D.x) / fltLen * fltWidth
+		var arrShapes: Array[PackedVector2Array] = [PackedVector2Array([vc2P, vc2Q, vc2Q + vc2In, vc2P + vc2In])]
+		for vc2End: Vector2 in [vc2P, vc2Q]:
+			# One disc per joint (both segments meeting there name it).
+			var vc2iKey: Vector2i = Vector2i(roundi(vc2End.x * 4.0), roundi(vc2End.y * 4.0))
+			if dicDiscs.has(vc2iKey):
+				continue
+			dicDiscs[vc2iKey] = true
+			arrShapes.append(CityGeom.circle(vc2End, fltWidth, 16))
+		for pckShape: PackedVector2Array in arrShapes:
+			var rctShape: Rect2 = _box(pckShape)
+			var intBx0: int = floori((rctShape.position.x - fltMaxSize) / FLT_BUCKET)
+			var intBx1: int = floori(rctShape.end.x / FLT_BUCKET)
+			var intBz0: int = floori((rctShape.position.y - fltMaxSize) / FLT_BUCKET)
+			var intBz1: int = floori(rctShape.end.y / FLT_BUCKET)
+			for intBz: int in range(intBz0, intBz1 + 1):
+				for intBx: int in range(intBx0, intBx1 + 1):
+					var vc2iB: Vector2i = Vector2i(intBx, intBz)
+					if not dicBuckets.has(vc2iB):
+						continue
+					for intK: int in dicBuckets[vc2iB]:
+						if not arrLandBoxes[intK].intersects(rctShape):
+							continue
+						var pckPart: PackedVector2Array = CityGeom.clip_convex(objData.arrLandPieces[intK], pckShape)
+						if pckPart.size() >= 3 and absf(CityGeom.area(pckPart)) > 0.05:
+							objData.arrParkPieces.append(pckPart)
+
+
+## Bucket size for finding land pieces near a band shape, metres.
+const FLT_BUCKET: float = 24.0
+## No park band within this distance of where a bridge lands (the road goes on there).
+const FLT_BRIDGE_CLEAR: float = 22.0
+
+
+static func _box(pckPoly: PackedVector2Array) -> Rect2:
+	var rctOut: Rect2 = Rect2(pckPoly[0], Vector2.ZERO)
+	for vc2P: Vector2 in pckPoly:
+		rctOut = rctOut.expand(vc2P)
+	return rctOut
 
 
 ## The grid samples (cached) and the output.
@@ -60,8 +139,8 @@ class Tracer:
 	var objRegion: CityRegion
 	var fltFine: float = 6.0
 	var intSub: int = 4
-	## A small square is park if water is within this many grid steps of its corners.
-	var intParkCells: int = 2
+	## Every shoreline segment found (also just outside the outline), as pairs of points.
+	var pckAllShore: PackedVector2Array = PackedVector2Array()
 	var dicWet: Dictionary[Vector2i, bool] = {}
 	var dicMixed: Dictionary[Vector2i, bool] = {}
 
@@ -87,25 +166,6 @@ class Tracer:
 				break
 		dicMixed[vc2iKey] = bolMixed
 		return bolMixed
-
-	## True if a small square from fine point (i, j) is in the park band: water within
-	## intParkCells grid steps, and no bridge landing close by.
-	func is_park(intI: int, intJ: int) -> bool:
-		var bolNear: bool = false
-		for intDj: int in range(-intParkCells, intParkCells + 2):
-			for intDi: int in range(-intParkCells, intParkCells + 2):
-				if wet(intI + intDi, intJ + intDj):
-					bolNear = true
-					break
-			if bolNear:
-				break
-		if not bolNear:
-			return false
-		var vc2Mid: Vector2 = point(intI, intJ) + Vector2(fltFine, fltFine) * 0.5
-		for vc2End: Vector2 in objData.pckBridgeEnds:
-			if vc2End.distance_to(vc2Mid) < 22.0:
-				return false
-		return true
 
 	## Fine grid point (i, j) in the cell's local metres.
 	func point(intI: int, intJ: int) -> Vector2:
@@ -137,8 +197,8 @@ class Tracer:
 		# Crossed by an edge with no corner inside either way.
 		return CityGeom.clip_convex(pckSquare, objData.pckPolygon).size() >= 3
 
-	## A land piece (or park piece), clipped to the outline if it isn't wholly inside.
-	func add_land(pckPiece: PackedVector2Array, bolPark: bool) -> void:
+	## A land piece, clipped to the outline if it isn't wholly inside.
+	func add_land(pckPiece: PackedVector2Array) -> void:
 		var bolInside: bool = true
 		for vc2P: Vector2 in pckPiece:
 			if not CityGeom.contains_convex(objData.pckPolygon, vc2P):
@@ -146,13 +206,10 @@ class Tracer:
 				break
 		var pckOut: PackedVector2Array = pckPiece if bolInside else CityGeom.clip_convex(pckPiece, objData.pckPolygon)
 		if pckOut.size() >= 3 and absf(CityGeom.area(pckOut)) > 0.05:
-			if bolPark:
-				objData.arrParkPieces.append(pckOut)
-			else:
-				objData.arrLandPieces.append(pckOut)
+			objData.arrLandPieces.append(pckOut)
 
-	## One small square: its land part, and the shore across it.
-	func fine_square(intI: int, intJ: int) -> void:
+	## One small square: its land part (bolLand), and the shore across it.
+	func fine_square(intI: int, intJ: int, bolLand: bool) -> void:
 		var arrCorners: Array[Vector2i] = [Vector2i(intI, intJ), Vector2i(intI + 1, intJ), Vector2i(intI + 1, intJ + 1), Vector2i(intI, intJ + 1)]
 		var arrWet: Array[bool] = []
 		var intWet: int = 0
@@ -163,9 +220,9 @@ class Tracer:
 				intWet += 1
 		if intWet == 4:
 			return
-		var bolPark: bool = is_park(intI, intJ)
 		if intWet == 0:
-			add_land(square(intI, intJ, 1), bolPark)
+			if bolLand:
+				add_land(square(intI, intJ, 1))
 			return
 		# Walk round the square: dry corners, and the shore where an edge changes.
 		var pckLand: PackedVector2Array = PackedVector2Array()
@@ -178,7 +235,8 @@ class Tracer:
 			if arrWet[intK] != arrWet[intN]:
 				pckLand.append(crossing(arrCorners[intK], arrCorners[intN]))
 				arrCross.append(true)
-		add_land(pckLand, bolPark)
+		if bolLand:
+			add_land(pckLand)
 		var intCount: int = pckLand.size()
 		for intK: int in range(intCount):
 			var intN: int = (intK + 1) % intCount
@@ -188,7 +246,9 @@ class Tracer:
 			var vc2Q: Vector2 = pckLand[intN]
 			if vc2P.distance_squared_to(vc2Q) < 0.0001:
 				continue
-			if CityGeom.contains_convex(objData.pckPolygon, (vc2P + vc2Q) * 0.5):
+			pckAllShore.append(vc2P)
+			pckAllShore.append(vc2Q)
+			if bolLand and CityGeom.contains_convex(objData.pckPolygon, (vc2P + vc2Q) * 0.5):
 				objData.pckShore.append(vc2P)
 				objData.pckShore.append(vc2Q)
 

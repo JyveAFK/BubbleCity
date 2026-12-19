@@ -58,6 +58,11 @@ const FLT_ZEBRA_ROOM: float = 25.0
 const INT_CLASS_RANK: Array[int] = [2, 3, 1, 0]
 ## The shore park stands this high (a little over the pavements, so it never fights them).
 const Y_PARK: float = 0.17
+## Shore districts: the paving on the grass (roads, junctions, car parks).
+const Y_PAVE: float = 0.01
+## Car park bays: width and depth, metres.
+const FLT_BAY_WIDTH: float = 2.6
+const FLT_BAY_DEPTH: float = 5.0
 ## The footpath along the top of the seawall, metres.
 const FLT_FOOTPATH: float = 3.0
 ## No shore park, footpath or parapet this close to where a bridge lands, metres.
@@ -95,6 +100,7 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 		objCol.prism(pckRound, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
 	_markings(objData, dicB["markings"], dicB["slabs"], dicB["street"], objCol)
 	if objData.bolShore:
+		_parking_bays(objData, dicB["markings"])
 		_shore(objData, dicB["slabs"], dicB["street"], objCol)
 	build_bridges(objData, dicB)
 	if objData.strPoi != "":
@@ -112,9 +118,14 @@ static func build_bridges(objData: CityCellData, dicB: Dictionary[String, CityMe
 
 static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: CityMeshBuilder, objSlabs: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	if objData.bolShore:
+		# Shore districts: the land is grass, paved only where the roads, junctions and car
+		# parks are (so what's left over by the water is lawn, not ragged open asphalt).
 		for pckPiece: PackedVector2Array in objData.arrLandPieces:
-			objRoads.flat(pckPiece, 0.0, COL_ASPHALT)
-			objCol.flat(pckPiece, 0.0, COL_ASPHALT)
+			objSlabs.flat(pckPiece, 0.0, COL_GRASS)
+			objCol.flat(pckPiece, 0.0, COL_GRASS)
+		for pckPave: PackedVector2Array in _shore_paving(objData):
+			for pckDry: PackedVector2Array in on_land(objData, pckPave):
+				objRoads.flat(pckDry, Y_PAVE, COL_ASPHALT)
 		# The park band along the water: roads that reach the shore end at its kerb.
 		for pckPiece: PackedVector2Array in objData.arrParkPieces:
 			objSlabs.prism(pckPiece, 0.0, Y_PARK, COL_KERB, COL_GRASS, false, 0.0)
@@ -133,6 +144,43 @@ static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: Ci
 		var pckHalf: PackedVector2Array = PackedVector2Array([objRoad.vc2A, objRoad.vc2B, objRoad.vc2B + vc2Out, objRoad.vc2A + vc2Out])
 		objRoads.flat(pckHalf, Y_OUTER, COL_ASPHALT)
 		objCol.flat(pckHalf, Y_OUTER, COL_ASPHALT)
+
+
+## Shore districts' paving (convex shapes, before clipping to the land): each ground road's
+## ribbon (border roads only their own half; ends run on half a width into the junction
+## unless they are dead ends), a disc at each junction to fill the corners, and the car parks.
+static func _shore_paving(objData: CityCellData) -> Array[PackedVector2Array]:
+	var arrOut: Array[PackedVector2Array] = []
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.intDeck != CityCellData.Deck.GROUND:
+			continue
+		var fltLen: float = objRoad.length()
+		if fltLen < 0.01:
+			continue
+		var vc2D: Vector2 = objRoad.direction()
+		var fltHalf: float = objRoad.fltWidth * 0.5
+		var vc2A: Vector2 = objRoad.vc2A - vc2D * (0.0 if objRoad.bolDeadA else fltHalf)
+		var vc2B: Vector2 = objRoad.vc2B + vc2D * (0.0 if objRoad.bolDeadB else fltHalf)
+		# CityGeom's outward side of the line (the far district's side for a border road).
+		var vc2Out: Vector2 = Vector2(vc2D.y, -vc2D.x)
+		var fltFar: float = fltHalf
+		if objRoad.intBorderEdge >= 0 and not objRoad.bolOuterHalf:
+			fltFar = 0.0
+		arrOut.append(CityGeom.positive(PackedVector2Array([vc2A - vc2Out * fltHalf, vc2B - vc2Out * fltHalf,
+			vc2B + vc2Out * fltFar, vc2A + vc2Out * fltFar])))
+	var arrJunctions: Array[CityCellData.Junction] = objData.arrJunctions.duplicate()
+	arrJunctions.append_array(objData.arrNearJunctions)
+	for objJunction: CityCellData.Junction in arrJunctions:
+		var fltR: float = maxf(objJunction.fltRadius, 0.0)
+		for objRoad: CityCellData.Road in objData.arrRoads:
+			if CityGeom.closest_on_segment(objJunction.vc2Position, objRoad.vc2A, objRoad.vc2B).distance_to(objJunction.vc2Position) <= objRoad.fltWidth * 0.5:
+				# Out to the block corners (half the width each way) and their rounding.
+				fltR = maxf(fltR, objRoad.fltWidth * 0.75 + FLT_KERB_RADIUS)
+		if fltR > objJunction.fltRadius:
+			arrOut.append(CityGeom.circle(objJunction.vc2Position, fltR, 16))
+	for objPark: CityCellData.Parking in objData.arrParking:
+		arrOut.append(objPark.pckPolygon)
+	return arrOut
 
 
 # ---------------------------------------------------------------- blocks and islands
@@ -581,6 +629,64 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		objCol.wall(vc2WallA, vc2WallB, Y_PARK, Y_PARK, 0.9, 0.4, COL_STONE)
 
 
+## Car parks' bays: a row of white lines along where the block was cut back (nose in to its
+## kerb), and a line along the bays' ends, wherever they are on the land and in the car park.
+static func _parking_bays(objData: CityCellData, objMarks: CityMeshBuilder) -> void:
+	for objPark: CityCellData.Parking in objData.arrParking:
+		var vc2N: Vector2 = objPark.vc2Normal
+		var vc2T: Vector2 = Vector2(-vc2N.y, vc2N.x)
+		var fltT0: float = INF
+		var fltT1: float = -INF
+		for vc2P: Vector2 in objPark.pckPolygon:
+			fltT0 = minf(fltT0, vc2T.dot(vc2P))
+			fltT1 = maxf(fltT1, vc2T.dot(vc2P))
+		var vc2Base: Vector2 = vc2N * objPark.fltLine
+		# Only the land and band pieces near this car park.
+		var rctPark: Rect2 = _box(objPark.pckPolygon)
+		var arrLand: Array[PackedVector2Array] = []
+		for pckPiece: PackedVector2Array in objData.arrLandPieces:
+			if _box(pckPiece).intersects(rctPark):
+				arrLand.append(pckPiece)
+		var arrBand: Array[PackedVector2Array] = []
+		for pckPiece: PackedVector2Array in objData.arrParkPieces:
+			if _box(pckPiece).intersects(rctPark):
+				arrBand.append(pckPiece)
+		var fltT: float = ceilf(fltT0 / FLT_BAY_WIDTH) * FLT_BAY_WIDTH
+		while fltT <= fltT1:
+			var vc2A: Vector2 = vc2Base + vc2T * fltT + vc2N * 0.3
+			var vc2B: Vector2 = vc2A + vc2N * FLT_BAY_DEPTH
+			if _parkable(objPark, arrLand, arrBand, vc2A) and _parkable(objPark, arrLand, arrBand, vc2B):
+				objMarks.flat(CityGeom.ribbon(vc2A, vc2B, 0.12), Y_MARK, COL_WHITE)
+				var vc2Next: Vector2 = vc2B + vc2T * FLT_BAY_WIDTH
+				if _parkable(objPark, arrLand, arrBand, vc2Next):
+					objMarks.flat(CityGeom.ribbon(vc2B, vc2Next, 0.12), Y_MARK, COL_WHITE)
+			fltT += FLT_BAY_WIDTH
+
+
+## True if a point is inside the car park, on the land, and clear of the shore park band.
+static func _parkable(objPark: CityCellData.Parking, arrLand: Array[PackedVector2Array], arrBand: Array[PackedVector2Array], vc2P: Vector2) -> bool:
+	if not CityGeom.contains_convex(objPark.pckPolygon, vc2P):
+		return false
+	var bolLand: bool = false
+	for pckPiece: PackedVector2Array in arrLand:
+		if CityGeom.contains_convex(pckPiece, vc2P):
+			bolLand = true
+			break
+	if not bolLand:
+		return false
+	for pckBand: PackedVector2Array in arrBand:
+		if CityGeom.contains_convex(pckBand, vc2P):
+			return false
+	return true
+
+
+static func _box(pckPoly: PackedVector2Array) -> Rect2:
+	var rctOut: Rect2 = Rect2(pckPoly[0], Vector2.ZERO)
+	for vc2P: Vector2 in pckPoly:
+		rctOut = rctOut.expand(vc2P)
+	return rctOut
+
+
 ## True near where a bridge lands (no park, footpath or parapet there: the road goes on).
 static func _near_bridge(objData: CityCellData, vc2At: Vector2) -> bool:
 	for vc2End: Vector2 in objData.pckBridgeEnds:
@@ -589,22 +695,22 @@ static func _near_bridge(objData: CityCellData, vc2At: Vector2) -> bool:
 	return false
 
 
-## The parts of a convex polygon that are on land (the shore tracer's land and park pieces).
+## The parts of a convex polygon that are on land (the shore tracer's land pieces; the park
+## band lies over those).
 static func on_land(objData: CityCellData, pckPoly: PackedVector2Array) -> Array[PackedVector2Array]:
 	var arrOut: Array[PackedVector2Array] = []
 	var rctPoly: Rect2 = Rect2(pckPoly[0], Vector2.ZERO)
 	for vc2P: Vector2 in pckPoly:
 		rctPoly = rctPoly.expand(vc2P)
-	for arrPieces: Array[PackedVector2Array] in [objData.arrLandPieces, objData.arrParkPieces]:
-		for pckPiece: PackedVector2Array in arrPieces:
-			var rctPiece: Rect2 = Rect2(pckPiece[0], Vector2.ZERO)
-			for vc2P: Vector2 in pckPiece:
-				rctPiece = rctPiece.expand(vc2P)
-			if not rctPiece.intersects(rctPoly):
-				continue
-			var pckPart: PackedVector2Array = CityGeom.clip_convex(pckPiece, pckPoly)
-			if pckPart.size() >= 3 and absf(CityGeom.area(pckPart)) > 0.05:
-				arrOut.append(pckPart)
+	for pckPiece: PackedVector2Array in objData.arrLandPieces:
+		var rctPiece: Rect2 = Rect2(pckPiece[0], Vector2.ZERO)
+		for vc2P: Vector2 in pckPiece:
+			rctPiece = rctPiece.expand(vc2P)
+		if not rctPiece.intersects(rctPoly):
+			continue
+		var pckPart: PackedVector2Array = CityGeom.clip_convex(pckPiece, pckPoly)
+		if pckPart.size() >= 3 and absf(CityGeom.area(pckPart)) > 0.05:
+			arrOut.append(pckPart)
 	return arrOut
 
 

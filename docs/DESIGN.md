@@ -297,6 +297,20 @@ sewer.
 **Look (with M9).** Water runs downhill along the gutters, and puddles only gather on the
 flatter stretches and in dips (the wet road shader reads the slope).
 
+**Trees (Jyve, 2026-12-19).** Placeholder trees come in with M4, from NoisyTerrain's own
+tree placeholders, on the city's green areas (parks, the shore park band, lawns left on
+shore districts, courtyards with grass). Not every green area gets the same: each one picks
+a cover from its id and the seed, so it stays the same every visit:
+
+- some fully covered (a small wood),
+- some with trees only round the edges (a ring along the paths and kerbs),
+- some with just one or two trees,
+- some with none (open lawn).
+
+Trees keep off footpaths, roads and car parks, and stand on the ground height like
+everything else once the hills are on. Outside the city, NoisyTerrain's own trees carry on as
+they are.
+
 ### 3.7 Region: water, coasts, city size and what lies beyond
 
 Seattle is the template: downtown right on the shore, a working waterfront and port, long
@@ -632,7 +646,7 @@ near the end.
 | M1 | **Infinite explorable city (flat blockout)**: the layout data (jittered-grid Voronoi districts with ids, generated per cell on demand; styles, diagonals from avenue regions, arterials, district grids, junction merge and types, blocks, alleys, lots, addresses; both override resources); the region layer (3.7: water level, per-direction bands, city size and density falloff, random lakes, `CityWaterOverride`, presets), with cells in water skipped and the blockout showing water as a flat blue plane and bands as coloured ground; chunk streaming in rings on a worker thread and the floating origin (5); the blockout in 3D (road ribbons by class, pavements, roundabouts, block slabs by district, one box per lot from the height profile); an exploring fly camera (speed from walking pace up to ~1 km/s, scroll to change speed, climb high for an overview); a debug overlay with the true world position in cells, current district id and style, distance from start, chunks loaded and shifts so far; a teleport-to-coordinates and "jump 10 / 100 / 1000 km" key; a toggle for district borders and cell ids drawn on the ground; the map tool that draws any area to a PNG with ids, water and bands | With the Endless preset, fly in a straight line for tens of kilometres in any direction, or jump 1000 km out, and the city is still a coherent city: districts, arterials and diagonals keep joining across cell borders, nothing repeats in an obvious pattern, there are no gaps, seams or jitter, and frames stay smooth while flying fast. Flying away and back (or jumping to the same coordinates twice) gives the same city, an override changes only its own cell, and the PNG of an area matches what you fly over. With the Seattle preset, the city thins out towards each band, the coast has bays and headlands, and the lakes are long and narrow |
 | M2 | **Roads in 3D**: road, pavement and kerb meshes replacing the blockout ribbons in the same chunks, junction polygons, chamfered corners, roundabouts, lane markings, signal heads, collision; shorelines: seawall, waterfront road, roads cut at the water, bridges and floating bridges | Fly kilometres out over roads with no gaps or overlaps at junctions, and along the coast and over the bridges |
 | M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps` replacing the blockout lot boxes, lot types by district style and height profile, window shader, door markers, cables over roads, distance LOD; the Waterfront style (piers, warehouses, port, ferry terminal) and villages past the city | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
-| M4 | **Terrain: gentle hills** (once the flat city's structure is settled): NoisyTerrain addon brought in, `CityTerrainSettings`, `ground_height` switched from flat to the region's base height plus hills, hill and mountain values (3.7), farmland, plains, desert and mountains as playable NoisyTerrain ground, the water surface, roads, junctions, lots and buildings on slopes (3.6), far ground from the `NoiseTerrain` node, one floating origin, height shading on the map tool | The same city now rolls over gentle hills with no gaps, floating buildings or roads cutting through the ground, and the Seattle preset rolls from hilly city to foothills and mountains across the water |
+| M4 | **Terrain: gentle hills** (once the flat city's structure is settled): NoisyTerrain addon brought in, `CityTerrainSettings`, `ground_height` switched from flat to the region's base height plus hills, hill and mountain values (3.7), farmland, plains, desert and mountains as playable NoisyTerrain ground, the water surface, roads, junctions, lots and buildings on slopes (3.6), far ground from the `NoiseTerrain` node, one floating origin, height shading on the map tool, placeholder trees on green areas (full, edges only, one or two, or none; 3.6) | The same city now rolls over gentle hills with no gaps, floating buildings or roads cutting through the ground, and the Seattle preset rolls from hilly city to foothills and mountains across the water |
 | M5 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
 | M6 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
 | M7 | **Sewer**: coarse drain graph, tunnel kit, trench entrances, open channels, stairs and grates on candidate lots | Walk or ride down an entrance into the drains and come out in another district |
@@ -738,6 +752,21 @@ Written, not yet run (Jyve runs it first).
   park, and only its dry part is drawn; a lot whose middle is wet is dropped. The ground
   squares on a cell's outline are clipped to it, so unbuilt cells meet built ones without
   the triangular gaps that showed the old grid plane underneath.
+- **Water edge, after the third run (Jyve, 2026-12-19)**: the park band is no longer built
+  from small squares (which gave stepped, jagged edges against the roads). It is a strip
+  along each shoreline segment plus a disc at each joint, clipped to the land, so its inland
+  edge is a smooth curve; it also picks up the shoreline just past the district's outline so
+  it runs on into the next district. Shore districts are now grass, paved only where the
+  roads (border roads their own half), junctions and car parks are, so leftovers by the
+  water are lawn instead of ragged asphalt. Roads are tested along both edges every 5 m:
+  where an edge comes within a metre of the water the road is left out (it runs along the
+  coast), and its ends there are pulled back by the park's width; an end cut by the water
+  is pulled back until both edges, and the park's width beyond, are dry. A road cut off at
+  both ends and under 60 m long (a small island) isn't paved at all, and junctions left
+  with under two arms go. Where a block is cut back from the water, the part cut off is a
+  car park (asphalt on the land, a row of bays along the cut). Not done: straight quays for
+  mooring; the coast still follows the region's water shape, and smoothing the band was
+  enough for the jagged edges. Straight quays could come later as a value on the region.
 - **Not yet**: no lane arrows or street name signs; medians stay closed where a border road's
   other side isn't known (border arterials have painted double yellow, not medians).
 
