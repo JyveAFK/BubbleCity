@@ -40,6 +40,12 @@ Decided (Jyve, 2026-12-18):
 - Style: cyberpunk with a hint of fantasy (Shadowrun-like in spirit).
 - Code: VehicleControllers' type prefixes plus explicit types, e.g.
   `var intHealth: int = 100`, never `:=`.
+- Seed and time (Jyve, 2026-12-19, with M1): each new launch starts the seed at the time
+  on the machine's clock as HHMMSS, saved at once (the previous launch's seed can be brought
+  back). The time-of-night picker also offers the machine's own time of day, followed live.
+- The Sun and WorldEnvironment are nodes in the scenes (with a shared environment
+  resource), so they can be edited there; the time of night only sets their colours and
+  the light's angle.
 
 This is a living document. Open questions are listed at the end.
 Nothing here is code yet.
@@ -451,7 +457,9 @@ behind a seawall. The base height, hills and mountains switch on with M4.
   changing anything that listens (3.6).
 - Cells and their meshes far behind are freed; cell overrides still apply when the cell is
   made again.
-- **Meshes** are built per chunk (around 200 m) in rings around the player, nearest first,
+- **Meshes** are built per chunk in rings around the player, nearest first (from M1 the
+  chunks are the district cells themselves, about 400 m, so nothing is clipped across chunk
+  edges),
   behind the SolarPunkGlider-style loading cover for the first ring. Generation runs on a
   worker thread with a per-frame budget for adding nodes, so flying fast never stalls a frame;
   the ring radius grows with camera height so the view from high up is filled too.
@@ -652,6 +660,19 @@ layout be tuned quickly without starting the game.
   car or bike, so islands the bridges don't reach are still part of the city.
 - **Later**: elevated roads or a monorail on pillars over the diagonals; rooftop routes for
   the hoverbike.
+
+### M1 as built (first pass)
+
+- Every district border is a road: an arterial for `fltArterialChance` of them, an ordinary
+  two-lane street otherwise, so every block is closed and the network never has gaps. Each
+  border road is drawn by one of its two cells (the lower id, unless that one isn't built).
+- District streets end at the border roads in T junctions; they don't yet carry on across
+  an arterial into the next district.
+- Junctions are recorded as positions with a type (give way, all-way stop, lights,
+  roundabout); the full node / edge graph that traffic needs comes with M2.
+- Roads stop at the water for now; bridges come with M2.
+- Region heights (hills, mountains, the base height) are stored in the presets for M4 but
+  not used yet.
 
 ## 13. Open questions
 

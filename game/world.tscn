@@ -1,8 +1,21 @@
-[gd_scene format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/world/world.gd" id="1_world"]
 [ext_resource type="Resource" path="res://game/city/city_settings.tres" id="2_cityset"]
+[ext_resource type="Environment" path="res://game/world/night_environment.tres" id="3_nightenv"]
 
-[node name="World" type="Node3D"]
+[node name="World" type="Node3D" node_paths=PackedStringArray("nodSun", "nodEnvironment")]
 script = ExtResource("1_world")
 resCitySettings = ExtResource("2_cityset")
+nodSun = NodePath("Sun")
+nodEnvironment = NodePath("WorldEnvironment")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("3_nightenv")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.307831, 0.394005, 0, 0.788011, 0.615661, -0.5, 0.533178, -0.682437, 0, 0, 0)
+light_color = Color(0.6, 0.7, 1, 1)
+light_energy = 0.25
+shadow_enabled = true
+directional_shadow_max_distance = 400.0

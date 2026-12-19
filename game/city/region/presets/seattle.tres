@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="CityRegionPreset" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://game/city/region/city_region_preset.gd" id="1_preset"]
+[ext_resource type="Script" path="res://game/city/region/city_region_edge.gd" id="2_edge"]
+[ext_resource type="Script" path="res://game/city/overrides/city_water_override.gd" id="3_water"]
+
+[sub_resource type="Resource" id="Resource_north"]
+script = ExtResource("2_edge")
+fltPlainsAt = 18000.0
+
+[sub_resource type="Resource" id="Resource_south"]
+script = ExtResource("2_edge")
+fltFarmlandAt = 16000.0
+
+[sub_resource type="Resource" id="Resource_east"]
+script = ExtResource("2_edge")
+fltMountainsAt = 30000.0
+fltFoothillWidth = 10000.0
+fltMountainHeight = 1800.0
+
+[sub_resource type="Resource" id="Resource_west"]
+script = ExtResource("2_edge")
+fltWaterAt = 1500.0
+
+[sub_resource type="Resource" id="Resource_water0"]
+script = ExtResource("3_water")
+vc2Position = Vector2(4500, 0)
+vc2Size = Vector2(1400, 14000)
+fltRotationDegrees = 5.0
+fltEdgeNoise = 150.0
+
+[sub_resource type="Resource" id="Resource_water1"]
+script = ExtResource("3_water")
+vc2Position = Vector2(1800, -2600)
+vc2Size = Vector2(700, 1600)
+fltRotationDegrees = -10.0
+
+[resource]
+script = ExtResource("1_preset")
+strName = "Seattle"
+fltIslandChance = 0.3
+fltIslandSize = 1100.0
+fltCityRadius = 11000.0
+fltDowntownRadius = 1200.0
+fltFringeWidth = 3000.0
+fltEdgeNoiseMetres = 450.0
+fltEdgeNoiseScale = 2200.0
+resNorth = SubResource("Resource_north")
+resSouth = SubResource("Resource_south")
+resEast = SubResource("Resource_east")
+resWest = SubResource("Resource_west")
+arrWaterOverrides = Array[ExtResource("3_water")]([SubResource("Resource_water0"), SubResource("Resource_water1")])

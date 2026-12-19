@@ -1,0 +1,199 @@
+class_name CityRegion
+extends RefCounted
+## The region layer (DESIGN.md 3.7): for any spot (world metres from the start, x east and z
+## south), from the seed and the region values only: land or water, which band it is in and
+## how far into it, and the city's density there. Asked about any spot in any order, on worker
+## threads, so the endless streaming and the floating origin are unchanged. Water is known
+## before districts and roads are laid out.
+##
+## Directions: north is -z, south +z, east +x, west -x. Positions are plain floats (64-bit in
+## GDScript), so a spot a thousand kilometres out is as exact as one at the start.
+##
+## While the city is flat (M1 to M3) city land is at height 0 and the water sits at the
+## preset's water level, a little below; heights, hills and mountains come with M4.
+
+enum Band { CITY, FARMLAND, PLAINS, DESERT, MOUNTAINS, WATER }
+
+const STR_BAND_NAMES: Array[String] = ["City", "Farmland", "Plains", "Desert", "Mountains", "Water"]
+## North, south, east, west as (x, z) directions.
+const ARR_DIRECTIONS: Array[Vector2] = [Vector2(0.0, -1.0), Vector2(0.0, 1.0), Vector2(1.0, 0.0), Vector2(-1.0, 0.0)]
+## The size of the patches where towers cluster away from the start, metres.
+const FLT_DENSITY_SCALE: float = 2600.0
+## The size of the patches where one style (Eixample or gothic) wins, metres.
+const FLT_STYLE_SCALE: float = 1800.0
+## The size of the neighbourhoods that share a grid angle, metres.
+const FLT_ANGLE_SCALE: float = 1600.0
+
+var resPreset: CityRegionPreset
+## Per direction (north, south, east, west): [start, band] pairs, nearest first.
+var arrStarts: Array[Array] = []
+## Per direction: the nearest land band's start (0: none), for the city to thin out ahead of it.
+var arrFirstLand: Array[float] = []
+var arrWater: Array[CityWaterOverride] = []
+var noiEdge: FastNoiseLite
+var noiDensity: FastNoiseLite
+var noiStyle: FastNoiseLite
+var noiAngle: FastNoiseLite
+var noiLake: FastNoiseLite
+var noiIsland: FastNoiseLite
+var fltLakeCos: float = 1.0
+var fltLakeSin: float = 0.0
+
+
+## resPresetIn: the preset with the settings' overrides already applied. arrExtraWater: the
+## settings' own water overrides (on top of the preset's). Call on the main thread: it reads
+## the water shapes' textures.
+func _init(resPresetIn: CityRegionPreset, intSeed: int, arrExtraWater: Array[CityWaterOverride]) -> void:
+	resPreset = resPresetIn
+	for resEdge: CityRegionEdge in resPreset.edges():
+		var arrS: Array[Vector2] = resEdge.starts()
+		arrStarts.append(arrS)
+		var fltFirst: float = 0.0
+		for vc2S: Vector2 in arrS:
+			if int(vc2S.y) != Band.WATER:
+				fltFirst = vc2S.x
+				break
+		arrFirstLand.append(fltFirst)
+	noiEdge = _noise(intSeed, 11, 3)
+	noiDensity = _noise(intSeed, 12, 3)
+	noiStyle = _noise(intSeed, 13, 2)
+	noiAngle = _noise(intSeed, 14, 1)
+	noiLake = _noise(intSeed, 15, 3)
+	noiIsland = _noise(intSeed, 16, 3)
+	var fltA: float = deg_to_rad(resPreset.fltLakeAngleDegrees)
+	fltLakeCos = cos(fltA)
+	fltLakeSin = sin(fltA)
+	for resWater: CityWaterOverride in resPreset.arrWaterOverrides + arrExtraWater:
+		add_water(resWater)
+
+
+## Adds a placed lake or fill (main thread: reads its texture).
+func add_water(resWater: CityWaterOverride) -> void:
+	if resWater == null:
+		return
+	if resWater.texShape != null and resWater.imgShape == null:
+		resWater.imgShape = resWater.texShape.get_image()
+		if resWater.imgShape != null and resWater.imgShape.is_compressed():
+			resWater.imgShape.decompress()
+	# A new list rather than appending, so a worker reading the old one is never upset.
+	var arrNew: Array[CityWaterOverride] = arrWater.duplicate()
+	arrNew.append(resWater)
+	arrWater = arrNew
+
+
+static func _noise(intSeed: int, intSalt: int, intOctaves: int) -> FastNoiseLite:
+	var noiOut: FastNoiseLite = FastNoiseLite.new()
+	noiOut.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noiOut.seed = CitySettings.hash_ints([intSeed, intSalt]) & 0x7FFFFFFF
+	# Positions are divided by the feature size before asking, so the noise gets small
+	# numbers (exact far from the start).
+	noiOut.frequency = 1.0
+	noiOut.fractal_type = FastNoiseLite.FRACTAL_FBM if intOctaves > 1 else FastNoiseLite.FRACTAL_NONE
+	noiOut.fractal_octaves = intOctaves
+	return noiOut
+
+
+## Noise at world x, z for features about fltScale metres across, from -1 to 1 (roughly).
+## The position is divided by the feature size first (in 64-bit), so the noise is given small
+## numbers: still exact to a few centimetres a thousand kilometres out.
+static func noise_at(noiIn: FastNoiseLite, fltX: float, fltZ: float, fltScale: float) -> float:
+	return noiIn.get_noise_2d(fltX / fltScale, fltZ / fltScale)
+
+
+## Everything at once, packed for speed: x 1 for water (0 land), y the band (Band), z how far
+## into the band (metres), w the city density (0 to 1; 0 outside the city).
+func sample_packed(fltX: float, fltZ: float) -> Vector4:
+	var intBand: int = Band.CITY
+	var fltInto: float = 0.0
+	var fltAhead: float = INF
+	var fltNoise: float = resPreset.fltEdgeNoiseMetres
+	var fltNoiseScale: float = maxf(resPreset.fltEdgeNoiseScale, 10.0)
+	for intDir: int in range(4):
+		var arrS: Array = arrStarts[intDir]
+		if arrS.is_empty():
+			continue
+		var vc2Dir: Vector2 = ARR_DIRECTIONS[intDir]
+		var fltD: float = fltX * vc2Dir.x + fltZ * vc2Dir.y
+		fltD += noise_at(noiEdge, fltX + 7919.0 * float(intDir + 1), fltZ - 4271.0 * float(intDir + 1), fltNoiseScale) * fltNoise
+		var intDirBand: int = Band.CITY
+		var fltDirInto: float = 0.0
+		for varS: Variant in arrS:
+			var vc2S: Vector2 = varS
+			if fltD >= vc2S.x:
+				intDirBand = int(vc2S.y)
+				fltDirInto = fltD - vc2S.x
+		if intDirBand != Band.CITY and (intBand == Band.CITY or fltDirInto > fltInto):
+			intBand = intDirBand
+			fltInto = fltDirInto
+		if arrFirstLand[intDir] > 0.0:
+			fltAhead = minf(fltAhead, arrFirstLand[intDir] - fltD)
+	var fltR: float = sqrt(fltX * fltX + fltZ * fltZ)
+	var bolWater: bool = intBand == Band.WATER
+	if bolWater and resPreset.fltIslandChance > 0.0 and fltInto > 150.0:
+		var fltIsland: float = noise_at(noiIsland, fltX, fltZ, maxf(resPreset.fltIslandSize, 50.0))
+		if fltIsland > 0.62 - resPreset.fltIslandChance * 0.75:
+			bolWater = false
+	if not bolWater and resPreset.fltLakeChance > 0.0 and fltR > resPreset.fltStartClearRadius:
+		var fltSize: float = maxf(resPreset.fltLakeSize, 50.0)
+		# Stretched along the lake angle, so lakes come out long and narrow.
+		var fltAlong: float = fltX * fltLakeSin + fltZ * fltLakeCos
+		var fltAcross: float = fltX * fltLakeCos - fltZ * fltLakeSin
+		var fltLake: float = noise_at(noiLake, fltAcross, fltAlong / maxf(resPreset.fltLakeStretch, 1.0), fltSize)
+		if fltLake > 0.62 - resPreset.fltLakeChance * 0.5:
+			bolWater = true
+	if not arrWater.is_empty():
+		var fltWarp: float = noise_at(noiEdge, fltX - 3301.0, fltZ + 1709.0, 300.0)
+		for resWater: CityWaterOverride in arrWater:
+			if resWater.inside(fltX, fltZ, fltWarp * resWater.fltEdgeNoise):
+				bolWater = resWater.intMode == CityWaterOverride.Mode.ADD
+	if bolWater and fltR < resPreset.fltStartClearRadius and intBand != Band.WATER:
+		bolWater = false
+	if not bolWater and intBand == Band.WATER:
+		# An island or a filled spot: land, with a thin city on it.
+		intBand = Band.CITY
+		fltAhead = minf(fltAhead, resPreset.fltFringeWidth * 0.4)
+	if bolWater:
+		return Vector4(1.0, Band.WATER, fltInto, 0.0)
+	if intBand != Band.CITY:
+		return Vector4(0.0, intBand, fltInto, 0.0)
+	return Vector4(0.0, Band.CITY, 0.0, _density(fltX, fltZ, fltR, fltAhead))
+
+
+## The city's density at a spot on city land (0 to 1): towers cluster where it is high, the
+## core round the start is full, and it thins out at the city's radius and ahead of the
+## first band each way.
+func _density(fltX: float, fltZ: float, fltR: float, fltAhead: float) -> float:
+	var fltBase: float = clampf(0.5 + 0.6 * noise_at(noiDensity, fltX, fltZ, FLT_DENSITY_SCALE), 0.1, 1.0)
+	if resPreset.fltDowntownRadius > 0.0:
+		var fltCore: float = 1.0 - smoothstep(resPreset.fltDowntownRadius * 0.6, resPreset.fltDowntownRadius * 1.5, fltR)
+		fltBase = lerpf(fltBase, 1.0, fltCore)
+	var fltFringe: float = maxf(resPreset.fltFringeWidth, 1.0)
+	if resPreset.fltCityRadius > 0.0:
+		var fltRW: float = fltR + noise_at(noiEdge, fltX + 911.0, fltZ + 577.0, maxf(resPreset.fltEdgeNoiseScale, 10.0)) * resPreset.fltEdgeNoiseMetres
+		fltBase *= 1.0 - smoothstep(resPreset.fltCityRadius, resPreset.fltCityRadius + fltFringe, fltRW)
+	if fltAhead < INF:
+		fltBase *= smoothstep(0.0, fltFringe, fltAhead)
+	return fltBase
+
+
+## sample_packed() as a Dictionary: water (bool), band (Band), band_name, into (metres),
+## density (0 to 1), ground (the base ground height: 0 on land, the water level on water,
+## until M4).
+func sample(fltX: float, fltZ: float) -> Dictionary:
+	var vc4S: Vector4 = sample_packed(fltX, fltZ)
+	return {"water": vc4S.x > 0.5, "band": int(vc4S.y), "band_name": STR_BAND_NAMES[int(vc4S.y)],
+		"into": vc4S.z, "density": vc4S.w, "ground": resPreset.fltWaterLevel if vc4S.x > 0.5 else 0.0}
+
+
+func is_water(fltX: float, fltZ: float) -> bool:
+	return sample_packed(fltX, fltZ).x > 0.5
+
+
+## Low-frequency noise (-1 to 1) that picks between the mid-density styles.
+func style_noise(fltX: float, fltZ: float) -> float:
+	return noise_at(noiStyle, fltX, fltZ, FLT_STYLE_SCALE)
+
+
+## The neighbourhood's grid angle at a spot, radians (0 to PI / 2), so nearby districts line up.
+func neighbourhood_angle(fltX: float, fltZ: float) -> float:
+	return (noise_at(noiAngle, fltX, fltZ, FLT_ANGLE_SCALE) * 0.5 + 0.5) * PI * 0.5

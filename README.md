@@ -6,14 +6,22 @@ in Godot 4.8 with GDScript. This project covers the city generation only. The de
 
 ## Status
 
-**M0, project skeleton** (this branch): title screen, options, pause menu and loading cover
-adapted from [SolarPunkGlider](https://github.com/JyveAFK/SolarPunkGlider) (desktop only),
-an empty, endless flat ground at night with a free-fly camera, and the city settings resource
-with the master seed.
+**M1, infinite explorable city (flat blockout)** (this branch), on top of M0 (title,
+options, pause, loading cover, fly camera, city settings).
 
-Press Play. The title screen comes up with the camera drifting over the empty ground: pick a
-city seed and a time of night (dusk, midnight or just before dawn; the view eases to it), then
-Start. The loading cover comes up, then you fly over flat gridded ground that goes on forever.
+Press Play. The title comes up over the empty ground. The seed starts at the time of this
+launch as HHMMSS (05:30:12 is 53012) and is saved straight away; **Now** sets it to the time
+again, **Previous** brings back the last launch's seed, **Random** rolls one. Pick a time of
+night, or **the machine's clock** to follow the real time of day (it keeps following it while
+you play), and a region preset (or keep the city settings' own, Endless). Then Start.
+
+You fly over an endless city blockout: ground coloured by band (city, farmland, plains,
+desert, mountains) with water a little lower, road ribbons by class (arterials orange,
+diagonal avenues magenta, streets blue-grey, alleys brown), roundabout discs, amber posts at
+traffic lights, block slabs tinted by district style, and one box per lot, its height from
+the district's height profile (lit window bands at night). Cells are made on worker threads
+round you, nearest first, and the floating origin keeps everything exact however far out
+you go.
 
 | Control | Keyboard / mouse | Pad |
 | --- | --- | --- |
@@ -22,24 +30,51 @@ Start. The loading cover comes up, then you fly over flat gridded ground that go
 | Fast (x5) | hold Shift | A |
 | Slower / faster (walking pace to ~1 km/s, kept between sessions) | mouse wheel | |
 | Look around | hold right mouse, or Tab to capture the mouse | |
+| District borders and cell ids | B | |
+| Teleport to coordinates (`x, z` in metres, `1000km, 0`, or `cell 12, -3`) | T | |
+| Jump 10 / 100 / 1000 km ahead | 1 / 2 / 3 | |
+| Show / hide the debug overlay | F3 | |
 | Menu (pause: resume, options, back to the start, back to title) | Esc | Start |
 
 Every key can be changed in Options.
+
+The overlay shows the seed, time and region, the true world position (64-bit, exact a
+thousand kilometres out), the district id, style and density under you, land or water and
+band, cells built and being made, the ring size, and the floating origin's shifts.
+
+**Editing the look:** the `Sun` and `WorldEnvironment` are nodes in `game/world.tscn` (and
+`game/title.tscn`), sharing `game/world/night_environment.tres`. The time of night only sets
+the sky, fog and ambient colours and the Sun's angle, colour and energy; everything else is
+as edited. Untick `bolTimeSetsLook` on the World (or Title) node to leave them exactly as
+edited.
+
+**Map tool:** `godot --headless -s tools/city_map.gd -- --area=0,0,4000 --preset=2` draws the
+area to `user://city_map.png` from the same layout (see the script's header for options).
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `game/title.tscn`, `game/title/title_scene.gd` | Title scene: night view, camera circling, `TitleMenu` |
-| `game/world.tscn`, `game/world/world.gd` | World scene root: ground, fly camera, HUD line, pause, loading cover |
-| `game/world/city_night.gd` | `CityNight`: the times of night (sky, fog, moon), shared by title and world |
-| `game/world/city_ground.gd`, `ground_grid.gdshader` | `CityGround`: the M0 flat ground that follows the camera (M1 replaces it) |
+| `game/title.tscn`, `game/title/title_scene.gd` | Title scene: Sun, WorldEnvironment, camera circling, `TitleMenu` |
+| `game/world.tscn`, `game/world/world.gd` | World scene: Sun, WorldEnvironment; fly camera, floating origin, city streamer, HUD, teleport, pause, loading cover |
+| `game/world/night_environment.tres` | The night environment both scenes use (edit it here) |
+| `game/world/city_night.gd` | `CityNight`: times of night and the clock's day (colours and light angle) |
+| `game/world/city_origin.gd` | `CityOrigin`: the floating origin (whole metres, shifts in 400 m steps, `origin_shifted`) |
+| `game/world/city_streamer.gd` | `CityStreamer`: cells in a ring round the camera, made on worker threads |
+| `game/world/city_blockout.gd`, `city_chunk.gd`, `blockout.gdshader` | The M1 blockout: mesh arrays per cell, the chunk node, the material |
+| `game/world/city_ground.gd`, `ground_grid.gdshader` | `CityGround`: the endless grid plane (title ground; the world's horizon) |
 | `game/camera/fly_camera.gd` | `FlyCamera`: the free-fly camera |
-| `game/city/city_settings.gd`, `.tres` | `CitySettings`: master seed and stable sub-seeds (system, cell, block) |
-| `game/city/city_gen.gd` | `CityGen`: the one place the game asks about the city; `ground_height()` is 0 until M4 |
-| `game/settings/game_settings.gd` | `GameSettings`: saved options (`user://settings.cfg`), seed and time of night |
-| `game/settings/city_controls.gd` | `CityControls`: default input actions |
-| `game/ui/` | `Ui` look helpers, `TitleMenu`, `OptionsMenu`, `PauseMenu`, `ConfirmPopup`, `LoadingCover` |
+| `game/city/city_settings.gd`, `.tres` | `CitySettings`: seeds, cells, roads, styles, region, overrides, streaming |
+| `game/city/city_layout.gd` | `CityLayout`: one district cell's layout on demand (Voronoi, roads, junctions, blocks, lots, addresses) |
+| `game/city/city_cell_data.gd` | `CityCellData`: the layout data (roads, junctions, blocks, lots) |
+| `game/city/city_district_style.gd` | `CityDistrictStyle`: one style's grid, lots and height profile |
+| `game/city/city_geom.gd`, `city_names.gd` | Convex polygon helpers; made-up street names |
+| `game/city/region/` | `CityRegion` (land, water, bands, density), `CityRegionPreset`, `CityRegionEdge`, presets |
+| `game/city/overrides/` | `CityCellOverride`, `CityBlockOverride`, `CityWaterOverride`, `CityOverrideProvider` |
+| `game/city/city_gen.gd` | `CityGen`: the one place the game asks about the city (ground height, overrides from scripts) |
+| `game/settings/` | `GameSettings` (saved options, seed, time, region), `CityControls` (input actions) |
+| `game/ui/` | `Ui` helpers, `TitleMenu`, `OptionsMenu`, `PauseMenu`, `ConfirmPopup`, `LoadingCover`, `TeleportPopup` |
+| `tools/city_map.gd` | The PNG map tool |
 
 ## Coding rules
 

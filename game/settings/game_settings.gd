@@ -1,7 +1,7 @@
 class_name GameSettings
 extends RefCounted
 ## Settings that last between sessions (volumes, view, fly camera, controls), saved to
-## user://settings.cfg, and the choices for the next session (the city seed and time of night), which the title
+## user://settings.cfg, and the choices for the next session (the city seed, time of night and region preset), which the title
 ## screen sets and the world reads as it loads.
 ## All static, so scripts and headless tools reach it without an autoload; setup() runs once,
 ## from the title or the world, whichever loads first.
@@ -14,7 +14,9 @@ const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Med
 const DIC_ACTIONS: Dictionary[String, String] = {
 	"fly_forward": "Fly forward", "fly_back": "Fly back", "fly_left": "Fly left", "fly_right": "Fly right",
 	"fly_up": "Up", "fly_down": "Down", "fly_fast": "Fast", "fly_capture_mouse": "Capture the mouse",
-	"city_pause": "Menu",
+	"city_pause": "Menu", "city_borders": "District borders and ids", "city_teleport": "Teleport to coordinates",
+	"city_jump_10": "Jump 10 km ahead", "city_jump_100": "Jump 100 km ahead", "city_jump_1000": "Jump 1000 km ahead",
+	"city_hud": "Show / hide the debug overlay",
 }
 const STR_BUSES: Array[String] = ["Music", "Effects"]
 const STR_PATH: String = "user://settings.cfg"
@@ -33,13 +35,23 @@ static var bolInvertY: bool = false
 static var fltFlySpeed: float = 20.0
 
 # --- The next session ---
-## The city's master seed (CitySettings.intMasterSeed), set on the title screen.
+## The city's master seed (CitySettings.intMasterSeed), set on the title screen. Each new
+## launch starts it at the time on the machine's clock as HHMMSS (05:30:12 is 53012), and
+## saves it straight away (new_launch_seed()).
 static var intCitySeed: int = 2026
-## The time of night (CityNight.TimeOfNight), set on the title screen.
+## The seed the previous launch ended with, so the title can bring it back (-1: none yet).
+static var intPreviousSeed: int = -1
+## The time of night (CityNight.TimeOfNight), set on the title screen. CLOCK follows the
+## machine's own time of day.
 static var intTimeOfNight: int = CityNight.TimeOfNight.MIDNIGHT
+## The region preset picked on the title screen (CityRegionPreset.STR_PRESET_PATHS): 0 keeps
+## the one in the city settings.
+static var intRegionPreset: int = 0
 
 static var dicDefaultEvents: Dictionary[String, Array] = {}
 static var bolSetUp: bool = false
+## True once settings were read from user://settings.cfg (false on the very first launch).
+static var bolLoaded: bool = false
 
 
 ## Loads saved settings and sets up input actions and audio buses, the first time only.
@@ -52,7 +64,24 @@ static func setup() -> void:
 		dicDefaultEvents[strAction] = InputMap.action_get_events(strAction).duplicate()
 	_make_buses()
 	load_settings()
+	new_launch_seed()
 	apply()
+
+
+## A new launch: the seed becomes the time now as HHMMSS, and is saved at once. The seed the
+## last launch ended with is kept in intPreviousSeed.
+static func new_launch_seed() -> void:
+	var intNow: int = time_seed()
+	if bolLoaded and intCitySeed != intNow:
+		intPreviousSeed = intCitySeed
+	intCitySeed = intNow
+	save_settings()
+
+
+## The machine's time now as a seed: HHMMSS read as a number (05:30:12 is 53012).
+static func time_seed() -> int:
+	var dicNow: Dictionary = Time.get_time_dict_from_system()
+	return int(dicNow["hour"]) * 10000 + int(dicNow["minute"]) * 100 + int(dicNow["second"])
 
 
 static func apply() -> void:
@@ -85,7 +114,9 @@ static func save_settings() -> void:
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
 	objConfig.set_value("city", "seed", intCitySeed)
+	objConfig.set_value("city", "previous_seed", intPreviousSeed)
 	objConfig.set_value("city", "time_of_night", intTimeOfNight)
+	objConfig.set_value("city", "region_preset", intRegionPreset)
 	for strAction: String in DIC_ACTIONS:
 		objConfig.set_value("controls", strAction, InputMap.action_get_events(strAction))
 	objConfig.save(STR_PATH)
@@ -95,6 +126,7 @@ static func load_settings() -> void:
 	var objConfig: ConfigFile = ConfigFile.new()
 	if objConfig.load(STR_PATH) != OK:
 		return
+	bolLoaded = true
 	for strBus: String in dicVolume:
 		dicVolume[strBus] = float(objConfig.get_value("volume", strBus, dicVolume[strBus]))
 	intDetail = clampi(int(objConfig.get_value("view", "detail", intDetail)), 0, STR_DETAIL_NAMES.size() - 1)
@@ -103,7 +135,9 @@ static func load_settings() -> void:
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
 	intCitySeed = clampi(int(objConfig.get_value("city", "seed", intCitySeed)), 0, INT_MAX_SEED)
+	intPreviousSeed = clampi(int(objConfig.get_value("city", "previous_seed", intPreviousSeed)), -1, INT_MAX_SEED)
 	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
+	intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", intRegionPreset)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
 	for strAction: String in DIC_ACTIONS:
 		if not objConfig.has_section_key("controls", strAction):
 			continue

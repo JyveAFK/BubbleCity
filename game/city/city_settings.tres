@@ -1,7 +1,9 @@
-[gd_resource type="Resource" script_class="CitySettings" format=3]
+[gd_resource type="Resource" script_class="CitySettings" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/city/city_settings.gd" id="1_cityset"]
+[ext_resource type="Resource" path="res://game/city/region/presets/endless.tres" id="2_endless"]
 
 [resource]
 script = ExtResource("1_cityset")
 intMasterSeed = 2026
+resRegionPreset = ExtResource("2_endless")
