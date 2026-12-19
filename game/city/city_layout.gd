@@ -34,6 +34,12 @@ signal cells_changed(arrCells: Array[Vector2i])
 const VC2I_NONE: Vector2i = Vector2i(-2147483647, -2147483647)
 ## Roads are tested for water this often along their whole line, metres.
 const FLT_WATER_STEP: float = 10.0
+## A road cut off by water at both ends and shorter than this (on a small island) is left out.
+const FLT_ISLAND_ROAD: float = 60.0
+## Roads' edges are tested for water this often along their whole line, metres.
+const FLT_EDGE_STEP: float = 5.0
+## Near where a bridge lands the road's edges may be close to the water (it goes on).
+const FLT_BRIDGE_APPROACH: float = 25.0
 
 var resSettings: CitySettings
 var objRegion: CityRegion
@@ -879,7 +885,16 @@ func _make_blocks(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: D
 			for intPiece: int in range(arrPieces.size()):
 				var pckPiece: PackedVector2Array = _clear_roundabouts(arrPieces[intPiece], arrCircles)
 				if objData.bolShore and pckPiece.size() >= 3:
-					pckPiece = _shore_clip(objData, pckPiece)
+					var pckWhole: PackedVector2Array = pckPiece
+					var arrLine: Array[Vector3] = []
+					pckPiece = _shore_clip(objData, pckPiece, arrLine)
+					if not arrLine.is_empty():
+						# What the cut takes off the block becomes a car park (on the land part).
+						var objPark: CityCellData.Parking = CityCellData.Parking.new()
+						objPark.pckPolygon = pckWhole
+						objPark.vc2Normal = Vector2(arrLine[0].x, arrLine[0].y)
+						objPark.fltLine = arrLine[0].z
+						objData.arrParking.append(objPark)
 				if pckPiece.size() < 3:
 					continue
 				if CityGeom.area(pckPiece) < 40.0:
@@ -944,8 +959,9 @@ static func _clear_roundabouts(pckBlock: PackedVector2Array, arrCircles: Array[V
 ## park and footpath along the seawall. The shore is taken as a straight line across
 ## the block (the coast bends over hundreds of metres, a block is about a hundred): its
 ## direction from where water is found round the block's points, its position from the
-## nearest water straight out that way. Empty if water is all round it.
-func _shore_clip(objData: CityCellData, pckBlock: PackedVector2Array) -> PackedVector2Array:
+## nearest water straight out that way. Empty if water is all round it. When it cuts, the cut
+## line is appended to arrLine as Vector3(normal x, normal z, line) (normal towards the water).
+func _shore_clip(objData: CityCellData, pckBlock: PackedVector2Array, arrLine: Array[Vector3] = []) -> PackedVector2Array:
 	var fltSetback: float = resSettings.fltWaterfrontWidth
 	var arrPoints: Array[Vector2] = [CityGeom.centroid(pckBlock)]
 	var intCount: int = pckBlock.size()
@@ -991,6 +1007,7 @@ func _shore_clip(objData: CityCellData, pckBlock: PackedVector2Array) -> PackedV
 	if fltShore == INF:
 		return pckBlock
 	var pckOut: PackedVector2Array = CityGeom.clip_half_plane(pckBlock, vc2N, fltShore - fltSetback)
+	arrLine.append(Vector3(vc2N.x, vc2N.y, fltShore - fltSetback))
 	return pckOut if pckOut.size() >= 3 and CityGeom.area(pckOut) >= 60.0 else PackedVector2Array()
 
 
@@ -1351,7 +1368,18 @@ func _cut_roads_at_water(objData: CityCellData, dicAvenues: Dictionary) -> void:
 	objData.arrRoads = arrKept
 	var arrJunctions: Array[CityCellData.Junction] = []
 	for objJunction: CityCellData.Junction in objData.arrJunctions:
-		if not objRegion.is_water(objData.fltOriginX + objJunction.vc2Position.x, objData.fltOriginZ + objJunction.vc2Position.y):
+		if objRegion.is_water(objData.fltOriginX + objJunction.vc2Position.x, objData.fltOriginZ + objJunction.vc2Position.y):
+			continue
+		# A junction left with fewer than two arms (its other roads cut away by the water, or
+		# left out along the coast) goes too.
+		var intArms: int = 0
+		var vc2J: Vector2 = objJunction.vc2Position
+		for objRoad: CityCellData.Road in arrKept:
+			if CityGeom.closest_on_segment(vc2J, objRoad.vc2A, objRoad.vc2B).distance_to(vc2J) > objRoad.fltWidth * 0.5 + 1.0:
+				continue
+			var fltReach: float = objRoad.fltWidth * 0.5 + 1.0
+			intArms += 1 if (objRoad.vc2A.distance_to(vc2J) <= fltReach or objRoad.vc2B.distance_to(vc2J) <= fltReach) else 2
+		if intArms >= 2:
 			arrJunctions.append(objJunction)
 	objData.arrJunctions = arrJunctions
 	var arrNear: Array[CityCellData.Junction] = []
@@ -1411,8 +1439,18 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 		fltU1 = fltSwap
 	var arrRuns: Array[Vector3] = _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, fltU0, fltU1, bolBridgeable)
 	if arrRuns.is_empty():
-		if not bolBridgesOnly:
+		if bolBridgesOnly:
+			return
+		# No water across it, but it may still run along the coast.
+		var arrDry: Array[Vector4] = _dry_stretches(objData, vc2FullA, vc2Dir, objRoad.fltWidth, fltU0, fltU1, fltU0, fltU1, false, false)
+		if arrDry.size() == 1 and arrDry[0].x <= fltU0 + 0.01 and arrDry[0].y >= fltU1 - 0.01:
 			arrOut.append(objRoad)
+			return
+		for vc4S: Vector4 in arrDry:
+			var objDry: CityCellData.Road = _road_piece(objRoad, vc2FullA + vc2Dir * vc4S.x, vc2FullA + vc2Dir * vc4S.y)
+			objDry.bolDeadA = vc4S.z > 0.5
+			objDry.bolDeadB = vc4S.w > 0.5
+			arrOut.append(objDry)
 		return
 	var fltCursor: float = fltU0
 	var arrPieces: Array[Vector3] = [] # (from, to, deck kind; -1 for dry), along the whole line
@@ -1440,17 +1478,18 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 			var bolTouchesDeck: bool = (intI > 0 and arrPieces[intI - 1].z > 0.0) or (intI + 1 < arrPieces.size() and arrPieces[intI + 1].z > 0.0)
 			if vc3Piece.y - vc3Piece.x < (1.0 if bolTouchesDeck else 8.0):
 				continue
-		var objPiece: CityCellData.Road = CityCellData.Road.new()
-		objPiece.vc2A = vc2FullA + vc2Dir * vc3Piece.x
-		objPiece.vc2B = vc2FullA + vc2Dir * vc3Piece.y
-		objPiece.intClass = objRoad.intClass
-		objPiece.fltWidth = objRoad.fltWidth
-		objPiece.intLanes = objRoad.intLanes
-		objPiece.strName = objRoad.strName
-		objPiece.intRoadId = objRoad.intRoadId
-		objPiece.intBorderEdge = objRoad.intBorderEdge
-		objPiece.bolOuterHalf = objRoad.bolOuterHalf
-		if bolDeck:
+		# Each stretch of this piece to pave: Vector4(from, to, dead end at from, dead end at to).
+		var arrStretches: Array[Vector4] = [Vector4(vc3Piece.x, vc3Piece.y, 0.0, 0.0)]
+		if not bolDeck:
+			arrStretches = _dry_stretches(objData, vc2FullA, vc2Dir, objRoad.fltWidth, vc3Piece.x, vc3Piece.y,
+				fltU0, fltU1, intI > 0 and arrPieces[intI - 1].z > 0.0, intI + 1 < arrPieces.size() and arrPieces[intI + 1].z > 0.0)
+		for vc4S: Vector4 in arrStretches:
+			var objPiece: CityCellData.Road = _road_piece(objRoad, vc2FullA + vc2Dir * vc4S.x, vc2FullA + vc2Dir * vc4S.y)
+			objPiece.bolDeadA = vc4S.z > 0.5
+			objPiece.bolDeadB = vc4S.w > 0.5
+			if not bolDeck:
+				arrOut.append(objPiece)
+				continue
 			objPiece.intDeck = int(vc3Piece.z)
 			# The whole crossing this piece is part of.
 			for vc3Run: Vector3 in arrRuns:
@@ -1460,7 +1499,88 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 					break
 			if objPiece.intDeck == CityCellData.Deck.BRIDGE:
 				objPiece.fltRise = minf(resSettings.fltBridgeRise, 0.05 * objPiece.fltSpanLength / PI)
-		arrOut.append(objPiece)
+			arrOut.append(objPiece)
+
+
+## A copy of a road's details (class, width, name...) for a piece of it from A to B.
+static func _road_piece(objRoad: CityCellData.Road, vc2A: Vector2, vc2B: Vector2) -> CityCellData.Road:
+	var objPiece: CityCellData.Road = CityCellData.Road.new()
+	objPiece.vc2A = vc2A
+	objPiece.vc2B = vc2B
+	objPiece.intClass = objRoad.intClass
+	objPiece.fltWidth = objRoad.fltWidth
+	objPiece.intLanes = objRoad.intLanes
+	objPiece.strName = objRoad.strName
+	objPiece.intRoadId = objRoad.intRoadId
+	objPiece.intBorderEdge = objRoad.intBorderEdge
+	objPiece.bolOuterHalf = objRoad.bolOuterHalf
+	return objPiece
+
+
+## The stretches of a dry piece [fltFrom, fltTo] (metres along the whole line) to pave, as
+## Vector4(from, to, dead end at from, dead end at to). Roads don't follow the coast: an end
+## cut by the water stops short of it (both edges, and the shore park's width on past the end,
+## on dry land), and wherever an edge comes within a metre of the water (tested every
+## FLT_EDGE_STEP along the whole line, so neighbouring districts agree) the road is left
+## out, its ends there pulled back by the park's width. Ends meeting a bridge (bolBridgeA/B)
+## go on as they are. Stretches under 8 m, and short ones with dead ends both sides (a small
+## island), are dropped.
+func _dry_stretches(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltWidth: float, fltFrom: float, fltTo: float,
+		fltU0: float, fltU1: float, bolBridgeA: bool, bolBridgeB: bool) -> Array[Vector4]:
+	var fltHalf: float = fltWidth * 0.5 + 1.0
+	var fltPark: float = maxf(resSettings.fltShoreParkWidth, 0.0)
+	var fltA: float = fltFrom
+	var fltB: float = fltTo
+	var bolCutA: bool = fltFrom > fltU0 + 0.01 and not bolBridgeA
+	var bolCutB: bool = fltTo < fltU1 - 0.01 and not bolBridgeB
+	if bolCutA:
+		fltA += _dead_end_pullback(objData, vc2FullA + vc2Dir * fltA, -vc2Dir, fltHalf, fltB - fltA)
+	if bolCutB:
+		fltB -= _dead_end_pullback(objData, vc2FullA + vc2Dir * fltB, vc2Dir, fltHalf, fltB - fltA)
+	var arrOut: Array[Vector4] = []
+	if (bolBridgeA or bolBridgeB) and fltTo - fltFrom < 8.0:
+		# A short bit joining a bridge to the land: kept as it is.
+		arrOut.append(Vector4(fltFrom, fltTo, 0.0, 0.0))
+		return arrOut
+	if fltB - fltA < 8.0:
+		return arrOut
+	# Edge samples: the ends, and every FLT_EDGE_STEP on the whole line between them.
+	var pckU: PackedFloat32Array = PackedFloat32Array([fltA])
+	var fltU: float = ceilf(fltA / FLT_EDGE_STEP) * FLT_EDGE_STEP
+	while fltU < fltB:
+		if fltU > fltA:
+			pckU.append(fltU)
+		fltU += FLT_EDGE_STEP
+	pckU.append(fltB)
+	var vc2Side: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x) * fltHalf
+	var fltStart: float = -1.0
+	var fltLastDry: float = fltA
+	for intK: int in range(pckU.size()):
+		var fltS: float = pckU[intK]
+		var vc2P: Vector2 = vc2FullA + vc2Dir * fltS
+		var bolNearBridge: bool = (bolBridgeA and fltS - fltFrom < FLT_BRIDGE_APPROACH) or (bolBridgeB and fltTo - fltS < FLT_BRIDGE_APPROACH)
+		var bolWet: bool = not bolNearBridge and (_wet_local(objData, vc2P + vc2Side) or _wet_local(objData, vc2P - vc2Side))
+		if not bolWet:
+			if fltStart < 0.0:
+				# After a stretch along the coast, start the park's width further on.
+				fltStart = fltS if intK == 0 else minf(fltS + fltPark, fltB)
+			fltLastDry = fltS
+			continue
+		if fltStart >= 0.0:
+			_add_stretch(arrOut, fltStart, fltLastDry - fltPark, bolCutA or fltStart > fltA, true)
+		fltStart = -1.0
+	if fltStart >= 0.0:
+		_add_stretch(arrOut, fltStart, fltB, bolCutA or fltStart > fltA, bolCutB)
+	return arrOut
+
+
+## Adds a stretch to pave if it is long enough (see _dry_stretches).
+static func _add_stretch(arrOut: Array[Vector4], fltA: float, fltB: float, bolDeadA: bool, bolDeadB: bool) -> void:
+	if fltB - fltA < 8.0:
+		return
+	if bolDeadA and bolDeadB and fltB - fltA < FLT_ISLAND_ROAD:
+		return
+	arrOut.append(Vector4(fltA, fltB, 1.0 if bolDeadA else 0.0, 1.0 if bolDeadB else 0.0))
 
 
 ## The stretches of a line over water that touch [fltU0, fltU1] (metres along the line from
@@ -1511,6 +1631,22 @@ func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFul
 			arrOut.append(Vector3(fltFrom, fltTo, float(intKind)))
 		intK = maxi(intLast, intK) + 1
 	return arrOut
+
+
+## How far to pull a road's end back from the water (vc2Out points from the road towards it)
+## so both its edges, and the shore park's width on past its end, are dry: in 2 m steps, up
+## to fltMax (more than fltMax: nothing of it is far enough from the water).
+func _dead_end_pullback(objData: CityCellData, vc2End: Vector2, vc2Out: Vector2, fltHalf: float, fltMax: float) -> float:
+	var vc2Side: Vector2 = Vector2(-vc2Out.y, vc2Out.x) * fltHalf
+	var vc2Ahead: Vector2 = vc2Out * maxf(resSettings.fltShoreParkWidth, 0.0)
+	var fltT: float = 0.0
+	while fltT <= fltMax:
+		var vc2P: Vector2 = vc2End - vc2Out * fltT
+		if not _wet_local(objData, vc2P + vc2Side) and not _wet_local(objData, vc2P - vc2Side) \
+				and not _wet_local(objData, vc2P + vc2Side + vc2Ahead) and not _wet_local(objData, vc2P - vc2Side + vc2Ahead):
+			return fltT
+		fltT += 2.0
+	return fltMax + 1.0
 
 
 func _line_wet(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltU: float) -> bool:

@@ -39,6 +39,10 @@ class Road:
 	var fltSpanStart: float = 0.0
 	var fltSpanLength: float = 0.0
 	var fltRise: float = 0.0
+	## Shore districts: an end that stops short of the water (a dead end at the shore park),
+	## at vc2A / vc2B. Not paved on past its end.
+	var bolDeadA: bool = false
+	var bolDeadB: bool = false
 
 	func length() -> float:
 		return vc2A.distance_to(vc2B)
@@ -150,8 +154,22 @@ var arrIslands: Array[PackedVector2Array] = []
 ## How far blocks keep back from the water, and the park band along it, metres.
 var fltWaterfrontWidth: float = 12.0
 var fltShoreParkWidth: float = 10.0
-## Shore districts: the park band along the water (convex pieces, not in arrLandPieces).
+## Shore districts: the park band along the water: strips along each shoreline segment and
+## discs at their joints (so its inland edge is smooth), clipped to the land. They overlap
+## each other and arrLandPieces.
 var arrParkPieces: Array[PackedVector2Array] = []
+## Shore districts: car parks where a block was cut back from the water (the block's whole
+## outline before the cut, paved on the land, with bays along the cut).
+var arrParking: Array[Parking] = []
+
+
+## A car park on a block cut back from the water: the outline, and the cut line the bays
+## run along (vc2Normal . p = fltLine, vc2Normal pointing at the water).
+class Parking:
+	extends RefCounted
+	var pckPolygon: PackedVector2Array
+	var vc2Normal: Vector2
+	var fltLine: float = 0.0
 
 
 ## A local position as world metres (x, z), in 64-bit floats.
