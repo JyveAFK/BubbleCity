@@ -1,0 +1,22 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="BubbleCity"
+config/description="An endless procedural cyberpunk city, for a night-shift pizza courier game."
+run/main_scene="res://game/title.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/image="res://LuvDGodot.png"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=1

@@ -1,0 +1,52 @@
+class_name CityGround
+extends Node3D
+## The M0 ground: one big flat plane at CityGen.ground_height (0), with the grid shader, that
+## follows the camera in major-grid steps so it never ends, plus a flat collision plane.
+## M1 replaces it with the streamed city chunks.
+
+const SHD_GRID: Shader = preload("res://game/world/ground_grid.gdshader")
+
+## The camera the plane follows (left empty: the viewport's current camera).
+@export var nodCamera: Camera3D
+## Half the plane's width, metres (left 0: the detail setting's view distance).
+@export var fltHalfSize: float = 0.0
+## The plane moves in steps of this many metres, to match the grid's major lines.
+@export var fltStep: float = 100.0
+
+var nodPlane: MeshInstance3D
+
+
+func _ready() -> void:
+	if fltHalfSize <= 0.0:
+		fltHalfSize = GameSettings.view_distance()
+	nodPlane = MeshInstance3D.new()
+	nodPlane.name = "Plane"
+	var mshPlane: PlaneMesh = PlaneMesh.new()
+	mshPlane.size = Vector2(fltHalfSize, fltHalfSize) * 2.0
+	nodPlane.mesh = mshPlane
+	var matGrid: ShaderMaterial = ShaderMaterial.new()
+	matGrid.shader = SHD_GRID
+	nodPlane.material_override = matGrid
+	nodPlane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nodPlane)
+	var nodBody: StaticBody3D = StaticBody3D.new()
+	nodBody.name = "Collision"
+	var nodShape: CollisionShape3D = CollisionShape3D.new()
+	nodShape.shape = WorldBoundaryShape3D.new()
+	nodBody.add_child(nodShape)
+	add_child(nodBody)
+	_follow()
+
+
+func _process(_fltDelta: float) -> void:
+	_follow()
+
+
+func _follow() -> void:
+	var nodCam: Camera3D = nodCamera if nodCamera != null else get_viewport().get_camera_3d()
+	if nodCam == null:
+		return
+	var vc3At: Vector3 = nodCam.global_position
+	var fltX: float = snappedf(vc3At.x, fltStep)
+	var fltZ: float = snappedf(vc3At.z, fltStep)
+	nodPlane.global_position = Vector3(fltX, CityGen.ground_height(fltX, fltZ), fltZ)

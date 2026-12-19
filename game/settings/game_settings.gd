@@ -1,0 +1,172 @@
+class_name GameSettings
+extends RefCounted
+## Settings that last between sessions (volumes, view, fly camera, controls), saved to
+## user://settings.cfg, and the choices for the next session (the city seed and time of night), which the title
+## screen sets and the world reads as it loads.
+## All static, so scripts and headless tools reach it without an autoload; setup() runs once,
+## from the title or the world, whichever loads first.
+## Adapted from SolarPunkGlider's GameSettings (desktop only: no touch controls).
+
+enum Detail { LOW, MEDIUM, HIGH }
+
+const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Medium", "High: far view, full detail"]
+## Actions the player can rebind, with their names on the options screen.
+const DIC_ACTIONS: Dictionary[String, String] = {
+	"fly_forward": "Fly forward", "fly_back": "Fly back", "fly_left": "Fly left", "fly_right": "Fly right",
+	"fly_up": "Up", "fly_down": "Down", "fly_fast": "Fast", "fly_capture_mouse": "Capture the mouse",
+	"city_pause": "Menu",
+}
+const STR_BUSES: Array[String] = ["Music", "Effects"]
+const STR_PATH: String = "user://settings.cfg"
+const INT_SETTINGS_VERSION: int = 1
+## The seed's range on the title screen.
+const INT_MAX_SEED: int = 99999999
+
+# --- Kept between sessions ---
+static var dicVolume: Dictionary[String, float] = {"Master": 0.9, "Music": 0.6, "Effects": 0.8}
+static var intDetail: int = Detail.MEDIUM
+static var bolFullscreen: bool = false
+## Mouse look speed, as a multiple of the default.
+static var fltMouseSensitivity: float = 1.0
+static var bolInvertY: bool = false
+## The fly camera's speed (m/s) when the last session ended; the mouse wheel changes it.
+static var fltFlySpeed: float = 20.0
+
+# --- The next session ---
+## The city's master seed (CitySettings.intMasterSeed), set on the title screen.
+static var intCitySeed: int = 2026
+## The time of night (CityNight.TimeOfNight), set on the title screen.
+static var intTimeOfNight: int = CityNight.TimeOfNight.MIDNIGHT
+
+static var dicDefaultEvents: Dictionary[String, Array] = {}
+static var bolSetUp: bool = false
+
+
+## Loads saved settings and sets up input actions and audio buses, the first time only.
+static func setup() -> void:
+	if bolSetUp:
+		return
+	bolSetUp = true
+	CityControls.ensure()
+	for strAction: String in DIC_ACTIONS:
+		dicDefaultEvents[strAction] = InputMap.action_get_events(strAction).duplicate()
+	_make_buses()
+	load_settings()
+	apply()
+
+
+static func apply() -> void:
+	for strBus: String in dicVolume:
+		var intIndex: int = AudioServer.get_bus_index(strBus)
+		if intIndex >= 0:
+			var fltVolume: float = dicVolume[strBus]
+			AudioServer.set_bus_volume_db(intIndex, linear_to_db(maxf(fltVolume, 0.0001)))
+			AudioServer.set_bus_mute(intIndex, fltVolume <= 0.001)
+	if DisplayServer.get_name() != "headless":
+		var enmWant: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if bolFullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != enmWant:
+			DisplayServer.window_set_mode(enmWant)
+
+
+## How far the world draws, metres, for the detail setting (the camera's far plane and fog).
+static func view_distance() -> float:
+	var arrDistances: Array[float] = [3000.0, 6000.0, 12000.0]
+	return arrDistances[clampi(intDetail, 0, arrDistances.size() - 1)]
+
+
+static func save_settings() -> void:
+	var objConfig: ConfigFile = ConfigFile.new()
+	objConfig.set_value("meta", "version", INT_SETTINGS_VERSION)
+	for strBus: String in dicVolume:
+		objConfig.set_value("volume", strBus, dicVolume[strBus])
+	objConfig.set_value("view", "detail", intDetail)
+	objConfig.set_value("view", "fullscreen", bolFullscreen)
+	objConfig.set_value("fly", "mouse_sensitivity", fltMouseSensitivity)
+	objConfig.set_value("fly", "invert_y", bolInvertY)
+	objConfig.set_value("fly", "speed", fltFlySpeed)
+	objConfig.set_value("city", "seed", intCitySeed)
+	objConfig.set_value("city", "time_of_night", intTimeOfNight)
+	for strAction: String in DIC_ACTIONS:
+		objConfig.set_value("controls", strAction, InputMap.action_get_events(strAction))
+	objConfig.save(STR_PATH)
+
+
+static func load_settings() -> void:
+	var objConfig: ConfigFile = ConfigFile.new()
+	if objConfig.load(STR_PATH) != OK:
+		return
+	for strBus: String in dicVolume:
+		dicVolume[strBus] = float(objConfig.get_value("volume", strBus, dicVolume[strBus]))
+	intDetail = clampi(int(objConfig.get_value("view", "detail", intDetail)), 0, STR_DETAIL_NAMES.size() - 1)
+	bolFullscreen = bool(objConfig.get_value("view", "fullscreen", bolFullscreen))
+	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
+	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
+	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
+	intCitySeed = clampi(int(objConfig.get_value("city", "seed", intCitySeed)), 0, INT_MAX_SEED)
+	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
+	for strAction: String in DIC_ACTIONS:
+		if not objConfig.has_section_key("controls", strAction):
+			continue
+		var varEvents: Variant = objConfig.get_value("controls", strAction, null)
+		if varEvents is Array and not (varEvents as Array).is_empty():
+			InputMap.action_erase_events(strAction)
+			for varEvent: Variant in varEvents:
+				if varEvent is InputEvent:
+					InputMap.action_add_event(strAction, varEvent as InputEvent)
+
+
+## True for an input event that means someone is playing (a key or button press; not the
+## mouse resting, nor a pad stick drifting near its centre).
+static func is_player_input(evInput: InputEvent) -> bool:
+	if evInput is InputEventKey or evInput is InputEventMouseButton or evInput is InputEventJoypadButton:
+		return evInput.is_pressed()
+	if evInput is InputEventMouseMotion:
+		return (evInput as InputEventMouseMotion).relative.length() > 2.0
+	if evInput is InputEventJoypadMotion:
+		return absf((evInput as InputEventJoypadMotion).axis_value) > 0.35
+	return false
+
+
+## Replace the keyboard (or pad) binding of an action with `evNew`, keeping the other kind.
+static func rebind(strAction: String, evNew: InputEvent) -> void:
+	var bolPad: bool = evNew is InputEventJoypadButton or evNew is InputEventJoypadMotion
+	for evOld: InputEvent in InputMap.action_get_events(strAction):
+		var bolOldPad: bool = evOld is InputEventJoypadButton or evOld is InputEventJoypadMotion
+		if bolOldPad == bolPad:
+			InputMap.action_erase_event(strAction, evOld)
+	InputMap.action_add_event(strAction, evNew)
+
+
+static func reset_controls() -> void:
+	for strAction: String in DIC_ACTIONS:
+		InputMap.action_erase_events(strAction)
+		for evDefault: InputEvent in dicDefaultEvents[strAction]:
+			InputMap.action_add_event(strAction, evDefault)
+
+
+## Readable names of an action's bindings, e.g. "A, Left, Pad stick".
+static func binding_text(strAction: String) -> String:
+	var arrParts: Array[String] = []
+	var dicPadNames: Dictionary[int, String] = {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Back", 5: "Guide", 6: "Start",
+		7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "Up", 12: "Down", 13: "Left", 14: "Right"}
+	for evBinding: InputEvent in InputMap.action_get_events(strAction):
+		if evBinding is InputEventKey:
+			var evKey: InputEventKey = evBinding as InputEventKey
+			var intCode: int = evKey.physical_keycode if evKey.physical_keycode != 0 else evKey.keycode
+			arrParts.append(OS.get_keycode_string(intCode))
+		elif evBinding is InputEventJoypadButton:
+			var intButton: int = (evBinding as InputEventJoypadButton).button_index
+			arrParts.append("Pad %s" % dicPadNames.get(intButton, str(intButton)))
+		elif evBinding is InputEventJoypadMotion:
+			arrParts.append("Pad trigger" if (evBinding as InputEventJoypadMotion).axis >= 4 else "Pad stick")
+	return ", ".join(arrParts)
+
+
+static func _make_buses() -> void:
+	for strBus: String in STR_BUSES:
+		if AudioServer.get_bus_index(strBus) >= 0:
+			continue
+		AudioServer.add_bus()
+		var intIndex: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(intIndex, strBus)
+		AudioServer.set_bus_send(intIndex, "Master")

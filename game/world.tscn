@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/world/world.gd" id="1_world"]
+[ext_resource type="Resource" path="res://game/city/city_settings.tres" id="2_cityset"]
+
+[node name="World" type="Node3D"]
+script = ExtResource("1_world")
+resCitySettings = ExtResource("2_cityset")
