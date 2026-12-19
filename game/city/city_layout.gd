@@ -395,6 +395,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		# Nothing built, but a bridge may still cross the water here (M2), and out past the
 		# city there may be villages and farms (M3).
 		_make_water_bridges(objData)
+		_trace_coast(objData)
 		CityVillages.plan(objData, objRegion, resSettings.system_seed("villages"))
 		return objData
 
@@ -418,6 +419,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	_make_virtual_roads(objData, dicAvenues)
 	_finish_near_junctions(objData)
 	_make_blocks(objData, resStyle, dicGrid, pckInsets, arrDiagonals)
+	_separate_walls(objData)
 	_make_addresses(objData)
 	_cut_roads_at_water(objData, dicAvenues)
 	if objData.bolShore:
@@ -468,6 +470,69 @@ func _near_water(objData: CityCellData) -> bool:
 			if objRegion.is_water(objData.fltOriginX + vc2P.x + vc2Out.x, objData.fltOriginZ + vc2P.y + vc2Out.y):
 				return true
 	return false
+
+
+## A district with no city that the coast crosses (some of its ground squares are water and
+## some land, or its outline reaches the other kind): its land is traced like a shore
+## district's, so a small island or land running on from a built shore district ends at a
+## seawall instead of standing over the water as a flat slab of 20 m squares
+## (Jyve, 2026-12-19). No park band: there is no city here to keep back from the water.
+func _trace_coast(objData: CityCellData) -> void:
+	var bolWater: bool = false
+	var bolLand: bool = false
+	for intBand: int in objData.pckGroundBands:
+		if intBand == CityRegion.Band.WATER:
+			bolWater = true
+		else:
+			bolLand = true
+	if not bolWater and not bolLand:
+		return
+	if not (bolWater and bolLand) and not _outline_has(objData, not bolWater):
+		return
+	CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, 0.0)
+	objData.bolCoast = true
+	for pckPiece: PackedVector2Array in objData.arrLandPieces:
+		var vc2C: Vector2 = CityGeom.centroid(pckPiece)
+		var vc4S: Vector4 = objRegion.sample_packed(objData.fltOriginX + vc2C.x, objData.fltOriginZ + vc2C.y)
+		var intBand: int = int(vc4S.y)
+		if vc4S.x > 0.5 or intBand == CityRegion.Band.CITY:
+			# No city is built here, so city land is drawn as plains rather than the dark city
+			# colour (which read as a stray slab of road). A sliver piece whose middle samples
+			# as water is still land: plains too.
+			intBand = CityRegion.Band.PLAINS
+		objData.pckLandBands.append(intBand)
+
+
+## True if water (bolWantWater) or land is found anywhere along the district's outline
+## (just inside it, every 8 m).
+func _outline_has(objData: CityCellData, bolWantWater: bool) -> bool:
+	var intCount: int = objData.pckPolygon.size()
+	for intI: int in range(intCount):
+		var vc2A: Vector2 = objData.pckPolygon[intI]
+		var vc2B: Vector2 = objData.pckPolygon[(intI + 1) % intCount]
+		var fltLen: float = vc2A.distance_to(vc2B)
+		var intSteps: int = maxi(1, ceili(fltLen / 8.0))
+		for intK: int in range(intSteps):
+			var vc2P: Vector2 = vc2A.lerp(vc2B, float(intK) / float(intSteps))
+			vc2P += (objData.vc2Site - vc2P).normalized() * 0.5
+			if _wet_local(objData, vc2P) == bolWantWater:
+				return true
+	return false
+
+
+## Every building's footprint pulled in by its own small amount (4 to 34 cm, from its lot's
+## seed), so no two buildings' walls ever lie in the same plane. Where two walls met or
+## overlapped exactly, their window bands fought (z-fighting) and flickered
+## (Jyve, 2026-12-19); now one is always a little behind the other.
+func _separate_walls(objData: CityCellData) -> void:
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.fltHeight <= 0.0:
+				continue
+			var fltRoll: float = CitySettings.rand01([objData.intSeed, objBlock.vc2iBlock.x, objBlock.vc2iBlock.y, objBlock.intPiece, objLot.intIndex, 91])
+			var pckIn: PackedVector2Array = CityGeom.inset_convex(objLot.pckPolygon, 0.04 + 0.3 * fltRoll)
+			if pckIn.size() >= 3:
+				objLot.pckPolygon = pckIn
 
 
 ## A copy of the style with a cell override's values on top.

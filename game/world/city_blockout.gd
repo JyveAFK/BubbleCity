@@ -75,6 +75,9 @@ static func build(objData: CityCellData) -> Dictionary:
 
 
 static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder) -> void:
+	if objData.bolCoast:
+		_build_coast(objData, objOut)
+		return
 	var fltHalf: float = objData.fltGroundStep * 0.5
 	for intI: int in range(objData.pckGroundCentres.size()):
 		var intBand: int = objData.pckGroundBands[intI]
@@ -91,6 +94,27 @@ static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder) -> voi
 			# Squares on the outline are clipped to it, so they meet the next cell exactly.
 			pckSquare = CityGeom.clip_convex(pckSquare, objData.pckPolygon)
 		objOut.flat(pckSquare, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)])
+
+
+## A district with no city that the coast crosses (CityLayout._trace_coast): water under the
+## whole outline, the traced land pieces on top in their bands' colours, and a seawall down
+## into the water along the shoreline, so the land never ends in mid air.
+static func _build_coast(objData: CityCellData, objOut: CityMeshBuilder) -> void:
+	objOut.flat(objData.pckPolygon, objData.fltWaterLevel, COL_BANDS[CityRegion.Band.WATER])
+	for intI: int in range(objData.arrLandPieces.size()):
+		var intBand: int = objData.pckLandBands[intI] if intI < objData.pckLandBands.size() else CityRegion.Band.PLAINS
+		objOut.flat(objData.arrLandPieces[intI], 0.0, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)])
+	var fltLow: float = objData.fltWaterLevel - 2.5
+	for intI: int in range(0, objData.pckShore.size() - 1, 2):
+		var vc2P: Vector2 = objData.pckShore[intI]
+		var vc2Q: Vector2 = objData.pckShore[intI + 1]
+		var vc2D: Vector2 = vc2Q - vc2P
+		if vc2D.length_squared() < 0.0001:
+			continue
+		# Land is on the left of P -> Q (CityGeom's winding), the water on the right.
+		var vc2Water: Vector2 = Vector2(vc2D.y, -vc2D.x).normalized()
+		objOut.quad_out(Vector3(vc2P.x, 0.0, vc2P.y), Vector3(vc2Q.x, 0.0, vc2Q.y), Vector3(vc2Q.x, fltLow, vc2Q.y),
+			Vector3(vc2P.x, fltLow, vc2P.y), Vector3(vc2Water.x, 0.0, vc2Water.y), CityStreets.COL_SEAWALL)
 
 
 ## The lots on the blocks (the blocks' pavements and kerbs are CityStreets' since M2): flat

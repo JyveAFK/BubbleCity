@@ -137,6 +137,12 @@ var arrBlocks: Array[Block] = []
 var pckGroundCentres: PackedVector2Array = PackedVector2Array()
 var pckGroundBands: PackedByteArray = PackedByteArray()
 var fltGroundStep: float = 20.0
+## Districts with no city that the coast crosses (a small island, or land running on from a
+## built shore district): the ground is traced like a shore district's (arrLandPieces and
+## pckShore, below) rather than drawn as squares, so it ends at a seawall. Each land piece's
+## band (CityRegion.Band) is in pckLandBands.
+var bolCoast: bool = false
+var pckLandBands: PackedByteArray = PackedByteArray()
 var fltWaterLevel: float = -1.5
 ## Each outline edge's border road width (edge i from point i to point i + 1).
 var pckBorderWidths: PackedFloat32Array = PackedFloat32Array()
