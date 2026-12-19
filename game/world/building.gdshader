@@ -27,6 +27,10 @@ uniform vec3 neon_b : source_color = vec3(0.15, 0.9, 1.0);
 uniform vec3 stained_color : source_color = vec3(0.65, 0.25, 1.0);
 
 varying vec3 local_normal;
+// The window style, the building's seed and its lit share, passed flat (not interpolated):
+// interpolated, they wobble by a hair across each triangle, and the hash below turns that
+// wobble into speckled windows wherever a window's hash sits close to the lit share.
+varying flat vec3 building_info;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -56,6 +60,11 @@ void vertex() {
 	// The chunk's own frame (chunks are never turned), unlike NORMAL in fragment(), which is
 	// in view space.
 	local_normal = NORMAL;
+	float style_in = floor(UV.x + 0.001);
+	// Quantised as well, so every vertex of a building gives exactly the same numbers.
+	float seed_in = floor(fract(UV.x + 0.001) * 1000.0 + 0.5) / 1000.0;
+	float lit_in = floor(UV.y * 1000.0 + 0.5) / 1000.0;
+	building_info = vec3(style_in, seed_in, lit_in);
 }
 
 void fragment() {
@@ -64,9 +73,9 @@ void fragment() {
 	ROUGHNESS = abs(local_normal.y) > 0.5 ? 0.22 : 0.6;
 	SPECULAR = 0.5;
 	vec3 emit = COLOR.rgb * COLOR.a * glow;
-	float style = floor(UV.x + 0.001);
-	float seed = fract(UV.x + 0.001);
-	float lit_share = UV.y;
+	float style = building_info.x;
+	float seed = building_info.y;
+	float lit_share = building_info.z;
 	bool wall = style > 0.5 && abs(local_normal.y) < 0.5;
 	if (style > 5.5 && style < 6.5) {
 		// A pane of glass: lit or not as a whole.

@@ -1698,7 +1698,9 @@ func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFul
 			var vc2LandA: Vector2 = vc2FullA + vc2Dir * (fltFrom - 2.0)
 			var vc2LandB: Vector2 = vc2FullA + vc2Dir * (fltTo + 2.0)
 			if cell_builds(cell_at(objData.fltOriginX + vc2LandA.x, objData.fltOriginZ + vc2LandA.y)) \
-					and cell_builds(cell_at(objData.fltOriginX + vc2LandB.x, objData.fltOriginZ + vc2LandB.y)):
+					and cell_builds(cell_at(objData.fltOriginX + vc2LandB.x, objData.fltOriginZ + vc2LandB.y)) \
+					and _dry_beyond(objData, vc2FullA, vc2Dir, fltFullLen, fltFrom, -1.0) \
+					and _dry_beyond(objData, vc2FullA, vc2Dir, fltFullLen, fltTo, 1.0):
 				intKind = CityCellData.Deck.BRIDGE
 				var vc2Mid: Vector2 = vc2FullA + vc2Dir * ((fltFrom + fltTo) * 0.5)
 				if fltTo - fltFrom >= resSettings.fltFloatingBridgeMin and objRegion.is_lake(objData.fltOriginX + vc2Mid.x, objData.fltOriginZ + vc2Mid.y):
@@ -1707,6 +1709,23 @@ func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFul
 			arrOut.append(Vector3(fltFrom, fltTo, float(intKind)))
 		intK = maxi(intLast, intK) + 1
 	return arrOut
+
+
+## True if the line stays dry for FLT_ISLAND_ROAD past a bridge's landing at fltAt (going
+## fltSign along it), or until the line ends there (it carries on as another road). A bridge
+## that would land on a spit or islet too small to have a road on it (Jyve, 2026-12-19: a
+## stub of bridge standing out from the shore) isn't built. Asks only the line, so every
+## cell decides the same.
+func _dry_beyond(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFullLen: float, fltAt: float, fltSign: float) -> bool:
+	var fltD: float = 5.0
+	while fltD <= FLT_ISLAND_ROAD:
+		var fltU: float = fltAt + fltSign * fltD
+		if fltU < 0.0 or fltU > fltFullLen:
+			return true
+		if _line_wet(objData, vc2FullA, vc2Dir, fltU):
+			return false
+		fltD += FLT_WATER_STEP
+	return true
 
 
 ## How far to pull a road's end back from the water (vc2Out points from the road towards it)

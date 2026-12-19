@@ -24,8 +24,9 @@ const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0]
 const Y_SLAB: float = 0.15
 ## Where lots start back from a road's edge: the pavement, and the lots' own gap.
 const FLT_PAVEMENT: float = 3.0
-## The park band's top along the shore (CityStreets.Y_PARK): piers' decks are level with it.
-const Y_DECK: float = 0.17
+## Piers' decks: a few centimetres under the shore park's top (CityStreets.Y_PARK, 0.17), so
+## where a deck runs in under the park the two never fight (Jyve, 2026-12-19).
+const Y_DECK: float = 0.13
 
 const COL_DOOR: Color = Color(0.05, 0.05, 0.06, 0.0)
 const COL_DOOR_LAMP: Color = Color(1.0, 0.78, 0.5, 2.5)
@@ -431,7 +432,8 @@ static func piers(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityM
 		var basPier: Basis = Basis(Vector3(vc2Side.x, 0.0, vc2Side.y), Vector3.UP, Vector3(vc2Dir.x, 0.0, vc2Dir.y))
 		# Piles under the deck, and bollards along both edges.
 		var intAcross: int = maxi(2, ceili(objPier.fltWidth / 8.0) + 1)
-		var fltS: float = 4.0
+		# (From where the deck leaves the land: its first few metres run in under the park.)
+		var fltS: float = CityPort.FLT_INLAND + 3.0
 		while fltS <= objPier.fltLength - 1.0:
 			for intK: int in range(intAcross):
 				var fltO: float = lerpf(-fltHalf + 0.6, fltHalf - 0.6, float(intK) / float(intAcross - 1))
@@ -444,7 +446,7 @@ static func piers(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityM
 			fltS += 8.0
 		match objPier.intKind:
 			CityCellData.PierKind.PIER:
-				var fltL: float = 6.0
+				var fltL: float = CityPort.FLT_INLAND + 6.0
 				while fltL < objPier.fltLength:
 					var vc2L: Vector2 = objPier.vc2Root + vc2Dir * fltL + vc2Side * (fltHalf - 1.2) * (1.0 if int(fltL / 14.0) % 2 == 0 else -1.0)
 					objDetails.box(Vector3(vc2L.x, Y_DECK + 2.0, vc2L.y), Vector3(0.08, 0.0, 0.0), Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, 0.08), COL_POLE)
