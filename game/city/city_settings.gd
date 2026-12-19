@@ -51,6 +51,8 @@ const INT_MASK_32: int = 0xFFFFFFFF
 @export_range(0.0, 1.0) var fltRoundaboutChance: float = 0.35
 ## Chance that a street meeting an arterial gets traffic lights rather than give way.
 @export_range(0.0, 1.0) var fltStreetLightsChance: float = 0.25
+## Traffic drives on the left (lanes, stop lines and signals mirrored). Off: on the right.
+@export var bolDriveOnLeft: bool = false
 
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water: the strip between is the waterfront

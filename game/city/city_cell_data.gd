@@ -140,6 +140,11 @@ var arrLandPieces: Array[PackedVector2Array] = []
 var pckShore: PackedVector2Array = PackedVector2Array()
 ## Where bridges meet the shore (the seawall leaves a gap there).
 var pckBridgeEnds: PackedVector2Array = PackedVector2Array()
+## True where the city drives on the left (CitySettings.bolDriveOnLeft).
+var bolDriveOnLeft: bool = false
+## Slivers left between roads too small for a block (where roads run close alongside or
+## meet at a shallow angle): kerbed traffic islands.
+var arrIslands: Array[PackedVector2Array] = []
 ## The waterfront strip between blocks and the water, and the promenade on the seawall, metres.
 var fltWaterfrontWidth: float = 18.0
 var fltPromenadeWidth: float = 4.0

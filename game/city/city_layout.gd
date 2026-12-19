@@ -381,6 +381,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objData.fltWaterLevel = objRegion.resPreset.fltWaterLevel
 	objData.fltWaterfrontWidth = resSettings.fltWaterfrontWidth
 	objData.fltPromenadeWidth = resSettings.fltPromenadeWidth
+	objData.bolDriveOnLeft = resSettings.bolDriveOnLeft
 	objData.fltDensity = _best_density(vc2iCell, objData.pckPolygon)
 	_make_ground(objData)
 	objData.bolBuilt = cell_builds(vc2iCell)
@@ -405,7 +406,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	var arrDiagonals: Array = _make_diagonals(objData, dicAvenues)
 	var dicGrid: Dictionary = dicPlan["grid"]
 	_make_streets(objData, resStyle, dicGrid)
-	_make_virtual_roads(objData)
+	_make_virtual_roads(objData, dicAvenues)
 	_finish_near_junctions(objData)
 	_make_blocks(objData, resStyle, dicGrid, pckInsets, arrDiagonals)
 	_make_addresses(objData)
@@ -747,7 +748,19 @@ func _street_lines(vc2iCell: Vector2i, intSeed: int, pckPoly: PackedVector2Array
 ## The roads this cell doesn't draw that meet the ones it does (for markings and stop lines):
 ## each border road the neighbour draws, and on each border this cell draws, the stubs of the
 ## neighbour's streets that end on it (with their T junctions added to the near junctions).
-func _make_virtual_roads(objData: CityCellData) -> void:
+func _make_virtual_roads(objData: CityCellData, dicAvenues: Dictionary) -> void:
+	# Every nearby diagonal avenue's whole line, so a border road drawn here knows of an avenue
+	# running alongside it in the next district.
+	for varId: Variant in dicAvenues:
+		var arrLine: Array = dicAvenues[varId]
+		var objAvenue: CityCellData.Road = CityCellData.Road.new()
+		objAvenue.vc2A = arrLine[0]
+		objAvenue.vc2B = arrLine[1]
+		objAvenue.intClass = CityCellData.RoadClass.DIAGONAL
+		objAvenue.fltWidth = resSettings.fltDiagonalWidth
+		objAvenue.intLanes = 2
+		objAvenue.intRoadId = int(varId)
+		objData.arrVirtualRoads.append(objAvenue)
 	var pckPoly: PackedVector2Array = objData.pckPolygon
 	var intCount: int = pckPoly.size()
 	for intI: int in range(intCount):
@@ -848,14 +861,23 @@ func _make_blocks(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: D
 				continue
 			var pckRect: PackedVector2Array = _grid_rect(dicGrid, fltU0, fltU1, fltV0, fltV1, resStyle.fltChamfer)
 			var pckClipped: PackedVector2Array = CityGeom.clip_convex(pckRect, pckInner)
-			if pckClipped.size() < 3 or CityGeom.area(pckClipped) < 60.0:
+			if pckClipped.size() < 3:
+				continue
+			if CityGeom.area(pckClipped) < 60.0:
+				for pckSliver: PackedVector2Array in _cut_by_diagonals(pckClipped, arrDiagonals):
+					pckSliver = _clear_roundabouts(pckSliver, arrCircles)
+					_add_island(objData, pckSliver)
 				continue
 			var arrPieces: Array[PackedVector2Array] = _cut_by_diagonals(pckClipped, arrDiagonals)
 			for intPiece: int in range(arrPieces.size()):
 				var pckPiece: PackedVector2Array = _clear_roundabouts(arrPieces[intPiece], arrCircles)
 				if objData.bolShore and pckPiece.size() >= 3:
 					pckPiece = _shore_clip(objData, pckPiece)
-				if pckPiece.size() < 3 or CityGeom.area(pckPiece) < 40.0:
+				if pckPiece.size() < 3:
+					continue
+				if CityGeom.area(pckPiece) < 40.0:
+					# Too small for a block: a traffic island, so it isn't left as open road.
+					_add_island(objData, pckPiece)
 					continue
 				_make_block(objData, resStyle, dicGrid, Vector2i(intKu, intKv), intPiece, pckPiece,
 					Rect2(fltU0, fltV0, fltU1 - fltU0, fltV1 - fltV0))
@@ -875,6 +897,19 @@ static func _grid_rect(dicGrid: Dictionary, fltU0: float, fltU1: float, fltV0: f
 	for vc2UV: Vector2 in arrUV:
 		pckOut.append(_grid_point(dicGrid, vc2UV.x, vc2UV.y))
 	return CityGeom.positive(pckOut)
+
+
+## A sliver between roads too small for a block becomes a traffic island (not in the water,
+## and kept back from the shore like the blocks).
+func _add_island(objData: CityCellData, pckPiece: PackedVector2Array) -> void:
+	var pckIsland: PackedVector2Array = pckPiece
+	if objData.bolShore and pckIsland.size() >= 3:
+		var vc2C: Vector2 = CityGeom.centroid(pckIsland)
+		if objRegion.is_water(objData.fltOriginX + vc2C.x, objData.fltOriginZ + vc2C.y):
+			return
+		pckIsland = _shore_clip(objData, pckIsland)
+	if pckIsland.size() >= 3 and CityGeom.area(pckIsland) >= 4.0:
+		objData.arrIslands.append(pckIsland)
 
 
 ## A block kept clear of every roundabout ring that reaches it: cut along the line square to

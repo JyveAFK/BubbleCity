@@ -718,6 +718,15 @@ Written, not yet run (Jyve runs it first).
   falling into the water waits for M5.
 - **Look**: a wet road shader (puddles that are nearly mirror-smooth, repeating every 400 m so
   the floating origin never moves them); markings glow a little so they read at night.
+- **After the first run (Jyve, 2026-12-19)**: where roads run alongside each other or merge
+  at a shallow angle (under 30 degrees), only the bigger road (avenue, then arterial, then
+  street) is painted there and the smaller one gives way as it joins; every cell also knows
+  the nearby avenues' whole lines, so a border road beside an avenue in the next district
+  stops its markings too. A stretch under 15 m between two junctions counts as part of the
+  junction (nothing painted, so lines and zebras don't double up); zebras need 25 m. No signal
+  pole stands where another road is. Slivers between roads too small for a block are kerbed
+  traffic islands instead of open road. `CitySettings.bolDriveOnLeft` mirrors lanes, stop
+  lines and signals for a city that drives on the left.
 - **Not yet**: no lane arrows or street name signs; medians stay closed where a border road's
   other side isn't known (border arterials have painted double yellow, not medians); the
   waterfront road's centre line is dashes along the traced shore, not a true offset line.
