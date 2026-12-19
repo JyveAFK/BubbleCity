@@ -623,6 +623,9 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		if fltWalk > 0.5:
 			var pckWalk: PackedVector2Array = PackedVector2Array([vc2P, vc2Q, vc2Q + vc2In * fltWalk, vc2P + vc2In * fltWalk])
 			objSlabs.prism(pckWalk, Y_PARK, Y_PARK + 0.03, COL_KERB, COL_PAVEMENT, false, 0.0)
+		if _near_pier(objData, (vc2P + vc2Q) * 0.5):
+			# The parapet opens where a pier (M3) starts.
+			continue
 		var vc2WallA: Vector2 = vc2P - vc2Dir * 0.05 + vc2In * 0.25
 		var vc2WallB: Vector2 = vc2Q + vc2Dir * 0.05 + vc2In * 0.25
 		objStreet.wall(vc2WallA, vc2WallB, Y_PARK, Y_PARK, 0.9, 0.4, COL_STONE)
@@ -688,6 +691,16 @@ static func _box(pckPoly: PackedVector2Array) -> Rect2:
 
 
 ## True near where a bridge lands (no park, footpath or parapet there: the road goes on).
+## True if a spot on the shoreline is where a pier (M3) meets it.
+static func _near_pier(objData: CityCellData, vc2At: Vector2) -> bool:
+	for objPier: CityCellData.Pier in objData.arrPiers:
+		var vc2Rel: Vector2 = vc2At - objPier.vc2Root
+		var vc2Side: Vector2 = Vector2(-objPier.vc2Dir.y, objPier.vc2Dir.x)
+		if absf(vc2Rel.dot(vc2Side)) < objPier.fltWidth * 0.5 + 0.5 and absf(vc2Rel.dot(objPier.vc2Dir)) < 4.0:
+			return true
+	return false
+
+
 static func _near_bridge(objData: CityCellData, vc2At: Vector2) -> bool:
 	for vc2End: Vector2 in objData.pckBridgeEnds:
 		if vc2End.distance_to(vc2At) < FLT_BRIDGE_CLEAR:

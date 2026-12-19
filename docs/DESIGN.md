@@ -50,8 +50,8 @@ Decided (Jyve, 2026-12-18):
   the light's angle.
 
 This is a living document. Open questions are listed at the end.
-M0, M1 and M2 are written; what was built and how it differs from the plan is noted at the
-end of section 12.
+M0, M1, M2 and M3 are written; what was built and how it differs from the plan is noted at
+the end of section 12.
 
 ## 1. Reference reading
 
@@ -771,6 +771,56 @@ Written, not yet run (Jyve runs it first).
   enough for the jagged edges. Straight quays could come later as a value on the region.
 - **Not yet**: no lane arrows or street name signs; medians stay closed where a border road's
   other side isn't known (border arterials have painted double yellow, not medians).
+
+### M3 as built (first pass)
+
+Written, not yet run (Jyve runs it first).
+
+- **City buildings stay the blockout** (Jyve, 2026-12-19): one prism per lot from the height
+  profile, coloured by type, as before. SolarPunkGlider's placeholder buildings are used
+  for the villages only. So `CityProps` slots for the city were not made; the rural
+  placeholders each carry a ModelOverride id instead (`village/cottage`, `village/farmhouse`,
+  `village/barn`, `village/shed`, `village/silo`, `village/chapel`) for swapping in real
+  models later with [ModelOverride](https://github.com/JyveAFK/ModelOverride).
+- **Windows** (`building.gdshader`): drawn on the walls, in a style per lot type: office grids
+  on mid-rises, glass curtain walls with offices lit in runs on towers, tall pointed windows
+  on gothic houses (now and then lit like stained glass), shop windows on the ground floor of
+  shops, one high strip on warehouses. Each building has its own seed, so its lit windows
+  differ from its neighbour's; most light is warm or office white, a little is neon. The
+  windows are laid out in the wall's own metres (stretched so whole columns fit between its
+  corners), not world positions, so nothing moves when the floating origin shifts. Daylight
+  still turns their glow off.
+- **Details** (drawn to 700 m): a lit door at every address (a wider one on towers), glowing
+  rune frames on some gothic doors by the district's `fltFantasyAmount`; awnings and neon
+  signs (flat or blade) on shops, some in the runes' colours for talisman and herbalist
+  shops; plant rooms and antennas with red beacons on towers; plant boxes and water tanks
+  on other roofs; small spires on some gothic houses and a tall one on gothic landmarks.
+- **Cables** (drawn to 1.1 km): strung across a road between two buildings that face each
+  other, below the lower roof, from 15 m (8 m in the gothic quarter, 6 m over alleys) up to
+  60 m, sagging, one to three at a spot, a few hung with lanterns (more where the fantasy
+  amount is high). Every 9 m over alleys, 12 m on gothic streets, 20 to 60 m on other
+  streets by style, every 70 m on arterials, none over diagonal avenues. Not yet over border
+  roads, as a cell only knows its own side's buildings.
+- **Waterfront and port** (`CityPort`): along a shore district's coastline, piers every
+  85 m or so in Waterfront districts (150 m in the corporate core), kept only if the whole
+  deck is over water and clear of bridges and other piers: plain timber piers on piles with
+  bollards and lamps, container quays (Waterfront only) with one or two gantry cranes along
+  a side and stacks of containers, and one ferry terminal in about half of the districts
+  (a glass hall and a gangway, unused until ferries). Decks are level with the shore park
+  and walkable (in the cell's collision); the parapet opens where a pier starts. A quarter
+  of the Waterfront's warehouse lots are now open container yards. Straight mooring quays
+  are still not done.
+- **Villages** (`CityVillages`): out in the farmland and plains bands, on a jittered grid
+  `fltVillageSpacing` apart (most squares get one): a crossroads of lanes with cottages along
+  them, a chapel on a corner and a farmstead or two out along the main lane. Lone farmsteads
+  (a farmhouse, a barn, maybe a silo and a shed round a yard) are scattered over the farmland
+  650 m apart. Each cell places the buildings whose middle is in it, so villages carry on
+  across cells. Country roads from the city's arterials to the villages are not done yet.
+  The Endless preset has no bands, so no villages.
+- **Distance**: details stop at 700 m, cables at 1.1 km, low buildings at 1.8 km, village
+  buildings at 3.5 km; towers and cranes are drawn to the horizon.
+- The PNG map tool also draws piers (ferry terminals in cyan), village lanes and rural
+  buildings.
 
 ## 13. Open questions
 

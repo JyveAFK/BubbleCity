@@ -3,8 +3,11 @@ extends RefCounted
 ## Turns one cell's layout (CityCellData) into its mesh arrays (DESIGN.md 5). Since M2 the
 ## roads, pavements, markings, signals, shore and bridges come from CityStreets; what is
 ## left here from the M1 blockout is the ground of cells with no city (squares coloured by
-## band, the water a little lower), one box per lot sized from the height profile (M3 swaps
-## these for buildings), the debug borders, and the mesh-building helpers live in CityMeshBuilder. Runs on a worker thread: it only fills arrays; CityChunk makes the meshes.
+## band, the water a little lower), the lots (since M3 the buildings, details, cables, piers
+## and villages come from CityBuildings: the city keeps one prism per lot sized from the
+## height profile, now with shader windows) and the debug borders; the mesh-building helpers
+## live in CityMeshBuilder. Runs on a worker thread: it only fills arrays; CityChunk makes the
+## meshes.
 ##
 ## Vertex colour alpha is not transparency: the blockout shader uses it as how much the
 ## colour glows, so roads and windows read at night. UV.x 1 marks building walls (windows),
@@ -12,8 +15,10 @@ extends RefCounted
 
 ## The mesh surfaces a cell's chunk has, in order. Since M2 the roads, markings, pavements,
 ## shore and bridges come from CityStreets; "collision" isn't drawn (its triangles become the
-## chunk's collision shape).
-const STR_SURFACES: Array[String] = ["ground", "water", "roads", "markings", "slabs", "street", "low", "tall", "debug", "collision"]
+## chunk's collision shape). M3 adds "details" (doors, signs, roof clutter, bollards, lamps),
+## "cables" and "village" (the buildings out past the city).
+const STR_SURFACES: Array[String] = ["ground", "water", "roads", "markings", "slabs", "street", "low", "tall", "details", "cables",
+	"village", "debug", "collision"]
 ## Buildings at least this tall go in the "tall" surface, drawn to the horizon; lower ones
 ## stop being drawn far away.
 const FLT_TALL: float = 30.0
@@ -35,6 +40,7 @@ const COL_LOTS: Dictionary[int, Color] = {
 	CityCellData.LotType.PLAZA: Color(0.3, 0.3, 0.34, 0.04),
 	CityCellData.LotType.PARK: Color(0.1, 0.3, 0.12, 0.04),
 	CityCellData.LotType.PARKING: Color(0.13, 0.13, 0.15, 0.02),
+	CityCellData.LotType.CONTAINERS: Color(0.22, 0.22, 0.24, 0.02),
 	CityCellData.LotType.EMPTY: Color(0.2, 0.2, 0.2, 0.0),
 }
 const COL_BORDER: Color = Color(1.0, 0.15, 0.75, 2.5)
@@ -50,10 +56,13 @@ static func build(objData: CityCellData) -> Dictionary:
 	_build_debug(objData, dicBuilders["debug"])
 	if objData.bolBuilt:
 		CityStreets.build(objData, dicBuilders)
-		_build_blocks(objData, dicBuilders["slabs"], dicBuilders["low"], dicBuilders["tall"])
+		_build_blocks(objData, dicBuilders["slabs"], dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"])
+		CityBuildings.cables(objData, dicBuilders["cables"])
+		CityBuildings.piers(objData, dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"], dicBuilders["collision"])
 	else:
 		_build_ground(objData, dicBuilders["ground"])
 		CityStreets.build_bridges(objData, dicBuilders)
+		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"])
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
 		if dicBuilders[strName].is_empty():
@@ -85,8 +94,10 @@ static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder) -> voi
 
 
 ## The lots on the blocks (the blocks' pavements and kerbs are CityStreets' since M2): flat
-## lots (plazas, parks, courtyards) and one box per building (M3 swaps these).
-static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objLow: CityMeshBuilder, objTall: CityMeshBuilder) -> void:
+## lots (plazas, parks, courtyards, container yards with their stacks) and the buildings
+## (CityBuildings, M3: the blockout prism with shader windows, and its details).
+static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objLow: CityMeshBuilder, objTall: CityMeshBuilder,
+		objDetails: CityMeshBuilder) -> void:
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			var colLot: Color = COL_LOTS.get(objLot.intType, COL_LOTS[CityCellData.LotType.EMPTY])
@@ -97,11 +108,11 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 						objSlabs.flat(pckDry, Y_SLAB + 0.05, colLot)
 				else:
 					objSlabs.flat(objLot.pckPolygon, Y_SLAB + 0.05, colLot)
+				if objLot.intType == CityCellData.LotType.CONTAINERS:
+					CityBuildings.containers(objData, objLot, objLow)
 				continue
-			var colRoof: Color = colLot.lightened(0.15)
-			var bolWindows: bool = objLot.intType != CityCellData.LotType.KIOSK and objLot.intType != CityCellData.LotType.WAREHOUSE
 			var objOut: CityMeshBuilder = objTall if objLot.fltHeight >= FLT_TALL else objLow
-			objOut.prism(objLot.pckPolygon, Y_SLAB, Y_SLAB + objLot.fltHeight, colLot, colRoof, bolWindows, objLot.fltLit)
+			CityBuildings.building(objData, objLot, colLot, objOut, objDetails)
 
 
 ## The district's outline as a glowing strip (shown with the borders toggle).

@@ -101,6 +101,7 @@ func _run() -> void:
 	for objData: CityCellData in arrCells:
 		if objData.bolBuilt:
 			_draw_roads(objData)
+		_draw_m3(objData)
 	for objData: CityCellData in arrCells:
 		_draw_border(objData)
 		if bolIds:
@@ -178,6 +179,18 @@ func _draw_roads(objData: CityCellData) -> void:
 				_line(vc2P + Vector2(cos(fltA), sin(fltA)) * fltR, vc2P + Vector2(cos(fltB), sin(fltB)) * fltR, 1.0, Color.WHITE)
 		elif objJunction.intType == CityCellData.JunctionType.LIGHTS:
 			_line(vc2P, vc2P, maxf(6.0 / fltMpp, 2.0), Color(1.0, 0.8, 0.2))
+
+
+## M3: piers (pale grey), village lanes (as streets) and the village and farm buildings
+## (warm dots).
+func _draw_m3(objData: CityCellData) -> void:
+	for objPier: CityCellData.Pier in objData.arrPiers:
+		_fill(objData, objPier.pckPolygon, Color(0.7, 0.7, 0.68) if objPier.intKind != CityCellData.PierKind.FERRY else Color(0.2, 0.85, 1.0))
+	for objRoad: CityCellData.Road in objData.arrVillageRoads:
+		_line(_pixel(objData, objRoad.vc2A), _pixel(objData, objRoad.vc2B), maxf(objRoad.fltWidth / fltMpp, 1.0), COL_ROADS[CityCellData.RoadClass.STREET])
+	for objB: CityCellData.RuralBuilding in objData.arrRural:
+		var vc2P: Vector2 = _pixel(objData, objB.vc2Position)
+		_line(vc2P, vc2P, maxf(8.0 / fltMpp, 1.0), Color(0.95, 0.75, 0.45))
 
 
 func _draw_border(objData: CityCellData) -> void:
