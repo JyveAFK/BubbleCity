@@ -1,0 +1,80 @@
+# BubbleCity handover
+
+Last updated 2026-12-20. For anyone (or any Claude session) picking the project up cold.
+The design lives in [docs/DESIGN.md](docs/DESIGN.md); this file is the short version of where things stand.
+
+## 1. Project summary
+
+BubbleCity is the city generator for a night-shift pizza courier game, built in Godot 4.8 with GDScript.
+The city is endless, generated per cell on demand, with a floating origin so it stays exact however far you go.
+It is desktop only. Dawn ends a session. This project covers city generation only; the courier game hooks in at M11.
+
+Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night most of the time and the roads are always wet.
+
+## 2. Repos
+
+| Repo | Role |
+| --- | --- |
+| [BubbleCity](https://github.com/JyveAFK/BubbleCity) | The main repo: this project. |
+| [SolarPunkGlider](https://github.com/JyveAFK/SolarPunkGlider) | Reference for the title and options screens, and the source of the placeholder buildings. Placeholders are for **villages only**; city buildings stay procedural blockout prisms. |
+| [VehicleControllers](https://github.com/JyveAFK/VehicleControllers) | Vehicle controllers (bicycle, hoverbike) and the source of the code-style type prefixes. It has no car controller; a new rolling-ball `CarController` is planned for M5. |
+| [NoisyTerrain](https://github.com/JyveAFK/NoisyTerrain) | Gentle hills and placeholder trees, arriving in M4. |
+| [ModelOverride](https://github.com/JyveAFK/ModelOverride) | Jyve's tool for swapping placeholder buildings for real models later. Village placeholders already carry ids such as `village/cottage`. |
+
+## 3. Working rules
+
+- **Never run a build** (this includes headless or editor checks) unless Jyve explicitly OKs it. Code is written unrun; the first open in Godot is its first test. `gdparse` (gdtoolkit, from pip) is allowed for syntax checks.
+- All work goes up as a PR to BubbleCity. Jyve approves before anything merges to main. Never merge directly.
+- Code style: datatype prefixes from VehicleControllers (`flt`, `bol`, `int`, `vc3`...) plus explicit types, e.g. `var intHealth: int = 100`. Never use `:=` or inferred declarations. SolarPunkGlider and NoisyTerrain use `:=`, so convert when copying.
+- Districts are never hand-built. Override only by values (block size, height, type) in the inspector or scripts, plus a height texture that raises building heights.
+- Build the city flat first. Terrain is M4, after streets and buildings are settled; code asks one `ground_height(x, z)` which is 0 for now.
+
+## 4. Done
+
+| PR | What |
+| --- | --- |
+| 1 to 6 | Design doc: procedural city, subway loops and trains, flat-first then NoisyTerrain hills, infinite city, water, coasts and region bands. |
+| 7 | **M0**: project skeleton, title, options, pause, loading cover, fly camera, city settings, time of night picker. |
+| 8 | **M1**: infinite streamed city with floating origin (flat blockout), launch-time seed, clock time, scene-edited sun. |
+| 9 | **M2**: roads in 3D (road sheet, kerbs, markings, signals, roundabouts, collision), shorelines, bridges and floating bridges. |
+| 10 | M2 fixes from the first run: merging roads, doubled markings, signals in the road, left-hand driving option. |
+| 11 | Water edge: park band and dead ends instead of coast roads; midday option. |
+| 12 | Daytime turns off window glow. |
+| 13 | Smooth shoreline: park band from the coast line, grass shore districts, car parks. |
+| 14 | Road puddles: on/off option, none on grass. |
+| 15 | Fixed window z-fighting (per-lot inset), floating slabs, and edgeless land (seawall on no-city coastal districts). |
+| 16 | **M3**: shader windows, door and roof details, cables over streets, piers, cranes and ferry terminals, villages and farms. |
+| 17 | M3 fixes from the first run: window speckle, piers meeting the land, bridge stubs to islets. |
+
+Note: M3 and its fixes need a confirmed test run from Jyve before being treated as settled.
+
+## 5. Outstanding
+
+Known open items:
+
+- Country roads from the city's arterials to the villages.
+- Straight mooring quays / optional sea-wall sections along shores.
+- Cables over border roads (a cell only knows its own side's buildings).
+- If window flicker returns, the exact overlap source was never found (PR 15 fixed it by insetting).
+
+**To look at later, not fixing yet** (Jyve, 2026-12-20; seed 11440, Dusk, Endless preset):
+
+1. Green patches showing through the road surface. District (0, 2), Waterfront, at about x 4, z 854.
+2. Slight z-fighting on the coastal sea wall top. District (-1, -3), at about x -198, z -1068.
+3. Gaps in the footpath behind the sea wall. District (1, 2), Waterfront, at about x 469, z 1084.
+
+Jyve attached screenshots for these in the project chat; they are not in the repo.
+
+## 6. Next
+
+M4: NoisyTerrain hills, region bands as playable ground, buildings and roads on slopes, placeholder trees on green areas (full, edges only, one or two, none).
+Then: M5 getting around (rolling ball car, bicycle, hoverbike, walking), M6 POIs and addresses, M7 sewer, M8 subway, M9 atmosphere, M10 traffic and damage, M11 hand-off to the game.
+Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
+
+## 7. Where to look
+
+- [docs/DESIGN.md](docs/DESIGN.md): the full design. Section 11 milestones, section 3.7 region and water, and the "as built" notes for M1, M2 and M3 at the end.
+- `game/city/`: layout and data (`city_layout.gd`, `city_gen.gd`, `city_shore.gd`, `city_port.gd`, `city_villages.gd`, `city_settings.gd`, `overrides/`, `region/`).
+- `game/world/`: meshing and streaming (`city_streamer.gd`, `city_chunk.gd`, `city_streets.gd`, `city_buildings.gd`, `city_blockout.gd`, `city_placeholders.gd`, `city_mesh_builder.gd`, `city_origin.gd`, `city_night.gd`, and the shaders).
+- `game/settings/`, `game/ui/`, `game/title/`: options, menus and the title.
+- `tools/city_map.gd`: draws any area to a PNG with ids, water, bands, piers and villages, to tune layout without playing.
