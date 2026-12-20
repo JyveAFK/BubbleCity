@@ -46,7 +46,7 @@ Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night m
 | 16 | **M3**: shader windows, door and roof details, cables over streets, piers, cranes and ferry terminals, villages and farms. |
 | 17 | M3 fixes from the first run: window speckle, piers meeting the land, bridge stubs to islets. |
 
-Note: M3 and its fixes need a confirmed test run from Jyve before being treated as settled.
+Note: the window flicker fix (PR 15) is confirmed by Jyve (2026-12-20). The rest of M3 and its fixes still need a confirmed test run.
 
 ## 5. Outstanding
 
@@ -54,7 +54,7 @@ Known open items:
 
 - Country roads from the city's arterials to the villages.
 - Straight mooring quays / optional sea-wall sections along shores.
-- If window flicker returns, the exact overlap source was never found (PR 15 fixed it by insetting).
+- Window flicker: fixed by PR 15 (per-lot inset), confirmed by Jyve 2026-12-20. The exact overlap source was never found, so if it returns, look there first.
 
 **To look at later, not fixing yet** (Jyve, 2026-12-20; seed 11440, Dusk, Endless preset):
 
