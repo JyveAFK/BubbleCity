@@ -54,7 +54,6 @@ Known open items:
 
 - Country roads from the city's arterials to the villages.
 - Straight mooring quays / optional sea-wall sections along shores.
-- Cables over border roads (a cell only knows its own side's buildings).
 - If window flicker returns, the exact overlap source was never found (PR 15 fixed it by insetting).
 
 **To look at later, not fixing yet** (Jyve, 2026-12-20; seed 11440, Dusk, Endless preset):
