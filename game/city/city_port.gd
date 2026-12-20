@@ -16,6 +16,9 @@ const FLT_SPACING_WATERFRONT: float = 85.0
 const FLT_SPACING_OTHER: float = 150.0
 ## How far either side of a spot the shore's direction is averaged, metres.
 const FLT_SMOOTH: float = 20.0
+## How far a pier's deck runs on inland from the shoreline, under the shore park, so it
+## meets the land with no gap however the coast curves there (Jyve, 2026-12-19), metres.
+const FLT_INLAND: float = 4.0
 ## Piers keep this far from where a bridge lands, metres.
 const FLT_BRIDGE_CLEAR: float = 45.0
 
@@ -68,7 +71,7 @@ static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
 		var objPier: CityCellData.Pier = CityCellData.Pier.new()
 		objPier.intSeed = intSeed
 		objPier.vc2Dir = vc2Out
-		objPier.vc2Root = vc2At - vc2Out * 0.5
+		objPier.vc2Root = vc2At - vc2Out * FLT_INLAND
 		var fltRoll: float = CitySettings.rand01([intSeed, 2])
 		if bolFerry:
 			objPier.intKind = CityCellData.PierKind.FERRY
@@ -82,6 +85,7 @@ static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
 			objPier.intKind = CityCellData.PierKind.PIER
 			objPier.fltLength = lerpf(30.0, 60.0, CitySettings.rand01([intSeed, 3]))
 			objPier.fltWidth = lerpf(8.0, 14.0, CitySettings.rand01([intSeed, 4]))
+		objPier.fltLength += FLT_INLAND
 		var vc2Side: Vector2 = Vector2(-vc2Out.y, vc2Out.x) * (objPier.fltWidth * 0.5)
 		var vc2End: Vector2 = objPier.vc2Root + vc2Out * objPier.fltLength
 		objPier.pckPolygon = CityGeom.positive(PackedVector2Array([objPier.vc2Root - vc2Side, vc2End - vc2Side, vc2End + vc2Side, objPier.vc2Root + vc2Side]))
@@ -105,7 +109,7 @@ static func _fits(objData: CityCellData, objRegion: CityRegion, objPier: CityCel
 		if objOther.vc2Root.distance_to(objPier.vc2Root) < (objOther.fltWidth + objPier.fltWidth) * 0.5 + 12.0:
 			return false
 	var vc2Side: Vector2 = Vector2(-objPier.vc2Dir.y, objPier.vc2Dir.x)
-	var fltS: float = 5.0
+	var fltS: float = FLT_INLAND + 5.0
 	while fltS <= objPier.fltLength + 8.0:
 		for fltO: float in [-0.5, 0.0, 0.5]:
 			var vc2P: Vector2 = objPier.vc2Root + objPier.vc2Dir * fltS + vc2Side * (objPier.fltWidth * fltO * 1.1)

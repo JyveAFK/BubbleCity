@@ -694,9 +694,10 @@ static func _box(pckPoly: PackedVector2Array) -> Rect2:
 ## True if a spot on the shoreline is where a pier (M3) meets it.
 static func _near_pier(objData: CityCellData, vc2At: Vector2) -> bool:
 	for objPier: CityCellData.Pier in objData.arrPiers:
-		var vc2Rel: Vector2 = vc2At - objPier.vc2Root
+		# Measured from where the pier meets the shoreline (its root is under the park).
+		var vc2Rel: Vector2 = vc2At - (objPier.vc2Root + objPier.vc2Dir * CityPort.FLT_INLAND)
 		var vc2Side: Vector2 = Vector2(-objPier.vc2Dir.y, objPier.vc2Dir.x)
-		if absf(vc2Rel.dot(vc2Side)) < objPier.fltWidth * 0.5 + 0.5 and absf(vc2Rel.dot(objPier.vc2Dir)) < 4.0:
+		if absf(vc2Rel.dot(vc2Side)) < objPier.fltWidth * 0.5 + 0.5 and absf(vc2Rel.dot(objPier.vc2Dir)) < 6.0:
 			return true
 	return false
 
