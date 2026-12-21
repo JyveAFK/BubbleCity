@@ -58,8 +58,16 @@ const FLT_ZEBRA_ROOM: float = 25.0
 const INT_CLASS_RANK: Array[int] = [2, 3, 1, 0]
 ## The shore park stands this high (a little over the pavements, so it never fights them).
 const Y_PARK: float = 0.17
-## Shore districts: the paving on the grass (roads, junctions, car parks).
-const Y_PAVE: float = 0.01
+## Shore districts: the paving on the grass (roads, junctions, car parks), level with the
+## road sheet of the other districts.
+const Y_PAVE: float = 0.0
+## Shore districts: the grass lies this far under the paving. A centimetre was not enough:
+## far from the camera the depth buffer could not tell them apart and the grass showed
+## through the roads as green patches. The water is 1.5 m down, so there is room.
+const Y_GRASS: float = -0.08
+## The seawall face stands this far out from the park's edge, so it never shares a plane
+## with the park slab's own side.
+const FLT_WALL_OUT: float = 0.03
 ## Car park bays: width and depth, metres.
 const FLT_BAY_WIDTH: float = 2.6
 const FLT_BAY_DEPTH: float = 5.0
@@ -121,7 +129,7 @@ static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: Ci
 		# Shore districts: the land is grass, paved only where the roads, junctions and car
 		# parks are (so what's left over by the water is lawn, not ragged open asphalt).
 		for pckPiece: PackedVector2Array in objData.arrLandPieces:
-			objSlabs.flat(pckPiece, 0.0, COL_GRASS)
+			objSlabs.flat(pckPiece, Y_GRASS, COL_GRASS)
 			objCol.flat(pckPiece, 0.0, COL_GRASS)
 		for pckPave: PackedVector2Array in _shore_paving(objData):
 			for pckDry: PackedVector2Array in on_land(objData, pckPave):
@@ -151,7 +159,13 @@ static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: Ci
 ## unless they are dead ends), a disc at each junction to fill the corners, and the car parks.
 static func _shore_paving(objData: CityCellData) -> Array[PackedVector2Array]:
 	var arrOut: Array[PackedVector2Array] = []
-	for objRoad: CityCellData.Road in objData.arrRoads:
+	# A border road is drawn by the lower-numbered district only as its own half; this
+	# district's half of the ones the neighbour draws are the virtual roads on its outline.
+	var arrPaved: Array[CityCellData.Road] = objData.arrRoads.duplicate()
+	for objVirtual: CityCellData.Road in objData.arrVirtualRoads:
+		if objVirtual.intBorderEdge >= 0:
+			arrPaved.append(objVirtual)
+	for objRoad: CityCellData.Road in arrPaved:
 		if objRoad.intDeck != CityCellData.Deck.GROUND:
 			continue
 		var fltLen: float = objRoad.length()
@@ -616,13 +630,26 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		# Land is on the left of P -> Q (CityGeom's winding), the water on the right.
 		var vc2In: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x)
 		var vc3Water: Vector3 = Vector3(-vc2In.x, 0.0, -vc2In.y)
-		objStreet.quad_out(_v3(vc2P, Y_PARK), _v3(vc2Q, Y_PARK), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
+		var vc2PW: Vector2 = vc2P - vc2In * FLT_WALL_OUT
+		var vc2QW: Vector2 = vc2Q - vc2In * FLT_WALL_OUT
+		objStreet.quad_out(_v3(vc2PW, Y_PARK), _v3(vc2QW, Y_PARK), _v3(vc2QW, fltLow), _v3(vc2PW, fltLow), vc3Water, COL_SEAWALL)
 		objCol.quad_out(_v3(vc2P, Y_PARK), _v3(vc2Q, Y_PARK), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
 		if _near_bridge(objData, (vc2P + vc2Q) * 0.5):
 			continue
 		if fltWalk > 0.5:
 			var pckWalk: PackedVector2Array = PackedVector2Array([vc2P, vc2Q, vc2Q + vc2In * fltWalk, vc2P + vc2In * fltWalk])
 			objSlabs.prism(pckWalk, Y_PARK, Y_PARK + 0.03, COL_KERB, COL_PAVEMENT, false, 0.0)
+			# Where the shoreline turns away from the land the two strips part: fill the wedge.
+			var vc2Next: Vector2 = Vector2.INF
+			var intNext: int = _shore_next(objData.pckShore, intI)
+			if intNext >= 0:
+				vc2Next = objData.pckShore[intNext + 1] - objData.pckShore[intNext]
+			if vc2Next.is_finite() and vc2Next.length() > 0.01 and not _near_bridge(objData, (objData.pckShore[intNext] + objData.pckShore[intNext + 1]) * 0.5):
+				var vc2NextDir: Vector2 = vc2Next.normalized()
+				if vc2Dir.cross(vc2NextDir) < -0.001:
+					var vc2NextIn: Vector2 = Vector2(-vc2NextDir.y, vc2NextDir.x)
+					var pckWedge: PackedVector2Array = PackedVector2Array([vc2Q, vc2Q + vc2NextIn * fltWalk, vc2Q + vc2In * fltWalk])
+					objSlabs.prism(pckWedge, Y_PARK, Y_PARK + 0.03, COL_KERB, COL_PAVEMENT, false, 0.0)
 		if _near_pier(objData, (vc2P + vc2Q) * 0.5):
 			# The parapet opens where a pier (M3) starts.
 			continue
@@ -630,6 +657,15 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		var vc2WallB: Vector2 = vc2Q + vc2Dir * 0.05 + vc2In * 0.25
 		objStreet.wall(vc2WallA, vc2WallB, Y_PARK, Y_PARK, 0.9, 0.4, COL_STONE)
 		objCol.wall(vc2WallA, vc2WallB, Y_PARK, Y_PARK, 0.9, 0.4, COL_STONE)
+
+
+## The index (into pckShore, even) of the segment that starts where segment intI ends, or -1.
+static func _shore_next(pckShore: PackedVector2Array, intI: int) -> int:
+	var vc2End: Vector2 = pckShore[intI + 1]
+	for intJ: int in range(0, pckShore.size() - 1, 2):
+		if intJ != intI and pckShore[intJ].distance_squared_to(vc2End) < 0.0025:
+			return intJ
+	return -1
 
 
 ## Car parks' bays: a row of white lines along where the block was cut back (nose in to its
