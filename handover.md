@@ -56,13 +56,11 @@ Known open items:
 - Straight mooring quays / optional sea-wall sections along shores.
 - Window flicker: fixed by PR 15 (per-lot inset), confirmed by Jyve 2026-12-20. The exact overlap source was never found, so if it returns, look there first.
 
-**To look at later, not fixing yet** (Jyve, 2026-12-20; seed 11440, Dusk, Endless preset):
+**Seed 11440 shore bugs** (Jyve, 2026-12-20): fixed in the PR that touches `city_streets.gd`, awaiting Jyve's check in game. Note: today's seed 11440 city has no water in the Endless preset, so these were reproduced with the Seattle preset (cloud Godot 4.8).
 
-1. Green patches showing through the road surface. District (0, 2), Waterfront, at about x 4, z 854.
-2. Slight z-fighting on the coastal sea wall top. District (-1, -3), at about x -198, z -1068.
-3. Gaps in the footpath behind the sea wall. District (1, 2), Waterfront, at about x 469, z 1084.
-
-Jyve attached screenshots for these in the project chat; they are not in the repo.
+1. Green patches in the road: a shore district only paved its own half of a border road the neighbour draws, so grass showed. Now it also paves the virtual border roads. The grass also sits 8 cm under the paving.
+2. Sea wall top z-fighting: the wall face shared a plane with the park slab's side. The face now stands 3 cm out. Not seen directly in the cloud render, so check it in game.
+3. Footpath gaps: strips left wedge gaps where the shoreline turns. Wedges are filled.
 
 ## 6. Next
 
