@@ -1,0 +1,55 @@
+# BubbleCity code map
+
+A one-page guide to where things are, so you can open two or three scripts instead of searching.
+Status, repos and rules are in [handover.md](handover.md); the design is in [docs/DESIGN.md](docs/DESIGN.md).
+**Keep this file current:** a PR that adds, moves, renames or repurposes a script updates it.
+
+## The flow
+
+Title (`game/title/title_scene.gd`) saves the choices, then loads `game/world.tscn` (`game/world/world.gd`).
+The world sets up `CityGen` with a `CityLayout`, then `CityStreamer` asks for each district cell near the camera.
+On a worker thread: `CityLayout.make_cell` makes a `CityCellData` (plain data), then `CityBlockout`, `CityStreets` and `CityBuildings` fill `CityMeshBuilder` arrays from it.
+On the main thread: `CityChunk` turns those arrays into meshes (and collision when the camera is near) and the streamer adds it to the scene.
+`CityOrigin` shifts everything when the camera strays far (floating origin).
+
+## game/city/ (what the city is: pure data, no nodes)
+
+- `city_gen.gd`: the one place the rest of the game asks about the city; holds the running layout, overrides, `ground_height(x, z)` (0 until M4).
+- `city_layout.gd`: the generator (the biggest script). Voronoi districts, streets, blocks, lots, water, shores, bridges. Cell in, `CityCellData` out, deterministic from the seed.
+- `city_cell_data.gd`: one cell's layout as plain arrays and constants. The contract between layout and meshing.
+- `city_district_style.gd`: values for one district style (grid, block size, height profile).
+- `city_settings.gd` (+ `city_settings.tres`): seed, sub-seeds and city values.
+- `city_geom.gd`: small 2D convex polygon helpers.
+- `city_names.gd`: made-up street names.
+- `city_shore.gd`: traces a shore district's coast (used by layout).
+- `city_port.gd`: piers, quays, cranes plan for the working waterfront.
+- `city_villages.gd`: villages and farms in the farmland and plains bands.
+- `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values.
+- `overrides/`: value-only overrides (cell, block, water, and a rule-based provider). Applied through `CityGen`.
+
+## game/world/ (turning the city into 3D)
+
+- `world.gd` (+ `world.tscn`): world root, wires settings, streamer, origin, fly camera, pause and teleport.
+- `city_streamer.gd`: streams cells in a ring round the camera on worker threads, frees far ones.
+- `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels.
+- `city_mesh_builder.gd`: mesh-array helper (polygons, prisms) used by all meshing scripts.
+- `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
+- `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
+- `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
+- `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers); village-only buildings carry ModelOverride ids.
+- `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: sky, sun and glow by time of night.
+- Shaders: `building.gdshader` (windows), `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
+
+## Everything else
+
+- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look.
+- `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
+- `game/camera/fly_camera.gd`: the free-fly camera.
+- `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11).
+
+## Where to start for common jobs
+
+- Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
+- Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
+- Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
+- Terrain (M4): everything asks `CityGen.ground_height`.
