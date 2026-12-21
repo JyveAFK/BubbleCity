@@ -64,7 +64,9 @@ Known open items:
 
 ## 6. Next
 
-M4: NoisyTerrain hills, region bands as playable ground, buildings and roads on slopes, placeholder trees on green areas (full, edges only, one or two, none).
+M4 is split in two PRs (Jyve, 2026-12-21) so the ground can be checked before anything is planted on it:
+- **M4a hills**: NoisyTerrain hills, region bands as playable ground, buildings and roads on slopes.
+- **M4b flora**: placeholder trees on green areas (full, edges only, one or two, none). Starts after Jyve has tried M4a.
 Then: M5 getting around (rolling ball car, bicycle, hoverbike, walking), M6 POIs and addresses, M7 sewer, M8 subway, M9 atmosphere, M10 traffic and damage, M11 hand-off to the game.
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 
