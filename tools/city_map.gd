@@ -213,7 +213,7 @@ func _draw_highways(objData: CityCellData) -> void:
 			_line(_pixel(objData, objRoute.pckC[intK] + vc2Shift), _pixel(objData, objRoute.pckC[intK + 1] + vc2Shift), fltWidth, colLine)
 		for fltX: float in objRoute.pckCross:
 			var vc2P: Vector2 = _pixel(objData, objRoute.point_at(fltX) + vc2Shift)
-			var bolRamp: bool = fltX == objRoute.fltRamp
+			var bolRamp: bool = objRoute.pckRamps.has(fltX)
 			_line(vc2P, vc2P, maxf(120.0 / fltMpp, 4.0) if bolRamp else maxf(30.0 / fltMpp, 1.0), Color.WHITE if bolRamp else Color(1.0, 0.8, 0.2))
 	for arrNear: Array in objData.arrInterchanges:
 		var objX: CityHighways.Interchange = arrNear[0]
