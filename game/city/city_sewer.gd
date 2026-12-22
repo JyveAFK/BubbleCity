@@ -173,13 +173,33 @@ static func _near_tubes(vc2At: Vector2, arrList: Array[Tube], fltReach: float) -
 	return false
 
 
+## True if vc2At is within FLT_HIGHWAY_CLEAR of a highway. Reads whatever the cell records of
+## them: the ground the loops take (arrCorridors, polygons) or, in the older layout, route
+## pieces (arrHighwaysNear). Looked up by name so this compiles with either.
 static func _near_highway(objData: CityCellData, vc2At: Vector2) -> bool:
-	for varNear: Variant in objData.arrHighwaysNear:
-		var arrNear: Array = varNear
-		var objPiece: CityHighways.Piece = arrNear[0]
-		var vc2Shift: Vector2 = arrNear[1]
-		if CityGeom.closest_on_segment(vc2At, objPiece.vc2A + vc2Shift, objPiece.vc2B + vc2Shift).distance_to(vc2At) < FLT_HIGHWAY_CLEAR:
-			return true
+	var varCorridors: Variant = objData.get("arrCorridors")
+	if varCorridors != null:
+		for varPoly: Variant in varCorridors:
+			var pckPoly: PackedVector2Array = varPoly
+			if pckPoly.size() < 3:
+				continue
+			if Geometry2D.is_point_in_polygon(vc2At, pckPoly):
+				return true
+			for intI: int in range(pckPoly.size()):
+				var vc2P: Vector2 = pckPoly[intI]
+				var vc2Q: Vector2 = pckPoly[(intI + 1) % pckPoly.size()]
+				if CityGeom.closest_on_segment(vc2At, vc2P, vc2Q).distance_to(vc2At) < FLT_HIGHWAY_CLEAR:
+					return true
+	var varNearPieces: Variant = objData.get("arrHighwaysNear")
+	if varNearPieces != null:
+		for varNear: Variant in varNearPieces:
+			var arrNear: Array = varNear
+			var objPiece: Object = arrNear[0]
+			var vc2Shift: Vector2 = arrNear[1]
+			var vc2A: Vector2 = objPiece.get("vc2A")
+			var vc2B: Vector2 = objPiece.get("vc2B")
+			if CityGeom.closest_on_segment(vc2At, vc2A + vc2Shift, vc2B + vc2Shift).distance_to(vc2At) < FLT_HIGHWAY_CLEAR:
+				return true
 	return false
 
 
