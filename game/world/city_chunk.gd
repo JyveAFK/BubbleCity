@@ -20,6 +20,8 @@ const FLT_STREET_RANGE: float = 1400.0
 const FLT_DETAILS_RANGE: float = 700.0
 const FLT_CABLES_RANGE: float = 1100.0
 const FLT_VILLAGE_RANGE: float = 3500.0
+## The subway's tunnels, halls and entrance buildings, metres.
+const FLT_SUBWAY_RANGE: float = 2000.0
 
 static var matBlockout: ShaderMaterial
 static var matRoad: ShaderMaterial
@@ -91,6 +93,11 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			"cables":
 				nodMesh.visibility_range_end = FLT_CABLES_RANGE
+				nodMesh.visibility_range_end_margin = 100.0
+				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			"subway":
+				nodMesh.visibility_range_end = FLT_SUBWAY_RANGE
 				nodMesh.visibility_range_end_margin = 100.0
 				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

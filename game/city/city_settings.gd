@@ -90,6 +90,16 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export_range(0.0, 1.0) var fltRaiseLow: float = 0.3
 @export_range(0.0, 1.0) var fltRaiseHigh: float = 0.7
 
+@export_group("Subway")
+## Whether the city has a subway (CitySubway): loop lines, tunnels and stations deep under it.
+@export var bolSubway: bool = true
+## Stations come from a jittered grid of squares this size, metres. Loop lines run on a grid
+## three times as coarse (docs/DESIGN.md section 8).
+@export var fltSubwaySpacing: float = 2000.0
+## The most of a span between two stations that may be under water, metres. A loop that would
+## need a longer crossing loses the station on the far side.
+@export var fltSubwayMaxUnderwater: float = 900.0
+
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water (lots still partly in the water become
 ## parking, or a small park where no road reaches them), metres.

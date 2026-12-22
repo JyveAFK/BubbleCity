@@ -66,6 +66,8 @@ var dicBlockOverrides: Dictionary[Vector4i, CityBlockOverride] = {}
 var imgHeightMap: Image
 ## The big highway / wall loops (CityHighways).
 var objHighways: CityHighways
+## The subway's stations and loop lines (CitySubway).
+var objSubway: CitySubway
 
 
 ## Call on the main thread (it reads textures). resSettingsIn is used as it is (the world
@@ -78,6 +80,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	fltMinDensity = resPreset.fltMinCityDensity
 	objRegion = CityRegion.new(resPreset, intLayoutSeed, resSettings.arrWaterOverrides)
 	objHighways = CityHighways.new(self, resSettings, objRegion, intLayoutSeed)
+	objSubway = CitySubway.new(self, resSettings, intLayoutSeed)
 	for resOverride: CityCellOverride in resSettings.arrCellOverrides:
 		if resOverride != null:
 			dicCellOverrides[resOverride.vc2iCell] = resOverride

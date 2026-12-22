@@ -52,6 +52,7 @@ func _enter_tree() -> void:
 	resCitySettings = resCitySettings.duplicate(true) as CitySettings
 	resCitySettings.intMasterSeed = GameSettings.intCitySeed
 	resCitySettings.intRouteKind = GameSettings.intRouteKind
+	resCitySettings.bolSubway = GameSettings.bolSubway
 	var intPreset: int = clampi(GameSettings.intRegionPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
 	if intPreset > 0:
 		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset
@@ -197,7 +198,7 @@ func _hud_text() -> String:
 			float(dicHudCell.get("density", 0.0)), strLand],
 		"Cells %d built, %d being made (ring %.1f km)   ·   origin shifts %d, origin at %s, %s" % [nodStreamer.loaded_count(),
 			nodStreamer.pending_count(), nodStreamer.fltRing / 1000.0, nodOrigin.intShifts, _big(float(nodOrigin.intOriginX)), _big(float(nodOrigin.intOriginZ))],
-		"B borders  ·  T teleport  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide",
+		"B borders  ·  U underground  ·  T teleport  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide",
 	]
 	return "\n".join(arrLines)
 

@@ -18,7 +18,7 @@ extends RefCounted
 ## chunk's collision shape). M3 adds "details" (doors, signs, roof clutter, bollards, lamps),
 ## "cables" and "village" (the buildings out past the city).
 const STR_SURFACES: Array[String] = ["ground", "water", "roads", "markings", "slabs", "street", "low", "tall", "details", "cables",
-	"village", "highway", "debug", "collision"]
+	"village", "highway", "subway", "debug", "collision"]
 ## Buildings at least this tall go in the "tall" surface, drawn to the horizon; lower ones
 ## stop being drawn far away.
 const FLT_TALL: float = 30.0
@@ -57,7 +57,7 @@ static func build(objData: CityCellData) -> Dictionary:
 	for strName: String in STR_SURFACES:
 		dicBuilders[strName] = CityMeshBuilder.new()
 		# The water sits at its own level, not on the hills (M4); everything else follows the ground.
-		if strName != "water":
+		if strName != "water" and strName != "subway":
 			dicBuilders[strName].use_terrain(vc2World.x, vc2World.y, dicHeights, dicCorners)
 	_build_debug(objData, dicBuilders["debug"])
 	if objData.bolBuilt:
@@ -70,6 +70,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		CityStreets.build_bridges(objData, dicBuilders)
 		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"])
 	CityHighwayMesh.build(objData, dicBuilders)
+	CitySubwayMesh.build(objData, dicBuilders)
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
 		if dicBuilders[strName].is_empty():
