@@ -136,6 +136,7 @@ District styles (first pass, all placeholders):
 | Mixed fringe | grid with some bends | medium | mid-rise, warehouses, a few towers |
 | Open / plaza | none or a few paths | one big lot | park, market hall, POI |
 | Waterfront (on the shore, 3.7) | waterfront road plus short streets down to the water | long, cut by the shoreline | piers, warehouses, port cranes, ferry terminal, the odd tower |
+| Industrial area (inland of the shore, 3.2) | wide plain grid | very large lots, 70 m | warehouses (8 to 14 m), the odd factory block (18 to 34 m), container yards; no towers. Picked within about 900 m of water in 3x3-district patches (so it sits behind the waterfronts), plus rare inland patches where the city is thin; never in the dense middle |
 
 ### 3.3 Roads
 

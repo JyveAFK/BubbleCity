@@ -17,7 +17,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_gen.gd`: the one place the rest of the game asks about the city; holds the running layout, overrides, `ground_height(x, z)` (hills from `game/terrain/`; 0 on the title).
 - `city_layout.gd`: the generator (the biggest script). Voronoi districts, streets, blocks, lots, water, shores, bridges. Cell in, `CityCellData` out, deterministic from the seed.
 - `city_cell_data.gd`: one cell's layout as plain arrays and constants. The contract between layout and meshing.
-- `city_district_style.gd`: values for one district style (grid, block size, height profile).
+- `city_district_style.gd`: values for one district style (grid, block size, height profile); styles include Waterfront and Industrial area (picked in `city_layout.gd` `pick_style` / `_is_industrial`).
 - `city_settings.gd` (+ `city_settings.tres`): seed, sub-seeds and city values.
 - `city_geom.gd`: small 2D convex polygon helpers.
 - `city_names.gd`: made-up street names.
