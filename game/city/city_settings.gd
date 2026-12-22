@@ -15,6 +15,9 @@ extends Resource
 ## a road.
 const STR_SYSTEMS: Array[String] = ["layout", "buildings", "cables", "traffic", "sewer"]
 const INT_MASK_32: int = 0xFFFFFFFF
+## What the big loops are (CityHighways): nothing, raised highways, or walls (walls come in a
+## later PR).
+enum RouteKind { NONE, HIGHWAY, WALL }
 
 ## The master seed: one number makes the whole city. The title screen sets it for each session
 ## (GameSettings.intCitySeed).
@@ -53,6 +56,36 @@ const INT_MASK_32: int = 0xFFFFFFFF
 @export_range(0.0, 1.0) var fltStreetLightsChance: float = 0.25
 ## Traffic drives on the left (lanes, stop lines and signals mirrored). Off: on the right.
 @export var bolDriveOnLeft: bool = false
+
+@export_group("Highways and walls")
+## What the huge loops that split the city up are. Walls aren't made yet (they act as off).
+@export var intRouteKind: int = RouteKind.HIGHWAY
+## How far across a main loop is, about (a region of the coarse grid the loops follow), metres.
+## 9656 m is 6 miles.
+@export var fltLoopSize: float = 9656.0
+## Downtown loops: the finer grid's size, metres (0: no downtown loops), and how dense the
+## city must be at a downtown region's middle for it to get loops round it (0 to 1).
+@export var fltDowntownLoopSize: float = 3000.0
+@export_range(0.0, 1.0) var fltDowntownDensity: float = 0.5
+## Smoothing: each corner of a loop is averaged with this many corners either side of it
+## (0: the loop follows the district borders exactly).
+@export var intRouteSmoothing: int = 3
+## Smallest distance between the on/off ramps (junctions) of a loop, metres; the ramps are
+## thinned so no two are closer. 0 turns the ramps off: the highway can't be reached.
+@export var fltJunctionMinDistance: float = 9000.0
+## A highway's width over its two carriageways and median, and how high its deck stands at
+## most over the ground (4 to 5 storeys), metres.
+@export var fltHighwayWidth: float = 45.0
+@export var fltHighwayRaise: float = 17.0
+## Where the deck is lower than this over the ground, roads can't go under it and stop at it.
+@export var fltHighwayClearance: float = 5.5
+## Buildings keep back this far from the highway's edge, metres.
+@export var fltHighwayClear: float = 22.0
+## The raised height changes slowly: noise on a grid of this size (metres); the deck is at grade
+## where the noise is under fltRaiseLow and fully raised over fltRaiseHigh.
+@export var fltRaiseScale: float = 1800.0
+@export_range(0.0, 1.0) var fltRaiseLow: float = 0.3
+@export_range(0.0, 1.0) var fltRaiseHigh: float = 0.7
 
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water (lots still partly in the water become

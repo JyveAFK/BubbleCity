@@ -15,7 +15,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/city/ (what the city is: pure data, no nodes)
 
 - `city_gen.gd`: the one place the rest of the game asks about the city; holds the running layout, overrides, `ground_height(x, z)` (hills from `game/terrain/`; 0 on the title).
-- `city_layout.gd`: the generator (the biggest script). Voronoi districts, streets, blocks, lots, water, shores, bridges. Cell in, `CityCellData` out, deterministic from the seed.
+- `city_layout.gd`: the generator (the biggest script). Voronoi districts, streets, blocks, lots, water, shores, bridges; `_clear_for_highways` makes room for the loops. Cell in, `CityCellData` out, deterministic from the seed.
 - `city_cell_data.gd`: one cell's layout as plain arrays and constants. The contract between layout and meshing.
 - `city_district_style.gd`: values for one district style (grid, block size, height profile); styles include Waterfront and Industrial area (picked in `city_layout.gd` `pick_style` / `_is_industrial`).
 - `city_settings.gd` (+ `city_settings.tres`): seed, sub-seeds and city values.
@@ -24,6 +24,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
+- `city_highways.gd`: the big highway/wall loops: coarse regions, which district borders are on a route, smoothing, the pieces each district draws, ramp sites, deck height by world position (docs/DESIGN.md "Highways and walls").
 - `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values.
 - `overrides/`: value-only overrides (cell, block, water, and a rule-based provider). Applied through `CityGen`.
 
@@ -41,6 +42,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
 - `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
+- `city_highway_mesh.gd`: meshes a district's highway pieces (deck, barriers, lines, lamps, pillars, ramps) into the roads, markings, "highway" and collision surfaces.
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers); village-only buildings carry ModelOverride ids.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: sky, sun and glow by time of night.
 - Shaders: `building.gdshader` (windows), `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
