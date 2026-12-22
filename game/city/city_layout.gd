@@ -527,6 +527,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		CityPort.plan(objData, objRegion)
 		CityHighwayStreets.clear_piers(objData, objHighways)
 	CitySewer.plan(objData)
+	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
 	return objData
 
 

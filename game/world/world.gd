@@ -34,6 +34,7 @@ var nodTeleport: TeleportPopup
 var nodHud: Label
 var nodOrigin: CityOrigin
 var nodStreamer: CityStreamer
+var nodTrains: CityTrains
 var objLayout: CityLayout
 var resEnv: Environment
 var bolHud: bool = true
@@ -55,6 +56,7 @@ func _enter_tree() -> void:
 	resCitySettings = resCitySettings.duplicate(true) as CitySettings
 	resCitySettings.intMasterSeed = GameSettings.intCitySeed
 	resCitySettings.intRouteKind = GameSettings.intRouteKind
+	resCitySettings.bolSubway = GameSettings.bolSubway
 	var intPreset: int = clampi(GameSettings.intRegionPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
 	if intPreset > 0:
 		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset
@@ -92,6 +94,10 @@ func _ready() -> void:
 	nodStreamer.name = "City"
 	add_child(nodStreamer)
 	nodStreamer.setup(objLayout, nodOrigin, nodCamera)
+	nodTrains = CityTrains.new()
+	nodTrains.name = "Trains"
+	add_child(nodTrains)
+	nodTrains.setup(objLayout, nodOrigin, nodCamera)
 	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
 		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
 
@@ -224,8 +230,10 @@ func _hud_text() -> String:
 			float(dicHudCell.get("density", 0.0)), strLand],
 		"Cells %d built, %d being made (ring %.1f km)   ·   origin shifts %d, origin at %s, %s" % [nodStreamer.loaded_count(),
 			nodStreamer.pending_count(), nodStreamer.fltRing / 1000.0, nodOrigin.intShifts, _big(float(nodOrigin.intOriginX)), _big(float(nodOrigin.intOriginZ))],
-		"B borders  ·  T teleport  ·  U underground %s  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide" % ("ON" if nodCamera.bolUnderground else "off"),
+		"B borders  ·  T teleport  ·  U underground %s  ·  R ride  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide" % ("ON" if nodCamera.bolUnderground else "off"),
 	]
+	if nodTrains != null and nodTrains.riding():
+		arrLines.append(nodTrains.ride_text())
 	return "\n".join(arrLines)
 
 
@@ -240,6 +248,9 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodStreamer.set_debug(bolBorders)
 	elif evInput.is_action_pressed("city_underground"):
 		nodCamera.bolUnderground = not nodCamera.bolUnderground
+		fltHudWait = 0.0
+	elif evInput.is_action_pressed("city_ride"):
+		nodTrains.toggle_ride()
 		fltHudWait = 0.0
 	elif evInput.is_action_pressed("city_hud"):
 		bolHud = not bolHud

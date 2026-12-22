@@ -30,8 +30,27 @@ const FLT_RING_MIN: float = 2300.0
 const FLT_RING_MAX: float = 4900.0
 ## Base stations this close to a forced interchange station are dropped, metres.
 const FLT_STATION_CLASH: float = 1400.0
-## The path is sampled about this far apart, metres.
+## The path is sampled about this far apart, metres, and this finely within FLT_NEAR_RANGE of a
+## station (where the hall, the stairs and the trains stop need the detail).
 const FLT_STEP: float = 40.0
+const FLT_STEP_NEAR: float = 2.5
+const FLT_NEAR_RANGE: float = 90.0
+## Stairs from the concourse down to a platform: rise per metre of run, where they start (distance
+## from the junction) when they are inside the concourse, the platform stair's width, and the
+## longest run that still lands inside the hall.
+const FLT_STAIR_SLOPE: float = 0.7
+const FLT_STAIR_START: float = 5.4
+const FLT_PLATFORM_STAIR_WIDTH: float = 3.6
+const FLT_STAIR_LAND_MAX: float = 66.0
+## Trains: cruising speed (the average between stops), time standing in a station, seconds between
+## trains on one track, cars in a train and a car's length, metres.
+const FLT_TRAIN_SPEED: float = 14.0
+const FLT_TRAIN_DWELL: float = 25.0
+const FLT_TRAIN_HEADWAY: float = 150.0
+const INT_TRAIN_CARS: int = 4
+const FLT_CAR_LENGTH: float = 18.0
+## An entrance's stair hole in the street (the building covers it): length and half width, metres.
+const FLT_ENTRANCE_HOLE: float = 6.0
 ## Depths below the lowest nearby ground (metres): platform floors of the two layers, and the
 ## concourse's ceiling and floor.
 const FLT_DEPTH_LAYER_0: float = 29.0
@@ -43,6 +62,8 @@ const FLT_TUNNEL_WIDTH: float = 9.0
 const FLT_TUNNEL_HEIGHT: float = 6.0
 const FLT_HALL_WIDTH: float = 17.0
 const FLT_HALL_HEIGHT: float = 6.5
+## The island platform stands this high over the track floor.
+const FLT_PLATFORM_HEIGHT_PUBLIC: float = 1.0
 ## The platform hall reaches this far along the line either side of the station, metres.
 const FLT_HALL_HALF: float = 70.0
 ## Entrances: how far along the road from the junction, how wide the stair is, and how far
@@ -50,9 +71,10 @@ const FLT_HALL_HALF: float = 70.0
 const FLT_ENTRANCE_ALONG: float = 48.0
 const FLT_STAIR_WIDTH: float = 3.6
 const FLT_STAIR_MIN_OFFSET: float = 6.0
-## The ground low-pass: lowest ground within this many path samples, then averaged over this many.
-const INT_LOW_WINDOW: int = 15
-const INT_LOW_SMOOTH: int = 5
+## The ground low-pass: lowest ground within this far along the path, then averaged over this
+## far, metres.
+const FLT_LOW_WINDOW: float = 500.0
+const FLT_LOW_SMOOTH: float = 180.0
 const INT_CACHE_MAX: int = 20000
 ## Water is looked for this often along a span between stations, metres.
 const FLT_WET_STEP: float = 100.0
@@ -81,6 +103,26 @@ class Entrance:
 	var vc2Face: Vector2 = Vector2.DOWN
 	## Which of the station's three roads (index in Station.arrDirs).
 	var intRoad: int = 0
+	## The district the stair's top is in (which cuts the hole in the street).
+	var vc2iCell: Vector2i
+
+
+## The stair from the concourse down to the platform of one loop at one station. It follows the
+## loop's path: from fltStart metres out from the junction (in direction intDir along the path) for
+## fltRun metres, from the concourse floor to the platform's height.
+class Access:
+	extends RefCounted
+	var intDir: int = 1
+	var fltStart: float = 5.4
+	var fltRun: float = 15.0
+	var fltTopY: float = 0.0
+	var fltBottomY: float = 0.0
+	var fltCeilingY: float = 0.0
+	var fltHubFloorY: float = 0.0
+
+	## The stair floor's height at fltR metres out from the junction.
+	func floor_at(fltR: float) -> float:
+		return lerpf(fltTopY, fltBottomY, clampf((fltR - fltStart) / maxf(fltRun, 0.01), 0.0, 1.0))
 
 
 class Station:
@@ -117,6 +159,12 @@ class Loop:
 	## platform hall (1) or not (0).
 	var pckStationAt: PackedInt32Array = PackedInt32Array()
 	var pckInHall: PackedByteArray = PackedByteArray()
+	## Distance along the path from point 0 to each point, and the whole loop's length, metres.
+	var pckArc: PackedFloat32Array = PackedFloat32Array()
+	var fltLength: float = 0.0
+	## For each ring station: its stair down to the platform (Access, or null if none fits).
+	var arrAccess: Array = []
+	var bolAccessDone: bool = false
 
 	func count() -> int:
 		return pckPath.size()
@@ -289,6 +337,7 @@ func _build_station(vc2iId: Vector2i, vc2iCell: Vector2i, pckPoly: PackedVector2
 		objEntrance.vc2Along = vc2Dir
 		objEntrance.vc2Face = -vc2Perp
 		objEntrance.intRoad = intRoad
+		objEntrance.vc2iCell = objLayout.cell_at(objEntrance.fltX, objEntrance.fltZ)
 		objOut.arrEntrances.append(objEntrance)
 	var intWordA: int = int(CitySettings.rand01([intSeed, 5, vc2iId.x, vc2iId.y]) * float(STR_STATION_WORDS.size()))
 	objOut.strName = STR_STATION_WORDS[clampi(intWordA, 0, STR_STATION_WORDS.size() - 1)]
@@ -494,7 +543,8 @@ func interchange_station(vc2iA: Vector2i, vc2iB: Vector2i) -> Station:
 	return nearest_station((arrA[0] + arrB[0]) * 0.5, (arrA[1] + arrB[1]) * 0.5, 1)
 
 
-## The smoothed closed path through the ring's stations (Catmull-Rom), about FLT_STEP apart.
+## The smoothed closed path through the ring's stations (Catmull-Rom): about FLT_STEP apart, and
+## FLT_STEP_NEAR apart near each station (every span runs from one station to the next).
 func _make_path(objLoop: Loop) -> void:
 	var intN: int = objLoop.arrStations.size()
 	var arrPts: Array[Vector2] = []
@@ -507,12 +557,40 @@ func _make_path(objLoop: Loop) -> void:
 		var vc2P1: Vector2 = arrPts[intI]
 		var vc2P2: Vector2 = arrPts[(intI + 1) % intN]
 		var vc2P3: Vector2 = arrPts[(intI + 2) % intN]
-		var intSteps: int = maxi(2, ceili(vc2P1.distance_to(vc2P2) / FLT_STEP))
+		# A dense copy of the span with its arc length, then the vertices picked from it.
+		var intDense: int = maxi(8, ceili(vc2P1.distance_to(vc2P2) / 4.0))
+		var pckDense: PackedVector2Array = PackedVector2Array()
+		var pckLen: PackedFloat32Array = PackedFloat32Array()
+		var fltSum: float = 0.0
+		for intK: int in range(intDense + 1):
+			var vc2Q: Vector2 = _catmull(vc2P0, vc2P1, vc2P2, vc2P3, float(intK) / float(intDense))
+			if intK > 0:
+				fltSum += pckDense[intK - 1].distance_to(vc2Q)
+			pckDense.append(vc2Q)
+			pckLen.append(fltSum)
 		pckAt.append(pckPath.size())
-		for intK: int in range(intSteps):
-			pckPath.append(_catmull(vc2P0, vc2P1, vc2P2, vc2P3, float(intK) / float(intSteps)))
+		var fltA: float = 0.0
+		var intAt: int = 0
+		while fltA < fltSum - 0.01:
+			while intAt < intDense - 1 and pckLen[intAt + 1] < fltA:
+				intAt += 1
+			var fltF: float = (fltA - pckLen[intAt]) / maxf(pckLen[intAt + 1] - pckLen[intAt], 0.0001)
+			pckPath.append(pckDense[intAt].lerp(pckDense[intAt + 1], clampf(fltF, 0.0, 1.0)))
+			var fltDist: float = minf(fltA, fltSum - fltA)
+			var fltStep: float = FLT_STEP_NEAR
+			if fltDist >= FLT_NEAR_RANGE:
+				fltStep = minf(FLT_STEP, fltDist - FLT_NEAR_RANGE + FLT_STEP_NEAR)
+			fltA += fltStep
 	objLoop.pckPath = pckPath
 	objLoop.pckStationAt = pckAt
+	# Arc lengths.
+	var pckArc: PackedFloat32Array = PackedFloat32Array()
+	var fltTotal: float = 0.0
+	for intK: int in range(pckPath.size()):
+		pckArc.append(fltTotal)
+		fltTotal += pckPath[intK].distance_to(pckPath[(intK + 1) % pckPath.size()])
+	objLoop.pckArc = pckArc
+	objLoop.fltLength = fltTotal
 
 
 static func _catmull(vc2P0: Vector2, vc2P1: Vector2, vc2P2: Vector2, vc2P3: Vector2, fltT: float) -> Vector2:
@@ -529,19 +607,37 @@ func _make_levels(objLoop: Loop) -> void:
 	var pckGround: PackedFloat32Array = PackedFloat32Array()
 	for intI: int in range(intCount):
 		pckGround.append(CityGen.ground_height(objLoop.point_x(intI), objLoop.point_z(intI)))
+	# Lowest ground within FLT_LOW_WINDOW of each point along the path, then averaged over
+	# FLT_LOW_SMOOTH either side: never above the ground at the point itself, and gentle.
 	var pckMin: PackedFloat32Array = PackedFloat32Array()
 	for intI: int in range(intCount):
-		var fltLow: float = INF
-		for intJ: int in range(-INT_LOW_WINDOW, INT_LOW_WINDOW + 1):
-			fltLow = minf(fltLow, pckGround[posmod(intI + intJ, intCount)])
+		var fltLow: float = pckGround[intI]
+		for intDir: int in [1, -1]:
+			var fltArc: float = 0.0
+			var intJ: int = intI
+			for intStep: int in range(intCount >> 1):
+				fltArc += objLoop.pckPath[posmod(intJ, intCount)].distance_to(objLoop.pckPath[posmod(intJ + intDir, intCount)])
+				intJ += intDir
+				if fltArc > FLT_LOW_WINDOW:
+					break
+				fltLow = minf(fltLow, pckGround[posmod(intJ, intCount)])
 		pckMin.append(fltLow)
 	var fltDepth: float = FLT_DEPTH_LAYER_1 if objLoop.intLayer == 1 else FLT_DEPTH_LAYER_0
 	var pckFloor: PackedFloat32Array = PackedFloat32Array()
 	for intI: int in range(intCount):
-		var fltSum: float = 0.0
-		for intJ: int in range(-INT_LOW_SMOOTH, INT_LOW_SMOOTH + 1):
-			fltSum += pckMin[posmod(intI + intJ, intCount)]
-		pckFloor.append(fltSum / float(2 * INT_LOW_SMOOTH + 1) - fltDepth)
+		var fltSum: float = pckMin[intI]
+		var fltWeight: float = 1.0
+		for intDir: int in [1, -1]:
+			var fltArc: float = 0.0
+			var intJ: int = intI
+			for intStep: int in range(intCount >> 1):
+				fltArc += objLoop.pckPath[posmod(intJ, intCount)].distance_to(objLoop.pckPath[posmod(intJ + intDir, intCount)])
+				intJ += intDir
+				if fltArc > FLT_LOW_SMOOTH:
+					break
+				fltSum += pckMin[posmod(intJ, intCount)]
+				fltWeight += 1.0
+		pckFloor.append(fltSum / fltWeight - fltDepth)
 	# Arc length from each station, to flatten the halls and blend out of them.
 	var pckHall: PackedByteArray = PackedByteArray()
 	pckHall.resize(intCount)
@@ -601,4 +697,153 @@ func loops_at(objStation: Station) -> Array:
 			var intIdx: int = objL.arrStations.find(objStation)
 			if intIdx >= 0:
 				arrOut.append([objL, objL.pckStationAt[intIdx]])
+	return arrOut
+
+
+# ---------------------------------------------------------------- stairs to the platforms
+
+## Plans the stair down to the platform at each of the loop's stations. It starts inside the
+## concourse. At a station where a loop of the other (shallower) layer also stops, the deeper
+## stair would have to pass through that hall, so it starts further out, past the shallower hall
+## sideways (or not at all where the two halls run side by side).
+func _make_access(objLoop: Loop) -> void:
+	objLoop.arrAccess = []
+	objLoop.bolAccessDone = false
+	for intK: int in range(objLoop.arrStations.size()):
+		var objStation: Station = objLoop.arrStations[intK]
+		var intAt: int = objLoop.pckStationAt[intK]
+		var objAccess: Access = Access.new()
+		var fltGround: float = CityGen.ground_height(objStation.fltX, objStation.fltZ)
+		objAccess.fltHubFloorY = fltGround - FLT_CONCOURSE_FLOOR
+		objAccess.fltTopY = objAccess.fltHubFloorY
+		objAccess.fltBottomY = objLoop.floor_at(intAt) + 1.0
+		objAccess.fltCeilingY = objLoop.floor_at(intAt) + FLT_HALL_HEIGHT
+		objAccess.fltRun = maxf(objAccess.fltTopY - objAccess.fltBottomY, 1.0) / FLT_STAIR_SLOPE
+		objAccess.fltStart = FLT_STAIR_START
+		var bolOk: bool = true
+		if objLoop.intLayer == 1:
+			for arrAt: Array in loops_at(objStation):
+				var objOther: Loop = arrAt[0]
+				if objOther.intLayer == 1:
+					continue
+				var vc2T1: Vector2 = objLoop.tangent(intAt)
+				var vc2T0: Vector2 = objOther.tangent(int(arrAt[1]))
+				var fltSin: float = absf(vc2T1.cross(vc2T0))
+				if fltSin < 0.17:
+					bolOk = false
+				else:
+					objAccess.fltStart = maxf(objAccess.fltStart, (FLT_HALL_WIDTH * 0.5 + FLT_PLATFORM_STAIR_WIDTH * 0.5 + 1.5) / fltSin)
+		if objAccess.fltStart + objAccess.fltRun > FLT_STAIR_LAND_MAX:
+			bolOk = false
+		objLoop.arrAccess.append(objAccess if bolOk else null)
+	objLoop.bolAccessDone = true
+
+
+## The stair plan of a loop's ring station (null if none fits), planned on first ask: it needs the
+## neighbouring loops, which are themselves made on demand.
+func access_of(objLoop: Loop, intRing: int) -> Access:
+	if not objLoop.bolAccessDone:
+		_make_access(objLoop)
+	return objLoop.arrAccess[intRing] if intRing >= 0 and intRing < objLoop.arrAccess.size() else null
+
+
+# ---------------------------------------------------------------- along the path
+
+## The path at fltArc metres from point 0 (wrapping): [position (world x, z as Vector2 offset
+## from the loop's centre), floor height, unit tangent].
+func path_at(objLoop: Loop, fltArc: float) -> Array:
+	var fltA: float = fposmod(fltArc, objLoop.fltLength)
+	var intK: int = clampi(objLoop.pckArc.bsearch(fltA) - 1, 0, objLoop.count() - 1)
+	var intN: int = (intK + 1) % objLoop.count()
+	var fltEnd: float = objLoop.pckArc[intN] if intN > 0 else objLoop.fltLength
+	var fltF: float = clampf((fltA - objLoop.pckArc[intK]) / maxf(fltEnd - objLoop.pckArc[intK], 0.0001), 0.0, 1.0)
+	var vc2Pos: Vector2 = objLoop.pckPath[intK].lerp(objLoop.pckPath[intN], fltF)
+	var fltY: float = lerpf(objLoop.pckFloor[intK], objLoop.pckFloor[intN], fltF)
+	var vc2Tan: Vector2 = objLoop.tangent(intK).lerp(objLoop.tangent(intN), fltF).normalized()
+	return [vc2Pos, fltY, vc2Tan]
+
+
+# ---------------------------------------------------------------- trains
+
+## The stops of a train going one way round a loop, as ring indices from station 0.
+func _stop_order(objLoop: Loop, intDir: int) -> Array[int]:
+	var arrOut: Array[int] = []
+	var intN: int = objLoop.arrStations.size()
+	for intM: int in range(intN):
+		arrOut.append(posmod(intM * intDir, intN))
+	return arrOut
+
+
+## Distance along the path between two ring stations going in direction intDir (1: increasing arc).
+func _leg_length(objLoop: Loop, intFrom: int, intTo: int, intDir: int) -> float:
+	var fltFrom: float = objLoop.pckArc[objLoop.pckStationAt[intFrom]]
+	var fltTo: float = objLoop.pckArc[objLoop.pckStationAt[intTo]]
+	var fltD: float = (fltTo - fltFrom) * float(intDir)
+	return fposmod(fltD, objLoop.fltLength)
+
+
+## How long one lap takes, seconds (legs at an average FLT_TRAIN_SPEED plus the stops).
+func lap_time(objLoop: Loop) -> float:
+	return objLoop.fltLength / FLT_TRAIN_SPEED + float(objLoop.arrStations.size()) * FLT_TRAIN_DWELL
+
+
+## How many trains run each way round a loop.
+func trains_per_way(objLoop: Loop) -> int:
+	return maxi(2, int(ceil(lap_time(objLoop) / FLT_TRAIN_HEADWAY)))
+
+
+## Where train number intTrain going way intDir (1 or -1) is at clock time fltTime (seconds), by
+## arithmetic alone, so every train is always in the right place without being simulated:
+## {arc (metres from path point 0, of the middle of the train), stopped (bool), station (ring
+## index it stands at, or the next one), seconds_to_next (until it stands at or leaves ...)}.
+func train_at(objLoop: Loop, intDir: int, intTrain: int, fltTime: float) -> Dictionary:
+	var fltLap: float = lap_time(objLoop)
+	var fltPhase: float = fposmod(fltTime + fltLap * float(intTrain) / float(trains_per_way(objLoop)), fltLap)
+	var arrOrder: Array[int] = _stop_order(objLoop, intDir)
+	var intN: int = arrOrder.size()
+	for intM: int in range(intN):
+		var intFrom: int = arrOrder[intM]
+		var intTo: int = arrOrder[(intM + 1) % intN]
+		var fltLeg: float = _leg_length(objLoop, intFrom, intTo, intDir)
+		var fltMove: float = fltLeg / FLT_TRAIN_SPEED
+		var fltArcFrom: float = objLoop.pckArc[objLoop.pckStationAt[intFrom]]
+		if fltPhase < FLT_TRAIN_DWELL:
+			return {"arc": fltArcFrom, "stopped": true, "station": intFrom, "next": intTo, "seconds": FLT_TRAIN_DWELL - fltPhase}
+		fltPhase -= FLT_TRAIN_DWELL
+		if fltPhase < fltMove:
+			var fltU: float = fltPhase / fltMove
+			var fltEase: float = fltU * fltU * fltU * (fltU * (fltU * 6.0 - 15.0) + 10.0)
+			return {"arc": fltArcFrom + float(intDir) * fltLeg * fltEase, "stopped": false, "station": intFrom, "next": intTo, "seconds": fltMove - fltPhase}
+		fltPhase -= fltMove
+	return {"arc": objLoop.pckArc[objLoop.pckStationAt[0]], "stopped": true, "station": 0, "next": 1 % intN, "seconds": 0.0}
+
+
+# ---------------------------------------------------------------- holes in the street
+
+## The street holes a district cuts for the stairs whose top is in it, as CitySewer.Entrance
+## rectangles in the district's local metres (CitySewer.carve cuts them out of the road sheet and
+## the slabs).
+func holes_for(vc2iCell: Vector2i) -> Array:
+	var arrOut: Array = []
+	if not enabled():
+		return arrOut
+	var fltCx: float = (float(vc2iCell.x) + 0.5) * objLayout.fltCell
+	var fltCz: float = (float(vc2iCell.y) + 0.5) * objLayout.fltCell
+	var vc2iSquare: Vector2i = Vector2i(floori(fltCx / fltSpacing), floori(fltCz / fltSpacing))
+	for intDy: int in range(-1, 2):
+		for intDx: int in range(-1, 2):
+			var objS: Station = station(vc2iSquare + Vector2i(intDx, intDy))
+			if objS == null:
+				continue
+			for objE: Entrance in objS.arrEntrances:
+				if objE.vc2iCell != vc2iCell:
+					continue
+				var objHole: CitySewer.Entrance = CitySewer.Entrance.new()
+				var vc2Down: Vector2 = -objE.vc2Along
+				objHole.vc2U = vc2Down
+				objHole.vc2V = Vector2(-vc2Down.y, vc2Down.x)
+				objHole.fltHalfLength = FLT_ENTRANCE_HOLE * 0.5
+				objHole.fltHalfWidth = FLT_STAIR_WIDTH * 0.5 + 0.05
+				objHole.vc2Centre = Vector2(objE.fltX - float(vc2iCell.x) * objLayout.fltCell, objE.fltZ - float(vc2iCell.y) * objLayout.fltCell) + vc2Down * (FLT_ENTRANCE_HOLE * 0.5)
+				arrOut.append(objHole)
 	return arrOut

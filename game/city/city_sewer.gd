@@ -326,10 +326,15 @@ static func is_open(arrOpen: Array[Vector2], fltT: float) -> bool:
 ## The pieces of the convex polygons left after the trenches are cut out of them (each piece
 ## convex), so the road sheet and the block slabs have a hole where an entrance is.
 static func carve(objData: CityCellData, arrPolys: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
-	if objData.objSewer == null or objData.objSewer.arrEntrances.is_empty():
+	var arrCuts: Array = []
+	if objData.objSewer != null:
+		arrCuts.append_array(objData.objSewer.arrEntrances)
+	arrCuts.append_array(objData.arrSubwayHoles)
+	if arrCuts.is_empty():
 		return arrPolys
 	var arrOut: Array[PackedVector2Array] = arrPolys
-	for objEntrance: Entrance in objData.objSewer.arrEntrances:
+	for varCut: Variant in arrCuts:
+		var objEntrance: Entrance = varCut
 		var arrNext: Array[PackedVector2Array] = []
 		for pckPoly: PackedVector2Array in arrOut:
 			arrNext.append_array(_subtract_rect(pckPoly, objEntrance))

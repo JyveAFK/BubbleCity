@@ -906,7 +906,7 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
 
 None at the moment.
 
-### M8 subway (as built, first pass: lines, tunnels and stations; trains come next)
+### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in
 Godot 4.8 (map tool and renders under the ground). Differences from section 8:
@@ -932,11 +932,28 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
   least 6 m from its centreline, never across it, down to a level corridor into the concourse. `CitySubway.entrance_shafts(cell)`
   returns the stair footprints for the drains to keep clear of. Entrance sites were not reserved in the layout
   yet, so a building may overlap a lot's edge.
-- **Not yet**: stairs from the concourse down to the platforms (the hall roof is closed), the interchange link
-  between the two levels, openings from the entrance buildings into the stairs for walking, trains and riding,
-  `CitySubwayOverride`, station names on a map, links to the drains, subway lines under walls.
+- **Not yet**: a link between the two levels at interchanges (layer-1 platform stairs are skipped when the halls
+  run nearly parallel or the run is over 66 m, so some layer-1 stations have no stairs), a separate concourse
+  to platform walkway (stairs run from the hub straight to the platform), doors on trains, walking and
+  collision for riders (M5), `CitySubwayOverride`, station names on a map, links to the drains, subway lines under walls.
 - **Look**: tunnels are drawn from the inside only (two tracks, ledge, lights, a stripe in the line's colour) in the
   "subway" surface on render layer 2, like the drains; fly under the ground with U to see them.
 - **Options**: title row "Subway" On/Off (`GameSettings.bolSubway`), `CitySettings.bolSubway`,
   `fltSubwaySpacing`, `fltSubwayMaxUnderwater`. The map tool draws loops in their colour, stations as white
   squares (bigger at interchanges) and entrances as yellow dots.
+
+**Part 2 (stairs, entrances you can walk into, trains and riding)**
+
+- **Platform stairs**: each station ring has one `CitySubway.Access` (`access_of`, planned lazily): a stair from the
+  concourse hub (or a corridor at concourse level) along the loop path down to a hole in the hall roof, sloped
+  0.7, 3.6 m wide, 2.5 m steps, with handrails. The hall roof stays closed except a 3.7 m opening over the stair.
+- **Entrances**: the building has thin walls, a 3 m by 2.5 m doorway in the end away from the junction, a lit
+  ceiling panel and sign. Its stair top is at ground level and a hole is cut in the street sheet, slabs and
+  sewer ceiling (`CitySubway.holes_for(cell)` merged into `CitySewer.carve`), so you can walk in.
+- **Trains**: pure function of the clock (`CitySubway.train_at`): 4 cars, 14 m/s, 25 s dwell at each station,
+  150 s headway, both directions on the two tracks. `game/world/city_trains.gd` builds only trains within 520 m
+  of the camera.
+- **Riding**: key R (`city_ride`) boards the nearest car within 24 m, freezes the fly camera and carries it in the
+  front car (`FlyCamera.bolFrozen`); the HUD shows the line, next stop, seconds and interchanges. R again leaves
+  (onto the platform if the train is stopped). Driving it is M5's job; this uses the fly camera only.
+- **Fix**: PR 36's merge dropped the `bolSubway` wiring in `world.gd` (the title toggle did nothing); restored.
