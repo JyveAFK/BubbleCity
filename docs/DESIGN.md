@@ -308,6 +308,8 @@ a cover from its id and the seed, so it stays the same every visit:
 - some with just one or two trees,
 - some with none (open lawn).
 
+**To do when M4b starts (Jyve, 2026-12-22): trees and bushes are per-cell MultiMesh kinds.** Add them to `CityInstanceKinds` (one mesh per tree or bush type, with a draw range) and place them from the mesher with `CityMeshBuilder.instance()`; see section 5, "Per-cell MultiMeshes". Not done yet.
+
 Trees keep off footpaths, roads and car parks, and stand on the ground height like
 everything else once the hills are on. Outside the city, NoisyTerrain's own trees carry on as
 they are.
@@ -488,6 +490,15 @@ behind a seawall. The base height, hills and mountains switch on with M4.
   in the same chunk slot (roads in M2, buildings in M3).
 - Distant chunks use merged low-detail boxes; Godot visibility ranges handle the switch.
 - Building meshes of a type share materials so they batch; props use `MultiMeshInstance3D`.
+- **Per-cell MultiMeshes (Jyve, 2026-12-22).** Many identical copies of one mesh are not baked into the
+  cell's surfaces: the mesher calls `CityMeshBuilder.instance(kind, transform, colour)`, the worker keeps the
+  transforms in `CityInstances` (a float buffer per kind), and `CityChunk` makes one `MultiMeshInstance3D`
+  per kind as a child of the chunk. They move with the floating origin, leave the scene and come back with
+  the chunk in the cell cache, and one kind's all-or-nothing culling only ever spans one 400 m cell
+  (cross-cell MultiMeshes would need rebuilding as cells stream). Meshes and ranges per kind:
+  `CityInstanceKinds`. Done so far: containers (colour per instance) and highway lamps. Traffic signals were
+  tried and left baked: pole, arm and head x3 lit lamps is five kinds a cell for about 200 instances, which cost
+  more draw calls than it saved. For ModelOverride, swap a kind's mesh by id and every cell follows.
 
 ## 6. Traffic (later milestone)
 

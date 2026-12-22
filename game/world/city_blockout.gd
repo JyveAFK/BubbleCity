@@ -48,14 +48,17 @@ const COL_POI: Color = Color(0.2, 0.95, 1.0, 3.0)
 
 
 ## All of a cell's surfaces: surface name -> arrays (empty surfaces left out), except
-## "collision", which is the collision triangles' corners (PackedVector3Array).
+## "collision", which is the collision triangles' corners (PackedVector3Array), and
+## "instances" (CityInstances.dicBuffers: kind -> buffer, for the chunk's MultiMeshes).
 static func build(objData: CityCellData) -> Dictionary:
 	var dicBuilders: Dictionary[String, CityMeshBuilder] = {}
 	var vc2World: Vector2 = Vector2(float(objData.vc2iCell.x), float(objData.vc2iCell.y)) * CityGen.cell_size()
 	var dicHeights: Dictionary[Vector2i, Vector4] = {}
 	var dicCorners: Dictionary[Vector2i, float] = {}
+	var objInstances: CityInstances = CityInstances.new()
 	for strName: String in STR_SURFACES:
 		dicBuilders[strName] = CityMeshBuilder.new()
+		dicBuilders[strName].objInstances = objInstances
 		# The water sits at its own level, not on the hills (M4); everything else follows the ground.
 		if strName != "water" and strName != "subway":
 			dicBuilders[strName].use_terrain(vc2World.x, vc2World.y, dicHeights, dicCorners)
@@ -80,6 +83,8 @@ static func build(objData: CityCellData) -> Dictionary:
 			dicOut[strName] = dicBuilders[strName].pckVerts
 		else:
 			dicOut[strName] = dicBuilders[strName].arrays()
+	if not objInstances.is_empty():
+		dicOut["instances"] = objInstances.dicBuffers
 	return dicOut
 
 

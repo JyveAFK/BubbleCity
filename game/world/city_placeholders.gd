@@ -234,12 +234,11 @@ static func chapel(objOut: CityMeshBuilder, xfIn: Transform3D, vc2Pane: Vector2)
 # ---------------------------------------------------------------- the port
 
 ## A container stack's container, middle of its foot at vc3Foot in the frame xfIn, lying
-## along x.
+## along x. Not built into the mesh: an instance of CityInstanceKinds.CONTAINER, coloured per
+## container (the builder's cell keeps them in one MultiMesh).
 static func container(objOut: CityMeshBuilder, xfIn: Transform3D, vc3Foot: Vector3, intSeed: int) -> void:
 	var colIn: Color = COL_CONTAINERS[intSeed % COL_CONTAINERS.size()]
-	box(objOut, xfIn, vc3Foot + Vector3(0.0, VC3_CONTAINER.y * 0.5, 0.0), VC3_CONTAINER, colIn)
-	# Door end, a shade darker, so the boxes read as containers.
-	box(objOut, xfIn, vc3Foot + Vector3(VC3_CONTAINER.x * 0.5 + 0.02, VC3_CONTAINER.y * 0.5, 0.0), Vector3(0.05, VC3_CONTAINER.y * 0.92, VC3_CONTAINER.z * 0.92), colIn.darkened(0.35))
+	objOut.instance(CityInstanceKinds.CONTAINER, xfIn * Transform3D(Basis(), vc3Foot), colIn)
 
 
 ## A ship-to-shore container crane standing on a quay (its frame: x along the quay's edge,
