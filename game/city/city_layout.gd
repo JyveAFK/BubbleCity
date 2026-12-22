@@ -1619,6 +1619,7 @@ func _clear_for_highways(objData: CityCellData) -> void:
 				arrLots.append(objLot)
 		objBlock.arrLots = arrLots
 	var arrRoads: Array[CityCellData.Road] = []
+	var arrCutEnds: Array = [] # [Vector2 end, int road class]
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		if objRoad.intDeck != CityCellData.Deck.GROUND:
 			arrRoads.append(objRoad)
@@ -1640,7 +1641,16 @@ func _clear_for_highways(objData: CityCellData) -> void:
 			continue
 		for varPart: Variant in arrParts:
 			var pckPart: PackedVector2Array = varPart
-			arrRoads.append(_road_piece(objRoad, pckPart[0], pckPart[pckPart.size() - 1]))
+			var vc2PA: Vector2 = pckPart[0]
+			var vc2PB: Vector2 = pckPart[pckPart.size() - 1]
+			arrRoads.append(_road_piece(objRoad, vc2PA, vc2PB))
+			# An end made by the cut meets the frontage road: a proper junction there.
+			for vc2End: Vector2 in [vc2PA, vc2PB]:
+				if vc2End.is_equal_approx(objRoad.vc2A) or vc2End.is_equal_approx(objRoad.vc2B):
+					continue
+				if not Geometry2D.is_point_in_polygon(vc2End, objData.pckPolygon):
+					continue
+				arrCutEnds.append([vc2End, objRoad.intClass])
 	objData.arrRoads = arrRoads
 	var arrJunctions: Array[CityCellData.Junction] = []
 	for objJunction: CityCellData.Junction in objData.arrJunctions:
@@ -1652,6 +1662,12 @@ func _clear_for_highways(objData: CityCellData) -> void:
 		if not bolUnder:
 			arrJunctions.append(objJunction)
 	objData.arrJunctions = arrJunctions
+	for arrEnd: Array in arrCutEnds:
+		var intClass: int = int(arrEnd[1])
+		var intType: int = CityCellData.JunctionType.LIGHTS if intClass == CityCellData.RoadClass.ARTERIAL or intClass == CityCellData.RoadClass.DIAGONAL \
+			else CityCellData.JunctionType.GIVE_WAY
+		_add_junction(objData, arrEnd[0], intType, 0.0, 3)
+		_add_junction_to(objData.arrNearJunctions, arrEnd[0], intType, 0.0, 3)
 	# Traffic lights where a road crossing under the deck meets a frontage road.
 	var arrLit: Array[Vector2] = []
 	for pckGap: PackedVector2Array in arrGaps:

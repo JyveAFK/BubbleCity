@@ -67,9 +67,10 @@ class Piece:
 	## The third cell at each end (the corner is shared by owner, other and this one).
 	var vc2iThirdA: Vector2i
 	var vc2iThirdB: Vector2i
-	## True at a junction end this piece draws the joining deck for (one piece per junction).
-	var bolDiscA: bool = false
-	var bolDiscB: bool = false
+	## True at a junction end where this piece is the branch that peels off the through route
+	## (the other two pieces there carry on as one route).
+	var bolBranchA: bool = false
+	var bolBranchB: bool = false
 
 	func length() -> float:
 		return vc2A.distance_to(vc2B)
@@ -407,13 +408,19 @@ func pieces_owned(vc2iCell: Vector2i) -> Array:
 		objPiece.bolJunctionB = corner_degree(vc2iCell, vc2iOther, vc2iNext) == 3
 		objPiece.vc2iThirdA = vc2iPrev
 		objPiece.vc2iThirdB = vc2iNext
-		# Of the (up to) two pieces a cell draws at a junction, the one whose other cell is
-		# lower draws the disc, and only the lowest cell of the three draws any.
-		objPiece.bolDiscA = objPiece.bolJunctionA and _less(vc2iCell, vc2iPrev) and _less(vc2iOther, vc2iPrev)
-		objPiece.bolDiscB = objPiece.bolJunctionB and _less(vc2iCell, vc2iNext) and _less(vc2iOther, vc2iNext)
 		var vc2Dir: Vector2 = (objPiece.vc2B - objPiece.vc2A).normalized()
-		objPiece.vc2TanA = _tangent(vc2iCell, vc2iOther, vc2iPrev, vc2iCell, vc2Dir)
-		objPiece.vc2TanB = _tangent(vc2iCell, vc2iOther, vc2iNext, vc2iCell, vc2Dir)
+		if objPiece.bolJunctionA:
+			var dicA: Dictionary = _junction_out(vc2iCell, vc2iOther, vc2iPrev, vc2iCell, vc2Dir)
+			objPiece.vc2TanA = dicA["tan"]
+			objPiece.bolBranchA = dicA["branch"]
+		else:
+			objPiece.vc2TanA = _tangent(vc2iCell, vc2iOther, vc2iPrev, vc2iCell, vc2Dir)
+		if objPiece.bolJunctionB:
+			var dicB: Dictionary = _junction_out(vc2iCell, vc2iOther, vc2iNext, vc2iCell, -vc2Dir)
+			objPiece.vc2TanB = -(dicB["tan"] as Vector2)
+			objPiece.bolBranchB = dicB["branch"]
+		else:
+			objPiece.vc2TanB = _tangent(vc2iCell, vc2iOther, vc2iNext, vc2iCell, vc2Dir)
 		objPiece.bolRamp = _is_ramp_edge(vc2iCell, vc2iOther)
 		arrOut.append(objPiece)
 	objMutex.lock()
@@ -422,6 +429,41 @@ func pieces_owned(vc2iCell: Vector2i) -> Array:
 	dicOwned[vc2iCell] = arrOut
 	objMutex.unlock()
 	return arrOut
+
+
+## A three-way corner (P, Q, R), seen from a piece on the border P|Q: the direction the piece
+## leaves it in (a unit vector, pointing out of the corner), and whether the piece is the
+## branch there. Of the three routes the two that are closest to a straight line carry on as
+## one smooth route (their shared direction is the line through the corner); the third peels
+## off tangentially to it (a gentle split rather than a T). vc2Self is the piece's own
+## direction out of the corner.
+func _junction_out(vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2i, vc2iFrame: Vector2i, vc2Self: Vector2) -> Dictionary:
+	var dicFallback: Dictionary = {"tan": vc2Self, "branch": false}
+	var vc2V: Vector2 = smooth_corner(vc2iP, vc2iQ, vc2iR, vc2iFrame)
+	var arrU: Array[Vector2] = [vc2Self]
+	for arrPick: Array in [[vc2iQ, vc2iR, vc2iP], [vc2iP, vc2iR, vc2iQ]]:
+		var arrFar: Array = _far_corner(arrPick[0], arrPick[1], arrPick[2])
+		if arrFar.is_empty():
+			return dicFallback
+		var vc2D: Vector2 = smooth_corner(arrPick[0], arrPick[1], arrFar[0], vc2iFrame) - vc2V
+		if vc2D.length_squared() < 1.0:
+			return dicFallback
+		arrU.append(vc2D.normalized())
+	var arrBest: Array = [0, 1]
+	var fltBest: float = 2.0
+	for arrPair: Array in [[0, 1], [0, 2], [1, 2]]:
+		var fltDot: float = arrU[int(arrPair[0])].dot(arrU[int(arrPair[1])])
+		if fltDot < fltBest:
+			fltBest = fltDot
+			arrBest = arrPair
+	var vc2T: Vector2 = (arrU[int(arrBest[1])] - arrU[int(arrBest[0])]).normalized()
+	if int(arrBest[0]) == 0 or int(arrBest[1]) == 0:
+		# On the through route: out of the corner along the line, towards our own side.
+		var vc2Out: Vector2 = vc2T if int(arrBest[1]) == 0 else -vc2T
+		return {"tan": vc2Out, "branch": false}
+	# The branch leaves along the line too, on the side it already leans to.
+	var vc2BranchOut: Vector2 = vc2T if vc2T.dot(vc2Self) > 0.0 else -vc2T
+	return {"tan": vc2BranchOut, "branch": true}
 
 
 ## The route's direction at the corner (P, Q, R), the end of the piece on the border P|Q: from

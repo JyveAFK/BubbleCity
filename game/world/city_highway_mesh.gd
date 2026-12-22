@@ -27,6 +27,8 @@ const FLT_LANE: float = 4.0
 const FLT_INNER_SHOULDER: float = 3.0
 const FLT_LINE: float = 0.3
 const Y_MARK: float = 0.04
+## A branch is drawn as merging with the through route over this share of its length.
+const FLT_MERGE: float = 0.35
 const FLT_PILLAR_EVERY: int = 2
 ## Lamps stand on alternate sections of this many sections, each side in turn.
 const INT_LAMP_EVERY: int = 2
@@ -95,6 +97,13 @@ static func _piece(objData: CityCellData, objHighways: CityHighways, objPiece: C
 		var fltT: float = float(intK) / float(intCount)
 		arrSections.append(_section_at(objData, objHighways, objSample, CityHighways.curve_point(objPiece, fltT),
 			CityHighways.curve_tangent(objPiece, fltT) if intK > 0 and intK < intCount else (objPiece.vc2TanA if intK == 0 else objPiece.vc2TanB), fltHalf))
+	# Where a branch peels off a through route it overlaps the through deck for a stretch: that
+	# part sits a hair higher, with no lines, barriers or pillars, so the through lanes read
+	# through it and nothing stands across them.
+	for intK: int in range(intCount + 1):
+		var fltAt: float = float(intK) / float(intCount)
+		if _in_merge(objPiece, fltAt):
+			arrSections[intK].fltTop += 0.03
 	var arrUnder: Array[float] = objHighways.underpass(objPiece)
 	var objRoads: CityMeshBuilder = dicB["roads"]
 	var objMarks: CityMeshBuilder = dicB["markings"]
@@ -103,39 +112,23 @@ static func _piece(objData: CityCellData, objHighways: CityHighways, objPiece: C
 	for intK: int in range(intCount):
 		var objS0: Section = arrSections[intK]
 		var objS1: Section = arrSections[intK + 1]
-		_deck(objS0, objS1, fltHalf, objRoads, objHigh, objCol)
-		_lines(objS0, objS1, objMarks)
-		_furniture(objS0, objS1, fltHalf, intK, objHigh, objCol)
 		var fltMid: float = (float(intK) + 0.5) / float(intCount)
+		var bolMerge: bool = _in_merge(objPiece, fltMid)
+		_deck(objS0, objS1, fltHalf, objRoads, objHigh, objCol)
+		if not bolMerge:
+			_lines(objS0, objS1, objMarks)
+			_furniture(objS0, objS1, fltHalf, intK, objHigh, objCol)
 		var bolGap: bool = not arrUnder.is_empty() and fltMid >= arrUnder[0] - 0.5 / float(intCount) and fltMid <= arrUnder[1] + 0.5 / float(intCount)
-		if intK % FLT_PILLAR_EVERY == 0 and not bolGap:
+		if intK % FLT_PILLAR_EVERY == 0 and not bolGap and not bolMerge:
 			_pillar(objS0, objS1, fltHalf, objHigh)
-	if objPiece.bolDiscA:
-		_disc(arrSections[0], fltHalf, objSample, objRoads, objHigh, objCol)
-	if objPiece.bolDiscB:
-		_disc(arrSections[intCount], fltHalf, objSample, objRoads, objHigh, objCol)
 	if objPiece.bolRamp:
 		_ramp(arrSections, fltHalf, 1.0, objRoads, objMarks, objHigh, objCol)
 		_ramp(arrSections, fltHalf, -1.0, objRoads, objMarks, objHigh, objCol)
 
 
-## Where three routes meet: a round deck over the three pieces' ends, so they join at one height.
-static func _disc(objS: Section, fltHalf: float, objSample: CityMeshBuilder, objRoads: CityMeshBuilder, objHigh: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
-	var intSides: int = 16
-	var fltR: float = fltHalf * 1.2
-	var pckRing: PackedVector2Array = PackedVector2Array()
-	for intI: int in range(intSides):
-		var fltA: float = TAU * float(intI) / float(intSides)
-		pckRing.append(objS.vc2C + Vector2(cos(fltA), sin(fltA)) * fltR)
-	objRoads.flat(pckRing, objS.fltTop, COL_ASPHALT)
-	objCol.flat(pckRing, objS.fltTop, COL_ASPHALT)
-	for intI: int in range(intSides):
-		var vc2P: Vector2 = pckRing[intI]
-		var vc2Q: Vector2 = pckRing[(intI + 1) % intSides]
-		var fltBP: float = _bottom(objS, objSample.ground_at(vc2P.x, vc2P.y))
-		var fltBQ: float = _bottom(objS, objSample.ground_at(vc2Q.x, vc2Q.y))
-		var vc2Out: Vector2 = ((vc2P + vc2Q) * 0.5 - objS.vc2C).normalized()
-		objHigh.quad_out(_v3(vc2P, objS.fltTop), _v3(vc2Q, objS.fltTop), _v3(vc2Q, fltBQ), _v3(vc2P, fltBP), Vector3(vc2Out.x, 0.0, vc2Out.y), COL_CONCRETE)
+## True where a branch piece runs into the through route it peels off (near its junction end).
+static func _in_merge(objPiece: CityHighways.Piece, fltT: float) -> bool:
+	return (objPiece.bolBranchA and fltT < FLT_MERGE) or (objPiece.bolBranchB and fltT > 1.0 - FLT_MERGE)
 
 
 ## The frontage road beside the deck on each side, from kerb to kerb with a pavement either
