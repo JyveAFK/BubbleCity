@@ -21,6 +21,10 @@ const FLT_SMOOTH: float = 20.0
 const FLT_INLAND: float = 4.0
 ## Piers keep this far from where a bridge lands, metres.
 const FLT_BRIDGE_CLEAR: float = 45.0
+## A pier stays inside its own district, this far in from the district's border, so none
+## crosses a cell boundary into the next cell's water (Jyve, 2026-12-22), metres. Cranes
+## overhang their deck a little, hence the margin.
+const FLT_BORDER_MARGIN: float = 4.0
 
 
 ## Fills objData.arrPiers (shore districts only; call after CityShore.build).
@@ -99,6 +103,16 @@ static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
 ## True if the pier is over water all the way out (both edges and a little past the end),
 ## clear of bridges and of the piers already placed.
 static func _fits(objData: CityCellData, objRegion: CityRegion, objPier: CityCellData.Pier) -> bool:
+	# The whole deck, and the line a little past its end, must lie inside the district.
+	var pckInside: PackedVector2Array = CityGeom.inset_convex(objData.pckPolygon, FLT_BORDER_MARGIN)
+	if pckInside.size() < 3:
+		return false
+	for vc2Corner: Vector2 in objPier.pckPolygon:
+		if not CityGeom.contains_convex(pckInside, vc2Corner):
+			return false
+	var vc2Past: Vector2 = objPier.vc2Root + objPier.vc2Dir * (objPier.fltLength + 8.0)
+	if not CityGeom.contains_convex(pckInside, vc2Past):
+		return false
 	for vc2B: Vector2 in objData.pckBridgeEnds:
 		if CityGeom.closest_on_segment(vc2B, objPier.vc2Root, objPier.vc2Root + objPier.vc2Dir * objPier.fltLength).distance_to(vc2B) \
 				< FLT_BRIDGE_CLEAR + objPier.fltWidth * 0.5:
