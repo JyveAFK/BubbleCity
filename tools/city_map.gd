@@ -103,6 +103,8 @@ func _run() -> void:
 			_draw_roads(objData)
 		_draw_m3(objData)
 	for objData: CityCellData in arrCells:
+		_draw_highways(objData)
+	for objData: CityCellData in arrCells:
 		_draw_border(objData)
 		if bolIds:
 			_draw_text(objData, "%d,%d" % [objData.vc2iCell.x, objData.vc2iCell.y])
@@ -191,6 +193,18 @@ func _draw_m3(objData: CityCellData) -> void:
 	for objB: CityCellData.RuralBuilding in objData.arrRural:
 		var vc2P: Vector2 = _pixel(objData, objB.vc2Position)
 		_line(vc2P, vc2P, maxf(8.0 / fltMpp, 1.0), Color(0.95, 0.75, 0.45))
+
+
+## The big loops (CityHighways): main loops bright green, downtown loops cyan, ramps white dots.
+func _draw_highways(objData: CityCellData) -> void:
+	var fltWidth: float = maxf(objData.fltOriginX * 0.0 + 45.0 / fltMpp, 2.0)
+	for varPiece: Variant in objData.arrHighways:
+		var objPiece: CityHighways.Piece = varPiece
+		var colLine: Color = Color(0.45, 1.0, 0.1) if objPiece.intLevel == CityHighways.Level.MAIN else Color(0.2, 0.9, 1.0)
+		_line(_pixel(objData, objPiece.vc2A), _pixel(objData, objPiece.vc2B), fltWidth, colLine)
+		if objPiece.bolRamp:
+			var vc2P: Vector2 = _pixel(objData, (objPiece.vc2A + objPiece.vc2B) * 0.5)
+			_line(vc2P, vc2P, maxf(120.0 / fltMpp, 4.0), Color.WHITE)
 
 
 func _draw_border(objData: CityCellData) -> void:

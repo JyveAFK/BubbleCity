@@ -18,7 +18,7 @@ extends RefCounted
 ## chunk's collision shape). M3 adds "details" (doors, signs, roof clutter, bollards, lamps),
 ## "cables" and "village" (the buildings out past the city).
 const STR_SURFACES: Array[String] = ["ground", "water", "roads", "markings", "slabs", "street", "low", "tall", "details", "cables",
-	"village", "debug", "collision"]
+	"village", "highway", "debug", "collision"]
 ## Buildings at least this tall go in the "tall" surface, drawn to the horizon; lower ones
 ## stop being drawn far away.
 const FLT_TALL: float = 30.0
@@ -69,6 +69,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		_build_ground(objData, dicBuilders["ground"])
 		CityStreets.build_bridges(objData, dicBuilders)
 		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"])
+	CityHighwayMesh.build(objData, dicBuilders)
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
 		if dicBuilders[strName].is_empty():

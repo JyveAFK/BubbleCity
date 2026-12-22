@@ -824,6 +824,41 @@ Written, not yet run (Jyve runs it first).
 - The PNG map tool also draws piers (ferry terminals in cyan), village lanes and rural
   buildings.
 
+### Highways and walls (as built, PR 1: highways)
+
+Jyve 2026-12-22: huge smoothed loops that follow the district borders and split the city up,
+about 6 miles (9.7 km) across, with smaller loops through downtown. One type per city
+(highway or wall; walls, gates and the sea wall option come in the next PR). Downtown loops
+are always raised highways. The player can get up on a highway at rare junctions
+(`fltJunctionMinDistance`, 0 turns them off). Over water a highway is a bridge.
+
+- **Route** (`CityHighways`): a coarse jittered grid of region sites (`fltLoopSize`; a finer
+  one, `fltDowntownLoopSize`, for downtown). A district belongs to the region with the nearest
+  site. A border between two districts is on the main loop when their regions differ, and on a
+  downtown loop when their downtown regions differ and one is dense (`fltDowntownDensity`).
+  This needs only the two ids, so every district agrees; region outlines are closed, so loops
+  never dead-end, and where three regions meet three routes join (a junction corner).
+- **Smoothing**: each corner of the chain becomes the weighted average of the corners
+  `intRouteSmoothing` steps either side (pinned at junction corners). The chain is walked
+  from world positions, so each corner's smoothed position is the same from every cell.
+- **Pieces**: the lower-id district of a route border draws it (a `Piece`: smoothed ends and
+  direction at each end). Each district also knows its own and its neighbours' pieces
+  (`arrHighwaysNear`) to clear lots within the deck's width plus `fltHighwayClear`, and to cut
+  roads: a road meeting the deck stops at it unless the deck's underside is higher than
+  `fltHighwayClearance` there.
+- **Height**: `raise_at(world x, z)`, slow value noise from 0 (at grade, on an embankment) to
+  `fltHighwayRaise` (17 m, 4 to 5 storeys), the same in every district; over water at least
+  three quarters raised; the deck follows the smoothed hills.
+- **Meshing** (`CityHighwayMesh`, new "highway" surface): deck (road shader), median and
+  parapet barriers, lane lines, lamps, girder sides, pillars with a crossbeam every 32 m
+  where raised, collision for the deck and barriers.
+- **Ramps**: one per pair of neighbouring regions at the midpoint of their sites, thinned so
+  no two anchors are closer than the minimum distance (half that downtown), moved to the
+  nearest dry route border: a pair of sloping strips beside the deck. They are not yet joined
+  to the street network, and their slope depends on the piece's length (first pass).
+- The PNG map tool draws main loops green, downtown loops cyan and ramps as white squares.
+- Title: "Big loops" Off / Highways (`GameSettings.intRouteKind`).
+
 ## 13. Open questions
 
 None at the moment.

@@ -51,6 +51,7 @@ func _enter_tree() -> void:
 		resCitySettings = load(STR_SETTINGS_PATH) as CitySettings
 	resCitySettings = resCitySettings.duplicate(true) as CitySettings
 	resCitySettings.intMasterSeed = GameSettings.intCitySeed
+	resCitySettings.intRouteKind = GameSettings.intRouteKind
 	var intPreset: int = clampi(GameSettings.intRegionPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
 	if intPreset > 0:
 		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset

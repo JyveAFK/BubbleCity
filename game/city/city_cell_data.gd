@@ -222,6 +222,13 @@ var arrRural: Array[RuralBuilding] = []
 var arrVillageRoads: Array[Road] = []
 
 
+## The big loops (CityHighways): the route pieces this cell draws (local to it), and the ones
+## that matter to it (its own and its neighbours') as [Piece, Vector2 shift to this cell], for
+## clearing blocks and cutting roads. Both are empty where there are no loops.
+var arrHighways: Array = []
+var arrHighwaysNear: Array = []
+
+
 ## A local position as world metres (x, z), in 64-bit floats.
 func to_world(vc2Local: Vector2) -> Array[float]:
 	var arrOut: Array[float] = [fltOriginX + float(vc2Local.x), fltOriginZ + float(vc2Local.y)]

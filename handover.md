@@ -62,6 +62,8 @@ Known open items:
 2. Sea wall top z-fighting: the wall face shared a plane with the park slab's side. The face now stands 3 cm out. Not seen directly in the cloud render, so check it in game.
 3. Footpath gaps: strips left wedge gaps where the shoreline turns. Wedges are filled.
 
+**Highways and walls** (Jyve 2026-12-22): PR 1 adds the raised highway loops (`city_highways.gd`, `city_highway_mesh.gd`, title "Big loops"). Next PR: walls, gates every few km, the sea wall option; ramps still need joining to the street network.
+
 ## 6. Next
 
 M4 is split in two PRs (Jyve, 2026-12-21) so the ground can be checked before anything is planted on it:

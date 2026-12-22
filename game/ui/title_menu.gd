@@ -44,6 +44,8 @@ func _ready() -> void:
 		func(intIndex: int) -> void: GameSettings.intTimeOfNight = intIndex), 160.0))
 	nodColumn.add_child(Ui.row("Region", Ui.options(CityRegionPreset.STR_PRESET_NAMES, GameSettings.intRegionPreset,
 		func(intIndex: int) -> void: GameSettings.intRegionPreset = intIndex), 160.0))
+	nodColumn.add_child(Ui.row("Big loops", Ui.options(["Off", "Highways"], GameSettings.intRouteKind,
+		func(intIndex: int) -> void: GameSettings.intRouteKind = intIndex), 160.0))
 	nodStart = Ui.button("Start", func() -> void:
 		GameSettings.save_settings()
 		start_pressed.emit(), 60.0)

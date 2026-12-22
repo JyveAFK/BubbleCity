@@ -49,6 +49,9 @@ static var intTimeOfNight: int = CityNight.TimeOfNight.MIDNIGHT
 ## The region preset picked on the title screen (CityRegionPreset.STR_PRESET_PATHS): 0 keeps
 ## the one in the city settings.
 static var intRegionPreset: int = 0
+## The big loops picked on the title screen (CitySettings.RouteKind): none, highways (walls
+## come later).
+static var intRouteKind: int = CitySettings.RouteKind.HIGHWAY
 
 static var dicDefaultEvents: Dictionary[String, Array] = {}
 static var bolSetUp: bool = false
@@ -121,6 +124,7 @@ static func save_settings() -> void:
 	objConfig.set_value("city", "previous_seed", intPreviousSeed)
 	objConfig.set_value("city", "time_of_night", intTimeOfNight)
 	objConfig.set_value("city", "region_preset", intRegionPreset)
+	objConfig.set_value("city", "route_kind", intRouteKind)
 	for strAction: String in DIC_ACTIONS:
 		objConfig.set_value("controls", strAction, InputMap.action_get_events(strAction))
 	objConfig.save(STR_PATH)
@@ -143,6 +147,7 @@ static func load_settings() -> void:
 	intPreviousSeed = clampi(int(objConfig.get_value("city", "previous_seed", intPreviousSeed)), -1, INT_MAX_SEED)
 	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
 	intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", intRegionPreset)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
+	intRouteKind = clampi(int(objConfig.get_value("city", "route_kind", intRouteKind)), 0, CitySettings.RouteKind.HIGHWAY)
 	for strAction: String in DIC_ACTIONS:
 		if not objConfig.has_section_key("controls", strAction):
 			continue
