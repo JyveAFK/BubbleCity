@@ -67,16 +67,13 @@ class Road:
 	var fltBaseEnd: float = 0.0
 
 	## The road's height fltS metres along it from vc2A (0 on the flat ground). Over a bridge
-	## the deck follows the ground's height at each end of the crossing, and an arched bridge
-	## climbs over fltRamp at each end (by fltRise), then stays level; the same in every cell
+	## the deck follows the ground's height at each end of the crossing, and climbs over fltRamp at each end (by fltRise), then stays level; the same in every cell
 	## the crossing passes through.
 	func height_at(fltS: float) -> float:
 		if intDeck == 0 or fltSpanLength <= 0.0:
 			return 0.0
 		var fltT: float = clampf((fltS - fltSpanStart) / fltSpanLength, 0.0, 1.0)
 		var fltBase: float = lerpf(fltBaseStart, fltBaseEnd, fltT)
-		if intDeck != 1:
-			return fltBase
 		var fltR: float = minf(fltRamp / fltSpanLength, 0.5)
 		if fltR <= 0.0:
 			return fltBase

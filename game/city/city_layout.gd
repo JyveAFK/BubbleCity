@@ -47,6 +47,8 @@ const FLT_BRIDGE_LEAD: float = 24.0
 ## (rise per metre), so a long bridge stays level across the water.
 const FLT_BRIDGE_RAMP: float = 60.0
 const FLT_BRIDGE_GRADE: float = 0.08
+## How far the ends of a floating bridge climb above the middle, metres.
+const FLT_FLOATING_RISE: float = 2.5
 
 var resSettings: CitySettings
 var objRegion: CityRegion
@@ -1589,11 +1591,13 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 	var vc2FullA: Vector2 = objRoad.vc2A
 	var vc2FullB: Vector2 = objRoad.vc2B
 	var bolBridgeable: bool = objRoad.intClass == CityCellData.RoadClass.ARTERIAL
+	var bolAvenue: bool = false
 	if objRoad.intClass == CityCellData.RoadClass.DIAGONAL and dicAvenues.has(objRoad.intRoadId):
 		var arrLine: Array = dicAvenues[objRoad.intRoadId]
 		vc2FullA = arrLine[0]
 		vc2FullB = arrLine[1]
 		bolBridgeable = true
+		bolAvenue = true
 	var fltFullLen: float = vc2FullA.distance_to(vc2FullB)
 	if fltFullLen < 1.0:
 		if not bolBridgesOnly:
@@ -1609,7 +1613,7 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 		fltU1 = fltSwap
 	# Bridges run on FLT_BRIDGE_LEAD past each shore, so the runs are looked up that much wider.
 	var arrRaw: Array[Vector3] = _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, maxf(fltU0 - FLT_BRIDGE_LEAD, 0.0),
-		minf(fltU1 + FLT_BRIDGE_LEAD, fltFullLen), bolBridgeable)
+		minf(fltU1 + FLT_BRIDGE_LEAD, fltFullLen), bolBridgeable, bolAvenue)
 	var arrRuns: Array[Vector3] = []
 	var arrShores: Array[Vector2] = [] # each run's true shores (from, to), aligned with arrRuns
 	for intR: int in range(arrRaw.size()):
@@ -1629,7 +1633,7 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 	var pckLandings: PackedFloat32Array = PackedFloat32Array()
 	if bolBridgeable:
 		for vc3Near: Vector3 in _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, maxf(fltU0 - FLT_BRIDGE_APPROACH - 12.0, 0.0),
-				minf(fltU1 + FLT_BRIDGE_APPROACH + 12.0, fltFullLen), true):
+				minf(fltU1 + FLT_BRIDGE_APPROACH + 12.0, fltFullLen), true, bolAvenue):
 			if int(vc3Near.z) > 0:
 				pckLandings.append(vc3Near.x)
 				pckLandings.append(vc3Near.y)
@@ -1708,9 +1712,12 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 					objPiece.fltBaseStart = CityGen.ground_height(objData.fltOriginX + vc2Start.x, objData.fltOriginZ + vc2Start.y)
 					objPiece.fltBaseEnd = CityGen.ground_height(objData.fltOriginX + vc2End.x, objData.fltOriginZ + vc2End.y)
 					break
+			objPiece.fltRamp = minf(FLT_BRIDGE_RAMP, objPiece.fltSpanLength * 0.5)
 			if objPiece.intDeck == CityCellData.Deck.BRIDGE:
-				objPiece.fltRamp = minf(FLT_BRIDGE_RAMP, objPiece.fltSpanLength * 0.5)
 				objPiece.fltRise = minf(resSettings.fltBridgeRise, objPiece.fltRamp * FLT_BRIDGE_GRADE)
+			else:
+				# Floating bridges climb only a little, off the water's edge and over the seawall.
+				objPiece.fltRise = minf(FLT_FLOATING_RISE, objPiece.fltRamp * FLT_BRIDGE_GRADE)
 			arrOut.append(objPiece)
 
 
@@ -1803,7 +1810,7 @@ static func _add_stretch(arrOut: Array[Vector4], fltA: float, fltB: float, bolDe
 ## is tested every FLT_WATER_STEP metres from its start, so every cell sees the same
 ## stretches; a bridgeable stretch is followed past [fltU0, fltU1] to its true ends, and each
 ## end is found to about half a metre.
-func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFullLen: float, fltU0: float, fltU1: float, bolBridgeable: bool) -> Array[Vector3]:
+func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFullLen: float, fltU0: float, fltU1: float, bolBridgeable: bool, bolAvenue: bool = false) -> Array[Vector3]:
 	var fltStep: float = FLT_WATER_STEP
 	var fltMaxSpan: float = objRegion.resPreset.fltBridgeMaxSpan
 	var arrOut: Array[Vector3] = []
@@ -1838,8 +1845,8 @@ func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFul
 			var vc2LandB: Vector2 = vc2FullA + vc2Dir * (fltTo + 2.0)
 			if cell_builds(cell_at(objData.fltOriginX + vc2LandA.x, objData.fltOriginZ + vc2LandA.y)) \
 					and cell_builds(cell_at(objData.fltOriginX + vc2LandB.x, objData.fltOriginZ + vc2LandB.y)) \
-					and _dry_beyond(objData, vc2FullA, vc2Dir, fltFullLen, fltFrom, -1.0) \
-					and _dry_beyond(objData, vc2FullA, vc2Dir, fltFullLen, fltTo, 1.0):
+					and _dry_beyond(objData, vc2FullA, vc2Dir, fltFullLen, fltFrom, -1.0, bolAvenue) \
+					and _dry_beyond(objData, vc2FullA, vc2Dir, fltFullLen, fltTo, 1.0, bolAvenue):
 				intKind = CityCellData.Deck.BRIDGE
 				var vc2Mid: Vector2 = vc2FullA + vc2Dir * ((fltFrom + fltTo) * 0.5)
 				if fltTo - fltFrom >= resSettings.fltFloatingBridgeMin and objRegion.is_lake(objData.fltOriginX + vc2Mid.x, objData.fltOriginZ + vc2Mid.y):
@@ -1855,12 +1862,15 @@ func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFul
 ## that would land on a spit or islet too small to have a road on it (Jyve, 2026-12-19: a
 ## stub of bridge standing out from the shore) isn't built. Asks only the line, so every
 ## cell decides the same.
-func _dry_beyond(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFullLen: float, fltAt: float, fltSign: float) -> bool:
+func _dry_beyond(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFullLen: float, fltAt: float, fltSign: float, bolAvenue: bool) -> bool:
 	var fltD: float = 5.0
 	while fltD <= FLT_ISLAND_ROAD:
 		var fltU: float = fltAt + fltSign * fltD
 		if fltU < 0.0 or fltU > fltFullLen:
-			return true
+			# A diagonal avenue goes on past the line's end as another district's road. An
+			# arterial's line stops at a border junction, so a bridge landing less than the
+			# island length from it would land on a spit with no road on (Jyve, 2026-12-22).
+			return bolAvenue
 		if _line_wet(objData, vc2FullA, vc2Dir, fltU):
 			return false
 		fltD += FLT_WATER_STEP
