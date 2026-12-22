@@ -20,6 +20,10 @@ var nodCamera: Node3D
 var resSettings: CitySettings
 
 var dicChunks: Dictionary[Vector2i, CityChunk] = {}
+## Built chunks that left the ring, kept out of the scene (still alive) so they can be swapped
+## back in without being made again: cell -> chunk. Not freed by the tree, so this frees them.
+var dicCache: Dictionary[Vector2i, CityChunk] = {}
+var intCacheBytes: int = 0
 ## Cells being made: cell -> WorkerThreadPool task id.
 var dicTasks: Dictionary[Vector2i, int] = {}
 ## Finished work waiting to be added (filled by the workers): cell -> [data, surfaces, generation].
@@ -66,6 +70,7 @@ func _process(_fltDelta: float) -> void:
 		_drop_far()
 	elif vc2Heading.dot(vc2SortedHeading) < 0.95:
 		_sort_wanted() # Turned more than about 18 degrees: build order changes.
+	_reuse_cached()
 	_collect()
 	_start_tasks()
 	_add_ready()
@@ -167,8 +172,78 @@ func _drop_far() -> void:
 		if fltDx * fltDx + fltDz * fltDz > fltKeep * fltKeep:
 			arrDrop.append(vc2iCell)
 	for vc2iCell: Vector2i in arrDrop:
-		dicChunks[vc2iCell].queue_free()
-		dicChunks.erase(vc2iCell)
+		_retire(vc2iCell)
+	_trim_cache()
+
+
+## Takes a chunk out of the scene and keeps it for reuse (or frees it if the cache is off).
+func _retire(vc2iCell: Vector2i) -> void:
+	var nodChunk: CityChunk = dicChunks[vc2iCell]
+	dicChunks.erase(vc2iCell)
+	if resSettings.fltCacheMemoryMb <= 0.0:
+		nodChunk.queue_free()
+		return
+	remove_child(nodChunk) # Out of the tree: no drawing, no collision, nothing to update.
+	if dicCache.has(vc2iCell):
+		_free_cached(vc2iCell)
+	dicCache[vc2iCell] = nodChunk
+	intCacheBytes += nodChunk.intBytes
+
+
+func _free_cached(vc2iCell: Vector2i) -> void:
+	var nodChunk: CityChunk = dicCache[vc2iCell]
+	dicCache.erase(vc2iCell)
+	intCacheBytes -= nodChunk.intBytes
+	nodChunk.free()
+
+
+## Frees kept chunks that are too far from the camera, then the furthest while over the
+## memory limit.
+func _trim_cache() -> void:
+	if dicCache.is_empty():
+		return
+	var arrAt: Array[float] = _camera_world_xz()
+	var fltKeep: float = fltRing * resSettings.fltCacheKeepFactor + objLayout.fltCell
+	var dicDist: Dictionary[Vector2i, float] = {}
+	for vc2iCell: Vector2i in dicCache.keys():
+		var arrSite: Array[float] = objLayout.site_world(vc2iCell)
+		var fltDx: float = arrSite[0] - arrAt[0]
+		var fltDz: float = arrSite[1] - arrAt[1]
+		var fltD: float = sqrt(fltDx * fltDx + fltDz * fltDz)
+		if fltD > fltKeep:
+			_free_cached(vc2iCell)
+		else:
+			dicDist[vc2iCell] = fltD
+	var intLimit: int = int(resSettings.fltCacheMemoryMb * 1048576.0)
+	if intCacheBytes <= intLimit:
+		return
+	var arrOrder: Array[Vector2i] = dicDist.keys()
+	arrOrder.sort_custom(func(vc2iA: Vector2i, vc2iB: Vector2i) -> bool: return dicDist[vc2iA] > dicDist[vc2iB])
+	for vc2iCell: Vector2i in arrOrder:
+		if intCacheBytes <= intLimit:
+			break
+		_free_cached(vc2iCell)
+
+
+## Swaps wanted cells that are in the cache back into the scene, nearest first, within the
+## frame's time budget (the same one as new cells).
+func _reuse_cached() -> void:
+	if dicCache.is_empty():
+		return
+	var intStart: int = Time.get_ticks_usec()
+	for vc2iCell: Vector2i in arrWanted:
+		if not dicCache.has(vc2iCell):
+			continue
+		if Time.get_ticks_usec() - intStart > int(resSettings.fltAddBudgetMs * 1000.0):
+			return
+		var nodChunk: CityChunk = dicCache[vc2iCell]
+		dicCache.erase(vc2iCell)
+		intCacheBytes -= nodChunk.intBytes
+		nodChunk.set_debug(bolDebug)
+		add_child(nodChunk)
+		_place(nodChunk)
+		dicChunks[vc2iCell] = nodChunk
+		chunk_added.emit(vc2iCell)
 
 
 ## Finished tasks: tidy them up (their results are already waiting in dicResults).
@@ -193,7 +268,7 @@ func _start_tasks() -> void:
 	for vc2iCell: Vector2i in arrWanted:
 		if dicTasks.size() >= intMaxTasks:
 			return
-		if dicChunks.has(vc2iCell) or dicTasks.has(vc2iCell) or dicFailed.has(vc2iCell):
+		if dicChunks.has(vc2iCell) or dicCache.has(vc2iCell) or dicTasks.has(vc2iCell) or dicFailed.has(vc2iCell):
 			continue
 		objMutex.lock()
 		var bolWaiting: bool = dicResults.has(vc2iCell)
@@ -293,6 +368,7 @@ func _place(nodChunk: CityChunk) -> void:
 func _on_origin_shifted(_vc3Offset: Vector3) -> void:
 	for vc2iCell: Vector2i in dicChunks:
 		_place(dicChunks[vc2iCell])
+	# Kept chunks are placed again when they come back (_reuse_cached), so nothing to move.
 	vc2LastCentre = Vector2(INF, INF)
 
 
@@ -301,9 +377,13 @@ func _on_cells_changed(arrCells: Array[Vector2i]) -> void:
 	var arrIds: Array[Vector2i] = arrCells
 	if arrIds.is_empty():
 		arrIds.assign(dicChunks.keys())
+	if arrCells.is_empty():
+		_free_all_cached()
 	for vc2iCell: Vector2i in arrIds:
 		dicGeneration[vc2iCell] = int(dicGeneration.get(vc2iCell, 0)) + 1
 		dicFailed.erase(vc2iCell)
+		if dicCache.has(vc2iCell):
+			_free_cached(vc2iCell) # Made with the old values.
 		if dicChunks.has(vc2iCell):
 			# Kept until the new one arrives? Simpler: drop it now, it is remade nearest first.
 			dicChunks[vc2iCell].queue_free()
@@ -314,6 +394,8 @@ func set_debug(bolOn: bool) -> void:
 	bolDebug = bolOn
 	for vc2iCell: Vector2i in dicChunks:
 		dicChunks[vc2iCell].set_debug(bolOn)
+	for vc2iCell: Vector2i in dicCache:
+		dicCache[vc2iCell].set_debug(bolOn)
 
 
 ## True once every cell within fltFirstRing of the camera is in the scene (the loading
@@ -342,7 +424,23 @@ func clear_all() -> void:
 	for vc2iCell: Vector2i in dicChunks:
 		dicChunks[vc2iCell].queue_free()
 	dicChunks.clear()
+	_free_all_cached()
 	vc2LastCentre = Vector2(INF, INF)
+
+
+func _free_all_cached() -> void:
+	for vc2iCell: Vector2i in dicCache:
+		dicCache[vc2iCell].free()
+	dicCache.clear()
+	intCacheBytes = 0
+
+
+func cached_count() -> int:
+	return dicCache.size()
+
+
+func cache_mb() -> float:
+	return float(intCacheBytes) / 1048576.0
 
 
 func loaded_count() -> int:
@@ -362,3 +460,4 @@ func _exit_tree() -> void:
 	for vc2iCell: Vector2i in dicTasks:
 		WorkerThreadPool.wait_for_task_completion(dicTasks[vc2iCell])
 	dicTasks.clear()
+	_free_all_cached()
