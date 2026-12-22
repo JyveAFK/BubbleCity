@@ -26,6 +26,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
 - `city_sewer.gd`: the storm drains of one cell (M7): tunnels under every arterial, diagonal and street, trench entrances in low lots, where tunnel walls open into each other, `carve` (holes in the road sheet and slabs). Stored in `CityCellData.objSewer`; made at the end of `make_cell`.
 - `city_highways.gd`: the big highway/wall loops: coarse regions, which district borders are on a route, smoothing, the pieces each district draws, ramp sites, deck height by world position (docs/DESIGN.md "Highways and walls").
+- `city_subway.gd`: the subway's data (M8): stations at district corners on a 2 km grid, loop lines on a 6 km grid with interchanges, smoothed paths, track depth, entrances; asked per district by the mesher (`stations_of`, `loops_near`, `entrance_shafts`).
 - `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values.
 - `overrides/`: value-only overrides (cell, block, water, and a rule-based provider). Applied through `CityGen`.
 
@@ -45,6 +46,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
 - `city_highway_mesh.gd`: meshes a district's highway pieces (deck, barriers, lines, lamps, pillars, ramps) into the roads, markings, "highway" and collision surfaces.
 - `city_sewer_mesh.gd`: meshes the drains into the "sewer" surface (render layer 2, not lit by the Sun) and the trench entrances (walls, ramp, mouth, railings) into "low" and "details", with collision.
+- `city_subway_mesh.gd`: meshes the subway into the "subway" surface (render layer 2) and collision: tunnels, platform halls, concourse hub, stairs, entrance buildings.
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers); village-only buildings carry ModelOverride ids.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: sky, sun and glow by time of night.
 - Shaders: `building.gdshader` (windows), `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.

@@ -540,7 +540,7 @@ and cause damage; the damage model is designed with it.
 
 Below the drains, a metro network: deeper, straighter and sparser than anything above.
 
-- **Depth**: tunnels and stations about 20 to 30 m down, always below the sewer (8 to 15 m),
+- **Depth** (as built: platforms 29 and 43 m down, see "M8 subway (as built)"): tunnels and stations about 20 to 30 m down, always below the sewer (8 to 15 m),
   so the two never collide; only the entrance shafts pass the sewer level, and they keep
   clear of drain tunnels.
 - **Stations about every 2 km.** Like the districts, they come from a jittered grid (2 km
@@ -900,3 +900,38 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
 ## 13. Open questions
 
 None at the moment.
+
+### M8 subway (as built, first pass: lines, tunnels and stations; trains come next)
+
+Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in
+Godot 4.8 (map tool and renders under the ground). Differences from section 8:
+
+- **Stations** sit at the district corner (a junction of three border roads) nearest a jittered point of
+  each 2 km square. None where one of the three districts has no city, or a border at the corner is on a
+  highway route (a station can't sit under one). Id = the square.
+- **Loops** use a 6 km grid of centres (3 station squares, jittered 20%). A ring takes one station per angular
+  bin 3.3 to 3.9 km out (6 to 10 bins), plus the interchange station towards each of the four neighbours (the
+  station nearest the middle of the two centres, forced onto both rings). Stations are then dropped from a
+  ring until no span has more than `fltSubwayMaxUnderwater` (900 m) under water and no station turns the line
+  by more than 115 degrees. A ring left with under three stations is no loop, so water-heavy regions have
+  fewer loops (the neighbour may then not share a station with it, which section 8 wanted always). The ring is
+  smoothed with a closed Catmull-Rom spline (about 40 m samples). It does not yet follow the arterials, and
+  tight bends are not cut straight under blocks. Lines run 20 to 27 km.
+- **Depth** (changed from the 20 to 30 m of section 8 to leave the drains alone, agreed with the sewers
+  thread): platform floors 29 m down on even loop squares and 43 m on odd (neighbours always differ, so
+  crossing loops never touch). The track follows a low-pass of the lowest ground within about 500 m, so it is
+  never shallower than that, and is level through each 140 m platform hall. Concourse ceiling 17 m down,
+  floor 21.5 m. Drains stay within 13.5 m of the ground.
+- **Entrances**: 2 to 4 per station, a small building on the pavement beside one of the three roads, 48 to 58 m
+  from the junction, with a lit door and a sign in the line's colour. The stair runs parallel to the road, at
+  least 6 m from its centreline, never across it, down to a level corridor into the concourse. `CitySubway.entrance_shafts(cell)`
+  returns the stair footprints for the drains to keep clear of. Entrance sites were not reserved in the layout
+  yet, so a building may overlap a lot's edge.
+- **Not yet**: stairs from the concourse down to the platforms (the hall roof is closed), the interchange link
+  between the two levels, openings from the entrance buildings into the stairs for walking, trains and riding,
+  `CitySubwayOverride`, station names on a map, links to the drains, subway lines under walls.
+- **Look**: tunnels are drawn from the inside only (two tracks, ledge, lights, a stripe in the line's colour) in the
+  "subway" surface on render layer 2, like the drains; fly under the ground with U to see them.
+- **Options**: title row "Subway" On/Off (`GameSettings.bolSubway`), `CitySettings.bolSubway`,
+  `fltSubwaySpacing`, `fltSubwayMaxUnderwater`. The map tool draws loops in their colour, stations as white
+  squares (bigger at interchanges) and entrances as yellow dots.
