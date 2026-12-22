@@ -10,13 +10,12 @@ extends NoiseTerrainSettings
 ##   sea walls and bridges keep working.
 ## - Mountain bands: the region's foothills and mountains (CityRegion.mountain_height) with
 ##   NoisyTerrain's own ridge noise on top.
-## - Water: a shallow bed under the water level.
+## - Water: 0, like flat land, so meshes that sit on the shoreline (sea walls, footpaths) are
+##   never pulled down. The far ground will need a real bed (not done yet).
 
 ## The ripple on top of the hills: metres tall and across.
 const FLT_RIPPLE_HEIGHT: float = 6.0
 const FLT_RIPPLE_SIZE: float = 600.0
-## Water bed depth under the water level, metres.
-const FLT_BED_DEPTH: float = 4.0
 ## Shore fade: no hills within FLT_SHORE_NEAR of water, full hills beyond FLT_SHORE_FAR.
 const FLT_SHORE_NEAR: float = 60.0
 const FLT_SHORE_FAR: float = 450.0
@@ -70,7 +69,7 @@ func _noise_height(fltX: float, fltZ: float) -> float:
 	var resPreset: CityRegionPreset = objRegion.resPreset
 	var vc4S: Vector4 = objRegion.sample_packed(fltX, fltZ)
 	if vc4S.x > 0.5:
-		return resPreset.fltWaterLevel - FLT_BED_DEPTH
+		return 0.0
 	var fltOut: float = hills(fltX, fltZ) * _shore_factor(fltX, fltZ)
 	var fltMountain: float = objRegion.mountain_height(fltX, fltZ)
 	if fltMountain > 0.0:

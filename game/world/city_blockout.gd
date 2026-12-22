@@ -51,8 +51,12 @@ const COL_POI: Color = Color(0.2, 0.95, 1.0, 3.0)
 ## "collision", which is the collision triangles' corners (PackedVector3Array).
 static func build(objData: CityCellData) -> Dictionary:
 	var dicBuilders: Dictionary[String, CityMeshBuilder] = {}
+	var vc2World: Vector2 = Vector2(float(objData.vc2iCell.x), float(objData.vc2iCell.y)) * CityGen.cell_size()
 	for strName: String in STR_SURFACES:
 		dicBuilders[strName] = CityMeshBuilder.new()
+		# The water sits at its own level, not on the hills (M4); everything else follows the ground.
+		if strName != "water":
+			dicBuilders[strName].use_terrain(vc2World.x, vc2World.y)
 	_build_debug(objData, dicBuilders["debug"])
 	if objData.bolBuilt:
 		CityStreets.build(objData, dicBuilders)
@@ -133,7 +137,9 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 				else:
 					objSlabs.flat(objLot.pckPolygon, Y_SLAB + 0.05, colLot)
 				if objLot.intType == CityCellData.LotType.CONTAINERS:
+					objLow.set_pad(objLot.pckPolygon)
 					CityBuildings.containers(objData, objLot, objLow)
+					objLow.clear_pad()
 				continue
 			var objOut: CityMeshBuilder = objTall if objLot.fltHeight >= FLT_TALL else objLow
 			CityBuildings.building(objData, objLot, colLot, objOut, objDetails)

@@ -19,6 +19,11 @@ static func setup_terrain(resLayout: CityLayout, intSeed: int) -> void:
 	objTerrain.setup(resLayout.objRegion, intSeed)
 
 
+## The size of a district cell, metres (400 until the world loads).
+static func cell_size() -> float:
+	return objLayout.fltCell if objLayout != null else 400.0
+
+
 ## The ground's height (metres) at world x, z: 0 until the world loads, then the region's
 ## ground plus hills (CityTerrainSettings). Safe on worker threads.
 static func ground_height(fltX: float, fltZ: float) -> float:

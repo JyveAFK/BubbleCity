@@ -771,6 +771,21 @@ static func on_land(objData: CityCellData, pckPoly: PackedVector2Array) -> Array
 ## Where the crossing starts or ends in this piece the deck runs a little onto the land.
 static func _bridge(objData: CityCellData, objRoad: CityCellData.Road, objRoads: CityMeshBuilder, objMarks: CityMeshBuilder,
 		objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	# A bridge deck is at its own height over the water, not on the hills (M4).
+	var arrOn: Array[bool] = [objRoads.bolTerrain, objMarks.bolTerrain, objStreet.bolTerrain, objCol.bolTerrain]
+	objRoads.bolTerrain = false
+	objMarks.bolTerrain = false
+	objStreet.bolTerrain = false
+	objCol.bolTerrain = false
+	_bridge_deck(objData, objRoad, objRoads, objMarks, objStreet, objCol)
+	objRoads.bolTerrain = arrOn[0]
+	objMarks.bolTerrain = arrOn[1]
+	objStreet.bolTerrain = arrOn[2]
+	objCol.bolTerrain = arrOn[3]
+
+
+static func _bridge_deck(objData: CityCellData, objRoad: CityCellData.Road, objRoads: CityMeshBuilder, objMarks: CityMeshBuilder,
+		objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltLen: float = objRoad.length()
 	if fltLen < 0.5:
 		return
