@@ -634,9 +634,12 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		var vc3Water: Vector3 = Vector3(-vc2In.x, 0.0, -vc2In.y)
 		var vc2PW: Vector2 = vc2P - vc2In * FLT_WALL_OUT
 		var vc2QW: Vector2 = vc2Q - vc2In * FLT_WALL_OUT
-		objStreet.quad_out(_v3(vc2PW, Y_PARK), _v3(vc2QW, Y_PARK), _v3(vc2QW, fltLow), _v3(vc2PW, fltLow), vc3Water, COL_SEAWALL)
-		objCol.quad_out(_v3(vc2P, Y_PARK), _v3(vc2Q, Y_PARK), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
-		if _near_bridge(objData, (vc2P + vc2Q) * 0.5):
+		# The wall opens where a bridge's road crosses the shore (it would stand up through the deck).
+		var bolBridgeRoad: bool = objData.near_bridge_corridor(vc2P, vc2Q, 0.5)
+		if not bolBridgeRoad:
+			objStreet.quad_out(_v3(vc2PW, Y_PARK), _v3(vc2QW, Y_PARK), _v3(vc2QW, fltLow), _v3(vc2PW, fltLow), vc3Water, COL_SEAWALL)
+			objCol.quad_out(_v3(vc2P, Y_PARK), _v3(vc2Q, Y_PARK), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
+		if bolBridgeRoad or _near_bridge(objData, (vc2P + vc2Q) * 0.5) or objData.near_bridge_corridor(vc2P, vc2Q, fltWalk + 1.0):
 			continue
 		if fltWalk > 0.5:
 			var pckWalk: PackedVector2Array = PackedVector2Array([vc2P, vc2Q, vc2Q + vc2In * fltWalk, vc2P + vc2In * fltWalk])

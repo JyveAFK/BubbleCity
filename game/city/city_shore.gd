@@ -88,6 +88,8 @@ static func _make_band(objData: CityCellData, pckSegments: PackedVector2Array, f
 			if vc2End.distance_to(vc2Mid) < FLT_BRIDGE_CLEAR:
 				bolBridge = true
 				break
+		if not bolBridge and objData.near_bridge_corridor(vc2P, vc2Q, fltWidth + 2.0):
+			bolBridge = true
 		if bolBridge:
 			continue
 		# Land is on the left of P -> Q, the water on the right.

@@ -40,6 +40,13 @@ const FLT_ISLAND_ROAD: float = 60.0
 const FLT_EDGE_STEP: float = 5.0
 ## Near where a bridge lands the road's edges may be close to the water (it goes on).
 const FLT_BRIDGE_APPROACH: float = 60.0
+## A bridge's deck starts this far back on the land (so it climbs over the grass and the
+## seawall instead of meeting them at the water's edge), metres.
+const FLT_BRIDGE_LEAD: float = 24.0
+## The climb at each end of a bridge, from where its deck starts, and the steepest it is
+## (rise per metre), so a long bridge stays level across the water.
+const FLT_BRIDGE_RAMP: float = 60.0
+const FLT_BRIDGE_GRADE: float = 0.08
 
 var resSettings: CitySettings
 var objRegion: CityRegion
@@ -1600,7 +1607,23 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 		var fltSwap: float = fltU0
 		fltU0 = fltU1
 		fltU1 = fltSwap
-	var arrRuns: Array[Vector3] = _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, fltU0, fltU1, bolBridgeable)
+	# Bridges run on FLT_BRIDGE_LEAD past each shore, so the runs are looked up that much wider.
+	var arrRaw: Array[Vector3] = _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, maxf(fltU0 - FLT_BRIDGE_LEAD, 0.0),
+		minf(fltU1 + FLT_BRIDGE_LEAD, fltFullLen), bolBridgeable)
+	var arrRuns: Array[Vector3] = []
+	var arrShores: Array[Vector2] = [] # each run's true shores (from, to), aligned with arrRuns
+	for intR: int in range(arrRaw.size()):
+		var vc3Raw: Vector3 = arrRaw[intR]
+		var fltRunA: float = vc3Raw.x
+		var fltRunB: float = vc3Raw.y
+		if int(vc3Raw.z) > 0:
+			var fltPrevEnd: float = arrRaw[intR - 1].y if intR > 0 else 0.0
+			var fltNextStart: float = arrRaw[intR + 1].x if intR + 1 < arrRaw.size() else fltFullLen
+			fltRunA = maxf(vc3Raw.x - FLT_BRIDGE_LEAD, fltPrevEnd)
+			fltRunB = minf(vc3Raw.y + FLT_BRIDGE_LEAD, fltNextStart)
+		if fltRunB > fltU0 and fltRunA < fltU1:
+			arrRuns.append(Vector3(fltRunA, fltRunB, vc3Raw.z))
+			arrShores.append(Vector2(vc3Raw.x, vc3Raw.y))
 	# Where bridges on this line land, including bridges in the neighbouring districts, so
 	# every district keeps the same approach road at a landing (no gaps at cell borders).
 	var pckLandings: PackedFloat32Array = PackedFloat32Array()
@@ -1624,17 +1647,29 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 			objDry.bolDeadB = vc4S.w > 0.5
 			arrOut.append(objDry)
 		return
+	# Each landing's carriageway strip, for the shore park to keep clear of.
+	for vc3Land: Vector3 in arrRaw:
+		if int(vc3Land.z) <= 0:
+			continue
+		var fltHalfRoad: float = objRoad.fltWidth * 0.5
+		objData.pckBridgeCorridors.append(vc2FullA + vc2Dir * (vc3Land.x + 12.0))
+		objData.pckBridgeCorridors.append(vc2FullA + vc2Dir * (vc3Land.x - 45.0))
+		objData.pckBridgeCorridorHalf.append(fltHalfRoad)
+		objData.pckBridgeCorridors.append(vc2FullA + vc2Dir * (vc3Land.y - 12.0))
+		objData.pckBridgeCorridors.append(vc2FullA + vc2Dir * (vc3Land.y + 45.0))
+		objData.pckBridgeCorridorHalf.append(fltHalfRoad)
 	var fltCursor: float = fltU0
 	var arrPieces: Array[Vector3] = [] # (from, to, deck kind; -1 for dry), along the whole line
-	for vc3Run: Vector3 in arrRuns:
+	for intRun: int in range(arrRuns.size()):
+		var vc3Run: Vector3 = arrRuns[intRun]
 		var fltA: float = maxf(vc3Run.x, fltU0)
 		var fltB: float = minf(vc3Run.y, fltU1)
 		if fltA > fltCursor:
 			arrPieces.append(Vector3(fltCursor, fltA, -1.0))
 		if int(vc3Run.z) > 0 and fltB > fltA:
 			arrPieces.append(Vector3(fltA, fltB, vc3Run.z))
-			var vc2LandA: Vector2 = vc2FullA + vc2Dir * vc3Run.x
-			var vc2LandB: Vector2 = vc2FullA + vc2Dir * vc3Run.y
+			var vc2LandA: Vector2 = vc2FullA + vc2Dir * arrShores[intRun].x
+			var vc2LandB: Vector2 = vc2FullA + vc2Dir * arrShores[intRun].y
 			objData.pckBridgeEnds.append(vc2LandA)
 			objData.pckBridgeEnds.append(vc2LandB)
 		fltCursor = maxf(fltCursor, fltB)
@@ -1668,9 +1703,14 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 				if vc3Run.x <= vc3Piece.x + 0.01 and vc3Run.y >= vc3Piece.y - 0.01:
 					objPiece.fltSpanStart = vc3Run.x - vc3Piece.x
 					objPiece.fltSpanLength = vc3Run.y - vc3Run.x
+					var vc2Start: Vector2 = vc2FullA + vc2Dir * vc3Run.x
+					var vc2End: Vector2 = vc2FullA + vc2Dir * vc3Run.y
+					objPiece.fltBaseStart = CityGen.ground_height(objData.fltOriginX + vc2Start.x, objData.fltOriginZ + vc2Start.y)
+					objPiece.fltBaseEnd = CityGen.ground_height(objData.fltOriginX + vc2End.x, objData.fltOriginZ + vc2End.y)
 					break
 			if objPiece.intDeck == CityCellData.Deck.BRIDGE:
-				objPiece.fltRise = minf(resSettings.fltBridgeRise, 0.05 * objPiece.fltSpanLength / PI)
+				objPiece.fltRamp = minf(FLT_BRIDGE_RAMP, objPiece.fltSpanLength * 0.5)
+				objPiece.fltRise = minf(resSettings.fltBridgeRise, objPiece.fltRamp * FLT_BRIDGE_GRADE)
 			arrOut.append(objPiece)
 
 
