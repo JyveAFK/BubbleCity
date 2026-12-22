@@ -101,6 +101,13 @@ const INT_MASK_32: int = 0xFFFFFFFF
 @export var fltRingMax: float = 5000.0
 ## The ring that must be built before the loading cover clears, metres.
 @export var fltFirstRing: float = 700.0
+## Build order (DESIGN.md 5): cells within fltNearFirst of the camera are always built first,
+## nearest first, so turning is never met with a hole. Beyond that, cells ahead (the way the
+## camera is moving, or facing when still) come before the sides, and the sides before behind:
+## a cell's distance is multiplied by 1 + fltBehindPenalty * (1 - cos of its angle off the
+## heading) / 2, so straight behind counts as that much further away.
+@export var fltNearFirst: float = 600.0
+@export var fltBehindPenalty: float = 2.0
 ## The ground's squares (land, water and bands), metres.
 @export var fltGroundStep: float = 20.0
 ## Worker threads making cells (0: one less than the processor count, at most 4).

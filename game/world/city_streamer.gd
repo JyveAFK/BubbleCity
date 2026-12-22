@@ -2,7 +2,8 @@ class_name CityStreamer
 extends Node3D
 ## Streams the endless city round the camera (DESIGN.md 5): every district cell whose centre
 ## is within the ring is made on a worker thread (CityLayout.make_cell, then
-## CityBlockout.build), nearest first, and added to the scene a few per frame within a time
+## CityBlockout.build), in priority order (cells near the camera first, then ahead of its
+## heading, then the sides, then behind; see CitySettings.fltNearFirst), and added to the scene a few per frame within a time
 ## budget, so flying fast never stalls a frame. Cells far behind are freed. The ring grows
 ## with the camera's height so the view from high up is filled too.
 ##
@@ -30,6 +31,12 @@ var dicFailed: Dictionary[Vector2i, bool] = {}
 ## Cells wanted now, nearest first, and the ring they were worked out for.
 var arrWanted: Array[Vector2i] = []
 var dicWanted: Dictionary[Vector2i, float] = {}
+## Build priority per wanted cell (lower first): distance, weighted by the heading.
+var dicPriority: Dictionary[Vector2i, float] = {}
+## Which way the camera is heading (unit, flat), and the heading the order was last made for.
+var vc2Heading: Vector2 = Vector2(0.0, -1.0)
+var vc2SortedHeading: Vector2 = Vector2(INF, INF)
+var vc2LastPos: Vector2 = Vector2(INF, INF)
 var vc2LastCentre: Vector2 = Vector2(INF, INF)
 var fltLastRing: float = 0.0
 var fltRing: float = 0.0
@@ -53,8 +60,11 @@ func setup(objLayoutIn: CityLayout, objOriginIn: CityOrigin, nodCameraIn: Node3D
 func _process(_fltDelta: float) -> void:
 	if objLayout == null or nodCamera == null:
 		return
+	_update_heading(_fltDelta)
 	if _update_wanted():
 		_drop_far()
+	elif vc2Heading.dot(vc2SortedHeading) < 0.95:
+		_sort_wanted() # Turned more than about 18 degrees: build order changes.
 	_collect()
 	_start_tasks()
 	_add_ready()
@@ -68,7 +78,48 @@ func _camera_world_xz() -> Array[float]:
 	return arrOut
 
 
-## The cells within the ring, nearest first. Worked out again once the camera has moved half
+## The heading: the direction the camera has been moving (smoothed) once it moves faster
+## than 3 m/s, otherwise the way it faces, flattened.
+func _update_heading(fltDelta: float) -> void:
+	var arrAt: Array[float] = _camera_world_xz()
+	var vc2Pos: Vector2 = Vector2(arrAt[0], arrAt[1])
+	var vc2Want: Vector2 = Vector2.ZERO
+	if vc2LastPos.x != INF and fltDelta > 0.0:
+		var vc2Move: Vector2 = vc2Pos - vc2LastPos
+		if vc2Move.length() / fltDelta > 3.0 and vc2Move.length() < 500.0:
+			vc2Want = vc2Move.normalized()
+	vc2LastPos = vc2Pos
+	if vc2Want == Vector2.ZERO:
+		var vc3Fwd: Vector3 = -nodCamera.global_transform.basis.z
+		var vc2Face: Vector2 = Vector2(vc3Fwd.x, vc3Fwd.z)
+		if vc2Face.length() < 0.2:
+			return # Looking straight down: keep the last heading.
+		vc2Want = vc2Face.normalized()
+	var vc2New: Vector2 = vc2Heading.lerp(vc2Want, clampf(fltDelta * 2.0, 0.0, 1.0))
+	if vc2New.length() > 0.01:
+		vc2Heading = vc2New.normalized()
+	else:
+		vc2Heading = vc2Want
+
+
+## Orders arrWanted by build priority: near cells first, then ahead before sides before behind.
+func _sort_wanted() -> void:
+	vc2SortedHeading = vc2Heading
+	var arrAt: Array[float] = _camera_world_xz()
+	dicPriority.clear()
+	for vc2iCell: Vector2i in arrWanted:
+		var fltD: float = float(dicWanted[vc2iCell])
+		if fltD <= resSettings.fltNearFirst:
+			dicPriority[vc2iCell] = fltD
+			continue
+		var arrSite: Array[float] = objLayout.site_world(vc2iCell)
+		var vc2To: Vector2 = Vector2(arrSite[0] - arrAt[0], arrSite[1] - arrAt[1]) / maxf(fltD, 0.001)
+		var fltCos: float = vc2To.dot(vc2Heading)
+		dicPriority[vc2iCell] = fltD * (1.0 + resSettings.fltBehindPenalty * (1.0 - fltCos) * 0.5)
+	arrWanted.sort_custom(func(vc2iA: Vector2i, vc2iB: Vector2i) -> bool: return dicPriority[vc2iA] < dicPriority[vc2iB])
+
+
+## The cells within the ring, in build order. Worked out again once the camera has moved half
 ## a cell or the ring has changed; returns true when it was.
 func _update_wanted() -> bool:
 	var arrAt: Array[float] = _camera_world_xz()
@@ -95,7 +146,7 @@ func _update_wanted() -> bool:
 			if fltD <= fltRing:
 				dicWanted[vc2iCell] = fltD
 				arrWanted.append(vc2iCell)
-	arrWanted.sort_custom(func(vc2iA: Vector2i, vc2iB: Vector2i) -> bool: return dicWanted[vc2iA] < dicWanted[vc2iB])
+	_sort_wanted()
 	return true
 
 
@@ -181,7 +232,7 @@ func _add_ready() -> void:
 	if arrReady.is_empty():
 		return
 	arrReady.sort_custom(func(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
-		return float(dicWanted.get(vc2iA, INF)) < float(dicWanted.get(vc2iB, INF)))
+		return float(dicPriority.get(vc2iA, INF)) < float(dicPriority.get(vc2iB, INF)))
 	var intStart: int = Time.get_ticks_usec()
 	for vc2iCell: Vector2i in arrReady:
 		if Time.get_ticks_usec() - intStart > int(resSettings.fltAddBudgetMs * 1000.0):
@@ -276,7 +327,7 @@ func first_ring_progress() -> float:
 	var intDone: int = 0
 	for vc2iCell: Vector2i in arrWanted:
 		if float(dicWanted[vc2iCell]) > resSettings.fltFirstRing:
-			break
+			continue
 		intTotal += 1
 		if dicChunks.has(vc2iCell) or dicFailed.has(vc2iCell):
 			intDone += 1

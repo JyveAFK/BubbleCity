@@ -35,7 +35,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/world/ (turning the city into 3D)
 
 - `world.gd` (+ `world.tscn`): world root, wires settings, streamer, origin, fly camera, pause and teleport.
-- `city_streamer.gd`: streams cells in a ring round the camera on worker threads, frees far ones.
+- `city_streamer.gd`: streams cells in a ring round the camera on worker threads (near cells first, then ahead of the camera heading, then sides, then behind), frees far ones.
 - `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels.
 - `city_mesh_builder.gd`: mesh-array helper (polygons, prisms) used by all meshing scripts; lifts vertices onto the ground (and pads for buildings).
 - `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
