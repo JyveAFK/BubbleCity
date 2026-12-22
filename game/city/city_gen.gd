@@ -9,9 +9,22 @@ extends RefCounted
 static var objLayout: CityLayout
 
 
-## The ground's height (metres) at world x, z. Flat until M4.
-static func ground_height(_fltX: float, _fltZ: float) -> float:
-	return 0.0
+## The city's ground (M4): null before the world loads, which keeps the ground flat (the title).
+static var objTerrain: CityTerrainSettings
+
+
+## Makes the ground for the running layout (the world calls this right after setting objLayout).
+static func setup_terrain(resLayout: CityLayout, intSeed: int) -> void:
+	objTerrain = CityTerrainSettings.new()
+	objTerrain.setup(resLayout.objRegion, intSeed)
+
+
+## The ground's height (metres) at world x, z: 0 until the world loads, then the region's
+## ground plus hills (CityTerrainSettings). Safe on worker threads.
+static func ground_height(fltX: float, fltZ: float) -> float:
+	if objTerrain == null:
+		return 0.0
+	return objTerrain.height(fltX, fltZ)
 
 
 ## Changes one district by value, from a script (DESIGN.md 3.5). It is remade at once.
@@ -30,6 +43,8 @@ static func add_block_override(resOverride: CityBlockOverride) -> void:
 static func add_water_override(resOverride: CityWaterOverride) -> void:
 	if objLayout != null and resOverride != null:
 		objLayout.add_water_override(resOverride)
+		if objTerrain != null:
+			objTerrain.clear_shore_cache()
 
 
 ## What the region says about a spot (CityRegion.sample), or {} before the world loads.

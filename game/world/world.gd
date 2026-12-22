@@ -75,6 +75,7 @@ func _ready() -> void:
 	add_child(nodOrigin)
 	objLayout = CityLayout.new(resCitySettings)
 	CityGen.objLayout = objLayout
+	CityGen.setup_terrain(objLayout, resCitySettings.intMasterSeed)
 	nodStreamer = CityStreamer.new()
 	nodStreamer.name = "City"
 	add_child(nodStreamer)
@@ -272,6 +273,7 @@ func _back_to_title() -> void:
 	get_tree().paused = false
 	GameSettings.save_settings()
 	CityGen.objLayout = null
+	CityGen.objTerrain = null
 	get_tree().change_scene_to_file(STR_TITLE_SCENE)
 
 

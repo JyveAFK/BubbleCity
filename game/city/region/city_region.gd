@@ -176,6 +176,32 @@ func _density(fltX: float, fltZ: float, fltR: float, fltAhead: float) -> float:
 	return fltBase
 
 
+## How much mountain there is at a spot, in metres of height before the mountains' own
+## ridges (M4): per direction with a mountain band, the foothills rise over the edge's
+## fltFoothillWidth ahead of the band's start and reach the edge's fltMountainHeight a
+## foothill width into it (more steeply when its fltMountainSteepness is high). The largest
+## of the four directions wins. Uses the same wiggled edge as sample_packed, so foothills
+## follow the band's border.
+func mountain_height(fltX: float, fltZ: float) -> float:
+	var fltBest: float = 0.0
+	var arrEdges: Array[CityRegionEdge] = resPreset.edges()
+	var fltNoise: float = resPreset.fltEdgeNoiseMetres
+	var fltNoiseScale: float = maxf(resPreset.fltEdgeNoiseScale, 10.0)
+	for intDir: int in range(4):
+		var resEdge: CityRegionEdge = arrEdges[intDir]
+		if resEdge.fltMountainsAt <= 0.0 or resEdge.fltMountainHeight <= 0.0:
+			continue
+		var vc2Dir: Vector2 = ARR_DIRECTIONS[intDir]
+		var fltD: float = fltX * vc2Dir.x + fltZ * vc2Dir.y
+		fltD += noise_at(noiEdge, fltX + 7919.0 * float(intDir + 1), fltZ - 4271.0 * float(intDir + 1), fltNoiseScale) * fltNoise
+		var fltWidth: float = maxf(resEdge.fltFoothillWidth, 200.0)
+		var fltT: float = clampf((fltD - (resEdge.fltMountainsAt - fltWidth)) / (fltWidth * 2.0), 0.0, 1.0)
+		var fltRamp: float = fltT * fltT * (3.0 - 2.0 * fltT)
+		fltRamp = pow(fltRamp, lerpf(1.6, 0.8, resEdge.fltMountainSteepness))
+		fltBest = maxf(fltBest, fltRamp * resEdge.fltMountainHeight)
+	return fltBest
+
+
 ## sample_packed() as a Dictionary: water (bool), band (Band), band_name, into (metres),
 ## density (0 to 1), ground (the base ground height: 0 on land, the water level on water,
 ## until M4).
