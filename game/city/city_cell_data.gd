@@ -59,13 +59,27 @@ class Road:
 	func direction() -> Vector2:
 		return (vc2B - vc2A).normalized()
 
-	## The road's height fltS metres along it from vc2A (0 on the ground; a gentle arch over
-	## a bridge's span, the same in every cell the crossing passes through).
+	## Bridges: how long the climb at each end of the crossing is, metres.
+	var fltRamp: float = 0.0
+	## Bridges: the ground's height where the whole crossing starts and ends (the hills, M4),
+	## so the deck meets the approach roads however the land lies there.
+	var fltBaseStart: float = 0.0
+	var fltBaseEnd: float = 0.0
+
+	## The road's height fltS metres along it from vc2A (0 on the flat ground). Over a bridge
+	## the deck follows the ground's height at each end of the crossing, and climbs over fltRamp at each end (by fltRise), then stays level; the same in every cell
+	## the crossing passes through.
 	func height_at(fltS: float) -> float:
-		if intDeck != 1 or fltSpanLength <= 0.0:
+		if intDeck == 0 or fltSpanLength <= 0.0:
 			return 0.0
 		var fltT: float = clampf((fltS - fltSpanStart) / fltSpanLength, 0.0, 1.0)
-		return fltRise * sin(PI * fltT)
+		var fltBase: float = lerpf(fltBaseStart, fltBaseEnd, fltT)
+		var fltR: float = minf(fltRamp / fltSpanLength, 0.5)
+		if fltR <= 0.0:
+			return fltBase
+		var fltUp: float = smoothstep(0.0, 1.0, minf(fltT / fltR, 1.0))
+		var fltDown: float = smoothstep(0.0, 1.0, minf((1.0 - fltT) / fltR, 1.0))
+		return fltBase + fltRise * minf(fltUp, fltDown)
 
 
 class Junction:
@@ -161,6 +175,11 @@ var arrLandPieces: Array[PackedVector2Array] = []
 var pckShore: PackedVector2Array = PackedVector2Array()
 ## Where bridges meet the shore (the seawall leaves a gap there).
 var pckBridgeEnds: PackedVector2Array = PackedVector2Array()
+## Where a bridge lands, the strip its road takes: pairs of points (a little out over the
+## water to well inland along the road) and the road's half width for each, so the shore park,
+## footpath and seawall keep clear of the whole carriageway however the coast runs there.
+var pckBridgeCorridors: PackedVector2Array = PackedVector2Array()
+var pckBridgeCorridorHalf: PackedFloat32Array = PackedFloat32Array()
 ## True where the city drives on the left (CitySettings.bolDriveOnLeft).
 var bolDriveOnLeft: bool = false
 ## Slivers left between roads too small for a block (where roads run close alongside or
@@ -233,3 +252,20 @@ func lot_count() -> int:
 	for objBlock: Block in arrBlocks:
 		intCount += objBlock.arrLots.size()
 	return intCount
+
+
+## True if the segment P to Q (a shore segment) comes within fltMargin of a bridge landing's
+## carriageway.
+func near_bridge_corridor(vc2P: Vector2, vc2Q: Vector2, fltMargin: float) -> bool:
+	for intC: int in range(pckBridgeCorridorHalf.size()):
+		var vc2A: Vector2 = pckBridgeCorridors[intC * 2]
+		var vc2B: Vector2 = pckBridgeCorridors[intC * 2 + 1]
+		var fltReach: float = pckBridgeCorridorHalf[intC] + fltMargin
+		if CityGeom.segment_cross(vc2P, vc2Q, vc2A, vc2B) != null:
+			return true
+		if CityGeom.closest_on_segment(vc2P, vc2A, vc2B).distance_to(vc2P) < fltReach \
+				or CityGeom.closest_on_segment(vc2Q, vc2A, vc2B).distance_to(vc2Q) < fltReach \
+				or CityGeom.closest_on_segment(vc2A, vc2P, vc2Q).distance_to(vc2A) < fltReach \
+				or CityGeom.closest_on_segment(vc2B, vc2P, vc2Q).distance_to(vc2B) < fltReach:
+			return true
+	return false
