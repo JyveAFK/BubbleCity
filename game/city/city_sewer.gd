@@ -30,9 +30,10 @@ const FLT_RAMP_RUN: float = 2.0
 ## Room kept round the trench inside its lot (the railing and its coping), metres.
 const FLT_TRENCH_MARGIN: float = 1.8
 ## Entrance lots keep this far from the tunnels of arterials and diagonals, so the junctions
-## the subway's stations sit on stay clear, and from the highway loops, metres.
+## the subway's stations sit on stay clear, metres.
 const FLT_MAIN_CLEAR: float = 45.0
-const FLT_HIGHWAY_CLEAR: float = 45.0
+## Trenches keep this far from the highways' corridors (out to the frontage roads' kerbs), metres.
+const FLT_HIGHWAY_CLEAR: float = 5.0
 const FLT_ENTRANCE_CHANCE: float = 0.55
 const FLT_MAX_CONNECTOR: float = 70.0
 
@@ -153,10 +154,10 @@ static func _plan_entrances(objData: CityCellData, objPlan: CitySewer) -> void:
 			if fltRoll > FLT_ENTRANCE_CHANCE:
 				continue
 			var vc2C: Vector2 = CityGeom.centroid(objLot.pckPolygon)
-			if _near_tubes(vc2C, arrMain, FLT_MAIN_CLEAR) or _near_highway(objData, vc2C):
+			if _near_tubes(vc2C, arrMain, FLT_MAIN_CLEAR):
 				continue
 			var objEntrance: Entrance = _fit_trench(objLot, objData.intSeed)
-			if objEntrance == null:
+			if objEntrance == null or _near_highway(objData, objEntrance):
 				continue
 			if not _connect(objPlan, objEntrance):
 				continue
@@ -173,12 +174,12 @@ static func _near_tubes(vc2At: Vector2, arrList: Array[Tube], fltReach: float) -
 	return false
 
 
-static func _near_highway(objData: CityCellData, vc2At: Vector2) -> bool:
-	for varNear: Variant in objData.arrHighwaysNear:
-		var arrNear: Array = varNear
-		var objPiece: CityHighways.Piece = arrNear[0]
-		var vc2Shift: Vector2 = arrNear[1]
-		if CityGeom.closest_on_segment(vc2At, objPiece.vc2A + vc2Shift, objPiece.vc2B + vc2Shift).distance_to(vc2At) < FLT_HIGHWAY_CLEAR:
+## True if the trench would come within FLT_HIGHWAY_CLEAR of a highway's corridor (the deck, its
+## ramps and interchanges, and the frontage roads beside them).
+static func _near_highway(objData: CityCellData, objEntrance: Entrance) -> bool:
+	var pckOutline: PackedVector2Array = objEntrance.outline(FLT_HIGHWAY_CLEAR)
+	for pckArea: PackedVector2Array in objData.arrCorridors:
+		if not Geometry2D.intersect_polygons(pckOutline, pckArea).is_empty():
 			return true
 	return false
 

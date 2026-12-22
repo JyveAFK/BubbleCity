@@ -36,6 +36,8 @@ var fltAreaZ: float = -2000.0
 var fltAreaSize: float = 4000.0
 var fltMpp: float = 4.0
 var imgOut: Image
+## Highways already drawn (each reaches many districts).
+var dicDrawn: Dictionary[String, bool] = {}
 
 
 func _init() -> void:
@@ -196,16 +198,32 @@ func _draw_m3(objData: CityCellData) -> void:
 		_line(vc2P, vc2P, maxf(8.0 / fltMpp, 1.0), Color(0.95, 0.75, 0.45))
 
 
-## The big loops (CityHighways): main loops bright green, downtown loops cyan, ramps white dots.
+## The big loops (CityHighways): main loops bright green, downtown routes cyan, interchange
+## links orange, ramps white dots, crossings under the deck yellow dots.
 func _draw_highways(objData: CityCellData) -> void:
-	var fltWidth: float = maxf(objData.fltOriginX * 0.0 + 45.0 / fltMpp, 2.0)
-	for varPiece: Variant in objData.arrHighways:
-		var objPiece: CityHighways.Piece = varPiece
-		var colLine: Color = Color(0.45, 1.0, 0.1) if objPiece.intLevel == CityHighways.Level.MAIN else Color(0.2, 0.9, 1.0)
-		_line(_pixel(objData, objPiece.vc2A), _pixel(objData, objPiece.vc2B), fltWidth, colLine)
-		if objPiece.bolRamp:
-			var vc2P: Vector2 = _pixel(objData, (objPiece.vc2A + objPiece.vc2B) * 0.5)
-			_line(vc2P, vc2P, maxf(120.0 / fltMpp, 4.0), Color.WHITE)
+	var fltWidth: float = maxf(45.0 / fltMpp, 2.0)
+	for arrNear: Array in objData.arrRoutes:
+		var objRoute: CityHighways.Route = arrNear[0]
+		if dicDrawn.has(objRoute.strKey):
+			continue
+		dicDrawn[objRoute.strKey] = true
+		var vc2Shift: Vector2 = arrNear[1]
+		var colLine: Color = Color(0.45, 1.0, 0.1) if objRoute.intLevel == CityHighways.Level.MAIN else Color(0.2, 0.9, 1.0)
+		for intK: int in range(objRoute.pckC.size() - 1):
+			_line(_pixel(objData, objRoute.pckC[intK] + vc2Shift), _pixel(objData, objRoute.pckC[intK + 1] + vc2Shift), fltWidth, colLine)
+		for fltX: float in objRoute.pckCross:
+			var vc2P: Vector2 = _pixel(objData, objRoute.point_at(fltX) + vc2Shift)
+			var bolRamp: bool = fltX == objRoute.fltRamp
+			_line(vc2P, vc2P, maxf(120.0 / fltMpp, 4.0) if bolRamp else maxf(30.0 / fltMpp, 1.0), Color.WHITE if bolRamp else Color(1.0, 0.8, 0.2))
+	for arrNear: Array in objData.arrInterchanges:
+		var objX: CityHighways.Interchange = arrNear[0]
+		if dicDrawn.has(objX.strKey):
+			continue
+		dicDrawn[objX.strKey] = true
+		for objLink: CityHighways.Link in objX.arrLinks:
+			for intK: int in range(objLink.pckC.size() - 1):
+				_line(_pixel(objData, objLink.pckC[intK] + (arrNear[1] as Vector2)), _pixel(objData, objLink.pckC[intK + 1] + (arrNear[1] as Vector2)),
+					maxf(objLink.fltWidth / fltMpp, 1.0), Color(1.0, 0.55, 0.1))
 
 
 ## The subway (CitySubway): each loop's path in its own colour, stations as white squares with

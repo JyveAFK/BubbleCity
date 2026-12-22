@@ -1,44 +1,86 @@
 class_name CityHighways
 extends RefCounted
-## The big loops (docs/DESIGN.md "Highways and walls"): huge ring routes that follow district
-## borders, smoothed. Pure data, no nodes, safe on worker threads.
+## The big loops (docs/DESIGN.md "Highways and walls"): huge ring roads that roughly follow
+## district borders, with rare interchanges where three meet. Pure data, no nodes, safe on
+## worker threads. CityHighwayStreets fits the streets round them, CityHighwayMesh draws them.
 ##
 ## How every district agrees on a route, whichever is built first:
-## - Coarse "regions" come from a jittered grid of sites (like the districts' own sites), one
-##   grid about fltLoopSize across for the main loops and a finer one for the downtown loops.
-##   A district belongs to the region whose site is nearest its own site.
-## - A border between two districts is on a route when the two districts are in different
-##   regions (main loops), or in different downtown regions of which one is dense enough to
-##   count as downtown (downtown loops). That needs only the two districts' ids.
-## - Region outlines are closed, so routes are closed loops that never dead-end. Where three
-##   regions meet three routes join: those corners are the junction points of the route
-##   network (the route is not smoothed through them).
-## - Smoothing: the route is a chain of district corners. Each corner moves to the weighted
-##   average of the corners FLT steps either side of it along the chain (all worked out from
-##   world positions, so every district gets the same curve with no seams).
-## - Each border edge on a route is drawn by the lower-numbered of its two districts (a Piece).
-##   Every district also asks for the pieces drawn by itself and its neighbours (pieces_near)
-##   to clear its blocks and cut its roads.
-## - On/off ramps ("junctions"): one anchor per pair of neighbouring regions, thinned so no two
-##   anchors are closer than fltJunctionMinDistance (0 turns them off). The anchor is moved to
-##   the nearest route edge between those two regions.
+## - Coarse "regions" come from a honeycomb of sites about fltLoopSize apart, each moved a
+##   little (a honeycomb keeps the corners where three regions meet far apart and near 120
+##   degrees). A district belongs to the region whose site is nearest its own.
+## - A dense region may be cut in two by one downtown route through its site. Only one in
+##   three regions can be (a 3-colouring of the honeycomb), so two never end at one spot.
+## - A border between districts of different regions is on a route. A Route is the whole chain
+##   of borders between two corners where three regions meet (the interchanges): it is walked
+##   end to end, smoothed as one curve, and made once, so no district can disagree about it.
+## - Along a route everything is a function of the distance s from its start: height (never
+##   steeper than FLT_SLOPE), on/off ramps, and the places where a road crosses underneath.
+## - An Interchange joins its three routes with six one-way Links, one for each way a car can
+##   go. At its gate (FLT_GATE from the corner) each carriageway splits into a two-lane inner
+##   link and a one-lane outer link with no gap or step. Carriageways arrive FLT_LIFT higher
+##   than they leave, and links come down along their way, so links that cross in plan pass
+##   over each other.
+##
+## Sideways distances are to the right of the way a route or link runs (x, z with z south:
+## right of (dx, dz) is (-dz, dx)), unless said otherwise.
 
 enum Level { NONE, MAIN, DOWNTOWN }
 
 const VC2I_NONE: Vector2i = Vector2i(-2147483647, -2147483647)
-## Region sites move this far from their grid square's middle, as a share of the square.
-const FLT_SITE_JITTER: float = 0.3
-## Ramps are looked for this many districts around an anchor.
-const INT_RAMP_SEARCH: int = 3
-## The deck's girder is this thick under its surface where it stands on pillars, metres.
+## Region sites move this far from their place in the honeycomb, as a share of the loop size.
+const FLT_SITE_JITTER: float = 0.1
+const FLT_ROW: float = 0.8660254
+## The honeycomb's six neighbours (axial steps), in order round the compass.
+const ARR_HEX: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, -1)]
+## A route is at most this many district borders long.
+const INT_WALK_MAX: int = 160
+## Routes shorter than this can't hold their two interchanges and are left out, metres.
+const FLT_MIN_ROUTE: float = 1500.0
+## The curve is worked out at points about this far apart, and drawn in stretches this long.
+const FLT_FINE: float = 20.0
+const FLT_STEP: float = 14.0
+## The tightest bend on a route, metres.
+const FLT_MIN_RADIUS: float = 280.0
+
+## Interchanges: distance from the corner to the gates, the stretch before a gate over which
+## the arriving carriageway climbs, and how much higher it arrives, metres.
+const FLT_GATE: float = 450.0
+const FLT_APPROACH: float = 240.0
+const FLT_LIFT: float = 7.0
+## The lower deck's height over the highest ground at an interchange.
+const FLT_INTERCHANGE_RAISE: float = 9.5
+## Steepest a deck climbs, as a share, before rounding.
+const FLT_SLOPE: float = 0.035
+## The deck's girder is this thick under its surface; the links' is thinner.
 const FLT_DECK_THICKNESS: float = 2.5
-## A stretch of deck this long, metres, is left clear of pillars and open to a crossing road.
-const FLT_UNDERPASS_LENGTH: float = 36.0
-## The frontage road beside the deck: its centre line's distance from the deck's edge, its
-## width, and the pavement each side of it, metres.
+const FLT_LINK_THICKNESS: float = 1.4
+## Across a carriageway, from the route's middle: the median barrier's edge, the first lane's
+## inner edge, lane width.
+const FLT_MEDIAN_EDGE: float = 1.1
+const FLT_FIRST_LANE: float = 4.1
+const FLT_LANE: float = 4.0
+const FLT_PARAPET: float = 0.7
+
+## Ramps: distances from the cross street where a ramp's lane starts to leave the deck, where
+## it is clear of it, and where it reaches the ground; and its width.
+const FLT_RAMP_OUT: float = 420.0
+const FLT_RAMP_CLEAR: float = 300.0
+const FLT_RAMP_FOOT: float = 60.0
+const FLT_RAMP_WIDTH: float = 7.0
+## The whole zone a ramp site changes: the added lane before the ramp and the frontage road's
+## bend round it.
+const FLT_RAMP_ZONE: float = 540.0
+## A ramp site keeps this far from the ends of its route.
+const FLT_RAMP_END: float = 1300.0
+
+## The frontage road beside the deck: its centre line's distance from the deck's edge (more
+## beside ramps), and its width.
 const FLT_FRONTAGE_OFFSET: float = 9.0
+const FLT_FRONTAGE_RAMP: float = 6.0
 const FLT_FRONTAGE_WIDTH: float = 11.0
-const FLT_FRONTAGE_PAVEMENT: float = 3.0
+## The road that crosses under the deck from one frontage road to the other.
+const FLT_CROSS_WIDTH: float = 12.0
+
 ## Water is felt this far from a point (the water field's blur), metres, and sampled every
 ## FLT_WET_STEP.
 const FLT_WET_STEP: float = 150.0
@@ -46,34 +88,122 @@ const INT_WET_RADIUS: int = 5
 ## Most entries kept in a cache before it is cleared.
 const INT_CACHE_MAX: int = 40000
 
-## One border edge on a route, in local metres from the cell that draws it (vc2iOwner).
-class Piece:
+
+## One highway from interchange to interchange. Positions are local metres of vc2iFrame.
+class Route:
 	extends RefCounted
-	var vc2iOwner: Vector2i
-	var vc2iOther: Vector2i
-	var intLevel: int = 1 # Level.MAIN
-	var vc2A: Vector2
-	var vc2B: Vector2
-	## The smoothed route's direction at each end (unit, pointing along A to B).
-	var vc2TanA: Vector2 = Vector2.RIGHT
-	var vc2TanB: Vector2 = Vector2.RIGHT
-	## A stable id for the border (road names, hashes).
+	var strKey: String = ""
 	var intId: int = 0
-	## True if an on/off ramp for this route is here.
-	var bolRamp: bool = false
-	## True at the ends where three routes meet (the route is not smoothed there).
-	var bolJunctionA: bool = false
-	var bolJunctionB: bool = false
-	## The third cell at each end (the corner is shared by owner, other and this one).
-	var vc2iThirdA: Vector2i
-	var vc2iThirdB: Vector2i
-	## True at a junction end where this piece is the branch that peels off the through route
-	## (the other two pieces there carry on as one route).
-	var bolBranchA: bool = false
-	var bolBranchB: bool = false
+	var intLevel: int = 1 # Level.MAIN
+	var vc2iFrame: Vector2i
+	## The three districts at each end's corner, lowest first.
+	var arrStart: Array[Vector2i] = []
+	var arrEnd: Array[Vector2i] = []
+	## The whole curve, corner to corner, at even steps of fltFine.
+	var pckFine: PackedVector2Array = PackedVector2Array()
+	var fltFine: float = 20.0
+	var fltLength: float = 0.0
+	## The part between the two gates, cut into even stretches: distance from the start, middle,
+	## direction, ground, and the surface height of the right and left carriageways.
+	var pckS: PackedFloat32Array = PackedFloat32Array()
+	var pckC: PackedVector2Array = PackedVector2Array()
+	var pckT: PackedVector2Array = PackedVector2Array()
+	var pckGround: PackedFloat32Array = PackedFloat32Array()
+	var pckTopR: PackedFloat32Array = PackedFloat32Array()
+	var pckTopL: PackedFloat32Array = PackedFloat32Array()
+	var pckWet: PackedByteArray = PackedByteArray()
+	## Where the on/off ramps' cross street is (-1: no ramps on this route).
+	var fltRamp: float = -1.0
+	## Where roads cross under the deck (the ramps' cross street too).
+	var pckCross: PackedFloat32Array = PackedFloat32Array()
+	var fltHalf: float = 22.5
+	var rctBox: Rect2
+
+	## The middle of the route fltS from its start.
+	func point_at(fltS: float) -> Vector2:
+		var fltK: float = clampf(fltS / fltFine, 0.0, float(pckFine.size() - 1))
+		var intK: int = mini(floori(fltK), pckFine.size() - 2)
+		return pckFine[intK].lerp(pckFine[intK + 1], fltK - float(intK))
+
+	func tangent_at(fltS: float) -> Vector2:
+		return (point_at(fltS + fltFine) - point_at(fltS - fltFine)).normalized()
+
+	func right_at(fltS: float) -> Vector2:
+		var vc2T: Vector2 = tangent_at(fltS)
+		return Vector2(-vc2T.y, vc2T.x)
+
+	## Distance along the route from the ramps' cross street (INF with no ramps).
+	func ramp_u(fltS: float) -> float:
+		return absf(fltS - fltRamp) if fltRamp >= 0.0 else INF
+
+	## The frontage roads' distance from the route's middle.
+	func frontage_at(fltS: float) -> float:
+		return fltHalf + CityHighways.FLT_FRONTAGE_OFFSET + CityHighways.FLT_FRONTAGE_RAMP * (1.0 - smoothstep(440.0, CityHighways.FLT_RAMP_ZONE, ramp_u(fltS)))
+
+	## A ramp's middle's distance from the route's middle: from the hard shoulder out to beside
+	## the deck.
+	func ramp_side(fltU: float) -> float:
+		return fltHalf - 3.5 + 7.0 * (1.0 - smoothstep(CityHighways.FLT_RAMP_CLEAR, CityHighways.FLT_RAMP_OUT, fltU))
+
+	## How far up a ramp is, 0 at the ground to 1 at the deck.
+	func ramp_rise(fltU: float) -> float:
+		return smoothstep(CityHighways.FLT_RAMP_FOOT, CityHighways.FLT_RAMP_CLEAR, fltU)
+
+
+## One one-way road through an interchange, in the interchange's frame. Sideways is towards
+## the side traffic keeps to (right, or left where the city drives on the left).
+class Link:
+	extends RefCounted
+	var intFrom: int = 0
+	var intTo: int = 0
+	## The two-lane link that crosses others (true), or the one-lane one round the outside.
+	var bolInner: bool = false
+	var fltWidth: float = 11.0
+	## Its middle's distance from the route's middle at both gates.
+	var fltOffset: float = 6.6
+	var pckS: PackedFloat32Array = PackedFloat32Array()
+	var pckC: PackedVector2Array = PackedVector2Array()
+	## Unit vector to the keep side at each point.
+	var pckN: PackedVector2Array = PackedVector2Array()
+	var pckTop: PackedFloat32Array = PackedFloat32Array()
+	## 1 where the link still runs flush beside the one it splits from or joins (no barrier).
+	var pckJoined: PackedByteArray = PackedByteArray()
+	## Outer links: how wide the paved wedge to the neighbouring inner link is, metres.
+	var pckGore: PackedFloat32Array = PackedFloat32Array()
 
 	func length() -> float:
-		return vc2A.distance_to(vc2B)
+		return pckS[pckS.size() - 1]
+
+	func _find(fltS: float) -> float:
+		var fltAt: float = clampf(fltS, 0.0, length())
+		var intK: int = clampi(pckS.bsearch(fltAt) - 1, 0, pckS.size() - 2)
+		return float(intK) + clampf((fltAt - pckS[intK]) / maxf(pckS[intK + 1] - pckS[intK], 0.001), 0.0, 1.0)
+
+	func point_at(fltS: float, fltSide: float = 0.0) -> Vector2:
+		var fltK: float = _find(fltS)
+		var intK: int = mini(floori(fltK), pckS.size() - 2)
+		var fltF: float = fltK - float(intK)
+		return pckC[intK].lerp(pckC[intK + 1], fltF) + pckN[intK].lerp(pckN[intK + 1], fltF) * fltSide
+
+	func top_at(fltS: float) -> float:
+		var fltK: float = _find(fltS)
+		var intK: int = mini(floori(fltK), pckS.size() - 2)
+		return lerpf(pckTop[intK], pckTop[intK + 1], fltK - float(intK))
+
+
+## Where three routes meet.
+class Interchange:
+	extends RefCounted
+	var strKey: String = ""
+	var vc2iFrame: Vector2i
+	var vc2At: Vector2
+	## Each arm's direction out of the corner, its route, and whether the route starts here.
+	var arrDirs: Array[Vector2] = []
+	var arrRoutes: Array[Route] = []
+	var arrAtStart: Array[bool] = []
+	var fltHeight: float = 0.0
+	var arrLinks: Array[Link] = []
+	var rctBox: Rect2
 
 
 var objLayout: CityLayout
@@ -82,20 +212,16 @@ var objRegion: CityRegion
 var intSeed: int = 0
 var fltCell: float = 400.0
 var objMutex: Mutex = Mutex.new()
-## Cell -> [main region, downtown region].
-var dicRegions: Dictionary[Vector2i, Array] = {}
-## Downtown region -> whether it counts as downtown.
-var dicDowntown: Dictionary[Vector2i, bool] = {}
+## Cell -> its region (hex x, hex y, half).
+var dicRegions: Dictionary[Vector2i, Vector3i] = {}
+## Region -> which way its downtown route runs (0 to 2), -1 for none.
+var dicSplit: Dictionary[Vector2i, int] = {}
 ## A cell's polygon and labels (CityLayout.voronoi), kept because chains ask for them a lot.
 var dicVor: Dictionary[Vector2i, Array] = {}
-## Smoothed corners by sorted corner key: Vector2 in the frame of the lowest cell of the three.
-var dicSmooth: Dictionary[String, Vector2] = {}
-## Pieces drawn by a cell (Array[Piece]).
-var dicOwned: Dictionary[Vector2i, Array] = {}
-## Ramp anchors: "level,rx,ry,rx,ry" -> bool (kept after thinning).
+## Border "x,y,x,y" -> its Route (null: none).
+var dicEdgeRoute: Dictionary[String, Route] = {}
+var dicInterchanges: Dictionary[String, Interchange] = {}
 var dicAnchorKept: Dictionary[String, bool] = {}
-## Ramp edge for a pair of regions: key -> [Vector2i cell, Vector2i cell] or [].
-var dicRampEdge: Dictionary[String, Array] = {}
 ## The water field at a lattice point (see wet_at).
 var dicWet: Dictionary[Vector2i, float] = {}
 
@@ -109,95 +235,124 @@ func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings, objRegionIn: Ci
 
 
 func enabled() -> bool:
-	return resSettings.intRouteKind != CitySettings.RouteKind.NONE
+	return resSettings.intRouteKind == CitySettings.RouteKind.HIGHWAY
+
+
+## 1 where traffic keeps right, -1 where it keeps left: the side of a route (seen along it)
+## that traffic going its way is on.
+func keep_side() -> float:
+	return -1.0 if resSettings.bolDriveOnLeft else 1.0
+
+
+static func right_of(vc2D: Vector2) -> Vector2:
+	return Vector2(-vc2D.y, vc2D.x)
 
 
 # ---------------------------------------------------------------- regions
 
-func _loop_size(intLevel: int) -> float:
-	if intLevel == Level.DOWNTOWN:
-		return maxf(resSettings.fltDowntownLoopSize, 800.0)
-	return maxf(resSettings.fltLoopSize, 2000.0)
+func _loop_size() -> float:
+	return maxf(resSettings.fltLoopSize, 5000.0)
 
 
-## A region's site in world metres [x, z] (64-bit).
-func region_site(intLevel: int, vc2iRegion: Vector2i) -> Array[float]:
-	var fltS: float = _loop_size(intLevel)
-	var fltJx: float = (CitySettings.rand01([intSeed, 71, intLevel, vc2iRegion.x, vc2iRegion.y]) - 0.5) * 2.0 * FLT_SITE_JITTER
-	var fltJz: float = (CitySettings.rand01([intSeed, 72, intLevel, vc2iRegion.x, vc2iRegion.y]) - 0.5) * 2.0 * FLT_SITE_JITTER
-	var arrOut: Array[float] = [(float(vc2iRegion.x) + 0.5 + fltJx) * fltS, (float(vc2iRegion.y) + 0.5 + fltJz) * fltS]
+## A region's site in world metres [x, z] (64-bit). Region (0, 0) is round the world's origin.
+func region_site(vc2iR: Vector2i) -> Array[float]:
+	var fltS: float = _loop_size()
+	var fltJx: float = (CitySettings.rand01([intSeed, 71, vc2iR.x, vc2iR.y]) - 0.5) * 2.0 * FLT_SITE_JITTER
+	var fltJz: float = (CitySettings.rand01([intSeed, 72, vc2iR.x, vc2iR.y]) - 0.5) * 2.0 * FLT_SITE_JITTER
+	var arrOut: Array[float] = [(float(vc2iR.x) + 0.5 * float(vc2iR.y & 1) + fltJx) * fltS, (float(vc2iR.y) * FLT_ROW + fltJz) * fltS]
 	return arrOut
 
 
-## The region (of the given level) a world point belongs to: the nearest site.
-func region_at(intLevel: int, fltX: float, fltZ: float) -> Vector2i:
-	var fltS: float = _loop_size(intLevel)
-	var vc2iSquare: Vector2i = Vector2i(floori(fltX / fltS), floori(fltZ / fltS))
-	var vc2iBest: Vector2i = vc2iSquare
+## The neighbour of a region in one of the six directions (ARR_HEX).
+static func hex_neighbour(vc2iR: Vector2i, intDir: int) -> Vector2i:
+	var intQ: int = vc2iR.x - ((vc2iR.y - (vc2iR.y & 1)) >> 1)
+	var vc2iStep: Vector2i = ARR_HEX[posmod(intDir, 6)]
+	var intRow: int = vc2iR.y + vc2iStep.y
+	return Vector2i(intQ + vc2iStep.x + ((intRow - (intRow & 1)) >> 1), intRow)
+
+
+## Which way a region's downtown route runs: direction n and n + 3 of ARR_HEX, or -1 if it has
+## none (not dense enough at its middle, or not its colour's turn).
+func split_of(vc2iR: Vector2i) -> int:
+	var intQ: int = vc2iR.x - ((vc2iR.y - (vc2iR.y & 1)) >> 1)
+	if not resSettings.bolDowntownRoutes or posmod(intQ - vc2iR.y, 3) != 0:
+		return -1
+	objMutex.lock()
+	var intKnown: int = dicSplit.get(vc2iR, -2)
+	objMutex.unlock()
+	if intKnown != -2:
+		return intKnown
+	var arrSite: Array[float] = region_site(vc2iR)
+	var intOut: int = -1
+	for vc2Off: Vector2 in [Vector2.ZERO, Vector2(600.0, 0.0), Vector2(-600.0, 0.0), Vector2(0.0, 600.0), Vector2(0.0, -600.0)]:
+		var vc4S: Vector4 = objRegion.sample_packed(arrSite[0] + vc2Off.x, arrSite[1] + vc2Off.y)
+		if vc4S.x < 0.5 and int(vc4S.y) == CityRegion.Band.CITY and vc4S.w >= resSettings.fltDowntownDensity:
+			intOut = CitySettings.hash_ints([intSeed, 77, vc2iR.x, vc2iR.y]) % 3
+			break
+	objMutex.lock()
+	dicSplit[vc2iR] = intOut
+	objMutex.unlock()
+	return intOut
+
+
+## The region of a world point: the nearest site, and which half if a downtown route cuts it.
+func region_at(fltX: float, fltZ: float) -> Vector3i:
+	var fltS: float = _loop_size()
+	var intRow: int = roundi(fltZ / (fltS * FLT_ROW))
+	var vc2iBest: Vector2i = Vector2i.ZERO
 	var fltBest: float = INF
-	for intDy: int in range(-2, 3):
-		for intDx: int in range(-2, 3):
-			var vc2iR: Vector2i = vc2iSquare + Vector2i(intDx, intDy)
-			var arrSite: Array[float] = region_site(intLevel, vc2iR)
-			var fltDx: float = arrSite[0] - fltX
-			var fltDz: float = arrSite[1] - fltZ
-			var fltD: float = fltDx * fltDx + fltDz * fltDz
-			if fltD < fltBest:
-				fltBest = fltD
-				vc2iBest = vc2iR
-	return vc2iBest
+	var vc2To: Vector2 = Vector2.ZERO
+	for intY: int in range(intRow - 1, intRow + 2):
+		var intX0: int = roundi(fltX / fltS - 0.5 * float(intY & 1))
+		for intX: int in range(intX0 - 1, intX0 + 2):
+			var arrSite: Array[float] = region_site(Vector2i(intX, intY))
+			var vc2D: Vector2 = Vector2(fltX - arrSite[0], fltZ - arrSite[1])
+			if vc2D.length_squared() < fltBest:
+				fltBest = vc2D.length_squared()
+				vc2iBest = Vector2i(intX, intY)
+				vc2To = vc2D
+	var intSplit: int = split_of(vc2iBest)
+	var intHalf: int = 0
+	if intSplit >= 0:
+		# The cut runs from the site towards the sites either side, so it meets the outline
+		# about midway between the corners.
+		var arrMine: Array[float] = region_site(vc2iBest)
+		var arrA: Array[float] = region_site(hex_neighbour(vc2iBest, intSplit))
+		var arrB: Array[float] = region_site(hex_neighbour(vc2iBest, intSplit + 3))
+		var fltA: float = Vector2(arrA[0] - arrMine[0], arrA[1] - arrMine[1]).angle()
+		var fltB: float = Vector2(arrB[0] - arrMine[0], arrB[1] - arrMine[1]).angle()
+		intHalf = 0 if fposmod(vc2To.angle() - fltA, TAU) < fposmod(fltB - fltA, TAU) else 1
+	return Vector3i(vc2iBest.x, vc2iBest.y, intHalf)
 
 
-## [main region, downtown region] of a district, from its site. Cached.
-func regions_of(vc2iCell: Vector2i) -> Array:
+## The region of a district, from its site. Cached.
+func region_of(vc2iCell: Vector2i) -> Vector3i:
 	objMutex.lock()
 	if dicRegions.has(vc2iCell):
-		var arrKnown: Array = dicRegions[vc2iCell]
+		var vc3iKnown: Vector3i = dicRegions[vc2iCell]
 		objMutex.unlock()
-		return arrKnown
+		return vc3iKnown
 	objMutex.unlock()
 	var arrSite: Array[float] = objLayout.site_world(vc2iCell)
-	var arrOut: Array = [region_at(Level.MAIN, arrSite[0], arrSite[1]), region_at(Level.DOWNTOWN, arrSite[0], arrSite[1])]
+	var vc3iOut: Vector3i = region_at(arrSite[0], arrSite[1])
 	objMutex.lock()
 	if dicRegions.size() > INT_CACHE_MAX:
 		dicRegions.clear()
-	dicRegions[vc2iCell] = arrOut
+	dicRegions[vc2iCell] = vc3iOut
 	objMutex.unlock()
-	return arrOut
-
-
-## True if a downtown region is dense enough (city land at its site).
-func is_downtown(vc2iRegion: Vector2i) -> bool:
-	objMutex.lock()
-	if dicDowntown.has(vc2iRegion):
-		var bolKnown: bool = dicDowntown[vc2iRegion]
-		objMutex.unlock()
-		return bolKnown
-	objMutex.unlock()
-	var arrSite: Array[float] = region_site(Level.DOWNTOWN, vc2iRegion)
-	var vc4S: Vector4 = objRegion.sample_packed(arrSite[0], arrSite[1])
-	var bolDown: bool = vc4S.x < 0.5 and int(vc4S.y) == CityRegion.Band.CITY and vc4S.w >= resSettings.fltDowntownDensity
-	objMutex.lock()
-	dicDowntown[vc2iRegion] = bolDown
-	objMutex.unlock()
-	return bolDown
+	return vc3iOut
 
 
 ## Which route (Level) the border between two districts is on, the same from either side.
 func edge_level(vc2iA: Vector2i, vc2iB: Vector2i) -> int:
-	if not enabled():
+	var vc3iA: Vector3i = region_of(vc2iA)
+	var vc3iB: Vector3i = region_of(vc2iB)
+	if vc3iA == vc3iB:
 		return Level.NONE
-	var arrA: Array = regions_of(vc2iA)
-	var arrB: Array = regions_of(vc2iB)
-	if arrA[0] != arrB[0]:
-		return Level.MAIN
-	if resSettings.fltDowntownLoopSize > 0.0 and arrA[1] != arrB[1]:
-		if is_downtown(arrA[1]) or is_downtown(arrB[1]):
-			return Level.DOWNTOWN
-	return Level.NONE
+	return Level.DOWNTOWN if vc3iA.x == vc3iB.x and vc3iA.y == vc3iB.y else Level.MAIN
 
 
-# ---------------------------------------------------------------- corners and chains
+# ---------------------------------------------------------------- walking the borders
 
 ## A district's [polygon, labels] (CityLayout.voronoi), cached.
 func _vor(vc2iCell: Vector2i) -> Array:
@@ -270,31 +425,35 @@ func _far_corner(vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2i) -> Array:
 	return []
 
 
-## Follows the route from the corner (P, Q, R) along the border P|Q, up to intSteps corners.
-## Positions are in the frame of vc2iFrame. Returns {"pts": Array[Vector2] (each corner
-## passed, the last one included), "stop": bool (the last one is a junction or an end, so the
-## chain doesn't go on)}.
-func _trail(vc2iFrame: Vector2i, vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2i, intSteps: int) -> Dictionary:
-	var arrPts: Array[Vector2] = []
-	var bolStop: bool = false
+static func _edge_key(vc2iA: Vector2i, vc2iB: Vector2i) -> String:
+	var bolSwap: bool = _less(vc2iB, vc2iA)
+	var vc2iLo: Vector2i = vc2iB if bolSwap else vc2iA
+	var vc2iHi: Vector2i = vc2iA if bolSwap else vc2iB
+	return "%d,%d,%d,%d" % [vc2iLo.x, vc2iLo.y, vc2iHi.x, vc2iHi.y]
+
+
+## Follows a route from the corner (P, Q, R) along the border P|Q to the corner where three
+## routes meet. Returns {"pts": the corners passed (local to vc2iFrame, the last included),
+## "edges": the borders followed ([P, Q, the third cell behind]), "end": the last corner's
+## three cells, or [] if the route doesn't end}.
+func _walk(vc2iFrame: Vector2i, vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2i) -> Dictionary:
+	var pckPts: PackedVector2Array = PackedVector2Array()
+	var arrEdges: Array = []
+	var arrEnd: Array[Vector2i] = []
 	var vc2iCurP: Vector2i = vc2iP
 	var vc2iCurQ: Vector2i = vc2iQ
 	var vc2iCurR: Vector2i = vc2iR
-	for intStep: int in range(intSteps):
+	for intStep: int in range(INT_WALK_MAX):
 		var arrFar: Array = _far_corner(vc2iCurP, vc2iCurQ, vc2iCurR)
 		if arrFar.is_empty():
-			bolStop = true
 			break
 		var vc2iS: Vector2i = arrFar[0]
-		var vc2Pos: Vector2 = (arrFar[1] as Vector2) + _shift(vc2iCurP, vc2iFrame)
-		arrPts.append(vc2Pos)
+		pckPts.append((arrFar[1] as Vector2) + _shift(vc2iCurP, vc2iFrame))
+		arrEdges.append([vc2iCurP, vc2iCurQ, vc2iCurR, vc2iS])
 		var bolQS: bool = edge_level(vc2iCurQ, vc2iS) != Level.NONE
 		var bolPS: bool = edge_level(vc2iCurP, vc2iS) != Level.NONE
 		if bolQS and bolPS:
-			bolStop = true
-			break
-		if not bolQS and not bolPS:
-			bolStop = true
+			arrEnd = _sorted3(vc2iCurP, vc2iCurQ, vc2iS)
 			break
 		if bolQS:
 			vc2iCurR = vc2iCurP
@@ -303,449 +462,591 @@ func _trail(vc2iFrame: Vector2i, vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector
 		else:
 			vc2iCurR = vc2iCurQ
 			vc2iCurQ = vc2iS
-	return {"pts": arrPts, "stop": bolStop}
+	return {"pts": pckPts, "edges": arrEdges, "end": arrEnd}
 
 
-## How many of the three borders at a corner are on a route.
-func corner_degree(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i) -> int:
-	var intN: int = 0
-	if edge_level(vc2iA, vc2iB) != Level.NONE:
-		intN += 1
-	if edge_level(vc2iB, vc2iC) != Level.NONE:
-		intN += 1
-	if edge_level(vc2iA, vc2iC) != Level.NONE:
-		intN += 1
-	return intN
-
-
-## The smoothed position of the corner (A, B, C), in the local metres of cell vc2iFrame.
-func smooth_corner(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i, vc2iFrame: Vector2i) -> Vector2:
-	var arrIds: Array[Vector2i] = _sorted3(vc2iA, vc2iB, vc2iC)
-	var strKey: String = _key3(arrIds)
+## The route a border is on, or null. Made whole the first time any of its borders is asked for.
+func route_of(vc2iA: Vector2i, vc2iB: Vector2i) -> Route:
+	if edge_level(vc2iA, vc2iB) == Level.NONE:
+		return null
+	var strKey: String = _edge_key(vc2iA, vc2iB)
 	objMutex.lock()
-	var bolKnown: bool = dicSmooth.has(strKey)
-	var vc2Known: Vector2 = dicSmooth[strKey] if bolKnown else Vector2.ZERO
+	var bolKnown: bool = dicEdgeRoute.has(strKey)
+	var objKnown: Route = dicEdgeRoute[strKey] if bolKnown else null
 	objMutex.unlock()
-	if not bolKnown:
-		vc2Known = _smooth_in_owner_frame(arrIds)
-		objMutex.lock()
-		if dicSmooth.size() > INT_CACHE_MAX:
-			dicSmooth.clear()
-		dicSmooth[strKey] = vc2Known
-		objMutex.unlock()
-	return vc2Known + _shift(arrIds[0], vc2iFrame)
-
-
-## The smoothed corner of three sorted cells, in the first one's local metres.
-func _smooth_in_owner_frame(arrIds: Array[Vector2i]) -> Vector2:
-	var vc2iO: Vector2i = arrIds[0]
-	var vc2P0: Vector2 = _corner_local(vc2iO, arrIds[1], arrIds[2])
-	if not vc2P0.is_finite():
-		return Vector2.ZERO
-	if corner_degree(arrIds[0], arrIds[1], arrIds[2]) != 2:
-		return vc2P0
-	# The two borders of the route at this corner: each is a pair, the third cell is the other.
-	var arrEdges: Array = []
-	for arrPick: Array in [[0, 1, 2], [1, 2, 0], [0, 2, 1]]:
-		var vc2iX: Vector2i = arrIds[int(arrPick[0])]
-		var vc2iY: Vector2i = arrIds[int(arrPick[1])]
-		if edge_level(vc2iX, vc2iY) != Level.NONE:
-			arrEdges.append([vc2iX, vc2iY, arrIds[int(arrPick[2])]])
-	var intK: int = maxi(resSettings.intRouteSmoothing, 0)
-	if intK == 0 or arrEdges.size() != 2:
-		return vc2P0
-	var arrTrail1: Dictionary = _trail(vc2iO, arrEdges[0][0], arrEdges[0][1], arrEdges[0][2], intK)
-	var arrTrail2: Dictionary = _trail(vc2iO, arrEdges[1][0], arrEdges[1][1], arrEdges[1][2], intK)
-	var arrPts1: Array[Vector2] = arrTrail1["pts"]
-	var arrPts2: Array[Vector2] = arrTrail2["pts"]
-	var intM: int = mini(intK, mini(arrPts1.size(), arrPts2.size()))
-	if intM <= 0:
-		return vc2P0
-	var vc2Sum: Vector2 = vc2P0 * float(intM + 1)
-	var fltTotal: float = float(intM + 1)
-	for intD: int in range(1, intM + 1):
-		var fltW: float = float(intM + 1 - intD)
-		vc2Sum += (arrPts1[intD - 1] + arrPts2[intD - 1]) * fltW
-		fltTotal += fltW * 2.0
-	return vc2Sum / fltTotal
-
-
-# ---------------------------------------------------------------- pieces
-
-## The pieces this cell draws (its route borders to a neighbour with a higher id: of the two
-## districts the lower id draws a border), local to the cell. Cached.
-func pieces_owned(vc2iCell: Vector2i) -> Array:
-	if not enabled():
-		return []
-	objMutex.lock()
-	if dicOwned.has(vc2iCell):
-		var arrKnown: Array = dicOwned[vc2iCell]
-		objMutex.unlock()
-		return arrKnown
-	objMutex.unlock()
-	var arrOut: Array = []
-	var arrVor: Array = _vor(vc2iCell)
-	var pckPoly: PackedVector2Array = arrVor[0]
+	if bolKnown:
+		return objKnown
+	var arrVor: Array = _vor(vc2iA)
 	var arrLabels: Array = arrVor[1]
-	var intCount: int = pckPoly.size()
-	for intI: int in range(intCount):
-		var vc2iOther: Vector2i = arrLabels[intI]
-		if vc2iOther == VC2I_NONE or not _less(vc2iCell, vc2iOther):
-			continue
-		var intLevel: int = edge_level(vc2iCell, vc2iOther)
-		if intLevel == Level.NONE:
-			continue
-		var vc2iPrev: Vector2i = arrLabels[(intI + intCount - 1) % intCount]
-		var vc2iNext: Vector2i = arrLabels[(intI + 1) % intCount]
-		var objPiece: Piece = Piece.new()
-		objPiece.vc2iOwner = vc2iCell
-		objPiece.vc2iOther = vc2iOther
-		objPiece.intLevel = intLevel
-		objPiece.intId = CitySettings.hash_ints([intSeed, 73, vc2iCell.x, vc2iCell.y, vc2iOther.x, vc2iOther.y])
-		objPiece.vc2A = smooth_corner(vc2iCell, vc2iOther, vc2iPrev, vc2iCell)
-		objPiece.vc2B = smooth_corner(vc2iCell, vc2iOther, vc2iNext, vc2iCell)
-		objPiece.bolJunctionA = corner_degree(vc2iCell, vc2iOther, vc2iPrev) == 3
-		objPiece.bolJunctionB = corner_degree(vc2iCell, vc2iOther, vc2iNext) == 3
-		objPiece.vc2iThirdA = vc2iPrev
-		objPiece.vc2iThirdB = vc2iNext
-		var vc2Dir: Vector2 = (objPiece.vc2B - objPiece.vc2A).normalized()
-		if objPiece.bolJunctionA:
-			var dicA: Dictionary = _junction_out(vc2iCell, vc2iOther, vc2iPrev, vc2iCell, vc2Dir)
-			objPiece.vc2TanA = dicA["tan"]
-			objPiece.bolBranchA = dicA["branch"]
-		else:
-			objPiece.vc2TanA = _tangent(vc2iCell, vc2iOther, vc2iPrev, vc2iCell, vc2Dir)
-		if objPiece.bolJunctionB:
-			var dicB: Dictionary = _junction_out(vc2iCell, vc2iOther, vc2iNext, vc2iCell, -vc2Dir)
-			objPiece.vc2TanB = -(dicB["tan"] as Vector2)
-			objPiece.bolBranchB = dicB["branch"]
-		else:
-			objPiece.vc2TanB = _tangent(vc2iCell, vc2iOther, vc2iNext, vc2iCell, vc2Dir)
-		objPiece.bolRamp = _is_ramp_edge(vc2iCell, vc2iOther)
-		arrOut.append(objPiece)
+	var intAt: int = arrLabels.find(vc2iB)
+	if intAt < 0:
+		return null
+	var intCount: int = arrLabels.size()
+	var dicOut: Dictionary = _walk(vc2iA, vc2iA, vc2iB, arrLabels[(intAt + 1) % intCount])
+	var dicBack: Dictionary = _walk(vc2iA, vc2iA, vc2iB, arrLabels[(intAt + intCount - 1) % intCount])
+	var objRoute: Route = null
+	var arrEndA: Array[Vector2i] = dicOut["end"]
+	var arrEndB: Array[Vector2i] = dicBack["end"]
+	if not arrEndA.is_empty() and not arrEndB.is_empty() and _key3(arrEndA) != _key3(arrEndB):
+		# Walked again from the end with the lower corner, so it comes out the same whichever
+		# border it was found from.
+		var bolA: bool = _corner_less(arrEndA, arrEndB)
+		var arrStart: Array[Vector2i] = arrEndA if bolA else arrEndB
+		var arrLast: Array = ((dicOut if bolA else dicBack)["edges"] as Array)[-1]
+		objRoute = _make_route(arrStart, arrLast[0], arrLast[1], arrLast[3])
 	objMutex.lock()
-	if dicOwned.size() > INT_CACHE_MAX:
-		dicOwned.clear()
-	dicOwned[vc2iCell] = arrOut
+	if dicEdgeRoute.size() > INT_CACHE_MAX:
+		dicEdgeRoute.clear()
+	for arrEdge: Array in (dicOut["edges"] as Array) + (dicBack["edges"] as Array):
+		dicEdgeRoute[_edge_key(arrEdge[0], arrEdge[1])] = objRoute
 	objMutex.unlock()
+	return objRoute
+
+
+static func _corner_less(arrA: Array[Vector2i], arrB: Array[Vector2i]) -> bool:
+	for intI: int in range(3):
+		if arrA[intI] != arrB[intI]:
+			return _less(arrA[intI], arrB[intI])
+	return false
+
+
+# ---------------------------------------------------------------- one route
+
+## The route that leaves the corner arrStart along the border P|Q (R the corner's third cell).
+func _make_route(arrStart: Array[Vector2i], vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2i) -> Route:
+	var vc2iFrame: Vector2i = arrStart[0]
+	var dicWalk: Dictionary = _walk(vc2iFrame, vc2iP, vc2iQ, vc2iR)
+	var pckChain: PackedVector2Array = PackedVector2Array([_corner_local(vc2iFrame, arrStart[1], arrStart[2])])
+	pckChain.append_array(dicWalk["pts"])
+	var objRoute: Route = Route.new()
+	objRoute.vc2iFrame = vc2iFrame
+	objRoute.arrStart = arrStart
+	objRoute.arrEnd = dicWalk["end"]
+	objRoute.intLevel = edge_level(vc2iP, vc2iQ)
+	objRoute.strKey = _edge_key(vc2iP, vc2iQ)
+	objRoute.intId = CitySettings.hash_ints([intSeed, 73, mini(vc2iP.x, vc2iQ.x), mini(vc2iP.y, vc2iQ.y), maxi(vc2iP.x, vc2iQ.x), maxi(vc2iP.y, vc2iQ.y)])
+	objRoute.fltHalf = resSettings.fltHighwayWidth * 0.5
+	_shape(objRoute, pckChain)
+	if objRoute.fltLength < FLT_MIN_ROUTE:
+		return null
+	_place_ramp(objRoute, vc2iP, vc2iQ)
+	_profile(objRoute)
+	return objRoute
+
+
+## Smooths the chain of district corners into the route's curve: evened out, blurred along its
+## length, and drawn onto a straight line for the last stretch to each interchange.
+func _shape(objRoute: Route, pckChain: PackedVector2Array) -> void:
+	var pckEven: PackedVector2Array = _even(pckChain, FLT_FINE)
+	var fltSigma: float = 45.0 * float(maxi(resSettings.intRouteSmoothing, 1)) / FLT_FINE
+	var pckOut: PackedVector2Array = PackedVector2Array()
+	# Smoothed further until no bend is tighter than FLT_MIN_RADIUS.
+	for intTry: int in range(8):
+		pckOut = _straight_ends(_even(_blur(pckEven, fltSigma), FLT_FINE))
+		if _tightest(pckOut) >= FLT_MIN_RADIUS:
+			break
+		fltSigma *= 1.35
+	objRoute.pckFine = pckOut
+	objRoute.fltFine = pckOut[0].distance_to(pckOut[1])
+	objRoute.fltLength = objRoute.fltFine * float(pckOut.size() - 1)
+	objRoute.rctBox = Rect2(pckOut[0], Vector2.ZERO)
+	for vc2P: Vector2 in pckOut:
+		objRoute.rctBox = objRoute.rctBox.expand(vc2P)
+
+
+## The radius of a line's tightest bend, metres, measured over three points at a time.
+static func _tightest(pckLine: PackedVector2Array) -> float:
+	var fltBest: float = INF
+	for intK: int in range(2, pckLine.size() - 2):
+		var vc2A: Vector2 = pckLine[intK] - pckLine[intK - 2]
+		var vc2B: Vector2 = pckLine[intK + 2] - pckLine[intK]
+		fltBest = minf(fltBest, (vc2A.length() + vc2B.length()) * 0.5 / maxf(absf(vc2A.angle_to(vc2B)), 0.00001))
+	return fltBest
+
+
+## A route's curve with its last stretch to each interchange drawn onto a straight line.
+static func _straight_ends(pckP: PackedVector2Array) -> PackedVector2Array:
+	var fltLen: float = float(pckP.size() - 1) * pckP[0].distance_to(pckP[1])
+	var fltFar: float = minf(1300.0, fltLen * 0.42)
+	var intFar: int = clampi(roundi(fltFar / FLT_FINE), 1, pckP.size() - 1)
+	var intN: int = pckP.size()
+	var vc2D0: Vector2 = (pckP[intFar] - pckP[0]).normalized()
+	var vc2D1: Vector2 = (pckP[intN - 1 - intFar] - pckP[intN - 1]).normalized()
+	var pckOut: PackedVector2Array = pckP.duplicate()
+	for intK: int in range(intFar + 1):
+		var fltS: float = float(intK) * FLT_FINE
+		var fltW: float = smoothstep(fltFar * 0.55, fltFar, fltS)
+		pckOut[intK] = (pckP[0] + vc2D0 * fltS).lerp(pckP[intK], fltW)
+		pckOut[intN - 1 - intK] = (pckP[intN - 1] + vc2D1 * fltS).lerp(pckP[intN - 1 - intK], fltW)
+	return _even(_blur(pckOut, 4.0), FLT_FINE)
+
+
+## A line cut into even steps of about fltStep.
+static func _even(pckLine: PackedVector2Array, fltStep: float) -> PackedVector2Array:
+	var fltTotal: float = 0.0
+	for intI: int in range(1, pckLine.size()):
+		fltTotal += pckLine[intI].distance_to(pckLine[intI - 1])
+	var intCount: int = maxi(2, roundi(fltTotal / fltStep))
+	var fltEach: float = fltTotal / float(intCount)
+	var pckOut: PackedVector2Array = PackedVector2Array([pckLine[0]])
+	var fltDone: float = 0.0
+	var intSeg: int = 1
+	for intK: int in range(1, intCount):
+		var fltWant: float = fltEach * float(intK)
+		var fltSeg: float = pckLine[intSeg].distance_to(pckLine[intSeg - 1])
+		while intSeg < pckLine.size() - 1 and fltDone + fltSeg < fltWant:
+			fltDone += fltSeg
+			intSeg += 1
+			fltSeg = pckLine[intSeg].distance_to(pckLine[intSeg - 1])
+		pckOut.append(pckLine[intSeg - 1].lerp(pckLine[intSeg], clampf((fltWant - fltDone) / maxf(fltSeg, 0.0001), 0.0, 1.0)))
+	pckOut.append(pckLine[pckLine.size() - 1])
+	return pckOut
+
+
+## A line blurred along its length (Gaussian, fltSigma in points). Past each end it carries on
+## as its own mirror image through the end point, so the ends stay put and straight ends stay
+## straight.
+static func _blur(pckLine: PackedVector2Array, fltSigma: float) -> PackedVector2Array:
+	var intN: int = pckLine.size()
+	var intR: int = mini(ceili(fltSigma * 2.6), intN - 1)
+	var pckW: PackedFloat32Array = PackedFloat32Array()
+	var fltTotal: float = 0.0
+	for intD: int in range(intR + 1):
+		var fltW: float = exp(-0.5 * float(intD * intD) / (fltSigma * fltSigma))
+		pckW.append(fltW)
+		fltTotal += fltW if intD == 0 else fltW * 2.0
+	var pckLong: PackedVector2Array = PackedVector2Array()
+	for intI: int in range(-intR, intN + intR):
+		if intI < 0:
+			pckLong.append(pckLine[0] * 2.0 - pckLine[-intI])
+		elif intI >= intN:
+			pckLong.append(pckLine[intN - 1] * 2.0 - pckLine[2 * (intN - 1) - intI])
+		else:
+			pckLong.append(pckLine[intI])
+	var pckOut: PackedVector2Array = PackedVector2Array()
+	for intI: int in range(intN):
+		var vc2Sum: Vector2 = pckLong[intI + intR] * pckW[0]
+		for intD: int in range(1, intR + 1):
+			vc2Sum += (pckLong[intI + intR - intD] + pckLong[intI + intR + intD]) * pckW[intD]
+		pckOut.append(vc2Sum / fltTotal)
+	pckOut[0] = pckLine[0]
+	pckOut[intN - 1] = pckLine[intN - 1]
+	return pckOut
+
+
+## World x, z (64-bit) of a frame's local point.
+func _world(vc2iFrame: Vector2i, vc2P: Vector2) -> Array[float]:
+	var arrOut: Array[float] = [float(vc2iFrame.x) * fltCell + vc2P.x, float(vc2iFrame.y) * fltCell + vc2P.y]
 	return arrOut
 
 
-## A three-way corner (P, Q, R), seen from a piece on the border P|Q: the direction the piece
-## leaves it in (a unit vector, pointing out of the corner), and whether the piece is the
-## branch there. Of the three routes the two that are closest to a straight line carry on as
-## one smooth route (their shared direction is the line through the corner); the third peels
-## off tangentially to it (a gentle split rather than a T). vc2Self is the piece's own
-## direction out of the corner.
-func _junction_out(vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2i, vc2iFrame: Vector2i, vc2Self: Vector2) -> Dictionary:
-	var dicFallback: Dictionary = {"tan": vc2Self, "branch": false}
-	var vc2V: Vector2 = smooth_corner(vc2iP, vc2iQ, vc2iR, vc2iFrame)
-	var arrU: Array[Vector2] = [vc2Self]
-	for arrPick: Array in [[vc2iQ, vc2iR, vc2iP], [vc2iP, vc2iR, vc2iQ]]:
-		var arrFar: Array = _far_corner(arrPick[0], arrPick[1], arrPick[2])
-		if arrFar.is_empty():
-			return dicFallback
-		var vc2D: Vector2 = smooth_corner(arrPick[0], arrPick[1], arrFar[0], vc2iFrame) - vc2V
-		if vc2D.length_squared() < 1.0:
-			return dicFallback
-		arrU.append(vc2D.normalized())
-	var arrBest: Array = [0, 1]
-	var fltBest: float = 2.0
-	for arrPair: Array in [[0, 1], [0, 2], [1, 2]]:
-		var fltDot: float = arrU[int(arrPair[0])].dot(arrU[int(arrPair[1])])
-		if fltDot < fltBest:
-			fltBest = fltDot
-			arrBest = arrPair
-	var vc2T: Vector2 = (arrU[int(arrBest[1])] - arrU[int(arrBest[0])]).normalized()
-	if int(arrBest[0]) == 0 or int(arrBest[1]) == 0:
-		# On the through route: out of the corner along the line, towards our own side.
-		var vc2Out: Vector2 = vc2T if int(arrBest[1]) == 0 else -vc2T
-		return {"tan": vc2Out, "branch": false}
-	# The branch leaves along the line too, on the side it already leans to.
-	var vc2BranchOut: Vector2 = vc2T if vc2T.dot(vc2Self) > 0.0 else -vc2T
-	return {"tan": vc2BranchOut, "branch": true}
+## True if there is city on dry land at a spot of the route and as far as its frontage roads.
+func _on_city(objRoute: Route, fltS: float) -> bool:
+	var vc2C: Vector2 = objRoute.point_at(fltS)
+	var vc2N: Vector2 = objRoute.right_at(fltS)
+	for fltSide: float in [0.0, 45.0, -45.0]:
+		var arrW: Array[float] = _world(objRoute.vc2iFrame, vc2C + vc2N * fltSide)
+		if objRegion.is_water(arrW[0], arrW[1]):
+			return false
+		if not objLayout.cell_builds(objLayout.cell_at(arrW[0], arrW[1])):
+			return false
+	return true
 
 
-## The route's direction at the corner (P, Q, R), the end of the piece on the border P|Q: from
-## the smoothed corner on one side along the chain to the one on the other, turned to point
-## the same way as vc2Dir (the piece's own direction). Where three routes meet it is vc2Dir.
-func _tangent(vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2i, vc2iFrame: Vector2i, vc2Dir: Vector2) -> Vector2:
-	if corner_degree(vc2iP, vc2iQ, vc2iR) != 2:
-		return vc2Dir
-	# One neighbour along the chain is the piece's other end: the far corner of P|Q.
-	var arrFar: Array = _far_corner(vc2iP, vc2iQ, vc2iR)
-	if arrFar.is_empty():
-		return vc2Dir
-	var vc2Along: Vector2 = smooth_corner(vc2iP, vc2iQ, arrFar[0], vc2iFrame)
-	# The other is along the corner's second route border: Q|R, or P|R.
-	var vc2iX: Vector2i = vc2iQ
-	var vc2iThird: Vector2i = vc2iP
-	if edge_level(vc2iQ, vc2iR) == CityHighways.Level.NONE:
-		vc2iX = vc2iP
-		vc2iThird = vc2iQ
-	var arrFar2: Array = _far_corner(vc2iX, vc2iR, vc2iThird)
-	if arrFar2.is_empty():
-		return vc2Dir
-	var vc2Other: Vector2 = smooth_corner(vc2iX, vc2iR, arrFar2[0], vc2iFrame)
-	var vc2T: Vector2 = vc2Along - vc2Other
-	if vc2T.length_squared() < 0.01:
-		return vc2Dir
-	vc2T = vc2T.normalized()
-	if vc2T.dot(vc2Dir) < 0.0:
-		vc2T = -vc2T
-	# A kink sharper than about 60 degrees from the piece's own direction isn't smoothed out.
-	if vc2T.dot(vc2Dir) < 0.5:
-		return vc2Dir
-	return vc2T
+## The surface heights along the route: the raise wanted there over the ground, up at every
+## road crossing, down to a ramp's reach beside ramps, level into the interchanges, and never
+## steeper than FLT_SLOPE.
+func _profile(objRoute: Route) -> void:
+	var fltFrom: float = FLT_GATE
+	var fltTo: float = objRoute.fltLength - FLT_GATE
+	var intN: int = maxi(4, roundi((fltTo - fltFrom) / FLT_STEP))
+	var fltStep: float = (fltTo - fltFrom) / float(intN)
+	for intK: int in range(intN + 1):
+		var fltS: float = fltFrom + fltStep * float(intK)
+		var vc2C: Vector2 = objRoute.point_at(fltS)
+		var vc2T: Vector2 = objRoute.tangent_at(fltS)
+		var vc2N: Vector2 = right_of(vc2T)
+		objRoute.pckS.append(fltS)
+		objRoute.pckC.append(vc2C)
+		objRoute.pckT.append(vc2T)
+		var arrW: Array[float] = _world(objRoute.vc2iFrame, vc2C)
+		var fltG: float = -INF
+		for fltSide: float in [0.0, 1.0, -1.0]:
+			var vc2Off: Vector2 = vc2N * (fltSide * objRoute.fltHalf)
+			fltG = maxf(fltG, CityGen.ground_height(arrW[0] + vc2Off.x, arrW[1] + vc2Off.y))
+		var bolWet: bool = objRegion.is_water(arrW[0], arrW[1])
+		objRoute.pckWet.append(1 if bolWet else 0)
+		objRoute.pckGround.append(maxf(fltG, 0.0) if bolWet else fltG)
+	# Where roads could cross: the ramps' cross street, and every fltCrossingSpacing or so. At
+	# every other one the deck is raised if need be; between those only where it is high anyway.
+	var fltClear: float = resSettings.fltHighwayClearance + FLT_DECK_THICKNESS + 0.8
+	var pckTry: PackedFloat32Array = PackedFloat32Array()
+	var pckForce: PackedFloat32Array = PackedFloat32Array()
+	if objRoute.fltRamp >= 0.0:
+		pckTry.append(objRoute.fltRamp)
+		pckForce.append(objRoute.fltRamp)
+	var fltSpacing: float = resSettings.fltCrossingSpacing
+	if fltSpacing > 0.0:
+		fltSpacing = maxf(fltSpacing, 100.0)
+		var intX: int = 0
+		var fltAt: float = FLT_GATE + FLT_APPROACH + 160.0
+		while fltAt < objRoute.fltLength - FLT_GATE - FLT_APPROACH - 160.0:
+			var fltX: float = fltAt + (CitySettings.rand01([intSeed, 76, objRoute.intId, intX]) - 0.5) * fltSpacing * 0.3
+			if objRoute.ramp_u(fltX) > FLT_RAMP_ZONE + 40.0 and _on_city(objRoute, fltX):
+				pckTry.append(fltX)
+				if intX % 2 == 0:
+					pckForce.append(fltX)
+			fltAt += fltSpacing
+			intX += 1
+	var pckH: PackedFloat32Array = PackedFloat32Array()
+	var fltR0: float = 0.0
+	var fltR1: float = 0.0
+	for intK: int in range(intN + 1):
+		# The wanted raise changes slowly: asked every fourth point and blended between.
+		if intK % 4 == 0:
+			fltR0 = _raise_on(objRoute, intK)
+			fltR1 = _raise_on(objRoute, mini(intK + 4, intN))
+		var fltLow: float = lerpf(fltR0, fltR1, float(intK % 4) / 4.0)
+		var fltH: float = objRoute.pckGround[intK] + maxf(fltLow, 1.2)
+		for fltX: float in pckForce:
+			if absf(objRoute.pckS[intK] - fltX) < FLT_STEP * 2.0 + 14.0:
+				fltH = maxf(fltH, objRoute.pckGround[intK] + fltClear)
+		pckH.append(fltH)
+	if objRoute.fltRamp >= 0.0:
+		# A ramp comes down over a short way, so the deck isn't higher there than it must be.
+		for intK: int in range(intN + 1):
+			var fltOver: float = maxf(objRoute.ramp_u(objRoute.pckS[intK]) - FLT_RAMP_OUT, 0.0) * FLT_SLOPE
+			pckH[intK] = minf(pckH[intK], objRoute.pckGround[intK] + fltClear + 0.2 + fltOver)
+	var arrV0: Array[float] = _world(objRoute.vc2iFrame, objRoute.pckFine[0])
+	var arrV1: Array[float] = _world(objRoute.vc2iFrame, objRoute.pckFine[objRoute.pckFine.size() - 1])
+	var fltH0: float = interchange_height(arrV0[0], arrV0[1])
+	var fltH1: float = interchange_height(arrV1[0], arrV1[1])
+	var fltFlat: float = FLT_GATE + FLT_APPROACH + 60.0
+	for intK: int in range(intN + 1):
+		var fltD0: float = maxf(objRoute.pckS[intK] - fltFlat, 0.0) * FLT_SLOPE
+		var fltD1: float = maxf(objRoute.fltLength - fltFlat - objRoute.pckS[intK], 0.0) * FLT_SLOPE
+		pckH[intK] = clampf(pckH[intK], fltH0 - fltD0, fltH0 + fltD0)
+		pckH[intK] = clampf(pckH[intK], fltH1 - fltD1, fltH1 + fltD1)
+	# No steeper than the slope, filling dips rather than cutting tops.
+	for intK: int in range(1, intN + 1):
+		pckH[intK] = maxf(pckH[intK], pckH[intK - 1] - fltStep * FLT_SLOPE)
+	for intK: int in range(intN - 1, -1, -1):
+		pckH[intK] = maxf(pckH[intK], pckH[intK + 1] - fltStep * FLT_SLOPE)
+	var pckPts: PackedVector2Array = PackedVector2Array()
+	for intK: int in range(intN + 1):
+		pckPts.append(Vector2(0.0, pckH[intK]))
+	pckPts = _blur(pckPts, 3.0)
+	var fltKeep: float = keep_side()
+	for intK: int in range(intN + 1):
+		var fltTop: float = pckPts[intK].y
+		# Arriving carriageways climb to the interchange's upper level.
+		var fltGo: float = FLT_LIFT * (1.0 - smoothstep(FLT_GATE, FLT_GATE + FLT_APPROACH, objRoute.fltLength - objRoute.pckS[intK]))
+		var fltCome: float = FLT_LIFT * (1.0 - smoothstep(FLT_GATE, FLT_GATE + FLT_APPROACH, objRoute.pckS[intK]))
+		objRoute.pckTopR.append(fltTop + (fltGo if fltKeep > 0.0 else fltCome))
+		objRoute.pckTopL.append(fltTop + (fltCome if fltKeep > 0.0 else fltGo))
+	pckTry.sort()
+	for fltX: float in pckTry:
+		var intK: int = clampi(roundi((fltX - fltFrom) / fltStep), 1, intN - 1)
+		var bolHigh: bool = true
+		for intJ: int in range(intK - 1, intK + 2):
+			if minf(objRoute.pckTopR[intJ], objRoute.pckTopL[intJ]) - objRoute.pckGround[intJ] < fltClear - 0.6:
+				bolHigh = false
+		if bolHigh or fltX == objRoute.fltRamp:
+			objRoute.pckCross.append(fltX)
 
 
-## The pieces that matter to a cell: those it draws and those its neighbours draw, as the
-## pieces themselves (positions are local to each piece's owner) with their owner's shift to
-## this cell's frame: [Piece, Vector2 shift].
-func pieces_near(vc2iCell: Vector2i, arrNeighbours: Array[Vector2i]) -> Array:
-	var arrOut: Array = []
-	if not enabled():
-		return arrOut
-	var arrOwners: Array[Vector2i] = [vc2iCell]
-	for vc2iN: Vector2i in arrNeighbours:
-		if vc2iN != VC2I_NONE and not arrOwners.has(vc2iN):
-			arrOwners.append(vc2iN)
-	for vc2iOwner: Vector2i in arrOwners:
-		var vc2Shift: Vector2 = _shift(vc2iOwner, vc2iCell)
-		for varPiece: Variant in pieces_owned(vc2iOwner):
-			arrOut.append([varPiece, vc2Shift])
-	return arrOut
+func _raise_on(objRoute: Route, intK: int) -> float:
+	var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.pckC[intK])
+	return raise_at(arrW[0], arrW[1])
+
+
+## The lower level's height at an interchange: clear of the highest ground round it.
+func interchange_height(fltX: float, fltZ: float) -> float:
+	var fltG: float = maxf(CityGen.ground_height(fltX, fltZ), 0.0)
+	for fltR: float in [150.0, 300.0, 450.0]:
+		for intK: int in range(8):
+			var fltA: float = TAU * float(intK) / 8.0
+			fltG = maxf(fltG, CityGen.ground_height(fltX + cos(fltA) * fltR, fltZ + sin(fltA) * fltR))
+	return fltG + FLT_INTERCHANGE_RAISE
 
 
 # ---------------------------------------------------------------- ramps
 
-## True if the border cell|other holds the on/off ramp of its region pair. Only the border
-## chosen for the pair, nearest the pair's anchor, does.
-func _is_ramp_edge(vc2iCell: Vector2i, vc2iOther: Vector2i) -> bool:
+## Puts the route's on/off ramps near its anchor, if the anchor survives the thinning and
+## there is dry city for them.
+func _place_ramp(objRoute: Route, vc2iP: Vector2i, vc2iQ: Vector2i) -> void:
 	if resSettings.fltJunctionMinDistance <= 0.0:
-		return false
-	var intLevel: int = edge_level(vc2iCell, vc2iOther)
-	var arrRegA: Array = regions_of(vc2iCell)
-	var arrRegB: Array = regions_of(vc2iOther)
-	var intIdx: int = 0 if intLevel == Level.MAIN else 1
-	var vc2iRA: Vector2i = arrRegA[intIdx]
-	var vc2iRB: Vector2i = arrRegB[intIdx]
-	if vc2iRA == vc2iRB:
-		return false
-	var arrEdge: Array = _ramp_edge(intLevel, vc2iRA, vc2iRB)
-	if arrEdge.is_empty():
-		return false
-	return arrEdge[0] == vc2iCell and arrEdge[1] == vc2iOther
+		return
+	var vc3iA: Vector3i = region_of(vc2iP)
+	var vc3iB: Vector3i = region_of(vc2iQ)
+	var vc2iA: Vector2i = Vector2i(vc3iA.x, vc3iA.y)
+	var vc2iB: Vector2i = Vector2i(vc3iB.x, vc3iB.y)
+	if not _anchor_kept(vc2iA, vc2iB):
+		return
+	var arrAnchor: Array[float] = _anchor(vc2iA, vc2iB)
+	var vc2Anchor: Vector2 = Vector2(arrAnchor[0] - float(objRoute.vc2iFrame.x) * fltCell, arrAnchor[1] - float(objRoute.vc2iFrame.y) * fltCell)
+	var intBest: int = 0
+	for intK: int in range(objRoute.pckFine.size()):
+		if objRoute.pckFine[intK].distance_squared_to(vc2Anchor) < objRoute.pckFine[intBest].distance_squared_to(vc2Anchor):
+			intBest = intK
+	# Whole metres, so it is the same number in 32-bit arrays (pckCross).
+	var fltNear: float = roundf(float(intBest) * objRoute.fltFine)
+	for intTry: int in range(21):
+		var fltS: float = fltNear + 100.0 * float((intTry + 1) >> 1) * (1.0 if intTry % 2 == 0 else -1.0)
+		if fltS < FLT_RAMP_END or fltS > objRoute.fltLength - FLT_RAMP_END:
+			continue
+		var bolGood: bool = true
+		for intK: int in range(-4, 5):
+			if not _on_city(objRoute, fltS + float(intK) * FLT_RAMP_ZONE / 4.0):
+				bolGood = false
+				break
+		if bolGood:
+			objRoute.fltRamp = fltS
+			return
 
 
-static func _pair_key(intLevel: int, vc2iA: Vector2i, vc2iB: Vector2i) -> String:
-	var vc2iLo: Vector2i = vc2iA if _less(vc2iA, vc2iB) else vc2iB
-	var vc2iHi: Vector2i = vc2iB if _less(vc2iA, vc2iB) else vc2iA
-	return "%d,%d,%d,%d,%d" % [intLevel, vc2iLo.x, vc2iLo.y, vc2iHi.x, vc2iHi.y]
-
-
-## The anchor of a region pair: halfway between the two sites, world metres [x, z].
-func _anchor(intLevel: int, vc2iA: Vector2i, vc2iB: Vector2i) -> Array[float]:
-	var arrSa: Array[float] = region_site(intLevel, vc2iA)
-	var arrSb: Array[float] = region_site(intLevel, vc2iB)
-	var arrOut: Array[float] = [(arrSa[0] + arrSb[0]) * 0.5, (arrSa[1] + arrSb[1]) * 0.5]
+## Where a pair of neighbouring regions' ramps are wanted: halfway between their sites; a
+## region with itself: its downtown route's, at its site. World metres [x, z].
+func _anchor(vc2iA: Vector2i, vc2iB: Vector2i) -> Array[float]:
+	var arrA: Array[float] = region_site(vc2iA)
+	var arrB: Array[float] = region_site(vc2iB)
+	var arrOut: Array[float] = [(arrA[0] + arrB[0]) * 0.5, (arrA[1] + arrB[1]) * 0.5]
 	return arrOut
 
 
-func _anchor_hash(intLevel: int, vc2iA: Vector2i, vc2iB: Vector2i) -> int:
+## Which of two close anchors stays: the lower. Downtown routes' come first.
+func _anchor_rank(vc2iA: Vector2i, vc2iB: Vector2i) -> int:
+	if vc2iA == vc2iB:
+		return -1
 	var vc2iLo: Vector2i = vc2iA if _less(vc2iA, vc2iB) else vc2iB
 	var vc2iHi: Vector2i = vc2iB if _less(vc2iA, vc2iB) else vc2iA
-	return CitySettings.hash_ints([intSeed, 74, intLevel, vc2iLo.x, vc2iLo.y, vc2iHi.x, vc2iHi.y])
+	return CitySettings.hash_ints([intSeed, 74, vc2iLo.x, vc2iLo.y, vc2iHi.x, vc2iHi.y])
 
 
-## The minimum spacing between ramps of one level, metres (downtown loops are smaller).
-func _spacing(intLevel: int) -> float:
-	var fltD: float = resSettings.fltJunctionMinDistance
-	return fltD if intLevel == Level.MAIN else fltD * 0.5
+## True if two neighbouring regions' border has a downtown route ending on it (it then has an
+## interchange where its ramps would go).
+func _border_split(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
+	for arrPair: Array in [[vc2iA, vc2iB], [vc2iB, vc2iA]]:
+		var intSplit: int = split_of(arrPair[0])
+		if intSplit >= 0 and (hex_neighbour(arrPair[0], intSplit) == arrPair[1] or hex_neighbour(arrPair[0], intSplit + 3) == arrPair[1]):
+			return true
+	return false
 
 
-## True if no neighbouring region pair's anchor within the spacing has a lower hash. Neighbour
-## region pairs are the pairs of regions within reach of the anchor.
-func _anchor_kept(intLevel: int, vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
-	var strKey: String = _pair_key(intLevel, vc2iA, vc2iB)
+## True if no lower-ranked anchor is within fltJunctionMinDistance.
+func _anchor_kept(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
+	if vc2iA != vc2iB and _border_split(vc2iA, vc2iB):
+		return false
+	var strKey: String = _edge_key(vc2iA, vc2iB)
 	objMutex.lock()
-	if dicAnchorKept.has(strKey):
-		var bolKnown: bool = dicAnchorKept[strKey]
-		objMutex.unlock()
-		return bolKnown
+	var bolKnown: bool = dicAnchorKept.has(strKey)
+	var bolWas: bool = dicAnchorKept[strKey] if bolKnown else false
 	objMutex.unlock()
-	var arrMine: Array[float] = _anchor(intLevel, vc2iA, vc2iB)
-	var intMyHash: int = _anchor_hash(intLevel, vc2iA, vc2iB)
-	var fltSpacing: float = _spacing(intLevel)
-	var fltS: float = _loop_size(intLevel)
-	var intReach: int = ceili((fltSpacing + fltS) / fltS) + 1
-	var vc2iBase: Vector2i = Vector2i(floori(arrMine[0] / fltS), floori(arrMine[1] / fltS))
+	if bolKnown:
+		return bolWas
+	var arrMine: Array[float] = _anchor(vc2iA, vc2iB)
+	var intMine: int = _anchor_rank(vc2iA, vc2iB)
+	var fltSpacing: float = resSettings.fltJunctionMinDistance
+	var intReach: int = ceili(fltSpacing / _loop_size()) + 2
 	var bolKeep: bool = true
-	for intDy: int in range(-intReach, intReach + 1):
-		for intDx: int in range(-intReach, intReach + 1):
-			var vc2iR1: Vector2i = vc2iBase + Vector2i(intDx, intDy)
-			# Each of its neighbours (the four grid neighbours and diagonals are enough to
-			# cover every pair of touching regions).
-			for arrStep: Array in [[1, 0], [0, 1], [1, 1], [1, -1]]:
-				var vc2iR2: Vector2i = vc2iR1 + Vector2i(int(arrStep[0]), int(arrStep[1]))
-				if _pair_key(intLevel, vc2iR1, vc2iR2) == strKey:
+	for intY: int in range(vc2iA.y - intReach, vc2iA.y + intReach + 1):
+		for intX: int in range(vc2iA.x - intReach, vc2iA.x + intReach + 1):
+			var vc2iR: Vector2i = Vector2i(intX, intY)
+			var arrOthers: Array[Vector2i] = [hex_neighbour(vc2iR, 0), hex_neighbour(vc2iR, 1), hex_neighbour(vc2iR, 2)]
+			if split_of(vc2iR) >= 0:
+				arrOthers.append(vc2iR)
+			for vc2iO: Vector2i in arrOthers:
+				if _edge_key(vc2iR, vc2iO) == strKey or _anchor_rank(vc2iR, vc2iO) >= intMine:
 					continue
-				if not _regions_touch(intLevel, vc2iR1, vc2iR2):
-					continue
-				var arrOther: Array[float] = _anchor(intLevel, vc2iR1, vc2iR2)
-				var fltDx: float = arrOther[0] - arrMine[0]
-				var fltDz: float = arrOther[1] - arrMine[1]
-				if fltDx * fltDx + fltDz * fltDz >= fltSpacing * fltSpacing:
-					continue
-				if _anchor_hash(intLevel, vc2iR1, vc2iR2) < intMyHash:
+				var arrTheirs: Array[float] = _anchor(vc2iR, vc2iO)
+				if Vector2(arrTheirs[0] - arrMine[0], arrTheirs[1] - arrMine[1]).length() < fltSpacing \
+						and (vc2iR == vc2iO or not _border_split(vc2iR, vc2iO)):
 					bolKeep = false
-					break
-			if not bolKeep:
-				break
-		if not bolKeep:
-			break
 	objMutex.lock()
-	if dicAnchorKept.size() > INT_CACHE_MAX:
-		dicAnchorKept.clear()
 	dicAnchorKept[strKey] = bolKeep
 	objMutex.unlock()
 	return bolKeep
 
 
-## True if two regions are close enough to share a border (their sites are within about two
-## region sizes), and, for downtown loops, one of them is downtown.
-func _regions_touch(intLevel: int, vc2iR1: Vector2i, vc2iR2: Vector2i) -> bool:
-	if intLevel == Level.DOWNTOWN and not (is_downtown(vc2iR1) or is_downtown(vc2iR2)):
-		return false
-	var arrSa: Array[float] = region_site(intLevel, vc2iR1)
-	var arrSb: Array[float] = region_site(intLevel, vc2iR2)
-	var fltDx: float = arrSa[0] - arrSb[0]
-	var fltDz: float = arrSa[1] - arrSb[1]
-	var fltR: float = _loop_size(intLevel) * 2.1
-	return fltDx * fltDx + fltDz * fltDz < fltR * fltR
+# ---------------------------------------------------------------- interchanges
 
-
-## The border between two regions where their ramp goes: [cell, other cell] (the cell with
-## the lower id first), or [] if they have none (the regions don't touch, or the ramp was
-## thinned away). With bolIgnoreThinning the spacing rule is skipped (unused by callers now).
-func _ramp_edge(intLevel: int, vc2iR1: Vector2i, vc2iR2: Vector2i, bolIgnoreThinning: bool = false) -> Array:
-	var strKey: String = _pair_key(intLevel, vc2iR1, vc2iR2)
-	var strCacheKey: String = strKey + (",t" if bolIgnoreThinning else "")
+## The interchange at a corner where three routes meet, or null if a route there is missing.
+func interchange_at(arrIds: Array[Vector2i]) -> Interchange:
+	var strKey: String = _key3(arrIds)
 	objMutex.lock()
-	if dicRampEdge.has(strCacheKey):
-		var arrKnown: Array = dicRampEdge[strCacheKey]
-		objMutex.unlock()
-		return arrKnown
+	var bolKnown: bool = dicInterchanges.has(strKey)
+	var objKnown: Interchange = dicInterchanges[strKey] if bolKnown else null
 	objMutex.unlock()
-	var arrOut: Array = []
-	var bolOk: bool = _regions_touch(intLevel, vc2iR1, vc2iR2) and (bolIgnoreThinning or _anchor_kept(intLevel, vc2iR1, vc2iR2))
-	if bolOk:
-		var arrAnchor: Array[float] = _anchor(intLevel, vc2iR1, vc2iR2)
-		var vc2iCentre: Vector2i = objLayout.cell_at(arrAnchor[0], arrAnchor[1])
-		var intIdx: int = 0 if intLevel == Level.MAIN else 1
-		var fltBest: float = INF
-		for intDy: int in range(-INT_RAMP_SEARCH, INT_RAMP_SEARCH + 1):
-			for intDx: int in range(-INT_RAMP_SEARCH, INT_RAMP_SEARCH + 1):
-				var vc2iC: Vector2i = vc2iCentre + Vector2i(intDx, intDy)
-				var arrRegC: Array = regions_of(vc2iC)
-				if arrRegC[intIdx] != vc2iR1 and arrRegC[intIdx] != vc2iR2:
+	if bolKnown:
+		return objKnown
+	var objNew: Interchange = _make_interchange(arrIds)
+	objMutex.lock()
+	if dicInterchanges.size() > 2000:
+		dicInterchanges.clear()
+	dicInterchanges[strKey] = objNew
+	objMutex.unlock()
+	return objNew
+
+
+func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
+	var objX: Interchange = Interchange.new()
+	objX.strKey = _key3(arrIds)
+	objX.vc2iFrame = arrIds[0]
+	objX.vc2At = _corner_local(arrIds[0], arrIds[1], arrIds[2])
+	for arrPick: Array in [[0, 1], [1, 2], [0, 2]]:
+		var objRoute: Route = route_of(arrIds[int(arrPick[0])], arrIds[int(arrPick[1])])
+		if objRoute == null:
+			return null
+		var bolStart: bool = _key3(objRoute.arrStart) == objX.strKey
+		objX.arrRoutes.append(objRoute)
+		objX.arrAtStart.append(bolStart)
+		objX.arrDirs.append(objRoute.pckT[0] if bolStart else -objRoute.pckT[objRoute.pckT.size() - 1])
+	var arrW: Array[float] = _world(objX.vc2iFrame, objX.vc2At)
+	objX.fltHeight = interchange_height(arrW[0], arrW[1])
+	var fltKeep: float = keep_side()
+	for intFrom: int in range(3):
+		var intA: int = (intFrom + 1) % 3
+		var intB: int = (intFrom + 2) % 3
+		var vc2Head: Vector2 = -objX.arrDirs[intFrom]
+		# How far towards the keep side each way out turns: the one that turns more is outside.
+		var fltA: float = vc2Head.angle_to(objX.arrDirs[intA]) * fltKeep
+		var fltB: float = vc2Head.angle_to(objX.arrDirs[intB]) * fltKeep
+		objX.arrLinks.append(_make_link(objX, intFrom, intA, fltA < fltB))
+		objX.arrLinks.append(_make_link(objX, intFrom, intB, fltB <= fltA))
+	for objLink: Link in objX.arrLinks:
+		_join_link(objX, objLink)
+	objX.rctBox = Rect2(objX.vc2At, Vector2.ZERO)
+	for objLink: Link in objX.arrLinks:
+		for vc2P: Vector2 in objLink.pckC:
+			objX.rctBox = objX.rctBox.expand(vc2P)
+	return objX
+
+
+## A gate's middle, in the interchange's frame.
+func gate_of(objX: Interchange, intArm: int) -> Vector2:
+	var objRoute: Route = objX.arrRoutes[intArm]
+	var vc2G: Vector2 = objRoute.pckC[0] if objX.arrAtStart[intArm] else objRoute.pckC[objRoute.pckC.size() - 1]
+	return vc2G + _shift(objRoute.vc2iFrame, objX.vc2iFrame)
+
+
+## A link from one arm to another: a cubic curve that leaves and arrives along the arms.
+func _make_link(objX: Interchange, intFrom: int, intTo: int, bolInner: bool) -> Link:
+	var objLink: Link = Link.new()
+	objLink.intFrom = intFrom
+	objLink.intTo = intTo
+	objLink.bolInner = bolInner
+	var fltSplit: float = FLT_FIRST_LANE + FLT_LANE * 2.0
+	var fltEdge: float = resSettings.fltHighwayWidth * 0.5 - FLT_PARAPET
+	objLink.fltWidth = fltSplit - FLT_MEDIAN_EDGE if bolInner else fltEdge - fltSplit
+	objLink.fltOffset = (fltSplit + FLT_MEDIAN_EDGE) * 0.5 if bolInner else (fltEdge + fltSplit) * 0.5
+	var fltKeep: float = keep_side()
+	var vc2T0: Vector2 = -objX.arrDirs[intFrom]
+	var vc2T1: Vector2 = objX.arrDirs[intTo]
+	var vc2P0: Vector2 = gate_of(objX, intFrom) + right_of(vc2T0) * (fltKeep * objLink.fltOffset)
+	var vc2P3: Vector2 = gate_of(objX, intTo) + right_of(vc2T1) * (fltKeep * objLink.fltOffset)
+	var fltTurn: float = absf(vc2T0.angle_to(vc2T1))
+	var fltHandle: float = vc2P0.distance_to(vc2P3) / 3.0
+	if fltTurn > 0.05:
+		fltHandle = vc2P0.distance_to(vc2P3) * (4.0 / 3.0) * tan(fltTurn * 0.25) / (2.0 * sin(fltTurn * 0.5))
+	var vc2P1: Vector2 = vc2P0 + vc2T0 * fltHandle
+	var vc2P2: Vector2 = vc2P3 - vc2T1 * fltHandle
+	var intN: int = maxi(8, roundi(vc2P0.distance_to(vc2P3) * 1.05 / 11.0))
+	var fltS: float = 0.0
+	for intK: int in range(intN + 1):
+		var fltT: float = float(intK) / float(intN)
+		var vc2P: Vector2 = vc2P0.bezier_interpolate(vc2P1, vc2P2, vc2P3, fltT)
+		var vc2D: Vector2 = vc2P0.bezier_derivative(vc2P1, vc2P2, vc2P3, fltT).normalized()
+		if intK > 0:
+			fltS += vc2P.distance_to(objLink.pckC[intK - 1])
+		objLink.pckS.append(fltS)
+		objLink.pckC.append(vc2P)
+		objLink.pckN.append(right_of(vc2D) * fltKeep)
+	# High where it starts, low where it ends; inner links hold each level while they cross.
+	var fltHold: float = minf(180.0 if bolInner else 90.0, fltS * 0.3)
+	for intK: int in range(intN + 1):
+		objLink.pckTop.append(objX.fltHeight + FLT_LIFT * (1.0 - smoothstep(fltHold, fltS - fltHold, objLink.pckS[intK])))
+	return objLink
+
+
+## Works out where a link still runs flush with the one it splits from (at its start) and the
+## one it merges with (at its end).
+func _join_link(objX: Interchange, objLink: Link) -> void:
+	var objStart: Link = null
+	var objEnd: Link = null
+	for objOther: Link in objX.arrLinks:
+		if objOther == objLink:
+			continue
+		if objOther.intFrom == objLink.intFrom:
+			objStart = objOther
+		if objOther.intTo == objLink.intTo:
+			objEnd = objOther
+	var fltMine: float = objLink.fltWidth * (0.5 if objLink.bolInner else -0.5)
+	for intK: int in range(objLink.pckS.size()):
+		var fltS: float = objLink.pckS[intK]
+		var fltBack: float = objLink.length() - fltS
+		var vc2Edge: Vector2 = objLink.pckC[intK] + objLink.pckN[intK] * fltMine
+		var objWith: Link = objStart if fltS < fltBack else objEnd
+		var fltTheirs: float = objWith.fltWidth * (0.5 if objWith.bolInner else -0.5)
+		var vc2Other: Vector2 = objWith.point_at(fltS if fltS < fltBack else objWith.length() - fltBack, fltTheirs)
+		var fltGap: float = vc2Edge.distance_to(vc2Other)
+		objLink.pckJoined.append(1 if fltGap < 1.7 else 0)
+		objLink.pckGore.append(fltGap)
+
+
+# ---------------------------------------------------------------- what is near a district
+
+## Everything of the network that reaches a district: {"routes": [[Route, shift]...],
+## "interchanges": [[Interchange, shift]...]}, the shift taking their positions to the
+## district's local metres.
+func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
+	var arrRoutes: Array = []
+	var arrCross: Array = []
+	var dicOut: Dictionary = {"routes": arrRoutes, "interchanges": arrCross}
+	if not enabled():
+		return dicOut
+	# The curve may leave the borders it follows by a few hundred metres: look two rings out.
+	var vc3iMine: Vector3i = region_of(vc2iCell)
+	var bolMixed: bool = false
+	for intDy: int in range(-3, 4):
+		for intDx: int in range(-3, 4):
+			if region_of(vc2iCell + Vector2i(intDx, intDy)) != vc3iMine:
+				bolMixed = true
+	if not bolMixed:
+		return dicOut
+	var rctCell: Rect2 = Rect2(pckPoly[0], Vector2.ZERO)
+	for vc2P: Vector2 in pckPoly:
+		rctCell = rctCell.expand(vc2P)
+	rctCell = rctCell.grow(90.0)
+	var dicSeen: Dictionary[String, bool] = {}
+	for intDy: int in range(-2, 3):
+		for intDx: int in range(-2, 3):
+			var vc2iC: Vector2i = vc2iCell + Vector2i(intDx, intDy)
+			var arrLabels: Array = _vor(vc2iC)[1]
+			for vc2iN: Vector2i in arrLabels:
+				if vc2iN == VC2I_NONE or region_of(vc2iN) == region_of(vc2iC):
 					continue
-				var arrVor: Array = _vor(vc2iC)
-				var arrLabels: Array = arrVor[1]
-				var pckPoly: PackedVector2Array = arrVor[0]
-				for intI: int in range(pckPoly.size()):
-					var vc2iN: Vector2i = arrLabels[intI]
-					if vc2iN == VC2I_NONE or not _less(vc2iC, vc2iN):
+				var objRoute: Route = route_of(vc2iC, vc2iN)
+				if objRoute == null or dicSeen.has(objRoute.strKey):
+					continue
+				dicSeen[objRoute.strKey] = true
+				var vc2Shift: Vector2 = _shift(objRoute.vc2iFrame, vc2iCell)
+				for vc2P: Vector2 in objRoute.pckC:
+					if rctCell.has_point(vc2P + vc2Shift):
+						arrRoutes.append([objRoute, vc2Shift])
+						break
+				for arrIds: Array[Vector2i] in [objRoute.arrStart, objRoute.arrEnd]:
+					if dicSeen.has(_key3(arrIds)):
 						continue
-					var arrRegN: Array = regions_of(vc2iN)
-					var bolPair: bool = (arrRegC[intIdx] == vc2iR1 and arrRegN[intIdx] == vc2iR2) or (arrRegC[intIdx] == vc2iR2 and arrRegN[intIdx] == vc2iR1)
-					if not bolPair or edge_level(vc2iC, vc2iN) != intLevel:
+					dicSeen[_key3(arrIds)] = true
+					if _shift(arrIds[0], vc2iCell).length() > 3000.0:
 						continue
-					var vc2Mid: Vector2 = (pckPoly[intI] + pckPoly[(intI + 1) % pckPoly.size()]) * 0.5
-					var fltMx: float = float(vc2iC.x) * fltCell + vc2Mid.x - arrAnchor[0]
-					var fltMz: float = float(vc2iC.y) * fltCell + vc2Mid.y - arrAnchor[1]
-					# Ramps need dry land.
-					if objRegion.is_water(fltMx + arrAnchor[0], fltMz + arrAnchor[1]):
+					var objX: Interchange = interchange_at(arrIds)
+					if objX == null:
 						continue
-					var fltD: float = fltMx * fltMx + fltMz * fltMz
-					# Ties (never in practice) go to the lower cell, so the answer is unique.
-					if fltD < fltBest:
-						fltBest = fltD
-						arrOut = [vc2iC, vc2iN]
-	objMutex.lock()
-	if dicRampEdge.size() > INT_CACHE_MAX:
-		dicRampEdge.clear()
-	dicRampEdge[strCacheKey] = arrOut
-	objMutex.unlock()
-	return arrOut
-
-
-# ---------------------------------------------------------------- shape
-
-## The centre line of a piece at fraction fltT: a cubic curve from one end to the other with
-## each end's direction, so neighbouring pieces meet smoothly (same position and direction).
-static func curve_point(objPiece: Piece, fltT: float) -> Vector2:
-	var fltL: float = objPiece.length()
-	var fltT2: float = fltT * fltT
-	var fltT3: float = fltT2 * fltT
-	var fltH00: float = 2.0 * fltT3 - 3.0 * fltT2 + 1.0
-	var fltH10: float = fltT3 - 2.0 * fltT2 + fltT
-	var fltH01: float = -2.0 * fltT3 + 3.0 * fltT2
-	var fltH11: float = fltT3 - fltT2
-	return objPiece.vc2A * fltH00 + objPiece.vc2TanA * (fltL * fltH10) + objPiece.vc2B * fltH01 + objPiece.vc2TanB * (fltL * fltH11)
-
-
-## The curve's direction at fltT (unit).
-static func curve_tangent(objPiece: Piece, fltT: float) -> Vector2:
-	var fltL: float = objPiece.length()
-	var fltT2: float = fltT * fltT
-	var fltD00: float = 6.0 * fltT2 - 6.0 * fltT
-	var fltD10: float = 3.0 * fltT2 - 4.0 * fltT + 1.0
-	var fltD01: float = -6.0 * fltT2 + 6.0 * fltT
-	var fltD11: float = 3.0 * fltT2 - 2.0 * fltT
-	var vc2D: Vector2 = objPiece.vc2A * fltD00 + objPiece.vc2TanA * (fltL * fltD10) + objPiece.vc2B * fltD01 + objPiece.vc2TanB * (fltL * fltD11)
-	if vc2D.length_squared() < 0.0001:
-		return (objPiece.vc2B - objPiece.vc2A).normalized()
-	return vc2D.normalized()
-
-
-## How many straight stretches a piece's curve is cut into for strips and sections.
-const INT_SEGMENTS: int = 12
-
-
-## A piece's strip, fltHalf either side of its curve, as INT_SEGMENTS convex quads in the
-## owner's local metres plus vc2Shift. Neighbouring pieces' strips meet without a gap.
-static func strips(objPiece: Piece, vc2Shift: Vector2, fltHalf: float) -> Array[PackedVector2Array]:
-	var arrOut: Array[PackedVector2Array] = []
-	var vc2P0: Vector2 = objPiece.vc2A
-	var vc2T0: Vector2 = objPiece.vc2TanA
-	for intI: int in range(1, INT_SEGMENTS + 1):
-		var fltT: float = float(intI) / float(INT_SEGMENTS)
-		var vc2P1: Vector2 = curve_point(objPiece, fltT)
-		var vc2T1: Vector2 = curve_tangent(objPiece, fltT) if intI < INT_SEGMENTS else objPiece.vc2TanB
-		var vc2N0: Vector2 = Vector2(-vc2T0.y, vc2T0.x) * fltHalf
-		var vc2N1: Vector2 = Vector2(-vc2T1.y, vc2T1.x) * fltHalf
-		arrOut.append(PackedVector2Array([vc2P0 + vc2N0 + vc2Shift, vc2P1 + vc2N1 + vc2Shift, vc2P1 - vc2N1 + vc2Shift, vc2P0 - vc2N0 + vc2Shift]))
-		vc2P0 = vc2P1
-		vc2T0 = vc2T1
-	return arrOut
-
-
-## The part of a piece (as a range of fraction t, [from, to], or [] for none) where a road may
-## cross under the deck: about every third piece, at its middle, where the deck is high
-## enough over the ground. The same for every district.
-func underpass(objPiece: Piece) -> Array[float]:
-	var arrNone: Array[float] = []
-	if CitySettings.rand01([intSeed, 76, objPiece.intId]) >= resSettings.fltUnderpassChance or objPiece.bolRamp:
-		return arrNone
-	var vc2Mid: Vector2 = curve_point(objPiece, 0.5)
-	var fltWx: float = float(objPiece.vc2iOwner.x) * fltCell + vc2Mid.x
-	var fltWz: float = float(objPiece.vc2iOwner.y) * fltCell + vc2Mid.y
-	if raise_at(fltWx, fltWz) - FLT_DECK_THICKNESS < resSettings.fltHighwayClearance + 0.5:
-		return arrNone
-	var fltHalfT: float = clampf(FLT_UNDERPASS_LENGTH * 0.5 / maxf(objPiece.length(), 1.0), 0.04, 0.3)
-	var arrOut: Array[float] = [0.5 - fltHalfT, 0.5 + fltHalfT]
-	return arrOut
+					var vc2ShiftX: Vector2 = _shift(objX.vc2iFrame, vc2iCell)
+					if Rect2(objX.rctBox.position + vc2ShiftX, objX.rctBox.size).intersects(rctCell):
+						arrCross.append([objX, vc2ShiftX])
+	return dicOut
 
 
 # ---------------------------------------------------------------- height

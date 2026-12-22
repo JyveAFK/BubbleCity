@@ -829,42 +829,46 @@ Written, not yet run (Jyve runs it first).
 - The PNG map tool also draws piers (ferry terminals in cyan), village lanes and rural
   buildings.
 
-### Highways and walls (as built, PR 1: highways)
+### Highways and walls (as built: highways)
 
-Jyve 2026-12-22: huge smoothed loops that follow the district borders and split the city up,
-about 6 miles (9.7 km) across, with smaller loops through downtown. One type per city
-(highway or wall; walls, gates and the sea wall option come in the next PR). Downtown loops
-are always raised highways. The player can get up on a highway at rare junctions
-(`fltJunctionMinDistance`, 0 turns them off). Over water a highway is a bridge.
+Jyve 2026-12-22: huge smoothed loops that roughly follow the district borders and split the
+city up, about 6 miles (9.7 km) across, with an occasional route through downtown. One type per
+city (highway or wall; walls, gates and the sea wall option come later). Downtown is always
+raised highway. A car must be able to drive all of it: on, along, between highways, and off.
+Over water a highway is a bridge.
 
-- **Route** (`CityHighways`): a coarse jittered grid of region sites (`fltLoopSize`; a finer
-  one, `fltDowntownLoopSize`, for downtown). A district belongs to the region with the nearest
-  site. A border between two districts is on the main loop when their regions differ, and on a
-  downtown loop when their downtown regions differ and one is dense (`fltDowntownDensity`).
-  This needs only the two ids, so every district agrees; region outlines are closed, so loops
-  never dead-end, and where three regions meet three routes join (a junction corner).
-- **Smoothing**: each corner of the chain becomes the weighted average of the corners
-  `intRouteSmoothing` steps either side (pinned at junction corners). The chain is walked
-  from world positions, so each corner's smoothed position is the same from every cell.
-- **Pieces**: the lower-id district of a route border draws it (a `Piece`: smoothed ends and
-  direction at each end). Each district also knows its own and its neighbours' pieces
-  (`arrHighwaysNear`) to clear lots within the deck's width plus `fltHighwayClear`, and to cut
-  roads: a road meeting the deck stops at it unless the deck's underside is higher than
-  `fltHighwayClearance` there.
-- **Height**: `raise_at(world x, z)`, slow value noise from 0 (at grade, on an embankment) to
-  `fltHighwayRaise` (17 m, 4 to 5 storeys), the same in every district; over water at least
-  three quarters raised; the deck follows the smoothed hills.
-- **Meshing** (`CityHighwayMesh`, new "highway" surface): deck (road shader), median and
-  parapet barriers, lane lines, lamps, girder sides, pillars with a crossbeam every 32 m
-  where raised, collision for the deck and barriers.
-- **Round 2 (Jyve's first look)**: pieces are cubic curves (shared end position and direction, 5-step corner smoothing) so kinks are gone; height no longer depends on the loop (downtown density and water raise the deck, water gradually from about a kilometre out); three-way junctions get a round deck so the pieces join at one height; a frontage road with pavements runs each side of the deck and buildings stand just behind it (`fltHighwayClear` 20 m); roads end at the frontage road (a T) except at an underpass, about a third of pieces, where a road can cross at the deck's high middle (traffic lights where it meets the frontage roads; no pillars there); piers and cranes touching the corridor are dropped.
-- **Round 3**: where three routes meet, the two closest to a straight line carry on as one smooth route and the third peels off tangentially (a gentle Y split at the same height, no T-pieces or discs); the branch overlaps the through deck for its last third with no lines or barriers there. Roads cut off by the deck end in a junction (lights for arterials) on the frontage road.
-- **Ramps**: one per pair of neighbouring regions at the midpoint of their sites, thinned so
-  no two anchors are closer than the minimum distance (half that downtown), moved to the
-  nearest dry route border: a pair of sloping strips beside the deck. They are not yet joined
-  to the street network, and their slope depends on the piece's length (first pass).
-- The PNG map tool draws main loops green, downtown loops cyan and ramps as white squares.
-- Title: "Big loops" Off / Highways (`GameSettings.intRouteKind`).
+- **Network** (`CityHighways`): regions on a honeycomb `fltLoopSize` apart, each site moved a
+  little, so the corners where three meet are miles apart and near 120 degrees. A district
+  belongs to the nearest site; a border between two regions is on a route. A dense region may be
+  cut in two by one downtown route (`bolDowntownRoutes`, `fltDowntownDensity`; one region in
+  three at most, so two never end at one spot).
+- **Route**: the whole chain of borders between two corners, walked end to end, smoothed as one
+  curve (no bend under 280 m radius) and made once, so districts can't disagree. Height, ramps
+  and crossings are functions of the distance along it. Heights: slow noise from about at grade
+  to `fltHighwayRaise`, up over water and downtown, up at crossings, never steeper than about 4.5%.
+- **Interchange**, where three routes meet (rare, takes a lot of land): each carriageway splits
+  450 m from the corner into a two-lane inner link and a one-lane outer link, and each link is a
+  one-way curve that merges into the highway it goes to. Arriving carriageways climb 7 m first and
+  links come down along their way, so links that cross pass over each other. No barrier or lamp
+  where two links split or join.
+- **Ramps**: a set per `fltJunctionMinDistance` (5 km; 0 turns them off), on dry built-up land. An
+  added lane leaves the hard shoulder through a gap in the parapet and comes down beside the deck
+  to a cross street with lights; one off and one on each way.
+- **Streets** (`CityHighwayStreets`): frontage roads are ordinary street-level roads each side of a
+  highway and round its interchanges. Streets that reach the highway end there in a junction (lights
+  for arterials and avenues), with no kerb across. Roads cross underneath only every
+  `fltCrossingSpacing` or so, square to the highway, with lights at both frontage roads.
+- **Meshing** (`CityHighwayMesh`, "highway" surface): each district draws the stretches whose middle
+  is in it. Pillars keep off crossing roads and lower links.
+- **Check** (`tools/check_highways.gd`): builds the real cells near a spot, drives a car's shape along
+  every link, ramp, frontage road, crossing and street mouth there, and reports anything in the way.
+- The PNG map tool draws main routes green, downtown routes cyan, links orange, ramps white and
+  crossings yellow. Title: "Big loops" Off / Highways (`GameSettings.intRouteKind`).
+- **For the walls**: Jyve liked the earlier generation (rounds 1 to 3: corridors joining at T
+  pieces and Y splits) for walls. It is in git at commit 8c33616.
+- **Open**: walls, gates, sea wall option; highways over open sea run on endless pillars; street
+  bridges over water aren't checked against a highway crossing the same water; crossings aren't yet
+  lined up with the arterials either side.
 
 ### M7 sewers (as built, first pass)
 
@@ -878,7 +882,8 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
   The tunnels under the neighbours' border roads and street stubs are known too (not drawn) so the
   ends line up across district borders. Shore districts and cells with no city have none yet.
 - **Trench entrances** (Jyve's photo): a low lot with a sewer candidate, at least 45 m from every
-  arterial or diagonal tunnel and the highway loops (so the subway's station junctions stay clear),
+  arterial or diagonal tunnel (so the subway's station junctions stay clear) and 5 m outside the
+  highways' corridors (`arrCorridors`, out to the frontage roads' kerbs),
   at most one a block and about half of the candidates. A trench 9 m wide and 24 to 40 m long runs
   along the lot's longest edge, sunk 8.5 m: a ramp down at one end (1 in 2, orange chevrons), railings
   round the top, the pipe mouth (3.2 by 4 m, dark frame, warning lamp) in the other end wall, a water

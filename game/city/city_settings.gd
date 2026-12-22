@@ -60,19 +60,19 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export_group("Highways and walls")
 ## What the huge loops that split the city up are. Walls aren't made yet (they act as off).
 @export var intRouteKind: int = RouteKind.HIGHWAY
-## How far across a main loop is, about (a region of the coarse grid the loops follow), metres.
-## 9656 m is 6 miles.
+## How far across a main loop is, about (the honeycomb the loops follow), metres. 9656 m is
+## 6 miles.
 @export var fltLoopSize: float = 9656.0
-## Downtown loops: the finer grid's size, metres (0: no downtown loops), and how dense the
-## city must be at a downtown region's middle for it to get loops round it (0 to 1).
-@export var fltDowntownLoopSize: float = 3000.0
+## Downtown routes: a loop may have one more highway through its middle, where the city there
+## is at least this dense (0 to 1).
+@export var bolDowntownRoutes: bool = true
 @export_range(0.0, 1.0) var fltDowntownDensity: float = 0.5
-## Smoothing: each corner of a loop is averaged with this many corners either side of it
-## (0: the loop follows the district borders exactly).
+## Smoothing: higher makes the loops' curves gentler and lets them stray further from the
+## district borders they follow.
 @export var intRouteSmoothing: int = 5
-## Smallest distance between the on/off ramps (junctions) of a loop, metres; the ramps are
-## thinned so no two are closer. 0 turns the ramps off: the highway can't be reached.
-@export var fltJunctionMinDistance: float = 9000.0
+## Smallest distance between two sets of on/off ramps, metres (5000 is about 3 miles). 0 turns
+## the ramps off: the highway can't be reached from the streets.
+@export var fltJunctionMinDistance: float = 5000.0
 ## A highway's width over its two carriageways and median, and how high its deck stands at
 ## most over the ground (4 to 5 storeys), metres.
 @export var fltHighwayWidth: float = 45.0
@@ -81,9 +81,10 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var fltHighwayClearance: float = 5.0
 ## Buildings keep back this far from the highway's edge (the frontage road runs in this strip), metres.
 @export var fltHighwayClear: float = 20.0
-## Share of highway pieces that have a place where a road can cross under the deck (where the
-## deck is high enough); other roads end at the frontage road beside the deck.
-@export_range(0.0, 1.0) var fltUnderpassChance: float = 0.3
+## A road crosses under the deck about this often, metres, with lights where it meets the
+## frontage roads (every other one only where the deck is high enough anyway); all other roads
+## end at the frontage road. 0: no crossings except at ramps.
+@export var fltCrossingSpacing: float = 450.0
 ## The raised height changes slowly: noise on a grid of this size (metres); the deck is at grade
 ## where the noise is under fltRaiseLow and fully raised over fltRaiseHigh.
 @export var fltRaiseScale: float = 1800.0

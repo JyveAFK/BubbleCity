@@ -58,6 +58,9 @@ const INT_CACHE_MAX: int = 20000
 const FLT_WET_STEP: float = 100.0
 ## The most a line turns at a station, radians (a tunnel can't hairpin).
 const FLT_MAX_TURN: float = 2.0
+## Stations (and their entrances, up to about 60 m out) keep this far from a highway's middle
+## and from an interchange's outline, metres.
+const FLT_HIGHWAY_CLEAR: float = 110.0
 
 const STR_COLOUR_NAMES: Array[String] = ["Magenta", "Cyan", "Amber", "Violet", "Lime", "Coral", "Azure", "Jade"]
 const COL_LINES: Array[Color] = [Color(1.0, 0.2, 0.75), Color(0.1, 0.9, 1.0), Color(1.0, 0.7, 0.1), Color(0.6, 0.35, 1.0),
@@ -211,6 +214,8 @@ func _make_station(vc2iId: Vector2i) -> Station:
 			continue
 		if _on_route(vc2iCell, vc2iPrev, vc2iNext):
 			continue
+		if _near_highway(vc2iCell, vc2iPrev, vc2iNext, fltOx + pckPoly[intI].x, fltOz + pckPoly[intI].y):
+			continue
 		return _build_station(vc2iId, vc2iCell, pckPoly, arrLabels, intI, fltOx, fltOz)
 	return null
 
@@ -223,6 +228,30 @@ func _on_route(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i) -> bool:
 	return objHighways.edge_level(vc2iA, vc2iB) != CityHighways.Level.NONE \
 		or objHighways.edge_level(vc2iA, vc2iC) != CityHighways.Level.NONE \
 		or objHighways.edge_level(vc2iB, vc2iC) != CityHighways.Level.NONE
+
+
+## True if a highway route or interchange comes within FLT_HIGHWAY_CLEAR of a world point (the
+## routes are smoothed and wander off the district borders, so the border test is not enough).
+## The three districts at the corner are asked, each looks 90 m beyond its own outline.
+func _near_highway(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i, fltX: float, fltZ: float) -> bool:
+	var objHighways: CityHighways = objLayout.objHighways
+	if objHighways == null or not objHighways.enabled():
+		return false
+	for vc2iCell: Vector2i in [vc2iA, vc2iB, vc2iC]:
+		var vc2At: Vector2 = Vector2(fltX - float(vc2iCell.x) * objLayout.fltCell, fltZ - float(vc2iCell.y) * objLayout.fltCell)
+		var dicNear: Dictionary = objHighways.near(vc2iCell, objLayout.voronoi(vc2iCell)[0])
+		for arrRoute: Array in dicNear["routes"]:
+			var objRoute: CityHighways.Route = arrRoute[0]
+			var vc2Shift: Vector2 = arrRoute[1]
+			for vc2P: Vector2 in objRoute.pckC:
+				if (vc2P + vc2Shift).distance_to(vc2At) < FLT_HIGHWAY_CLEAR:
+					return true
+		for arrX: Array in dicNear["interchanges"]:
+			var objX: CityHighways.Interchange = arrX[0]
+			var vc2ShiftX: Vector2 = arrX[1]
+			if Rect2(objX.rctBox.position + vc2ShiftX, objX.rctBox.size).grow(FLT_HIGHWAY_CLEAR).has_point(vc2At):
+				return true
+	return false
 
 
 func _build_station(vc2iId: Vector2i, vc2iCell: Vector2i, pckPoly: PackedVector2Array, arrLabels: Array, intI: int, fltOx: float, fltOz: float) -> Station:
