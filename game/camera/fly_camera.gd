@@ -29,6 +29,8 @@ var fltYaw: float = 0.0
 var fltPitch: float = 0.0
 var vc3Velocity: Vector3 = Vector3.ZERO
 var bolLooking: bool = false
+## Set while riding a subway train (CityTrains): the camera is carried, not flown.
+var bolFrozen: bool = false
 ## Underground mode (U, M7): the ground is no floor, so the camera can fly down trench
 ## entrances and through the drains.
 var bolUnderground: bool = false
@@ -76,6 +78,8 @@ func _unhandled_input(evInput: InputEvent) -> void:
 
 
 func _process(fltDelta: float) -> void:
+	if bolFrozen:
+		return
 	var vc3Want: Vector3 = Vector3.ZERO
 	var vc2Move: Vector2 = Input.get_vector("fly_left", "fly_right", "fly_forward", "fly_back")
 	vc3Want += global_transform.basis.x * vc2Move.x

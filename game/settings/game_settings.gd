@@ -16,7 +16,7 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 	"fly_up": "Up", "fly_down": "Down", "fly_fast": "Fast", "fly_capture_mouse": "Capture the mouse",
 	"city_pause": "Menu", "city_borders": "District borders and ids", "city_teleport": "Teleport to coordinates",
 	"city_jump_10": "Jump 10 km ahead", "city_jump_100": "Jump 100 km ahead", "city_jump_1000": "Jump 1000 km ahead",
-	"city_hud": "Show / hide the debug overlay", "city_underground": "Fly underground (drains)",
+	"city_hud": "Show / hide the debug overlay", "city_underground": "Fly underground (drains)", "city_ride": "Board / leave a subway train",
 }
 const STR_BUSES: Array[String] = ["Music", "Effects"]
 const STR_PATH: String = "user://settings.cfg"
