@@ -109,6 +109,8 @@ class Lot:
 	## A sewer access candidate (DESIGN.md 3.4): no tall building, near an alley, back from the
 	## main roads.
 	var bolSewerCandidate: bool = false
+	## A trench entrance to the drains was cut into this lot (CitySewer): no building, no slab.
+	var bolTrench: bool = false
 
 
 class Block:
@@ -246,6 +248,10 @@ var arrVillageRoads: Array[Road] = []
 ## clearing blocks and cutting roads. Both are empty where there are no loops.
 var arrHighways: Array = []
 var arrHighwaysNear: Array = []
+
+## The storm drains under this cell (M7, CitySewer): tunnels and trench entrances. Null until the
+## layout has made them (and for the cells it gives none).
+var objSewer: CitySewer = null
 
 
 ## A local position as world metres (x, z), in 64-bit floats.

@@ -18,7 +18,7 @@ extends RefCounted
 ## chunk's collision shape). M3 adds "details" (doors, signs, roof clutter, bollards, lamps),
 ## "cables" and "village" (the buildings out past the city).
 const STR_SURFACES: Array[String] = ["ground", "water", "roads", "markings", "slabs", "street", "low", "tall", "details", "cables",
-	"village", "highway", "debug", "collision"]
+	"village", "highway", "sewer", "debug", "collision"]
 ## Buildings at least this tall go in the "tall" surface, drawn to the horizon; lower ones
 ## stop being drawn far away.
 const FLT_TALL: float = 30.0
@@ -70,6 +70,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		CityStreets.build_bridges(objData, dicBuilders)
 		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"])
 	CityHighwayMesh.build(objData, dicBuilders)
+	CitySewerMesh.build(objData, dicBuilders)
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
 		if dicBuilders[strName].is_empty():
@@ -131,6 +132,8 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 		objDetails: CityMeshBuilder) -> void:
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.bolTrench:
+				continue
 			var colLot: Color = COL_LOTS.get(objLot.intType, COL_LOTS[CityCellData.LotType.EMPTY])
 			if objLot.fltHeight <= 0.0:
 				if objBlock.bolWet and objData.bolShore:

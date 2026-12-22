@@ -29,6 +29,9 @@ var fltYaw: float = 0.0
 var fltPitch: float = 0.0
 var vc3Velocity: Vector3 = Vector3.ZERO
 var bolLooking: bool = false
+## Underground mode (U, M7): the ground is no floor, so the camera can fly down trench
+## entrances and through the drains.
+var bolUnderground: bool = false
 
 
 func _ready() -> void:
@@ -84,7 +87,7 @@ func _process(fltDelta: float) -> void:
 	vc3Velocity = vc3Velocity.lerp(vc3Want * fltTop, clampf(fltResponse * fltDelta, 0.0, 1.0))
 	var vc3Next: Vector3 = global_position + vc3Velocity * fltDelta
 	var fltFloor: float = CityGen.ground_height(vc3Next.x, vc3Next.z) + fltMinClearance
-	if vc3Next.y < fltFloor:
+	if vc3Next.y < fltFloor and not bolUnderground:
 		vc3Next.y = fltFloor
 		vc3Velocity.y = maxf(vc3Velocity.y, 0.0)
 	global_position = vc3Next
