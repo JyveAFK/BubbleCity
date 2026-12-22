@@ -298,6 +298,7 @@ static func _big(fltValue: float, intDecimals: int = 0) -> String:
 		intScale *= 10
 	var intScaled: int = roundi(absf(fltValue) * float(intScale))
 	var strSign: String = "-" if fltValue < 0.0 and intScaled != 0 else ""
+	@warning_ignore("integer_division")
 	var strWhole: String = str(intScaled / intScale)
 	var strOut: String = ""
 	while strWhole.length() > 3:

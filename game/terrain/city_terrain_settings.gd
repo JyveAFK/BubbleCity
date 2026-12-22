@@ -66,7 +66,6 @@ func _may_have_water(resPreset: CityRegionPreset) -> bool:
 
 ## The ground height at world x, z (the NoisyTerrain hook).
 func _noise_height(fltX: float, fltZ: float) -> float:
-	var resPreset: CityRegionPreset = objRegion.resPreset
 	var vc4S: Vector4 = objRegion.sample_packed(fltX, fltZ)
 	if vc4S.x > 0.5:
 		return 0.0

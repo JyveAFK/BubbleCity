@@ -132,7 +132,7 @@ func _setup(noiIn: FastNoiseLite, intOffset: int, fltFrequency: float, intOctave
 	noiIn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noiIn.seed = intSeed * 31 + intOffset * 1013
 	noiIn.frequency = fltFrequency
-	noiIn.fractal_type = intFractal
+	noiIn.fractal_type = intFractal as FastNoiseLite.FractalType
 	noiIn.fractal_octaves = intOctaves
 
 
