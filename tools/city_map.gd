@@ -106,6 +106,7 @@ func _run() -> void:
 		_draw_m3(objData)
 	for objData: CityCellData in arrCells:
 		_draw_highways(objData)
+	_draw_subway(objLayout)
 	for objData: CityCellData in arrCells:
 		_draw_border(objData)
 		if bolIds:
@@ -223,6 +224,42 @@ func _draw_highways(objData: CityCellData) -> void:
 			for intK: int in range(objLink.pckC.size() - 1):
 				_line(_pixel(objData, objLink.pckC[intK] + (arrNear[1] as Vector2)), _pixel(objData, objLink.pckC[intK + 1] + (arrNear[1] as Vector2)),
 					maxf(objLink.fltWidth / fltMpp, 1.0), Color(1.0, 0.55, 0.1))
+
+
+## The subway (CitySubway): each loop's path in its own colour, stations as white squares with
+## a ring (interchanges, on two loops, bigger), and the entrances as small dots.
+func _draw_subway(objLayout: CityLayout) -> void:
+	var objSub: CitySubway = objLayout.objSubway
+	if objSub == null or not objSub.enabled():
+		return
+	var fltS: float = objSub.fltSpacing * float(CitySubway.INT_LOOP_SQUARES)
+	var intX0: int = floori(fltAreaX / fltS) - 1
+	var intX1: int = floori((fltAreaX + fltAreaSize) / fltS) + 1
+	var intZ0: int = floori(fltAreaZ / fltS) - 1
+	var intZ1: int = floori((fltAreaZ + fltAreaSize) / fltS) + 1
+	var arrStations: Array[CitySubway.Station] = []
+	for intZ: int in range(intZ0, intZ1 + 1):
+		for intX: int in range(intX0, intX1 + 1):
+			var objLoop: CitySubway.Loop = objSub.loop(Vector2i(intX, intZ))
+			if objLoop == null:
+				continue
+			var colLoop: Color = objLoop.colour()
+			var fltWidth: float = maxf(14.0 / fltMpp, 2.0)
+			for intI: int in range(objLoop.count()):
+				var vc2A: Vector2 = Vector2((objLoop.point_x(intI) - fltAreaX) / fltMpp, (objLoop.point_z(intI) - fltAreaZ) / fltMpp)
+				var vc2B: Vector2 = Vector2((objLoop.point_x(intI + 1) - fltAreaX) / fltMpp, (objLoop.point_z(intI + 1) - fltAreaZ) / fltMpp)
+				_line(vc2A, vc2B, fltWidth, colLoop)
+			for objStation: CitySubway.Station in objLoop.arrStations:
+				if not arrStations.has(objStation):
+					arrStations.append(objStation)
+	for objStation: CitySubway.Station in arrStations:
+		var vc2P: Vector2 = Vector2((objStation.fltX - fltAreaX) / fltMpp, (objStation.fltZ - fltAreaZ) / fltMpp)
+		var intLoops: int = objSub.loops_at(objStation).size()
+		_line(vc2P, vc2P, maxf((260.0 if intLoops > 1 else 160.0) / fltMpp, 6.0), Color.WHITE)
+		_line(vc2P, vc2P, maxf((140.0 if intLoops > 1 else 80.0) / fltMpp, 3.0), Color(0.05, 0.05, 0.1))
+		for objE: CitySubway.Entrance in objStation.arrEntrances:
+			var vc2E: Vector2 = Vector2((objE.fltX - fltAreaX) / fltMpp, (objE.fltZ - fltAreaZ) / fltMpp)
+			_line(vc2E, vc2E, maxf(24.0 / fltMpp, 2.0), Color(1.0, 0.95, 0.4))
 
 
 func _draw_border(objData: CityCellData) -> void:
