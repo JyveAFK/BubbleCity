@@ -24,6 +24,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
+- `city_sewer.gd`: the storm drains of one cell (M7): tunnels under every arterial, diagonal and street, trench entrances in low lots, where tunnel walls open into each other, `carve` (holes in the road sheet and slabs). Stored in `CityCellData.objSewer`; made at the end of `make_cell`.
 - `city_highways.gd`: the big highway/wall loops: coarse regions, which district borders are on a route, smoothing, the pieces each district draws, ramp sites, deck height by world position (docs/DESIGN.md "Highways and walls").
 - `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values.
 - `overrides/`: value-only overrides (cell, block, water, and a rule-based provider). Applied through `CityGen`.
@@ -43,6 +44,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
 - `city_highway_mesh.gd`: meshes a district's highway pieces (deck, barriers, lines, lamps, pillars, ramps) into the roads, markings, "highway" and collision surfaces.
+- `city_sewer_mesh.gd`: meshes the drains into the "sewer" surface (render layer 2, not lit by the Sun) and the trench entrances (walls, ramp, mouth, railings) into "low" and "details", with collision.
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers); village-only buildings carry ModelOverride ids.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: sky, sun and glow by time of night.
 - Shaders: `building.gdshader` (windows), `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
@@ -51,7 +53,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
-- `game/camera/fly_camera.gd`: the free-fly camera.
+- `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11).
 
 ## Where to start for common jobs
