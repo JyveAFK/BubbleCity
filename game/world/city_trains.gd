@@ -137,7 +137,7 @@ static func _car_mesh(intColour: int) -> ArrayMesh:
 
 
 ## Puts a train's cars on the track at clock time fltTime.
-func _place(strKey: String, nodTrain: Node3D, fltTime: float) -> void:
+func _place(_strKey: String, nodTrain: Node3D, fltTime: float) -> void:
 	var objLoop: CitySubway.Loop = nodTrain.get_meta("loop")
 	var intDir: int = nodTrain.get_meta("dir")
 	var intTrain: int = nodTrain.get_meta("train")
@@ -151,20 +151,12 @@ func _place(strKey: String, nodTrain: Node3D, fltTime: float) -> void:
 		var vc2P: Vector2 = arrAt[0]
 		var vc2T: Vector2 = arrAt[2]
 		var vc2N: Vector2 = Vector2(-vc2T.y, vc2T.x)
-		var fltTrack: float = CitySubwayMesh.FLT_TRACK_HALL if _in_hall(objLoop, fltArc + fltAlong) else CitySubwayMesh.FLT_TRACK_TUNNEL
+		var fltTrack: float = lerpf(CitySubwayMesh.FLT_TRACK_TUNNEL, CitySubwayMesh.FLT_TRACK_HALL, float(arrAt[3]))
 		var fltWx: float = objLoop.fltCx + vc2P.x + vc2N.x * fltTrack * float(intDir)
 		var fltWz: float = objLoop.fltCz + vc2P.y + vc2N.y * fltTrack * float(intDir)
 		var nodCar: Node3D = nodTrain.get_child(intCar)
 		nodCar.position = Vector3(nodOrigin.scene_x(fltWx), float(arrAt[1]) + 0.1, nodOrigin.scene_z(fltWz))
 		nodCar.rotation = Vector3(0.0, atan2(-vc2T.y, vc2T.x), 0.0)
-
-
-## True if the path at fltArc is inside a platform hall (within the hall's reach of a station).
-func _in_hall(objLoop: CitySubway.Loop, fltArc: float) -> bool:
-	for intAt: int in objLoop.pckStationAt:
-		if absf(CitySubwayMesh._wrap(fltArc - objLoop.pckArc[intAt], objLoop.fltLength)) <= CitySubway.FLT_HALL_HALF:
-			return true
-	return false
 
 
 # ---------------------------------------------------------------- riding
@@ -218,7 +210,7 @@ func _leave() -> void:
 
 ## Carries the camera in the front car (the one at the head of the way it is going), turning
 ## with the train.
-func _ride_camera(fltTime: float) -> void:
+func _ride_camera(_fltTime: float) -> void:
 	var nodTrain: Node3D = dicNear.get(strRide)
 	if nodTrain == null:
 		strRide = ""

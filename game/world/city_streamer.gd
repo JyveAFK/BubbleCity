@@ -28,6 +28,7 @@ var objMutex: Mutex = Mutex.new()
 ## Bumped for a cell when its overrides change, so older work for it is thrown away.
 var dicGeneration: Dictionary[Vector2i, int] = {}
 var dicFailed: Dictionary[Vector2i, bool] = {}
+var dicConsumed: Dictionary[Vector2i, bool] = {} ## Cells whose result _add_ready took before _collect saw the task finish.
 ## Cells wanted now, nearest first, and the ring they were worked out for.
 var arrWanted: Array[Vector2i] = []
 var dicWanted: Dictionary[Vector2i, float] = {}
@@ -180,7 +181,8 @@ func _collect() -> void:
 		WorkerThreadPool.wait_for_task_completion(dicTasks[vc2iCell])
 		dicTasks.erase(vc2iCell)
 		objMutex.lock()
-		var bolHasResult: bool = dicResults.has(vc2iCell)
+		var bolHasResult: bool = dicResults.has(vc2iCell) or dicConsumed.has(vc2iCell)
+		dicConsumed.erase(vc2iCell)
 		objMutex.unlock()
 		if not bolHasResult and not dicFailed.has(vc2iCell):
 			dicFailed[vc2iCell] = true
@@ -240,6 +242,7 @@ func _add_ready() -> void:
 		objMutex.lock()
 		var arrResult: Array = dicResults[vc2iCell]
 		dicResults.erase(vc2iCell)
+		dicConsumed[vc2iCell] = true # So _collect doesn't take a result used already for a failure.
 		objMutex.unlock()
 		if int(arrResult[2]) != int(dicGeneration.get(vc2iCell, 0)) or not dicWanted.has(vc2iCell):
 			continue # Out of date, or no longer wanted.

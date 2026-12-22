@@ -336,7 +336,16 @@ static func carve(objData: CityCellData, arrPolys: Array[PackedVector2Array]) ->
 	for varCut: Variant in arrCuts:
 		var objEntrance: Entrance = varCut
 		var arrNext: Array[PackedVector2Array] = []
+		var fltReach: float = objEntrance.fltHalfLength + objEntrance.fltHalfWidth + 0.5
 		for pckPoly: PackedVector2Array in arrOut:
+			# Only the polygons the hole touches are cut (a rectangle test first, so big
+			# concave ones elsewhere stay as they are).
+			var rctPoly: Rect2 = Rect2(pckPoly[0], Vector2.ZERO)
+			for vc2P: Vector2 in pckPoly:
+				rctPoly = rctPoly.expand(vc2P)
+			if not rctPoly.grow(0.1).intersects(Rect2(objEntrance.vc2Centre - Vector2(fltReach, fltReach), Vector2(fltReach, fltReach) * 2.0)):
+				arrNext.append(pckPoly)
+				continue
 			arrNext.append_array(_subtract_rect(pckPoly, objEntrance))
 		arrOut = arrNext
 	return arrOut

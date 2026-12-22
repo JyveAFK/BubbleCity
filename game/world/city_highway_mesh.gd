@@ -176,7 +176,7 @@ static func _pillar(objA: Cut, objB: Cut, fltSide: float, fltWidth: float, fltTh
 
 # ---------------------------------------------------------------- routes
 
-static func _route(objData: CityCellData, objHighways: CityHighways, objRoute: CityHighways.Route, vc2Shift: Vector2, objOut: Out) -> void:
+static func _route(objData: CityCellData, _objHighways: CityHighways, objRoute: CityHighways.Route, vc2Shift: Vector2, objOut: Out) -> void:
 	var intLast: int = objRoute.pckC.size() - 1
 	for intK: int in range(intLast):
 		if not _mine(objData, (objRoute.pckC[intK] + objRoute.pckC[intK + 1]) * 0.5 + vc2Shift):
