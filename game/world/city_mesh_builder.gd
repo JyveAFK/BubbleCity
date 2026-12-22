@@ -14,11 +14,78 @@ var pckUvs: PackedVector2Array = PackedVector2Array()
 ## number of window columns fits, and metres above the building's foot); zero elsewhere.
 var pckUv2s: PackedVector2Array = PackedVector2Array()
 
+## M4 (DESIGN.md 3.6): when bolTerrain is on, every vertex is lifted by the ground height under
+## it (CityGen.ground_height at vc2Origin + the local x, z), so roads, slabs and walls follow
+## the hills. Callers still pass heights above the ground, as they did on the flat city.
+## Buildings and other standing things use a pad instead: fltPad, set by set_pad(), is one
+## lift for everything built while it is set (the lowest ground under the footprint), so
+## they stay upright and never float. Water and bridge decks switch bolTerrain off.
+var bolTerrain: bool = false
+## The world position of this cell's local (0, 0): x, z metres.
+var vc2Origin: Vector2 = Vector2.ZERO
+## A constant lift used instead of the ground under each vertex (NAN: none).
+var fltPad: float = NAN
+## Flat polygons are cut into triangles no longer than this (metres) so they follow the ground.
+const FLT_MAX_EDGE: float = 12.0
+
+
+## Turns terrain following on for the cell whose local origin is at world (fltX, fltZ).
+func use_terrain(fltX: float, fltZ: float) -> void:
+	bolTerrain = CityGen.objTerrain != null
+	vc2Origin = Vector2(fltX, fltZ)
+
+
+## The ground height under local (fltX, fltZ): 0 when terrain following is off.
+func ground_at(fltX: float, fltZ: float) -> float:
+	if not bolTerrain:
+		return 0.0
+	return CityGen.ground_height(vc2Origin.x + fltX, vc2Origin.y + fltZ)
+
+
+## Everything built from now until clear_pad() stands on the lowest ground under pckPoly (and
+## its middle), so a building on a slope is buried on the high side rather than floating.
+func set_pad(pckPoly: PackedVector2Array) -> void:
+	if not bolTerrain:
+		return
+	var fltLow: float = INF
+	var vc2Sum: Vector2 = Vector2.ZERO
+	for vc2P: Vector2 in pckPoly:
+		fltLow = minf(fltLow, ground_at(vc2P.x, vc2P.y))
+		vc2Sum += vc2P
+	if pckPoly.size() > 0:
+		var vc2Mid: Vector2 = vc2Sum / float(pckPoly.size())
+		fltLow = minf(fltLow, ground_at(vc2Mid.x, vc2Mid.y))
+		fltPad = fltLow
+
+
+## A pad for something standing at one spot (a house, a container).
+func set_pad_at(vc2At: Vector2) -> void:
+	if bolTerrain:
+		fltPad = ground_at(vc2At.x, vc2At.y)
+
+
+func clear_pad() -> void:
+	fltPad = NAN
+
+
+func _lift(vc3In: Vector3) -> Vector3:
+	if not bolTerrain:
+		return vc3In
+	if not is_nan(fltPad):
+		return Vector3(vc3In.x, vc3In.y + fltPad, vc3In.z)
+	return Vector3(vc3In.x, vc3In.y + ground_at(vc3In.x, vc3In.z), vc3In.z)
+
+
 func is_empty() -> bool:
 	return pckVerts.is_empty()
 
 
 func _tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
+	_tri_raw(_lift(vc3A), _lift(vc3B), _lift(vc3C), vc3N, colIn, vc2Uv)
+
+
+## A triangle exactly as given (already lifted).
+func _tri_raw(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
 	pckVerts.append(vc3A)
 	pckVerts.append(vc3B)
 	pckVerts.append(vc3C)
@@ -29,21 +96,61 @@ func _tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Col
 		pckUv2s.append(Vector2.ZERO)
 
 
-## A flat polygon (convex, local x z) facing up at height fltY.
+## A flat polygon (convex, local x z) facing up at height fltY (above the ground when terrain
+## following is on, in which case it is cut into small triangles that follow the hills).
 func flat(pckPoly: PackedVector2Array, fltY: float, colIn: Color) -> void:
 	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
 	var intCount: int = pckP.size()
 	if intCount < 3:
 		return
+	var bolFollow: bool = bolTerrain and is_nan(fltPad)
 	var vc3First: Vector3 = Vector3(pckP[0].x, fltY, pckP[0].y)
 	for intI: int in range(1, intCount - 1):
 		# Positive winding in (x, z) is clockwise seen from above: Godot's front face.
-		_tri(vc3First, Vector3(pckP[intI].x, fltY, pckP[intI].y), Vector3(pckP[intI + 1].x, fltY, pckP[intI + 1].y),
-			Vector3.UP, colIn, Vector2.ZERO)
+		var vc3B: Vector3 = Vector3(pckP[intI].x, fltY, pckP[intI].y)
+		var vc3C: Vector3 = Vector3(pckP[intI + 1].x, fltY, pckP[intI + 1].y)
+		if bolFollow:
+			_follow_tri(vc3First, vc3B, vc3C, colIn, 0)
+		else:
+			_tri(vc3First, vc3B, vc3C, Vector3.UP, colIn, Vector2.ZERO)
+
+
+## A triangle cut in two across its longest side until no side is longer than FLT_MAX_EDGE,
+## each piece lifted to the ground with its own normal. intDepth stops runaway splitting.
+func _follow_tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, colIn: Color, intDepth: int) -> void:
+	var fltAB: float = Vector2(vc3A.x - vc3B.x, vc3A.z - vc3B.z).length_squared()
+	var fltBC: float = Vector2(vc3B.x - vc3C.x, vc3B.z - vc3C.z).length_squared()
+	var fltCA: float = Vector2(vc3C.x - vc3A.x, vc3C.z - vc3A.z).length_squared()
+	var fltMax: float = maxf(fltAB, maxf(fltBC, fltCA))
+	if fltMax > FLT_MAX_EDGE * FLT_MAX_EDGE and intDepth < 12:
+		if fltAB >= fltBC and fltAB >= fltCA:
+			var vc3M: Vector3 = (vc3A + vc3B) * 0.5
+			_follow_tri(vc3A, vc3M, vc3C, colIn, intDepth + 1)
+			_follow_tri(vc3M, vc3B, vc3C, colIn, intDepth + 1)
+		elif fltBC >= fltCA:
+			var vc3M2: Vector3 = (vc3B + vc3C) * 0.5
+			_follow_tri(vc3A, vc3B, vc3M2, colIn, intDepth + 1)
+			_follow_tri(vc3A, vc3M2, vc3C, colIn, intDepth + 1)
+		else:
+			var vc3M3: Vector3 = (vc3C + vc3A) * 0.5
+			_follow_tri(vc3A, vc3B, vc3M3, colIn, intDepth + 1)
+			_follow_tri(vc3M3, vc3B, vc3C, colIn, intDepth + 1)
+		return
+	var vc3LA: Vector3 = _lift(vc3A)
+	var vc3LB: Vector3 = _lift(vc3B)
+	var vc3LC: Vector3 = _lift(vc3C)
+	var vc3N: Vector3 = -((vc3LB - vc3LA).cross(vc3LC - vc3LA))
+	if vc3N.length_squared() < 0.0000001:
+		return
+	_tri_raw(vc3LA, vc3LB, vc3LC, vc3N.normalized(), colIn, Vector2.ZERO)
 
 
 ## A square (ground), centre and half size.
 func square(vc2Centre: Vector2, fltHalf: float, fltY: float, colIn: Color) -> void:
+	if bolTerrain and is_nan(fltPad):
+		flat(PackedVector2Array([vc2Centre + Vector2(-fltHalf, -fltHalf), vc2Centre + Vector2(fltHalf, -fltHalf),
+			vc2Centre + Vector2(fltHalf, fltHalf), vc2Centre + Vector2(-fltHalf, fltHalf)]), fltY, colIn)
+		return
 	var vc3A: Vector3 = Vector3(vc2Centre.x - fltHalf, fltY, vc2Centre.y - fltHalf)
 	var vc3B: Vector3 = Vector3(vc2Centre.x + fltHalf, fltY, vc2Centre.y - fltHalf)
 	var vc3C: Vector3 = Vector3(vc2Centre.x + fltHalf, fltY, vc2Centre.y + fltHalf)
@@ -69,12 +176,22 @@ func prism(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: Col
 			continue
 		var vc2Out: Vector2 = Vector2(vc2D.y, -vc2D.x).normalized()
 		var vc3N: Vector3 = Vector3(vc2Out.x, 0.0, vc2Out.y)
-		var vc3A0: Vector3 = Vector3(vc2A.x, fltY0, vc2A.y)
-		var vc3B0: Vector3 = Vector3(vc2B.x, fltY0, vc2B.y)
-		var vc3B1: Vector3 = Vector3(vc2B.x, fltY1, vc2B.y)
-		var vc3A1: Vector3 = Vector3(vc2A.x, fltY1, vc2A.y)
-		_tri(vc3A0, vc3B0, vc3B1, vc3N, colWall, vc2Uv)
-		_tri(vc3A0, vc3B1, vc3A1, vc3N, colWall, vc2Uv)
+		# On the hills a long wall is cut up so its foot and top follow the ground; the cuts
+		# are at halves, quarters... like flat() makes along the same edge, so they meet.
+		var intCuts: int = 1
+		if bolTerrain and is_nan(fltPad):
+			intCuts = 1
+			while vc2D.length() / float(intCuts) > FLT_MAX_EDGE and intCuts < 64:
+				intCuts *= 2
+		for intC: int in range(intCuts):
+			var vc2P0: Vector2 = vc2A + vc2D * (float(intC) / float(intCuts))
+			var vc2P1: Vector2 = vc2A + vc2D * (float(intC + 1) / float(intCuts))
+			var vc3A0: Vector3 = Vector3(vc2P0.x, fltY0, vc2P0.y)
+			var vc3B0: Vector3 = Vector3(vc2P1.x, fltY0, vc2P1.y)
+			var vc3B1: Vector3 = Vector3(vc2P1.x, fltY1, vc2P1.y)
+			var vc3A1: Vector3 = Vector3(vc2P0.x, fltY1, vc2P0.y)
+			_tri(vc3A0, vc3B0, vc3B1, vc3N, colWall, vc2Uv)
+			_tri(vc3A0, vc3B1, vc3A1, vc3N, colWall, vc2Uv)
 
 
 ## A quad (a, b, c, d in order round it) whose front faces vc3Out; the winding is
@@ -221,7 +338,7 @@ func building(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: 
 			Vector3(vc2B.x, fltY1, vc2B.y), Vector3(vc2A.x, fltY1, vc2A.y)]
 		var arrWall: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(fltU1, 0.0), Vector2(fltU1, fltH), Vector2(0.0, fltH)]
 		for intK: int in [0, 1, 2, 0, 2, 3]:
-			pckVerts.append(arrCorners[intK])
+			pckVerts.append(_lift(arrCorners[intK]))
 			pckNormals.append(vc3N)
 			pckColours.append(colWall)
 			pckUvs.append(vc2Uv)

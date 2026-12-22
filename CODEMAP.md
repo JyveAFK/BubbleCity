@@ -14,7 +14,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/city/ (what the city is: pure data, no nodes)
 
-- `city_gen.gd`: the one place the rest of the game asks about the city; holds the running layout, overrides, `ground_height(x, z)` (0 until M4).
+- `city_gen.gd`: the one place the rest of the game asks about the city; holds the running layout, overrides, `ground_height(x, z)` (hills from `game/terrain/`; 0 on the title).
 - `city_layout.gd`: the generator (the biggest script). Voronoi districts, streets, blocks, lots, water, shores, bridges. Cell in, `CityCellData` out, deterministic from the seed.
 - `city_cell_data.gd`: one cell's layout as plain arrays and constants. The contract between layout and meshing.
 - `city_district_style.gd`: values for one district style (grid, block size, height profile).
@@ -27,12 +27,17 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values.
 - `overrides/`: value-only overrides (cell, block, water, and a rule-based provider). Applied through `CityGen`.
 
+## game/terrain/ (the ground, M4a)
+
+- `city_terrain_settings.gd`: the height function: gentle hills (faded out towards water) and the region's mountains.
+- `noise_terrain_settings.gd`, `noise_terrain_cell_override.gd`: from NoisyTerrain, converted to the coding rules.
+
 ## game/world/ (turning the city into 3D)
 
 - `world.gd` (+ `world.tscn`): world root, wires settings, streamer, origin, fly camera, pause and teleport.
 - `city_streamer.gd`: streams cells in a ring round the camera on worker threads, frees far ones.
 - `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels.
-- `city_mesh_builder.gd`: mesh-array helper (polygons, prisms) used by all meshing scripts.
+- `city_mesh_builder.gd`: mesh-array helper (polygons, prisms) used by all meshing scripts; lifts vertices onto the ground (and pads for buildings).
 - `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
 - `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.

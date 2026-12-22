@@ -92,6 +92,9 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 	var fltSeed: float = CitySettings.rand01([objData.intSeed, objLot.intIndex, int(objLot.vc2Door.x * 10.0), 92])
 	var fltTop: float = Y_SLAB + objLot.fltHeight
 	var colRoof: Color = colLot.lightened(0.15)
+	# On hills the building and its details stand on the lowest ground under the lot (M4).
+	objOut.set_pad(objLot.pckPolygon)
+	objDetails.set_pad(objLot.pckPolygon)
 	if objLot.intType == CityCellData.LotType.KIOSK:
 		# Kiosks keep their glow: a lit box on the corner.
 		objOut.prism(objLot.pckPolygon, Y_SLAB, fltTop, colLot, colRoof, false, 0.0)
@@ -101,6 +104,8 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 	if objLot.strAddress != "":
 		_door(objData, objLot, objDetails, intSeed)
 	_roof(objData, objLot, fltTop, objDetails, intSeed)
+	objOut.clear_pad()
+	objDetails.clear_pad()
 
 
 ## The edge of a polygon nearest a point on it: [a, b, outward normal].
@@ -420,6 +425,20 @@ static func _segment(objOut: CityMeshBuilder, vc3A: Vector3, vc3B: Vector3, fltT
 ## The cell's piers (CityPort): decks on piles with bollards (and their collision), lamps on
 ## plain piers, gantry cranes and stacks on container quays, the hall on the ferry terminal.
 static func piers(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityMeshBuilder, objDetails: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	# Piers and quays stand at the water's level, not on the hills (M4).
+	var arrOn: Array[bool] = [objLow.bolTerrain, objTall.bolTerrain, objDetails.bolTerrain, objCol.bolTerrain]
+	objLow.bolTerrain = false
+	objTall.bolTerrain = false
+	objDetails.bolTerrain = false
+	objCol.bolTerrain = false
+	_piers_at_water(objData, objLow, objTall, objDetails, objCol)
+	objLow.bolTerrain = arrOn[0]
+	objTall.bolTerrain = arrOn[1]
+	objDetails.bolTerrain = arrOn[2]
+	objCol.bolTerrain = arrOn[3]
+
+
+static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityMeshBuilder, objDetails: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltWater: float = objData.fltWaterLevel
 	for objPier: CityCellData.Pier in objData.arrPiers:
 		var bolPlain: bool = objPier.intKind == CityCellData.PierKind.PIER
@@ -498,7 +517,9 @@ static func piers(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityM
 static func rural(objData: CityCellData, objVillage: CityMeshBuilder, objRoads: CityMeshBuilder) -> void:
 	for objB: CityCellData.RuralBuilding in objData.arrRural:
 		var xfB: Transform3D = Transform3D(Basis(Vector3.UP, objB.fltAngle), Vector3(objB.vc2Position.x, 0.0, objB.vc2Position.y))
+		objVillage.set_pad_at(objB.vc2Position)
 		CityPlaceholders.rural(objVillage, objB.intKind, xfB, objB.intSeed, pane_uv(objB.intSeed))
+		objVillage.clear_pad()
 	for objRoad: CityCellData.Road in objData.arrVillageRoads:
 		var pckLane: PackedVector2Array = CityGeom.clip_convex(CityGeom.ribbon(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth), objData.pckPolygon)
 		if pckLane.size() >= 3:

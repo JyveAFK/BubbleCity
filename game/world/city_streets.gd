@@ -536,18 +536,20 @@ static func _paint(objMarks: CityMeshBuilder, objRoad: CityCellData.Road, fltS0:
 	var fltO0: float = fltOff - fltWidth * 0.5
 	var fltO1: float = fltOff + fltWidth * 0.5
 	var bolDeck: bool = objRoad.intDeck != CityCellData.Deck.GROUND
+	# On the hills the paint sits a little higher, clear of the road sheet's triangles (M4).
+	var fltPaintLift: float = Y_MARK + (0.02 if objMarks.bolTerrain else 0.0)
 	if fltDash <= 0.0:
-		# Solid; on a bridge in short pieces so it follows the deck's curve.
-		var fltPiece: float = 6.0 if bolDeck else 1.0e9
+		# Solid; on a bridge or a hill in short pieces so it follows the surface.
+		var fltPiece: float = 6.0 if bolDeck or objMarks.bolTerrain else 1.0e9
 		var fltS: float = fltS0
 		while fltS < fltS1 - 0.01:
 			var fltNext: float = minf(fltS + fltPiece, fltS1)
-			_road_rect(objMarks, objRoad, fltS, fltNext, fltO0, fltO1, Y_MARK, colIn)
+			_road_rect(objMarks, objRoad, fltS, fltNext, fltO0, fltO1, fltPaintLift, colIn)
 			fltS = fltNext
 		return
 	var fltDashS: float = fltS0 + fltGap * 0.5
 	while fltDashS < fltS1:
-		_road_rect(objMarks, objRoad, fltDashS, minf(fltDashS + fltDash, fltS1), fltO0, fltO1, Y_MARK, colIn)
+		_road_rect(objMarks, objRoad, fltDashS, minf(fltDashS + fltDash, fltS1), fltO0, fltO1, fltPaintLift, colIn)
 		fltDashS += fltDash + fltGap
 
 
@@ -770,6 +772,21 @@ static func on_land(objData: CityCellData, pckPoly: PackedVector2Array) -> Array
 ## floating bridge) with its sides and underside, railings, piers or pontoons, and markings.
 ## Where the crossing starts or ends in this piece the deck runs a little onto the land.
 static func _bridge(objData: CityCellData, objRoad: CityCellData.Road, objRoads: CityMeshBuilder, objMarks: CityMeshBuilder,
+		objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	# A bridge deck is at its own height over the water, not on the hills (M4).
+	var arrOn: Array[bool] = [objRoads.bolTerrain, objMarks.bolTerrain, objStreet.bolTerrain, objCol.bolTerrain]
+	objRoads.bolTerrain = false
+	objMarks.bolTerrain = false
+	objStreet.bolTerrain = false
+	objCol.bolTerrain = false
+	_bridge_deck(objData, objRoad, objRoads, objMarks, objStreet, objCol)
+	objRoads.bolTerrain = arrOn[0]
+	objMarks.bolTerrain = arrOn[1]
+	objStreet.bolTerrain = arrOn[2]
+	objCol.bolTerrain = arrOn[3]
+
+
+static func _bridge_deck(objData: CityCellData, objRoad: CityCellData.Road, objRoads: CityMeshBuilder, objMarks: CityMeshBuilder,
 		objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltLen: float = objRoad.length()
 	if fltLen < 0.5:
