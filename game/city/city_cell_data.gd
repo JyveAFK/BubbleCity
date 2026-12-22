@@ -52,6 +52,11 @@ class Road:
 	## at vc2A / vc2B. Not paved on past its end.
 	var bolDeadA: bool = false
 	var bolDeadB: bool = false
+	## One piece of a longer curved road (the highways' frontage roads): it carries on past its
+	## ends, so a junction close by still breaks its markings.
+	var bolCurved: bool = false
+	## One-way, from vc2A to vc2B (the feet of the highways' ramps).
+	var bolOneWay: bool = false
 
 	func length() -> float:
 		return vc2A.distance_to(vc2B)
@@ -241,11 +246,17 @@ var arrRural: Array[RuralBuilding] = []
 var arrVillageRoads: Array[Road] = []
 
 
-## The big loops (CityHighways): the route pieces this cell draws (local to it), and the ones
-## that matter to it (its own and its neighbours') as [Piece, Vector2 shift to this cell], for
-## clearing blocks and cutting roads. Both are empty where there are no loops.
-var arrHighways: Array = []
-var arrHighwaysNear: Array = []
+## The big loops (CityHighways) that reach this cell, as [Route or Interchange, Vector2 shift
+## to this cell's metres]. Both are empty where there are none.
+var arrRoutes: Array = []
+var arrInterchanges: Array = []
+## The ground the highways take, out to the far kerb of their frontage roads (any shape,
+## they may overlap): the block slabs are cut back to it.
+var arrCorridors: Array[PackedVector2Array] = []
+## Kerbed ground under and beside the decks (any shape, inside the cell), and which of them
+## is grass (1) rather than paving (0).
+var arrVerges: Array[PackedVector2Array] = []
+var pckVergeGrass: PackedByteArray = PackedByteArray()
 
 
 ## A local position as world metres (x, z), in 64-bit floats.
