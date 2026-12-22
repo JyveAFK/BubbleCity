@@ -52,11 +52,13 @@ const COL_POI: Color = Color(0.2, 0.95, 1.0, 3.0)
 static func build(objData: CityCellData) -> Dictionary:
 	var dicBuilders: Dictionary[String, CityMeshBuilder] = {}
 	var vc2World: Vector2 = Vector2(float(objData.vc2iCell.x), float(objData.vc2iCell.y)) * CityGen.cell_size()
+	var dicHeights: Dictionary[Vector2i, Vector4] = {}
+	var dicCorners: Dictionary[Vector2i, float] = {}
 	for strName: String in STR_SURFACES:
 		dicBuilders[strName] = CityMeshBuilder.new()
 		# The water sits at its own level, not on the hills (M4); everything else follows the ground.
 		if strName != "water":
-			dicBuilders[strName].use_terrain(vc2World.x, vc2World.y)
+			dicBuilders[strName].use_terrain(vc2World.x, vc2World.y, dicHeights, dicCorners)
 	_build_debug(objData, dicBuilders["debug"])
 	if objData.bolBuilt:
 		CityStreets.build(objData, dicBuilders)
