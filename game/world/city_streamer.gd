@@ -290,11 +290,16 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 	var intT2: int = Time.get_ticks_msec()
 	var intTriangles: int = 0
 	for strName: String in dicSurfaces:
-		if strName != "collision":
+		if strName != "collision" and strName != "instances":
 			var pckVerts: PackedVector3Array = dicSurfaces[strName][Mesh.ARRAY_VERTEX]
 			@warning_ignore("integer_division")
 			intTriangles += pckVerts.size() / 3
-	var strTiming: String = "layout %d ms, meshes %d ms, %d triangles" % [intT1 - intT0, intT2 - intT1, intTriangles]
+	var intInstances: int = 0
+	if dicSurfaces.has("instances"):
+		for strKind: String in dicSurfaces["instances"]:
+			@warning_ignore("integer_division")
+			intInstances += (dicSurfaces["instances"][strKind] as PackedFloat32Array).size() / CityInstances.INT_FLOATS
+	var strTiming: String = "layout %d ms, meshes %d ms, %d triangles, %d instances" % [intT1 - intT0, intT2 - intT1, intTriangles, intInstances]
 	objMutex.lock()
 	dicResults[vc2iCell] = [objData, dicSurfaces, intGeneration, strTiming]
 	objMutex.unlock()

@@ -152,11 +152,12 @@ static func _line(objA: Cut, objB: Cut, fltSideA: float, fltSideB: float, bolDas
 		Vector3.UP, colIn)
 
 
-## A lamp on the parapet at sideways fltSide, its head leaning in towards the lanes.
+## A lamp on the parapet at sideways fltSide, its head leaning in towards the lanes (an
+## instance of CityInstanceKinds.HIGHWAY_LAMP, turned to lean along the cut's sideways axis).
 static func _lamp(objA: Cut, fltSide: float, objOut: Out) -> void:
-	var fltY: float = FLT_PARAPET_HEIGHT
-	objOut.objHigh.box(objA.at3(fltSide, fltY + FLT_LAMP_HEIGHT * 0.5), Vector3(0.12, 0.0, 0.0), Vector3(0.0, FLT_LAMP_HEIGHT * 0.5, 0.0), Vector3(0.0, 0.0, 0.12), COL_POLE)
-	objOut.objHigh.box(objA.at3(fltSide - signf(fltSide) * 1.4, fltY + FLT_LAMP_HEIGHT), Vector3(0.5, 0.0, 0.0), Vector3(0.0, 0.12, 0.0), Vector3(0.0, 0.0, 1.0), COL_LAMP)
+	var vc3In: Vector3 = Vector3(-signf(fltSide) * objA.vc2N.x, 0.0, -signf(fltSide) * objA.vc2N.y)
+	var basLamp: Basis = Basis(vc3In, Vector3.UP, vc3In.cross(Vector3.UP))
+	objOut.objHigh.instance(CityInstanceKinds.HIGHWAY_LAMP, Transform3D(basLamp, objA.at3(fltSide, FLT_PARAPET_HEIGHT)))
 
 
 ## A pillar under a deck fltWidth wide, with a beam across under the deck.

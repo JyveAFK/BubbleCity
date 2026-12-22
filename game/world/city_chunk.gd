@@ -121,6 +121,8 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 				nodMesh.visibility_range_end_margin = 200.0
 				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(nodMesh)
+	if dicSurfaces.has("instances"):
+		_instances(dicSurfaces["instances"])
 	nodDebug = Node3D.new()
 	nodDebug.name = "Debug"
 	if dicSurfaces.has("debug"):
@@ -171,10 +173,14 @@ func make_collision() -> void:
 static func _estimate_bytes(dicSurfaces: Dictionary) -> int:
 	var intTotal: int = 0
 	for strSurface: String in dicSurfaces:
-		var arrArrays: Array = dicSurfaces[strSurface]
 		if strSurface == "collision":
 			intTotal += (dicSurfaces[strSurface] as PackedVector3Array).size() * 24
 			continue
+		if strSurface == "instances":
+			for strKind: String in dicSurfaces[strSurface]:
+				intTotal += (dicSurfaces[strSurface][strKind] as PackedFloat32Array).size() * 8 # CPU copy and the GPU buffer
+			continue
+		var arrArrays: Array = dicSurfaces[strSurface]
 		for varArray: Variant in arrArrays:
 			match typeof(varArray):
 				TYPE_PACKED_VECTOR3_ARRAY:
@@ -193,6 +199,38 @@ static func _estimate_bytes(dicSurfaces: Dictionary) -> int:
 func set_debug(bolOn: bool) -> void:
 	if nodDebug != null:
 		nodDebug.visible = bolOn
+
+
+## The cell's repeated objects: one MultiMeshInstance3D per kind (CityInstances buffers, in the
+## cell's frame). Children of the chunk, so they move with the floating origin and leave the
+## scene with the chunk when it is cached. Each draws or hides as a whole, which is cheap
+## to reason about at one cell (400 m) a kind. The bounds are the whole cell, so the culling
+## box never needs the instances' own (and never pops on hills or raised highways).
+func _instances(dicBuffers: Dictionary) -> void:
+	var fltCell: float = CityGen.cell_size()
+	for strKind: String in dicBuffers:
+		var pckBuffer: PackedFloat32Array = dicBuffers[strKind]
+		@warning_ignore("integer_division")
+		var intCount: int = pckBuffer.size() / CityInstances.INT_FLOATS
+		if intCount == 0:
+			continue
+		var mmsKind: MultiMesh = MultiMesh.new()
+		# Format and colours first: they cannot be changed once the count is set.
+		mmsKind.transform_format = MultiMesh.TRANSFORM_3D
+		mmsKind.use_colors = true
+		mmsKind.mesh = CityInstanceKinds.mesh_for(strKind)
+		mmsKind.instance_count = intCount
+		mmsKind.buffer = pckBuffer
+		var nodKind: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		nodKind.name = strKind.capitalize()
+		nodKind.multimesh = mmsKind
+		nodKind.custom_aabb = AABB(Vector3(0.0, -200.0, 0.0), Vector3(fltCell, 1400.0, fltCell))
+		nodKind.material_override = matBuilding if CityInstanceKinds.BUILDING.has(strKind) else matBlockout
+		var vc2Range: Vector2 = CityInstanceKinds.RANGES[strKind]
+		nodKind.visibility_range_end = vc2Range.x
+		nodKind.visibility_range_end_margin = vc2Range.y
+		nodKind.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(nodKind)
 
 
 func _mesh(strName: String, arrArrays: Array) -> MeshInstance3D:

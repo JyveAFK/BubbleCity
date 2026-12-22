@@ -25,6 +25,8 @@ var bolTerrain: bool = false
 var vc2Origin: Vector2 = Vector2.ZERO
 ## A constant lift used instead of the ground under each vertex (NAN: none).
 var fltPad: float = NAN
+## The cell's repeated objects (shared by all its builders; null: instance() does nothing).
+var objInstances: CityInstances = null
 ## Flat polygons are cut into triangles no longer than this (metres) so they follow the ground.
 const FLT_MAX_EDGE: float = 20.0
 ## The ground is asked for on a grid this size (metres) and blended between, once per grid
@@ -108,6 +110,17 @@ func _lift(vc3In: Vector3) -> Vector3:
 	if not is_nan(fltPad):
 		return Vector3(vc3In.x, vc3In.y + fltPad, vc3In.z)
 	return Vector3(vc3In.x, vc3In.y + ground_at(vc3In.x, vc3In.z), vc3In.z)
+
+
+## Puts an instance of a CityInstanceKinds kind into the cell's MultiMeshes instead of
+## building it here. xfIn is in this builder's local frame with its height above the ground,
+## like the vertices given to the other helpers (the origin is lifted the same way).
+func instance(strKind: String, xfIn: Transform3D, colIn: Color = Color.WHITE) -> void:
+	if objInstances == null:
+		return
+	var xfOut: Transform3D = xfIn
+	xfOut.origin = _lift(xfIn.origin)
+	objInstances.add(strKind, xfOut, colIn)
 
 
 func is_empty() -> bool:
