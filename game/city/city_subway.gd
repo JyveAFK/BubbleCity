@@ -106,6 +106,15 @@ class Entrance:
 	var intRoad: int = 0
 	## The district the stair's top is in (which cuts the hole in the street).
 	var vc2iCell: Vector2i
+	## How the site was worked out, so it can be moved: from the station's junction, this far along
+	## the road (direction vc2Along) and this far out to one side (vc2Side * fltOffset).
+	var vc2Origin: Vector2 = Vector2.ZERO
+	var fltAlongD: float = 0.0
+	var fltOffset: float = 0.0
+	var vc2Side: Vector2 = Vector2.ZERO
+	## False until the district has been laid out and the site checked against its real roads
+	## and lots (resolve_entrances), which may slide it along the road or to the other side.
+	var bolResolved: bool = false
 
 
 ## The stair from the concourse down to the platform of one loop at one station. It follows the
@@ -160,6 +169,9 @@ class Loop:
 	## platform hall (1) or not (0).
 	var pckStationAt: PackedInt32Array = PackedInt32Array()
 	var pckInHall: PackedByteArray = PackedByteArray()
+	## 1 inside a platform hall, easing to 0 over the next 150 m of tunnel: the tunnel widens and the
+	## tracks spread apart by this much, so trains glide into the hall instead of jumping.
+	var pckFlare: PackedFloat32Array = PackedFloat32Array()
 	## Distance along the path from point 0 to each point, and the whole loop's length, metres.
 	var pckArc: PackedFloat32Array = PackedFloat32Array()
 	var fltLength: float = 0.0
@@ -351,6 +363,10 @@ func _build_station(vc2iId: Vector2i, vc2iCell: Vector2i, pckPoly: PackedVector2
 		objEntrance.fltZ = objOut.fltZ + vc2Dir.y * fltAlong + vc2Perp.y * fltOffset
 		objEntrance.vc2Along = vc2Dir
 		objEntrance.vc2Face = -vc2Perp
+		objEntrance.vc2Origin = Vector2(objOut.fltX, objOut.fltZ)
+		objEntrance.fltAlongD = fltAlong
+		objEntrance.fltOffset = fltOffset
+		objEntrance.vc2Side = vc2Perp
 		objEntrance.intRoad = intRoad
 		objEntrance.vc2iCell = objLayout.cell_at(objEntrance.fltX, objEntrance.fltZ)
 		objOut.arrEntrances.append(objEntrance)
@@ -392,7 +408,138 @@ func stations_of(vc2iCell: Vector2i) -> Array[Station]:
 	return arrOut
 
 
-## The stair shafts of a district's stations (for the drains to keep clear of), each
+## Checks the entrances whose stair top is in this district (objData, just laid out) against its
+## real roads, junctions and lots. A site on a road, a junction mouth or a side street slides along the
+## road (or to its other side) to the nearest clear spot; lots under the house and stair are removed.
+## Deterministic from the district's data, so whoever asks first gets the same answer.
+func resolve_entrances(objData: CityCellData) -> void:
+	if not enabled():
+		return
+	var vc2iCell: Vector2i = objData.vc2iCell
+	var fltCx: float = (float(vc2iCell.x) + 0.5) * objLayout.fltCell
+	var fltCz: float = (float(vc2iCell.y) + 0.5) * objLayout.fltCell
+	var vc2iSquare: Vector2i = Vector2i(floori(fltCx / fltSpacing), floori(fltCz / fltSpacing))
+	for intDy: int in range(-1, 2):
+		for intDx: int in range(-1, 2):
+			var objS: Station = station(vc2iSquare + Vector2i(intDx, intDy))
+			if objS == null:
+				continue
+			for objE: Entrance in objS.arrEntrances:
+				if objE.vc2iCell != vc2iCell:
+					continue
+				objMutex.lock()
+				if not objE.bolResolved:
+					_resolve_entrance(objData, objE)
+					objE.bolResolved = true
+				objMutex.unlock()
+
+
+## For the mesher: the entrance's final site (lays out its district first if nobody has).
+func ensure_resolved(objE: Entrance) -> void:
+	if not objE.bolResolved:
+		objLayout.make_cell(objE.vc2iCell)
+		objMutex.lock()
+		objE.bolResolved = true # A district that isn't built never resolves its sites: keep them as they are.
+		objMutex.unlock()
+
+
+const ARR_ALONG_STEPS: Array[float] = [0.0, 6.0, -6.0, 12.0, -12.0, 18.0, -18.0, 26.0, -26.0, 36.0, 48.0, 62.0, 80.0, 100.0]
+
+
+func _resolve_entrance(objData: CityCellData, objE: Entrance) -> void:
+	var vc2OrigD: Vector2 = Vector2(objData.fltOriginX, objData.fltOriginZ)
+	var arrSides: Array[float] = [1.0, -1.0]
+	var vc2Down: Vector2 = -objE.vc2Along
+	var vc2Perp0: Vector2 = objE.vc2Side
+	var fltBestScore: float = INF
+	var vc2BestTop: Vector2 = Vector2(objE.fltX, objE.fltZ)
+	var vc2BestSide: Vector2 = vc2Perp0
+	var fltBestAlong: float = objE.fltAlongD
+	# First pass: the house and the whole stair clear of every street. If no spot along the road has that
+	# much room, a second pass only keeps the house and the top of the stair clear.
+	for bolStair: bool in [true, false]:
+		var bolFound: bool = false
+		for intSide: int in range(2):
+			var vc2Side: Vector2 = vc2Perp0 * arrSides[intSide]
+			for fltStep: float in ARR_ALONG_STEPS:
+				var fltAlong: float = objE.fltAlongD + fltStep
+				if fltAlong < 36.0:
+					continue
+				var vc2Top: Vector2 = objE.vc2Origin + objE.vc2Along * fltAlong + vc2Side * objE.fltOffset
+				if objLayout.cell_at(vc2Top.x, vc2Top.y) != objData.vc2iCell:
+					continue
+				var vc2Local: Vector2 = vc2Top - vc2OrigD
+				var fltRun: float = maxf(fltAlong - 14.0, 6.0) if bolStair else 0.0
+				if _site_blocked(objData, vc2Local, vc2Down, fltRun):
+					continue
+				var fltScore: float = absf(fltStep) + float(intSide) * 4.0
+				if fltScore < fltBestScore:
+					fltBestScore = fltScore
+					vc2BestTop = vc2Top
+					vc2BestSide = vc2Side
+					fltBestAlong = fltAlong
+					bolFound = true
+		if bolFound:
+			break
+	objE.fltX = vc2BestTop.x
+	objE.fltZ = vc2BestTop.y
+	objE.fltAlongD = fltBestAlong
+	objE.vc2Side = vc2BestSide
+	objE.vc2Face = -vc2BestSide
+	_clear_lots(objData, vc2BestTop - vc2OrigD, vc2Down, objE.vc2Side)
+
+
+## The house and stair-top footprint (a rectangle, local metres) of a site: house 5.4 wide and 7.6 long
+## from the landing to the front, the stair hole beyond it.
+func _site_rect(vc2Top: Vector2, vc2Down: Vector2, vc2Side: Vector2, fltGrow: float) -> PackedVector2Array:
+	var vc2Back: Vector2 = vc2Top - vc2Down * (1.6 + fltGrow)
+	var vc2Front: Vector2 = vc2Top + vc2Down * (FLT_ENTRANCE_HOLE + fltGrow)
+	var fltW: float = 2.7 + fltGrow
+	return PackedVector2Array([vc2Back + vc2Side * fltW, vc2Front + vc2Side * fltW, vc2Front - vc2Side * fltW, vc2Back - vc2Side * fltW])
+
+
+func _site_blocked(objData: CityCellData, vc2Top: Vector2, vc2Down: Vector2, fltRun: float) -> bool:
+	var vc2Side: Vector2 = Vector2(-vc2Down.y, vc2Down.x)
+	var pckRect: PackedVector2Array = _site_rect(vc2Top, vc2Down, vc2Side, 0.5)
+	# The stair itself, from the top down to its foot: it must not cross a street either, or it would
+	# cut through that street's drain (the drains run under road centrelines).
+	var vc2End: Vector2 = vc2Top + vc2Down * fltRun
+	var pckStair: PackedVector2Array = PackedVector2Array([vc2Top + vc2Side * (FLT_STAIR_WIDTH * 0.5 + 1.0), vc2End + vc2Side * (FLT_STAIR_WIDTH * 0.5 + 1.0),
+		vc2End - vc2Side * (FLT_STAIR_WIDTH * 0.5 + 1.0), vc2Top - vc2Side * (FLT_STAIR_WIDTH * 0.5 + 1.0)])
+	var vc2Centre: Vector2 = (pckRect[0] + pckRect[2]) * 0.5
+	var arrRoads: Array = []
+	arrRoads.append_array(objData.arrRoads)
+	arrRoads.append_array(objData.arrVirtualRoads)
+	for objRoad: CityCellData.Road in arrRoads:
+		var vc2Ab: Vector2 = objRoad.vc2B - objRoad.vc2A
+		if vc2Ab.length_squared() < 0.01:
+			continue
+		var vc2Nr: Vector2 = Vector2(-vc2Ab.y, vc2Ab.x).normalized() * (objRoad.fltWidth * 0.5 + 0.8)
+		var pckRoad: PackedVector2Array = PackedVector2Array([objRoad.vc2A + vc2Nr, objRoad.vc2B + vc2Nr, objRoad.vc2B - vc2Nr, objRoad.vc2A - vc2Nr])
+		if not Geometry2D.intersect_polygons(pckRect, pckRoad).is_empty() or not Geometry2D.intersect_polygons(pckStair, pckRoad).is_empty():
+			return true
+	var arrJunctions: Array = []
+	arrJunctions.append_array(objData.arrJunctions)
+	arrJunctions.append_array(objData.arrNearJunctions)
+	for objJ: CityCellData.Junction in arrJunctions:
+		var fltR: float = maxf(objJ.fltRadius, 12.0) + 6.0
+		if objJ.vc2Position.distance_to(vc2Centre) < fltR:
+			return true
+	return false
+
+
+## Removes the lots the house and stair would stand on.
+func _clear_lots(objData: CityCellData, vc2Top: Vector2, vc2Down: Vector2, vc2SideIn: Vector2) -> void:
+	var pckRect: PackedVector2Array = _site_rect(vc2Top, vc2Down, vc2SideIn, 1.5)
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		var intK: int = objBlock.arrLots.size() - 1
+		while intK >= 0:
+			if not Geometry2D.intersect_polygons(pckRect, objBlock.arrLots[intK].pckPolygon).is_empty():
+				objBlock.arrLots.remove_at(intK)
+			intK -= 1
+
+
+## The stair shafts of a district's stations (nothing uses this yet: the drains avoid stairs because a site never lets a stair cross a street, see _site_blocked), each
 ## [centre x, centre z (world), half length along the stair, half width, yaw (radians, along
 ## the stair)].
 func entrance_shafts(vc2iCell: Vector2i) -> Array:
@@ -681,6 +828,11 @@ func _make_levels(objLoop: Loop) -> void:
 				intI += intDir
 	objLoop.pckFloor = pckOut
 	objLoop.pckInHall = pckHall
+	var pckFlare: PackedFloat32Array = PackedFloat32Array()
+	pckFlare.resize(intCount)
+	for intI: int in range(intCount):
+		pckFlare[intI] = smoothstep(0.0, 1.0, 1.0 - pckBlend[intI])
+	objLoop.pckFlare = pckFlare
 
 
 ## The loops that matter to a district: the loop squares round it (rings reach about 5 km, a
@@ -775,7 +927,8 @@ func path_at(objLoop: Loop, fltArc: float) -> Array:
 	var vc2Pos: Vector2 = objLoop.pckPath[intK].lerp(objLoop.pckPath[intN], fltF)
 	var fltY: float = lerpf(objLoop.pckFloor[intK], objLoop.pckFloor[intN], fltF)
 	var vc2Tan: Vector2 = objLoop.tangent(intK).lerp(objLoop.tangent(intN), fltF).normalized()
-	return [vc2Pos, fltY, vc2Tan]
+	var fltFlare: float = lerpf(objLoop.pckFlare[intK], objLoop.pckFlare[intN], fltF)
+	return [vc2Pos, fltY, vc2Tan, fltFlare]
 
 
 # ---------------------------------------------------------------- trains

@@ -958,3 +958,21 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
   front car (`FlyCamera.bolFrozen`); the HUD shows the line, next stop, seconds and interchanges. R again leaves
   (onto the platform if the train is stopped). Driving it is M5's job; this uses the fly camera only.
 - **Fix**: PR 36's merge dropped the `bolSubway` wiring in `world.gd` (the title toggle did nothing); restored.
+
+**Subway fixes (after Jyve's first in-game look, 2026-12-22)**
+
+- Tunnels widen into a hall over 150 m (`Loop.pckFlare`: width, height and track spacing blend together, the same
+  distance the floor already blended), so tracks no longer kink at the hall and trains glide in.
+- The hub's wall has a doorway exactly as wide as each corridor or stair (with a lintel above), aimed at the
+  stair's real direction; before, whole 4.7 m wall sides were left open and the tubes didn't fill them.
+- Stair floors and walls are drawn from both sides; the lights in the stair tubes sit 1% below the ceiling (they
+  z-fought with it).
+- Entrance sites are checked against the real roads, junctions and lots of their district
+  (`CitySubway.resolve_entrances`, run in `make_cell`): a site on a road or at a side street's mouth slides along the road
+  (up to 100 m) or to the other side; lots under the house and stair are removed.
+- Shore districts now cut the stair hole in the land, paving, park band and the water layer too (before, only inland
+  districts did, so the sea surface and the grass blocked the stair).
+- `CityStreamer._collect` no longer warns "failed to build" for a cell whose finished result had already been added.
+- A site is also rejected if its stair would cross a street (first pass; if no spot has that much room, only the house and stair top are kept clear). The drains run under road centrelines, so a stair never cuts a drain. `entrance_shafts` is not used by the sewers (it never was).
+- The sewers very likely share the stair-hole fault if their entrances stand in shore districts (same `carve` calls), and
+  any tube built from one-sided quads shows gaps from outside; both are worth checking in the sewer fixes.
