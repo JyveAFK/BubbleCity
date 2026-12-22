@@ -132,18 +132,24 @@ static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: Ci
 	if objData.bolShore:
 		# Shore districts: the land is grass, paved only where the roads, junctions and car
 		# parks are (so what's left over by the water is lawn, not ragged open asphalt).
-		for pckPiece: PackedVector2Array in objData.arrLandPieces:
-			objSlabs.flat(pckPiece, Y_GRASS, COL_GRASS)
-			objCol.flat(pckPiece, 0.0, COL_GRASS)
+		# Every layer has holes where a subway or drain entrance's stair comes up (CitySewer.carve),
+		# the water too, or the stair would run into the sea's surface.
+		for pckPiece0: PackedVector2Array in objData.arrLandPieces:
+			for pckPiece: PackedVector2Array in CitySewer.carve(objData, [pckPiece0] as Array[PackedVector2Array]):
+				objSlabs.flat(pckPiece, Y_GRASS, COL_GRASS)
+				objCol.flat(pckPiece, 0.0, COL_GRASS)
 		for pckPave: PackedVector2Array in _shore_paving(objData):
-			for pckDry: PackedVector2Array in on_land(objData, pckPave):
-				objRoads.flat(pckDry, Y_PAVE, COL_ASPHALT)
+			for pckDry0: PackedVector2Array in on_land(objData, pckPave):
+				for pckDry: PackedVector2Array in CitySewer.carve(objData, [pckDry0] as Array[PackedVector2Array]):
+					objRoads.flat(pckDry, Y_PAVE, COL_ASPHALT)
 		# The park band along the water: roads that reach the shore end at its kerb.
-		for pckPiece: PackedVector2Array in objData.arrParkPieces:
-			objSlabs.prism(pckPiece, 0.0, Y_PARK, COL_KERB, COL_GRASS, false, 0.0)
-			objCol.prism(pckPiece, 0.0, Y_PARK, COL_KERB, COL_KERB, false, 0.0)
+		for pckPark0: PackedVector2Array in objData.arrParkPieces:
+			for pckPiece: PackedVector2Array in CitySewer.carve(objData, [pckPark0] as Array[PackedVector2Array]):
+				objSlabs.prism(pckPiece, 0.0, Y_PARK, COL_KERB, COL_GRASS, false, 0.0)
+				objCol.prism(pckPiece, 0.0, Y_PARK, COL_KERB, COL_KERB, false, 0.0)
 		# The water under the whole district; the land sheet and seawall cover it on land.
-		objWater.flat(objData.pckPolygon, objData.fltWaterLevel, COL_WATER)
+		for pckWater: PackedVector2Array in CitySewer.carve(objData, [objData.pckPolygon] as Array[PackedVector2Array]):
+			objWater.flat(pckWater, objData.fltWaterLevel, COL_WATER)
 	else:
 		# The sheet has holes where a trench entrance to the drains is cut (CitySewer).
 		for pckSheet: PackedVector2Array in CitySewer.carve(objData, [objData.pckPolygon] as Array[PackedVector2Array]):
