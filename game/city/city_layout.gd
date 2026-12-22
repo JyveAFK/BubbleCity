@@ -523,6 +523,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, maxf(resSettings.fltShoreParkWidth, 0.0))
 		CityPort.plan(objData, objRegion)
 		CityHighwayStreets.clear_piers(objData, objHighways)
+	CitySewer.plan(objData)
 	return objData
 
 

@@ -15,6 +15,7 @@ extends RefCounted
 ##   T            teleport to coordinates
 ##   1 / 2 / 3    jump 10 / 100 / 1000 km ahead
 ##   F3           show / hide the debug overlay
+##   U            underground mode: fly below the ground (drains, M7)
 
 const DIC_KEYS: Dictionary[String, Array] = {
 	"fly_forward": [KEY_W, KEY_UP],
@@ -32,6 +33,7 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"city_jump_100": [KEY_2],
 	"city_jump_1000": [KEY_3],
 	"city_hud": [KEY_F3],
+	"city_underground": [KEY_U],
 }
 const DIC_BUTTONS: Dictionary[String, Array] = {
 	"fly_up": [JOY_BUTTON_RIGHT_SHOULDER],

@@ -145,8 +145,10 @@ static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: Ci
 		# The water under the whole district; the land sheet and seawall cover it on land.
 		objWater.flat(objData.pckPolygon, objData.fltWaterLevel, COL_WATER)
 	else:
-		objRoads.flat(objData.pckPolygon, 0.0, COL_ASPHALT)
-		objCol.flat(objData.pckPolygon, 0.0, COL_ASPHALT)
+		# The sheet has holes where a trench entrance to the drains is cut (CitySewer).
+		for pckSheet: PackedVector2Array in CitySewer.carve(objData, [objData.pckPolygon] as Array[PackedVector2Array]):
+			objRoads.flat(pckSheet, 0.0, COL_ASPHALT)
+			objCol.flat(pckSheet, 0.0, COL_ASPHALT)
 	# The far half of border roads whose other district has no city.
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		if not objRoad.bolOuterHalf or objRoad.intDeck != CityCellData.Deck.GROUND:
@@ -249,8 +251,10 @@ static func _slab(objData: CityCellData, pckPoly: PackedVector2Array, bolClip: b
 		if bolClip:
 			arrDry = on_land(objData, pckConvex)
 		for pckDry: PackedVector2Array in arrDry:
-			objSlabs.prism(pckDry, 0.0, Y_KERB, COL_KERB, colTop, false, 0.0)
-			objCol.prism(pckDry, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
+			# Holes where a trench entrance to the drains is cut.
+			for pckCut: PackedVector2Array in CitySewer.carve(objData, [pckDry] as Array[PackedVector2Array]):
+				objSlabs.prism(pckCut, 0.0, Y_KERB, COL_KERB, colTop, false, 0.0)
+				objCol.prism(pckCut, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
 
 
 static func is_convex(pckPoly: PackedVector2Array) -> bool:

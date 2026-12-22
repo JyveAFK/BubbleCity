@@ -648,14 +648,19 @@ near the end.
 | M2 | **Roads in 3D**: road, pavement and kerb meshes replacing the blockout ribbons in the same chunks, junction polygons, chamfered corners, roundabouts, lane markings, signal heads, collision; shorelines: seawall, waterfront road, roads cut at the water, bridges and floating bridges | Fly kilometres out over roads with no gaps or overlaps at junctions, and along the coast and over the bridges |
 | M3 | **Buildings and cables**: `CityPlaceholders` and `CityProps` replacing the blockout lot boxes, lot types by district style and height profile, window shader, door markers, cables over roads, distance LOD; the Waterfront style (piers, warehouses, port, ferry terminal) and villages past the city | The skyline reads as cyberpunk towers with a gothic quarter, at a steady frame rate |
 | M4a | **Terrain: gentle hills** (PR 1 of 2, once the flat city's structure is settled): NoisyTerrain settings and cell override brought in (converted to the coding rules), `CityTerrainSettings`, `ground_height` switched from flat to the region's base height plus hills, hill and mountain values (3.7), farmland, plains, desert and mountains as playable ground, the water surface, roads, junctions, lots and buildings on slopes (3.6), far ground from the `NoiseTerrain` node, one floating origin, height shading on the map tool | The same city now rolls over gentle hills with no gaps, floating buildings or roads cutting through the ground, and the Seattle preset rolls from hilly city to foothills and mountains across the water. Jyve checks the ground before any tree is planted |
+| M7 | **Sewer** (moved up, with M8, Jyve 2026-12-22): a tunnel under every arterial, diagonal and street (same floor and height, so crossings simply open into each other; 5 m trunks, 3.2 m branches), trench entrances cut into low lots (ramp down, pipe mouth, railings) with a connector tunnel to the network, water channel, lamps, collision; fly camera underground mode (U) and a headlamp. Still to come: stairs and grates on small lots, open channels, junction chambers, outfalls at the water, walking and riding the drains (M5) | Fly (U for underground) down a trench entrance, through the drains and up another |
+| M8 | **Subway**: station grid and ids, loop lines and interchanges, curved tunnels, stations with entrances, concourse and platforms, trains on a clock timetable, riding and changing trains, streaming the destination, `CitySubwayOverride`, lines and stations on the map | Walk down an entrance, ride a loop, change at an interchange and come up in a district far away, already built |
 | M4b | **Flora: placeholder trees** (PR 2 of 2, after Jyve has tried M4a): trees on green areas (parks, shore park band, lawns, grass courtyards), each area picking full cover, edges only, one or two trees, or none from its id and the seed; trees keep off paths, roads and car parks and stand on `ground_height`; NoisyTerrain's own trees carry on outside the city (3.6) | Parks, shore bands and lawns show the four mixes, the same on every visit, with no tree on a road, footpath or car park or floating above a slope |
 | M5 | **Getting around**: rolling ball `CarController`, `BicycleController`, the hoverbike, walking, getting on and off; chase camera; keys and pad; minimap and full map | Drive, ride and walk anywhere on the roads, round roundabouts and down alleys |
 | M6 | **POIs and addresses**: pizza shops, landmarks, address and door data, street names, markers on the map, a debug "pick a random address and show the route" | Pick an address and find its door from the map |
-| M7 | **Sewer**: coarse drain graph, tunnel kit, trench entrances, open channels, stairs and grates on candidate lots | Walk or ride down an entrance into the drains and come out in another district |
-| M8 | **Subway**: station grid and ids, loop lines and interchanges, curved tunnels, stations with entrances, concourse and platforms, trains on a clock timetable, riding and changing trains, streaming the destination, `CitySubwayOverride`, lines and stations on the map | Walk down an entrance, ride a loop, change at an interchange and come up in a district far away, already built |
 | M9 | **Atmosphere**: night lighting, fog, wet roads, neon, steam from grates, city sound; dawn light as the end-of-session look | It looks and sounds like the place at night, and dawn reads as the end |
 | M10 | **Traffic and damage**: lane graph, lights from the clock, roundabout give-way, short looping cars near the player, crashes and damage | Light traffic that behaves, appearing only around you, that you can crash into |
 | M11 | **Hand-off to the game**: the `night` hook, polish, performance pass, desktop export | |
+
+**Order (Jyve, 2026-12-22):** the milestone numbers stay as they are, but the order of work is now
+M0 to M3, M4a (first pass merged), **M7 sewers and M8 subway** (both underground, so they barely overlap
+the highway work), then the rest of M4 (the unfinished hills items and M4b trees), then M5, M6, M9, M10, M11.
+The table is in that order. Until M5 the underground is explored with the fly camera (U lets it go below the ground).
 
 M1 is the one to get right: everything else reads its data and streams through its chunks.
 Being able to fly far out from the start shows early whether the endless city holds together
@@ -864,6 +869,38 @@ Over water a highway is a bridge.
 - **Open**: walls, gates, sea wall option; highways over open sea run on endless pillars; street
   bridges over water aren't checked against a highway crossing the same water; crossings aren't yet
   lined up with the arterials either side.
+
+### M7 sewers (as built, first pass)
+
+Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityCellData.objSewer`) and
+`CitySewerMesh` (meshes, new "sewer" surface). All numbers are constants at the top of `city_sewer.gd`.
+
+- **Network**: every arterial, diagonal and street has a tunnel along its centreline (alleys none).
+  Every tunnel has the same floor (8.5 m under the ground) and height (4 m), so where two cross, or
+  one ends in another, the walls inside the other are simply left out and they open into each other
+  (`CitySewer._find_openings`, exact per wall). Trunks (big roads) are 5 m wide, branches 3.2 m.
+  The tunnels under the neighbours' border roads and street stubs are known too (not drawn) so the
+  ends line up across district borders. Shore districts and cells with no city have none yet.
+- **Trench entrances** (Jyve's photo): a low lot with a sewer candidate, at least 45 m from every
+  arterial or diagonal tunnel (so the subway's station junctions stay clear) and 5 m outside the
+  highways' corridors (`arrCorridors`, out to the frontage roads' kerbs),
+  at most one a block and about half of the candidates. A trench 9 m wide and 24 to 40 m long runs
+  along the lot's longest edge, sunk 8.5 m: a ramp down at one end (1 in 2, orange chevrons), railings
+  round the top, the pipe mouth (3.2 by 4 m, dark frame, warning lamp) in the other end wall, a water
+  strip down the floor. A connector tunnel runs straight on from the mouth to the first tunnel it meets
+  (at most 70 m, or the lot gets no trench). The road sheet and the block slabs get a hole there
+  (`CitySewer.carve`, convex pieces); the lot's building and slab are dropped (`Lot.bolTrench`).
+- **Look**: concrete walls, a water channel and a lamp every 24 m (glowing vertex colour). The
+  "sewer" surface is on render layer 2, which the Sun's cull mask leaves out, so daylight does not
+  shine through the ground; a camera lamp (`World`) comes on below the ground.
+- **Exploring**: U toggles underground mode on the fly camera (it then has no ground floor).
+- **Depths shared with the subway** (agreed with that thread): everything sewer is within 8.5 m of
+  the surface; subway concourse ceiling 17 m, tunnel crowns 22 m or deeper. The subway's entrance
+  stairs (6 by 12 m shafts beside the road) are the only things that pass the sewer level.
+- **Left open**: stairs and grates on small lots, open concrete channels between districts, junction
+  chambers, outfalls to the water (shore districts have no drains), the `sewer_access` "no tunnels
+  here" override beyond the existing block one, drains on the PNG map, walking and riding (M5), and a
+  check of trenches against the subway's `entrance_shafts` once that exists.
 
 ## 13. Open questions
 

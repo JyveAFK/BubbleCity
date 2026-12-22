@@ -70,7 +70,8 @@ M4 is split in two PRs (Jyve, 2026-12-21) so the ground can be checked before an
 - **M4a hills**: NoisyTerrain hills, region bands as playable ground, buildings and roads on slopes.
   First M4a code is written, unrun: ground height, and city meshes following it. Still to do: far ground (NoisyTerrain's `NoiseTerrain` node), one floating origin, road grade limits and cuttings, terraced lots and retaining walls, per-district `ground_scale`, map tool height shading.
 - **M4b flora**: placeholder trees on green areas (full, edges only, one or two, none). Starts after Jyve has tried M4a.
-Then: M5 getting around (rolling ball car, bicycle, hoverbike, walking), M6 POIs and addresses, M7 sewer, M8 subway, M9 atmosphere, M10 traffic and damage, M11 hand-off to the game.
+Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** (underground, little overlap with the highway work; explored with the fly camera, U goes below ground), then the rest of M4 (hills items and M4b trees), then M5 getting around (rolling ball car, bicycle, hoverbike, walking), M6 POIs and addresses, M9 atmosphere, M10 traffic and damage, M11 hand-off to the game. Milestone numbers are unchanged.
+- **M7 sewers** first pass written (PR below once merged): tunnels under every road, trench entrances in low lots. See DESIGN.md "M7 sewers (as built)".
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 
 ## 7. Where to look
