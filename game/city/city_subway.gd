@@ -455,27 +455,31 @@ func _resolve_entrance(objData: CityCellData, objE: Entrance) -> void:
 	var vc2BestTop: Vector2 = Vector2(objE.fltX, objE.fltZ)
 	var vc2BestSide: Vector2 = vc2Perp0
 	var fltBestAlong: float = objE.fltAlongD
-	var bolFound: bool = false
-	for intSide: int in range(2):
-		var vc2Side: Vector2 = vc2Perp0 * arrSides[intSide]
-		for fltStep: float in ARR_ALONG_STEPS:
-			var fltAlong: float = objE.fltAlongD + fltStep
-			if fltAlong < 36.0:
-				continue
-			var vc2Top: Vector2 = objE.vc2Origin + objE.vc2Along * fltAlong + vc2Side * objE.fltOffset
-			if objLayout.cell_at(vc2Top.x, vc2Top.y) != objData.vc2iCell:
-				continue
-			var vc2Local: Vector2 = vc2Top - vc2OrigD
-			if _site_blocked(objData, vc2Local, vc2Down):
-				continue
-			var fltScore: float = absf(fltStep) + float(intSide) * 4.0
-			if fltScore < fltBestScore:
-				fltBestScore = fltScore
-				vc2BestTop = vc2Top
-				vc2BestSide = vc2Side
-				fltBestAlong = fltAlong
-				bolFound = true
-		if bolFound and intSide == 0:
+	# First pass: the house and the whole stair clear of every street. If no spot along the road has that
+	# much room, a second pass only keeps the house and the top of the stair clear.
+	for bolStair: bool in [true, false]:
+		var bolFound: bool = false
+		for intSide: int in range(2):
+			var vc2Side: Vector2 = vc2Perp0 * arrSides[intSide]
+			for fltStep: float in ARR_ALONG_STEPS:
+				var fltAlong: float = objE.fltAlongD + fltStep
+				if fltAlong < 36.0:
+					continue
+				var vc2Top: Vector2 = objE.vc2Origin + objE.vc2Along * fltAlong + vc2Side * objE.fltOffset
+				if objLayout.cell_at(vc2Top.x, vc2Top.y) != objData.vc2iCell:
+					continue
+				var vc2Local: Vector2 = vc2Top - vc2OrigD
+				var fltRun: float = maxf(fltAlong - 14.0, 6.0) if bolStair else 0.0
+				if _site_blocked(objData, vc2Local, vc2Down, fltRun):
+					continue
+				var fltScore: float = absf(fltStep) + float(intSide) * 4.0
+				if fltScore < fltBestScore:
+					fltBestScore = fltScore
+					vc2BestTop = vc2Top
+					vc2BestSide = vc2Side
+					fltBestAlong = fltAlong
+					bolFound = true
+		if bolFound:
 			break
 	objE.fltX = vc2BestTop.x
 	objE.fltZ = vc2BestTop.y
@@ -494,9 +498,14 @@ func _site_rect(vc2Top: Vector2, vc2Down: Vector2, vc2Side: Vector2, fltGrow: fl
 	return PackedVector2Array([vc2Back + vc2Side * fltW, vc2Front + vc2Side * fltW, vc2Front - vc2Side * fltW, vc2Back - vc2Side * fltW])
 
 
-func _site_blocked(objData: CityCellData, vc2Top: Vector2, vc2Down: Vector2) -> bool:
+func _site_blocked(objData: CityCellData, vc2Top: Vector2, vc2Down: Vector2, fltRun: float) -> bool:
 	var vc2Side: Vector2 = Vector2(-vc2Down.y, vc2Down.x)
 	var pckRect: PackedVector2Array = _site_rect(vc2Top, vc2Down, vc2Side, 0.5)
+	# The stair itself, from the top down to its foot: it must not cross a street either, or it would
+	# cut through that street's drain (the drains run under road centrelines).
+	var vc2End: Vector2 = vc2Top + vc2Down * fltRun
+	var pckStair: PackedVector2Array = PackedVector2Array([vc2Top + vc2Side * (FLT_STAIR_WIDTH * 0.5 + 1.0), vc2End + vc2Side * (FLT_STAIR_WIDTH * 0.5 + 1.0),
+		vc2End - vc2Side * (FLT_STAIR_WIDTH * 0.5 + 1.0), vc2Top - vc2Side * (FLT_STAIR_WIDTH * 0.5 + 1.0)])
 	var vc2Centre: Vector2 = (pckRect[0] + pckRect[2]) * 0.5
 	var arrRoads: Array = []
 	arrRoads.append_array(objData.arrRoads)
@@ -507,7 +516,7 @@ func _site_blocked(objData: CityCellData, vc2Top: Vector2, vc2Down: Vector2) -> 
 			continue
 		var vc2Nr: Vector2 = Vector2(-vc2Ab.y, vc2Ab.x).normalized() * (objRoad.fltWidth * 0.5 + 0.8)
 		var pckRoad: PackedVector2Array = PackedVector2Array([objRoad.vc2A + vc2Nr, objRoad.vc2B + vc2Nr, objRoad.vc2B - vc2Nr, objRoad.vc2A - vc2Nr])
-		if not Geometry2D.intersect_polygons(pckRect, pckRoad).is_empty():
+		if not Geometry2D.intersect_polygons(pckRect, pckRoad).is_empty() or not Geometry2D.intersect_polygons(pckStair, pckRoad).is_empty():
 			return true
 	var arrJunctions: Array = []
 	arrJunctions.append_array(objData.arrJunctions)
@@ -530,7 +539,7 @@ func _clear_lots(objData: CityCellData, vc2Top: Vector2, vc2Down: Vector2, vc2Si
 			intK -= 1
 
 
-## The stair shafts of a district's stations (for the drains to keep clear of), each
+## The stair shafts of a district's stations (nothing uses this yet: the drains avoid stairs because a site never lets a stair cross a street, see _site_blocked), each
 ## [centre x, centre z (world), half length along the stair, half width, yaw (radians, along
 ## the stair)].
 func entrance_shafts(vc2iCell: Vector2i) -> Array:

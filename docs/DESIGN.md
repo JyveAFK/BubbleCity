@@ -973,5 +973,6 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
 - Shore districts now cut the stair hole in the land, paving, park band and the water layer too (before, only inland
   districts did, so the sea surface and the grass blocked the stair).
 - `CityStreamer._collect` no longer warns "failed to build" for a cell whose finished result had already been added.
+- A site is also rejected if its stair would cross a street (first pass; if no spot has that much room, only the house and stair top are kept clear). The drains run under road centrelines, so a stair never cuts a drain. `entrance_shafts` is not used by the sewers (it never was).
 - The sewers very likely share the stair-hole fault if their entrances stand in shore districts (same `carve` calls), and
   any tube built from one-sided quads shows gaps from outside; both are worth checking in the sewer fixes.
