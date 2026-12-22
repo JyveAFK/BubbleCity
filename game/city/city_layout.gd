@@ -39,7 +39,7 @@ const FLT_ISLAND_ROAD: float = 60.0
 ## Roads' edges are tested for water this often along their whole line, metres.
 const FLT_EDGE_STEP: float = 5.0
 ## Near where a bridge lands the road's edges may be close to the water (it goes on).
-const FLT_BRIDGE_APPROACH: float = 25.0
+const FLT_BRIDGE_APPROACH: float = 60.0
 
 var resSettings: CitySettings
 var objRegion: CityRegion
@@ -47,6 +47,8 @@ var intLayoutSeed: int = 0
 var fltCell: float = 400.0
 var fltMinDensity: float = 0.08
 var objMutex: Mutex = Mutex.new()
+## Avenue id -> whether it is dropped for crossing another at a shallow angle (see _avenue_dropped).
+var dicAvenueDropped: Dictionary[int, bool] = {}
 ## Cache of which cells are built (cheap to remake, but asked often by neighbours).
 var dicBuilt: Dictionary[Vector2i, bool] = {}
 var dicCellOverrides: Dictionary[Vector2i, CityCellOverride] = {}
@@ -340,18 +342,35 @@ func avenue_crossing(intAvenueId: int, vc2iA: Vector2i, vc2iB: Vector2i) -> Vect
 ## [Vector2 start, Vector2 end, int avenue id]. Each avenue region (a coarse jittered grid)
 ## seeds 0 to intAvenuesMax long straight avenues; only nearby regions are checked.
 func avenues_near(vc2iCell: Vector2i) -> Array:
-	var arrOut: Array = []
-	var fltA: float = maxf(resSettings.fltAvenueRegionSize, 500.0)
 	var fltOx: float = float(vc2iCell.x) * fltCell
 	var fltOz: float = float(vc2iCell.y) * fltCell
 	var fltCx: float = fltOx + fltCell * 0.5
 	var fltCz: float = fltOz + fltCell * 0.5
+	var fltA: float = maxf(resSettings.fltAvenueRegionSize, 500.0)
 	var fltReach: float = resSettings.fltAvenueLengthMax * 0.5 + fltA + fltCell
+	var arrOut: Array = []
+	var vc2Centre: Vector2 = Vector2(fltCell * 0.5, fltCell * 0.5)
+	for varAv: Variant in _avenue_list(fltCx, fltCz, fltReach, fltOx, fltOz):
+		var arrAv: Array = varAv
+		var vc2A: Vector2 = arrAv[0]
+		var vc2B: Vector2 = arrAv[1]
+		if CityGeom.closest_on_segment(vc2Centre, vc2A, vc2B).distance_to(vc2Centre) > fltCell * 1.6:
+			continue
+		if _avenue_dropped(arrAv, fltOx, fltOz):
+			continue
+		arrOut.append(arrAv)
+	return arrOut
+
+
+## Every avenue seeded by the regions within fltReach of (fltCx, fltCz), as [start, end, id]
+## in metres from (fltOx, fltOz).
+func _avenue_list(fltCx: float, fltCz: float, fltReach: float, fltOx: float, fltOz: float) -> Array:
+	var arrOut: Array = []
+	var fltA: float = maxf(resSettings.fltAvenueRegionSize, 500.0)
 	var intX0: int = floori((fltCx - fltReach) / fltA)
 	var intX1: int = floori((fltCx + fltReach) / fltA)
 	var intZ0: int = floori((fltCz - fltReach) / fltA)
 	var intZ1: int = floori((fltCz + fltReach) / fltA)
-	var vc2Centre: Vector2 = Vector2(fltCell * 0.5, fltCell * 0.5)
 	for intRz: int in range(intZ0, intZ1 + 1):
 		for intRx: int in range(intX0, intX1 + 1):
 			var intCount: int = int(CitySettings.rand01([intLayoutSeed, 31, intRx, intRz]) * float(resSettings.intAvenuesMax + 1))
@@ -363,12 +382,43 @@ func avenues_near(vc2iCell: Vector2i) -> Array:
 					CitySettings.rand01([intLayoutSeed, 35, intRx, intRz, intK]))
 				var fltHx: float = cos(fltAngle) * fltLength * 0.5
 				var fltHz: float = sin(fltAngle) * fltLength * 0.5
-				var vc2A: Vector2 = Vector2(fltPx - fltHx - fltOx, fltPz - fltHz - fltOz)
-				var vc2B: Vector2 = Vector2(fltPx + fltHx - fltOx, fltPz + fltHz - fltOz)
-				if CityGeom.closest_on_segment(vc2Centre, vc2A, vc2B).distance_to(vc2Centre) > fltCell * 1.6:
-					continue
-				arrOut.append([vc2A, vc2B, CitySettings.hash_ints([intLayoutSeed, 36, intRx, intRz, intK])])
+				arrOut.append([Vector2(fltPx - fltHx - fltOx, fltPz - fltHz - fltOz), Vector2(fltPx + fltHx - fltOx, fltPz + fltHz - fltOz),
+					CitySettings.hash_ints([intLayoutSeed, 36, intRx, intRz, intK])])
 	return arrOut
+
+
+## True if the avenue crosses another at a shallow angle (under about 26 degrees, Jyve
+## 2026-12-22: two avenues lying over each other made a tangle at a bridge). The one with the
+## bigger id is dropped; the answer depends only on the avenue, so every district agrees.
+## arrAv is in metres from (fltOx, fltOz).
+func _avenue_dropped(arrAv: Array, fltOx: float, fltOz: float) -> bool:
+	var intId: int = int(arrAv[2])
+	objMutex.lock()
+	if dicAvenueDropped.has(intId):
+		var bolKnown: bool = dicAvenueDropped[intId]
+		objMutex.unlock()
+		return bolKnown
+	objMutex.unlock()
+	var vc2A: Vector2 = arrAv[0]
+	var vc2B: Vector2 = arrAv[1]
+	var vc2Mid: Vector2 = (vc2A + vc2B) * 0.5
+	var fltReach: float = resSettings.fltAvenueLengthMax + maxf(resSettings.fltAvenueRegionSize, 500.0)
+	var vc2DirX: Vector2 = (vc2B - vc2A).normalized()
+	var bolDrop: bool = false
+	for varOther: Variant in _avenue_list(fltOx + vc2Mid.x, fltOz + vc2Mid.y, fltReach, fltOx, fltOz):
+		var arrOther: Array = varOther
+		if int(arrOther[2]) >= intId:
+			continue
+		var vc2DirY: Vector2 = ((arrOther[1] as Vector2) - (arrOther[0] as Vector2)).normalized()
+		if absf(vc2DirX.dot(vc2DirY)) <= 0.9:
+			continue
+		if CityGeom.segment_cross(vc2A, vc2B, arrOther[0], arrOther[1]) != null:
+			bolDrop = true
+			break
+	objMutex.lock()
+	dicAvenueDropped[intId] = bolDrop
+	objMutex.unlock()
+	return bolDrop
 
 
 # ---------------------------------------------------------------- one cell
@@ -1514,11 +1564,20 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 		fltU0 = fltU1
 		fltU1 = fltSwap
 	var arrRuns: Array[Vector3] = _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, fltU0, fltU1, bolBridgeable)
+	# Where bridges on this line land, including bridges in the neighbouring districts, so
+	# every district keeps the same approach road at a landing (no gaps at cell borders).
+	var pckLandings: PackedFloat32Array = PackedFloat32Array()
+	if bolBridgeable:
+		for vc3Near: Vector3 in _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, maxf(fltU0 - FLT_BRIDGE_APPROACH - 12.0, 0.0),
+				minf(fltU1 + FLT_BRIDGE_APPROACH + 12.0, fltFullLen), true):
+			if int(vc3Near.z) > 0:
+				pckLandings.append(vc3Near.x)
+				pckLandings.append(vc3Near.y)
 	if arrRuns.is_empty():
 		if bolBridgesOnly:
 			return
 		# No water across it, but it may still run along the coast.
-		var arrDry: Array[Vector4] = _dry_stretches(objData, vc2FullA, vc2Dir, objRoad.fltWidth, fltU0, fltU1, fltU0, fltU1, false, false)
+		var arrDry: Array[Vector4] = _dry_stretches(objData, vc2FullA, vc2Dir, objRoad.fltWidth, fltU0, fltU1, fltU0, fltU1, false, false, pckLandings)
 		if arrDry.size() == 1 and arrDry[0].x <= fltU0 + 0.01 and arrDry[0].y >= fltU1 - 0.01:
 			arrOut.append(objRoad)
 			return
@@ -1558,7 +1617,7 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 		var arrStretches: Array[Vector4] = [Vector4(vc3Piece.x, vc3Piece.y, 0.0, 0.0)]
 		if not bolDeck:
 			arrStretches = _dry_stretches(objData, vc2FullA, vc2Dir, objRoad.fltWidth, vc3Piece.x, vc3Piece.y,
-				fltU0, fltU1, intI > 0 and arrPieces[intI - 1].z > 0.0, intI + 1 < arrPieces.size() and arrPieces[intI + 1].z > 0.0)
+				fltU0, fltU1, intI > 0 and arrPieces[intI - 1].z > 0.0, intI + 1 < arrPieces.size() and arrPieces[intI + 1].z > 0.0, pckLandings)
 		for vc4S: Vector4 in arrStretches:
 			var objPiece: CityCellData.Road = _road_piece(objRoad, vc2FullA + vc2Dir * vc4S.x, vc2FullA + vc2Dir * vc4S.y)
 			objPiece.bolDeadA = vc4S.z > 0.5
@@ -1602,7 +1661,7 @@ static func _road_piece(objRoad: CityCellData.Road, vc2A: Vector2, vc2B: Vector2
 ## go on as they are. Stretches under 8 m, and short ones with dead ends both sides (a small
 ## island), are dropped.
 func _dry_stretches(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltWidth: float, fltFrom: float, fltTo: float,
-		fltU0: float, fltU1: float, bolBridgeA: bool, bolBridgeB: bool) -> Array[Vector4]:
+		fltU0: float, fltU1: float, bolBridgeA: bool, bolBridgeB: bool, pckLandings: PackedFloat32Array = PackedFloat32Array()) -> Array[Vector4]:
 	var fltHalf: float = fltWidth * 0.5 + 1.0
 	var fltPark: float = maxf(resSettings.fltShoreParkWidth, 0.0)
 	var fltA: float = fltFrom
@@ -1635,6 +1694,9 @@ func _dry_stretches(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, f
 		var fltS: float = pckU[intK]
 		var vc2P: Vector2 = vc2FullA + vc2Dir * fltS
 		var bolNearBridge: bool = (bolBridgeA and fltS - fltFrom < FLT_BRIDGE_APPROACH) or (bolBridgeB and fltTo - fltS < FLT_BRIDGE_APPROACH)
+		for fltLanding: float in pckLandings:
+			if absf(fltS - fltLanding) < FLT_BRIDGE_APPROACH:
+				bolNearBridge = true
 		var bolWet: bool = not bolNearBridge and (_wet_local(objData, vc2P + vc2Side) or _wet_local(objData, vc2P - vc2Side))
 		if not bolWet:
 			if fltStart < 0.0:
