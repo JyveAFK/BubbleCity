@@ -900,7 +900,21 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
   one ends in another, the walls inside the other are simply left out and they open into each other
   (`CitySewer._find_openings`, exact per wall). Trunks (big roads) are 5 m wide, branches 3.2 m.
   The tunnels under the neighbours' border roads and street stubs are known too (not drawn) so the
-  ends line up across district borders. Shore districts and cells with no city have none yet.
+  ends line up across district borders. Shore districts have tunnels too (no trench entrances); cells
+  with no city have none.
+- **Where tunnels end on each other** (gap fixes, Jyve 2026-12-22): the road network is made of
+  pieces, so tunnel ends meet at bends, Y junctions and district corners. Ends within 1.5 m are one
+  node (`CitySewer._make_hubs`): two tunnels of one width going straight on just lose their end
+  walls; anything else gets a round hub chamber (4.5 m radius, `CitySewer.Hub`, meshed by
+  `CitySewerMesh._hub`) with a mouth as wide as each tunnel, each tunnel trimmed back to its mouth.
+  A district corner is always a hub, with a mouth for the third border (between the two neighbours)
+  worked out from their sites, because no district sees all three; the lowest-numbered built
+  district draws it. Tunnels reaching a border with nothing to meet (a diagonal crossing) are left
+  open. Where one tunnel crosses another the walls overlap slightly (no slits). In shore districts
+  the neighbours' tunnels only count where there is no water 20 m either side.
+  Known limits: about 230 wall openings at shore districts lead toward a neighbour's tunnel that
+  was cut at water; tunnels under ~6 m between two close hubs are dropped; hub floors have no
+  water channel.
 - **Trench entrances** (Jyve's photo): a low lot with a sewer candidate, at least 45 m from every
   arterial or diagonal tunnel (so the subway's station junctions stay clear) and 5 m outside the
   highways' corridors (`arrCorridors`, out to the frontage roads' kerbs),
