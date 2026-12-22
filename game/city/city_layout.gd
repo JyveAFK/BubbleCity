@@ -520,6 +520,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	if objData.bolShore:
 		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, maxf(resSettings.fltShoreParkWidth, 0.0))
 		CityPort.plan(objData, objRegion)
+		_clear_piers_for_highways(objData)
 	return objData
 
 
@@ -1567,36 +1568,43 @@ func _cut_roads_at_water(objData: CityCellData, dicAvenues: Dictionary) -> void:
 	objData.arrNearJunctions = arrNear
 
 
-## Makes room for the big loops: lots whose footprint reaches the highway (and its setback)
-## are taken away; roads that run into the deck stop at it, unless the deck stands high
-## enough over them (fltHighwayClearance under it) for them to pass beneath; junctions under
-## a deck that blocks them go.
+## Makes room for the big loops: lots that reach the highway, its frontage road or the setback
+## are taken away. Roads that run into the deck stop at the frontage road beside it (a T
+## there), except under an underpass (CityHighways.underpass), where the deck is high and a
+## road may cross; those crossings get traffic lights where they meet the frontage roads.
+## Junctions under a blocking deck go.
 func _clear_for_highways(objData: CityCellData) -> void:
 	if objData.arrHighwaysNear.is_empty():
 		return
 	var fltHalf: float = resSettings.fltHighwayWidth * 0.5
 	var fltClearHalf: float = fltHalf + resSettings.fltHighwayClear
+	var fltFrontHalf: float = fltHalf + CityHighways.FLT_FRONTAGE_OFFSET
 	var rctCell: Rect2 = Rect2(objData.pckPolygon[0], Vector2.ZERO)
 	for vc2P: Vector2 in objData.pckPolygon:
 		rctCell = rctCell.expand(vc2P)
-	var arrDeck: Array = [] # [PackedVector2Array deck strip, bool blocks roads]
 	var arrClear: Array[PackedVector2Array] = []
+	var arrBlock: Array[PackedVector2Array] = [] # deck + frontage strips roads may not enter
+	var arrGaps: Array[PackedVector2Array] = []
 	for varNear: Variant in objData.arrHighwaysNear:
 		var arrNear: Array = varNear
 		var objPiece: CityHighways.Piece = arrNear[0]
 		var vc2Shift: Vector2 = arrNear[1]
-		var pckWide: PackedVector2Array = CityHighways.strip(objPiece, vc2Shift, fltClearHalf + (14.0 if objPiece.bolRamp else 0.0))
-		var rctWide: Rect2 = Rect2(pckWide[0], Vector2.ZERO)
-		for vc2P: Vector2 in pckWide:
-			rctWide = rctWide.expand(vc2P)
+		var arrWide: Array[PackedVector2Array] = CityHighways.strips(objPiece, vc2Shift, fltClearHalf + (14.0 if objPiece.bolRamp else 0.0))
+		var rctWide: Rect2 = Rect2(arrWide[0][0], Vector2.ZERO)
+		for pckQuad: PackedVector2Array in arrWide:
+			for vc2P: Vector2 in pckQuad:
+				rctWide = rctWide.expand(vc2P)
 		if not rctWide.intersects(rctCell):
 			continue
-		arrClear.append(pckWide)
-		var vc2Mid: Vector2 = (objPiece.vc2A + objPiece.vc2B) * 0.5 + vc2Shift
-		var fltWx: float = objData.fltOriginX + vc2Mid.x
-		var fltWz: float = objData.fltOriginZ + vc2Mid.y
-		var fltUnder: float = objHighways.raise_at(fltWx, fltWz, objPiece.intLevel) - CityHighways.FLT_DECK_THICKNESS
-		arrDeck.append([CityHighways.strip(objPiece, vc2Shift, fltHalf + 4.0), fltUnder < resSettings.fltHighwayClearance])
+		arrClear.append_array(arrWide)
+		var arrUnder: Array[float] = objHighways.underpass(objPiece)
+		var arrFront: Array[PackedVector2Array] = CityHighways.strips(objPiece, vc2Shift, fltFrontHalf)
+		for intI: int in range(arrFront.size()):
+			var fltMid: float = (float(intI) + 0.5) / float(arrFront.size())
+			if not arrUnder.is_empty() and fltMid >= arrUnder[0] and fltMid <= arrUnder[1]:
+				arrGaps.append(arrFront[intI])
+			else:
+				arrBlock.append(arrFront[intI])
 	if arrClear.is_empty():
 		return
 	for objBlock: CityCellData.Block in objData.arrBlocks:
@@ -1616,13 +1624,11 @@ func _clear_for_highways(objData: CityCellData) -> void:
 			arrRoads.append(objRoad)
 			continue
 		var arrParts: Array = [PackedVector2Array([objRoad.vc2A, objRoad.vc2B])]
-		for arrOne: Array in arrDeck:
-			if not (arrOne[1] as bool):
-				continue
+		for pckQuad: PackedVector2Array in arrBlock:
 			var arrNext: Array = []
 			for varPart: Variant in arrParts:
 				var pckPart: PackedVector2Array = varPart
-				for varOut: Variant in Geometry2D.clip_polyline_with_polygon(pckPart, arrOne[0]):
+				for varOut: Variant in Geometry2D.clip_polyline_with_polygon(pckPart, pckQuad):
 					var pckOut: PackedVector2Array = varOut
 					if pckOut.size() >= 2 and pckOut[0].distance_to(pckOut[pckOut.size() - 1]) >= 8.0:
 						arrNext.append(pckOut)
@@ -1639,13 +1645,59 @@ func _clear_for_highways(objData: CityCellData) -> void:
 	var arrJunctions: Array[CityCellData.Junction] = []
 	for objJunction: CityCellData.Junction in objData.arrJunctions:
 		var bolUnder: bool = false
-		for arrOne: Array in arrDeck:
-			if (arrOne[1] as bool) and Geometry2D.is_point_in_polygon(objJunction.vc2Position, arrOne[0]):
+		for pckQuad: PackedVector2Array in arrBlock:
+			if Geometry2D.is_point_in_polygon(objJunction.vc2Position, pckQuad):
 				bolUnder = true
 				break
 		if not bolUnder:
 			arrJunctions.append(objJunction)
 	objData.arrJunctions = arrJunctions
+	# Traffic lights where a road crossing under the deck meets a frontage road.
+	var arrLit: Array[Vector2] = []
+	for pckGap: PackedVector2Array in arrGaps:
+		for arrEdge: Array in [[0, 1], [3, 2]]:
+			var vc2E0: Vector2 = pckGap[int(arrEdge[0])]
+			var vc2E1: Vector2 = pckGap[int(arrEdge[1])]
+			for objRoad: CityCellData.Road in arrRoads:
+				if objRoad.intDeck != CityCellData.Deck.GROUND:
+					continue
+				var varHit: Variant = Geometry2D.segment_intersects_segment(objRoad.vc2A, objRoad.vc2B, vc2E0, vc2E1)
+				if varHit == null:
+					continue
+				var vc2Hit: Vector2 = varHit
+				if not Geometry2D.is_point_in_polygon(vc2Hit, objData.pckPolygon):
+					continue
+				var bolNear: bool = false
+				for vc2Done: Vector2 in arrLit:
+					if vc2Done.distance_to(vc2Hit) < 8.0:
+						bolNear = true
+						break
+				if bolNear:
+					continue
+				arrLit.append(vc2Hit)
+				_add_junction(objData, vc2Hit, CityCellData.JunctionType.LIGHTS, 0.0, 4)
+
+
+## Takes away piers (and the cranes and terminals on them) that touch a highway or the strip
+## cleared beside it.
+func _clear_piers_for_highways(objData: CityCellData) -> void:
+	if objData.arrHighwaysNear.is_empty() or objData.arrPiers.is_empty():
+		return
+	var fltClearHalf: float = resSettings.fltHighwayWidth * 0.5 + resSettings.fltHighwayClear + 6.0
+	var arrStrips: Array[PackedVector2Array] = []
+	for varNear: Variant in objData.arrHighwaysNear:
+		var arrNear: Array = varNear
+		arrStrips.append_array(CityHighways.strips(arrNear[0], arrNear[1], fltClearHalf))
+	var arrKept: Array[CityCellData.Pier] = []
+	for objPier: CityCellData.Pier in objData.arrPiers:
+		var bolHit: bool = false
+		for pckStrip: PackedVector2Array in arrStrips:
+			if not Geometry2D.intersect_polygons(objPier.pckPolygon, pckStrip).is_empty():
+				bolHit = true
+				break
+		if not bolHit:
+			arrKept.append(objPier)
+	objData.arrPiers = arrKept
 
 
 ## A cell with no city: only the bridge pieces of diagonal avenues crossing its water.

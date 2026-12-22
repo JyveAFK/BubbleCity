@@ -852,6 +852,7 @@ are always raised highways. The player can get up on a highway at rare junctions
 - **Meshing** (`CityHighwayMesh`, new "highway" surface): deck (road shader), median and
   parapet barriers, lane lines, lamps, girder sides, pillars with a crossbeam every 32 m
   where raised, collision for the deck and barriers.
+- **Round 2 (Jyve's first look)**: pieces are cubic curves (shared end position and direction, 5-step corner smoothing) so kinks are gone; height no longer depends on the loop (downtown density and water raise the deck, water gradually from about a kilometre out); three-way junctions get a round deck so the pieces join at one height; a frontage road with pavements runs each side of the deck and buildings stand just behind it (`fltHighwayClear` 20 m); roads end at the frontage road (a T) except at an underpass, about a third of pieces, where a road can cross at the deck's high middle (traffic lights where it meets the frontage roads; no pillars there); piers and cranes touching the corridor are dropped.
 - **Ramps**: one per pair of neighbouring regions at the midpoint of their sites, thinned so
   no two anchors are closer than the minimum distance (half that downtown), moved to the
   nearest dry route border: a pair of sloping strips beside the deck. They are not yet joined

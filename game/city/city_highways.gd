@@ -32,6 +32,17 @@ const FLT_SITE_JITTER: float = 0.3
 const INT_RAMP_SEARCH: int = 3
 ## The deck's girder is this thick under its surface where it stands on pillars, metres.
 const FLT_DECK_THICKNESS: float = 2.5
+## A stretch of deck this long, metres, is left clear of pillars and open to a crossing road.
+const FLT_UNDERPASS_LENGTH: float = 36.0
+## The frontage road beside the deck: its centre line's distance from the deck's edge, its
+## width, and the pavement each side of it, metres.
+const FLT_FRONTAGE_OFFSET: float = 9.0
+const FLT_FRONTAGE_WIDTH: float = 11.0
+const FLT_FRONTAGE_PAVEMENT: float = 3.0
+## Water is felt this far from a point (the water field's blur), metres, and sampled every
+## FLT_WET_STEP.
+const FLT_WET_STEP: float = 150.0
+const INT_WET_RADIUS: int = 5
 ## Most entries kept in a cache before it is cleared.
 const INT_CACHE_MAX: int = 40000
 
@@ -53,6 +64,12 @@ class Piece:
 	## True at the ends where three routes meet (the route is not smoothed there).
 	var bolJunctionA: bool = false
 	var bolJunctionB: bool = false
+	## The third cell at each end (the corner is shared by owner, other and this one).
+	var vc2iThirdA: Vector2i
+	var vc2iThirdB: Vector2i
+	## True at a junction end this piece draws the joining deck for (one piece per junction).
+	var bolDiscA: bool = false
+	var bolDiscB: bool = false
 
 	func length() -> float:
 		return vc2A.distance_to(vc2B)
@@ -78,6 +95,8 @@ var dicOwned: Dictionary[Vector2i, Array] = {}
 var dicAnchorKept: Dictionary[String, bool] = {}
 ## Ramp edge for a pair of regions: key -> [Vector2i cell, Vector2i cell] or [].
 var dicRampEdge: Dictionary[String, Array] = {}
+## The water field at a lattice point (see wet_at).
+var dicWet: Dictionary[Vector2i, float] = {}
 
 
 func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings, objRegionIn: CityRegion, intSeedIn: int) -> void:
@@ -386,6 +405,12 @@ func pieces_owned(vc2iCell: Vector2i) -> Array:
 		objPiece.vc2B = smooth_corner(vc2iCell, vc2iOther, vc2iNext, vc2iCell)
 		objPiece.bolJunctionA = corner_degree(vc2iCell, vc2iOther, vc2iPrev) == 3
 		objPiece.bolJunctionB = corner_degree(vc2iCell, vc2iOther, vc2iNext) == 3
+		objPiece.vc2iThirdA = vc2iPrev
+		objPiece.vc2iThirdB = vc2iNext
+		# Of the (up to) two pieces a cell draws at a junction, the one whose other cell is
+		# lower draws the disc, and only the lowest cell of the three draws any.
+		objPiece.bolDiscA = objPiece.bolJunctionA and _less(vc2iCell, vc2iPrev) and _less(vc2iOther, vc2iPrev)
+		objPiece.bolDiscB = objPiece.bolJunctionB and _less(vc2iCell, vc2iNext) and _less(vc2iOther, vc2iNext)
 		var vc2Dir: Vector2 = (objPiece.vc2B - objPiece.vc2A).normalized()
 		objPiece.vc2TanA = _tangent(vc2iCell, vc2iOther, vc2iPrev, vc2iCell, vc2Dir)
 		objPiece.vc2TanB = _tangent(vc2iCell, vc2iOther, vc2iNext, vc2iCell, vc2Dir)
@@ -615,23 +640,120 @@ func _ramp_edge(intLevel: int, vc2iR1: Vector2i, vc2iR2: Vector2i, bolIgnoreThin
 
 # ---------------------------------------------------------------- shape
 
-## The outline of a piece's strip, fltHalf either side of its centre line, in the owner's
-## local metres plus vc2Shift. Both ends are square to the route's direction there, so the
-## strips of neighbouring pieces meet without a gap.
-static func strip(objPiece: Piece, vc2Shift: Vector2, fltHalf: float) -> PackedVector2Array:
-	var vc2NA: Vector2 = Vector2(-objPiece.vc2TanA.y, objPiece.vc2TanA.x) * fltHalf
-	var vc2NB: Vector2 = Vector2(-objPiece.vc2TanB.y, objPiece.vc2TanB.x) * fltHalf
-	var vc2A: Vector2 = objPiece.vc2A + vc2Shift
-	var vc2B: Vector2 = objPiece.vc2B + vc2Shift
-	return PackedVector2Array([vc2A + vc2NA, vc2B + vc2NB, vc2B - vc2NB, vc2A - vc2NA])
+## The centre line of a piece at fraction fltT: a cubic curve from one end to the other with
+## each end's direction, so neighbouring pieces meet smoothly (same position and direction).
+static func curve_point(objPiece: Piece, fltT: float) -> Vector2:
+	var fltL: float = objPiece.length()
+	var fltT2: float = fltT * fltT
+	var fltT3: float = fltT2 * fltT
+	var fltH00: float = 2.0 * fltT3 - 3.0 * fltT2 + 1.0
+	var fltH10: float = fltT3 - 2.0 * fltT2 + fltT
+	var fltH01: float = -2.0 * fltT3 + 3.0 * fltT2
+	var fltH11: float = fltT3 - fltT2
+	return objPiece.vc2A * fltH00 + objPiece.vc2TanA * (fltL * fltH10) + objPiece.vc2B * fltH01 + objPiece.vc2TanB * (fltL * fltH11)
+
+
+## The curve's direction at fltT (unit).
+static func curve_tangent(objPiece: Piece, fltT: float) -> Vector2:
+	var fltL: float = objPiece.length()
+	var fltT2: float = fltT * fltT
+	var fltD00: float = 6.0 * fltT2 - 6.0 * fltT
+	var fltD10: float = 3.0 * fltT2 - 4.0 * fltT + 1.0
+	var fltD01: float = -6.0 * fltT2 + 6.0 * fltT
+	var fltD11: float = 3.0 * fltT2 - 2.0 * fltT
+	var vc2D: Vector2 = objPiece.vc2A * fltD00 + objPiece.vc2TanA * (fltL * fltD10) + objPiece.vc2B * fltD01 + objPiece.vc2TanB * (fltL * fltD11)
+	if vc2D.length_squared() < 0.0001:
+		return (objPiece.vc2B - objPiece.vc2A).normalized()
+	return vc2D.normalized()
+
+
+## How many straight stretches a piece's curve is cut into for strips and sections.
+const INT_SEGMENTS: int = 12
+
+
+## A piece's strip, fltHalf either side of its curve, as INT_SEGMENTS convex quads in the
+## owner's local metres plus vc2Shift. Neighbouring pieces' strips meet without a gap.
+static func strips(objPiece: Piece, vc2Shift: Vector2, fltHalf: float) -> Array[PackedVector2Array]:
+	var arrOut: Array[PackedVector2Array] = []
+	var vc2P0: Vector2 = objPiece.vc2A
+	var vc2T0: Vector2 = objPiece.vc2TanA
+	for intI: int in range(1, INT_SEGMENTS + 1):
+		var fltT: float = float(intI) / float(INT_SEGMENTS)
+		var vc2P1: Vector2 = curve_point(objPiece, fltT)
+		var vc2T1: Vector2 = curve_tangent(objPiece, fltT) if intI < INT_SEGMENTS else objPiece.vc2TanB
+		var vc2N0: Vector2 = Vector2(-vc2T0.y, vc2T0.x) * fltHalf
+		var vc2N1: Vector2 = Vector2(-vc2T1.y, vc2T1.x) * fltHalf
+		arrOut.append(PackedVector2Array([vc2P0 + vc2N0 + vc2Shift, vc2P1 + vc2N1 + vc2Shift, vc2P1 - vc2N1 + vc2Shift, vc2P0 - vc2N0 + vc2Shift]))
+		vc2P0 = vc2P1
+		vc2T0 = vc2T1
+	return arrOut
+
+
+## The part of a piece (as a range of fraction t, [from, to], or [] for none) where a road may
+## cross under the deck: about every third piece, at its middle, where the deck is high
+## enough over the ground. The same for every district.
+func underpass(objPiece: Piece) -> Array[float]:
+	var arrNone: Array[float] = []
+	if CitySettings.rand01([intSeed, 76, objPiece.intId]) >= resSettings.fltUnderpassChance or objPiece.bolRamp:
+		return arrNone
+	var vc2Mid: Vector2 = curve_point(objPiece, 0.5)
+	var fltWx: float = float(objPiece.vc2iOwner.x) * fltCell + vc2Mid.x
+	var fltWz: float = float(objPiece.vc2iOwner.y) * fltCell + vc2Mid.y
+	if raise_at(fltWx, fltWz) - FLT_DECK_THICKNESS < resSettings.fltHighwayClearance + 0.5:
+		return arrNone
+	var fltHalfT: float = clampf(FLT_UNDERPASS_LENGTH * 0.5 / maxf(objPiece.length(), 1.0), 0.04, 0.3)
+	var arrOut: Array[float] = [0.5 - fltHalfT, 0.5 + fltHalfT]
+	return arrOut
 
 
 # ---------------------------------------------------------------- height
 
-## How far the deck stands above the ground at a world point, metres: 0 at grade up to
-## fltHighwayRaise, from slowly changing noise, so every district gets the same height there.
-## Downtown loops are always at least three quarters raised.
-func raise_at(fltX: float, fltZ: float, intLevel: int) -> float:
+## How much water is near a world point, 0 to 1: the share of a window (about 1.5 km across)
+## round it that is water, blended between a lattice of points so it changes smoothly. Used to
+## raise a deck gradually towards open water.
+func wet_at(fltX: float, fltZ: float) -> float:
+	var fltGx: float = fltX / FLT_WET_STEP
+	var fltGz: float = fltZ / FLT_WET_STEP
+	var intIx: int = floori(fltGx)
+	var intIz: int = floori(fltGz)
+	var fltTx: float = fltGx - float(intIx)
+	var fltTz: float = fltGz - float(intIz)
+	var fltA: float = _wet_lattice(intIx, intIz)
+	var fltB: float = _wet_lattice(intIx + 1, intIz)
+	var fltC: float = _wet_lattice(intIx, intIz + 1)
+	var fltD: float = _wet_lattice(intIx + 1, intIz + 1)
+	return lerpf(lerpf(fltA, fltB, fltTx), lerpf(fltC, fltD, fltTx), fltTz)
+
+
+func _wet_lattice(intIx: int, intIz: int) -> float:
+	var vc2iKey: Vector2i = Vector2i(intIx, intIz)
+	objMutex.lock()
+	if dicWet.has(vc2iKey):
+		var fltKnown: float = dicWet[vc2iKey]
+		objMutex.unlock()
+		return fltKnown
+	objMutex.unlock()
+	var intWet: int = 0
+	var intAll: int = 0
+	for intDz: int in range(-INT_WET_RADIUS, INT_WET_RADIUS + 1):
+		for intDx: int in range(-INT_WET_RADIUS, INT_WET_RADIUS + 1):
+			intAll += 1
+			if objRegion.is_water((float(intIx + intDx)) * FLT_WET_STEP, (float(intIz + intDz)) * FLT_WET_STEP):
+				intWet += 1
+	var fltOut: float = float(intWet) / float(intAll)
+	objMutex.lock()
+	if dicWet.size() > INT_CACHE_MAX:
+		dicWet.clear()
+	dicWet[vc2iKey] = fltOut
+	objMutex.unlock()
+	return fltOut
+
+
+## How far the deck stands above the ground at a world point, metres: slow noise from 0 (at
+## grade) up to fltHighwayRaise, raised towards three quarters of that in dense city (downtown)
+## and, gradually, towards open water (a bridge), so every district gets the same height there
+## and the same for every loop.
+func raise_at(fltX: float, fltZ: float) -> float:
 	var fltScale: float = maxf(resSettings.fltRaiseScale, 200.0)
 	var fltGx: float = fltX / fltScale
 	var fltGz: float = fltZ / fltScale
@@ -646,8 +768,12 @@ func raise_at(fltX: float, fltZ: float, intLevel: int) -> float:
 	var fltC: float = CitySettings.rand01([intSeed, 75, intIx, intIz + 1])
 	var fltD: float = CitySettings.rand01([intSeed, 75, intIx + 1, intIz + 1])
 	var fltN: float = lerpf(lerpf(fltA, fltB, fltTx), lerpf(fltC, fltD, fltTx), fltTz)
-	var fltT: float = smoothstep(resSettings.fltRaiseLow, resSettings.fltRaiseHigh, fltN)
-	var fltRaise: float = fltT * resSettings.fltHighwayRaise
-	if intLevel == Level.DOWNTOWN:
-		fltRaise = maxf(fltRaise, resSettings.fltHighwayRaise * 0.75)
+	var fltMax: float = resSettings.fltHighwayRaise
+	var fltRaise: float = smoothstep(resSettings.fltRaiseLow, resSettings.fltRaiseHigh, fltN) * fltMax
+	# Downtown: dense city keeps the deck up.
+	var vc4S: Vector4 = objRegion.sample_packed(fltX, fltZ)
+	if vc4S.x < 0.5 and int(vc4S.y) == CityRegion.Band.CITY:
+		fltRaise = maxf(fltRaise, smoothstep(0.35, 0.75, vc4S.w) * fltMax * 0.75)
+	# Water: rises well before the shore and stays up out over it.
+	fltRaise = maxf(fltRaise, smoothstep(0.04, 0.55, wet_at(fltX, fltZ)) * fltMax * 0.75)
 	return fltRaise

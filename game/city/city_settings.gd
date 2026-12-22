@@ -69,7 +69,7 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export_range(0.0, 1.0) var fltDowntownDensity: float = 0.5
 ## Smoothing: each corner of a loop is averaged with this many corners either side of it
 ## (0: the loop follows the district borders exactly).
-@export var intRouteSmoothing: int = 3
+@export var intRouteSmoothing: int = 5
 ## Smallest distance between the on/off ramps (junctions) of a loop, metres; the ramps are
 ## thinned so no two are closer. 0 turns the ramps off: the highway can't be reached.
 @export var fltJunctionMinDistance: float = 9000.0
@@ -77,10 +77,13 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## most over the ground (4 to 5 storeys), metres.
 @export var fltHighwayWidth: float = 45.0
 @export var fltHighwayRaise: float = 17.0
-## Where the deck is lower than this over the ground, roads can't go under it and stop at it.
-@export var fltHighwayClearance: float = 5.5
-## Buildings keep back this far from the highway's edge, metres.
-@export var fltHighwayClear: float = 22.0
+## A road may cross under the deck only where its underside is this high over the ground.
+@export var fltHighwayClearance: float = 5.0
+## Buildings keep back this far from the highway's edge (the frontage road runs in this strip), metres.
+@export var fltHighwayClear: float = 20.0
+## Share of highway pieces that have a place where a road can cross under the deck (where the
+## deck is high enough); other roads end at the frontage road beside the deck.
+@export_range(0.0, 1.0) var fltUnderpassChance: float = 0.3
 ## The raised height changes slowly: noise on a grid of this size (metres); the deck is at grade
 ## where the noise is under fltRaiseLow and fully raised over fltRaiseHigh.
 @export var fltRaiseScale: float = 1800.0
