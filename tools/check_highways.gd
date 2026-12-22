@@ -84,9 +84,13 @@ func _run() -> void:
 	var arrX: Array = dicCross.values()
 	arrX.sort_custom(func(objA: CityHighways.Interchange, objB: CityHighways.Interchange) -> bool:
 		return (objA.vc2At + _shift(objA.vc2iFrame)).distance_to(vc2At) < (objB.vc2At + _shift(objB.vc2iFrame)).distance_to(vc2At))
-	var arrRamps: Array = dicRoutes.values().filter(func(objR: CityHighways.Route) -> bool: return objR.fltRamp >= 0.0)
-	arrRamps.sort_custom(func(objA: CityHighways.Route, objB: CityHighways.Route) -> bool:
-		return (objA.point_at(objA.fltRamp) + _shift(objA.vc2iFrame)).distance_to(vc2At) < (objB.point_at(objB.fltRamp) + _shift(objB.vc2iFrame)).distance_to(vc2At))
+	# Every set of ramps: [Route, which one].
+	var arrRamps: Array = []
+	for objRoute: CityHighways.Route in dicRoutes.values():
+		for intI: int in range(objRoute.pckRamps.size()):
+			arrRamps.append([objRoute, intI])
+	arrRamps.sort_custom(func(arrA: Array, arrB: Array) -> bool:
+		return _ramp_spot(arrA[0], arrA[1]).distance_to(vc2At) < _ramp_spot(arrB[0], arrB[1]).distance_to(vc2At))
 	# The drives: [kind, path (x, z), starting height (NAN: the ground)].
 	var arrDrives: Array = []
 	for objX: CityHighways.Interchange in arrX.slice(0, intInterchanges):
@@ -94,9 +98,9 @@ func _run() -> void:
 		for objLink: CityHighways.Link in objX.arrLinks:
 			for fltLane: float in ([6.1, 10.1] if objLink.bolInner else [14.1]):
 				_link_drive(objX, objLink, fltLane, arrDrives)
-	for objRoute: CityHighways.Route in arrRamps.slice(0, intRamps):
-		print("[Check] Ramps at %s" % _name(objRoute.point_at(objRoute.fltRamp) + _shift(objRoute.vc2iFrame)))
-		_ramp_drives(objRoute, arrDrives)
+	for arrRamp: Array in arrRamps.slice(0, intRamps):
+		print("[Check] Ramps at %s" % _name(_ramp_spot(arrRamp[0], arrRamp[1])))
+		_ramp_drives(arrRamp[0], arrRamp[1], arrDrives)
 	# Build every cell the drives pass through, and those round them.
 	var intAt: int = Time.get_ticks_msec()
 	for arrDrive: Array in arrDrives:
@@ -192,23 +196,34 @@ func _link_drive(objX: CityHighways.Interchange, objLink: CityHighways.Link, flt
 	arrDrives.append(["interchange " + ("inner link" if objLink.bolInner else "outer link"), pckPath, _arm(objX, objLink.intFrom, false, fltLane, 300.0)[1]])
 
 
-func _ramp_drives(objRoute: CityHighways.Route, arrDrives: Array) -> void:
+func _ramp_spot(objRoute: CityHighways.Route, intRamp: int) -> Vector2:
+	return objRoute.point_at(objRoute.pckRamps[intRamp]) + _shift(objRoute.vc2iFrame)
+
+
+func _ramp_drives(objRoute: CityHighways.Route, intRamp: int, arrDrives: Array) -> void:
+	var fltRamp: float = objRoute.pckRamps[intRamp]
 	var vc2Shift: Vector2 = _shift(objRoute.vc2iFrame)
 	for fltSide: float in [1.0, -1.0]:
 		for fltWay: float in [1.0, -1.0]:
 			# From the outside lane, across to the ramp's lane, down to the cross street, then
 			# out along it to the frontage road. The way back up is the same path the other way.
 			var pckPath: PackedVector2Array = PackedVector2Array()
+			# Starting no further out than the interchange's gate.
+			var fltRoom: float = (objRoute.fltLength - fltRamp if fltWay > 0.0 else fltRamp) - CityHighways.FLT_GATE - 4.0
 			var fltU: float = 620.0
+			while objRoute.ramp_reach(intRamp, fltU) > fltRoom:
+				fltU -= 5.0
+			var fltFar: float = objRoute.ramp_reach(intRamp, fltU)
+			var fltAcross: float = minf(560.0, fltU)
 			while fltU > 0.0:
-				var fltS: float = objRoute.fltRamp + fltWay * fltU
-				var fltLane: float = lerpf(objRoute.ramp_side(fltU), 14.1, smoothstep(CityHighways.FLT_RAMP_OUT, 560.0, fltU))
+				var fltS: float = fltRamp + fltWay * objRoute.ramp_reach(intRamp, fltU)
+				var fltLane: float = lerpf(objRoute.ramp_side(fltU), 14.1, smoothstep(CityHighways.FLT_RAMP_OUT, fltAcross, fltU))
 				pckPath.append(objRoute.point_at(fltS) + objRoute.right_at(fltS) * (fltSide * fltLane) + vc2Shift)
 				fltU -= 5.0
-			var vc2C: Vector2 = objRoute.point_at(objRoute.fltRamp) + vc2Shift
-			var vc2N: Vector2 = objRoute.right_at(objRoute.fltRamp) * fltSide
-			pckPath.append(vc2C + vc2N * (objRoute.frontage_at(objRoute.fltRamp) + 1.0))
-			var intK: int = clampi(roundi((objRoute.fltRamp + fltWay * 620.0 - objRoute.pckS[0]) / (objRoute.pckS[1] - objRoute.pckS[0])), 0, objRoute.pckS.size() - 1)
+			var vc2C: Vector2 = objRoute.point_at(fltRamp) + vc2Shift
+			var vc2N: Vector2 = objRoute.right_at(fltRamp) * fltSide
+			pckPath.append(vc2C + vc2N * (objRoute.frontage_at(fltRamp) + 1.0))
+			var intK: int = clampi(roundi((fltRamp + fltWay * fltFar - objRoute.pckS[0]) / (objRoute.pckS[1] - objRoute.pckS[0])), 0, objRoute.pckS.size() - 1)
 			var fltTop: float = objRoute.pckTopR[intK] if fltSide > 0.0 else objRoute.pckTopL[intK]
 			arrDrives.append(["ramp down", pckPath, fltTop])
 			var pckUp: PackedVector2Array = pckPath.duplicate()

@@ -687,12 +687,15 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		var vc2QW: Vector2 = vc2Q - vc2In * FLT_WALL_OUT
 		# The wall opens where a bridge's road crosses the shore (it would stand up through the deck).
 		var bolBridgeRoad: bool = objData.near_bridge_corridor(vc2P, vc2Q, 0.5)
+		# No park band under a highway (CityShore): the wall ends at the ground there.
+		var bolHighway: bool = CityHighwayStreets.covers(objData.arrCorridors, vc2P, vc2Q)
+		var fltTop: float = 0.0 if bolHighway else Y_PARK
 		if not bolBridgeRoad:
-			objStreet.quad_out(_v3(vc2PW, Y_PARK), _v3(vc2QW, Y_PARK), _v3(vc2QW, fltLow), _v3(vc2PW, fltLow), vc3Water, COL_SEAWALL)
-			objCol.quad_out(_v3(vc2P, Y_PARK), _v3(vc2Q, Y_PARK), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
+			objStreet.quad_out(_v3(vc2PW, fltTop), _v3(vc2QW, fltTop), _v3(vc2QW, fltLow), _v3(vc2PW, fltLow), vc3Water, COL_SEAWALL)
+			objCol.quad_out(_v3(vc2P, fltTop), _v3(vc2Q, fltTop), _v3(vc2Q, fltLow), _v3(vc2P, fltLow), vc3Water, COL_SEAWALL)
 		if bolBridgeRoad or _near_bridge(objData, (vc2P + vc2Q) * 0.5) or objData.near_bridge_corridor(vc2P, vc2Q, fltWalk + 1.0):
 			continue
-		if fltWalk > 0.5:
+		if fltWalk > 0.5 and not bolHighway:
 			var pckWalk: PackedVector2Array = PackedVector2Array([vc2P, vc2Q, vc2Q + vc2In * fltWalk, vc2P + vc2In * fltWalk])
 			objSlabs.prism(pckWalk, Y_PARK, Y_PARK + 0.03, COL_KERB, COL_PAVEMENT, false, 0.0)
 			# Where the shoreline turns away from the land the two strips part: fill the wedge.
@@ -709,10 +712,13 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		if _near_pier(objData, (vc2P + vc2Q) * 0.5):
 			# The parapet opens where a pier (M3) starts.
 			continue
+		if bolHighway and CityHighwayStreets.covers(objData.arrLowRamps, vc2P, vc2Q):
+			# And where a ramp comes down across the shore.
+			continue
 		var vc2WallA: Vector2 = vc2P - vc2Dir * 0.05 + vc2In * 0.25
 		var vc2WallB: Vector2 = vc2Q + vc2Dir * 0.05 + vc2In * 0.25
-		objStreet.wall(vc2WallA, vc2WallB, Y_PARK, Y_PARK, 0.9, 0.4, COL_STONE)
-		objCol.wall(vc2WallA, vc2WallB, Y_PARK, Y_PARK, 0.9, 0.4, COL_STONE)
+		objStreet.wall(vc2WallA, vc2WallB, fltTop, fltTop, 0.9, 0.4, COL_STONE)
+		objCol.wall(vc2WallA, vc2WallB, fltTop, fltTop, 0.9, 0.4, COL_STONE)
 
 
 ## The index (into pckShore, even) of the segment that starts where segment intI ends, or -1.

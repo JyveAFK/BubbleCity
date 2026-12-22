@@ -255,6 +255,8 @@ var arrInterchanges: Array = []
 ## The ground the highways take, out to the far kerb of their frontage roads (any shape,
 ## they may overlap): the block slabs are cut back to it.
 var arrCorridors: Array[PackedVector2Array] = []
+## Where a ramp is still low (convex): the shore's parapet leaves a gap there.
+var arrLowRamps: Array[PackedVector2Array] = []
 ## Kerbed ground under and beside the decks (any shape, inside the cell), and which of them
 ## is grass (1) rather than paving (0).
 var arrVerges: Array[PackedVector2Array] = []

@@ -70,8 +70,11 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## Smoothing: higher makes the loops' curves gentler and lets them stray further from the
 ## district borders they follow.
 @export var intRouteSmoothing: int = 5
-## Smallest distance between two sets of on/off ramps, metres (5000 is about 3 miles). 0 turns
-## the ramps off: the highway can't be reached from the streets.
+## On and off ramps between the highways and the streets, over the whole map. Off: no ramps
+## anywhere, the highways just loop through the city (they still join each other).
+@export var bolRamps: bool = true
+## Smallest distance between two sets of on/off ramps, metres (5000 is about 3 miles). Islands
+## get their own set on top of these. 0 turns all ramps off, like bolRamps.
 @export var fltJunctionMinDistance: float = 5000.0
 ## A highway's width over its two carriageways and median, and how high its deck stands at
 ## most over the ground (4 to 5 storeys), metres.
