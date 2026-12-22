@@ -77,8 +77,9 @@ func _noise_height(fltX: float, fltZ: float) -> float:
 	return fltOut
 
 
-## The hills alone (no shore fade), metres about 0: plus or minus half fltHillHeight and the
-## ripple, faded in from the preset's fltHillsStartAt to fltHillsFullAt from the start.
+## The hills alone (no shore fade), metres: from 0 up to fltHillHeight plus the ripple. Never
+## below 0, so hills can't dip under the water (a shore district's water lies under all of it)
+## or under the far ground plane. Faded in from the preset's fltHillsStartAt to fltHillsFullAt from the start.
 func hills(fltX: float, fltZ: float) -> float:
 	var resPreset: CityRegionPreset = objRegion.resPreset
 	var fltFade: float = 1.0
@@ -90,8 +91,8 @@ func hills(fltX: float, fltZ: float) -> float:
 		fltFade = 1.0 if fltR2 >= resPreset.fltHillsStartAt else 0.0
 	if fltFade <= 0.0:
 		return 0.0
-	var fltHill: float = noiHill.get_noise_2d(fltX, fltZ) * resPreset.fltHillHeight * 0.5
-	var fltRipple: float = noiRipple.get_noise_2d(fltX, fltZ) * FLT_RIPPLE_HEIGHT * 0.5
+	var fltHill: float = clampf(noiHill.get_noise_2d(fltX, fltZ) * 0.5 + 0.5, 0.0, 1.0) * resPreset.fltHillHeight
+	var fltRipple: float = clampf(noiRipple.get_noise_2d(fltX, fltZ) * 0.5 + 0.5, 0.0, 1.0) * FLT_RIPPLE_HEIGHT
 	return (fltHill + fltRipple) * fltFade
 
 

@@ -26,20 +26,54 @@ var vc2Origin: Vector2 = Vector2.ZERO
 ## A constant lift used instead of the ground under each vertex (NAN: none).
 var fltPad: float = NAN
 ## Flat polygons are cut into triangles no longer than this (metres) so they follow the ground.
-const FLT_MAX_EDGE: float = 12.0
+const FLT_MAX_EDGE: float = 20.0
+## The ground is asked for on a grid this size (metres) and blended between, once per grid
+## point per cell: asking for every vertex made cells many times slower to build.
+const FLT_HEIGHT_GRID: float = 16.0
+## Grid square -> its corners' ground heights, and grid point -> height; both shared by all of
+## one cell's builders (one worker thread).
+var dicHeights: Dictionary[Vector2i, Vector4] = {}
+var dicCorners: Dictionary[Vector2i, float] = {}
 
 
 ## Turns terrain following on for the cell whose local origin is at world (fltX, fltZ).
-func use_terrain(fltX: float, fltZ: float) -> void:
+func use_terrain(fltX: float, fltZ: float, dicShared: Dictionary[Vector2i, Vector4],
+		dicSharedCorners: Dictionary[Vector2i, float]) -> void:
 	bolTerrain = CityGen.objTerrain != null
 	vc2Origin = Vector2(fltX, fltZ)
+	dicHeights = dicShared
+	dicCorners = dicSharedCorners
 
 
 ## The ground height under local (fltX, fltZ): 0 when terrain following is off.
 func ground_at(fltX: float, fltZ: float) -> float:
 	if not bolTerrain:
 		return 0.0
-	return CityGen.ground_height(vc2Origin.x + fltX, vc2Origin.y + fltZ)
+	var fltGx: float = fltX / FLT_HEIGHT_GRID
+	var fltGz: float = fltZ / FLT_HEIGHT_GRID
+	var vc2Key: Vector2i = Vector2i(floori(fltGx), floori(fltGz))
+	# One look-up per vertex: the four corners of its grid square, kept together.
+	var varSquare: Variant = dicHeights.get(vc2Key)
+	if varSquare == null:
+		varSquare = _grid_square(vc2Key)
+	var vc4H: Vector4 = varSquare
+	var fltTx: float = fltGx - float(vc2Key.x)
+	return lerpf(lerpf(vc4H.x, vc4H.y, fltTx), lerpf(vc4H.z, vc4H.w, fltTx), fltGz - float(vc2Key.y))
+
+
+## The ground at a grid square's corners (x0z0, x1z0, x0z1, x1z1), asked once per corner.
+func _grid_square(vc2Key: Vector2i) -> Vector4:
+	var vc4Out: Vector4 = Vector4(_corner(vc2Key), _corner(vc2Key + Vector2i(1, 0)),
+		_corner(vc2Key + Vector2i(0, 1)), _corner(vc2Key + Vector2i(1, 1)))
+	dicHeights[vc2Key] = vc4Out
+	return vc4Out
+
+
+func _corner(vc2Key: Vector2i) -> float:
+	if not dicCorners.has(vc2Key):
+		dicCorners[vc2Key] = CityGen.ground_height(vc2Origin.x + float(vc2Key.x) * FLT_HEIGHT_GRID,
+			vc2Origin.y + float(vc2Key.y) * FLT_HEIGHT_GRID)
+	return dicCorners[vc2Key]
 
 
 ## Everything built from now until clear_pad() stands on the lowest ground under pckPoly (and

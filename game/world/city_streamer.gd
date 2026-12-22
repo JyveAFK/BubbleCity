@@ -155,10 +155,20 @@ func _start_tasks() -> void:
 func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 	if bolStopping:
 		return
+	var intT0: int = Time.get_ticks_msec()
 	var objData: CityCellData = objLayout.make_cell(vc2iCell)
+	var intT1: int = Time.get_ticks_msec()
 	var dicSurfaces: Dictionary = CityBlockout.build(objData)
+	var intT2: int = Time.get_ticks_msec()
+	var intTriangles: int = 0
+	for strName: String in dicSurfaces:
+		if strName != "collision":
+			var pckVerts: PackedVector3Array = dicSurfaces[strName][Mesh.ARRAY_VERTEX]
+			@warning_ignore("integer_division")
+			intTriangles += pckVerts.size() / 3
+	var strTiming: String = "layout %d ms, meshes %d ms, %d triangles" % [intT1 - intT0, intT2 - intT1, intTriangles]
 	objMutex.lock()
-	dicResults[vc2iCell] = [objData, dicSurfaces, intGeneration]
+	dicResults[vc2iCell] = [objData, dicSurfaces, intGeneration, strTiming]
 	objMutex.unlock()
 
 
@@ -184,9 +194,12 @@ func _add_ready() -> void:
 			continue # Out of date, or no longer wanted.
 		if dicChunks.has(vc2iCell):
 			dicChunks[vc2iCell].queue_free()
+		var intBefore: int = Time.get_ticks_msec()
 		var nodChunk: CityChunk = CityChunk.new()
 		nodChunk.setup(arrResult[0], arrResult[1], bolDebug)
 		add_child(nodChunk)
+		print("[CityStreamer] Cell %s: %s, added in %d ms (%d still being made)" % [vc2iCell, arrResult[3],
+			Time.get_ticks_msec() - intBefore, dicTasks.size()])
 		_place(nodChunk)
 		dicChunks[vc2iCell] = nodChunk
 		chunk_added.emit(vc2iCell)
