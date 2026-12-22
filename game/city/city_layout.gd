@@ -264,6 +264,8 @@ func pick_style(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> int:
 		return CityDistrictStyle.Style.CORE
 	if bolShore:
 		return CityDistrictStyle.Style.WATERFRONT
+	if _is_industrial(vc2iCell, fltDensity):
+		return CityDistrictStyle.Style.INDUSTRIAL
 	if fltRoll < 0.06:
 		return CityDistrictStyle.Style.OPEN
 	if fltDensity >= 0.55:
@@ -275,6 +277,34 @@ func pick_style(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> int:
 			return CityDistrictStyle.Style.GOTHIC
 		return CityDistrictStyle.Style.FRINGE
 	return CityDistrictStyle.Style.OPEN if fltRoll < 0.2 else CityDistrictStyle.Style.FRINGE
+
+
+## True if a district is an industrial area: land near the water (within about a kilometre,
+## so next to the waterfront districts) in a patch chosen by a coarse 3x3-district hash so
+## industry clusters, or inland in rarer patches where the city is thin, never in the dense
+## middle where commercial and residential districts sit.
+func _is_industrial(vc2iCell: Vector2i, fltDensity: float) -> bool:
+	if fltDensity >= 0.65 or fltDensity <= 0.05:
+		return false
+	var arrSite: Array[float] = site_world(vc2iCell)
+	var fltReach: float = 900.0
+	var bolNearWater: bool = false
+	for intK: int in range(8):
+		var fltA: float = float(intK) * TAU / 8.0
+		for fltR: float in [450.0, fltReach]:
+			if objRegion.is_water(arrSite[0] + cos(fltA) * fltR, arrSite[1] + sin(fltA) * fltR):
+				bolNearWater = true
+				break
+		if bolNearWater:
+			break
+	# Patch roll shared by a 3x3 block of districts, plus a small own roll to ragged the edge.
+	var intPx: int = floori(float(vc2iCell.x) / 3.0)
+	var intPy: int = floori(float(vc2iCell.y) / 3.0)
+	var fltPatch: float = CitySettings.rand01([intLayoutSeed, 91, intPx, intPy])
+	var fltOwn: float = CitySettings.rand01([intLayoutSeed, 92, vc2iCell.x, vc2iCell.y])
+	if bolNearWater:
+		return fltPatch < 0.55 and fltOwn < 0.8
+	return fltDensity < 0.45 and fltPatch < 0.12 and fltOwn < 0.7
 
 
 ## A quick look at a district for the HUD: {built, style, style_name, density}.
@@ -1394,6 +1424,8 @@ func _pick_building(objData: CityCellData, resStyle: CityDistrictStyle, objLot: 
 				objLot.intType = CityCellData.LotType.MIDRISE if fltR < 0.4 else (CityCellData.LotType.WAREHOUSE if fltR < 0.7 else CityCellData.LotType.SHOP)
 			CityDistrictStyle.Style.OPEN:
 				objLot.intType = CityCellData.LotType.SHOP
+			CityDistrictStyle.Style.INDUSTRIAL:
+				objLot.intType = CityCellData.LotType.CONTAINERS if fltR < 0.12 else CityCellData.LotType.WAREHOUSE
 			CityDistrictStyle.Style.WATERFRONT:
 				# M3: a share of the warehouse lots are open container yards.
 				if fltR < 0.25:
@@ -1409,7 +1441,12 @@ func _pick_building(objData: CityCellData, resStyle: CityDistrictStyle, objLot: 
 		elif objLot.intType == CityCellData.LotType.SHOP:
 			objLot.fltHeight = clampf(objLot.fltHeight * 0.35, 3.5, 10.0)
 		elif objLot.intType == CityCellData.LotType.WAREHOUSE:
-			objLot.fltHeight = clampf(objLot.fltHeight * 0.6, 7.0, 16.0)
+			if objData.intStyle == CityDistrictStyle.Style.INDUSTRIAL:
+				# Sheds, with the odd tall factory block.
+				var fltFactory: float = CitySettings.rand01([intBlockSeed, objLot.intIndex, 86])
+				objLot.fltHeight = clampf(objLot.fltHeight * 0.5, 8.0, 14.0) if fltFactory > 0.3 else clampf(objLot.fltHeight, 18.0, 34.0)
+			else:
+				objLot.fltHeight = clampf(objLot.fltHeight * 0.6, 7.0, 16.0)
 		if objData.intStyle != CityDistrictStyle.Style.GOTHIC:
 			objLot.fltHeight *= lerpf(0.75, 1.15, fltDensity)
 	if resOverride != null and not resOverride.arrLotTypes.is_empty():

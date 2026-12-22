@@ -5,10 +5,10 @@ extends Resource
 ## profile. CitySettings.arrStyles holds one per Style, in order; a CityCellOverride can
 ## change some of them for one district.
 
-enum Style { CORE, EIXAMPLE, GOTHIC, FRINGE, OPEN, WATERFRONT }
+enum Style { CORE, EIXAMPLE, GOTHIC, FRINGE, OPEN, WATERFRONT, INDUSTRIAL }
 
 const STR_STYLE_NAMES: Array[String] = ["Corporate core", "Eixample grid", "Gothic quarter", "Mixed fringe",
-	"Open / plaza", "Waterfront"]
+	"Open / plaza", "Waterfront", "Industrial area"]
 
 @export var strName: String = "Style"
 ## The block slabs' (pavements') tint in the blockout and on the map.
@@ -160,4 +160,19 @@ static func default_for(intStyle: int) -> CityDistrictStyle:
 			resStyle.fltSkyscraperMin = 50.0
 			resStyle.fltSkyscraperMax = 120.0
 			resStyle.fltFantasyAmount = 0.15
+		Style.INDUSTRIAL:
+			# Big plots: warehouses, factories and container yards on wide, plain blocks.
+			resStyle.colTint = Color(0.55, 0.45, 0.12)
+			resStyle.fltBlockSize = 190.0
+			resStyle.fltBlockSizeV = 140.0
+			resStyle.fltAngleJitterDegrees = 6.0
+			resStyle.fltStreetWidth = 12.0
+			resStyle.fltLotSize = 70.0
+			resStyle.fltAlleyChance = 0.05
+			resStyle.fltPlazaChance = 0.03
+			resStyle.fltParkChance = 0.01
+			resStyle.fltHeightMin = 10.0
+			resStyle.fltHeightMax = 32.0
+			resStyle.fltSkyscraperChance = 0.0
+			resStyle.fltFantasyAmount = 0.1
 	return resStyle
