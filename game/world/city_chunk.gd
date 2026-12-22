@@ -22,6 +22,8 @@ const FLT_CABLES_RANGE: float = 1100.0
 const FLT_VILLAGE_RANGE: float = 3500.0
 ## The subway's tunnels, halls and entrance buildings, metres.
 const FLT_SUBWAY_RANGE: float = 2000.0
+## The drains under the streets stop being drawn this far away, metres.
+const FLT_SEWER_RANGE: float = 500.0
 
 static var matBlockout: ShaderMaterial
 static var matRoad: ShaderMaterial
@@ -97,10 +99,20 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			"subway":
+				# Like the drains: on render layer 2, which the Sun does not light.
+				nodMesh.layers = 2
 				nodMesh.visibility_range_end = FLT_SUBWAY_RANGE
 				nodMesh.visibility_range_end_margin = 100.0
 				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			"sewer":
+				# The drains: on their own render layer, which the Sun does not light (World), so
+				# the daylight does not shine through the ground into them.
+				nodMesh.layers = 2
+				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				nodMesh.visibility_range_end = FLT_SEWER_RANGE
+				nodMesh.visibility_range_end_margin = 60.0
+				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			"village":
 				nodMesh.visibility_range_end = FLT_VILLAGE_RANGE
 				nodMesh.visibility_range_end_margin = 200.0

@@ -43,6 +43,9 @@ var vc2iHudCell: Vector2i = Vector2i(2147483647, 0)
 var dicHudCell: Dictionary = {}
 var fltHudWait: float = 0.0
 var fltClockWait: float = 0.0
+var fltLampWait: float = 0.0
+## A lamp that comes on when the camera is below the ground.
+var nodHeadlamp: OmniLight3D
 
 
 func _enter_tree() -> void:
@@ -52,7 +55,6 @@ func _enter_tree() -> void:
 	resCitySettings = resCitySettings.duplicate(true) as CitySettings
 	resCitySettings.intMasterSeed = GameSettings.intCitySeed
 	resCitySettings.intRouteKind = GameSettings.intRouteKind
-	resCitySettings.bolSubway = GameSettings.bolSubway
 	var intPreset: int = clampi(GameSettings.intRegionPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
 	if intPreset > 0:
 		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset
@@ -68,6 +70,14 @@ func _ready() -> void:
 		nodCamera.name = "FlyCamera"
 		add_child(nodCamera)
 	nodCamera.current = true
+	nodHeadlamp = OmniLight3D.new()
+	nodHeadlamp.name = "Headlamp"
+	nodHeadlamp.omni_range = 32.0
+	nodHeadlamp.light_energy = 1.5
+	nodHeadlamp.light_color = Color(1.0, 0.86, 0.68)
+	nodHeadlamp.shadow_enabled = false
+	nodHeadlamp.visible = false
+	nodCamera.add_child(nodHeadlamp)
 	nodCamera.position = vc3StartPosition
 	nodCamera.look_toward(vc3StartLookAt)
 
@@ -104,6 +114,9 @@ func _setup_look() -> void:
 		nodSun = _find_existing("DirectionalLight3D") as DirectionalLight3D
 	if nodEnvironment == null or nodSun == null:
 		push_warning("[World] The scene needs a WorldEnvironment and a Sun (DirectionalLight3D): see game/world.tscn")
+	if nodSun != null:
+		# The drains are on render layer 2 (CityChunk): the Sun does not light them.
+		nodSun.light_cull_mask = 0xFFFFF & ~2
 	if nodEnvironment != null and nodEnvironment.environment != null:
 		# A copy, so the time of night never changes the saved resource.
 		nodEnvironment.environment = nodEnvironment.environment.duplicate(true)
@@ -163,6 +176,7 @@ func _make_ui() -> void:
 
 
 func _process(fltDelta: float) -> void:
+	_update_headlamp(fltDelta)
 	if GameSettings.intTimeOfNight == CityNight.TimeOfNight.CLOCK:
 		fltClockWait -= fltDelta
 		if fltClockWait <= 0.0:
@@ -177,6 +191,18 @@ func _process(fltDelta: float) -> void:
 	nodHud.visible = bolHud
 	if bolHud:
 		nodHud.text = _hud_text()
+
+
+## A lamp on the camera while it is underground (in the drains or a trench), where the city's
+## own light does not reach.
+func _update_headlamp(fltDelta: float) -> void:
+	fltLampWait -= fltDelta
+	if fltLampWait > 0.0 or nodHeadlamp == null or nodCamera == null or nodOrigin == null:
+		return
+	fltLampWait = 0.15
+	var vc3At: Vector3 = nodCamera.global_position
+	var fltGround: float = CityGen.ground_height(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z))
+	nodHeadlamp.visible = vc3At.y < fltGround - 2.5
 
 
 func _hud_text() -> String:
@@ -198,7 +224,7 @@ func _hud_text() -> String:
 			float(dicHudCell.get("density", 0.0)), strLand],
 		"Cells %d built, %d being made (ring %.1f km)   ·   origin shifts %d, origin at %s, %s" % [nodStreamer.loaded_count(),
 			nodStreamer.pending_count(), nodStreamer.fltRing / 1000.0, nodOrigin.intShifts, _big(float(nodOrigin.intOriginX)), _big(float(nodOrigin.intOriginZ))],
-		"B borders  ·  U underground  ·  T teleport  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide",
+		"B borders  ·  T teleport  ·  U underground %s  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide" % ("ON" if nodCamera.bolUnderground else "off"),
 	]
 	return "\n".join(arrLines)
 
@@ -212,6 +238,9 @@ func _unhandled_input(evInput: InputEvent) -> void:
 	elif evInput.is_action_pressed("city_borders"):
 		bolBorders = not bolBorders
 		nodStreamer.set_debug(bolBorders)
+	elif evInput.is_action_pressed("city_underground"):
+		nodCamera.bolUnderground = not nodCamera.bolUnderground
+		fltHudWait = 0.0
 	elif evInput.is_action_pressed("city_hud"):
 		bolHud = not bolHud
 		fltHudWait = 0.0
