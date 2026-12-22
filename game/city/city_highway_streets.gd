@@ -133,9 +133,9 @@ static func _route_verges(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: V
 	for fltX: float in objRoute.pckCross:
 		arrCuts.append(fltX - FLT_CROSS_GAP)
 		arrCuts.append(fltX + FLT_CROSS_GAP)
-	if objRoute.fltRamp >= 0.0:
-		arrCuts.append(objRoute.fltRamp - fltOpen)
-		arrCuts.append(objRoute.fltRamp + fltOpen)
+	for fltRamp: float in objRoute.pckRamps:
+		arrCuts.append(fltRamp - fltOpen)
+		arrCuts.append(fltRamp + fltOpen)
 	arrCuts.sort()
 	for intI: int in range(arrCuts.size() - 1):
 		var fltA: float = maxf(arrCuts[intI], fltS0)
@@ -189,7 +189,7 @@ static func _crossing(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vecto
 	_add_road(objFit, objRoad)
 	for vc2End: Vector2 in [objRoad.vc2A, objRoad.vc2B]:
 		objFit.arrNewJunctions.append([vc2End, CityCellData.JunctionType.LIGHTS, 3])
-	if fltX != objRoute.fltRamp:
+	if not objRoute.pckRamps.has(fltX):
 		return
 	# Traffic going the route's way comes off before the cross street and gets on after it, on
 	# its own side; the other way round on the other side.
@@ -205,7 +205,7 @@ static func _crossing(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vecto
 			objFoot.vc2B = vc2At if bolOff else vc2Far
 			objFoot.fltWidth = CityHighways.FLT_RAMP_WIDTH
 			objFoot.bolOneWay = true
-			objFoot.intRoadId = CitySettings.hash_ints([objRoute.intId, 93, int(fltSide), int(bolOff)])
+			objFoot.intRoadId = CitySettings.hash_ints([objRoute.intId, 93, int(fltSide), int(bolOff), roundi(fltX)])
 			_add_road(objFit, objFoot)
 		objFit.arrNewJunctions.append([vc2At, CityCellData.JunctionType.LIGHTS, 4])
 

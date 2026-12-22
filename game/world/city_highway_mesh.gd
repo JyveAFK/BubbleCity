@@ -191,7 +191,7 @@ static func _route(objData: CityCellData, objHighways: CityHighways, objRoute: C
 			_barrier(objMa, objMb, 0.0, 0.0, FLT_MEDIAN_THICK, objOut)
 		for intSide: int in range(2):
 			_carriageway(objRoute, arrA[intSide], arrB[intSide], intK, bolLevel, objOut)
-			if objRoute.fltRamp >= 0.0:
+			if not objRoute.pckRamps.is_empty():
 				_ramp(objRoute, arrA[intSide], arrB[intSide], intK, objOut)
 		# The girders' ends at the gates, where the thinner links take over.
 		if intK == 0 or intK == intLast - 1:
