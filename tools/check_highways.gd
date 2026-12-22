@@ -1,0 +1,339 @@
+extends SceneTree
+## Drives a car's shape along the highways of a seed and reports anything in its way or any
+## step, gap or steep bit under it. It builds the real cells round a few places and tests
+## against their real triangles (what is drawn, lamps and signals too), not the plan:
+## - every lane of every link of the interchanges nearest --at (from one highway to the next),
+## - the on and off ramps nearest --at, from the highway to the street and back,
+## - the roads under the deck, the frontage roads, and every street that ends at one.
+##
+## godot --headless --path . -s tools/check_highways.gd -- --seed=55305 --preset=2 --at=0,0
+##   [--interchanges=1] [--ramps=1] [--left]
+## Prints each failure with its world position, and a count; the exit code is 1 if any failed.
+
+const FLT_STEP: float = 2.0
+## The car: width, length, how high its floor is over the road, its height above that.
+const VC3_CAR: Vector3 = Vector3(2.0, 1.4, 4.2)
+const FLT_FLOOR: float = 0.32
+## The most the road's slope may change between two steps (a kerb is 0.15), the most it may
+## fall or climb in one, and the highways' and ramps' steepest over 20 m, as a share (streets
+## follow the hills, whatever they are).
+const FLT_BUMP: float = 0.13
+const FLT_JUMP: float = 0.4
+const FLT_STEEP: float = 0.09
+
+var objLayout: CityLayout
+var objHighways: CityHighways
+var vc2iBase: Vector2i
+var dicCells: Dictionary[Vector2i, CityCellData] = {}
+var dicRing: Dictionary[Vector2i, bool] = {}
+var objSpace: PhysicsDirectSpaceState3D
+var intDrives: int = 0
+var intFailed: int = 0
+var intShown: int = 0
+var dicKinds: Dictionary[String, Vector2i] = {}
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	var resSettings: CitySettings = (load("res://game/city/city_settings.tres") as CitySettings).duplicate(true) as CitySettings
+	var fltX: float = 0.0
+	var fltZ: float = 0.0
+	var intInterchanges: int = 1
+	var intRamps: int = 1
+	for strArg: String in OS.get_cmdline_user_args():
+		if strArg.begins_with("--seed="):
+			resSettings.intMasterSeed = strArg.trim_prefix("--seed=").to_int()
+		elif strArg.begins_with("--preset="):
+			resSettings.resRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[maxi(strArg.trim_prefix("--preset=").to_int(), 1)]) as CityRegionPreset
+		elif strArg.begins_with("--at="):
+			var arrV: PackedStringArray = strArg.trim_prefix("--at=").split(",")
+			fltX = arrV[0].to_float()
+			fltZ = arrV[1].to_float()
+		elif strArg.begins_with("--interchanges="):
+			intInterchanges = strArg.trim_prefix("--interchanges=").to_int()
+		elif strArg.begins_with("--ramps="):
+			intRamps = strArg.trim_prefix("--ramps=").to_int()
+		elif strArg == "--left":
+			resSettings.bolDriveOnLeft = true
+	objLayout = CityLayout.new(resSettings)
+	CityGen.objLayout = objLayout
+	CityGen.setup_terrain(objLayout, resSettings.intMasterSeed)
+	objHighways = objLayout.objHighways
+	vc2iBase = objLayout.cell_at(fltX, fltZ)
+	var vc2At: Vector2 = Vector2(fltX, fltZ) - Vector2(vc2iBase) * objLayout.fltCell
+	# Every route round about, and the interchanges at their ends.
+	var dicRoutes: Dictionary[String, CityHighways.Route] = {}
+	var dicCross: Dictionary[String, CityHighways.Interchange] = {}
+	for intDz: int in range(-16, 17):
+		for intDx: int in range(-16, 17):
+			var vc2iC: Vector2i = vc2iBase + Vector2i(intDx, intDz)
+			for vc2iN: Vector2i in objLayout.voronoi(vc2iC)[1]:
+				if objHighways.region_of(vc2iC) == objHighways.region_of(vc2iN):
+					continue
+				var objRoute: CityHighways.Route = objHighways.route_of(vc2iC, vc2iN)
+				if objRoute == null or dicRoutes.has(objRoute.strKey):
+					continue
+				dicRoutes[objRoute.strKey] = objRoute
+				for arrIds: Array[Vector2i] in [objRoute.arrStart, objRoute.arrEnd]:
+					var objX: CityHighways.Interchange = objHighways.interchange_at(arrIds)
+					if objX != null:
+						dicCross[objX.strKey] = objX
+	var arrX: Array = dicCross.values()
+	arrX.sort_custom(func(objA: CityHighways.Interchange, objB: CityHighways.Interchange) -> bool:
+		return (objA.vc2At + _shift(objA.vc2iFrame)).distance_to(vc2At) < (objB.vc2At + _shift(objB.vc2iFrame)).distance_to(vc2At))
+	var arrRamps: Array = dicRoutes.values().filter(func(objR: CityHighways.Route) -> bool: return objR.fltRamp >= 0.0)
+	arrRamps.sort_custom(func(objA: CityHighways.Route, objB: CityHighways.Route) -> bool:
+		return (objA.point_at(objA.fltRamp) + _shift(objA.vc2iFrame)).distance_to(vc2At) < (objB.point_at(objB.fltRamp) + _shift(objB.vc2iFrame)).distance_to(vc2At))
+	# The drives: [kind, path (x, z), starting height (NAN: the ground)].
+	var arrDrives: Array = []
+	for objX: CityHighways.Interchange in arrX.slice(0, intInterchanges):
+		print("[Check] Interchange at %s" % _name(objX.vc2At + _shift(objX.vc2iFrame)))
+		for objLink: CityHighways.Link in objX.arrLinks:
+			for fltLane: float in ([6.1, 10.1] if objLink.bolInner else [14.1]):
+				_link_drive(objX, objLink, fltLane, arrDrives)
+	for objRoute: CityHighways.Route in arrRamps.slice(0, intRamps):
+		print("[Check] Ramps at %s" % _name(objRoute.point_at(objRoute.fltRamp) + _shift(objRoute.vc2iFrame)))
+		_ramp_drives(objRoute, arrDrives)
+	# Build every cell the drives pass through, and those round them.
+	var intAt: int = Time.get_ticks_msec()
+	for arrDrive: Array in arrDrives:
+		var pckPath: PackedVector2Array = arrDrive[1]
+		for intK: int in range(0, pckPath.size(), 10):
+			_need(pckPath[intK])
+	for vc2iC: Vector2i in dicCells.keys():
+		dicCells[vc2iC] = objLayout.make_cell(vc2iC)
+	# One more ring to stand on: streets are only driven in the cells themselves.
+	var arrInner: Array = dicCells.keys()
+	for vc2iC: Vector2i in arrInner:
+		for vc2iN: Vector2i in dicCells[vc2iC].arrNeighbours:
+			if not arrInner.has(vc2iN):
+				dicRing[vc2iN] = true
+	for vc2iC: Vector2i in arrInner:
+		_build(dicCells[vc2iC])
+	for vc2iC: Vector2i in dicRing:
+		_build(objLayout.make_cell(vc2iC))
+	print("[Check] %d districts built in %.1f s" % [dicCells.size() + dicRing.size(), float(Time.get_ticks_msec() - intAt) / 1000.0])
+	_street_drives(arrDrives)
+	await physics_frame
+	await physics_frame
+	objSpace = root.world_3d.direct_space_state
+	for arrDrive: Array in arrDrives:
+		_drive(arrDrive[0], arrDrive[1], arrDrive[2])
+	for strKind: String in dicKinds:
+		print("[Check] %-28s %d driven, %d blocked" % [strKind, dicKinds[strKind].x, dicKinds[strKind].y])
+	print("[Check] %d of %d drives clear" % [intDrives - intFailed, intDrives])
+	quit(1 if intFailed > 0 else 0)
+
+
+func _shift(vc2iFrame: Vector2i) -> Vector2:
+	return Vector2(vc2iFrame - vc2iBase) * objLayout.fltCell
+
+
+func _name(vc2P: Vector2) -> String:
+	return "x %.0f z %.0f" % [float(vc2iBase.x) * objLayout.fltCell + vc2P.x, float(vc2iBase.y) * objLayout.fltCell + vc2P.y]
+
+
+func _need(vc2P: Vector2) -> void:
+	var vc2iC: Vector2i = objLayout.cell_at(float(vc2iBase.x) * objLayout.fltCell + vc2P.x, float(vc2iBase.y) * objLayout.fltCell + vc2P.y)
+	if not dicCells.has(vc2iC):
+		dicCells[vc2iC] = null
+		# And its neighbours that come close to the spot.
+		for intK: int in range(8):
+			var vc2Q: Vector2 = vc2P + Vector2.from_angle(TAU * float(intK) / 8.0) * 45.0
+			var vc2iN: Vector2i = objLayout.cell_at(float(vc2iBase.x) * objLayout.fltCell + vc2Q.x, float(vc2iBase.y) * objLayout.fltCell + vc2Q.y)
+			if not dicCells.has(vc2iN):
+				dicCells[vc2iN] = null
+
+
+func _build(objData: CityCellData) -> void:
+	var vc2iC: Vector2i = objData.vc2iCell
+	var dicOut: Dictionary = CityBlockout.build(objData)
+	var nodBody: StaticBody3D = StaticBody3D.new()
+	nodBody.position = Vector3(_shift(vc2iC).x, 0.0, _shift(vc2iC).y)
+	for strSurface: String in ["collision", "highway", "street"]:
+		if not dicOut.has(strSurface):
+			continue
+		var pckFaces: PackedVector3Array = dicOut[strSurface] if strSurface == "collision" else dicOut[strSurface][Mesh.ARRAY_VERTEX]
+		var objShape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		objShape.backface_collision = true
+		objShape.set_faces(pckFaces)
+		var nodShape: CollisionShape3D = CollisionShape3D.new()
+		nodShape.shape = objShape
+		nodBody.add_child(nodShape)
+	root.add_child(nodBody)
+
+
+# ---------------------------------------------------------------- the drives
+
+## A point of a route's carriageway: fltLane from the middle on the side traffic leaving
+## (bolOut) or arriving at the interchange keeps to, fltD out from the gate.
+func _arm(objX: CityHighways.Interchange, intArm: int, bolOut: bool, fltLane: float, fltD: float) -> Array:
+	var objRoute: CityHighways.Route = objX.arrRoutes[intArm]
+	var bolStart: bool = objX.arrAtStart[intArm]
+	var fltS: float = CityHighways.FLT_GATE + fltD if bolStart else objRoute.fltLength - CityHighways.FLT_GATE - fltD
+	var bolWay: bool = bolOut == bolStart
+	var fltSide: float = fltLane * objHighways.keep_side() * (1.0 if bolWay else -1.0)
+	var intK: int = clampi(roundi((fltS - objRoute.pckS[0]) / (objRoute.pckS[1] - objRoute.pckS[0])), 0, objRoute.pckS.size() - 1)
+	return [objRoute.point_at(fltS) + objRoute.right_at(fltS) * fltSide + _shift(objRoute.vc2iFrame), objRoute.pckTopR[intK] if fltSide > 0.0 else objRoute.pckTopL[intK]]
+
+
+func _link_drive(objX: CityHighways.Interchange, objLink: CityHighways.Link, fltLane: float, arrDrives: Array) -> void:
+	var pckPath: PackedVector2Array = PackedVector2Array()
+	for intD: int in range(30, 0, -1):
+		pckPath.append(_arm(objX, objLink.intFrom, false, fltLane, float(intD) * 10.0)[0])
+	for intK: int in range(objLink.pckC.size()):
+		var fltSide: float = fltLane - objLink.fltOffset + (0.0 if objLink.bolInner else CityHighwayMesh.lane_drift(objLink, intK))
+		pckPath.append(objLink.pckC[intK] + objLink.pckN[intK] * fltSide + _shift(objX.vc2iFrame))
+	for intD: int in range(1, 31):
+		pckPath.append(_arm(objX, objLink.intTo, true, fltLane, float(intD) * 10.0)[0])
+	arrDrives.append(["interchange " + ("inner link" if objLink.bolInner else "outer link"), pckPath, _arm(objX, objLink.intFrom, false, fltLane, 300.0)[1]])
+
+
+func _ramp_drives(objRoute: CityHighways.Route, arrDrives: Array) -> void:
+	var vc2Shift: Vector2 = _shift(objRoute.vc2iFrame)
+	for fltSide: float in [1.0, -1.0]:
+		for fltWay: float in [1.0, -1.0]:
+			# From the outside lane, across to the ramp's lane, down to the cross street, then
+			# out along it to the frontage road. The way back up is the same path the other way.
+			var pckPath: PackedVector2Array = PackedVector2Array()
+			var fltU: float = 620.0
+			while fltU > 0.0:
+				var fltS: float = objRoute.fltRamp + fltWay * fltU
+				var fltLane: float = lerpf(objRoute.ramp_side(fltU), 14.1, smoothstep(CityHighways.FLT_RAMP_OUT, 560.0, fltU))
+				pckPath.append(objRoute.point_at(fltS) + objRoute.right_at(fltS) * (fltSide * fltLane) + vc2Shift)
+				fltU -= 5.0
+			var vc2C: Vector2 = objRoute.point_at(objRoute.fltRamp) + vc2Shift
+			var vc2N: Vector2 = objRoute.right_at(objRoute.fltRamp) * fltSide
+			pckPath.append(vc2C + vc2N * (objRoute.frontage_at(objRoute.fltRamp) + 1.0))
+			var intK: int = clampi(roundi((objRoute.fltRamp + fltWay * 620.0 - objRoute.pckS[0]) / (objRoute.pckS[1] - objRoute.pckS[0])), 0, objRoute.pckS.size() - 1)
+			var fltTop: float = objRoute.pckTopR[intK] if fltSide > 0.0 else objRoute.pckTopL[intK]
+			arrDrives.append(["ramp down", pckPath, fltTop])
+			var pckUp: PackedVector2Array = pckPath.duplicate()
+			pckUp.reverse()
+			arrDrives.append(["ramp up", pckUp, NAN])
+
+
+## The street-level drives of the built cells: each road under a deck, each piece of frontage
+## road (both lanes), and each street that ends at a frontage road, out onto it both ways.
+func _street_drives(arrDrives: Array) -> void:
+	for vc2iC: Vector2i in dicCells:
+		var objData: CityCellData = dicCells[vc2iC]
+		if objData == null or not objData.bolBuilt:
+			continue
+		var vc2Shift: Vector2 = _shift(vc2iC)
+		var arrFront: Array[CityCellData.Road] = []
+		for objRoad: CityCellData.Road in objData.arrRoads:
+			if objRoad.bolCurved:
+				arrFront.append(objRoad)
+				if objRoad.length() > 8.0:
+					for fltSide: float in [2.7, -2.7]:
+						arrDrives.append(["frontage road", PackedVector2Array([_on(objRoad, 0.0, fltSide) + vc2Shift, _on(objRoad, objRoad.length(), fltSide) + vc2Shift]), NAN])
+		for objRoad: CityCellData.Road in objData.arrRoads:
+			if objRoad.bolCurved or objRoad.bolOneWay or objRoad.intDeck != CityCellData.Deck.GROUND or objRoad.intClass == CityCellData.RoadClass.ALLEY or objRoad.length() < 20.0:
+				continue
+			for intEnd: int in range(2):
+				var vc2End: Vector2 = objRoad.vc2A if intEnd == 0 else objRoad.vc2B
+				for objFront: CityCellData.Road in arrFront:
+					if CityGeom.closest_on_segment(vc2End, objFront.vc2A, objFront.vc2B).distance_to(vc2End) > 0.6:
+						continue
+					var fltLen: float = objRoad.length()
+					var fltBack: float = minf(40.0, fltLen * 0.9)
+					# Not from across a roundabout's island.
+					for objJunction: CityCellData.Junction in objData.arrNearJunctions:
+						if objJunction.fltRadius > 0.0:
+							fltBack = clampf(vc2End.distance_to(objJunction.vc2Position) - objJunction.fltRadius, 14.0, fltBack)
+					# Both halves of the road; a border road's far half is the next cell's, which may not be built.
+					for fltSide: float in [objRoad.fltWidth * 0.25, -objRoad.fltWidth * 0.25]:
+						for fltTurn: float in [1.0, -1.0]:
+							var vc2From: Vector2 = _on(objRoad, fltBack if intEnd == 0 else fltLen - fltBack, fltSide)
+							var vc2Turn: Vector2 = objFront.direction() * fltTurn
+							# Up to the junction along the road's own lane, then round in a curve.
+							var vc2Mouth: Vector2 = _on(objRoad, 11.0 if intEnd == 0 else fltLen - 11.0, fltSide)
+							var pckPath: PackedVector2Array = PackedVector2Array([vc2From + vc2Shift])
+							for intK: int in range(9):
+								var fltT: float = float(intK) / 8.0
+								pckPath.append(vc2Mouth.lerp(vc2End, fltT).lerp(vc2End.lerp(vc2End + vc2Turn * 11.0, fltT), fltT) + vc2Shift)
+							arrDrives.append(["street onto frontage road", pckPath, NAN])
+					break
+			if objRoad.fltWidth == CityHighways.FLT_CROSS_WIDTH and _is_crossing(objData, objRoad):
+				for fltSide: float in [3.0, -3.0]:
+					arrDrives.append(["road under the highway", PackedVector2Array([_on(objRoad, 0.0, fltSide) + vc2Shift, _on(objRoad, objRoad.length(), fltSide) + vc2Shift]), NAN])
+
+
+func _is_crossing(objData: CityCellData, objRoad: CityCellData.Road) -> bool:
+	for arrNear: Array in objData.arrRoutes:
+		var objRoute: CityHighways.Route = arrNear[0]
+		for fltX: float in objRoute.pckCross:
+			if objRoad.intRoadId == CitySettings.hash_ints([objRoute.intId, 92, roundi(fltX)]):
+				return true
+	return false
+
+
+func _on(objRoad: CityCellData.Road, fltS: float, fltSide: float) -> Vector2:
+	return objRoad.vc2A + objRoad.direction() * fltS + CityHighways.right_of(objRoad.direction()) * fltSide
+
+
+# ---------------------------------------------------------------- driving
+
+func _drive(strKind: String, pckPath: PackedVector2Array, fltTop: float) -> void:
+	intDrives += 1
+	var strFail: String = _drive_fault(pckPath, fltTop, not (strKind.begins_with("ramp") or strKind.begins_with("interchange")))
+	var vc2iCount: Vector2i = dicKinds.get(strKind, Vector2i.ZERO)
+	dicKinds[strKind] = vc2iCount + Vector2i(1, 0 if strFail == "" else 1)
+	if strFail != "":
+		intFailed += 1
+		intShown += 1
+		if intShown <= 40:
+			print("[Check] BLOCKED %s: %s" % [strKind, strFail])
+
+
+## bolStreet: at street level all the way (measured over the hills).
+func _drive_fault(pckPath: PackedVector2Array, fltTop: float, bolStreet: bool) -> String:
+	var objBox: BoxShape3D = BoxShape3D.new()
+	objBox.size = VC3_CAR
+	var objQuery: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	objQuery.shape = objBox
+	var pckEven: PackedVector2Array = CityHighways._even(pckPath, FLT_STEP)
+	var fltY: float = fltTop
+	if is_nan(fltTop):
+		fltY = CityGen.ground_height(float(vc2iBase.x) * objLayout.fltCell + pckEven[0].x, float(vc2iBase.y) * objLayout.fltCell + pckEven[0].y)
+	var pckY: PackedFloat32Array = PackedFloat32Array()
+	# Streets are measured over the hills they lie on, so only what sticks up or gapes counts.
+	var fltLift: float = 0.0
+	var fltLiftWas: float = 0.0
+	for intK: int in range(pckEven.size()):
+		var vc2P: Vector2 = pckEven[intK]
+		var fltReach: float = 1.2 if intK == 0 else 0.6
+		var objRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(vc2P.x, fltY + fltReach, vc2P.y), Vector3(vc2P.x, fltY - fltReach - 0.6, vc2P.y))
+		var dicHit: Dictionary = objSpace.intersect_ray(objRay)
+		if dicHit.is_empty():
+			return "no road under %s (height %.1f, %d m along)" % [_name(vc2P), fltY, roundi(float(intK) * FLT_STEP)]
+		var fltNow: float = (dicHit["position"] as Vector3).y
+		if bolStreet:
+			fltLift = fltNow - CityGen.ground_height(float(vc2iBase.x) * objLayout.fltCell + vc2P.x, float(vc2iBase.y) * objLayout.fltCell + vc2P.y)
+		else:
+			fltLift = fltNow - fltY
+		var fltBend: float = fltNow - fltY - (pckY[intK - 1] - pckY[intK - 2] if intK > 1 else fltNow - fltY)
+		if intK == 0 or (intK == 1 and not bolStreet):
+			fltLiftWas = fltLift
+		if intK > 0 and (absf(fltNow - fltY) > FLT_JUMP or (absf(fltLift - fltLiftWas) > FLT_BUMP and absf(fltBend) > FLT_BUMP * 0.8)):
+			return "a %.2f m step at %s (height %.1f, %d m along)" % [fltLift - fltLiftWas, _name(vc2P), fltY, roundi(float(intK) * FLT_STEP)]
+		fltY = fltNow
+		fltLiftWas = fltLift
+		pckY.append(fltY)
+		if not bolStreet and intK >= 10 and absf(fltY - pckY[intK - 10]) > FLT_STEEP * FLT_STEP * 10.0:
+			return "too steep at %s (%.0f%%, %d m along)" % [_name(vc2P), absf(fltY - pckY[intK - 10]) / (FLT_STEP * 10.0) * 100.0, roundi(float(intK) * FLT_STEP)]
+	for intK: int in range(1, pckEven.size() - 1):
+		var vc3A: Vector3 = Vector3(pckEven[intK - 1].x, pckY[intK - 1], pckEven[intK - 1].y)
+		var vc3B: Vector3 = Vector3(pckEven[intK + 1].x, pckY[intK + 1], pckEven[intK + 1].y)
+		# The car's own frame: pitched with the road.
+		var vc3Z: Vector3 = (vc3B - vc3A).normalized()
+		var vc3X: Vector3 = Vector3.UP.cross(vc3Z).normalized()
+		var vc3Y: Vector3 = vc3Z.cross(vc3X)
+		objQuery.transform = Transform3D(Basis(vc3X, vc3Y, vc3Z), Vector3(pckEven[intK].x, pckY[intK], pckEven[intK].y) + vc3Y * (FLT_FLOOR + VC3_CAR.y * 0.5))
+		if not objSpace.intersect_shape(objQuery, 1).is_empty():
+			return "something in the way at %s (height %.1f, %d m along)" % [_name(pckEven[intK]), pckY[intK], roundi(float(intK) * FLT_STEP)]
+	return ""

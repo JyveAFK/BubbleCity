@@ -79,6 +79,9 @@ const FLT_BRIDGE_CLEAR: float = 22.0
 const FLT_KERB_RADIUS: float = 2.5
 ## The raised median down the middle of a diagonal avenue, metres.
 const FLT_MEDIAN: float = 2.0
+## An avenue's median stops this much further back from a highway's frontage road, so cars can
+## turn in and out across its end, metres.
+const FLT_MEDIAN_CLEAR: float = 14.0
 
 
 ## A stretch of a road where its markings stop (another road crosses, or a roundabout), and
@@ -103,9 +106,10 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 	_blocks(objData, dicB["slabs"], objCol)
 	_islands(objData, dicB["slabs"], dicB["markings"], objCol)
 	for pckIsland: PackedVector2Array in objData.arrIslands:
-		var pckRound: PackedVector2Array = rounded(pckIsland, 1.2)
-		dicB["slabs"].prism(pckRound, 0.0, Y_KERB, COL_KERB, COL_GRASS, false, 0.0)
-		objCol.prism(pckRound, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
+		for pckPart: PackedVector2Array in CityHighwayStreets.subtract(pckIsland, objData.arrCorridors):
+			_slab(objData, rounded(pckPart, 1.2), false, COL_GRASS, dicB["slabs"], objCol)
+	for intI: int in range(objData.arrVerges.size()):
+		_slab(objData, objData.arrVerges[intI], objData.bolShore, COL_GRASS if objData.pckVergeGrass[intI] == 1 else COL_PAVEMENT, dicB["slabs"], objCol)
 	_markings(objData, dicB["markings"], dicB["slabs"], dicB["street"], objCol)
 	if objData.bolShore:
 		_parking_bays(objData, dicB["markings"])
@@ -228,19 +232,43 @@ static func _blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objCol: Ci
 					arrSplit.append(pckTwo)
 			arrParts = arrSplit
 		for pckPart: PackedVector2Array in arrParts:
-			var pckRound: PackedVector2Array = rounded(pckPart, FLT_KERB_RADIUS)
-			if objBlock.bolWet and objData.bolShore:
-				# Partly in the water: only the parts on land.
-				for pckDry: PackedVector2Array in on_land(objData, pckRound):
-					objSlabs.prism(pckDry, 0.0, Y_KERB, COL_KERB, colPavement, false, 0.0)
-					objCol.prism(pckDry, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
-				continue
-			for pckCut: PackedVector2Array in CitySewer.carve(objData, [pckRound] as Array[PackedVector2Array]):
-				objSlabs.prism(pckCut, 0.0, Y_KERB, COL_KERB, colPavement, false, 0.0)
+			# Cut back to the highways' frontage roads where they take part of the block.
+			for pckLeft: PackedVector2Array in CityHighwayStreets.subtract(pckPart, objData.arrCorridors):
+				_slab(objData, rounded(pckLeft, FLT_KERB_RADIUS), objBlock.bolWet and objData.bolShore, colPavement, objSlabs, objCol)
+
+
+## A kerbed slab of any shape (bolClip: only its parts on land).
+static func _slab(objData: CityCellData, pckPoly: PackedVector2Array, bolClip: bool, colTop: Color, objSlabs: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var arrConvex: Array[PackedVector2Array] = [pckPoly]
+	if not is_convex(pckPoly):
+		arrConvex = Geometry2D.decompose_polygon_in_convex(pckPoly)
+		if arrConvex.is_empty():
+			var pckTris: PackedInt32Array = Geometry2D.triangulate_polygon(pckPoly)
+			for intI: int in range(0, pckTris.size() - 2, 3):
+				arrConvex.append(PackedVector2Array([pckPoly[pckTris[intI]], pckPoly[pckTris[intI + 1]], pckPoly[pckTris[intI + 2]]]))
+	for pckConvex: PackedVector2Array in arrConvex:
+		var arrDry: Array[PackedVector2Array] = [pckConvex]
+		if bolClip:
+			arrDry = on_land(objData, pckConvex)
+		for pckDry: PackedVector2Array in arrDry:
+			# Holes where a trench entrance to the drains is cut.
+			for pckCut: PackedVector2Array in CitySewer.carve(objData, [pckDry] as Array[PackedVector2Array]):
+				objSlabs.prism(pckCut, 0.0, Y_KERB, COL_KERB, colTop, false, 0.0)
 				objCol.prism(pckCut, 0.0, Y_KERB, COL_KERB, COL_KERB, false, 0.0)
 
 
-## A convex polygon with each corner rounded off fltRadius metres into its edges (less on
+static func is_convex(pckPoly: PackedVector2Array) -> bool:
+	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
+	var intCount: int = pckP.size()
+	for intI: int in range(intCount):
+		var vc2E: Vector2 = pckP[(intI + 1) % intCount] - pckP[intI]
+		var vc2F: Vector2 = pckP[(intI + 2) % intCount] - pckP[(intI + 1) % intCount]
+		if vc2E.cross(vc2F) < -0.001 * vc2E.length() * vc2F.length():
+			return false
+	return true
+
+
+## A polygon with each corner rounded off fltRadius metres into its edges (less on
 ## short edges); nearly straight corners are left as they are.
 static func rounded(pckPoly: PackedVector2Array, fltRadius: float) -> PackedVector2Array:
 	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
@@ -330,14 +358,19 @@ static func _mark_road(objData: CityCellData, objRoad: CityCellData.Road, arrCro
 			if _outranks(objQ, objRoad):
 				var vc2Inside: Vector2 = _inside_stretch(objRoad, objQ)
 				if vc2Inside.y > vc2Inside.x:
+					if objQ.bolCurved and objRoad.intClass == CityCellData.RoadClass.DIAGONAL:
+						vc2Inside += Vector2(-FLT_MEDIAN_CLEAR, FLT_MEDIAN_CLEAR)
 					arrGaps.append(_gap(vc2Inside.x, vc2Inside.y, CityCellData.JunctionType.GIVE_WAY, true))
 			continue
-		var varCross: Variant = CityGeom.segment_cross(objRoad.vc2A - vc2D * 0.5, objRoad.vc2B + vc2D * 0.5, objQ.vc2A - vc2Q * 0.5, objQ.vc2B + vc2Q * 0.5)
+		var fltOver: float = 16.0 if objRoad.bolCurved else (2.5 if objQ.bolCurved else 0.5)
+		var varCross: Variant = CityGeom.segment_cross(objRoad.vc2A - vc2D * fltOver, objRoad.vc2B + vc2D * fltOver, objQ.vc2A - vc2Q * 0.5, objQ.vc2B + vc2Q * 0.5)
 		if varCross == null:
 			continue
 		var vc2X: Vector2 = varCross
 		var fltS: float = (vc2X - objRoad.vc2A).dot(vc2D)
 		var fltHalf: float = objQ.fltWidth * 0.5 / fltSin + objRoad.fltWidth * 0.5 * absf(vc2D.dot(vc2Q)) / fltSin + 1.0
+		if objQ.bolCurved and objRoad.intClass == CityCellData.RoadClass.DIAGONAL:
+			fltHalf += FLT_MEDIAN_CLEAR
 		var intType: int = _junction_type_at(objData, vc2X)
 		arrGaps.append(_gap(fltS - fltHalf, fltS + fltHalf, intType, _outranks(objQ, objRoad)))
 	for vc3Circle: Vector3 in arrCircles:
@@ -391,8 +424,11 @@ static func _mark_road(objData: CityCellData, objRoad: CityCellData.Road, arrCro
 
 
 ## True if road A is the bigger road (diagonal avenue, then arterial, then street; then the
-## wider; then by id), so road B gives way to it and stops its markings inside it.
+## wider; then by id), so road B gives way to it and stops its markings inside it. A
+## highway's frontage road outranks all: every road that meets it ends there.
 static func _outranks(objA: CityCellData.Road, objB: CityCellData.Road) -> bool:
+	if objA.bolCurved != objB.bolCurved:
+		return objA.bolCurved
 	var fltA: float = float(INT_CLASS_RANK[objA.intClass]) * 1000.0 + objA.fltWidth
 	var fltB: float = float(INT_CLASS_RANK[objB.intClass]) * 1000.0 + objB.fltWidth
 	if absf(fltA - fltB) > 0.25:
@@ -467,6 +503,8 @@ static func _approach(objData: CityCellData, objRoad: CityCellData.Road, fltS: f
 	var bolGiveWay: bool = intType == CityCellData.JunctionType.ROUNDABOUT or (intType == CityCellData.JunctionType.GIVE_WAY and bolMinor)
 	if not bolStop and not bolGiveWay:
 		return 0.0
+	if objRoad.bolOneWay and intSign < 0:
+		return 0.0 # Nobody comes this way.
 	var bolZebra: bool = bolStop and objRoad.fltWidth >= 8.0 and fltRoom >= FLT_ZEBRA_ROOM
 	var fltLineAt: float = fltS - fltSign * (4.2 if bolZebra else 0.6)
 	if bolZebra:
@@ -506,6 +544,10 @@ static func _lane_lines(objRoad: CityCellData.Road, fltS0: float, fltS1: float, 
 	var fltHalf: float = objRoad.fltWidth * 0.5
 	match objRoad.intClass:
 		CityCellData.RoadClass.STREET:
+			if objRoad.bolOneWay:
+				for fltSide: float in [1.0, -1.0]:
+					_paint(objMarks, objRoad, fltS0, fltS1, fltSide * (fltHalf - 1.3), 0.15, 0.0, 0.0, COL_WHITE)
+				return
 			_paint(objMarks, objRoad, fltS0, fltS1, 0.0, 0.12, 3.0, 5.0, COL_WHITE)
 		CityCellData.RoadClass.ARTERIAL:
 			_paint(objMarks, objRoad, fltS0, fltS1, 0.12, 0.1, 0.0, 0.0, COL_YELLOW)
