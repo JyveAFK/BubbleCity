@@ -164,6 +164,11 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## Cells whose centre is within this of the camera get collision (roads, kerbs, seawall,
 ## bridges), one cell a frame, metres.
 @export var fltCollisionRadius: float = 900.0
+## Cells that drop out of the ring are kept (off the scene) so coming back swaps them in
+## instead of building them again. Most memory they may use, in MB (0: keep none), and how
+## far out they are kept, as a multiple of the ring.
+@export var fltCacheMemoryMb: float = 300.0
+@export var fltCacheKeepFactor: float = 1.8
 
 
 ## The style values for a CityDistrictStyle.Style.

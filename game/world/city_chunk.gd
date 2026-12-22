@@ -40,6 +40,8 @@ var nodDebug: Node3D
 ## The collision triangles' corners, kept until the collision is made.
 var pckCollision: PackedVector3Array = PackedVector3Array()
 var nodBody: StaticBody3D
+## Rough memory this chunk's meshes and collision hold, bytes (for the streamer's cache).
+var intBytes: int = 0
 
 
 ## Fills the chunk from a worker's result: the cell's layout and its surfaces' arrays.
@@ -61,6 +63,7 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		matRoad.set_shader_parameter("puddles_on", 1.0 if bolPuddles else 0.0)
 	if dicSurfaces.has("collision"):
 		pckCollision = dicSurfaces["collision"]
+	intBytes = _estimate_bytes(dicSurfaces)
 	for strSurface: String in CityBlockout.STR_SURFACES:
 		if not dicSurfaces.has(strSurface) or strSurface == "debug" or strSurface == "collision":
 			continue
@@ -162,6 +165,29 @@ func make_collision() -> void:
 	nodBody.add_child(nodShape)
 	add_child(nodBody)
 	pckCollision = PackedVector3Array()
+
+
+## A rough size of the surface arrays (and the collision, which is built from them).
+static func _estimate_bytes(dicSurfaces: Dictionary) -> int:
+	var intTotal: int = 0
+	for strSurface: String in dicSurfaces:
+		var arrArrays: Array = dicSurfaces[strSurface]
+		if strSurface == "collision":
+			intTotal += (dicSurfaces[strSurface] as PackedVector3Array).size() * 24
+			continue
+		for varArray: Variant in arrArrays:
+			match typeof(varArray):
+				TYPE_PACKED_VECTOR3_ARRAY:
+					intTotal += (varArray as PackedVector3Array).size() * 12
+				TYPE_PACKED_VECTOR2_ARRAY:
+					intTotal += (varArray as PackedVector2Array).size() * 8
+				TYPE_PACKED_COLOR_ARRAY:
+					intTotal += (varArray as PackedColorArray).size() * 16
+				TYPE_PACKED_INT32_ARRAY:
+					intTotal += (varArray as PackedInt32Array).size() * 4
+				TYPE_PACKED_FLOAT32_ARRAY:
+					intTotal += (varArray as PackedFloat32Array).size() * 4
+	return intTotal
 
 
 func set_debug(bolOn: bool) -> void:
