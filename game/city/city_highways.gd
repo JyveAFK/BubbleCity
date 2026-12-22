@@ -85,8 +85,10 @@ const FLT_ISLAND_FOOT: float = 72.0
 const FLT_ISLAND_END: float = 800.0
 const FLT_ISLAND_BEND: float = 150.0
 const FLT_ISLAND_REACH: float = 600.0
-## Island ramps with no room for the full length before the interchange's gate are squeezed to
-## this share of it (beyond their feet).
+## The ground may differ this much over the site; on hillier islands the first fit is taken.
+const FLT_ISLAND_RELIEF: float = 2.5
+## Island ramps with no room for the full length before the interchange's gate are squeezed, to
+## this share of it at the least (beyond their feet).
 const FLT_RAMP_SQUEEZE: float = 0.7
 
 ## The frontage road beside the deck: its centre line's distance from the deck's edge (more
@@ -175,7 +177,14 @@ class Route:
 
 	## How far up a ramp is, 0 at the ground to 1 at the deck.
 	func ramp_rise(fltU: float) -> float:
-		return smoothstep(CityHighways.FLT_RAMP_FOOT, CityHighways.FLT_RAMP_CLEAR, fltU)
+		# An even slope, eased over the first and last tenth.
+		const FLT_EASE: float = 0.1
+		var fltT: float = clampf(inverse_lerp(CityHighways.FLT_RAMP_FOOT, CityHighways.FLT_RAMP_CLEAR, fltU), 0.0, 1.0)
+		var fltEnd: float = minf(fltT, 1.0 - fltT)
+		var fltPart: float = (fltEnd - FLT_EASE * 0.5) / (1.0 - FLT_EASE)
+		if fltEnd < FLT_EASE:
+			fltPart = fltEnd * fltEnd / (2.0 * FLT_EASE * (1.0 - FLT_EASE))
+		return fltPart if fltT < 0.5 else 1.0 - fltPart
 
 
 ## One one-way road through an interchange, in the interchange's frame. Sideways is towards
@@ -866,14 +875,16 @@ func _place_island_ramps(objRoute: Route) -> void:
 		var vc2iIsland: Vector2i = _island_at(objRoute, pckLand[intI])
 		if vc2iIsland == VC2I_NONE or dicDone.has(vc2iIsland):
 			continue
-		if _fit_island(objRoute, _nearest_s(objRoute, pckLand[intI]), pckLong[intI], pckSites):
-			dicDone[vc2iIsland] = true
+		for fltRelief: float in [FLT_ISLAND_RELIEF, INF]:
+			if _fit_island(objRoute, _nearest_s(objRoute, pckLand[intI]), pckLong[intI], pckSites, fltRelief):
+				dicDone[vc2iIsland] = true
+				break
 
 
 ## Finds room for ramps on the island the route crosses near fltMid (fltLong metres of land),
 ## with the least bending of the route, and puts them there. pckSites: where the sites so far
 ## are; they keep their places when the route's length changes. False if there is no room.
-func _fit_island(objRoute: Route, fltMid: float, fltLong: float, pckSites: PackedVector2Array) -> bool:
+func _fit_island(objRoute: Route, fltMid: float, fltLong: float, pckSites: PackedVector2Array, fltRelief: float) -> bool:
 	var intSteps: int = ceili((fltLong * 0.5 + 100.0) / 20.0)
 	for intOff: int in range(0, 2 * roundi(FLT_ISLAND_BEND / 25.0) + 1):
 		var fltOff: float = 25.0 * float((intOff + 1) >> 1) * (1.0 if intOff % 2 == 0 else -1.0)
@@ -886,7 +897,7 @@ func _fit_island(objRoute: Route, fltMid: float, fltLong: float, pckSites: Packe
 			var fltReach: float = minf(FLT_ISLAND_REACH, fltEnd - FLT_GATE)
 			if absf(fltOff) * PI * PI * 0.5 / (fltReach * fltReach) > 1.0 / FLT_MIN_RADIUS:
 				continue
-			if not _island_room(objRoute, fltS, fltOff):
+			if not _island_room(objRoute, fltS, fltOff, fltRelief):
 				continue
 			var vc2At: Vector2 = objRoute.point_at(fltS) + objRoute.right_at(fltS) * fltOff
 			if fltOff != 0.0:
@@ -895,7 +906,8 @@ func _fit_island(objRoute: Route, fltMid: float, fltLong: float, pckSites: Packe
 					continue
 				_set_curve(objRoute, pckBent)
 			pckSites.append(vc2At)
-			objRoute.pckSqueeze.append(1.0 if fltEnd >= FLT_GATE + FLT_RAMP_ZONE else FLT_RAMP_SQUEEZE)
+			# As long as fits, with a little left before the gate to change lanes in.
+			objRoute.pckSqueeze.append(clampf((fltEnd - FLT_GATE - 25.0 - FLT_RAMP_FOOT) / (FLT_RAMP_OUT - FLT_RAMP_FOOT), FLT_RAMP_SQUEEZE, 1.0))
 			objRoute.pckRamps.clear()
 			for vc2Site: Vector2 in pckSites:
 				objRoute.pckRamps.append(roundf(_nearest_s(objRoute, vc2Site)))
@@ -905,8 +917,10 @@ func _fit_island(objRoute: Route, fltMid: float, fltLong: float, pckSites: Packe
 
 ## True if a cross street and ramps' feet at fltS, with the route moved fltOff to the right
 ## there, are all on dry land of a district with city, and the frontage road on at least one
-## side is too.
-func _island_room(objRoute: Route, fltS: float, fltOff: float) -> bool:
+## side is too, with the ground no more than fltRelief from lowest to highest.
+func _island_room(objRoute: Route, fltS: float, fltOff: float, fltRelief: float) -> bool:
+	var fltLow: float = INF
+	var fltHigh: float = -INF
 	var bolRight: bool = true
 	var bolLeft: bool = true
 	for intK: int in [0, 3, -3, 2, -2, 1, -1]:
@@ -914,6 +928,11 @@ func _island_room(objRoute: Route, fltS: float, fltOff: float) -> bool:
 		for fltSide: float in [0.0, 33.0, -33.0, 45.0, -45.0]:
 			var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltAt) + objRoute.right_at(fltAt) * (fltOff + fltSide))
 			if not objRegion.is_water(arrW[0], arrW[1]) and objLayout.cell_builds(objLayout.cell_at(arrW[0], arrW[1])):
+				var fltG: float = CityGen.ground_height(arrW[0], arrW[1])
+				fltLow = minf(fltLow, fltG)
+				fltHigh = maxf(fltHigh, fltG)
+				if fltHigh - fltLow > fltRelief:
+					return false
 				continue
 			if absf(fltSide) < 40.0 or intK == 0:
 				return false

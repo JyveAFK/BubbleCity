@@ -55,6 +55,30 @@ static func build(objData: CityCellData, objRegion: CityRegion, fltCoarse: float
 					objTracer.fine_square(intI0 + intA, intJ0 + intB, true)
 	if fltParkWidth > 0.5:
 		_make_band(objData, objTracer.pckAllShore, fltParkWidth)
+		if not objData.arrCorridors.is_empty():
+			_cut_band(objData)
+
+
+## Takes the highways' corridors out of the park band, so its kerb never crosses a frontage
+## road, a road under the deck or a ramp's foot.
+static func _cut_band(objData: CityCellData) -> void:
+	var arrBoxes: Array[Rect2] = []
+	for pckArea: PackedVector2Array in objData.arrCorridors:
+		arrBoxes.append(_box(pckArea))
+	var arrKept: Array[PackedVector2Array] = []
+	for pckPiece: PackedVector2Array in objData.arrParkPieces:
+		var rctPiece: Rect2 = _box(pckPiece)
+		var arrNear: Array[PackedVector2Array] = []
+		for intI: int in range(arrBoxes.size()):
+			if arrBoxes[intI].intersects(rctPiece):
+				arrNear.append(objData.arrCorridors[intI])
+		if arrNear.is_empty():
+			arrKept.append(pckPiece)
+			continue
+		for pckLeft: PackedVector2Array in CityHighwayStreets.subtract(pckPiece, arrNear, 0.05):
+			for pckConvex: PackedVector2Array in Geometry2D.decompose_polygon_in_convex(pckLeft):
+				arrKept.append(CityGeom.positive(pckConvex))
+	objData.arrParkPieces = arrKept
 
 
 ## The park band: for each shoreline segment (not where a bridge lands) a strip fltWidth

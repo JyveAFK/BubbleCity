@@ -22,6 +22,8 @@ const FLT_SKIRT: float = 15.0
 const FLT_RUN_ON: float = 70.0
 ## Half the gap left in the kerbed ground under the deck for a crossing road.
 const FLT_CROSS_GAP: float = 7.0
+## A ramp is higher than the shore's parapet from this far up (Route.ramp_u), metres.
+const FLT_LOW_RAMP: float = 135.0
 
 ## Built up while fitting one district.
 class Fit:
@@ -201,6 +203,7 @@ static func _crossing(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vecto
 			var objFoot: CityCellData.Road = CityCellData.Road.new()
 			var fltFar: float = fltX + fltWay * CityHighways.FLT_RAMP_FOOT * (-1.0 if bolOff else 1.0)
 			var vc2Far: Vector2 = objRoute.point_at(fltFar) + vc2Shift + objRoute.right_at(fltFar) * fltOut
+			_low_ramp(objFit, objRoute, vc2Shift, fltX, fltWay * (-1.0 if bolOff else 1.0), fltSide)
 			objFoot.vc2A = vc2Far if bolOff else vc2At
 			objFoot.vc2B = vc2At if bolOff else vc2Far
 			objFoot.fltWidth = CityHighways.FLT_RAMP_WIDTH
@@ -208,6 +211,20 @@ static func _crossing(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vecto
 			objFoot.intRoadId = CitySettings.hash_ints([objRoute.intId, 93, int(fltSide), int(bolOff), roundi(fltX)])
 			_add_road(objFit, objFoot)
 		objFit.arrNewJunctions.append([vc2At, CityCellData.JunctionType.LIGHTS, 4])
+
+
+## Notes the ground under the low end of the ramp that leaves the cross street at fltX the way
+## fltWay (1 or -1 along the route) on side fltSide, a little wider than the ramp.
+static func _low_ramp(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vector2, fltX: float, fltWay: float, fltSide: float) -> void:
+	var fltTo: float = objRoute.ramp_reach(objRoute.pckRamps.find(fltX), FLT_LOW_RAMP)
+	var fltMid: float = objRoute.ramp_side(CityHighways.FLT_RAMP_FOOT)
+	var fltWide: float = CityHighways.FLT_RAMP_WIDTH * 0.5 + 2.0
+	for intI: int in range(3):
+		var pckArea: PackedVector2Array = PackedVector2Array()
+		for arrEnd: Array in [[intI, -1.0], [intI, 1.0], [intI + 1, 1.0], [intI + 1, -1.0]]:
+			var fltS: float = fltX + fltWay * fltTo * float(int(arrEnd[0])) / 3.0
+			pckArea.append(objRoute.point_at(fltS) + objRoute.right_at(fltS) * (fltSide * (fltMid + float(arrEnd[1]) * fltWide)) + vc2Shift)
+		objFit.objData.arrLowRamps.append(CityGeom.positive(pckArea))
 
 
 # ---------------------------------------------------------------- round an interchange
@@ -343,8 +360,8 @@ static func _clear_lots(objFit: Fit) -> void:
 
 
 ## What is left of a polygon outside all the areas: outlines (any shape, no holes), or the
-## polygon itself if none touches it.
-static func subtract(pckPoly: PackedVector2Array, arrAreas: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+## polygon itself if none touches it. Pieces under fltLeast square metres are dropped.
+static func subtract(pckPoly: PackedVector2Array, arrAreas: Array[PackedVector2Array], fltLeast: float = 6.0) -> Array[PackedVector2Array]:
 	var arrParts: Array[PackedVector2Array] = [pckPoly]
 	for pckArea: PackedVector2Array in arrAreas:
 		var arrNext: Array[PackedVector2Array] = []
@@ -353,10 +370,15 @@ static func subtract(pckPoly: PackedVector2Array, arrAreas: Array[PackedVector2A
 				arrNext.append(pckPart)
 				continue
 			for pckLeft: PackedVector2Array in Geometry2D.clip_polygons(pckPart, pckArea):
-				if not Geometry2D.is_polygon_clockwise(pckLeft) and absf(CityGeom.area(pckLeft)) > 6.0:
+				if not Geometry2D.is_polygon_clockwise(pckLeft) and absf(CityGeom.area(pckLeft)) > fltLeast:
 					arrNext.append(pckLeft)
 		arrParts = arrNext
 	return arrParts
+
+
+## True if any of the areas holds an end or the middle of a short line.
+static func covers(arrAreas: Array[PackedVector2Array], vc2A: Vector2, vc2B: Vector2) -> bool:
+	return _inside(vc2A, arrAreas) or _inside(vc2B, arrAreas) or _inside((vc2A + vc2B) * 0.5, arrAreas)
 
 
 ## The pieces of a line outside all the areas: [Vector2 from, Vector2 to].

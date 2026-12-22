@@ -853,7 +853,15 @@ Over water a highway is a bridge.
   where two links split or join.
 - **Ramps**: a set per `fltJunctionMinDistance` (5 km; 0 turns them off), on dry built-up land. An
   added lane leaves the hard shoulder through a gap in the parapet and comes down beside the deck
-  to a cross street with lights; one off and one on each way.
+  to a cross street with lights; one off and one on each way. `bolRamps` (on by default) turns every
+  ramp on the map off, islands too; the highways still join each other.
+- **Island ramps** (Jyve 2026-12-22): where a route crosses land under 9 square km with water all
+  round (`CityHighways._island_at`, a flood fill on a 50 m grid of the water map), it gets its own set,
+  whatever `fltJunctionMinDistance` says. Only the cross street and the ramps' feet need dry land; the
+  rest stands in the water. A route that only clips the island bends up to 150 m to pass over enough
+  land, and ramps close to an interchange are shorter (down to 70%). None on islands with no city, or
+  within 800 m of an interchange. The shore's park band stops at the frontage roads and its parapet
+  opens under the ramps' feet.
 - **Streets** (`CityHighwayStreets`): frontage roads are ordinary street-level roads each side of a
   highway and round its interchanges. Streets that reach the highway end there in a junction (lights
   for arterials and avenues), with no kerb across. Roads cross underneath only every
@@ -868,7 +876,8 @@ Over water a highway is a bridge.
   pieces and Y splits) for walls. It is in git at commit 8c33616.
 - **Open**: walls, gates, sea wall option; highways over open sea run on endless pillars; street
   bridges over water aren't checked against a highway crossing the same water; crossings aren't yet
-  lined up with the arterials either side.
+  lined up with the arterials either side; on hilly islands a ramp can be about 9% steep or have a
+  kerb-high bump at its foot, and a street may meet a frontage road over the shore park's kerb.
 
 ### M7 sewers (as built, first pass)
 
