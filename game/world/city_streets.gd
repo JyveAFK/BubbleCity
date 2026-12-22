@@ -536,18 +536,20 @@ static func _paint(objMarks: CityMeshBuilder, objRoad: CityCellData.Road, fltS0:
 	var fltO0: float = fltOff - fltWidth * 0.5
 	var fltO1: float = fltOff + fltWidth * 0.5
 	var bolDeck: bool = objRoad.intDeck != CityCellData.Deck.GROUND
+	# On the hills the paint sits a little higher, clear of the road sheet's triangles (M4).
+	var fltPaintLift: float = Y_MARK + (0.02 if objMarks.bolTerrain else 0.0)
 	if fltDash <= 0.0:
-		# Solid; on a bridge in short pieces so it follows the deck's curve.
-		var fltPiece: float = 6.0 if bolDeck else 1.0e9
+		# Solid; on a bridge or a hill in short pieces so it follows the surface.
+		var fltPiece: float = 6.0 if bolDeck or objMarks.bolTerrain else 1.0e9
 		var fltS: float = fltS0
 		while fltS < fltS1 - 0.01:
 			var fltNext: float = minf(fltS + fltPiece, fltS1)
-			_road_rect(objMarks, objRoad, fltS, fltNext, fltO0, fltO1, Y_MARK, colIn)
+			_road_rect(objMarks, objRoad, fltS, fltNext, fltO0, fltO1, fltPaintLift, colIn)
 			fltS = fltNext
 		return
 	var fltDashS: float = fltS0 + fltGap * 0.5
 	while fltDashS < fltS1:
-		_road_rect(objMarks, objRoad, fltDashS, minf(fltDashS + fltDash, fltS1), fltO0, fltO1, Y_MARK, colIn)
+		_road_rect(objMarks, objRoad, fltDashS, minf(fltDashS + fltDash, fltS1), fltO0, fltO1, fltPaintLift, colIn)
 		fltDashS += fltDash + fltGap
 
 

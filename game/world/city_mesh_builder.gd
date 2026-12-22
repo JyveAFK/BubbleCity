@@ -26,7 +26,7 @@ var vc2Origin: Vector2 = Vector2.ZERO
 ## A constant lift used instead of the ground under each vertex (NAN: none).
 var fltPad: float = NAN
 ## Flat polygons are cut into triangles no longer than this (metres) so they follow the ground.
-const FLT_MAX_EDGE: float = 24.0
+const FLT_MAX_EDGE: float = 12.0
 
 
 ## Turns terrain following on for the cell whose local origin is at world (fltX, fltZ).
