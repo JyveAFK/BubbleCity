@@ -50,6 +50,7 @@ const FLT_TRAIN_HEADWAY: float = 150.0
 const INT_TRAIN_CARS: int = 4
 const FLT_CAR_LENGTH: float = 18.0
 ## An entrance's stair hole in the street (the building covers it): length and half width, metres.
+const FLT_WET_CORNER_REACH: float = 90.0
 const FLT_ENTRANCE_HOLE: float = 6.0
 ## Depths below the lowest nearby ground (metres): platform floors of the two layers, and the
 ## concourse's ceiling and floor.
@@ -262,10 +263,24 @@ func _make_station(vc2iId: Vector2i) -> Station:
 			continue
 		if _on_route(vc2iCell, vc2iPrev, vc2iNext):
 			continue
+		if _wet_corner(fltOx + pckPoly[intI].x, fltOz + pckPoly[intI].y):
+			continue
 		if _near_highway(vc2iCell, vc2iPrev, vc2iNext, fltOx + pckPoly[intI].x, fltOz + pckPoly[intI].y):
 			continue
 		return _build_station(vc2iId, vc2iCell, pckPoly, arrLabels, intI, fltOx, fltOz)
 	return null
+
+
+## True if the corner, or anywhere within the reach of its entrances, is under water (no station
+## in the sea: Jyve found entrances standing in open water).
+func _wet_corner(fltX: float, fltZ: float) -> bool:
+	for intK: int in range(9):
+		var fltR: float = 0.0 if intK == 0 else FLT_WET_CORNER_REACH
+		var fltA: float = float(intK) * TAU / 8.0
+		var vc4S: Vector4 = objLayout.objRegion.sample_packed(fltX + cos(fltA) * fltR, fltZ + sin(fltA) * fltR)
+		if vc4S.x > 0.35:
+			return true
+	return false
 
 
 ## True if a border of the corner is on a highway route (a station can't sit under one).

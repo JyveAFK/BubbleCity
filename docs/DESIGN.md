@@ -914,6 +914,7 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
 - **Stations** sit at the district corner (a junction of three border roads) nearest a jittered point of
   each 2 km square. None where one of the three districts has no city, or a border at the corner is on a
   highway route (a station can't sit under one). Id = the square.
+- **No stations in water**: a corner is skipped if it, or any point 90 m round it (where entrances and stairs go), is under water (seed 143620 Seattle had entrances standing in the sea).
 - **Loops** use a 6 km grid of centres (3 station squares, jittered 20%). A ring takes one station per angular
   bin 3.3 to 3.9 km out (6 to 10 bins), plus the interchange station towards each of the four neighbours (the
   station nearest the middle of the two centres, forced onto both rings). Stations are then dropped from a
