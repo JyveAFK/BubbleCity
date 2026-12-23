@@ -276,7 +276,7 @@ func _start_tasks() -> void:
 		if bolWaiting:
 			continue
 		var intGeneration: int = dicGeneration.get(vc2iCell, 0)
-		dicTasks[vc2iCell] = WorkerThreadPool.add_task(_work.bind(vc2iCell, intGeneration), false, "City cell %s" % [vc2iCell])
+		dicTasks[vc2iCell] = WorkerThreadPool.add_task(_work.bind(vc2iCell, intGeneration), resSettings.bolHighPriorityTasks, "City cell %s" % [vc2iCell])
 
 
 ## On a worker thread: one cell's layout and blockout arrays.
@@ -284,10 +284,14 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 	if bolStopping:
 		return
 	var intT0: int = Time.get_ticks_msec()
+	if resSettings.bolTaskTerrainCopy:
+		CityGen.use_task_terrain()
 	var objData: CityCellData = objLayout.make_cell(vc2iCell)
 	var intT1: int = Time.get_ticks_msec()
 	var dicSurfaces: Dictionary = CityBlockout.build(objData)
 	var intT2: int = Time.get_ticks_msec()
+	if resSettings.bolTaskTerrainCopy:
+		CityGen.release_task_terrain()
 	var intTriangles: int = 0
 	for strName: String in dicSurfaces:
 		if strName != "collision" and strName != "instances":

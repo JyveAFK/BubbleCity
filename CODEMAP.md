@@ -14,7 +14,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/city/ (what the city is: pure data, no nodes)
 
-- `city_gen.gd`: the one place the rest of the game asks about the city; holds the running layout, overrides, `ground_height(x, z)` (hills from `game/terrain/`; 0 on the title).
+- `city_gen.gd`: the one place the rest of the game asks about the city; holds the running layout, overrides, `ground_height(x, z)` (hills from `game/terrain/`; 0 on the title; a worker task can use its own copy of the terrain settings, `use_task_terrain()`).
 - `city_layout.gd`: the generator (the biggest script). Voronoi districts, streets, blocks, lots, water, shores, bridges. Cell in, `CityCellData` out, deterministic from the seed.
 - `city_cell_data.gd`: one cell's layout as plain arrays and constants. The contract between layout and meshing.
 - `city_district_style.gd`: values for one district style (grid, block size, height profile); styles include Waterfront and Industrial area (picked in `city_layout.gd` `pick_style` / `_is_industrial`).
@@ -34,7 +34,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/terrain/ (the ground, M4a)
 
 - `city_terrain_settings.gd`: the height function: gentle hills (faded out towards water) and the region's mountains.
-- `noise_terrain_settings.gd`, `noise_terrain_cell_override.gd`: from NoisyTerrain, converted to the coding rules.
+- `noise_terrain_settings.gd`, `noise_terrain_cell_override.gd`: from NoisyTerrain, converted to the coding rules (`thread_copy()` is NoisyTerrain's per-thread copy).
 
 ## game/world/ (turning the city into 3D)
 
