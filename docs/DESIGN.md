@@ -823,7 +823,8 @@ Written, not yet run (Jyve runs it first).
   85 m or so in Waterfront districts (150 m in the corporate core), kept only if the whole
   deck is over water and clear of bridges and other piers: plain timber piers on piles with
   bollards and lamps, container quays (Waterfront only) with one or two gantry cranes along
-  a side and stacks of containers, and one ferry terminal in about half of the districts
+  a side (a crane is left out where it, boom included, would come within 8 m of another
+  pier's cranes or reach past the district) and stacks of containers, and one ferry terminal in about half of the districts
   (a glass hall and a gangway, unused until ferries). Decks are level with the shore park
   and walkable (in the cell's collision); the parapet opens where a pier starts. A quarter
   of the Waterfront's warehouse lots are now open container yards. Straight mooring quays

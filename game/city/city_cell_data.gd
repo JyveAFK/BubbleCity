@@ -216,6 +216,10 @@ class Pier:
 	## The deck's outline.
 	var pckPolygon: PackedVector2Array
 	var intSeed: int = 0
+	## Container quays: which long side the cranes work (1 or -1, along vc2Dir turned a
+	## quarter) and how far along from vc2Root each one stands, metres.
+	var fltCraneSide: float = 1.0
+	var pckCranes: PackedFloat32Array = PackedFloat32Array()
 
 
 ## A building out past the city (M3): which placeholder, where its footprint's middle is,
