@@ -39,9 +39,11 @@ const FLT_NEAR_RANGE: float = 90.0
 ## from the junction) when they are inside the concourse, the platform stair's width, and the
 ## longest run that still lands inside the hall.
 const FLT_STAIR_SLOPE: float = 0.7
+## Headroom a stair tube needs above its floor, metres (the mesh builds the same).
+const FLT_STAIR_CLEARANCE: float = 3.2
 const FLT_STAIR_START: float = 5.4
 const FLT_PLATFORM_STAIR_WIDTH: float = 3.6
-const FLT_STAIR_LAND_MAX: float = 66.0
+const FLT_STAIR_LAND_MAX: float = 68.0
 ## Trains: cruising speed (the average between stops), time standing in a station, seconds between
 ## trains on one track, cars in a train and a car's length, metres.
 const FLT_TRAIN_SPEED: float = 14.0
@@ -76,6 +78,13 @@ const ARR_KIND_ODDS: Array[float] = [0.3, 0.55, 0.78, 1.0]
 ## Platform stairs: where a stair that comes in from the hub's side begins to swing sideways, how far it
 ## takes to do so, and the shortest stair start for one that does (metres from the junction).
 const FLT_LATERAL_FROM: float = 9.0
+## Radius of the concourse hub at an ordinary station and at an interchange (two lines), metres.
+## How far a dogleg stair keeps beside a shallower hall's axis (on top of the hall's own half width), metres.
+## How far out from the hub's edge a dogleg stair has finished swinging out, metres.
+const FLT_DOGLEG_RUN: float = 10.0
+const FLT_DOGLEG_OFFSET: float = 17.0
+const FLT_HUB_SMALL: float = 9.0
+const FLT_HUB_BIG: float = 22.0
 const FLT_LATERAL_RUN: float = 12.0
 ## The island platform stands this high over the track floor.
 const FLT_PLATFORM_HEIGHT_PUBLIC: float = 1.0
@@ -146,11 +155,21 @@ class Access:
 	## How far to the side of the path's middle the stair lands (a side or outer platform), and which platform.
 	var fltLateral: float = 0.0
 	var intPlatform: int = 0
+	## Radius of the station's hub: the stair swings sideways only once it is outside it.
+	var fltHubR: float = 9.0
+	## A dogleg (deeper stair beside a nearly parallel shallower hall): the extra sideways offset it keeps until
+	## fltDogBack metres past its start, then swings back to its platform.
+	var fltDogleg: float = 0.0
+	var fltDogBack: float = 0.0
 
 	## The stair's sideways offset at fltR metres out from the junction: it swings out from the path's middle
-	## between FLT_LATERAL_FROM and FLT_LATERAL_FROM + FLT_LATERAL_RUN.
+	## between the hub's edge and FLT_LATERAL_RUN further.
 	func lateral_at(fltR: float) -> float:
-		return fltLateral * smoothstep(0.0, 1.0, (fltR - CitySubway.FLT_LATERAL_FROM) / CitySubway.FLT_LATERAL_RUN)
+		if fltDogleg == 0.0:
+			return fltLateral * smoothstep(0.0, 1.0, (fltR - fltHubR) / CitySubway.FLT_LATERAL_RUN)
+		var fltOut: float = smoothstep(0.0, 1.0, (fltR - fltHubR) / CitySubway.FLT_DOGLEG_RUN)
+		var fltBack: float = smoothstep(0.0, 1.0, (fltR - fltStart - fltDogBack) / CitySubway.FLT_LATERAL_RUN)
+		return fltLateral * fltOut + fltDogleg * fltOut * (1.0 - fltBack)
 
 	## The stair floor's height at fltR metres out from the junction.
 	func floor_at(fltR: float) -> float:
@@ -907,6 +926,12 @@ func loops_at(objStation: Station) -> Array:
 
 # ---------------------------------------------------------------- stairs to the platforms
 
+## The radius of a station's concourse hub: an interchange (two lines meet) gets a big one, with
+## room to run round and to put props in later.
+func hub_radius(objStation: Station) -> float:
+	return FLT_HUB_BIG if loops_at(objStation).size() >= 2 else FLT_HUB_SMALL
+
+
 ## Plans the stair down to the platform at each of the loop's stations. It starts inside the
 ## concourse. At a station where a loop of the other (shallower) layer also stops, the deeper
 ## stair would have to pass through that hall, so it starts further out, past the shallower hall
@@ -922,11 +947,12 @@ func _make_access(objLoop: Loop) -> void:
 		var fltHubFloor: float = fltGround - FLT_CONCOURSE_FLOOR
 		var fltBottom: float = objLoop.floor_at(intAt) + FLT_PLATFORM_HEIGHT_PUBLIC
 		var fltRun: float = maxf(fltHubFloor - fltBottom, 1.0) / FLT_STAIR_SLOPE
-		# At a station where a loop of the other (shallower) layer also stops, the deeper stairs would
-		# pass through that hall, so they start further out, past it sideways (not at all where the two
-		# halls run side by side).
-		var fltMinStart: float = 0.0
-		var bolOk: bool = true
+		# At a station where a loop of the other (shallower) layer also stops, a deeper stair that starts
+		# near the junction would pass through that hall. It either starts out past the hall's side, or
+		# (where the halls are nearly parallel) starts beside it and swings back in once it is below its floor.
+		var fltClearStart: float = 0.0
+		var fltDogSide: float = 0.0
+		var fltDiveR: float = 0.0
 		if objLoop.intLayer == 1:
 			for arrAt: Array in loops_at(objStation):
 				var objOther: Loop = arrAt[0]
@@ -934,43 +960,63 @@ func _make_access(objLoop: Loop) -> void:
 					continue
 				var vc2T1: Vector2 = objLoop.tangent(intAt)
 				var vc2T0: Vector2 = objOther.tangent(int(arrAt[1]))
-				var fltSin: float = absf(vc2T1.cross(vc2T0))
-				if fltSin < 0.17:
-					bolOk = false
-				else:
-					var fltOtherHalf: float = ARR_KIND_WIDTH[objOther.pckKindRing[objOther.arrStations.find(objStation)]] * 0.5
-					fltMinStart = maxf(fltMinStart, (fltOtherHalf + FLT_PLATFORM_STAIR_WIDTH * 0.5 + 1.5) / fltSin)
+				var fltCross: float = vc2T0.cross(vc2T1)
+				var fltSin: float = maxf(absf(fltCross), 0.02)
+				var fltOtherHalf: float = ARR_KIND_WIDTH[objOther.pckKindRing[objOther.arrStations.find(objStation)]] * 0.5
+				var fltClear: float = (fltOtherHalf + FLT_PLATFORM_STAIR_WIDTH * 0.5 + 1.5) / fltSin
+				if fltClear > fltClearStart:
+					fltClearStart = fltClear
+					# Which side to swing to so the other hall's axis moves further off as the stair runs on.
+					fltDogSide = 1.0 if fltCross * vc2T0.dot(vc2T1) >= 0.0 else -1.0
+					# Metres of run until the stair's headroom is under that hall's floor.
+					var fltOtherFloor: float = objOther.floor_at(int(arrAt[1]))
+					fltDiveR = maxf((fltHubFloor - (fltOtherFloor - 0.5 - FLT_STAIR_CLEARANCE)) / FLT_STAIR_SLOPE, 4.0)
 		var arrList: Array = []
-		if bolOk:
-			var fltEnd: float = FLT_HALL_HALF - fltRun - 4.0
-			var fltMid: float = FLT_LATERAL_FROM + FLT_LATERAL_RUN + 3.0
-			var arrPlat: Array = ARR_KIND_PLATFORMS[intKind]
-			# Each spec: direction along the path, wanted start, platform index.
-			var arrSpecs: Array = []
-			match intKind:
-				Kind.ISLAND:
-					arrSpecs = [[1, FLT_STAIR_START, 0]]
-				Kind.ISLAND_ENDS:
-					arrSpecs = [[1, fltEnd, 0], [-1, fltEnd, 0]]
-				Kind.SIDE:
-					arrSpecs = [[1, fltMid, 0], [-1, fltEnd, 0], [-1, fltMid, 1], [1, fltEnd, 1]]
-				_:
-					arrSpecs = [[1, FLT_STAIR_START, 0], [-1, fltMid, 1], [1, fltEnd, 1], [1, fltMid, 2], [-1, fltEnd, 2]]
-			for arrSpec: Array in arrSpecs:
-				var objAccess: Access = Access.new()
-				objAccess.fltHubFloorY = fltHubFloor
-				objAccess.fltTopY = fltHubFloor
-				objAccess.fltBottomY = fltBottom
-				objAccess.fltCeilingY = objLoop.floor_at(intAt) + FLT_HALL_HEIGHT
-				objAccess.fltRun = fltRun
-				objAccess.intDir = int(arrSpec[0])
-				objAccess.fltStart = maxf(float(arrSpec[1]), fltMinStart)
-				objAccess.intPlatform = int(arrSpec[2])
-				objAccess.fltLateral = float(arrPlat[objAccess.intPlatform][0])
-				if objAccess.fltStart + objAccess.fltRun <= FLT_STAIR_LAND_MAX:
-					arrList.append(objAccess)
+		var fltHubR: float = hub_radius(objStation)
+		var fltEnd: float = FLT_HALL_HALF - fltRun - 4.0
+		var fltMid: float = fltHubR + FLT_LATERAL_RUN + 3.0
+		var arrSpecs: Array = []
+		# Each spec: direction along the path, wanted start, platform index.
+		match intKind:
+			Kind.ISLAND:
+				arrSpecs = [[1, FLT_STAIR_START, 0]]
+			Kind.ISLAND_ENDS:
+				arrSpecs = [[1, fltEnd, 0], [-1, fltEnd, 0]]
+			Kind.SIDE:
+				arrSpecs = [[1, fltMid, 0], [-1, fltEnd, 0], [-1, fltMid, 1], [1, fltEnd, 1]]
+			_:
+				arrSpecs = [[1, FLT_STAIR_START, 0], [-1, fltMid, 1], [1, fltEnd, 1], [1, fltMid, 2], [-1, fltEnd, 2]]
+		var arrPlat: Array = ARR_KIND_PLATFORMS[intKind]
+		for arrSpec: Array in arrSpecs:
+			var objAccess: Access = Access.new()
+			objAccess.fltHubR = fltHubR
+			objAccess.fltHubFloorY = fltHubFloor
+			objAccess.fltTopY = fltHubFloor
+			objAccess.fltBottomY = fltBottom
+			objAccess.fltCeilingY = objLoop.floor_at(intAt) + FLT_HALL_HEIGHT
+			objAccess.fltRun = fltRun
+			objAccess.intDir = int(arrSpec[0])
+			objAccess.intPlatform = int(arrSpec[2])
+			objAccess.fltLateral = float(arrPlat[objAccess.intPlatform][0])
+			var fltWant: float = float(arrSpec[1])
+			objAccess.fltStart = fltWant
+			if fltWant < fltClearStart:
+				if fltClearStart + fltRun <= FLT_STAIR_LAND_MAX:
+					objAccess.fltStart = fltClearStart
+				else:
+					# The dogleg: start at the hub's edge, already beside the other hall.
+					objAccess.fltStart = maxf(fltWant, fltHubR + FLT_DOGLEG_RUN + 1.0)
+					objAccess.fltDogleg = fltDogSide * FLT_DOGLEG_OFFSET
+					objAccess.fltDogBack = minf(fltDiveR + 1.0, fltRun - FLT_LATERAL_RUN * 0.5)
+			# A stair that would run past the hall's end is made steeper instead, up to a slope of 1.
+			var fltRoom: float = FLT_STAIR_LAND_MAX - objAccess.fltStart
+			if objAccess.fltRun > fltRoom and fltRoom * 1.0 >= fltRun * FLT_STAIR_SLOPE:
+				objAccess.fltRun = fltRoom
+			if objAccess.fltStart + objAccess.fltRun <= FLT_STAIR_LAND_MAX:
+				arrList.append(objAccess)
 		objLoop.arrAccess.append(arrList)
 	objLoop.bolAccessDone = true
+
 
 
 ## The stairs down to the platforms of a loop's ring station (an Array of Access, empty if none fit),
