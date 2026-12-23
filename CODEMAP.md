@@ -27,7 +27,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_highways.gd`: the big highway network: regions, whole routes (curve, height, ramps, crossings), interchanges and their one-way links; `near()` gives what reaches a district (docs/DESIGN.md "Highways and walls").
 - `city_highway_streets.gd`: fits a district's streets round the highways: frontage roads, junctions where streets end, roads under the deck, ramp feet, cleared lots.
 - `city_sewer.gd`: the storm drains of one cell (M7): tunnels under every arterial, diagonal and street, trench entrances in low lots, where tunnel walls open into each other, `carve` (holes in the road sheet and slabs). Stored in `CityCellData.objSewer`; made at the end of `make_cell`.
-- `city_subway.gd`: the subway's data (M8): stations at district corners on a 2 km grid, loop lines on a 6 km grid with interchanges, smoothed paths, track depth, entrances, hall kinds, platform stairs (`accesses_of`, dogleg stairs at interchanges) and hub size (`hub_radius`), train timetable (`train_at`), street holes (`holes_for`); asked per district by the mesher (`stations_of`, `loops_near`, `entrance_shafts`).
+- `city_subway.gd`: the subway's data (M8): stations at district corners on a 2 km grid, loop lines on a 6 km grid with interchanges, smoothed paths, track depth, entrances, hall kinds, platform stairs (`accesses_of`, dogleg stairs at interchanges), hub size (`hub_radius`), and the extra rooms and corridors at interchanges (`plan_rooms`: a room at each line's stair heads, junction rooms for loop corridors), train timetable (`train_at`), street holes (`holes_for`); asked per district by the mesher (`stations_of`, `loops_near`, `entrance_shafts`).
 - `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values.
 - `overrides/`: value-only overrides (cell, block, water, and a rule-based provider). Applied through `CityGen`.
 
@@ -50,7 +50,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
 - `city_highway_mesh.gd`: meshes the highways in a district (decks, barriers, lines, lamps, pillars, ramps, interchange links) into the roads, markings, "highway" and collision surfaces.
 - `city_sewer_mesh.gd`: meshes the drains into the "sewer" surface (render layer 2, not lit by the Sun) and the trench entrances (walls, ramp, mouth, railings) into "low" and "details", with collision.
-- `city_subway_mesh.gd`: meshes the subway into the "subway" surface (render layer 2) and collision: tunnels, platform halls, concourse hub, stairs, entrance buildings.
+- `city_subway_mesh.gd`: meshes the subway into the "subway" surface (render layer 2) and collision: tunnels, platform halls, concourse hub and extra interchange rooms with their corridors, stairs (with sealed doorway portals), entrance buildings.
 - `city_trains.gd`: moving subway trains near the camera (built from `CitySubway.train_at`) and riding them (R key, `FlyCamera.bolFrozen`).
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers); village-only buildings carry ModelOverride ids.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: sky, sun and glow by time of night.
