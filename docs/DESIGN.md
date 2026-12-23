@@ -841,12 +841,11 @@ Written, not yet run (Jyve runs it first).
 - The PNG map tool also draws piers (ferry terminals in cyan), village lanes and rural
   buildings.
 
-### Highways and walls (as built: highways)
+### Highways and walls (as built)
 
 Jyve 2026-12-22: huge smoothed loops that roughly follow the district borders and split the
 city up, about 6 miles (9.7 km) across, with an occasional route through downtown. One type per
-city (highway or wall; walls, gates and the sea wall option come later). Downtown is always
-raised highway. A car must be able to drive all of it: on, along, between highways, and off.
+city (highway or wall, below). Downtown is always raised highway, in a walled city too. A car must be able to drive all of it: on, along, between highways, and off.
 Over water a highway is a bridge.
 
 - **Network** (`CityHighways`): regions on a honeycomb `fltLoopSize` apart, each site moved a
@@ -883,13 +882,42 @@ Over water a highway is a bridge.
 - **Check** (`tools/check_highways.gd`): builds the real cells near a spot, drives a car's shape along
   every link, ramp, frontage road, crossing and street mouth there, and reports anything in the way.
 - The PNG map tool draws main routes green, downtown routes cyan, links orange, ramps white and
-  crossings yellow. Title: "Big loops" Off / Highways (`GameSettings.intRouteKind`).
-- **For the walls**: Jyve liked the earlier generation (rounds 1 to 3: corridors joining at T
-  pieces and Y splits) for walls. It is in git at commit 8c33616.
-- **Open**: walls, gates, sea wall option; highways over open sea run on endless pillars; street
+  crossings yellow. Title: "Big loops" Off / Highways / Walls (`GameSettings.intRouteKind`).
+- **Open**: highways over open sea run on endless pillars; street
   bridges over water aren't checked against a highway crossing the same water; crossings aren't yet
   lined up with the arterials either side; on hilly islands a ramp can be about 9% steep or have a
   kerb-high bump at its foot, and a street may meet a frontage road over the shore park's kerb.
+
+### Giant walls, gates and the sea wall (as built)
+
+`CitySettings.intRouteKind` WALL (title: "Big loops" Walls). The same honeycomb loops as the highways,
+as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settings).
+
+- **Routes**: a wall is a `CityHighways.Route` with `bolWall`. It is smoothed far less than a highway
+  (bends down to about 110 m), so it keeps to the district borders. It runs from corner to corner past
+  the ends of downtown routes; three walls meet in a round tower (an `Interchange` with `bolWall`). Its
+  height is slow noise over evened-out ground (`wall_height`, `wall_base`), so walls meet level.
+- **Water**: it stands on dry land only (`pckStands`), not on islands under 9 sq km, and ends in a
+  tower at the water's edge. It carries straight on over water under about 50 m wide, and leaves a gap
+  where a street bridge's deck passes its end.
+- **Gates**: about every `fltGateSpacing` (1,200 m; 0 for none), each where a district border's
+  arterial meets the wall, plus one at the end of every downtown highway. A street runs through a
+  16 m wide, 9.5 m high opening, with lights at the side roads. Only where there is city both sides.
+- **Side roads**: one along each side, as the highways' frontage roads (`CityHighwayStreets`); all
+  other streets end there in junctions.
+- **Under it**: drains pass beneath about every 380 m (`arrDrains`, read by `CitySewer`), and the subway
+  runs under as it does everywhere. Guards come later.
+- **Downtown highways**: the route turns to meet its gate squarely. The deck comes down to the ground
+  160 m short of the wall, at a cross street with lights that joins both frontage roads; an avenue
+  carries on through the gate. Where the water is in the way, the highway ends the same way at the
+  nearest dry, fairly level place inland, with no avenue.
+- **Sea wall** (`bolSeaWall`, off; `CitySeaWall`): a wall as big as the others in the water 14 to 44 m off
+  the coast: the band between two contours of a blurred map of the sea on a 20 m grid. Lakes and islands
+  under 9 sq km are left out. It opens under itself for bridges, and there are no piers behind it.
+- **Check**: `tools/check_highways.gd --walls` (and `--sea`) also drives the gates, the corners' side roads
+  and the downtown highways' ends. `tools/city_map.gd --walls` draws walls dark red, gates yellow.
+- **Open**: gates always stand open (doors and guards later); no way up onto the walls; no gates or
+  roads in farmland, where the walls carry on; steep side roads on steep shore hills.
 
 ### M7 sewers (as built, first pass)
 

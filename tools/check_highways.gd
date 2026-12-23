@@ -6,8 +6,11 @@ extends SceneTree
 ## - the on and off ramps nearest --at, from the highway to the street and back,
 ## - the roads under the deck, the frontage roads, and every street that ends at one.
 ##
+## In a walled city (--walls): the side roads round the wall's corners nearest --at, the gates
+## (through the wall), where the downtown highways end at a wall, and the streets by all of them.
+##
 ## godot --headless --path . -s tools/check_highways.gd -- --seed=55305 --preset=2 --at=0,0
-##   [--interchanges=1] [--ramps=1] [--left]
+##   [--interchanges=1] [--ramps=1] [--left] [--walls] [--sea] [--gates=2] [--ends=1]
 ## Prints each failure with its world position, and a count; the exit code is 1 if any failed.
 
 const FLT_STEP: float = 2.0
@@ -43,6 +46,8 @@ func _run() -> void:
 	var fltZ: float = 0.0
 	var intInterchanges: int = 1
 	var intRamps: int = 1
+	var intGates: int = 2
+	var intEnds: int = 1
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--seed="):
 			resSettings.intMasterSeed = strArg.trim_prefix("--seed=").to_int()
@@ -56,6 +61,14 @@ func _run() -> void:
 			intInterchanges = strArg.trim_prefix("--interchanges=").to_int()
 		elif strArg.begins_with("--ramps="):
 			intRamps = strArg.trim_prefix("--ramps=").to_int()
+		elif strArg.begins_with("--gates="):
+			intGates = strArg.trim_prefix("--gates=").to_int()
+		elif strArg.begins_with("--ends="):
+			intEnds = strArg.trim_prefix("--ends=").to_int()
+		elif strArg == "--walls":
+			resSettings.intRouteKind = CitySettings.RouteKind.WALL
+		elif strArg == "--sea":
+			resSettings.bolSeaWall = true
 		elif strArg == "--left":
 			resSettings.bolDriveOnLeft = true
 	objLayout = CityLayout.new(resSettings)
@@ -93,7 +106,19 @@ func _run() -> void:
 		return _ramp_spot(arrA[0], arrA[1]).distance_to(vc2At) < _ramp_spot(arrB[0], arrB[1]).distance_to(vc2At))
 	# The drives: [kind, path (x, z), starting height (NAN: the ground)].
 	var arrDrives: Array = []
+	if objHighways.walled():
+		_wall_drives(dicRoutes.values(), vc2At, intGates, intEnds, arrDrives)
+		arrX = arrX.filter(func(objX: CityHighways.Interchange) -> bool: return objX.bolStands)
 	for objX: CityHighways.Interchange in arrX.slice(0, intInterchanges):
+		if objX.bolWall:
+			print("[Check] Corner at %s" % _name(objX.vc2At + _shift(objX.vc2iFrame)))
+			for objLink: CityHighways.Link in objX.arrLinks:
+				for fltSide: float in [2.7, -2.7]:
+					var pckPath: PackedVector2Array = PackedVector2Array()
+					for intK: int in range(objLink.pckC.size()):
+						pckPath.append(objLink.pckC[intK] + objLink.pckN[intK] * fltSide + _shift(objX.vc2iFrame))
+					arrDrives.append(["street round a wall's corner", pckPath, NAN])
+			continue
 		print("[Check] Interchange at %s" % _name(objX.vc2At + _shift(objX.vc2iFrame)))
 		for objLink: CityHighways.Link in objX.arrLinks:
 			for fltLane: float in ([6.1, 10.1] if objLink.bolInner else [14.1]):
@@ -196,6 +221,54 @@ func _link_drive(objX: CityHighways.Interchange, objLink: CityHighways.Link, flt
 	arrDrives.append(["interchange " + ("inner link" if objLink.bolInner else "outer link"), pckPath, _arm(objX, objLink.intFrom, false, fltLane, 300.0)[1]])
 
 
+## Through the nearest gates, and off the nearest highways that end at a wall: down each
+## carriageway, over the cross street, along the avenue and through the gate, and back.
+func _wall_drives(arrRoutes: Array, vc2At: Vector2, intGates: int, intEnds: int, arrDrives: Array) -> void:
+	var arrGates: Array = []
+	var arrEnds: Array = []
+	for objRoute: CityHighways.Route in arrRoutes:
+		if objRoute.bolWall:
+			for fltGate: float in objRoute.pckCross:
+				arrGates.append([objRoute, fltGate, objRoute.point_at(fltGate) + _shift(objRoute.vc2iFrame)])
+			continue
+		for bolStart: bool in [true, false]:
+			arrEnds.append([objRoute, bolStart, objRoute.point_at(objRoute.fltTerm0 if bolStart else objRoute.fltTerm1) + _shift(objRoute.vc2iFrame)])
+	for arrList: Array in [arrGates, arrEnds]:
+		arrList.sort_custom(func(arrA: Array, arrB: Array) -> bool: return (arrA[2] as Vector2).distance_to(vc2At) < (arrB[2] as Vector2).distance_to(vc2At))
+	for arrGate: Array in arrGates.slice(0, intGates):
+		print("[Check] Gate at %s" % _name(arrGate[2]))
+		var objRoute: CityHighways.Route = arrGate[0]
+		var vc2N: Vector2 = objRoute.right_at(arrGate[1])
+		for fltWay: float in [1.0, -1.0]:
+			var vc2Side: Vector2 = CityHighways.right_of(vc2N) * 3.0 * fltWay
+			var vc2Far: Vector2 = vc2N * (objRoute.frontage_at(arrGate[1]) * fltWay)
+			arrDrives.append(["through a gate", PackedVector2Array([(arrGate[2] as Vector2) - vc2Far + vc2Side, (arrGate[2] as Vector2) + vc2Far + vc2Side]), NAN])
+	for arrEnd: Array in arrEnds.slice(0, intEnds):
+		print("[Check] Highway's end at %s" % _name(arrEnd[2]))
+		var objRoute: CityHighways.Route = arrEnd[0]
+		var bolStart: bool = arrEnd[1]
+		var fltDeck: float = objRoute.fltDeck0 if bolStart else objRoute.fltLength - objRoute.fltDeck1
+		var bolAvenue: bool = objRoute.bolAvenue0 if bolStart else objRoute.bolAvenue1
+		var fltTo: float = 0.0 if bolAvenue else (objRoute.fltTerm0 if bolStart else objRoute.fltLength - objRoute.fltTerm1)
+		for fltSide: float in [1.0, -1.0]:
+			for fltLane: float in [6.1, 10.1, 14.1]:
+				var pckPath: PackedVector2Array = PackedVector2Array()
+				var fltD: float = fltDeck + 320.0
+				while fltD >= fltTo:
+					var fltS: float = fltD if bolStart else objRoute.fltLength - fltD
+					# In to the avenue's lanes before the deck ends, and to the gate's one after the cross street.
+					var fltOff: float = lerpf(minf(fltLane, 10.5), fltLane, smoothstep(fltDeck + 5.0, fltDeck + 60.0, fltD))
+					fltOff = lerpf(3.0, fltOff, smoothstep(45.0, 105.0, fltD))
+					pckPath.append(objRoute.point_at(fltS) + objRoute.right_at(fltS) * (fltSide * fltOff) + _shift(objRoute.vc2iFrame))
+					fltD -= 5.0
+				var fltFar: float = fltDeck + 320.0 if bolStart else objRoute.fltLength - fltDeck - 320.0
+				var intK: int = clampi(roundi((fltFar - objRoute.pckS[0]) / (objRoute.pckS[1] - objRoute.pckS[0])), 0, objRoute.pckS.size() - 1)
+				arrDrives.append(["off a highway's end", pckPath, objRoute.pckTopR[intK] if fltSide > 0.0 else objRoute.pckTopL[intK]])
+				var pckBack: PackedVector2Array = pckPath.duplicate()
+				pckBack.reverse()
+				arrDrives.append(["onto a highway's end", pckBack, NAN])
+
+
 func _ramp_spot(objRoute: CityHighways.Route, intRamp: int) -> Vector2:
 	return objRoute.point_at(objRoute.pckRamps[intRamp]) + _shift(objRoute.vc2iFrame)
 
@@ -275,7 +348,7 @@ func _street_drives(arrDrives: Array) -> void:
 					break
 			if objRoad.fltWidth == CityHighways.FLT_CROSS_WIDTH and _is_crossing(objData, objRoad):
 				for fltSide: float in [3.0, -3.0]:
-					arrDrives.append(["road under the highway", PackedVector2Array([_on(objRoad, 0.0, fltSide) + vc2Shift, _on(objRoad, objRoad.length(), fltSide) + vc2Shift]), NAN])
+					arrDrives.append(["road under or through", PackedVector2Array([_on(objRoad, 0.0, fltSide) + vc2Shift, _on(objRoad, objRoad.length(), fltSide) + vc2Shift]), NAN])
 
 
 func _is_crossing(objData: CityCellData, objRoad: CityCellData.Road) -> bool:
@@ -295,7 +368,7 @@ func _on(objRoad: CityCellData.Road, fltS: float, fltSide: float) -> Vector2:
 
 func _drive(strKind: String, pckPath: PackedVector2Array, fltTop: float) -> void:
 	intDrives += 1
-	var strFail: String = _drive_fault(pckPath, fltTop, not (strKind.begins_with("ramp") or strKind.begins_with("interchange")))
+	var strFail: String = _drive_fault(pckPath, fltTop, not (strKind.begins_with("ramp") or strKind.begins_with("interchange") or strKind.contains("highway's end")))
 	var vc2iCount: Vector2i = dicKinds.get(strKind, Vector2i.ZERO)
 	dicKinds[strKind] = vc2iCount + Vector2i(1, 0 if strFail == "" else 1)
 	if strFail != "":

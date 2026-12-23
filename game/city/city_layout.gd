@@ -526,6 +526,8 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, maxf(resSettings.fltShoreParkWidth, 0.0))
 		CityPort.plan(objData, objRegion)
 		CityHighwayStreets.clear_piers(objData, objHighways)
+		if objHighways.objSeaWall.enabled():
+			objHighways.objSeaWall.clear_piers(objData)
 	objSubway.resolve_entrances(objData)
 	CitySewer.plan(objData)
 	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
@@ -1597,6 +1599,45 @@ func _make_water_bridges(objData: CityCellData) -> void:
 		objRoad.strName = CityNames.road_name(objRoad.intRoadId, objRoad.intClass)
 		_split_at_water(objData, objRoad, dicAvenues, arrKept, true)
 	objData.arrRoads = arrKept
+
+
+## Every street bridge's deck in a district or on its borders, whichever district draws it, and
+## fltReach past them (for the sea wall's openings). In the district's local metres.
+func bridges_near(objData: CityCellData, fltReach: float) -> Array[CityCellData.Road]:
+	var objScratch: CityCellData = CityCellData.new()
+	objScratch.vc2iCell = objData.vc2iCell
+	objScratch.fltOriginX = objData.fltOriginX
+	objScratch.fltOriginZ = objData.fltOriginZ
+	objScratch.pckPolygon = objData.pckPolygon
+	objScratch.arrNeighbours = objData.arrNeighbours
+	objScratch.bolShore = true
+	var arrOut: Array[CityCellData.Road] = []
+	var intCount: int = objData.pckPolygon.size()
+	for intI: int in range(intCount):
+		var vc2iOther: Vector2i = objData.arrNeighbours[intI]
+		if not edge_is_arterial(objData.vc2iCell, vc2iOther) or not (objData.bolBuilt or cell_builds(vc2iOther)):
+			continue
+		var objRoad: CityCellData.Road = CityCellData.Road.new()
+		objRoad.vc2A = objData.pckPolygon[intI]
+		objRoad.vc2B = objData.pckPolygon[(intI + 1) % intCount]
+		objRoad.intClass = CityCellData.RoadClass.ARTERIAL
+		objRoad.fltWidth = resSettings.fltArterialWidth
+		_split_at_water(objScratch, objRoad, {}, arrOut, true)
+	var arrGrown: Array[PackedVector2Array] = Geometry2D.offset_polygon(objData.pckPolygon, fltReach)
+	var dicAvenues: Dictionary = {}
+	for arrAvenue: Array in avenues_near(objData.vc2iCell):
+		dicAvenues[int(arrAvenue[2])] = [arrAvenue[0], arrAvenue[1]]
+		var pckPiece: PackedVector2Array = CityGeom.clip_segment_convex(arrAvenue[0], arrAvenue[1], CityGeom.positive(arrGrown[0]))
+		if pckPiece.size() < 2 or pckPiece[0].distance_to(pckPiece[1]) < 1.0:
+			continue
+		var objRoad: CityCellData.Road = CityCellData.Road.new()
+		objRoad.vc2A = pckPiece[0]
+		objRoad.vc2B = pckPiece[1]
+		objRoad.intClass = CityCellData.RoadClass.DIAGONAL
+		objRoad.fltWidth = resSettings.fltDiagonalWidth
+		objRoad.intRoadId = int(arrAvenue[2])
+		_split_at_water(objScratch, objRoad, dicAvenues, arrOut, true)
+	return arrOut
 
 
 ## Splits one road into its dry pieces and bridge pieces, added to arrOut (bolBridgesOnly:

@@ -58,7 +58,8 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var bolDriveOnLeft: bool = false
 
 @export_group("Highways and walls")
-## What the huge loops that split the city up are. Walls aren't made yet (they act as off).
+## What the huge loops that split the city up are. Downtown routes are highways in a walled
+## city too.
 @export var intRouteKind: int = RouteKind.HIGHWAY
 ## How far across a main loop is, about (the honeycomb the loops follow), metres. 9656 m is
 ## 6 miles.
@@ -93,6 +94,18 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var fltRaiseScale: float = 1800.0
 @export_range(0.0, 1.0) var fltRaiseLow: float = 0.3
 @export_range(0.0, 1.0) var fltRaiseHigh: float = 0.7
+
+@export_group("Giant walls")
+## A wall's thickness, and the lowest and highest it stands (it changes slowly between them), metres.
+@export var fltWallThickness: float = 30.0
+@export var fltWallHeightLow: float = 60.0
+@export var fltWallHeightHigh: float = 100.0
+## Gates through a wall are about this far apart, metres, each where a district border's road
+## meets it. 0: no gates (the sewers and the subway still pass underneath).
+@export var fltGateSpacing: float = 1200.0
+## Walled cities: a wall as big as the others also follows the coast, standing in the water just
+## off it, with openings where bridges cross. Off: the walls stop at the water's edge.
+@export var bolSeaWall: bool = false
 
 @export_group("Subway")
 ## Whether the city has a subway (CitySubway): loop lines, tunnels and stations deep under it.

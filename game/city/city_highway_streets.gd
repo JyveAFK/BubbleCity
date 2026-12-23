@@ -11,6 +11,10 @@ extends RefCounted
 ## - Roads cross under the deck only at the route's crossings (CityHighways.Route.pckCross):
 ##   a straight road square to the highway, with lights at both frontage roads.
 ## - The ramps' feet are one-way roads that end at (or start from) their cross street.
+## - Giant walls are fitted in the same way, only where they stand: a side road along each
+##   side, streets that end at it, and a road through at each gate. Where a downtown highway
+##   ends at a wall its frontage roads run on to the wall's side road, with a cross street and
+##   an avenue to the gate (_terminus).
 ## - Lots in the way are cleared; the block slabs are cut back to the frontage road's kerb
 ##   (CityCellData.arrCorridors, read by CityStreets), so no kerb runs across a road's mouth.
 
@@ -40,6 +44,10 @@ class Fit:
 	var arrNewVirtual: Array[CityCellData.Road] = []
 	## Junctions made: [Vector2 position, JunctionType, arms].
 	var arrNewJunctions: Array = []
+	## The ground the walls take, and the kerbed strips beside the avenues that run up to them
+	## (cut back to the walls' side roads once both are known).
+	var arrWalls: Array[PackedVector2Array] = []
+	var arrStrips: Array[PackedVector2Array] = []
 
 
 static func apply(objData: CityCellData, objHighways: CityHighways) -> void:
@@ -53,6 +61,9 @@ static func apply(objData: CityCellData, objHighways: CityHighways) -> void:
 		_route(objFit, arrNear[0], arrNear[1])
 	for arrNear: Array in objData.arrInterchanges:
 		_interchange(objFit, arrNear[0], arrNear[1])
+	for pckStrip: PackedVector2Array in objFit.arrStrips:
+		for pckLeft: PackedVector2Array in subtract(pckStrip, objFit.arrWalls):
+			_verge(objFit, CityGeom.positive(pckLeft), false)
 	if objFit.arrMiddles.is_empty():
 		return
 	_clear_lots(objFit)
@@ -74,13 +85,13 @@ static func _route(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vector2)
 	var intN: int = objRoute.pckC.size()
 	var intK: int = 0
 	while intK < intN:
-		if not rctNear.has_point(objRoute.pckC[intK] + vc2Shift):
+		if not objRoute.stands(intK) or not rctNear.has_point(objRoute.pckC[intK] + vc2Shift):
 			intK += 1
 			continue
-		var intFrom: int = maxi(intK - 1, 0)
-		while intK < intN and rctNear.has_point(objRoute.pckC[intK] + vc2Shift):
+		var intFrom: int = intK - 1 if intK > 0 and objRoute.stands(intK - 1) else intK
+		while intK < intN and objRoute.stands(intK) and rctNear.has_point(objRoute.pckC[intK] + vc2Shift):
 			intK += 1
-		_stretch(objFit, objRoute, vc2Shift, intFrom, mini(intK, intN - 1))
+		_stretch(objFit, objRoute, vc2Shift, intFrom, intK if intK < intN and objRoute.stands(intK) else intK - 1)
 
 
 static func _stretch(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vector2, intFrom: int, intTo: int) -> void:
@@ -92,18 +103,65 @@ static func _stretch(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vector
 	objFit.arrClear.append(_band(objRoute, vc2Shift, intFrom, intTo,
 		maxf(objFit.objHighways.resSettings.fltHighwayClear - CityHighways.FLT_FRONTAGE_OFFSET, fltKerb + 2.0)))
 	objFit.objData.arrCorridors.append(_band(objRoute, vc2Shift, intFrom, intTo, fltKerb))
+	if objRoute.bolWall:
+		objFit.arrWalls.append(_band(objRoute, vc2Shift, intFrom, intTo, fltKerb))
 	_route_verges(objFit, objRoute, vc2Shift, objRoute.pckS[intFrom], objRoute.pckS[intTo])
 	for fltSide: float in [1.0, -1.0]:
 		var pckLine: PackedVector2Array = PackedVector2Array()
 		for intK: int in range(intFrom, intTo + 1):
 			var fltS: float = objRoute.pckS[intK]
 			pckLine.append(objRoute.pckC[intK] + vc2Shift + CityHighways.right_of(objRoute.pckT[intK]) * (fltSide * objRoute.frontage_at(fltS)))
+		# On to a wall's side road, with a junction there.
+		if intFrom == 0 and objRoute.bolAvenue0:
+			pckLine[0] = objRoute.pckMeet0[0 if fltSide > 0.0 else 1] + vc2Shift
+			objFit.arrNewJunctions.append([pckLine[0], CityCellData.JunctionType.GIVE_WAY, 3])
+		if intTo == objRoute.pckC.size() - 1 and objRoute.bolAvenue1:
+			pckLine[pckLine.size() - 1] = objRoute.pckMeet1[0 if fltSide > 0.0 else 1] + vc2Shift
+			objFit.arrNewJunctions.append([pckLine[pckLine.size() - 1], CityCellData.JunctionType.GIVE_WAY, 3])
 		_frontage(objFit, pckLine, CitySettings.hash_ints([objRoute.intId, 91, int(fltSide)]))
 	for fltX: float in objRoute.pckCross:
 		var vc2C: Vector2 = objRoute.point_at(fltX) + vc2Shift
 		if not objFit.rctCell.grow(60.0).has_point(vc2C) or fltX < objRoute.pckS[intFrom] or fltX > objRoute.pckS[intTo]:
 			continue
 		_crossing(objFit, objRoute, vc2Shift, fltX)
+	if intFrom == 0 and objRoute.fltTerm0 >= 0.0:
+		_terminus(objFit, objRoute, vc2Shift, objRoute.pckS[0], objRoute.fltTerm0, objRoute.fltDeck0, objRoute.bolAvenue0)
+	if intTo == objRoute.pckC.size() - 1 and objRoute.fltTerm1 >= 0.0:
+		_terminus(objFit, objRoute, vc2Shift, objRoute.pckS[intTo], objRoute.fltTerm1, objRoute.fltDeck1, objRoute.bolAvenue1)
+	for fltX: float in objRoute.pckDrains:
+		if fltX > objRoute.pckS[intFrom] and fltX < objRoute.pckS[intTo]:
+			_drain(objFit, objRoute, vc2Shift, fltX)
+
+
+## Where a highway ends at a wall: the avenue from the wall's side road (at fltFrom along the
+## route), over the cross street at fltCross, to where the deck starts at fltDeck.
+static func _terminus(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vector2, fltFrom: float, fltCross: float, fltDeck: float, bolAvenue: bool) -> void:
+	var objRoad: CityCellData.Road = CityCellData.Road.new()
+	objRoad.vc2A = objRoute.point_at(fltFrom) + vc2Shift
+	objRoad.vc2B = objRoute.point_at(fltDeck) + vc2Shift
+	objRoad.fltWidth = CityHighways.FLT_TERM_WIDTH
+	objRoad.intLanes = 3
+	objRoad.bolCurved = true # It carries on as the deck.
+	objRoad.intRoadId = CitySettings.hash_ints([objRoute.intId, 95, roundi(fltCross)])
+	_add_road(objFit, objRoad)
+	objFit.arrNewJunctions.append([objRoute.point_at(fltCross) + vc2Shift, CityCellData.JunctionType.LIGHTS, 4 if bolAvenue else 3])
+	if bolAvenue:
+		objFit.arrNewJunctions.append([objRoad.vc2A, CityCellData.JunctionType.LIGHTS, 4])
+
+
+## A drain under a wall, from one side road to the other.
+static func _drain(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vector2, fltX: float) -> void:
+	var objRoad: CityCellData.Road = CityCellData.Road.new()
+	var vc2Out: Vector2 = objRoute.right_at(fltX) * objRoute.frontage_at(fltX)
+	objRoad.vc2A = objRoute.point_at(fltX) + vc2Shift - vc2Out
+	objRoad.vc2B = objRoute.point_at(fltX) + vc2Shift + vc2Out
+	var pckIn: PackedVector2Array = CityGeom.clip_segment_convex(objRoad.vc2A, objRoad.vc2B, objFit.objData.pckPolygon)
+	var bolWhole: bool = false
+	if pckIn.size() >= 2 and pckIn[0].distance_to(pckIn[1]) > 0.3:
+		objFit.objData.arrDrains.append(CityLayout._road_piece(objRoad, pckIn[0], pckIn[1]))
+		bolWhole = pckIn[0].distance_to(objRoad.vc2A) < 0.05 and pckIn[1].distance_to(objRoad.vc2B) < 0.05
+	if not bolWhole and objFit.rctCell.grow(25.0).intersects(box(PackedVector2Array([objRoad.vc2A, objRoad.vc2B])).grow(1.0)):
+		objFit.objData.arrVirtualDrains.append(objRoad)
 
 
 ## The ground a stretch of highway takes: from the frontage roads' middles on one side to the
@@ -116,9 +174,9 @@ static func _band(objRoute: CityHighways.Route, vc2Shift: Vector2, intFrom: int,
 		var vc2T: Vector2 = objRoute.pckT[intK]
 		var vc2C: Vector2 = objRoute.pckC[intK] + vc2Shift
 		if intK == 0:
-			vc2C -= vc2T * 3.0
+			vc2C -= vc2T * (8.0 if objRoute.bolAvenue0 else 3.0)
 		elif intK == objRoute.pckC.size() - 1:
-			vc2C += vc2T * 3.0
+			vc2C += vc2T * (8.0 if objRoute.bolAvenue1 else 3.0)
 		var vc2Out: Vector2 = CityHighways.right_of(vc2T) * (objRoute.frontage_at(objRoute.pckS[intK]) + fltExtra)
 		pckRight.append(vc2C + vc2Out)
 		pckLeft.append(vc2C - vc2Out)
@@ -138,6 +196,9 @@ static func _route_verges(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: V
 	for fltRamp: float in objRoute.pckRamps:
 		arrCuts.append(fltRamp - fltOpen)
 		arrCuts.append(fltRamp + fltOpen)
+	for fltDeck: float in [objRoute.fltDeck0, objRoute.fltDeck1]:
+		if is_finite(fltDeck):
+			arrCuts.append_array([fltDeck, fltDeck - 90.0, fltDeck + 90.0])
 	arrCuts.sort()
 	for intI: int in range(arrCuts.size() - 1):
 		var fltA: float = maxf(arrCuts[intI], fltS0)
@@ -150,6 +211,12 @@ static func _route_verges(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: V
 			if absf(fltMid - fltX) < FLT_CROSS_GAP:
 				bolCross = true
 		if bolCross:
+			continue
+		if objRoute.at_terminus(fltMid):
+			# The avenue or the low deck runs down the middle: ground only on either side of it.
+			var bolDeck: bool = fltMid > objRoute.fltDeck0 and fltMid < objRoute.fltDeck1
+			for fltSide: float in [1.0, -1.0]:
+				_verge_strip(objFit, objRoute, vc2Shift, fltA, fltB, fltSide, objRoute.fltHalf + 0.2 if bolDeck else CityHighways.FLT_TERM_WIDTH * 0.5)
 			continue
 		var bolFoot: bool = objRoute.ramp_u(fltMid) < fltOpen
 		var intParts: int = maxi(1, roundi((fltB - fltA) / 56.0))
@@ -168,6 +235,23 @@ static func _route_verges(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: V
 			pckLeft.reverse()
 			pckRight.append_array(pckLeft)
 			_verge(objFit, pckRight, false)
+
+
+## A strip of kerbed ground on one side of a route, from fltIn off its middle to the frontage
+## road's kerb.
+static func _verge_strip(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vector2, fltA: float, fltB: float, fltSide: float, fltIn: float) -> void:
+	var intParts: int = maxi(1, roundi((fltB - fltA) / 28.0))
+	var pckIn: PackedVector2Array = PackedVector2Array()
+	var pckOut: PackedVector2Array = PackedVector2Array()
+	for intJ: int in range(intParts + 1):
+		var fltS: float = lerpf(fltA, fltB, float(intJ) / float(intParts))
+		var vc2C: Vector2 = objRoute.point_at(fltS) + vc2Shift
+		var vc2N: Vector2 = objRoute.right_at(fltS) * fltSide
+		pckIn.append(vc2C + vc2N * fltIn)
+		pckOut.append(vc2C + vc2N * (objRoute.frontage_at(fltS) - CityHighways.FLT_FRONTAGE_WIDTH * 0.5))
+	pckOut.reverse()
+	pckIn.append_array(pckOut)
+	objFit.arrStrips.append(CityGeom.positive(pckIn))
 
 
 static func _verge(objFit: Fit, pckPoly: PackedVector2Array, bolGrass: bool) -> void:
@@ -230,13 +314,15 @@ static func _low_ramp(objFit: Fit, objRoute: CityHighways.Route, vc2Shift: Vecto
 # ---------------------------------------------------------------- round an interchange
 
 static func _interchange(objFit: Fit, objX: CityHighways.Interchange, vc2Shift: Vector2) -> void:
-	var fltFront: float = objFit.objHighways.resSettings.fltHighwayWidth * 0.5 + CityHighways.FLT_FRONTAGE_OFFSET
+	if not objX.bolStands:
+		return
+	var fltFront: float = objX.fltFront
 	var fltKerb: float = CityHighways.FLT_FRONTAGE_WIDTH * 0.5
 	objFit.arrMiddles.append(_outline(objX, vc2Shift, fltFront))
 	objFit.arrSkirts.append(_outline(objX, vc2Shift, fltFront + FLT_SKIRT))
 	objFit.arrClear.append(_outline(objX, vc2Shift, fltFront + maxf(objFit.objHighways.resSettings.fltHighwayClear - CityHighways.FLT_FRONTAGE_OFFSET, fltKerb + 2.0)))
 	objFit.objData.arrCorridors.append(_outline(objX, vc2Shift, fltFront + fltKerb))
-	_verge(objFit, _outline(objX, vc2Shift, fltFront - fltKerb), true)
+	_verge(objFit, _outline(objX, vc2Shift, fltFront - fltKerb), not objX.bolWall)
 	for objLink: CityHighways.Link in objX.arrLinks:
 		if objLink.bolInner:
 			continue
@@ -306,7 +392,6 @@ static func _frontage(objFit: Fit, pckLine: PackedVector2Array, intRoadId: int) 
 ## outside) the whole of it to the ones its markings must know of.
 static func _add_road(objFit: Fit, objRoad: CityCellData.Road) -> void:
 	objRoad.intClass = CityCellData.RoadClass.STREET
-	objRoad.intLanes = 1
 	objRoad.strName = CityNames.road_name(objRoad.intRoadId, objRoad.intClass)
 	var pckIn: PackedVector2Array = CityGeom.clip_segment_convex(objRoad.vc2A, objRoad.vc2B, objFit.objData.pckPolygon)
 	var bolWhole: bool = false
@@ -518,10 +603,12 @@ static func keep_out(objData: CityCellData, objHighways: CityHighways) -> Array[
 	for arrNear: Array in objData.arrRoutes:
 		var objRoute: CityHighways.Route = arrNear[0]
 		for intK: int in range(objRoute.pckC.size() - 1):
-			if rctNear.has_point(objRoute.pckC[intK] + (arrNear[1] as Vector2)):
+			if objRoute.stands(intK) and rctNear.has_point(objRoute.pckC[intK] + (arrNear[1] as Vector2)):
 				arrAreas.append(_band(objRoute, arrNear[1], intK, intK + 1, fltOut))
 	for arrNear: Array in objData.arrInterchanges:
-		arrAreas.append(_outline(arrNear[0], arrNear[1], objHighways.resSettings.fltHighwayWidth * 0.5 + objHighways.resSettings.fltHighwayClear))
+		var objX: CityHighways.Interchange = arrNear[0]
+		if objX.bolStands:
+			arrAreas.append(_outline(objX, arrNear[1], objX.fltFront + objHighways.resSettings.fltHighwayClear - CityHighways.FLT_FRONTAGE_OFFSET))
 	return arrAreas
 
 

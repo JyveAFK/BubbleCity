@@ -68,9 +68,9 @@ class Cut:
 
 
 static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilder]) -> void:
-	if objData.arrRoutes.is_empty() and objData.arrInterchanges.is_empty():
-		return
 	var objHighways: CityHighways = CityGen.objLayout.objHighways
+	if objData.arrRoutes.is_empty() and objData.arrInterchanges.is_empty() and not objHighways.objSeaWall.enabled():
+		return
 	var objOut: Out = Out.new()
 	objOut.objRoads = dicB["roads"]
 	objOut.objMarks = dicB["markings"]
@@ -83,9 +83,17 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 		arrWas.append(objB.bolTerrain)
 		objB.bolTerrain = false # Heights here are absolute.
 	for arrNear: Array in objData.arrRoutes:
-		_route(objData, objHighways, arrNear[0], arrNear[1], objOut)
+		if (arrNear[0] as CityHighways.Route).bolWall:
+			CityWallMesh.route(objData, objHighways, arrNear[0], arrNear[1], objOut)
+		else:
+			_route(objData, objHighways, arrNear[0], arrNear[1], objOut)
 	for arrNear: Array in objData.arrInterchanges:
-		_interchange(objData, arrNear[0], arrNear[1], objOut)
+		if (arrNear[0] as CityHighways.Interchange).bolWall:
+			CityWallMesh.corner(objData, objHighways, arrNear[0], arrNear[1], objOut)
+		else:
+			_interchange(objData, arrNear[0], arrNear[1], objOut)
+	if objHighways.objSeaWall.enabled():
+		CityWallMesh.sea_wall(objData, objHighways, objOut)
 	for intI: int in range(arrAll.size()):
 		arrAll[intI].bolTerrain = arrWas[intI]
 
@@ -186,8 +194,11 @@ static func _route(objData: CityCellData, _objHighways: CityHighways, objRoute: 
 	for intK: int in range(intLast):
 		if not _mine(objData, (objRoute.pckC[intK] + objRoute.pckC[intK + 1]) * 0.5 + vc2Shift):
 			continue
-		var arrA: Array[Cut] = _route_cuts(objRoute, vc2Shift, intK)
-		var arrB: Array[Cut] = _route_cuts(objRoute, vc2Shift, intK + 1)
+		var fltMid: float = (objRoute.pckS[intK] + objRoute.pckS[intK + 1]) * 0.5
+		if fltMid < objRoute.fltDeck0 or fltMid > objRoute.fltDeck1:
+			continue # Past where it ends at a wall.
+		var arrA: Array[Cut] = _route_cuts(objRoute, vc2Shift, intK, objOut)
+		var arrB: Array[Cut] = _route_cuts(objRoute, vc2Shift, intK + 1, objOut)
 		var bolLevel: bool = absf(arrA[0].fltTop - arrA[1].fltTop) < 0.3 and absf(arrB[0].fltTop - arrB[1].fltTop) < 0.3
 		if bolLevel:
 			# One median down the middle, standing on the higher side.
@@ -199,7 +210,7 @@ static func _route(objData: CityCellData, _objHighways: CityHighways, objRoute: 
 			if not objRoute.pckRamps.is_empty():
 				_ramp(objRoute, arrA[intSide], arrB[intSide], intK, objOut)
 		# The girders' ends at the gates, where the thinner links take over.
-		if intK == 0 or intK == intLast - 1:
+		if (intK == 0 and objRoute.fltTerm0 < 0.0) or (intK == intLast - 1 and objRoute.fltTerm1 < 0.0):
 			for objEnd: Cut in (arrA if intK == 0 else arrB):
 				var vc3Out: Vector3 = Vector3(objRoute.pckT[intK].x, 0.0, objRoute.pckT[intK].y) * (-1.0 if intK == 0 else 1.0)
 				objOut.objHigh.quad_out(objEnd.at3(0.0), objEnd.at3(objRoute.fltHalf), objEnd.at3(objRoute.fltHalf, -CityHighways.FLT_DECK_THICKNESS),
@@ -208,10 +219,19 @@ static func _route(objData: CityCellData, _objHighways: CityHighways, objRoute: 
 
 ## A route's cuts at point intK: the right carriageway's (offsets to the right), then the
 ## left one's (offsets to the left).
-static func _route_cuts(objRoute: CityHighways.Route, vc2Shift: Vector2, intK: int) -> Array[Cut]:
+static func _route_cuts(objRoute: CityHighways.Route, vc2Shift: Vector2, intK: int, objOut: Out) -> Array[Cut]:
 	var vc2C: Vector2 = objRoute.pckC[intK] + vc2Shift
 	var vc2N: Vector2 = CityHighways.right_of(objRoute.pckT[intK])
 	var arrOut: Array[Cut] = [_cut(vc2C, vc2N, objRoute.pckTopR[intK]), _cut(vc2C, -vc2N, objRoute.pckTopL[intK])]
+	# Where it comes down to the street at a wall it lies on the ground, whichever way that tilts.
+	var fltStreet: float = objRoute.on_street(objRoute.pckS[intK])
+	if fltStreet > 0.0:
+		for objCut: Cut in arrOut:
+			var fltIn: float = objOut.ground(vc2C)
+			var fltOut: float = objOut.ground(objCut.at(objRoute.fltHalf))
+			objCut.fltLevel = objRoute.fltHalf * 0.5
+			objCut.fltTop = lerpf(objCut.fltTop, maxf((fltIn + fltOut) * 0.5, objOut.ground(objCut.at(objCut.fltLevel))) + 0.04, fltStreet)
+			objCut.fltTilt = (fltOut - fltIn) / objRoute.fltHalf * fltStreet
 	return arrOut
 
 

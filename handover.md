@@ -62,7 +62,9 @@ Known open items:
 2. Sea wall top z-fighting: the wall face shared a plane with the park slab's side. The face now stands 3 cm out. Not seen directly in the cloud render, so check it in game.
 3. Footpath gaps: strips left wedge gaps where the shoreline turns. Wedges are filled.
 
-**Highways and walls** (Jyve 2026-12-22): PRs 31 to 33 made the loops; round 4 rebuilt them so a car can drive all of it (`city_highways.gd`, `city_highway_streets.gd`, `city_highway_mesh.gd`, title "Big loops"). `tools/check_highways.gd` drives a car's shape along them: run it after any change to highways or streets (ask before running Godot). Islands a highway crosses get their own on/off ramps, and `bolRamps` in the city settings turns all ramps off (Jyve 2026-12-22). Next, once Jyve says go: walls (Jyve liked the older generation for these, commit 8c33616), gates every few km, the sea wall option
+**Highways and walls** (Jyve 2026-12-22): PRs 31 to 33 made the loops; round 4 rebuilt them so a car can drive all of it (`city_highways.gd`, `city_highway_streets.gd`, `city_highway_mesh.gd`, title "Big loops"). `tools/check_highways.gd` drives a car's shape along them: run it after any change to highways or streets (ask before running Godot). Islands a highway crosses get their own on/off ramps, and `bolRamps` in the city settings turns all ramps off (Jyve 2026-12-22).
+
+**Giant walls** (Jyve's go 2026-12-23): title "Big loops" Walls. Walls along the loops, gates lined up with arterials, drains underneath, downtown highways ending at a gate, and `bolSeaWall` in the city settings for a wall along the coast (`city_wall_mesh.gd`, `city_sea_wall.gd`; docs/DESIGN.md "Giant walls, gates and the sea wall"). Tested in Godot in the cloud; awaiting Jyve's in-game check.
 
 ## 6. Next
 
