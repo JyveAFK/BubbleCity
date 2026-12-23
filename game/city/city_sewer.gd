@@ -141,7 +141,8 @@ static func plan(objData: CityCellData) -> void:
 	# entrances; outfalls to the water come later.
 	if not objData.bolBuilt or objData.bolCoast:
 		return
-	for objRoad: CityCellData.Road in objData.arrRoads:
+	# (And the ways under a giant wall between its gates.)
+	for objRoad: CityCellData.Road in objData.arrRoads + objData.arrDrains:
 		if objRoad.intClass == CityCellData.RoadClass.ALLEY or objRoad.intDeck != CityCellData.Deck.GROUND:
 			continue
 		if objRoad.length() < FLT_MIN_ROAD:
@@ -149,7 +150,7 @@ static func plan(objData: CityCellData) -> void:
 		objPlan.arrTubes.append(_tube_for(objRoad, true))
 	# The tunnels under what the neighbours draw: the borders (the lower-numbered district draws
 	# them) and the stubs of their streets that end on this district's borders.
-	for objRoad: CityCellData.Road in objData.arrVirtualRoads:
+	for objRoad: CityCellData.Road in objData.arrVirtualRoads + objData.arrVirtualDrains:
 		if objRoad.intClass == CityCellData.RoadClass.ALLEY or objRoad.intClass == CityCellData.RoadClass.DIAGONAL:
 			continue
 		if objRoad.intBorderEdge < 0 and objRoad.length() > 20.0:

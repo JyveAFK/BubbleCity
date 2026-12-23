@@ -24,8 +24,9 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
-- `city_highways.gd`: the big highway network: regions, whole routes (curve, height, ramps, crossings), interchanges and their one-way links; `near()` gives what reaches a district (docs/DESIGN.md "Highways and walls").
-- `city_highway_streets.gd`: fits a district's streets round the highways: frontage roads, junctions where streets end, roads under the deck, ramp feet, cleared lots.
+- `city_highways.gd`: the big loops, as highways or giant walls: regions, whole routes (curve, height, ramps, crossings), interchanges and their one-way links; where walls stand, their gates and corners, and where downtown highways end at one; `near()` gives what reaches a district (docs/DESIGN.md "Highways and walls").
+- `city_highway_streets.gd`: fits a district's streets round the highways and giant walls: frontage roads, junctions where streets end, roads under the deck, ramp feet, cleared lots.
+- `city_sea_wall.gd`: the optional giant sea wall (walled cities): tells sea from lakes, the pieces of wall in a district, and the openings bridges need.
 - `city_sewer.gd`: the storm drains of one cell (M7): tunnels under every arterial, diagonal and street, trench entrances in low lots, where tunnel walls open into each other, `carve` (holes in the road sheet and slabs). Stored in `CityCellData.objSewer`; made at the end of `make_cell`.
 - `city_subway.gd`: the subway's data (M8): stations at district corners on a 2 km grid, loop lines on a 6 km grid with interchanges, smoothed paths, track depth, entrances, hall kinds, platform stairs (`accesses_of`, dogleg stairs at interchanges), hub size (`hub_radius`), and the extra rooms and corridors at interchanges (`plan_rooms`: a room at each line's stair heads, junction rooms for loop corridors), train timetable (`train_at`), street holes (`holes_for`); asked per district by the mesher (`stations_of`, `loops_near`, `entrance_shafts`).
 - `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values.
@@ -51,6 +52,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
 - `city_highway_mesh.gd`: meshes the highways in a district (decks, barriers, lines, lamps, pillars, ramps, interchange links) into the roads, markings, "highway" and collision surfaces.
+- `city_wall_mesh.gd`: meshes the giant walls (sides, walkway, buttresses, towers, gates) and the sea wall into the "highway" and collision surfaces; called by `city_highway_mesh.gd`.
 - `city_sewer_mesh.gd`: meshes the drains into the "sewer" surface (render layer 2, not lit by the Sun) and the trench entrances (walls, ramp, mouth, railings) into "low" and "details", with collision.
 - `city_subway_mesh.gd`: meshes the subway into the "subway" surface (render layer 2) and collision: tunnels, platform halls, concourse hub and extra interchange rooms with their corridors, stairs (with sealed doorway portals), entrance buildings.
 - `city_trains.gd`: moving subway trains near the camera (built from `CitySubway.train_at`) and riding them (R key, `FlyCamera.bolFrozen`).
@@ -65,7 +67,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11).
-- `tools/check_highways.gd`: builds the real districts near a spot and drives a car's shape along every highway link, ramp, frontage road and street mouth, listing anything in the way.
+- `tools/check_highways.gd`: builds the real districts near a spot and drives a car's shape along every highway link, ramp, frontage road and street mouth, listing anything in the way. `--walls`: gates, corners and highway ends at walls too.
 
 ## Where to start for common jobs
 

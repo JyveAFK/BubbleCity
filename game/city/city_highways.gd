@@ -21,6 +21,19 @@ extends RefCounted
 ##   than they leave, and links come down along their way, so links that cross in plan pass
 ##   over each other.
 ##
+## In a walled city (CitySettings.RouteKind.WALL) the loops are giant walls instead (drawn by
+## CityWallMesh) and only the downtown routes are highways:
+## - A wall is a Route too (bolWall): less smoothed, so it keeps to the district borders. It
+##   runs from corner to corner past the ends of any downtown routes, and three walls meet in a
+##   round tower (an Interchange with bolWall, whose links are just the side roads' curves).
+## - It stands on dry land only (pckStands), not on small islands, and ends in a tower at the
+##   water's edge.
+## - Its pckCross are gates: one where each downtown route ends, the rest where a border road
+##   meets the wall, about fltGateSpacing apart.
+## - A downtown route turns to meet its gate squarely. Its deck comes down to the ground before
+##   the wall (its terminus): a cross street joins it to the frontage roads, and an avenue
+##   carries on through the gate.
+##
 ## Sideways distances are to the right of the way a route or link runs (x, z with z south:
 ## right of (dx, dz) is (-dz, dx)), unless said otherwise.
 
@@ -96,6 +109,36 @@ const FLT_RAMP_SQUEEZE: float = 0.7
 const FLT_FRONTAGE_OFFSET: float = 9.0
 const FLT_FRONTAGE_RAMP: float = 6.0
 const FLT_FRONTAGE_WIDTH: float = 11.0
+## Walls: the tightest bend, how far the last stretch to a corner is straightened over, the
+## distance from a corner's middle to where the side roads start to curve round it, and the
+## side roads' middle's distance from the wall's face.
+const FLT_WALL_RADIUS: float = 110.0
+const FLT_WALL_STRAIGHT: float = 320.0
+const FLT_WALL_GATE: float = 90.0
+const FLT_WALL_FRONT: float = 13.0
+## Half the width of a gate's opening, and the least it is from the wall's ends.
+const FLT_GATE_HALF: float = 8.0
+const FLT_GATE_END: float = 170.0
+## Dry stretches of wall shorter than this aren't built.
+const FLT_WALL_LEAST: float = 100.0
+## It is built straight across water narrower than this many stretches.
+const INT_WALL_SPAN: int = 4
+## Drains under the wall are about this far apart.
+const FLT_DRAIN_SPACING: float = 380.0
+## The wall's height changes over about this far; the ground under it is evened out over
+## FLT_WALL_GROUND.
+const FLT_WALL_SCALE: float = 1400.0
+const FLT_WALL_GROUND: float = 220.0
+
+## Where a highway ends at a wall: its cross street's distance from the wall's middle, how far
+## past the cross street the deck starts, how long it takes to leave the lie of the street,
+## the avenue's width, and how much of the route bends to meet the wall squarely.
+const FLT_TERM_CROSS: float = 112.0
+const FLT_TERM_DECK: float = 48.0
+const FLT_TERM_BLEND: float = 60.0
+const FLT_TERM_WIDTH: float = 26.0
+const FLT_TERM_BEND: float = 700.0
+
 ## The road that crosses under the deck from one frontage road to the other.
 const FLT_CROSS_WIDTH: float = 12.0
 
@@ -139,6 +182,44 @@ class Route:
 	var pckCross: PackedFloat32Array = PackedFloat32Array()
 	var fltHalf: float = 22.5
 	var rctBox: Rect2
+	## A giant wall, not a highway. pckTopR is its walkway's height and pckGround the evened-out
+	## ground its height is measured from.
+	var bolWall: bool = false
+	## The frontage roads' middles' distance from fltHalf.
+	var fltFront: float = 9.0
+	## How far from each end the pckS part starts and stops.
+	var fltInset0: float = 450.0
+	var fltInset1: float = 450.0
+	## 1 where it is built (highways: everywhere).
+	var pckStands: PackedByteArray = PackedByteArray()
+	## Walls: whether each end is joined to the tower at its corner; where downtown routes end
+	## on it (not all have a gate); where drains pass underneath.
+	var bolTie0: bool = false
+	var bolTie1: bool = false
+	var pckTermini: PackedFloat32Array = PackedFloat32Array()
+	var pckDrains: PackedFloat32Array = PackedFloat32Array()
+	## Highways that end at a wall: the end's cross street (-1: an interchange there), whether
+	## the avenue reaches the wall's side road, and there the points where the frontage roads
+	## meet that road (right and left). The deck is only built from fltDeck0 to fltDeck1.
+	var fltTerm0: float = -1.0
+	var fltTerm1: float = -1.0
+	var bolAvenue0: bool = false
+	var bolAvenue1: bool = false
+	var pckMeet0: PackedVector2Array = PackedVector2Array()
+	var pckMeet1: PackedVector2Array = PackedVector2Array()
+	var fltDeck0: float = -INF
+	var fltDeck1: float = INF
+
+	func stands(intK: int) -> bool:
+		return pckStands[intK] == 1
+
+	## True beside or under the low start of a deck that ends at a wall, and along its avenue.
+	func at_terminus(fltS: float) -> bool:
+		return fltS < fltDeck0 + 90.0 or fltS > fltDeck1 - 90.0
+
+	## 1 where a deck that ends at a wall lies on the street, to 0 where it has its own height.
+	func on_street(fltS: float) -> float:
+		return 1.0 - smoothstep(0.0, CityHighways.FLT_TERM_BLEND, minf(fltS - fltDeck0, fltDeck1 - fltS))
 
 	## The middle of the route fltS from its start.
 	func point_at(fltS: float) -> Vector2:
@@ -168,7 +249,7 @@ class Route:
 
 	## The frontage roads' distance from the route's middle.
 	func frontage_at(fltS: float) -> float:
-		return fltHalf + CityHighways.FLT_FRONTAGE_OFFSET + CityHighways.FLT_FRONTAGE_RAMP * (1.0 - smoothstep(440.0, CityHighways.FLT_RAMP_ZONE, ramp_u(fltS)))
+		return fltHalf + fltFront + CityHighways.FLT_FRONTAGE_RAMP * (1.0 - smoothstep(440.0, CityHighways.FLT_RAMP_ZONE, ramp_u(fltS)))
 
 	## A ramp's middle's distance from the route's middle: from the hard shoulder out to beside
 	## the deck.
@@ -241,6 +322,11 @@ class Interchange:
 	var fltHeight: float = 0.0
 	var arrLinks: Array[Link] = []
 	var rctBox: Rect2
+	## The frontage roads' distance from the arms' middles.
+	var fltFront: float = 31.5
+	## Where three walls meet; bolStands: on dry land, so there is a tower.
+	var bolWall: bool = false
+	var bolStands: bool = true
 
 
 var objLayout: CityLayout
@@ -261,6 +347,7 @@ var dicInterchanges: Dictionary[String, Interchange] = {}
 var dicAnchorKept: Dictionary[String, bool] = {}
 ## The water field at a lattice point (see wet_at).
 var dicWet: Dictionary[Vector2i, float] = {}
+var objSeaWall: CitySeaWall
 
 
 func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings, objRegionIn: CityRegion, intSeedIn: int) -> void:
@@ -269,10 +356,16 @@ func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings, objRegionIn: Ci
 	objRegion = objRegionIn
 	intSeed = intSeedIn
 	fltCell = maxf(resSettings.fltCellSize, 50.0)
+	objSeaWall = CitySeaWall.new(self)
 
 
 func enabled() -> bool:
-	return resSettings.intRouteKind == CitySettings.RouteKind.HIGHWAY
+	return resSettings.intRouteKind != CitySettings.RouteKind.NONE
+
+
+## True if the big loops are walls (the downtown routes are highways all the same).
+func walled() -> bool:
+	return resSettings.intRouteKind == CitySettings.RouteKind.WALL
 
 
 ## 1 where traffic keeps right, -1 where it keeps left: the side of a route (seen along it)
@@ -480,6 +573,8 @@ func _walk(vc2iFrame: Vector2i, vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2
 	var vc2iCurP: Vector2i = vc2iP
 	var vc2iCurQ: Vector2i = vc2iQ
 	var vc2iCurR: Vector2i = vc2iR
+	# A wall runs on past the end of a downtown route.
+	var bolPast: bool = walled() and edge_level(vc2iP, vc2iQ) == Level.MAIN
 	for intStep: int in range(INT_WALK_MAX):
 		var arrFar: Array = _far_corner(vc2iCurP, vc2iCurQ, vc2iCurR)
 		if arrFar.is_empty():
@@ -487,8 +582,10 @@ func _walk(vc2iFrame: Vector2i, vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2
 		var vc2iS: Vector2i = arrFar[0]
 		pckPts.append((arrFar[1] as Vector2) + _shift(vc2iCurP, vc2iFrame))
 		arrEdges.append([vc2iCurP, vc2iCurQ, vc2iCurR, vc2iS])
-		var bolQS: bool = edge_level(vc2iCurQ, vc2iS) != Level.NONE
-		var bolPS: bool = edge_level(vc2iCurP, vc2iS) != Level.NONE
+		var intQS: int = edge_level(vc2iCurQ, vc2iS)
+		var intPS: int = edge_level(vc2iCurP, vc2iS)
+		var bolQS: bool = intQS == Level.MAIN or (intQS != Level.NONE and not bolPast)
+		var bolPS: bool = intPS == Level.MAIN or (intPS != Level.NONE and not bolPast)
 		if bolQS and bolPS:
 			arrEnd = _sorted3(vc2iCurP, vc2iCurQ, vc2iS)
 			break
@@ -562,13 +659,32 @@ func _make_route(arrStart: Array[Vector2i], vc2iP: Vector2i, vc2iQ: Vector2i, vc
 	objRoute.intLevel = edge_level(vc2iP, vc2iQ)
 	objRoute.strKey = _edge_key(vc2iP, vc2iQ)
 	objRoute.intId = CitySettings.hash_ints([intSeed, 73, mini(vc2iP.x, vc2iQ.x), mini(vc2iP.y, vc2iQ.y), maxi(vc2iP.x, vc2iQ.x), maxi(vc2iP.y, vc2iQ.y)])
-	objRoute.fltHalf = resSettings.fltHighwayWidth * 0.5
+	objRoute.bolWall = walled() and objRoute.intLevel == Level.MAIN
+	objRoute.fltHalf = (resSettings.fltWallThickness if objRoute.bolWall else resSettings.fltHighwayWidth) * 0.5
+	if objRoute.bolWall:
+		objRoute.fltFront = FLT_WALL_FRONT
+		objRoute.fltInset0 = FLT_WALL_GATE
+		objRoute.fltInset1 = FLT_WALL_GATE
 	_shape(objRoute, pckChain)
 	if objRoute.fltLength < FLT_MIN_ROUTE:
+		return null
+	if objRoute.bolWall:
+		_wall_profile(objRoute, dicWalk)
+		return objRoute
+	var bolTerminus: bool = walled()
+	if bolTerminus and not (_aim(objRoute, true) and _aim(objRoute, false)):
 		return null
 	if resSettings.bolRamps and resSettings.fltJunctionMinDistance > 0.0:
 		_place_island_ramps(objRoute)
 		_place_ramp(objRoute, vc2iP, vc2iQ)
+	if bolTerminus and not (_terminus(objRoute, true) and _terminus(objRoute, false)):
+		return null
+	if bolTerminus:
+		# No ramps where the deck comes down.
+		for intI: int in range(objRoute.pckRamps.size() - 1, -1, -1):
+			if minf(objRoute.pckRamps[intI] - objRoute.fltTerm0, objRoute.fltTerm1 - objRoute.pckRamps[intI]) < FLT_RAMP_ZONE + 260.0:
+				objRoute.pckRamps.remove_at(intI)
+				objRoute.pckSqueeze.remove_at(intI)
 	_profile(objRoute)
 	return objRoute
 
@@ -577,12 +693,19 @@ func _make_route(arrStart: Array[Vector2i], vc2iP: Vector2i, vc2iQ: Vector2i, vc
 ## length, and drawn onto a straight line for the last stretch to each interchange.
 func _shape(objRoute: Route, pckChain: PackedVector2Array) -> void:
 	var pckEven: PackedVector2Array = _even(pckChain, FLT_FINE)
-	var fltSigma: float = 45.0 * float(maxi(resSettings.intRouteSmoothing, 1)) / FLT_FINE
+	var fltSigma: float = (55.0 if objRoute.bolWall else 45.0 * float(maxi(resSettings.intRouteSmoothing, 1))) / FLT_FINE
+	var fltRadius: float = FLT_WALL_RADIUS if objRoute.bolWall else FLT_MIN_RADIUS
 	var pckOut: PackedVector2Array = PackedVector2Array()
-	# Smoothed further until no bend is tighter than FLT_MIN_RADIUS.
+	# Smoothed further until no bend is tighter than that.
 	for intTry: int in range(8):
-		pckOut = _straight_ends(_even(_blur(pckEven, fltSigma), FLT_FINE))
-		if _tightest(pckOut) >= FLT_MIN_RADIUS:
+		var pckSmooth: PackedVector2Array = _even(_blur(pckEven, fltSigma), FLT_FINE)
+		if objRoute.bolWall:
+			# Off along the corner's own borders: three borders are never close together there.
+			var intLast: int = pckChain.size() - 1
+			pckOut = _straight_ends(pckSmooth, FLT_WALL_STRAIGHT, (pckChain[1] - pckChain[0]).normalized(), (pckChain[intLast - 1] - pckChain[intLast]).normalized())
+		else:
+			pckOut = _straight_ends(pckSmooth, 1300.0)
+		if _tightest(pckOut) >= fltRadius:
 			break
 		fltSigma *= 1.35
 	_set_curve(objRoute, pckOut)
@@ -608,13 +731,17 @@ static func _tightest(pckLine: PackedVector2Array) -> float:
 
 
 ## A route's curve with its last stretch to each interchange drawn onto a straight line.
-static func _straight_ends(pckP: PackedVector2Array) -> PackedVector2Array:
+## The lines point where the curve is fltReach on, unless their directions are given.
+static func _straight_ends(pckP: PackedVector2Array, fltReach: float, vc2Dir0: Vector2 = Vector2.ZERO, vc2Dir1: Vector2 = Vector2.ZERO) -> PackedVector2Array:
 	var fltLen: float = float(pckP.size() - 1) * pckP[0].distance_to(pckP[1])
-	var fltFar: float = minf(1300.0, fltLen * 0.42)
+	var fltFar: float = minf(fltReach, fltLen * 0.42)
 	var intFar: int = clampi(roundi(fltFar / FLT_FINE), 1, pckP.size() - 1)
 	var intN: int = pckP.size()
 	var vc2D0: Vector2 = (pckP[intFar] - pckP[0]).normalized()
 	var vc2D1: Vector2 = (pckP[intN - 1 - intFar] - pckP[intN - 1]).normalized()
+	if vc2Dir0 != Vector2.ZERO:
+		vc2D0 = vc2Dir0
+		vc2D1 = vc2Dir1
 	var pckOut: PackedVector2Array = pckP.duplicate()
 	for intK: int in range(intFar + 1):
 		var fltS: float = float(intK) * FLT_FINE
@@ -700,8 +827,8 @@ func _on_city(objRoute: Route, fltS: float) -> bool:
 ## road crossing, down to a ramp's reach beside ramps, level into the interchanges, and never
 ## steeper than FLT_SLOPE.
 func _profile(objRoute: Route) -> void:
-	var fltFrom: float = FLT_GATE
-	var fltTo: float = objRoute.fltLength - FLT_GATE
+	var fltFrom: float = objRoute.fltInset0
+	var fltTo: float = objRoute.fltLength - objRoute.fltInset1
 	var intN: int = maxi(4, roundi((fltTo - fltFrom) / FLT_STEP))
 	var fltStep: float = (fltTo - fltFrom) / float(intN)
 	for intK: int in range(intN + 1):
@@ -720,6 +847,12 @@ func _profile(objRoute: Route) -> void:
 		var bolWet: bool = objRegion.is_water(arrW[0], arrW[1])
 		objRoute.pckWet.append(1 if bolWet else 0)
 		objRoute.pckGround.append(maxf(fltG, 0.0) if bolWet else fltG)
+		objRoute.pckStands.append(1)
+	# The deck starts and stops at a cut.
+	if objRoute.fltTerm0 >= 0.0:
+		objRoute.fltDeck0 = objRoute.pckS[roundi((objRoute.fltTerm0 + FLT_TERM_DECK - fltFrom) / fltStep)]
+	if objRoute.fltTerm1 >= 0.0:
+		objRoute.fltDeck1 = objRoute.pckS[roundi((objRoute.fltTerm1 - FLT_TERM_DECK - fltFrom) / fltStep)]
 	# Where roads could cross: the ramps' cross street, and every fltCrossingSpacing or so. At
 	# every other one the deck is raised if need be; between those only where it is high anyway.
 	var fltClear: float = resSettings.fltHighwayClearance + FLT_DECK_THICKNESS + 0.8
@@ -766,11 +899,19 @@ func _profile(objRoute: Route) -> void:
 	var fltH0: float = interchange_height(arrV0[0], arrV0[1])
 	var fltH1: float = interchange_height(arrV1[0], arrV1[1])
 	var fltFlat: float = FLT_GATE + FLT_APPROACH + 60.0
+	var bolLift0: bool = objRoute.fltTerm0 < 0.0
+	var bolLift1: bool = objRoute.fltTerm1 < 0.0
 	for intK: int in range(intN + 1):
 		var fltD0: float = maxf(objRoute.pckS[intK] - fltFlat, 0.0) * FLT_SLOPE
 		var fltD1: float = maxf(objRoute.fltLength - fltFlat - objRoute.pckS[intK], 0.0) * FLT_SLOPE
-		pckH[intK] = clampf(pckH[intK], fltH0 - fltD0, fltH0 + fltD0)
-		pckH[intK] = clampf(pckH[intK], fltH1 - fltD1, fltH1 + fltD1)
+		if bolLift0:
+			pckH[intK] = clampf(pckH[intK], fltH0 - fltD0, fltH0 + fltD0)
+		if bolLift1:
+			pckH[intK] = clampf(pckH[intK], fltH1 - fltD1, fltH1 + fltD1)
+	if not bolLift0:
+		_come_down(objRoute, pckH, objRoute.fltDeck0, 1.0)
+	if not bolLift1:
+		_come_down(objRoute, pckH, objRoute.fltDeck1, -1.0)
 	# No steeper than the slope, filling dips rather than cutting tops.
 	for intK: int in range(1, intN + 1):
 		pckH[intK] = maxf(pckH[intK], pckH[intK - 1] - fltStep * FLT_SLOPE)
@@ -786,6 +927,10 @@ func _profile(objRoute: Route) -> void:
 		# Arriving carriageways climb to the interchange's upper level.
 		var fltGo: float = FLT_LIFT * (1.0 - smoothstep(FLT_GATE, FLT_GATE + FLT_APPROACH, objRoute.fltLength - objRoute.pckS[intK]))
 		var fltCome: float = FLT_LIFT * (1.0 - smoothstep(FLT_GATE, FLT_GATE + FLT_APPROACH, objRoute.pckS[intK]))
+		if not bolLift1:
+			fltGo = 0.0
+		if not bolLift0:
+			fltCome = 0.0
 		objRoute.pckTopR.append(fltTop + (fltGo if fltKeep > 0.0 else fltCome))
 		objRoute.pckTopL.append(fltTop + (fltCome if fltKeep > 0.0 else fltGo))
 	pckTry.sort()
@@ -797,6 +942,19 @@ func _profile(objRoute: Route) -> void:
 				bolHigh = false
 		if bolHigh or objRoute.pckRamps.has(fltX):
 			objRoute.pckCross.append(fltX)
+	for fltTerm: float in [objRoute.fltTerm0, objRoute.fltTerm1]:
+		if fltTerm >= 0.0:
+			objRoute.pckCross.append(fltTerm)
+
+
+## Keeps a deck low enough to come down to the ground at fltEnd, where it stops (fltWay: the
+## way along the route it leaves there).
+func _come_down(objRoute: Route, pckH: PackedFloat32Array, fltEnd: float, fltWay: float) -> void:
+	var intEnd: int = clampi(roundi((fltEnd - objRoute.pckS[0]) / (objRoute.pckS[1] - objRoute.pckS[0])), 0, pckH.size() - 1)
+	var fltG: float = objRoute.pckGround[intEnd]
+	for intK: int in range(pckH.size()):
+		var fltD: float = maxf((objRoute.pckS[intK] - fltEnd) * fltWay, 0.0)
+		pckH[intK] = minf(pckH[intK], maxf(fltG + fltD * FLT_SLOPE, objRoute.pckGround[intK] + 1.2 * smoothstep(0.0, FLT_TERM_BLEND, fltD)))
 
 
 func _raise_on(objRoute: Route, intK: int) -> float:
@@ -1065,6 +1223,348 @@ func _anchor_kept(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
 	return bolKeep
 
 
+# ---------------------------------------------------------------- walls
+
+## True if a wall may stand at a world point: dry, and not on a small island.
+func _wall_ground(fltX: float, fltZ: float) -> bool:
+	if objRegion.is_water(fltX, fltZ):
+		return false
+	var objHere: Route = Route.new()
+	objHere.vc2iFrame = objLayout.cell_at(fltX, fltZ)
+	return wet_at(fltX, fltZ) < 0.12 or _island_at(objHere, Vector2(fltX - float(objHere.vc2iFrame.x) * fltCell, fltZ - float(objHere.vc2iFrame.y) * fltCell)) == VC2I_NONE
+
+
+## The evened-out ground at a world point that a wall's height is measured from.
+func wall_base(fltX: float, fltZ: float) -> float:
+	return _lattice(fltX, fltZ, FLT_WALL_GROUND, func(intX: int, intZ: int) -> float:
+		return maxf(CityGen.ground_height(float(intX) * FLT_WALL_GROUND, float(intZ) * FLT_WALL_GROUND), 0.0))
+
+
+## How high a wall stands over wall_base there: slow noise between the two heights set, so walls
+## that meet are the same height where they do.
+func wall_height(fltX: float, fltZ: float) -> float:
+	var fltLow: float = minf(resSettings.fltWallHeightLow, resSettings.fltWallHeightHigh)
+	var fltHigh: float = maxf(resSettings.fltWallHeightLow, resSettings.fltWallHeightHigh)
+	return lerpf(fltLow, fltHigh, _lattice(fltX, fltZ, FLT_WALL_SCALE, func(intX: int, intZ: int) -> float:
+		return CitySettings.rand01([intSeed, 78, intX, intZ])))
+
+
+## Values on a square lattice blended smoothly between its points.
+static func _lattice(fltX: float, fltZ: float, fltStep: float, fnValue: Callable) -> float:
+	var intIx: int = floori(fltX / fltStep)
+	var intIz: int = floori(fltZ / fltStep)
+	var fltTx: float = smoothstep(0.0, 1.0, fltX / fltStep - float(intIx))
+	var fltTz: float = smoothstep(0.0, 1.0, fltZ / fltStep - float(intIz))
+	return lerpf(lerpf(fnValue.call(intIx, intIz), fnValue.call(intIx + 1, intIz), fltTx),
+		lerpf(fnValue.call(intIx, intIz + 1), fnValue.call(intIx + 1, intIz + 1), fltTx), fltTz)
+
+
+## Everything about a wall along its curve: where it stands, its height, gates and drains.
+func _wall_profile(objRoute: Route, dicWalk: Dictionary) -> void:
+	var fltFrom: float = objRoute.fltInset0
+	var fltTo: float = objRoute.fltLength - objRoute.fltInset1
+	var intN: int = maxi(4, roundi((fltTo - fltFrom) / FLT_STEP))
+	var fltStep: float = (fltTo - fltFrom) / float(intN)
+	for intK: int in range(intN + 1):
+		var fltS: float = fltFrom + fltStep * float(intK)
+		var vc2C: Vector2 = objRoute.point_at(fltS)
+		objRoute.pckS.append(fltS)
+		objRoute.pckC.append(vc2C)
+		objRoute.pckT.append(objRoute.tangent_at(fltS))
+		var arrW: Array[float] = _world(objRoute.vc2iFrame, vc2C)
+		var bolWet: bool = objRegion.is_water(arrW[0], arrW[1])
+		var fltBase: float = wall_base(arrW[0], arrW[1])
+		objRoute.pckWet.append(1 if bolWet else 0)
+		objRoute.pckStands.append(0 if bolWet else 1)
+		objRoute.pckGround.append(fltBase)
+		objRoute.pckTopR.append(fltBase + wall_height(arrW[0], arrW[1]))
+	objRoute.pckTopL = objRoute.pckTopR.duplicate()
+	_wall_shores(objRoute)
+	for bolStart: bool in [true, false]:
+		var bolTie: bool = objRoute.stands(0 if bolStart else intN)
+		for fltD: float in [0.0, FLT_WALL_GATE * 0.35, FLT_WALL_GATE * 0.7]:
+			var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltD if bolStart else objRoute.fltLength - fltD))
+			bolTie = bolTie and not objRegion.is_water(arrW[0], arrW[1]) and (fltD > 0.0 or _wall_ground(arrW[0], arrW[1]))
+		if bolStart:
+			objRoute.bolTie0 = bolTie
+		else:
+			objRoute.bolTie1 = bolTie
+	_place_gates(objRoute, dicWalk)
+
+
+## Leaves out the dry stretches that are too short or on a small island, and runs the others
+## on a little so the tower at their end stands at the water's edge (or reaches the sea wall).
+func _wall_shores(objRoute: Route) -> void:
+	var intN: int = objRoute.pckS.size()
+	var fltStep: float = objRoute.pckS[1] - objRoute.pckS[0]
+	var intOn: int = ceili(CitySeaWall.FLT_REACH / fltStep) if resSettings.bolSeaWall else 1
+	var intK: int = 0
+	while intK < intN:
+		if objRoute.pckWet[intK] == 1:
+			intK += 1
+			continue
+		var intFrom: int = intK
+		while intK < intN and objRoute.pckWet[intK] == 0:
+			intK += 1
+		if intFrom == 0 and intK == intN:
+			return
+		var arrMid: Array[float] = _world(objRoute.vc2iFrame, objRoute.pckC[(intFrom + intK) >> 1])
+		var bolKeep: bool = float(intK - intFrom) * fltStep >= FLT_WALL_LEAST and _wall_ground(arrMid[0], arrMid[1])
+		if not bolKeep:
+			for intI: int in range(intFrom, intK):
+				objRoute.pckStands[intI] = 0
+			continue
+		for intI: int in range(maxi(intFrom - intOn, 0), mini(intK + intOn, intN)):
+			objRoute.pckStands[intI] = 1
+	# Across a narrow bit of water it just carries on.
+	var intOpen: int = -1
+	for intI: int in range(intN):
+		if not objRoute.stands(intI):
+			continue
+		if intOpen >= 0 and intI - intOpen <= INT_WALL_SPAN:
+			for intJ: int in range(intOpen + 1, intI):
+				objRoute.pckStands[intJ] = 1
+		intOpen = intI
+	_wall_bridges(objRoute)
+
+
+## Leaves a gap, with a tower either side, where a street bridge's deck passes the wall at the shore.
+func _wall_bridges(objRoute: Route) -> void:
+	var intN: int = objRoute.pckS.size()
+	var dicBridges: Dictionary[Vector2i, Array] = {}
+	for intK: int in range(intN):
+		if not objRoute.stands(intK):
+			continue
+		var bolShore: bool = false
+		for intI: int in range(maxi(intK - 5, 0), mini(intK + 6, intN)):
+			bolShore = bolShore or objRoute.pckWet[intI] == 1
+		if not bolShore:
+			continue
+		var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.pckC[intK])
+		var vc2iCell: Vector2i = objLayout.cell_at(arrW[0], arrW[1])
+		if not dicBridges.has(vc2iCell):
+			var objCell: CityCellData = CityCellData.new()
+			objCell.vc2iCell = vc2iCell
+			objCell.fltOriginX = float(vc2iCell.x) * fltCell
+			objCell.fltOriginZ = float(vc2iCell.y) * fltCell
+			objCell.pckPolygon = _vor(vc2iCell)[0]
+			objCell.arrNeighbours = _vor(vc2iCell)[1]
+			objCell.bolBuilt = objLayout.cell_builds(vc2iCell)
+			dicBridges[vc2iCell] = objLayout.bridges_near(objCell, 60.0)
+		var vc2At: Vector2 = objRoute.pckC[intK] - _shift(vc2iCell, objRoute.vc2iFrame)
+		for objRoad: CityCellData.Road in dicBridges[vc2iCell]:
+			if CityGeom.closest_on_segment(vc2At, objRoad.vc2A, objRoad.vc2B).distance_to(vc2At) < CityWallMesh.FLT_END_RADIUS + objRoad.fltWidth * 0.5 + 3.0:
+				objRoute.pckStands[intK] = 0
+				break
+
+
+## True if a gate or drain fits at fltS: the wall stands there, with city on dry land either side.
+func _gate_room(objRoute: Route, fltS: float) -> bool:
+	if fltS < FLT_GATE_END or fltS > objRoute.fltLength - FLT_GATE_END:
+		return false
+	var intK: int = clampi(floori((fltS - objRoute.pckS[0]) / (objRoute.pckS[1] - objRoute.pckS[0])), 2, objRoute.pckS.size() - 4)
+	for intI: int in range(intK - 2, intK + 4):
+		if not objRoute.stands(intI):
+			return false
+	return _on_city(objRoute, fltS)
+
+
+## The gates: one at the end of each downtown route, then wherever a district border's road
+## meets the wall, as long as they keep about fltGateSpacing apart. And the drains between.
+func _place_gates(objRoute: Route, dicWalk: Dictionary) -> void:
+	var fltSpacing: float = resSettings.fltGateSpacing
+	var pckTry: PackedFloat32Array = PackedFloat32Array()
+	var arrEdges: Array = dicWalk["edges"]
+	var pckPts: PackedVector2Array = dicWalk["pts"]
+	for intI: int in range(arrEdges.size() - 1):
+		var vc2iP: Vector2i = arrEdges[intI][0]
+		var vc2iQ: Vector2i = arrEdges[intI][1]
+		var vc2iS: Vector2i = arrEdges[intI][3]
+		if edge_level(vc2iP, vc2iS) == Level.DOWNTOWN or edge_level(vc2iQ, vc2iS) == Level.DOWNTOWN:
+			objRoute.pckTermini.append(roundf(clampf(_nearest_s(objRoute, pckPts[intI]), FLT_GATE_END, objRoute.fltLength - FLT_GATE_END)))
+			continue
+		# The border that leaves the wall here: where its road comes to the wall's side road.
+		var bolOnQ: bool = edge_level(vc2iQ, vc2iS) == Level.MAIN
+		var vc2iOff: Vector2i = vc2iP if bolOnQ else vc2iQ
+		var arrFar: Array = _far_corner(vc2iOff, vc2iS, vc2iQ if bolOnQ else vc2iP)
+		if arrFar.is_empty():
+			continue
+		var vc2Far: Vector2 = (arrFar[1] as Vector2) + _shift(vc2iOff, objRoute.vc2iFrame)
+		var vc2D: Vector2 = (vc2Far - pckPts[intI]).normalized()
+		var fltLen: float = vc2Far.distance_to(pckPts[intI])
+		var fltAlong: float = fltLen
+		while fltAlong > -200.0:
+			var vc2At: Vector2 = pckPts[intI] + vc2D * fltAlong
+			var fltS: float = _nearest_s(objRoute, vc2At)
+			if objRoute.point_at(fltS).distance_to(vc2At) <= objRoute.frontage_at(fltS):
+				if fltAlong < fltLen:
+					pckTry.append(roundf(fltS))
+				break
+			fltAlong -= 4.0
+	if fltSpacing > 0.0:
+		fltSpacing = maxf(fltSpacing, 150.0)
+		for fltS: float in objRoute.pckTermini:
+			if _gate_room(objRoute, fltS):
+				objRoute.pckCross.append(fltS)
+		pckTry.sort()
+		for fltS: float in pckTry:
+			if _gap_to(fltS, objRoute.pckCross) >= fltSpacing * 0.75 and _gate_room(objRoute, fltS):
+				objRoute.pckCross.append(fltS)
+		objRoute.pckCross.sort()
+	var fltAt: float = FLT_GATE_END + FLT_DRAIN_SPACING * 0.5
+	while fltAt < objRoute.fltLength - FLT_GATE_END:
+		if _gap_to(fltAt, objRoute.pckCross) > 90.0 and _gate_room(objRoute, fltAt):
+			objRoute.pckDrains.append(fltAt)
+		fltAt += FLT_DRAIN_SPACING
+
+
+static func _gap_to(fltS: float, pckList: PackedFloat32Array) -> float:
+	var fltBest: float = INF
+	for fltOther: float in pckList:
+		fltBest = minf(fltBest, absf(fltS - fltOther))
+	return fltBest
+
+
+# ---------------------------------------------------------------- where a highway ends at a wall
+
+## The wall a downtown route ends at and where on it: [Route, distance along it, shift to the
+## downtown route's frame], or [] if there is none.
+func _wall_at(objRoute: Route, bolStart: bool) -> Array:
+	var arrIds: Array[Vector2i] = objRoute.arrStart if bolStart else objRoute.arrEnd
+	var vc2Corner: Vector2 = objRoute.pckFine[0 if bolStart else objRoute.pckFine.size() - 1]
+	for arrPick: Array in [[0, 1], [1, 2], [0, 2]]:
+		if edge_level(arrIds[int(arrPick[0])], arrIds[int(arrPick[1])]) != Level.MAIN:
+			continue
+		var objWall: Route = route_of(arrIds[int(arrPick[0])], arrIds[int(arrPick[1])])
+		if objWall == null:
+			continue
+		var vc2Shift: Vector2 = _shift(objWall.vc2iFrame, objRoute.vc2iFrame)
+		var fltBest: float = -1.0
+		for fltS: float in objWall.pckTermini:
+			if fltBest < 0.0 or (objWall.point_at(fltS) + vc2Shift).distance_to(vc2Corner) < (objWall.point_at(fltBest) + vc2Shift).distance_to(vc2Corner):
+				fltBest = fltS
+		if fltBest >= 0.0:
+			return [objWall, fltBest, vc2Shift]
+	return []
+
+
+## Bends one end of a downtown route so it meets its gate in the wall squarely.
+func _aim(objRoute: Route, bolStart: bool) -> bool:
+	var arrWall: Array = _wall_at(objRoute, bolStart)
+	if arrWall.is_empty():
+		return false
+	var objWall: Route = arrWall[0]
+	var vc2Gate: Vector2 = objWall.point_at(arrWall[1]) + (arrWall[2] as Vector2)
+	var pckLine: PackedVector2Array = objRoute.pckFine.duplicate()
+	if not bolStart:
+		pckLine.reverse()
+	var intBend: int = roundi(minf(FLT_TERM_BEND, objRoute.fltLength * 0.3) / objRoute.fltFine)
+	var vc2From: Vector2 = pckLine[intBend]
+	var vc2N: Vector2 = objWall.right_at(arrWall[1])
+	if vc2N.dot(vc2From - vc2Gate) < 0.0:
+		vc2N = -vc2N
+	var fltStraight: float = FLT_TERM_CROSS + FLT_TERM_DECK + FLT_TERM_BLEND
+	var vc2Near: Vector2 = vc2Gate + vc2N * fltStraight
+	var vc2T: Vector2 = (pckLine[intBend - 1] - pckLine[intBend + 1]).normalized()
+	var fltHandle: float = vc2From.distance_to(vc2Near) * 0.4
+	var pckOut: PackedVector2Array = PackedVector2Array([vc2Gate])
+	for intK: int in range(1, 11):
+		pckOut.append(vc2Gate + vc2N * (fltStraight * float(intK) / 10.0))
+	for intK: int in range(1, 31):
+		pckOut.append(vc2Near.bezier_interpolate(vc2Near + vc2N * fltHandle, vc2From + vc2T * fltHandle, vc2From, float(intK) / 30.0))
+	pckOut.append_array(pckLine.slice(intBend + 1))
+	if not bolStart:
+		pckOut.reverse()
+	_set_curve(objRoute, _even(pckOut, FLT_FINE))
+	return true
+
+
+## Works out one end of a downtown route: its cross street near the wall's gate, or, if the
+## ground there is wet, the last place inland with room. False if there is none.
+func _terminus(objRoute: Route, bolStart: bool) -> bool:
+	var arrWall: Array = _wall_at(objRoute, bolStart)
+	if arrWall.is_empty():
+		return false
+	var objWall: Route = arrWall[0]
+	var fltWall: float = arrWall[1]
+	var fltFront: float = objWall.frontage_at(fltWall)
+	var intK: int = clampi(roundi((fltWall - objWall.pckS[0]) / (objWall.pckS[1] - objWall.pckS[0])), 0, objWall.pckS.size() - 1)
+	var bolAvenue: bool = objWall.stands(intK) and _dry_between(objRoute, bolStart, fltFront, FLT_TERM_CROSS + FLT_TERM_DECK + FLT_TERM_BLEND)
+	var fltTerm: float = FLT_TERM_CROSS
+	if not bolAvenue:
+		# Where the hills let the deck come down gently, if there is such a place.
+		fltTerm = -1.0
+		for bolGentle: bool in [true, false]:
+			var fltTry: float = FLT_TERM_CROSS
+			while fltTerm < 0.0 and fltTry < objRoute.fltLength * 0.35:
+				if _dry_between(objRoute, bolStart, fltTry - 20.0, fltTry + FLT_TERM_DECK + FLT_TERM_BLEND) and (not bolGentle or _gentle(objRoute, bolStart, fltTry)):
+					fltTerm = fltTry
+				fltTry += 40.0
+		if fltTerm < 0.0:
+			return false
+	var pckMeet: PackedVector2Array = PackedVector2Array()
+	if bolAvenue:
+		var fltSign: float = 1.0 if bolStart else -1.0
+		for fltSide: float in [1.0, -1.0]:
+			var fltFar: float = fltFront + 60.0 if bolStart else objRoute.fltLength - fltFront - 60.0
+			var vc2From: Vector2 = objRoute.point_at(fltFar) + objRoute.right_at(fltFar) * (fltSide * objRoute.frontage_at(fltFar))
+			var vc2To: Vector2 = -objRoute.tangent_at(fltFar) * fltSign
+			var vc2Hit: Vector2 = vc2From + vc2To * 60.0
+			# Down the frontage road until it is as near the wall as the wall's side road is.
+			for intI: int in range(30, 101):
+				var vc2At: Vector2 = vc2From + vc2To * float(intI)
+				var vc2On: Vector2 = objWall.point_at(_nearest_s(objWall, vc2At - (arrWall[2] as Vector2))) + (arrWall[2] as Vector2)
+				if vc2On.distance_to(vc2At) <= fltFront:
+					vc2Hit = vc2At
+					break
+			pckMeet.append(vc2Hit)
+	if bolStart:
+		objRoute.bolAvenue0 = bolAvenue
+		objRoute.pckMeet0 = pckMeet
+		objRoute.fltTerm0 = fltTerm
+		objRoute.fltInset0 = fltFront if bolAvenue else fltTerm
+	else:
+		objRoute.bolAvenue1 = bolAvenue
+		objRoute.pckMeet1 = pckMeet
+		objRoute.fltTerm1 = objRoute.fltLength - fltTerm
+		objRoute.fltInset1 = fltFront if bolAvenue else fltTerm
+	return true
+
+
+## True if the ground never rises or falls much from a cross street fltTerm from one end to
+## where the deck is well up.
+func _gentle(objRoute: Route, bolStart: bool, fltTerm: float) -> bool:
+	var fltFirst: float = 0.0
+	for intI: int in range(-1, 18):
+		var fltD: float = fltTerm + float(intI) * 20.0
+		var fltS: float = fltD if bolStart else objRoute.fltLength - fltD
+		var fltLow: float = INF
+		var fltHigh: float = -INF
+		for fltSide: float in [0.0, 22.0, -22.0]:
+			var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltS) + objRoute.right_at(fltS) * fltSide)
+			var fltG: float = maxf(CityGen.ground_height(arrW[0], arrW[1]), 0.0)
+			fltLow = minf(fltLow, fltG)
+			fltHigh = maxf(fltHigh, fltG)
+		if intI == -1:
+			fltFirst = fltHigh
+		if fltHigh - fltFirst > 0.8 + 0.035 * float(intI + 1) * 20.0 or (intI < 7 and (fltFirst - fltLow > 3.0 or fltHigh - fltLow > 2.0)):
+			return false
+	return true
+
+
+## True if a route's ground is dry as far out as its frontage roads from fltA to fltB from one end.
+func _dry_between(objRoute: Route, bolStart: bool, fltA: float, fltB: float) -> bool:
+	var intParts: int = ceili((fltB - fltA) / 15.0)
+	for intI: int in range(intParts + 1):
+		var fltD: float = lerpf(fltA, fltB, float(intI) / float(intParts))
+		var fltS: float = fltD if bolStart else objRoute.fltLength - fltD
+		for fltSide: float in [0.0, 20.0, -20.0, 40.0, -40.0]:
+			var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltS) + objRoute.right_at(fltS) * fltSide)
+			if objRegion.is_water(arrW[0], arrW[1]):
+				return false
+	return true
+
+
 # ---------------------------------------------------------------- interchanges
 
 ## The interchange at a corner where three routes meet, or null if a route there is missing.
@@ -1090,6 +1590,9 @@ func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
 	objX.strKey = _key3(arrIds)
 	objX.vc2iFrame = arrIds[0]
 	objX.vc2At = _corner_local(arrIds[0], arrIds[1], arrIds[2])
+	objX.bolWall = walled()
+	if objX.bolWall and (edge_level(arrIds[0], arrIds[1]) != Level.MAIN or edge_level(arrIds[1], arrIds[2]) != Level.MAIN or edge_level(arrIds[0], arrIds[2]) != Level.MAIN):
+		return null # A downtown route's end at a wall.
 	for arrPick: Array in [[0, 1], [1, 2], [0, 2]]:
 		var objRoute: Route = route_of(arrIds[int(arrPick[0])], arrIds[int(arrPick[1])])
 		if objRoute == null:
@@ -1099,7 +1602,9 @@ func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
 		objX.arrAtStart.append(bolStart)
 		objX.arrDirs.append(objRoute.pckT[0] if bolStart else -objRoute.pckT[objRoute.pckT.size() - 1])
 	var arrW: Array[float] = _world(objX.vc2iFrame, objX.vc2At)
-	objX.fltHeight = interchange_height(arrW[0], arrW[1])
+	objX.fltHeight = 0.0 if objX.bolWall else interchange_height(arrW[0], arrW[1])
+	objX.fltFront = objX.arrRoutes[0].fltHalf + objX.arrRoutes[0].fltFront
+	objX.bolStands = not objX.bolWall or _wall_ground(arrW[0], arrW[1])
 	var fltKeep: float = keep_side()
 	for intFrom: int in range(3):
 		var intA: int = (intFrom + 1) % 3
@@ -1108,10 +1613,14 @@ func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
 		# How far towards the keep side each way out turns: the one that turns more is outside.
 		var fltA: float = vc2Head.angle_to(objX.arrDirs[intA]) * fltKeep
 		var fltB: float = vc2Head.angle_to(objX.arrDirs[intB]) * fltKeep
+		if objX.bolWall:
+			objX.arrLinks.append(_make_link(objX, intFrom, intA if fltA >= fltB else intB, false))
+			continue
 		objX.arrLinks.append(_make_link(objX, intFrom, intA, fltA < fltB))
 		objX.arrLinks.append(_make_link(objX, intFrom, intB, fltB <= fltA))
 	for objLink: Link in objX.arrLinks:
-		_join_link(objX, objLink)
+		if not objX.bolWall:
+			_join_link(objX, objLink)
 	objX.rctBox = Rect2(objX.vc2At, Vector2.ZERO)
 	for objLink: Link in objX.arrLinks:
 		for vc2P: Vector2 in objLink.pckC:
@@ -1136,6 +1645,9 @@ func _make_link(objX: Interchange, intFrom: int, intTo: int, bolInner: bool) -> 
 	var fltEdge: float = resSettings.fltHighwayWidth * 0.5 - FLT_PARAPET
 	objLink.fltWidth = fltSplit - FLT_MEDIAN_EDGE if bolInner else fltEdge - fltSplit
 	objLink.fltOffset = (fltSplit + FLT_MEDIAN_EDGE) * 0.5 if bolInner else (fltEdge + fltSplit) * 0.5
+	if objX.bolWall: # The wall's side road itself.
+		objLink.fltWidth = FLT_FRONTAGE_WIDTH
+		objLink.fltOffset = objX.fltFront
 	var fltKeep: float = keep_side()
 	var vc2T0: Vector2 = -objX.arrDirs[intFrom]
 	var vc2T1: Vector2 = objX.arrDirs[intTo]

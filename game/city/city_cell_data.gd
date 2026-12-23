@@ -259,6 +259,10 @@ var arrInterchanges: Array = []
 ## The ground the highways take, out to the far kerb of their frontage roads (any shape,
 ## they may overlap): the block slabs are cut back to it.
 var arrCorridors: Array[PackedVector2Array] = []
+## Drains under a giant wall, from side road to side road (nothing shows on the surface): this
+## cell's, and the parts of them in the cells round it. Read by CitySewer.
+var arrDrains: Array[Road] = []
+var arrVirtualDrains: Array[Road] = []
 ## Where a ramp is still low (convex): the shore's parapet leaves a gap there.
 var arrLowRamps: Array[PackedVector2Array] = []
 ## Kerbed ground under and beside the decks (any shape, inside the cell), and which of them

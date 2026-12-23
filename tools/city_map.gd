@@ -11,6 +11,7 @@ extends SceneTree
 ##   --size=PX         the picture's width and height in pixels (default 1024)
 ##   --out=PATH        where to save (default user://city_map.png)
 ##   --ids=0           leave out the cell ids
+##   --walls           the big loops as giant walls
 ## e.g. godot --headless -s tools/city_map.gd -- --area=1000000,0,3000 --preset=2
 ##
 ## Water blue, bands coloured (farmland green, plains pale green, desert sand, mountains
@@ -55,6 +56,8 @@ func _run() -> void:
 			fltAreaSize = arrV[2].to_float()
 			fltAreaX = arrV[0].to_float() - fltAreaSize * 0.5
 			fltAreaZ = arrV[1].to_float() - fltAreaSize * 0.5
+		elif strArg == "--walls":
+			resSettings.intRouteKind = CitySettings.RouteKind.WALL
 		elif strArg.begins_with("--seed="):
 			resSettings.intMasterSeed = strArg.trim_prefix("--seed=").to_int()
 		elif strArg.begins_with("--preset="):
@@ -199,7 +202,8 @@ func _draw_m3(objData: CityCellData) -> void:
 
 
 ## The big loops (CityHighways): main loops bright green, downtown routes cyan, interchange
-## links orange, ramps white dots, crossings under the deck yellow dots.
+## links orange, ramps white dots, crossings under the deck yellow dots. Giant walls are dark red
+## where they stand, their gates yellow dots, and the side roads round their corners orange.
 func _draw_highways(objData: CityCellData) -> void:
 	var fltWidth: float = maxf(45.0 / fltMpp, 2.0)
 	for arrNear: Array in objData.arrRoutes:
@@ -209,7 +213,11 @@ func _draw_highways(objData: CityCellData) -> void:
 		dicDrawn[objRoute.strKey] = true
 		var vc2Shift: Vector2 = arrNear[1]
 		var colLine: Color = Color(0.45, 1.0, 0.1) if objRoute.intLevel == CityHighways.Level.MAIN else Color(0.2, 0.9, 1.0)
+		if objRoute.bolWall:
+			colLine = Color(0.75, 0.1, 0.1)
 		for intK: int in range(objRoute.pckC.size() - 1):
+			if not objRoute.stands(intK) or not objRoute.stands(intK + 1):
+				continue
 			_line(_pixel(objData, objRoute.pckC[intK] + vc2Shift), _pixel(objData, objRoute.pckC[intK + 1] + vc2Shift), fltWidth, colLine)
 		for fltX: float in objRoute.pckCross:
 			var vc2P: Vector2 = _pixel(objData, objRoute.point_at(fltX) + vc2Shift)
@@ -220,6 +228,8 @@ func _draw_highways(objData: CityCellData) -> void:
 		if dicDrawn.has(objX.strKey):
 			continue
 		dicDrawn[objX.strKey] = true
+		if not objX.bolStands:
+			continue
 		for objLink: CityHighways.Link in objX.arrLinks:
 			for intK: int in range(objLink.pckC.size() - 1):
 				_line(_pixel(objData, objLink.pckC[intK] + (arrNear[1] as Vector2)), _pixel(objData, objLink.pckC[intK + 1] + (arrNear[1] as Vector2)),
