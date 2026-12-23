@@ -143,6 +143,9 @@ var pckPolygon: PackedVector2Array
 var arrNeighbours: Array[Vector2i] = []
 ## False for cells with no city (all water, or out in the bands): only the ground is drawn.
 var bolBuilt: bool = false
+## What kind of land the district is (CityTerrainType.Type): CITY where it is built, otherwise
+## mountains, foothills, farmland and so on, for features placed by terrain.
+var intTerrain: int = CityTerrainType.Type.CITY
 var intStyle: int = CityDistrictStyle.Style.FRINGE
 ## The style's tint (its block slabs in the blockout and on the map).
 var colTint: Color = Color(0.3, 0.3, 0.3)

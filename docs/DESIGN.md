@@ -425,6 +425,17 @@ one, and any value set on the settings overrides the preset. First presets:
 that can be driven, ridden and flown over, not just a backdrop. NoisyTerrain's own cell
 overrides can place a scene by hand out there, such as something in a hidden valley.
 
+**Terrain types (as built, 2026-12-23).** Every district with no city has a type instead of
+"No city": open country (city land too thin to build on), farmland, plains, desert, foothills,
+mountains or water (`CityTerrainType`). It is finer than the band: ground raised at least 30 m
+by a mountain band ahead is foothills, and at least 300 m is mountains, even where the band there is
+still city or farmland. A district takes the type most of its dry sample points have, so a
+lake in the mountains leaves it mountains. `CityGen.terrain_at(x, z)` answers for a spot and
+`CityGen.cell_terrain(cell)` for a district, both from the region alone, so they can be asked
+before anything is laid out. Nothing is placed by type yet; planned later (Jyve): very
+occasional service stations off the highways, and single-lane roads from small communities
+into the mountains to a lone farm, building or point of interest.
+
 **Flat first.** While the city is flat (M1 to M3), the region only decides land or water,
 bands and density: city land is at height 0, and the water surface sits a little below it
 behind a seawall. The base height, hills and mountains switch on with M4.

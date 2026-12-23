@@ -29,7 +29,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_sea_wall.gd`: the optional giant sea wall (walled cities): tells sea from lakes, the pieces of wall in a district, and the openings bridges need.
 - `city_sewer.gd`: the storm drains of one cell (M7): tunnels under every arterial, diagonal and street, trench entrances in low lots, where tunnel walls open into each other, `carve` (holes in the road sheet and slabs). Stored in `CityCellData.objSewer`; made at the end of `make_cell`.
 - `city_subway.gd`: the subway's data (M8): stations at district corners on a 2 km grid, loop lines on a 6 km grid with interchanges, smoothed paths, track depth, entrances, hall kinds, platform stairs (`accesses_of`, dogleg stairs at interchanges), hub size (`hub_radius`), and the extra rooms and corridors at interchanges (`plan_rooms`: a room at each line's stair heads, junction rooms for loop corridors), train timetable (`train_at`), street holes (`holes_for`); asked per district by the mesher (`stations_of`, `loops_near`, `entrance_shafts`).
-- `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values.
+- `region/`: `city_region.gd` says what land or water any spot is; `city_region_preset.gd` and `city_region_edge.gd` hold its band values. `city_terrain_type.gd`: the terrain type of land with no city (open country, farmland, plains, desert, foothills, mountains, water); ask `CityGen.terrain_at(x, z)` for a spot, `CityGen.cell_terrain(cell)` or `CityCellData.intTerrain` for a district.
 - `overrides/`: value-only overrides (cell, block, water, and a rule-based provider). Applied through `CityGen`.
 
 ## game/terrain/ (the ground, M4a)
@@ -75,4 +75,5 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
+- Place something by kind of land past the city (e.g. only in the mountains): `CityGen.terrain_at` / `cell_terrain` (`region/city_terrain_type.gd`).
 - Terrain (M4a hills, M4b trees): everything asks `CityGen.ground_height`.
