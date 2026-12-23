@@ -912,9 +912,12 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
   district draws it. Tunnels reaching a border with nothing to meet (a diagonal crossing) are left
   open. Where one tunnel crosses another the walls overlap slightly (no slits). In shore districts
   the neighbours' tunnels only count where there is no water 20 m either side.
-  Known limits: about 230 wall openings at shore districts lead toward a neighbour's tunnel that
-  was cut at water; tunnels under ~6 m between two close hubs are dropped; hub floors have no
-  water channel.
+  A neighbour's street stub reaches 1 m past the border (for the road surface) while its tunnel ends
+  on the border, so the stub's tunnel is cut back by that metre (`FLT_STUB_OVERSHOOT`); walls only
+  open into tunnels that are really there (stubs, dry stretches, drawn tunnels), never into one
+  dropped for being too short between two hubs.
+  Known limits: tunnels under ~6 m between two close hubs are dropped (the two hub chambers
+  overlap there); hub floors have no water channel.
 - **Trench entrances** (Jyve's photo): a low lot with a sewer candidate, at least 45 m from every
   arterial or diagonal tunnel (so the subway's station junctions stay clear) and 5 m outside the
   highways' corridors (`arrCorridors`, out to the frontage roads' kerbs),

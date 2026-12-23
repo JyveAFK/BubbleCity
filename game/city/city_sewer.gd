@@ -24,6 +24,8 @@ const FLT_MIN_ROAD: float = 0.5
 ## chamber this big, and ends this close together count as meeting, metres.
 const FLT_HUB_RADIUS: float = 4.5
 const FLT_HUB_JOIN: float = 1.5
+## How far the layout's street stubs reach past the border (_make_virtual_roads), metres.
+const FLT_STUB_OVERSHOOT: float = 1.0
 ## In shore districts a neighbour's tunnel only counts where there is no water this far to
 ## either side, metres.
 const FLT_COAST_CLEAR: float = 20.0
@@ -54,6 +56,9 @@ class Tube:
 	## False for the tunnels of the roads the neighbouring districts draw (kept only so the ends
 	## here open into them).
 	var bolDraw: bool = true
+	## True for the tunnels of roads a neighbour draws (not drawn here); false for a tunnel left out
+	## because it is too short to show between two hubs (nothing may open into that one).
+	var bolVirtual: bool = false
 	## True for the connector tunnels' start at the trench: no end wall there.
 	var bolOpenA: bool = false
 	## True where the tunnel's end opens into a hub or carries straight on into the next tunnel.
@@ -143,6 +148,10 @@ static func plan(objData: CityCellData) -> void:
 		if objRoad.length() < 1.0:
 			continue
 		var objVirtual: Tube = _tube_for(objRoad, false)
+		if objRoad.intBorderEdge < 0 and objVirtual.length() > 1.5:
+			# A neighbour's street stub reaches 1 m past the border (for the road's surface); the
+			# neighbour's tunnel ends on the border itself.
+			objVirtual.vc2B -= objVirtual.direction() * FLT_STUB_OVERSHOOT
 		if objData.bolShore:
 			# What the neighbour draws is cut at the water there; only trust the dry stretches,
 			# so no wall of ours opens into a tunnel that is not there.
@@ -199,6 +208,7 @@ static func _tube_for(objRoad: CityCellData.Road, bolDraw: bool) -> Tube:
 	var bolMain: bool = objRoad.intClass == CityCellData.RoadClass.ARTERIAL or objRoad.intClass == CityCellData.RoadClass.DIAGONAL
 	objTube.fltWidth = FLT_TRUNK_WIDTH if bolMain else FLT_BRANCH_WIDTH
 	objTube.bolDraw = bolDraw
+	objTube.bolVirtual = not bolDraw
 	return objTube
 
 
