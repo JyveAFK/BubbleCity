@@ -9,7 +9,8 @@ extends RefCounted
 ## - The carriageway is one flat sheet over the district's land at height 0 (the whole
 ##   outline, or the shore tracer's land pieces), so junctions of any shape, chamfered
 ##   corners and the waterfront road are simply where no block stands. Neighbouring districts'
-##   outlines meet exactly, so their sheets do too.
+##   outlines meet exactly, so their sheets do too (a strip just under each border covers
+##   any hairline left between them).
 ## - Blocks are raised slabs (the pavement) with kerbs, their corners rounded, split by their
 ##   alleys (alleys are down at road level, with no pavement).
 ## - Markings are painted 4 cm over the road along each road this cell draws, broken where
@@ -65,6 +66,12 @@ const Y_PAVE: float = 0.0
 ## far from the camera the depth buffer could not tell them apart and the grass showed
 ## through the roads as green patches. The water is 1.5 m down, so there is room.
 const Y_GRASS: float = -0.08
+## The sealing strip under each district's border (_seal_borders): how far under the road
+## sheet it lies (below the shore districts' grass too), how far it reaches each side of the
+## border, and the length of the pieces it is cut into so it follows the hills closely, metres.
+const Y_SEAL: float = -0.12
+const FLT_SEAL_HALF: float = 0.5
+const FLT_SEAL_PIECE: float = 4.0
 ## The seawall face stands this far out from the park's edge, so it never shares a plane
 ## with the park slab's own side.
 const FLT_WALL_OUT: float = 0.03
@@ -103,6 +110,7 @@ class Gap:
 static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilder]) -> void:
 	var objCol: CityMeshBuilder = dicB["collision"]
 	_land(objData, dicB["roads"], dicB["water"], dicB["slabs"], objCol)
+	_seal_borders(objData, dicB["roads"])
 	_blocks(objData, dicB["slabs"], objCol)
 	_islands(objData, dicB["slabs"], dicB["markings"], objCol)
 	for pckIsland: PackedVector2Array in objData.arrIslands:
@@ -164,6 +172,49 @@ static func _land(objData: CityCellData, objRoads: CityMeshBuilder, objWater: Ci
 		var pckHalf: PackedVector2Array = PackedVector2Array([objRoad.vc2A, objRoad.vc2B, objRoad.vc2B + vc2Out, objRoad.vc2A + vc2Out])
 		objRoads.flat(pckHalf, Y_OUTER, COL_ASPHALT)
 		objCol.flat(pckHalf, Y_OUTER, COL_ASPHALT)
+
+
+## Two neighbouring districts build their road sheets separately, and a hairline can open
+## between them where the border road runs (Jyve, 2026-12-23). A narrow strip of asphalt
+## lies just under each border, reaching both ways, so a gap shows road instead of sky or
+## grid. It is only seen, never driven on: it is not part of the collision.
+static func _seal_borders(objData: CityCellData, objRoads: CityMeshBuilder) -> void:
+	var intCount: int = objData.pckPolygon.size()
+	for intI: int in range(intCount):
+		var vc2A: Vector2 = objData.pckPolygon[intI]
+		var vc2B: Vector2 = objData.pckPolygon[(intI + 1) % intCount]
+		var fltLen: float = vc2A.distance_to(vc2B)
+		if fltLen < 0.01:
+			continue
+		var vc2D: Vector2 = (vc2B - vc2A) / fltLen
+		var vc2Side: Vector2 = Vector2(vc2D.y, -vc2D.x) * FLT_SEAL_HALF
+		var intPieces: int = ceili(fltLen / FLT_SEAL_PIECE)
+		for intK: int in range(intPieces):
+			var vc2P0: Vector2 = vc2A.lerp(vc2B, float(intK) / float(intPieces))
+			var vc2P1: Vector2 = vc2A.lerp(vc2B, float(intK + 1) / float(intPieces))
+			# No strip hanging over the water by the shore.
+			if objData.bolShore and _near_wet(objData, (vc2P0 + vc2P1) * 0.5, vc2Side):
+				continue
+			# The strips of two edges run past their corner, so no notch is left there.
+			if intK == 0:
+				vc2P0 -= vc2D * FLT_SEAL_HALF
+			if intK == intPieces - 1:
+				vc2P1 += vc2D * FLT_SEAL_HALF
+			var pckPiece: PackedVector2Array = PackedVector2Array([vc2P0 - vc2Side, vc2P1 - vc2Side, vc2P1 + vc2Side, vc2P0 + vc2Side])
+			# Entrance stairs stay open (CitySewer.carve).
+			for pckPart: PackedVector2Array in CitySewer.carve(objData, [pckPiece] as Array[PackedVector2Array]):
+				objRoads.flat(pckPart, Y_SEAL, COL_ASPHALT)
+
+
+## True if there is water at local vc2At or a few metres to either side of it.
+static func _near_wet(objData: CityCellData, vc2At: Vector2, vc2Side: Vector2) -> bool:
+	if CityGen.objLayout == null:
+		return false
+	for fltReach: float in [-6.0, 0.0, 6.0]:
+		var vc2P: Vector2 = vc2At + vc2Side * fltReach
+		if CityGen.objLayout.objRegion.is_water(objData.fltOriginX + vc2P.x, objData.fltOriginZ + vc2P.y):
+			return true
+	return false
 
 
 ## Shore districts' paving (convex shapes, before clipping to the land): each ground road's
