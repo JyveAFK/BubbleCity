@@ -472,15 +472,13 @@ static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objT
 					objDetails.box(Vector3(vc2L.x, Y_DECK + 4.1, vc2L.y), Vector3(0.25, 0.0, 0.0), Vector3(0.0, 0.15, 0.0), Vector3(0.0, 0.0, 0.25), COL_LAMP)
 					fltL += 14.0
 			CityCellData.PierKind.CRANES:
-				# Cranes along one long side, facing out over the water to where ships berth;
-				# stacks of containers on the rest of the deck.
-				var fltCraneSide: float = 1.0 if CitySettings.rand01([objPier.intSeed, 10]) < 0.5 else -1.0
+				# Cranes along one long side, facing out over the water to where ships berth
+				# (CityPort picks the side and the spots); stacks of containers on the rest.
+				var fltCraneSide: float = objPier.fltCraneSide
 				var vc2Out: Vector2 = vc2Side * fltCraneSide
 				var basCrane: Basis = Basis(Vector3(vc2Dir.x, 0.0, vc2Dir.y), Vector3.UP, Vector3(vc2Out.x, 0.0, vc2Out.y))
-				var intCranes: int = 1 if objPier.fltLength < 85.0 else 2
-				for intC: int in range(intCranes):
-					var fltAt: float = objPier.fltLength * (0.5 if intCranes == 1 else (0.3 + 0.45 * float(intC)))
-					var vc2C: Vector2 = objPier.vc2Root + vc2Dir * fltAt + vc2Out * fltHalf
+				for intC: int in range(objPier.pckCranes.size()):
+					var vc2C: Vector2 = objPier.vc2Root + vc2Dir * objPier.pckCranes[intC] + vc2Out * fltHalf
 					CityPlaceholders.gantry_crane(objTall, Transform3D(basCrane, Vector3(vc2C.x, Y_DECK, vc2C.y)), CitySettings.hash_ints([objPier.intSeed, 20, intC]))
 				var vc3S: Vector3 = CityPlaceholders.VC3_CONTAINER
 				var basStack: Basis = Basis(Vector3(vc2Dir.x, 0.0, vc2Dir.y), Vector3.UP, Vector3(vc2Side.x, 0.0, vc2Side.y))
@@ -488,7 +486,7 @@ static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objT
 				var intRow: int = 0
 				# Rows on the far side from the cranes, clear of their legs (19 m in).
 				while fltV < fltHalf - 2.0:
-					if fltV * fltCraneSide > fltHalf - 20.0:
+					if not objPier.pckCranes.is_empty() and fltV * fltCraneSide > fltHalf - 20.0:
 						fltV += vc3S.z + 0.25
 						intRow += 1
 						continue

@@ -9,7 +9,8 @@ extends RefCounted
 ## Spots are measured along the district's own shoreline (CityShore's segments, in order),
 ## so the same district always gets the same piers. A pier is kept only if all of its deck,
 ## both edges and a little past its end, is over water, it keeps clear of where bridges land
-## and it doesn't overlap another pier.
+## and it doesn't overlap another pier. A quay's cranes are placed here too: each needs its
+## whole outline, boom included, clear of other piers' cranes and inside the district.
 
 ## Shoreline between pier spots, metres: waterfront, and other shore districts.
 const FLT_SPACING_WATERFRONT: float = 85.0
@@ -22,9 +23,17 @@ const FLT_INLAND: float = 4.0
 ## Piers keep this far from where a bridge lands, metres.
 const FLT_BRIDGE_CLEAR: float = 45.0
 ## A pier stays inside its own district, this far in from the district's border, so none
-## crosses a cell boundary into the next cell's water (Jyve, 2026-12-22), metres. Cranes
-## overhang their deck a little, hence the margin.
+## crosses a cell boundary into the next cell's water (Jyve, 2026-12-22), metres. Crane
+## booms reach much further out, so _place_cranes holds their outlines inside it too.
 const FLT_BORDER_MARGIN: float = 4.0
+## A crane's outline seen from above, from the water's edge of its quay, metres: half its
+## width along the quay, its longest boom out over the water and its back reach inland
+## (CityPlaceholders.gantry_crane stays inside this).
+const FLT_CRANE_HALF_WIDTH: float = 10.0
+const FLT_CRANE_OUT: float = 48.5
+const FLT_CRANE_BACK: float = 23.5
+## Open air kept between the cranes of two different piers, metres.
+const FLT_CRANE_CLEAR: float = 8.0
 
 
 ## Fills objData.arrPiers (shore districts only; call after CityShore.build).
@@ -49,6 +58,8 @@ static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
 		fltTotal += fltLen
 	var bolFerry: bool = CitySettings.rand01([objData.intSeed, 602]) < (0.45 if bolWaterfront else 0.6)
 	var intSpots: int = floori(fltTotal / fltSpacing)
+	# The outlines of the cranes placed so far.
+	var arrCranes: Array[PackedVector2Array] = []
 	for intK: int in range(intSpots):
 		var intSeed: int = CitySettings.hash_ints([objData.intSeed, 601, intK])
 		if CitySettings.rand01([intSeed, 1]) > fltChance and not bolFerry:
@@ -95,9 +106,59 @@ static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
 		objPier.pckPolygon = CityGeom.positive(PackedVector2Array([objPier.vc2Root - vc2Side, vc2End - vc2Side, vc2End + vc2Side, objPier.vc2Root + vc2Side]))
 		if not _fits(objData, objRegion, objPier):
 			continue
+		if objPier.intKind == CityCellData.PierKind.CRANES:
+			_place_cranes(objData, objPier, arrCranes)
 		objData.arrPiers.append(objPier)
 		if objPier.intKind == CityCellData.PierKind.FERRY:
 			bolFerry = false
+
+
+## Picks which long side of a container quay its cranes work and where along it they stand,
+## leaving out any that would reach into another pier's cranes or past the district's border.
+## The side is random, but the other one is used if more cranes fit there.
+static func _place_cranes(objData: CityCellData, objPier: CityCellData.Pier, arrCranes: Array[PackedVector2Array]) -> void:
+	var fltFirst: float = 1.0 if CitySettings.rand01([objPier.intSeed, 10]) < 0.5 else -1.0
+	var arrSpots: Array[float] = [0.5]
+	if objPier.fltLength >= 85.0:
+		arrSpots = [0.3, 0.75]
+	var pckInside: PackedVector2Array = CityGeom.inset_convex(objData.pckPolygon, FLT_BORDER_MARGIN)
+	var arrBest: Array[PackedVector2Array] = []
+	for fltSide: float in [fltFirst, -fltFirst]:
+		var vc2Out: Vector2 = Vector2(-objPier.vc2Dir.y, objPier.vc2Dir.x) * fltSide
+		var pckAt: PackedFloat32Array = PackedFloat32Array()
+		var arrFit: Array[PackedVector2Array] = []
+		for fltSpot: float in arrSpots:
+			var fltAt: float = objPier.fltLength * fltSpot
+			var vc2C: Vector2 = objPier.vc2Root + objPier.vc2Dir * fltAt + vc2Out * (objPier.fltWidth * 0.5)
+			var pckCrane: PackedVector2Array = _crane_outline(vc2C, objPier.vc2Dir, vc2Out)
+			var pckClear: PackedVector2Array = _crane_outline(vc2C, objPier.vc2Dir, vc2Out, FLT_CRANE_CLEAR)
+			if _crane_fits(pckCrane, pckClear, pckInside, arrCranes):
+				pckAt.append(fltAt)
+				arrFit.append(pckCrane)
+		if pckAt.size() > objPier.pckCranes.size():
+			objPier.fltCraneSide = fltSide
+			objPier.pckCranes = pckAt
+			arrBest = arrFit
+	arrCranes.append_array(arrBest)
+
+
+## The outline of a crane standing at vc2At, grown by fltGrow on every side.
+static func _crane_outline(vc2At: Vector2, vc2Along: Vector2, vc2Out: Vector2, fltGrow: float = 0.0) -> PackedVector2Array:
+	var vc2Side: Vector2 = vc2Along * (FLT_CRANE_HALF_WIDTH + fltGrow)
+	var vc2Back: Vector2 = vc2At - vc2Out * (FLT_CRANE_BACK + fltGrow)
+	var vc2Tip: Vector2 = vc2At + vc2Out * (FLT_CRANE_OUT + fltGrow)
+	return CityGeom.positive(PackedVector2Array([vc2Back - vc2Side, vc2Tip - vc2Side, vc2Tip + vc2Side, vc2Back + vc2Side]))
+
+
+## pckClear is the crane's outline with the clearance round it, so near misses count as hits.
+static func _crane_fits(pckCrane: PackedVector2Array, pckClear: PackedVector2Array, pckInside: PackedVector2Array, arrCranes: Array[PackedVector2Array]) -> bool:
+	for vc2Corner: Vector2 in pckCrane:
+		if not CityGeom.contains_convex(pckInside, vc2Corner):
+			return false
+	for pckOther: PackedVector2Array in arrCranes:
+		if CityGeom.clip_convex(pckClear, pckOther).size() >= 3:
+			return false
+	return true
 
 
 ## True if the pier is over water all the way out (both edges and a little past the end),
