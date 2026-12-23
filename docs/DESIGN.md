@@ -912,6 +912,12 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
   district draws it. Tunnels reaching a border with nothing to meet (a diagonal crossing) are left
   open. Where one tunnel crosses another the walls overlap slightly (no slits). In shore districts
   the neighbours' tunnels only count where there is no water 20 m either side.
+  Two tunnels of one width that meet at a slight bend (up to about 11 degrees) are mitred: each
+  wall's end corner stands on the plane that bisects the bend (`CitySewer._mitre`, stored as
+  `Tube.fltMitre*`), so both pieces share the same corner posts and nothing is open on the outer
+  side. Mitres are worked out after every end has moved, since moving a far end turns a tunnel.
+  Tunnels left open at a district border carry on 4 cm past it (`FLT_BORDER_OVERLAP`), because the
+  two districts cut the border a few mm apart.
   A neighbour's street stub reaches 1 m past the border (for the road surface) while its tunnel ends
   on the border, so the stub's tunnel is cut back by that metre (`FLT_STUB_OVERSHOOT`); walls only
   open into tunnels that are really there (stubs, dry stretches, drawn tunnels), never into one
