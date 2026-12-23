@@ -26,6 +26,8 @@ const FLT_HUB_RADIUS: float = 4.5
 const FLT_HUB_JOIN: float = 1.5
 ## How far the layout's street stubs reach past the border (_make_virtual_roads), metres.
 const FLT_STUB_OVERSHOOT: float = 1.0
+## Tunnels that cross a district border carry on this far past it, metres.
+const FLT_BORDER_OVERLAP: float = 0.04
 ## In shore districts a neighbour's tunnel only counts where there is no water this far to
 ## either side, metres.
 const FLT_COAST_CLEAR: float = 20.0
@@ -59,6 +61,13 @@ class Tube:
 	## True for the tunnels of roads a neighbour draws (not drawn here); false for a tunnel left out
 	## because it is too short to show between two hubs (nothing may open into that one).
 	var bolVirtual: bool = false
+	## Mitre at a join with a slight bend: how far along the tunnel (metres, from vc2A / vc2B, along
+	## the direction vc2A to vc2B) each wall's end corner stands, so both pieces meet on the same
+	## plane with no wedge open on the outer side (left / right of the direction of travel).
+	var fltMitreAL: float = 0.0
+	var fltMitreAR: float = 0.0
+	var fltMitreBL: float = 0.0
+	var fltMitreBR: float = 0.0
 	## True for the connector tunnels' start at the trench: no end wall there.
 	var bolOpenA: bool = false
 	## True where the tunnel's end opens into a hub or carries straight on into the next tunnel.
@@ -227,6 +236,7 @@ static func _make_hubs(objData: CityCellData, objPlan: CitySewer) -> void:
 			continue
 		arrEnds.append([objTube, 0, objTube.vc2A])
 		arrEnds.append([objTube, 1, objTube.vc2B])
+	var arrJoins: Array = []
 	var arrUsed: Array[bool] = []
 	arrUsed.resize(arrEnds.size())
 	arrUsed.fill(false)
@@ -293,6 +303,8 @@ static func _make_hubs(objData: CityCellData, objPlan: CitySewer) -> void:
 				_move_end(objT1, int(arrEnds[arrCluster[1]][1]), vc2P)
 				_open_end(objT0, int(arrEnds[arrCluster[0]][1]))
 				_open_end(objT1, int(arrEnds[arrCluster[1]][1]))
+				# Mitred once every end has been moved (their far ends move too, which turns them a little).
+				arrJoins.append([objT0, int(arrEnds[arrCluster[0]][1]), objT1, int(arrEnds[arrCluster[1]][1])])
 				continue
 		var objHub: Hub = Hub.new()
 		objHub.vc2P = vc2P
@@ -318,6 +330,11 @@ static func _make_hubs(objData: CityCellData, objPlan: CitySewer) -> void:
 		_add_far_edge_arm(objData, vc2P, objHub)
 		if _owns_node(objData, vc2P):
 			objPlan.arrHubs.append(objHub)
+	for arrJoin: Array in arrJoins:
+		var vc2O0: Vector2 = _outward(arrJoin[0], int(arrJoin[1]))
+		var vc2O1: Vector2 = _outward(arrJoin[2], int(arrJoin[3]))
+		_mitre(arrJoin[0], int(arrJoin[1]), vc2O0, vc2O0 - vc2O1)
+		_mitre(arrJoin[2], int(arrJoin[3]), vc2O1, vc2O0 - vc2O1)
 
 
 ## Where the node is a corner of this district, three districts meet and the third border (the
@@ -355,6 +372,9 @@ static func _open_border_ends(objData: CityCellData, objPlan: CitySewer) -> void
 					var vc2Edge: Vector2 = (pckPoly[(intI + 1) % intCount] - pckPoly[intI]).normalized()
 					if absf(objTube.direction().dot(vc2Edge)) < 0.9:
 						_open_end(objTube, intEnd)
+						# Carry on a little past the border: the two sides cut it a few mm apart, and the overlap
+						# (same colour, same plane) hides that crack.
+						_move_end(objTube, intEnd, vc2E + _outward(objTube, intEnd) * FLT_BORDER_OVERLAP)
 				break
 
 
@@ -390,6 +410,28 @@ static func _add_far_edge_arm(objData: CityCellData, vc2P: Vector2, objHub: Hub)
 
 
 ## The unit vector pointing out of a tunnel's end (away from the tunnel).
+## Sets the wall corners of a tunnel's end on the mitre plane (normal vc2Normal) through the end
+## point, so a slight bend between two tunnels of one width has no wedge open on the outer side.
+## vc2Out is the unit vector pointing out of the tunnel at this end.
+static func _mitre(objTube: Tube, intEnd: int, vc2Out: Vector2, vc2Normal: Vector2) -> void:
+	var vc2M: Vector2 = vc2Normal.normalized()
+	var fltOut: float = vc2Out.dot(vc2M)
+	if absf(fltOut) < 0.2:
+		return
+	var vc2N: Vector2 = objTube.side()
+	var fltHalf: float = objTube.fltWidth * 0.5
+	# Along the outward direction from the end point to the plane, for the left (+side) and right wall.
+	var fltLeft: float = -fltHalf * vc2N.dot(vc2M) / fltOut
+	var fltRight: float = fltHalf * vc2N.dot(vc2M) / fltOut
+	# Stored along the tunnel's own direction (vc2A to vc2B): the outward direction is its reverse at A.
+	if intEnd == 0:
+		objTube.fltMitreAL = -fltLeft
+		objTube.fltMitreAR = -fltRight
+	else:
+		objTube.fltMitreBL = fltLeft
+		objTube.fltMitreBR = fltRight
+
+
 static func _outward(objTube: Tube, intEnd: int) -> Vector2:
 	return -objTube.direction() if intEnd == 0 else objTube.direction()
 
