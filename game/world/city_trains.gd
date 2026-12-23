@@ -151,7 +151,7 @@ func _place(_strKey: String, nodTrain: Node3D, fltTime: float) -> void:
 		var vc2P: Vector2 = arrAt[0]
 		var vc2T: Vector2 = arrAt[2]
 		var vc2N: Vector2 = Vector2(-vc2T.y, vc2T.x)
-		var fltTrack: float = lerpf(CitySubwayMesh.FLT_TRACK_TUNNEL, CitySubwayMesh.FLT_TRACK_HALL, float(arrAt[3]))
+		var fltTrack: float = lerpf(CitySubwayMesh.FLT_TRACK_TUNNEL, CitySubway.ARR_KIND_TRACK[int(arrAt[4])], float(arrAt[3]))
 		var fltWx: float = objLoop.fltCx + vc2P.x + vc2N.x * fltTrack * float(intDir)
 		var fltWz: float = objLoop.fltCz + vc2P.y + vc2N.y * fltTrack * float(intDir)
 		var nodCar: Node3D = nodTrain.get_child(intCar)
