@@ -861,12 +861,21 @@ Over water a highway is a bridge.
 - **Route**: the whole chain of borders between two corners, walked end to end, smoothed as one
   curve (no bend under 280 m radius) and made once, so districts can't disagree. Height, ramps
   and crossings are functions of the distance along it. Heights: slow noise from about at grade
-  to `fltHighwayRaise`, up over water and downtown, up at crossings, never steeper than about 4.5%.
+  to `fltHighwayRaise`, up over water and downtown, up at crossings, never steeper than about 4.5%
+  outside the mountains.
 - **Interchange**, where three routes meet (rare, takes a lot of land): each carriageway splits
   450 m from the corner into a two-lane inner link and a one-lane outer link, and each link is a
   one-way curve that merges into the highway it goes to. Arriving carriageways climb 7 m first and
   links come down along their way, so links that cross pass over each other. No barrier or lamp
   where two links split or join.
+- **Mountains** (Jyve 2026-12-23: keep the highways there, no cuttings or tunnels, a bit steeper,
+  round the side of a mountain where they can): the grade may go up to `fltMountainGrade` (12%;
+  lower is gentler but stands on taller pillars), only as steep as the ground asks. A route may
+  leave the borders by up to 900 m to keep to a mountain's side (`_contour`, the cheapest way over a
+  grid of spots, where steep ground costs more).
+- **Heights always meet**: an interchange is high enough for its links to clear the ground, for each
+  of its routes to clear the ground beyond without climbing too steeply, and, in the mountains, for
+  each route to reach its other end (`interchange_height`). So a deck is never under the ground.
 - **Ramps**: a set per `fltJunctionMinDistance` (5 km; 0 turns them off), on dry built-up land. An
   added lane leaves the hard shoulder through a gap in the parapet and comes down beside the deck
   to a cross street with lights; one off and one on each way. `bolRamps` (on by default) turns every
@@ -888,7 +897,8 @@ Over water a highway is a bridge.
   every link, ramp, frontage road, crossing and street mouth there, and reports anything in the way.
 - The PNG map tool draws main routes green, downtown routes cyan, links orange, ramps white and
   crossings yellow. Title: "Big loops" Off / Highways / Walls (`GameSettings.intRouteKind`).
-- **Open**: highways over open sea run on endless pillars; street
+- **Open**: highways over open sea run on endless pillars; in the mountains some pillars are over
+  200 m tall; mountain lakes aren't treated as water yet; street
   bridges over water aren't checked against a highway crossing the same water; crossings aren't yet
   lined up with the arterials either side; on hilly islands a ramp can be about 9% steep or have a
   kerb-high bump at its foot, and a street may meet a frontage road over the shore park's kerb.

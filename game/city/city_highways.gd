@@ -14,7 +14,14 @@ extends RefCounted
 ##   of borders between two corners where three regions meet (the interchanges): it is walked
 ##   end to end, smoothed as one curve, and made once, so no district can disagree about it.
 ## - Along a route everything is a function of the distance s from its start: height (never
-##   steeper than FLT_SLOPE), on/off ramps, and the places where a road crosses underneath.
+##   steeper than FLT_SLOPE, or up to CitySettings.fltMountainGrade in the mountains), on/off
+##   ramps, and the places where a road crosses underneath.
+## - A route is made in two steps: its plan (curve, ramps, ground) needs nothing else, then
+##   its heights need the heights of the interchanges at its ends (interchange_height), which
+##   are worked out from the plans of the routes that meet there. So a deck always reaches both
+##   its interchanges and is never under the ground.
+## - In the mountains a route may leave the borders by up to FLT_CONTOUR_REACH to go round a
+##   mountain rather than over it (_contour).
 ## - An Interchange joins its three routes with six one-way Links, one for each way a car can
 ##   go. At its gate (FLT_GATE from the corner) each carriageway splits into a two-lane inner
 ##   link and a one-lane outer link with no gap or step. Carriageways arrive FLT_LIFT higher
@@ -62,8 +69,23 @@ const FLT_APPROACH: float = 240.0
 const FLT_LIFT: float = 7.0
 ## The lower deck's height over the highest ground at an interchange.
 const FLT_INTERCHANGE_RAISE: float = 9.5
-## Steepest a deck climbs, as a share, before rounding.
+## Steepest a deck climbs, as a share, before rounding (in the mountains: fltMountainGrade).
 const FLT_SLOPE: float = 0.035
+## The mountain grade comes in where the mountains (CityRegion.mountain_height) are this high, metres.
+const FLT_MOUNTAIN_LOW: float = 20.0
+const FLT_MOUNTAIN_HIGH: float = 80.0
+## How many routes on an interchange's height allows for higher ones, in the mountains.
+const INT_REACH: int = 1
+## The least a deck lies over the ground under it, metres.
+const FLT_DECK_OVER: float = 1.2
+## Going round mountains: how far a route may stray sideways, the grid its way is looked for
+## on (along and across), the grade it tries to keep under, and what each 1% over that costs,
+## as a share of the way's length.
+const FLT_CONTOUR_REACH: float = 900.0
+const FLT_CONTOUR_STEP: float = 100.0
+const FLT_CONTOUR_SIDE: float = 75.0
+const FLT_CONTOUR_GRADE: float = 0.05
+const FLT_CONTOUR_COST: float = 1.0
 ## The deck's girder is this thick under its surface; the links' is thinner.
 const FLT_DECK_THICKNESS: float = 2.5
 const FLT_LINK_THICKNESS: float = 1.4
@@ -170,6 +192,15 @@ class Route:
 	var pckC: PackedVector2Array = PackedVector2Array()
 	var pckT: PackedVector2Array = PackedVector2Array()
 	var pckGround: PackedFloat32Array = PackedFloat32Array()
+	## How much the deck may have climbed or fallen by each point since the first, metres: it
+	## is level by the interchanges and gets steeper in the mountains.
+	var pckClimb: PackedFloat32Array = PackedFloat32Array()
+	var bolMountain: bool = false
+	## The lowest the deck may be there. In the mountains it keeps clear of the highest ground
+	## a little way either side, so rounding a crest off doesn't cut into it.
+	var pckLow: PackedFloat32Array = PackedFloat32Array()
+	## True once its heights are worked out (only then is it given out by route_of).
+	var bolDone: bool = false
 	var pckTopR: PackedFloat32Array = PackedFloat32Array()
 	var pckTopL: PackedFloat32Array = PackedFloat32Array()
 	var pckWet: PackedByteArray = PackedByteArray()
@@ -343,6 +374,12 @@ var dicSplit: Dictionary[Vector2i, int] = {}
 var dicVor: Dictionary[Vector2i, Array] = {}
 ## Border "x,y,x,y" -> its Route (null: none).
 var dicEdgeRoute: Dictionary[String, Route] = {}
+## The same for the plans of routes, which may not have their heights yet.
+var dicEdgePlan: Dictionary[String, Route] = {}
+## Corner (_key3) -> how high its interchange must be for its own routes, and for its
+## neighbours' too.
+var dicCornerNeed: Dictionary[String, float] = {}
+var dicCornerHeight: Dictionary[String, float] = {}
 var dicInterchanges: Dictionary[String, Interchange] = {}
 var dicAnchorKept: Dictionary[String, bool] = {}
 ## The water field at a lattice point (see wet_at).
@@ -610,6 +647,28 @@ func route_of(vc2iA: Vector2i, vc2iB: Vector2i) -> Route:
 	objMutex.unlock()
 	if bolKnown:
 		return objKnown
+	var objRoute: Route = _plan_of(vc2iA, vc2iB)
+	if objRoute != null:
+		_profile(objRoute)
+	objMutex.lock()
+	if dicEdgeRoute.size() > INT_CACHE_MAX:
+		dicEdgeRoute.clear()
+	dicEdgeRoute[strKey] = objRoute
+	objMutex.unlock()
+	return objRoute
+
+
+## The plan of the route a border is on, or null: the route itself, maybe without its heights.
+func _plan_of(vc2iA: Vector2i, vc2iB: Vector2i) -> Route:
+	if edge_level(vc2iA, vc2iB) == Level.NONE:
+		return null
+	var strKey: String = _edge_key(vc2iA, vc2iB)
+	objMutex.lock()
+	var bolKnown: bool = dicEdgePlan.has(strKey)
+	var objKnown: Route = dicEdgePlan[strKey] if bolKnown else null
+	objMutex.unlock()
+	if bolKnown:
+		return objKnown
 	var arrVor: Array = _vor(vc2iA)
 	var arrLabels: Array = arrVor[1]
 	var intAt: int = arrLabels.find(vc2iB)
@@ -629,10 +688,13 @@ func route_of(vc2iA: Vector2i, vc2iB: Vector2i) -> Route:
 		var arrLast: Array = ((dicOut if bolA else dicBack)["edges"] as Array)[-1]
 		objRoute = _make_route(arrStart, arrLast[0], arrLast[1], arrLast[3])
 	objMutex.lock()
-	if dicEdgeRoute.size() > INT_CACHE_MAX:
-		dicEdgeRoute.clear()
-	for arrEdge: Array in (dicOut["edges"] as Array) + (dicBack["edges"] as Array):
-		dicEdgeRoute[_edge_key(arrEdge[0], arrEdge[1])] = objRoute
+	if dicEdgePlan.has(strKey):
+		objRoute = dicEdgePlan[strKey] # Another thread was first: everyone shares that one.
+	else:
+		if dicEdgePlan.size() > INT_CACHE_MAX:
+			dicEdgePlan.clear()
+		for arrEdge: Array in (dicOut["edges"] as Array) + (dicBack["edges"] as Array):
+			dicEdgePlan[_edge_key(arrEdge[0], arrEdge[1])] = objRoute
 	objMutex.unlock()
 	return objRoute
 
@@ -646,7 +708,7 @@ static func _corner_less(arrA: Array[Vector2i], arrB: Array[Vector2i]) -> bool:
 
 # ---------------------------------------------------------------- one route
 
-## The route that leaves the corner arrStart along the border P|Q (R the corner's third cell).
+## The plan of the route that leaves the corner arrStart along the border P|Q (R the corner's third cell).
 func _make_route(arrStart: Array[Vector2i], vc2iP: Vector2i, vc2iQ: Vector2i, vc2iR: Vector2i) -> Route:
 	var vc2iFrame: Vector2i = arrStart[0]
 	var dicWalk: Dictionary = _walk(vc2iFrame, vc2iP, vc2iQ, vc2iR)
@@ -670,7 +732,10 @@ func _make_route(arrStart: Array[Vector2i], vc2iP: Vector2i, vc2iQ: Vector2i, vc
 		return null
 	if objRoute.bolWall:
 		_wall_profile(objRoute, dicWalk)
+		objRoute.bolDone = true
 		return objRoute
+	if not walled():
+		_contour(objRoute)
 	var bolTerminus: bool = walled()
 	if bolTerminus and not (_aim(objRoute, true) and _aim(objRoute, false)):
 		return null
@@ -685,15 +750,107 @@ func _make_route(arrStart: Array[Vector2i], vc2iP: Vector2i, vc2iQ: Vector2i, vc
 			if minf(objRoute.pckRamps[intI] - objRoute.fltTerm0, objRoute.fltTerm1 - objRoute.pckRamps[intI]) < FLT_RAMP_ZONE + 260.0:
 				objRoute.pckRamps.remove_at(intI)
 				objRoute.pckSqueeze.remove_at(intI)
-	_profile(objRoute)
+	_survey(objRoute)
 	return objRoute
 
 
+## Moves a route sideways in the mountains, up to FLT_CONTOUR_REACH, so it goes along their
+## sides rather than straight up and down: the cheapest way over a grid of spots, where a way
+## costs its length and more wherever the ground along it is steeper than FLT_CONTOUR_GRADE.
+func _contour(objRoute: Route) -> void:
+	var pckWas: PackedVector2Array = objRoute.pckFine
+	var vc2A: Vector2 = pckWas[0]
+	var vc2Along: Vector2 = pckWas[pckWas.size() - 1] - vc2A
+	var fltAlong: float = vc2Along.length()
+	var intN: int = roundi(fltAlong / FLT_CONTOUR_STEP)
+	if intN < 4:
+		return
+	vc2Along /= fltAlong
+	var vc2Side: Vector2 = right_of(vc2Along)
+	var fltStep: float = fltAlong / float(intN)
+	# How far to the side the route is at each step along the straight line between its ends.
+	var pckMid: PackedFloat32Array = PackedFloat32Array()
+	pckMid.resize(intN + 1)
+	var intOn: int = 0
+	for vc2P: Vector2 in pckWas:
+		while intOn <= intN and (vc2P - vc2A).dot(vc2Along) >= fltStep * float(intOn) - 0.01:
+			pckMid[intOn] = (vc2P - vc2A).dot(vc2Side)
+			intOn += 1
+	# How far it may move there: not by the interchanges, and only in the mountains.
+	var pckReach: PackedFloat32Array = PackedFloat32Array()
+	var bolAny: bool = false
+	for intK: int in range(intN + 1):
+		var fltAt: float = fltStep * float(intK)
+		var arrW: Array[float] = _world(objRoute.vc2iFrame, vc2A + vc2Along * fltAt + vc2Side * pckMid[intK])
+		var fltReach: float = FLT_CONTOUR_REACH * smoothstep(FLT_MOUNTAIN_LOW, FLT_MOUNTAIN_HIGH, objRegion.mountain_height(arrW[0], arrW[1]))
+		pckReach.append(minf(fltReach, maxf(minf(fltAt, fltAlong - fltAt) - 900.0, 0.0) * 0.6))
+		bolAny = bolAny or pckReach[intK] >= FLT_CONTOUR_SIDE
+	if not bolAny:
+		return
+	var intM: int = floori(FLT_CONTOUR_REACH / FLT_CONTOUR_SIDE)
+	var intWide: int = intM * 2 + 1
+	var pckCost: PackedFloat32Array = PackedFloat32Array()
+	var pckHigh: PackedFloat32Array = PackedFloat32Array()
+	pckCost.resize(intWide)
+	pckCost.fill(INF)
+	pckHigh.resize(intWide)
+	pckCost[intM] = 0.0
+	var arrW0: Array[float] = _world(objRoute.vc2iFrame, vc2A)
+	# The rough ground will do, and is quicker (none: a flat world, where there are no mountains).
+	var resTerrain: CityTerrainSettings = CityGen.objTerrain
+	if resTerrain == null:
+		return
+	pckHigh[intM] = resTerrain.far_height(arrW0[0], arrW0[1])
+	var pckFrom: PackedInt32Array = PackedInt32Array()
+	pckFrom.resize(intWide * (intN + 1))
+	for intK: int in range(1, intN + 1):
+		var pckCostNew: PackedFloat32Array = PackedFloat32Array()
+		var pckHighNew: PackedFloat32Array = PackedFloat32Array()
+		pckCostNew.resize(intWide)
+		pckCostNew.fill(INF)
+		pckHighNew.resize(intWide)
+		for intJ: int in range(intWide):
+			var fltOff: float = float(intJ - intM) * FLT_CONTOUR_SIDE
+			if absf(fltOff) > pckReach[intK]:
+				continue
+			var arrW: Array[float] = _world(objRoute.vc2iFrame, vc2A + vc2Along * (fltStep * float(intK)) + vc2Side * (pckMid[intK] + fltOff))
+			var fltHigh: float = resTerrain.far_height(arrW[0], arrW[1])
+			pckHighNew[intJ] = fltHigh
+			# From the same spot at the last step, or one either side of it.
+			for intI: int in range(maxi(intJ - 1, 0), mini(intJ + 2, intWide)):
+				if pckCost[intI] == INF:
+					continue
+				var fltWay: float = Vector2(fltStep, pckMid[intK] - pckMid[intK - 1] + float(intJ - intI) * FLT_CONTOUR_SIDE).length()
+				var fltOver: float = maxf(absf(fltHigh - pckHigh[intI]) / fltWay - FLT_CONTOUR_GRADE, 0.0) * 100.0
+				var fltCost: float = pckCost[intI] + fltWay * (1.0 + fltOver * FLT_CONTOUR_COST + 0.15 * absf(float(intJ - intI)))
+				if fltCost < pckCostNew[intJ]:
+					pckCostNew[intJ] = fltCost
+					pckFrom[intK * intWide + intJ] = intI
+		pckCost = pckCostNew
+		pckHigh = pckHighNew
+	if pckCost[intM] == INF:
+		return
+	var pckWay: PackedVector2Array = PackedVector2Array()
+	var intBack: int = intM
+	for intK: int in range(intN, -1, -1):
+		pckWay.append(vc2A + vc2Along * (fltStep * float(intK)) + vc2Side * (pckMid[intK] + float(intBack - intM) * FLT_CONTOUR_SIDE))
+		intBack = pckFrom[intK * intWide + intBack]
+	pckWay.reverse()
+	pckWay[0] = vc2A
+	pckWay[intN] = pckWas[pckWas.size() - 1]
+	_shape(objRoute, pckWay, 120.0)
+	if _tightest(objRoute.pckFine) < minf(FLT_MIN_RADIUS, _tightest(pckWas)):
+		_set_curve(objRoute, pckWas)
+
+
 ## Smooths the chain of district corners into the route's curve: evened out, blurred along its
-## length, and drawn onto a straight line for the last stretch to each interchange.
-func _shape(objRoute: Route, pckChain: PackedVector2Array) -> void:
+## length (over fltBlur metres, 0: as far as intRouteSmoothing says), and drawn onto a straight
+## line for the last stretch to each interchange.
+func _shape(objRoute: Route, pckChain: PackedVector2Array, fltBlur: float = 0.0) -> void:
 	var pckEven: PackedVector2Array = _even(pckChain, FLT_FINE)
 	var fltSigma: float = (55.0 if objRoute.bolWall else 45.0 * float(maxi(resSettings.intRouteSmoothing, 1))) / FLT_FINE
+	if fltBlur > 0.0:
+		fltSigma = fltBlur / FLT_FINE
 	var fltRadius: float = FLT_WALL_RADIUS if objRoute.bolWall else FLT_MIN_RADIUS
 	var pckOut: PackedVector2Array = PackedVector2Array()
 	# Smoothed further until no bend is tighter than that.
@@ -823,10 +980,10 @@ func _on_city(objRoute: Route, fltS: float) -> bool:
 	return true
 
 
-## The surface heights along the route: the raise wanted there over the ground, up at every
-## road crossing, down to a ramp's reach beside ramps, level into the interchanges, and never
-## steeper than FLT_SLOPE.
-func _profile(objRoute: Route) -> void:
+## Cuts the route between its gates into stretches and looks at the ground under each.
+func _survey(objRoute: Route) -> void:
+	const INT_CREST: int = 4
+	var pckRise: PackedFloat32Array = PackedFloat32Array()
 	var fltFrom: float = objRoute.fltInset0
 	var fltTo: float = objRoute.fltLength - objRoute.fltInset1
 	var intN: int = maxi(4, roundi((fltTo - fltFrom) / FLT_STEP))
@@ -848,11 +1005,44 @@ func _profile(objRoute: Route) -> void:
 		objRoute.pckWet.append(1 if bolWet else 0)
 		objRoute.pckGround.append(maxf(fltG, 0.0) if bolWet else fltG)
 		objRoute.pckStands.append(1)
+		# How steep it may be here, and none of it by an interchange.
+		var fltGrade: float = FLT_SLOPE
+		var fltRise: float = objRegion.mountain_height(arrW[0], arrW[1])
+		pckRise.append(fltRise)
+		if fltRise > FLT_MOUNTAIN_LOW:
+			fltGrade = maxf(lerpf(FLT_SLOPE, resSettings.fltMountainGrade, smoothstep(FLT_MOUNTAIN_LOW, FLT_MOUNTAIN_HIGH, fltRise)), FLT_SLOPE)
+			objRoute.bolMountain = true
+		var fltEnd: float = minf(fltS if objRoute.fltTerm0 < 0.0 else INF, objRoute.fltLength - fltS if objRoute.fltTerm1 < 0.0 else INF)
+		if fltRise > FLT_MOUNTAIN_HIGH:
+			fltGrade *= smoothstep(FLT_GATE + 20.0, FLT_GATE + FLT_APPROACH + 20.0, fltEnd)
+		elif fltEnd <= FLT_GATE + FLT_APPROACH + 60.0:
+			fltGrade = 0.0
+		objRoute.pckClimb.append(objRoute.pckClimb[intK - 1] + fltGrade * fltStep if intK > 0 else 0.0)
+	for intK: int in range(intN + 1):
+		var fltLow: float = objRoute.pckGround[intK]
+		if objRoute.bolMountain and pckRise[intK] > FLT_MOUNTAIN_LOW:
+			for intJ: int in range(maxi(intK - INT_CREST, 0), mini(intK + INT_CREST, intN) + 1):
+				fltLow = maxf(fltLow, objRoute.pckGround[intJ])
+		objRoute.pckLow.append(fltLow + FLT_DECK_OVER)
 	# The deck starts and stops at a cut.
 	if objRoute.fltTerm0 >= 0.0:
 		objRoute.fltDeck0 = objRoute.pckS[roundi((objRoute.fltTerm0 + FLT_TERM_DECK - fltFrom) / fltStep)]
 	if objRoute.fltTerm1 >= 0.0:
 		objRoute.fltDeck1 = objRoute.pckS[roundi((objRoute.fltTerm1 - FLT_TERM_DECK - fltFrom) / fltStep)]
+
+
+## The surface heights along the route: the raise wanted there over the ground, up at every
+## road crossing, down to a ramp's reach beside ramps, level into the interchanges, and never
+## steeper than pckClimb allows.
+func _profile(objRoute: Route) -> void:
+	objMutex.lock()
+	var bolDone: bool = objRoute.bolDone
+	objMutex.unlock()
+	if bolDone:
+		return
+	var fltFrom: float = objRoute.pckS[0]
+	var intN: int = objRoute.pckS.size() - 1
+	var fltStep: float = (objRoute.pckS[intN] - fltFrom) / float(intN)
 	# Where roads could cross: the ramps' cross street, and every fltCrossingSpacing or so. At
 	# every other one the deck is raised if need be; between those only where it is high anyway.
 	var fltClear: float = resSettings.fltHighwayClearance + FLT_DECK_THICKNESS + 0.8
@@ -882,7 +1072,7 @@ func _profile(objRoute: Route) -> void:
 			fltR0 = _raise_on(objRoute, intK)
 			fltR1 = _raise_on(objRoute, mini(intK + 4, intN))
 		var fltLow: float = lerpf(fltR0, fltR1, float(intK % 4) / 4.0)
-		var fltH: float = objRoute.pckGround[intK] + maxf(fltLow, 1.2)
+		var fltH: float = maxf(objRoute.pckGround[intK] + fltLow, objRoute.pckLow[intK])
 		for fltX: float in pckForce:
 			if absf(objRoute.pckS[intK] - fltX) < FLT_STEP * 2.0 + 14.0:
 				fltH = maxf(fltH, objRoute.pckGround[intK] + fltClear)
@@ -894,16 +1084,18 @@ func _profile(objRoute: Route) -> void:
 			for intI: int in range(objRoute.pckRamps.size()):
 				fltOver = minf(fltOver, maxf(absf(objRoute.pckS[intK] - objRoute.pckRamps[intI]) - objRoute.ramp_reach(intI, FLT_RAMP_OUT), 0.0) * FLT_SLOPE)
 			pckH[intK] = minf(pckH[intK], objRoute.pckGround[intK] + fltClear + 0.2 + fltOver)
-	var arrV0: Array[float] = _world(objRoute.vc2iFrame, objRoute.pckFine[0])
-	var arrV1: Array[float] = _world(objRoute.vc2iFrame, objRoute.pckFine[objRoute.pckFine.size() - 1])
-	var fltH0: float = interchange_height(arrV0[0], arrV0[1])
-	var fltH1: float = interchange_height(arrV1[0], arrV1[1])
-	var fltFlat: float = FLT_GATE + FLT_APPROACH + 60.0
 	var bolLift0: bool = objRoute.fltTerm0 < 0.0
 	var bolLift1: bool = objRoute.fltTerm1 < 0.0
+	var fltH0: float = interchange_height(objRoute.arrStart) if bolLift0 else 0.0
+	var fltH1: float = interchange_height(objRoute.arrEnd) if bolLift1 else 0.0
+	var fltAll: float = objRoute.pckClimb[intN]
+	# Steeper all along if that is what it takes to get from one interchange to the other.
+	var fltMore: float = 1.0
+	if bolLift0 and bolLift1:
+		fltMore = maxf(absf(fltH1 - fltH0) / maxf(fltAll, 1.0), 1.0)
 	for intK: int in range(intN + 1):
-		var fltD0: float = maxf(objRoute.pckS[intK] - fltFlat, 0.0) * FLT_SLOPE
-		var fltD1: float = maxf(objRoute.fltLength - fltFlat - objRoute.pckS[intK], 0.0) * FLT_SLOPE
+		var fltD0: float = objRoute.pckClimb[intK] * fltMore
+		var fltD1: float = (fltAll - objRoute.pckClimb[intK]) * fltMore
 		if bolLift0:
 			pckH[intK] = clampf(pckH[intK], fltH0 - fltD0, fltH0 + fltD0)
 		if bolLift1:
@@ -914,14 +1106,14 @@ func _profile(objRoute: Route) -> void:
 		_come_down(objRoute, pckH, objRoute.fltDeck1, -1.0)
 	# No steeper than the slope, filling dips rather than cutting tops.
 	for intK: int in range(1, intN + 1):
-		pckH[intK] = maxf(pckH[intK], pckH[intK - 1] - fltStep * FLT_SLOPE)
+		pckH[intK] = maxf(pckH[intK], pckH[intK - 1] - (objRoute.pckClimb[intK] - objRoute.pckClimb[intK - 1]) * fltMore)
 	for intK: int in range(intN - 1, -1, -1):
-		pckH[intK] = maxf(pckH[intK], pckH[intK + 1] - fltStep * FLT_SLOPE)
-	var pckPts: PackedVector2Array = PackedVector2Array()
-	for intK: int in range(intN + 1):
-		pckPts.append(Vector2(0.0, pckH[intK]))
-	pckPts = _blur(pckPts, 3.0)
+		pckH[intK] = maxf(pckH[intK], pckH[intK + 1] - (objRoute.pckClimb[intK + 1] - objRoute.pckClimb[intK]) * fltMore)
+	var pckPts: PackedVector2Array = _rounded(objRoute, pckH)
 	var fltKeep: float = keep_side()
+	var pckTopR: PackedFloat32Array = PackedFloat32Array()
+	var pckTopL: PackedFloat32Array = PackedFloat32Array()
+	var pckCross: PackedFloat32Array = PackedFloat32Array()
 	for intK: int in range(intN + 1):
 		var fltTop: float = pckPts[intK].y
 		# Arriving carriageways climb to the interchange's upper level.
@@ -931,20 +1123,52 @@ func _profile(objRoute: Route) -> void:
 			fltGo = 0.0
 		if not bolLift0:
 			fltCome = 0.0
-		objRoute.pckTopR.append(fltTop + (fltGo if fltKeep > 0.0 else fltCome))
-		objRoute.pckTopL.append(fltTop + (fltCome if fltKeep > 0.0 else fltGo))
+		pckTopR.append(fltTop + (fltGo if fltKeep > 0.0 else fltCome))
+		pckTopL.append(fltTop + (fltCome if fltKeep > 0.0 else fltGo))
 	pckTry.sort()
 	for fltX: float in pckTry:
 		var intK: int = clampi(roundi((fltX - fltFrom) / fltStep), 1, intN - 1)
 		var bolHigh: bool = true
 		for intJ: int in range(intK - 1, intK + 2):
-			if minf(objRoute.pckTopR[intJ], objRoute.pckTopL[intJ]) - objRoute.pckGround[intJ] < fltClear - 0.6:
+			if minf(pckTopR[intJ], pckTopL[intJ]) - objRoute.pckGround[intJ] < fltClear - 0.6:
 				bolHigh = false
 		if bolHigh or objRoute.pckRamps.has(fltX):
-			objRoute.pckCross.append(fltX)
+			pckCross.append(fltX)
 	for fltTerm: float in [objRoute.fltTerm0, objRoute.fltTerm1]:
 		if fltTerm >= 0.0:
-			objRoute.pckCross.append(fltTerm)
+			pckCross.append(fltTerm)
+	# Two threads may have worked it out at once: the first one's (the same) is kept.
+	objMutex.lock()
+	if not objRoute.bolDone:
+		objRoute.pckTopR = pckTopR
+		objRoute.pckTopL = pckTopL
+		objRoute.pckCross = pckCross
+		objRoute.bolDone = true
+	objMutex.unlock()
+
+
+## The heights with their corners rounded off (points with the height as y). Rounding cuts the
+## tops of crests, so a deck that lies low there is lifted a little until it clears the ground.
+func _rounded(objRoute: Route, pckH: PackedFloat32Array) -> PackedVector2Array:
+	const INT_WIDE: int = 6
+	var pckPts: PackedVector2Array = PackedVector2Array()
+	for fltH: float in pckH:
+		pckPts.append(Vector2(0.0, fltH))
+	var pckOut: PackedVector2Array = _blur(pckPts, 3.0)
+	for intTry: int in range(4):
+		var bolLow: bool = false
+		for intK: int in range(1, pckH.size() - 1):
+			# Never more than the deck was meant to have there (it lies on the street at a wall).
+			var fltShort: float = minf(objRoute.pckGround[intK] + FLT_DECK_OVER - 0.2, pckH[intK]) - pckOut[intK].y
+			if fltShort < 0.05:
+				continue
+			bolLow = true
+			for intJ: int in range(maxi(intK - INT_WIDE, 1), mini(intK + INT_WIDE + 1, pckH.size() - 1)):
+				pckPts[intJ].y = maxf(pckPts[intJ].y, pckH[intJ] + (pckPts[intK].y - pckH[intK] + fltShort) * (1.0 - absf(float(intJ - intK)) / float(INT_WIDE + 1)))
+		if not bolLow:
+			break
+		pckOut = _blur(pckPts, 3.0)
+	return pckOut
 
 
 ## Keeps a deck low enough to come down to the ground at fltEnd, where it stops (fltWay: the
@@ -962,14 +1186,83 @@ func _raise_on(objRoute: Route, intK: int) -> float:
 	return raise_at(arrW[0], arrW[1])
 
 
-## The lower level's height at an interchange: clear of the highest ground round it.
-func interchange_height(fltX: float, fltZ: float) -> float:
-	var fltG: float = maxf(CityGen.ground_height(fltX, fltZ), 0.0)
-	for fltR: float in [150.0, 300.0, 450.0]:
-		for intK: int in range(8):
-			var fltA: float = TAU * float(intK) / 8.0
-			fltG = maxf(fltG, CityGen.ground_height(fltX + cos(fltA) * fltR, fltZ + sin(fltA) * fltR))
-	return fltG + FLT_INTERCHANGE_RAISE
+## The lower level's height at the interchange at a corner: what its own routes need, and high
+## enough that each route can climb from here to its other end.
+func interchange_height(arrIds: Array[Vector2i]) -> float:
+	var strKey: String = _key3(arrIds)
+	objMutex.lock()
+	var varKnown: Variant = dicCornerHeight.get(strKey)
+	objMutex.unlock()
+	if varKnown != null:
+		return varKnown
+	var fltOut: float = _reach_need(arrIds, INT_REACH, "")
+	objMutex.lock()
+	if dicCornerHeight.size() > 2000:
+		dicCornerHeight.clear()
+	dicCornerHeight[strKey] = fltOut
+	objMutex.unlock()
+	return fltOut
+
+
+## _corner_need, and what is left of the needs of the interchanges up to intSteps routes away
+## after climbing all the way there. strFrom: the route it was reached by ("" for none).
+func _reach_need(arrIds: Array[Vector2i], intSteps: int, strFrom: String) -> float:
+	var fltOut: float = _corner_need(arrIds)
+	if intSteps <= 0:
+		return fltOut
+	var strKey: String = _key3(arrIds)
+	for arrPick: Array in [[0, 1], [1, 2], [0, 2]]:
+		var objRoute: Route = _plan_of(arrIds[int(arrPick[0])], arrIds[int(arrPick[1])])
+		if objRoute == null or not objRoute.bolMountain or objRoute.strKey == strFrom:
+			continue # Hills alone are never too high to reach.
+		var arrFar: Array[Vector2i] = objRoute.arrEnd if _key3(objRoute.arrStart) == strKey else objRoute.arrStart
+		fltOut = maxf(fltOut, _reach_need(arrFar, intSteps - 1, objRoute.strKey) - objRoute.pckClimb[objRoute.pckClimb.size() - 1])
+	return fltOut
+
+
+## The least height of an interchange for its links to clear the ground under them and for its
+## routes to clear the ground beyond without climbing too steeply.
+func _corner_need(arrIds: Array[Vector2i]) -> float:
+	const FLT_SAMPLE: float = 24.0
+	var strKey: String = _key3(arrIds)
+	objMutex.lock()
+	var varKnown: Variant = dicCornerNeed.get(strKey)
+	objMutex.unlock()
+	if varKnown != null:
+		return varKnown
+	var fltOut: float = FLT_INTERCHANGE_RAISE
+	# Each route's gate here and the way out of the corner there.
+	var arrGates: Array[Vector2] = []
+	var arrOut: Array[Vector2] = []
+	for arrPick: Array in [[0, 1], [1, 2], [0, 2]]:
+		var objRoute: Route = _plan_of(arrIds[int(arrPick[0])], arrIds[int(arrPick[1])])
+		if objRoute == null:
+			continue
+		var bolStart: bool = _key3(objRoute.arrStart) == strKey
+		var intLast: int = objRoute.pckS.size() - 1
+		arrGates.append(objRoute.pckC[0 if bolStart else intLast] + _shift(objRoute.vc2iFrame, arrIds[0]))
+		arrOut.append(objRoute.pckT[0] if bolStart else -objRoute.pckT[intLast])
+		for intK: int in range(intLast + 1):
+			var fltClimb: float = objRoute.pckClimb[intK] if bolStart else objRoute.pckClimb[intLast] - objRoute.pckClimb[intK]
+			fltOut = maxf(fltOut, objRoute.pckLow[intK] - fltClimb)
+	for intA: int in range(arrGates.size()):
+		for intB: int in range(intA):
+			var fltFar: float = arrGates[intA].distance_to(arrGates[intB])
+			var fltHandle: float = _handle(fltFar, absf((-arrOut[intA]).angle_to(arrOut[intB])))
+			var intN: int = ceili(fltFar / FLT_SAMPLE)
+			for intK: int in range(intN + 1):
+				var fltT: float = float(intK) / float(intN)
+				var vc2P: Vector2 = arrGates[intA].bezier_interpolate(arrGates[intA] - arrOut[intA] * fltHandle, arrGates[intB] - arrOut[intB] * fltHandle, arrGates[intB], fltT)
+				var vc2N: Vector2 = right_of(arrGates[intA].bezier_derivative(arrGates[intA] - arrOut[intA] * fltHandle, arrGates[intB] - arrOut[intB] * fltHandle, arrGates[intB], fltT).normalized())
+				for fltSide: float in [0.0, 20.0, -20.0]:
+					var arrW: Array[float] = _world(arrIds[0], vc2P + vc2N * fltSide)
+					fltOut = maxf(fltOut, CityGen.ground_height(arrW[0], arrW[1]) + FLT_INTERCHANGE_RAISE)
+	objMutex.lock()
+	if dicCornerNeed.size() > 2000:
+		dicCornerNeed.clear()
+	dicCornerNeed[strKey] = fltOut
+	objMutex.unlock()
+	return fltOut
 
 
 # ---------------------------------------------------------------- ramps
@@ -1602,7 +1895,7 @@ func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
 		objX.arrAtStart.append(bolStart)
 		objX.arrDirs.append(objRoute.pckT[0] if bolStart else -objRoute.pckT[objRoute.pckT.size() - 1])
 	var arrW: Array[float] = _world(objX.vc2iFrame, objX.vc2At)
-	objX.fltHeight = 0.0 if objX.bolWall else interchange_height(arrW[0], arrW[1])
+	objX.fltHeight = 0.0 if objX.bolWall else interchange_height(arrIds)
 	objX.fltFront = objX.arrRoutes[0].fltHalf + objX.arrRoutes[0].fltFront
 	objX.bolStands = not objX.bolWall or _wall_ground(arrW[0], arrW[1])
 	var fltKeep: float = keep_side()
@@ -1654,9 +1947,7 @@ func _make_link(objX: Interchange, intFrom: int, intTo: int, bolInner: bool) -> 
 	var vc2P0: Vector2 = gate_of(objX, intFrom) + right_of(vc2T0) * (fltKeep * objLink.fltOffset)
 	var vc2P3: Vector2 = gate_of(objX, intTo) + right_of(vc2T1) * (fltKeep * objLink.fltOffset)
 	var fltTurn: float = absf(vc2T0.angle_to(vc2T1))
-	var fltHandle: float = vc2P0.distance_to(vc2P3) / 3.0
-	if fltTurn > 0.05:
-		fltHandle = vc2P0.distance_to(vc2P3) * (4.0 / 3.0) * tan(fltTurn * 0.25) / (2.0 * sin(fltTurn * 0.5))
+	var fltHandle: float = _handle(vc2P0.distance_to(vc2P3), fltTurn)
 	var vc2P1: Vector2 = vc2P0 + vc2T0 * fltHandle
 	var vc2P2: Vector2 = vc2P3 - vc2T1 * fltHandle
 	var intN: int = maxi(8, roundi(vc2P0.distance_to(vc2P3) * 1.05 / 11.0))
@@ -1675,6 +1966,14 @@ func _make_link(objX: Interchange, intFrom: int, intTo: int, bolInner: bool) -> 
 	for intK: int in range(intN + 1):
 		objLink.pckTop.append(objX.fltHeight + FLT_LIFT * (1.0 - smoothstep(fltHold, fltS - fltHold, objLink.pckS[intK])))
 	return objLink
+
+
+## How long the handles of a cubic curve are that turns by fltTurn between two points fltFar
+## apart, so it comes out near a circle's arc.
+static func _handle(fltFar: float, fltTurn: float) -> float:
+	if fltTurn <= 0.05:
+		return fltFar / 3.0
+	return fltFar * (4.0 / 3.0) * tan(fltTurn * 0.25) / (2.0 * sin(fltTurn * 0.5))
 
 
 ## Works out where a link still runs flush with the one it splits from (at its start) and the
@@ -1713,11 +2012,15 @@ func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 	var dicOut: Dictionary = {"routes": arrRoutes, "interchanges": arrCross}
 	if not enabled():
 		return dicOut
-	# The curve may leave the borders it follows by a few hundred metres: look two rings out.
+	# The curve may leave the borders it follows by a few hundred metres: look two rings out,
+	# and further in the mountains, where it goes round them.
+	var intRings: int = 2
+	if not walled() and _near_mountains(vc2iCell):
+		intRings += ceili(FLT_CONTOUR_REACH / fltCell)
 	var vc3iMine: Vector3i = region_of(vc2iCell)
 	var bolMixed: bool = false
-	for intDy: int in range(-3, 4):
-		for intDx: int in range(-3, 4):
+	for intDy: int in range(-intRings - 1, intRings + 2):
+		for intDx: int in range(-intRings - 1, intRings + 2):
 			if region_of(vc2iCell + Vector2i(intDx, intDy)) != vc3iMine:
 				bolMixed = true
 	if not bolMixed:
@@ -1727,8 +2030,8 @@ func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 		rctCell = rctCell.expand(vc2P)
 	rctCell = rctCell.grow(90.0)
 	var dicSeen: Dictionary[String, bool] = {}
-	for intDy: int in range(-2, 3):
-		for intDx: int in range(-2, 3):
+	for intDy: int in range(-intRings, intRings + 1):
+		for intDx: int in range(-intRings, intRings + 1):
 			var vc2iC: Vector2i = vc2iCell + Vector2i(intDx, intDy)
 			var arrLabels: Array = _vor(vc2iC)[1]
 			for vc2iN: Vector2i in arrLabels:
@@ -1756,6 +2059,15 @@ func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 					if Rect2(objX.rctBox.position + vc2ShiftX, objX.rctBox.size).intersects(rctCell):
 						arrCross.append([objX, vc2ShiftX])
 	return dicOut
+
+
+## True if a route may have been moved to near this district to go round a mountain.
+func _near_mountains(vc2iCell: Vector2i) -> bool:
+	var arrW: Array[float] = objLayout.site_world(vc2iCell)
+	for vc2Off: Vector2 in [Vector2.ZERO, Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		if objRegion.mountain_height(arrW[0] + vc2Off.x * FLT_CONTOUR_REACH, arrW[1] + vc2Off.y * FLT_CONTOUR_REACH) > 0.0:
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- height

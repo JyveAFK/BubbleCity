@@ -81,6 +81,9 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## most over the ground (4 to 5 storeys), metres.
 @export var fltHighwayWidth: float = 45.0
 @export var fltHighwayRaise: float = 17.0
+## The steepest a highway climbs in the mountains, as a share (0.12 is 12%; elsewhere it is
+## 3.5%). Lower is gentler to drive but stands on taller pillars.
+@export_range(0.035, 0.2, 0.005) var fltMountainGrade: float = 0.12
 ## A road may cross under the deck only where its underside is this high over the ground.
 @export var fltHighwayClearance: float = 5.0
 ## Buildings keep back this far from the highway's edge (the frontage road runs in this strip), metres.
