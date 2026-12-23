@@ -3,7 +3,7 @@ extends RefCounted
 ## One mesh surface's arrays as they are filled (on a worker thread): flat polygons, prisms,
 ## quads, boxes and thin walls, with vertex colours. Vertex colour alpha is not transparency:
 ## the city's shaders use it as how much the colour glows. UV.x 1 marks building walls
-## (windows), UV.y is the share of windows lit. Godot's front faces wind clockwise, so every
+## (windows), UV.y is the share of windows lit; UV.x -1 marks natural ground (rough). Godot's front faces wind clockwise, so every
 ## helper here winds its faces that way (quad_out turns a quad round to face where asked).
 
 var pckVerts: PackedVector3Array = PackedVector3Array()
@@ -145,7 +145,7 @@ func _tri_raw(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn:
 
 ## A flat polygon (convex, local x z) facing up at height fltY (above the ground when terrain
 ## following is on, in which case it is cut into small triangles that follow the hills).
-func flat(pckPoly: PackedVector2Array, fltY: float, colIn: Color) -> void:
+func flat(pckPoly: PackedVector2Array, fltY: float, colIn: Color, vc2Uv: Vector2 = Vector2.ZERO) -> void:
 	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
 	var intCount: int = pckP.size()
 	if intCount < 3:
@@ -157,14 +157,14 @@ func flat(pckPoly: PackedVector2Array, fltY: float, colIn: Color) -> void:
 		var vc3B: Vector3 = Vector3(pckP[intI].x, fltY, pckP[intI].y)
 		var vc3C: Vector3 = Vector3(pckP[intI + 1].x, fltY, pckP[intI + 1].y)
 		if bolFollow:
-			_follow_tri(vc3First, vc3B, vc3C, colIn, 0)
+			_follow_tri(vc3First, vc3B, vc3C, colIn, 0, vc2Uv)
 		else:
-			_tri(vc3First, vc3B, vc3C, Vector3.UP, colIn, Vector2.ZERO)
+			_tri(vc3First, vc3B, vc3C, Vector3.UP, colIn, vc2Uv)
 
 
 ## A triangle cut in two across its longest side until no side is longer than FLT_MAX_EDGE,
 ## each piece lifted to the ground with its own normal. intDepth stops runaway splitting.
-func _follow_tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, colIn: Color, intDepth: int) -> void:
+func _follow_tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, colIn: Color, intDepth: int, vc2Uv: Vector2 = Vector2.ZERO) -> void:
 	var fltAB: float = Vector2(vc3A.x - vc3B.x, vc3A.z - vc3B.z).length_squared()
 	var fltBC: float = Vector2(vc3B.x - vc3C.x, vc3B.z - vc3C.z).length_squared()
 	var fltCA: float = Vector2(vc3C.x - vc3A.x, vc3C.z - vc3A.z).length_squared()
@@ -172,16 +172,16 @@ func _follow_tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, colIn: Color, intD
 	if fltMax > FLT_MAX_EDGE * FLT_MAX_EDGE and intDepth < 12:
 		if fltAB >= fltBC and fltAB >= fltCA:
 			var vc3M: Vector3 = (vc3A + vc3B) * 0.5
-			_follow_tri(vc3A, vc3M, vc3C, colIn, intDepth + 1)
-			_follow_tri(vc3M, vc3B, vc3C, colIn, intDepth + 1)
+			_follow_tri(vc3A, vc3M, vc3C, colIn, intDepth + 1, vc2Uv)
+			_follow_tri(vc3M, vc3B, vc3C, colIn, intDepth + 1, vc2Uv)
 		elif fltBC >= fltCA:
 			var vc3M2: Vector3 = (vc3B + vc3C) * 0.5
-			_follow_tri(vc3A, vc3B, vc3M2, colIn, intDepth + 1)
-			_follow_tri(vc3A, vc3M2, vc3C, colIn, intDepth + 1)
+			_follow_tri(vc3A, vc3B, vc3M2, colIn, intDepth + 1, vc2Uv)
+			_follow_tri(vc3A, vc3M2, vc3C, colIn, intDepth + 1, vc2Uv)
 		else:
 			var vc3M3: Vector3 = (vc3C + vc3A) * 0.5
-			_follow_tri(vc3A, vc3B, vc3M3, colIn, intDepth + 1)
-			_follow_tri(vc3M3, vc3B, vc3C, colIn, intDepth + 1)
+			_follow_tri(vc3A, vc3B, vc3M3, colIn, intDepth + 1, vc2Uv)
+			_follow_tri(vc3M3, vc3B, vc3C, colIn, intDepth + 1, vc2Uv)
 		return
 	var vc3LA: Vector3 = _lift(vc3A)
 	var vc3LB: Vector3 = _lift(vc3B)
@@ -189,7 +189,7 @@ func _follow_tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, colIn: Color, intD
 	var vc3N: Vector3 = -((vc3LB - vc3LA).cross(vc3LC - vc3LA))
 	if vc3N.length_squared() < 0.0000001:
 		return
-	_tri_raw(vc3LA, vc3LB, vc3LC, vc3N.normalized(), colIn, Vector2.ZERO)
+	_tri_raw(vc3LA, vc3LB, vc3LC, vc3N.normalized(), colIn, vc2Uv)
 
 
 ## A square (ground), centre and half size.

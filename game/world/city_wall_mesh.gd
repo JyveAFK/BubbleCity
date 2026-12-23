@@ -126,7 +126,6 @@ static func _outline(objCut: CityHighwayMesh.Cut, fltHalf: float, fltBottom: flo
 static func _slab(objA: CityHighwayMesh.Cut, objB: CityHighwayMesh.Cut, fltHalf: float, fltUnder: float, objOut: CityHighwayMesh.Out) -> void:
 	var arrCol: Array[Color] = [COL_LEDGE, COL_LEDGE, COL_WALL, COL_LEDGE, COL_FOOT]
 	var bolGate: bool = is_finite(fltUnder)
-	var vc3Along: Vector3 = Vector3(objB.vc2C.x - objA.vc2C.x, 0.0, objB.vc2C.y - objA.vc2C.y).normalized()
 	for objTo: CityMeshBuilder in [objOut.objHigh, objOut.objCol]:
 		for fltSide: float in [1.0, -1.0]:
 			var pckA: PackedVector2Array = _outline(objA, fltHalf, fltUnder if bolGate else _low(objA, fltHalf, objOut))
