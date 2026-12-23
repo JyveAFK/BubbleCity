@@ -84,7 +84,7 @@ const FLT_LATERAL_FROM: float = 9.0
 const FLT_DOGLEG_RUN: float = 10.0
 const FLT_DOGLEG_OFFSET: float = 17.0
 const FLT_HUB_SMALL: float = 9.0
-const FLT_HUB_BIG: float = 22.0
+const FLT_HUB_BIG: float = 14.0
 const FLT_LATERAL_RUN: float = 12.0
 ## The island platform stands this high over the track floor.
 const FLT_PLATFORM_HEIGHT_PUBLIC: float = 1.0
@@ -174,6 +174,20 @@ class Access:
 	## The stair floor's height at fltR metres out from the junction.
 	func floor_at(fltR: float) -> float:
 		return lerpf(fltTopY, fltBottomY, clampf((fltR - fltStart) / maxf(fltRun, 0.01), 0.0, 1.0))
+
+
+## A second concourse room at an interchange, round the heads of one line's stairs on one side of the junction
+## (plan_rooms). It is joined to the main hub by a short level corridor, and to the next room round the
+## junction by another where the two are close enough, so there is more than one way between platforms.
+class Room:
+	extends RefCounted
+	## The room's middle, world metres, and its radius.
+	var vc2Centre: Vector2 = Vector2.ZERO
+	var fltRadius: float = 9.0
+	## The stairs that start in it: [Loop, ring index, Access] each.
+	var arrStairs: Array = []
+	## The indices (in the plan's list) of the rooms it has a corridor to; the main hub is not in the list.
+	var arrLinks: Array[int] = []
 
 
 class Station:
@@ -1017,6 +1031,164 @@ func _make_access(objLoop: Loop) -> void:
 		objLoop.arrAccess.append(arrList)
 	objLoop.bolAccessDone = true
 
+
+
+## How far the room's middle is behind its stair heads, how much bigger than the heads need it is, and the
+## shortest corridor between two rooms, metres.
+const FLT_ROOM_BEHIND: float = 3.0
+const FLT_ROOM_MIN: float = 9.0
+const FLT_ROOM_GAP: float = 2.5
+## The widest bearing between two rooms that still get a corridor of their own, degrees.
+const FLT_ROOM_LINK_MAX: float = 112.0
+## A junction room on a corridor that goes round the main hub: its radius, and its first try for how far
+## past the main hub's edge it sits, metres.
+const FLT_NODE_RADIUS: float = 4.5
+const FLT_NODE_OUT: float = 9.0
+
+
+## The extra rooms at an interchange (an empty list at an ordinary station): one round the heads of each
+## line's stairs on one side of the junction that start out past the main hub, if it fits clear of the main
+## hub; a stair that has no room keeps its long corridor from the hub. arrBlockers are the entrance
+## corridors as [from, to] world points; a room or a link corridor is never put across one. Each Room's
+## arrLinks lists the neighbours it has a corridor to.
+func plan_rooms(objStation: Station, arrBlockers: Array) -> Array[Room]:
+	var arrRooms: Array[Room] = []
+	var arrLoops: Array = loops_at(objStation)
+	if arrLoops.size() < 2:
+		return arrRooms
+	var fltHubR: float = hub_radius(objStation)
+	var vc2S: Vector2 = Vector2(objStation.fltX, objStation.fltZ)
+	var dicGroups: Dictionary = {}
+	for arrAt: Array in arrLoops:
+		var objLoop: Loop = arrAt[0]
+		var intRing: int = objLoop.arrStations.find(objStation)
+		for objAccess: Access in accesses_of(objLoop, intRing):
+			if objAccess.fltStart <= fltHubR + 6.0:
+				continue
+			var strKey: String = "%s_%d" % [objLoop.vc2iId, objAccess.intDir]
+			if not dicGroups.has(strKey):
+				dicGroups[strKey] = []
+			dicGroups[strKey].append([objLoop, intRing, objAccess])
+	for strKey: String in dicGroups.keys():
+		var arrG: Array = dicGroups[strKey]
+		var objLoop: Loop = arrG[0][0]
+		var fltArcS: float = objLoop.pckArc[objLoop.pckStationAt[int(arrG[0][1])]]
+		var arrHeads: Array[Vector2] = []
+		var vc2Mean: Vector2 = Vector2.ZERO
+		var vc2Dir: Vector2 = Vector2.ZERO
+		for arrE: Array in arrG:
+			var objAccess: Access = arrE[2]
+			var arrP: Array = path_at(objLoop, fltArcS + float(objAccess.intDir) * objAccess.fltStart)
+			var vc2Tan: Vector2 = (arrP[2] as Vector2) * float(objAccess.intDir)
+			var vc2Pos: Vector2 = Vector2(objLoop.fltCx, objLoop.fltCz) + (arrP[0] as Vector2) + Vector2(-(arrP[2] as Vector2).y, (arrP[2] as Vector2).x) * objAccess.lateral_at(objAccess.fltStart)
+			arrHeads.append(vc2Pos)
+			vc2Mean += vc2Pos
+			vc2Dir += vc2Tan
+		vc2Mean /= float(arrHeads.size())
+		vc2Dir = vc2Dir.normalized()
+		var vc2Side: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x)
+		var vc2C: Vector2 = vc2Mean - vc2Dir * FLT_ROOM_BEHIND
+		var fltNeed: float = FLT_ROOM_MIN
+		for vc2H: Vector2 in arrHeads:
+			for fltS: float in [-1.0, 1.0]:
+				fltNeed = maxf(fltNeed, vc2C.distance_to(vc2H + vc2Side * fltS * (FLT_STAIR_WIDTH * 0.5 + 0.2)) + 0.6)
+		if vc2C.distance_to(vc2S) < fltHubR + fltNeed + FLT_ROOM_GAP:
+			continue
+		var bolClear: bool = true
+		for arrB: Array in arrBlockers:
+			if _segment_distance(vc2C, arrB[0], arrB[1]) < fltNeed + 2.4:
+				bolClear = false
+		for objOther: Room in arrRooms:
+			if vc2C.distance_to(objOther.vc2Centre) < fltNeed + objOther.fltRadius + FLT_ROOM_GAP:
+				bolClear = false
+		if not bolClear:
+			continue
+		var objRoom: Room = Room.new()
+		objRoom.vc2Centre = vc2C
+		objRoom.fltRadius = fltNeed
+		objRoom.arrStairs = arrG
+		arrRooms.append(objRoom)
+	# Corridors between rooms side by side round the junction (the next one in bearing order). Where they are
+	# close a straight corridor joins them; where they are far apart one goes round the main hub through a
+	# small round junction room (so the turn has no corner to leave gaps). Never through the main hub,
+	# another room, or an entrance's corridor.
+	var arrOrder: Array[int] = []
+	for intI: int in range(arrRooms.size()):
+		arrOrder.append(intI)
+	arrOrder.sort_custom(func(intA: int, intB: int) -> bool: return (arrRooms[intA].vc2Centre - vc2S).angle() < (arrRooms[intB].vc2Centre - vc2S).angle())
+	var intRealRooms: int = arrRooms.size()
+	if intRealRooms >= 2:
+		for intK: int in range(intRealRooms):
+			var intA: int = arrOrder[intK]
+			var intB: int = arrOrder[(intK + 1) % intRealRooms]
+			var objA: Room = arrRooms[intA]
+			var objB: Room = arrRooms[intB]
+			var fltAngA: float = (objA.vc2Centre - vc2S).angle()
+			var fltArc: float = fposmod((objB.vc2Centre - vc2S).angle() - fltAngA, TAU)
+			if fltArc <= deg_to_rad(FLT_ROOM_LINK_MAX):
+				if _link_clear(vc2S, fltHubR, objA, objB, arrRooms, arrBlockers):
+					objA.arrLinks.append(intB)
+					objB.arrLinks.append(intA)
+				continue
+			var fltMid: float = fltAngA + fltArc * 0.5
+			for fltOut: float in [FLT_NODE_OUT, FLT_NODE_OUT + 6.0, FLT_NODE_OUT + 12.0, FLT_NODE_OUT + 18.0]:
+				var objNode: Room = Room.new()
+				objNode.vc2Centre = vc2S + Vector2(cos(fltMid), sin(fltMid)) * (fltHubR + fltOut)
+				objNode.fltRadius = FLT_NODE_RADIUS
+				if _link_clear(vc2S, fltHubR, objA, objNode, arrRooms, arrBlockers) and _link_clear(vc2S, fltHubR, objNode, objB, arrRooms, arrBlockers) \
+						and _node_clear(objNode, vc2S, fltHubR, arrRooms, arrBlockers):
+					var intNode: int = arrRooms.size()
+					arrRooms.append(objNode)
+					objA.arrLinks.append(intNode)
+					objB.arrLinks.append(intNode)
+					objNode.arrLinks.append(intA)
+					objNode.arrLinks.append(intB)
+					break
+	return arrRooms
+
+
+## Whether a corridor from room A to room B stays clear of the main hub, the other rooms and the entrances.
+func _link_clear(vc2S: Vector2, fltHubR: float, objA: Room, objB: Room, arrRooms: Array[Room], arrBlockers: Array) -> bool:
+	if _segment_distance(vc2S, objA.vc2Centre, objB.vc2Centre) < fltHubR + 2.4:
+		return false
+	for arrB: Array in arrBlockers:
+		if _segments_cross(arrB[0], arrB[1], objA.vc2Centre, objB.vc2Centre, 2.4):
+			return false
+	for objC: Room in arrRooms:
+		if objC != objA and objC != objB and _segment_distance(objC.vc2Centre, objA.vc2Centre, objB.vc2Centre) < objC.fltRadius + 2.4:
+			return false
+	return true
+
+
+## Whether a junction room is clear of the main hub, the other rooms and the entrances.
+func _node_clear(objNode: Room, vc2S: Vector2, fltHubR: float, arrRooms: Array[Room], arrBlockers: Array) -> bool:
+	if objNode.vc2Centre.distance_to(vc2S) < fltHubR + objNode.fltRadius + FLT_ROOM_GAP:
+		return false
+	for arrB: Array in arrBlockers:
+		if _segment_distance(objNode.vc2Centre, arrB[0], arrB[1]) < objNode.fltRadius + 2.4:
+			return false
+	for objC: Room in arrRooms:
+		if objNode.vc2Centre.distance_to(objC.vc2Centre) < objC.fltRadius + objNode.fltRadius + FLT_ROOM_GAP:
+			return false
+	return true
+
+
+## The distance from the point vc2P to the segment vc2A to vc2B.
+static func _segment_distance(vc2P: Vector2, vc2A: Vector2, vc2B: Vector2) -> float:
+	var vc2AB: Vector2 = vc2B - vc2A
+	var fltLen2: float = vc2AB.length_squared()
+	if fltLen2 < 0.0001:
+		return vc2P.distance_to(vc2A)
+	var fltT: float = clampf((vc2P - vc2A).dot(vc2AB) / fltLen2, 0.0, 1.0)
+	return vc2P.distance_to(vc2A + vc2AB * fltT)
+
+
+## Whether two segments come within fltClear of each other (their ends and their crossing).
+static func _segments_cross(vc2A: Vector2, vc2B: Vector2, vc2C: Vector2, vc2D: Vector2, fltClear: float) -> bool:
+	if Geometry2D.segment_intersects_segment(vc2A, vc2B, vc2C, vc2D) != null:
+		return true
+	return minf(minf(_segment_distance(vc2A, vc2C, vc2D), _segment_distance(vc2B, vc2C, vc2D)),
+		minf(_segment_distance(vc2C, vc2A, vc2B), _segment_distance(vc2D, vc2A, vc2B))) < fltClear
 
 
 ## The stairs down to the platforms of a loop's ring station (an Array of Access, empty if none fit),
