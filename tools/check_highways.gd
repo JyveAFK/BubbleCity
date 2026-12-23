@@ -4,13 +4,14 @@ extends SceneTree
 ## against their real triangles (what is drawn, lamps and signals too), not the plan:
 ## - every lane of every link of the interchanges nearest --at (from one highway to the next),
 ## - the on and off ramps nearest --at, from the highway to the street and back,
+## - with --routes, the whole decks of the routes nearest --at from interchange to interchange,
 ## - the roads under the deck, the frontage roads, and every street that ends at one.
 ##
 ## In a walled city (--walls): the side roads round the wall's corners nearest --at, the gates
 ## (through the wall), where the downtown highways end at a wall, and the streets by all of them.
 ##
 ## godot --headless --path . -s tools/check_highways.gd -- --seed=55305 --preset=2 --at=0,0
-##   [--interchanges=1] [--ramps=1] [--left] [--walls] [--sea] [--gates=2] [--ends=1]
+##   [--interchanges=1] [--ramps=1] [--routes=0] [--left] [--walls] [--sea] [--gates=2] [--ends=1]
 ## Prints each failure with its world position, and a count; the exit code is 1 if any failed.
 
 const FLT_STEP: float = 2.0
@@ -19,7 +20,7 @@ const VC3_CAR: Vector3 = Vector3(2.0, 1.4, 4.2)
 const FLT_FLOOR: float = 0.32
 ## The most the road's slope may change between two steps (a kerb is 0.15), the most it may
 ## fall or climb in one, and the highways' and ramps' steepest over 20 m, as a share (streets
-## follow the hills, whatever they are).
+## follow the hills, whatever they are; in the mountains it is the settings' grade and a bit).
 const FLT_BUMP: float = 0.13
 const FLT_JUMP: float = 0.4
 const FLT_STEEP: float = 0.09
@@ -46,6 +47,7 @@ func _run() -> void:
 	var fltZ: float = 0.0
 	var intInterchanges: int = 1
 	var intRamps: int = 1
+	var intRoutes: int = 0
 	var intGates: int = 2
 	var intEnds: int = 1
 	for strArg: String in OS.get_cmdline_user_args():
@@ -61,6 +63,8 @@ func _run() -> void:
 			intInterchanges = strArg.trim_prefix("--interchanges=").to_int()
 		elif strArg.begins_with("--ramps="):
 			intRamps = strArg.trim_prefix("--ramps=").to_int()
+		elif strArg.begins_with("--routes="):
+			intRoutes = strArg.trim_prefix("--routes=").to_int()
 		elif strArg.begins_with("--gates="):
 			intGates = strArg.trim_prefix("--gates=").to_int()
 		elif strArg.begins_with("--ends="):
@@ -126,6 +130,16 @@ func _run() -> void:
 	for arrRamp: Array in arrRamps.slice(0, intRamps):
 		print("[Check] Ramps at %s" % _name(_ramp_spot(arrRamp[0], arrRamp[1])))
 		_ramp_drives(arrRamp[0], arrRamp[1], arrDrives)
+	var arrWhole: Array = dicRoutes.values().filter(func(objRoute: CityHighways.Route) -> bool: return not objRoute.bolWall and objRoute.fltTerm0 < 0.0)
+	arrWhole.sort_custom(func(objA: CityHighways.Route, objB: CityHighways.Route) -> bool:
+		return _route_gap(objA, vc2At) < _route_gap(objB, vc2At))
+	for objRoute: CityHighways.Route in arrWhole.slice(0, intRoutes):
+		print("[Check] Route from %s to %s" % [_name(objRoute.point_at(0.0) + _shift(objRoute.vc2iFrame)), _name(objRoute.point_at(objRoute.fltLength) + _shift(objRoute.vc2iFrame))])
+		for fltSide: float in [6.1, 14.1, -6.1, -14.1]:
+			var pckPath: PackedVector2Array = PackedVector2Array()
+			for intK: int in range(1, objRoute.pckC.size() - 1):
+				pckPath.append(objRoute.pckC[intK] + CityHighways.right_of(objRoute.pckT[intK]) * fltSide + _shift(objRoute.vc2iFrame))
+			arrDrives.append(["highway end to end", pckPath, objRoute.pckTopR[1] if fltSide > 0.0 else objRoute.pckTopL[1]])
 	# Build every cell the drives pass through, and those round them.
 	var intAt: int = Time.get_ticks_msec()
 	for arrDrive: Array in arrDrives:
@@ -269,6 +283,14 @@ func _wall_drives(arrRoutes: Array, vc2At: Vector2, intGates: int, intEnds: int,
 				arrDrives.append(["onto a highway's end", pckBack, NAN])
 
 
+## How near a route's deck comes to a spot.
+func _route_gap(objRoute: CityHighways.Route, vc2At: Vector2) -> float:
+	var fltBest: float = INF
+	for vc2P: Vector2 in objRoute.pckC:
+		fltBest = minf(fltBest, (vc2P + _shift(objRoute.vc2iFrame)).distance_to(vc2At))
+	return fltBest
+
+
 func _ramp_spot(objRoute: CityHighways.Route, intRamp: int) -> Vector2:
 	return objRoute.point_at(objRoute.pckRamps[intRamp]) + _shift(objRoute.vc2iFrame)
 
@@ -368,7 +390,7 @@ func _on(objRoad: CityCellData.Road, fltS: float, fltSide: float) -> Vector2:
 
 func _drive(strKind: String, pckPath: PackedVector2Array, fltTop: float) -> void:
 	intDrives += 1
-	var strFail: String = _drive_fault(pckPath, fltTop, not (strKind.begins_with("ramp") or strKind.begins_with("interchange") or strKind.contains("highway's end")))
+	var strFail: String = _drive_fault(pckPath, fltTop, not (strKind.begins_with("ramp") or strKind.begins_with("interchange") or strKind.begins_with("highway") or strKind.contains("highway's end")))
 	var vc2iCount: Vector2i = dicKinds.get(strKind, Vector2i.ZERO)
 	dicKinds[strKind] = vc2iCount + Vector2i(1, 0 if strFail == "" else 1)
 	if strFail != "":
@@ -412,7 +434,10 @@ func _drive_fault(pckPath: PackedVector2Array, fltTop: float, bolStreet: bool) -
 		fltY = fltNow
 		fltLiftWas = fltLift
 		pckY.append(fltY)
-		if not bolStreet and intK >= 10 and absf(fltY - pckY[intK - 10]) > FLT_STEEP * FLT_STEP * 10.0:
+		var fltSteep: float = FLT_STEEP
+		if objLayout.objRegion.mountain_height(float(vc2iBase.x) * objLayout.fltCell + vc2P.x, float(vc2iBase.y) * objLayout.fltCell + vc2P.y) > CityHighways.FLT_MOUNTAIN_LOW:
+			fltSteep = maxf(FLT_STEEP, objLayout.resSettings.fltMountainGrade + 0.02)
+		if not bolStreet and intK >= 10 and absf(fltY - pckY[intK - 10]) > fltSteep * FLT_STEP * 10.0:
 			return "too steep at %s (%.0f%%, %d m along)" % [_name(vc2P), absf(fltY - pckY[intK - 10]) / (FLT_STEP * 10.0) * 100.0, roundi(float(intK) * FLT_STEP)]
 	for intK: int in range(1, pckEven.size() - 1):
 		var vc3A: Vector3 = Vector3(pckEven[intK - 1].x, pckY[intK - 1], pckEven[intK - 1].y)
