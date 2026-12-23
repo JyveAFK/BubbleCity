@@ -33,7 +33,7 @@ you go.
 | District borders and cell ids | B | |
 | Teleport to coordinates (`x, z` in metres, `1000km, 0`, or `cell 12, -3`) | T | |
 | Jump 10 / 100 / 1000 km ahead | 1 / 2 / 3 | |
-| Show / hide the debug overlay | F3 | |
+| Show / hide the debug overlay (hidden at the start; it lists these keys too) | F3 | |
 | Menu (pause: resume, options, back to the start, back to title) | Esc | Start |
 
 Every key can be changed in Options.
