@@ -551,7 +551,7 @@ and cause damage; the damage model is designed with it.
 
 Below the drains, a metro network: deeper, straighter and sparser than anything above.
 
-- **Depth** (as built: platforms 29 and 43 m down, see "M8 subway (as built)"): tunnels and stations about 20 to 30 m down, always below the sewer (8 to 15 m),
+- **Depth** (as built: platforms 34 and 48 m down, see "M8 subway (as built)"): tunnels and stations about 20 to 30 m down, always below the sewer (8 to 15 m),
   so the two never collide; only the entrance shafts pass the sewer level, and they keep
   clear of drain tunnels.
 - **Stations about every 2 km.** Like the districts, they come from a jittered grid (2 km
@@ -961,10 +961,10 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
   smoothed with a closed Catmull-Rom spline (about 40 m samples). It does not yet follow the arterials, and
   tight bends are not cut straight under blocks. Lines run 20 to 27 km.
 - **Depth** (changed from the 20 to 30 m of section 8 to leave the drains alone, agreed with the sewers
-  thread): platform floors 29 m down on even loop squares and 43 m on odd (neighbours always differ, so
+  thread): platform floors 34 m down on even loop squares and 48 m on odd (29 and 43 before the 2026-12-23 change) (neighbours always differ, so
   crossing loops never touch). The track follows a low-pass of the lowest ground within about 500 m, so it is
-  never shallower than that, and is level through each 140 m platform hall. Concourse ceiling 17 m down,
-  floor 21.5 m. Drains stay within 13.5 m of the ground.
+  never shallower than that, and is level through each 140 m platform hall. Concourse ceiling 21 m down,
+  floor 26.5 m. Drains stay within 13.5 m of the ground.
 - **Entrances**: 2 to 4 per station, a small building on the pavement beside one of the three roads, 48 to 58 m
   from the junction, with a lit door and a sign in the line's colour. The stair runs parallel to the road, at
   least 6 m from its centreline, never across it, down to a level corridor into the concourse. `CitySubway.entrance_shafts(cell)`
@@ -1013,3 +1013,10 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
 - A site is also rejected if its stair would cross a street (first pass; if no spot has that much room, only the house and stair top are kept clear). The drains run under road centrelines, so a stair never cuts a drain. `entrance_shafts` is not used by the sewers (it never was).
 - The sewers very likely share the stair-hole fault if their entrances stand in shore districts (same `carve` calls), and
   any tube built from one-sided quads shows gaps from outside; both are worth checking in the sewer fixes.
+
+**Station kinds (2026-12-23, Jyve's second list; PR A, the big interchanges come next)**
+
+- Stations are 5 m lower (ceiling 21, floor 26.5, platforms 34 and 48 m), leaving at least 7.5 m between the concourse roof and the drains (which stay within 13.5 m).
+- Each station on a loop gets one of four hall kinds (`CitySubway.Kind`, chosen by a hash, odds 30/25/23/22 %): `ISLAND` (one island platform, one stair; the old station), `ISLAND_ENDS` (the island with a stair at each end), `SIDE` (two side platforms, tracks 3 m from the middle, 4 stairs: one at the middle and one at an end of each platform) and `THREE` (an island plus two side platforms, 5 stairs). Hall width 17/17/21/24 m; platforms per kind are in `ARR_KIND_PLATFORMS`. The kind also decides the tracks' spacing; the tunnel flares into it over the 150 m approach, trains follow.
+- Stairs are a list per station (`CitySubway.accesses_of`): each has a direction along the line, a start (a level corridor from the hub runs to it when it starts past the hub), a sideways offset for side platforms (it swings out between 9 and 21 m from the junction) and the platform it lands on. Each stair opens its own hole in the hall roof.
+- Known gaps: at an interchange the deeper line's stairs are dropped when the two halls run nearly parallel or the stair would land more than 66 m out, so some interchange stations still have none; the hubs are still the 9 m ones (big hubs and the corridors between lines are PR B); two corridors leaving the same side of a hub share their first few metres.

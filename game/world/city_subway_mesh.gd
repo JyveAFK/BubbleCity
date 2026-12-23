@@ -61,6 +61,9 @@ class Frame:
 	var bolHall: bool = false
 	## 0 in a plain tunnel to 1 in a hall (see CitySubway.Loop.pckFlare): width, height and track spacing.
 	var fltFlare: float = 0.0
+	## The hall kind (CitySubway.Kind) of the nearest station, and the tracks' distance from the middle here.
+	var intKind: int = 0
+	var fltTrack: float = 2.2
 
 
 static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilder]) -> void:
@@ -91,7 +94,9 @@ static func _frame(objData: CityCellData, objLoop: CitySubway.Loop, intI: int) -
 	objF.fltY = objLoop.floor_at(intI)
 	objF.bolHall = objLoop.pckInHall[posmod(intI, objLoop.count())] == 1
 	objF.fltFlare = objLoop.pckFlare[posmod(intI, objLoop.count())]
-	objF.fltHalf = lerpf(CitySubway.FLT_TUNNEL_WIDTH, CitySubway.FLT_HALL_WIDTH, objF.fltFlare) * 0.5
+	objF.intKind = int(objLoop.pckKindPt[posmod(intI, objLoop.count())])
+	objF.fltTrack = lerpf(FLT_TRACK_TUNNEL, float(CitySubway.ARR_KIND_TRACK[objF.intKind]), objF.fltFlare)
+	objF.fltHalf = lerpf(CitySubway.FLT_TUNNEL_WIDTH, float(CitySubway.ARR_KIND_WIDTH[objF.intKind]), objF.fltFlare) * 0.5
 	objF.fltHeight = lerpf(CitySubway.FLT_TUNNEL_HEIGHT, CitySubway.FLT_HALL_HEIGHT, objF.fltFlare)
 	return objF
 
@@ -109,7 +114,7 @@ static func _tunnel(objData: CityCellData, objSubway: CitySubway, objLoop: CityS
 			continue
 		var objF0: Frame = _frame(objData, objLoop, intI)
 		var objF1: Frame = _frame(objData, objLoop, intI + 1)
-		_segment(objF0, objF1, objLoop.colour(), _in_hole(objSubway, objLoop, intI), objB, objCol)
+		_segment(objF0, objF1, objLoop.colour(), _holes(objSubway, objLoop, intI), objB, objCol)
 
 
 ## Where a platform stair comes down through a hall's roof, as the range of metres along the
@@ -128,29 +133,32 @@ static func _wrap(fltD: float, fltLength: float) -> float:
 	return fltD
 
 
-## True if hall segment i (point i to i + 1) is under a stair's opening.
-static func _in_hole(objSubway: CitySubway, objLoop: CitySubway.Loop, intI: int) -> bool:
+## The openings in a hall segment's roof (point i to i + 1) where platform stairs come down through it:
+## an array of [sideways middle, half width] pairs.
+static func _holes(objSubway: CitySubway, objLoop: CitySubway.Loop, intI: int) -> Array:
+	var arrOut: Array = []
 	var intCount: int = objLoop.count()
+	if objLoop.pckInHall[posmod(intI, intCount)] == 0 and objLoop.pckInHall[posmod(intI + 1, intCount)] == 0:
+		return arrOut
 	var fltA0: float = objLoop.pckArc[intI]
 	var fltA1: float = objLoop.pckArc[(intI + 1) % intCount] if (intI + 1) % intCount > 0 else objLoop.fltLength
 	for intK: int in range(objLoop.arrStations.size()):
-		var objAccess: CitySubway.Access = objSubway.access_of(objLoop, intK)
-		if objAccess == null:
-			continue
 		var fltAs: float = objLoop.pckArc[objLoop.pckStationAt[intK]]
-		var fltD0: float = _wrap(fltA0 - fltAs, objLoop.fltLength) * float(objAccess.intDir)
-		var fltD1: float = _wrap(fltA1 - fltAs, objLoop.fltLength) * float(objAccess.intDir)
-		var arrRange: Array[float] = hole_range(objAccess)
-		if maxf(fltD0, fltD1) >= arrRange[0] and minf(fltD0, fltD1) <= arrRange[1]:
-			return true
-	return false
+		for objAccess: CitySubway.Access in objSubway.accesses_of(objLoop, intK):
+			var fltD0: float = _wrap(fltA0 - fltAs, objLoop.fltLength) * float(objAccess.intDir)
+			var fltD1: float = _wrap(fltA1 - fltAs, objLoop.fltLength) * float(objAccess.intDir)
+			var arrRange: Array[float] = hole_range(objAccess)
+			if maxf(fltD0, fltD1) >= arrRange[0] and minf(fltD0, fltD1) <= arrRange[1]:
+				arrOut.append([objAccess.fltLateral, CitySubway.FLT_PLATFORM_STAIR_WIDTH * 0.5 + 0.1])
+	return arrOut
 
 
 static func _p(vc2C: Vector2, vc2N: Vector2, fltOffset: float, fltY: float) -> Vector3:
 	return Vector3(vc2C.x + vc2N.x * fltOffset, fltY, vc2C.y + vc2N.y * fltOffset)
 
 
-static func _segment(objF0: Frame, objF1: Frame, colLine: Color, bolOpenTop: bool, objB: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+static func _segment(objF0: Frame, objF1: Frame, colLine: Color, arrHoles: Array, objB: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var bolOpenTop: bool = not arrHoles.is_empty()
 	var fltY0: float = objF0.fltY
 	var fltY1: float = objF1.fltY
 	var fltH0: float = objF0.fltHeight
@@ -168,11 +176,22 @@ static func _segment(objF0: Frame, objF1: Frame, colLine: Color, bolOpenTop: boo
 	var vc3TopR1: Vector3 = vc3FloorR1 + Vector3(0.0, fltH1, 0.0)
 	objB.quad_out(vc3FloorL0, vc3FloorR0, vc3FloorR1, vc3FloorL1, Vector3.UP, COL_FLOOR)
 	if bolOpenTop:
-		# A stair comes down through the roof here: it is left open over the stair's width.
-		var fltHole: float = CitySubway.FLT_PLATFORM_STAIR_WIDTH * 0.5 + 0.1
-		for fltSideC: float in [-1.0, 1.0]:
-			objB.quad_out(_p(objF0.vc2C, objF0.vc2N, fltSideC * fltW0, fltY0 + fltH0), _p(objF0.vc2C, objF0.vc2N, fltSideC * fltHole, fltY0 + fltH0),
-				_p(objF1.vc2C, objF1.vc2N, fltSideC * fltHole, fltY1 + fltH1), _p(objF1.vc2C, objF1.vc2N, fltSideC * fltW1, fltY1 + fltH1), Vector3.DOWN, COL_CEILING)
+		# Stairs come down through the roof here: it is left open over each stair's width.
+		var arrSorted: Array = arrHoles.duplicate()
+		arrSorted.sort_custom(func(arrX: Array, arrY: Array) -> bool: return float(arrX[0]) < float(arrY[0]))
+		var fltFrom0: float = -fltW0
+		var fltFrom1: float = -fltW1
+		for arrHole: Array in arrSorted:
+			var fltLo: float = float(arrHole[0]) - float(arrHole[1])
+			var fltHi: float = float(arrHole[0]) + float(arrHole[1])
+			if fltLo > fltFrom0 + 0.01:
+				objB.quad_out(_p(objF0.vc2C, objF0.vc2N, fltFrom0, fltY0 + fltH0), _p(objF0.vc2C, objF0.vc2N, fltLo, fltY0 + fltH0),
+					_p(objF1.vc2C, objF1.vc2N, fltLo, fltY1 + fltH1), _p(objF1.vc2C, objF1.vc2N, fltFrom1, fltY1 + fltH1), Vector3.DOWN, COL_CEILING)
+			fltFrom0 = fltHi
+			fltFrom1 = fltHi
+		if fltW0 > fltFrom0 + 0.01:
+			objB.quad_out(_p(objF0.vc2C, objF0.vc2N, fltFrom0, fltY0 + fltH0), _p(objF0.vc2C, objF0.vc2N, fltW0, fltY0 + fltH0),
+				_p(objF1.vc2C, objF1.vc2N, fltW1, fltY1 + fltH1), _p(objF1.vc2C, objF1.vc2N, fltFrom1, fltY1 + fltH1), Vector3.DOWN, COL_CEILING)
 	else:
 		objB.quad_out(vc3TopL0, vc3TopR0, vc3TopR1, vc3TopL1, Vector3.DOWN, COL_CEILING)
 	var vc3InL: Vector3 = Vector3(objF0.vc2N.x, 0.0, objF0.vc2N.y)
@@ -197,8 +216,8 @@ static func _segment(objF0: Frame, objF1: Frame, colLine: Color, bolOpenTop: boo
 		var vc3W1: Vector3 = Vector3(objF1.vc2N.x, 0.0, objF1.vc2N.y) * 0.3
 		objB.quad_out(vc3C0 - vc3W0, vc3C0 + vc3W0, vc3C1 + vc3W1, vc3C1 - vc3W1, Vector3.DOWN, COL_LIGHT)
 	# Tracks: ballast and two rails each.
-	var fltTrack: float = lerpf(FLT_TRACK_TUNNEL, FLT_TRACK_HALL, objF0.fltFlare)
-	var fltTrack1: float = lerpf(FLT_TRACK_TUNNEL, FLT_TRACK_HALL, objF1.fltFlare)
+	var fltTrack: float = objF0.fltTrack
+	var fltTrack1: float = objF1.fltTrack
 	for fltSide: float in [-1.0, 1.0]:
 		var vc3B0: Vector3 = _p(objF0.vc2C, objF0.vc2N, fltSide * fltTrack, fltY0 + 0.04)
 		var vc3B1: Vector3 = _p(objF1.vc2C, objF1.vc2N, fltSide * fltTrack1, fltY1 + 0.04)
@@ -212,16 +231,25 @@ static func _segment(objF0: Frame, objF1: Frame, colLine: Color, bolOpenTop: boo
 			var vc3Across: Vector3 = Vector3(objF0.vc2N.x, 0.0, objF0.vc2N.y) * 0.06
 			objB.box((vc3R0 + vc3R1) * 0.5, vc3Half, Vector3(0.0, 0.07, 0.0), vc3Across, COL_RAIL)
 	if objF0.bolHall:
-		# The island platform between the tracks, with its edge lines.
-		var vc3P0: Vector3 = _p(objF0.vc2C, objF0.vc2N, 0.0, fltY0 + FLT_PLATFORM_HEIGHT * 0.5)
-		var vc3P1: Vector3 = _p(objF1.vc2C, objF1.vc2N, 0.0, fltY1 + FLT_PLATFORM_HEIGHT * 0.5)
-		objB.box((vc3P0 + vc3P1) * 0.5, (vc3P1 - vc3P0) * 0.5, Vector3(0.0, FLT_PLATFORM_HEIGHT * 0.5, 0.0),
-			Vector3(objF0.vc2N.x, 0.0, objF0.vc2N.y) * FLT_PLATFORM_HALF, COL_PLATFORM)
-		for fltSide: float in [-1.0, 1.0]:
-			var vc3E0: Vector3 = _p(objF0.vc2C, objF0.vc2N, fltSide * (FLT_PLATFORM_HALF - 0.4), fltY0 + FLT_PLATFORM_HEIGHT + 0.02)
-			var vc3E1: Vector3 = _p(objF1.vc2C, objF1.vc2N, fltSide * (FLT_PLATFORM_HALF - 0.4), fltY1 + FLT_PLATFORM_HEIGHT + 0.02)
-			var vc3We: Vector3 = Vector3(objF0.vc2N.x, 0.0, objF0.vc2N.y) * 0.12
-			objB.quad_out(vc3E0 - vc3We, vc3E0 + vc3We, vc3E1 + vc3We, vc3E1 - vc3We, Vector3.UP, COL_EDGE)
+		# The platforms of this hall kind (an island between the tracks, or beside the walls), with the edge line on
+		# the track side.
+		for arrPlat: Array in CitySubway.ARR_KIND_PLATFORMS[objF0.intKind]:
+			var fltC: float = float(arrPlat[0])
+			var fltPh: float = float(arrPlat[1])
+			var vc3P0: Vector3 = _p(objF0.vc2C, objF0.vc2N, fltC, fltY0 + FLT_PLATFORM_HEIGHT * 0.5)
+			var vc3P1: Vector3 = _p(objF1.vc2C, objF1.vc2N, fltC, fltY1 + FLT_PLATFORM_HEIGHT * 0.5)
+			objB.box((vc3P0 + vc3P1) * 0.5, (vc3P1 - vc3P0) * 0.5, Vector3(0.0, FLT_PLATFORM_HEIGHT * 0.5, 0.0),
+				Vector3(objF0.vc2N.x, 0.0, objF0.vc2N.y) * fltPh, COL_PLATFORM)
+			objCol.box((vc3P0 + vc3P1) * 0.5, (vc3P1 - vc3P0) * 0.5, Vector3(0.0, FLT_PLATFORM_HEIGHT * 0.5, 0.0),
+				Vector3(objF0.vc2N.x, 0.0, objF0.vc2N.y) * fltPh, COL_PLATFORM)
+			for fltSide: float in [-1.0, 1.0]:
+				if fltC != 0.0 and signf(fltC) == fltSide:
+					continue # A side platform only has its edge line on the track side.
+				var fltEdge: float = fltC + fltSide * (fltPh - 0.4)
+				var vc3E0: Vector3 = _p(objF0.vc2C, objF0.vc2N, fltEdge, fltY0 + FLT_PLATFORM_HEIGHT + 0.02)
+				var vc3E1: Vector3 = _p(objF1.vc2C, objF1.vc2N, fltEdge, fltY1 + FLT_PLATFORM_HEIGHT + 0.02)
+				var vc3We: Vector3 = Vector3(objF0.vc2N.x, 0.0, objF0.vc2N.y) * 0.12
+				objB.quad_out(vc3E0 - vc3We, vc3E0 + vc3We, vc3E1 + vc3We, vc3E1 - vc3We, Vector3.UP, COL_EDGE)
 	else:
 		# A raised ledge along the left wall to walk or ride on.
 		var vc3L0: Vector3 = _p(objF0.vc2C, objF0.vc2N, -(fltW0 - FLT_LEDGE_WIDTH * 0.5), fltY0 + FLT_LEDGE_HEIGHT * 0.5)
@@ -258,14 +286,12 @@ static func _station(objData: CityCellData, objSubway: CitySubway, objStation: C
 	for arrAt: Array in arrLoops:
 		var objLoop: CitySubway.Loop = arrAt[0]
 		var intRing: int = objLoop.arrStations.find(objStation)
-		var objAccess: CitySubway.Access = objSubway.access_of(objLoop, intRing)
-		if objAccess == null:
-			continue
-		var vc2Way: Vector2 = objLoop.tangent(objLoop.pckStationAt[intRing]) * float(objAccess.intDir)
-		arrDirs.append(vc2Way)
-		if objAccess.fltStart <= FLT_HUB_RADIUS:
-			arrHoles.append(vc2Way)
-		arrStairs.append([objLoop, intRing, objAccess])
+		for objAccess: CitySubway.Access in objSubway.accesses_of(objLoop, intRing):
+			var vc2Way: Vector2 = objLoop.tangent(objLoop.pckStationAt[intRing]) * float(objAccess.intDir)
+			arrDirs.append(vc2Way)
+			if objAccess.fltStart <= FLT_HUB_RADIUS:
+				arrHoles.append(vc2Way)
+			arrStairs.append([objLoop, intRing, objAccess])
 	_hub(vc2S, fltFloor, fltCeiling, arrDirs, arrHoles, colSign, objB, objCol)
 	for arrStair: Array in arrStairs:
 		_stairs(objData, arrStair[0], int(arrStair[1]), arrStair[2], vc2S, objB, objCol)
@@ -530,5 +556,7 @@ static func _stairs(objData: CityCellData, objLoop: CitySubway.Loop, intRing: in
 static func _stair_frame(objData: CityCellData, objSubway: CitySubway, objLoop: CitySubway.Loop, fltArcS: float, objAccess: CitySubway.Access, fltR: float) -> Array:
 	var arrAt: Array = objSubway.path_at(objLoop, fltArcS + float(objAccess.intDir) * fltR)
 	var vc2Pos: Vector2 = arrAt[0]
-	var vc2Local: Vector2 = Vector2(objLoop.fltCx + vc2Pos.x - objData.fltOriginX, objLoop.fltCz + vc2Pos.y - objData.fltOriginZ)
-	return [vc2Local, objAccess.floor_at(fltR), arrAt[2]]
+	var vc2Tan: Vector2 = arrAt[2]
+	var fltLat: float = objAccess.lateral_at(fltR)
+	var vc2Local: Vector2 = Vector2(objLoop.fltCx + vc2Pos.x - objData.fltOriginX, objLoop.fltCz + vc2Pos.y - objData.fltOriginZ) + Vector2(-vc2Tan.y, vc2Tan.x) * fltLat
+	return [vc2Local, objAccess.floor_at(fltR), vc2Tan]
