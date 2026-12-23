@@ -205,7 +205,8 @@ func set_debug(bolOn: bool) -> void:
 ## cell's frame). Children of the chunk, so they move with the floating origin and leave the
 ## scene with the chunk when it is cached. Each draws or hides as a whole, which is cheap
 ## to reason about at one cell (400 m) a kind. The bounds are the whole cell, so the culling
-## box never needs the instances' own (and never pops on hills or raised highways).
+## box never needs the instances' own (and never pops on hills or raised highways). Trees are
+## the exception (CityTrees).
 func _instances(dicBuffers: Dictionary) -> void:
 	var fltCell: float = CityGen.cell_size()
 	for strKind: String in dicBuffers:
@@ -213,6 +214,9 @@ func _instances(dicBuffers: Dictionary) -> void:
 		@warning_ignore("integer_division")
 		var intCount: int = pckBuffer.size() / CityInstances.INT_FLOATS
 		if intCount == 0:
+			continue
+		if CityTrees.STR_KINDS.has(strKind):
+			CityTrees.add(self, strKind, pckBuffer, intCount) # Models near, impostors far.
 			continue
 		var mmsKind: MultiMesh = MultiMesh.new()
 		# Format and colours first: they cannot be changed once the count is set.

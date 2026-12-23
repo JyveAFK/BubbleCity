@@ -143,6 +143,31 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## Brightest spots multiply heights by 1 + this.
 @export var fltHeightMapBoost: float = 1.5
 
+@export_group("Trees")
+## Models then cards: tree models up close, dissolving into cards (impostors, below) further out.
+## Models only: models at every distance. Cards only: cards everywhere, even up close.
+@export_enum("Models then cards:0", "Models only:1", "Cards only:2") var intTreeDraw: int = 0
+## Trees are models out to this far, then dissolve into cards over fltTreeFadeDistance, metres.
+@export var fltTreeModelDistance: float = 200.0
+@export var fltTreeFadeDistance: float = 60.0
+## Tree impostors, with NoisyTerrain's options: the tree is baked from views x views directions
+## at start-up and drawn on a card cut to each view's outline. Off: one flat side-view card.
+@export_enum("Off:0", "Full quad:1", "Tight quad:2", "Bands:3", "Triangles:4") var intImpostorLayout: int = 3
+## Views along each side of the atlas.
+@export_range(4, 16) var intImpostorViews: int = 8
+## Pixels per view.
+@export_range(32, 512) var intImpostorTileSize: int = 128
+## Stacked strips for the Bands layout.
+@export_range(1, 16) var intImpostorSlices: int = 8
+## Triangles for the Triangles layout (1 suits cone-shaped trees).
+@export_range(1, 6) var intImpostorTriangles: int = 4
+## Bands with nothing in them in a view take no space.
+@export var bolImpostorCollapseEmpty: bool = true
+## Blend the three nearest views (smooth turning). Off: the nearest view only.
+@export var bolImpostorBlend: bool = true
+## Also bake a normal map, so far trees are lit like the models. Doubles the atlas memory.
+@export var bolImpostorNormalMap: bool = true
+
 @export_group("Streaming")
 ## The ring of cells kept built round the camera, metres; it grows with height by
 ## fltRingPerHeight metres per metre up, to at most fltRingMax.

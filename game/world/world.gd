@@ -94,6 +94,7 @@ func _ready() -> void:
 	nodStreamer = CityStreamer.new()
 	nodStreamer.name = "City"
 	add_child(nodStreamer)
+	CityTrees.setup(resCitySettings, get_tree().root)
 	nodStreamer.setup(objLayout, nodOrigin, nodCamera)
 	nodTrains = CityTrains.new()
 	nodTrains.name = "Trains"
