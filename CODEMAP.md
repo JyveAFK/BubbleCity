@@ -63,7 +63,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## Everything else
 
-- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look.
+- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11).
