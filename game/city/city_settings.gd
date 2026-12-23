@@ -172,6 +172,25 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## far out they are kept, as a multiple of the ring.
 @export var fltCacheMemoryMb: float = 1000.0
 @export var fltCacheKeepFactor: float = 1.8
+## Off: the limit is fltCacheMemoryMb. On: the limit is fltCacheRamShare of the machine's RAM,
+## kept between fltCacheRamMinMb and fltCacheRamMaxMb (fltCacheMemoryMb is used if the RAM
+## cannot be read). fltCacheMemoryMb 0 still turns the cache off.
+@export var bolCacheFromRam: bool = false
+@export_range(0.01, 0.5) var fltCacheRamShare: float = 0.1
+@export var fltCacheRamMinMb: float = 300.0
+@export var fltCacheRamMaxMb: float = 2000.0
+
+
+## The cache's memory limit in MB: 0 for no cache, else fltCacheMemoryMb, or (when
+## bolCacheFromRam) a share of the machine's physical RAM within the min and max.
+func cache_limit_mb() -> float:
+	if fltCacheMemoryMb <= 0.0 or not bolCacheFromRam:
+		return fltCacheMemoryMb
+	var dicMemory: Dictionary = OS.get_memory_info()
+	var fltPhysical: float = float(dicMemory.get("physical", -1))
+	if fltPhysical <= 0.0:
+		return fltCacheMemoryMb # Unknown (the engine says -1), as on some platforms.
+	return clampf(fltPhysical / 1048576.0 * fltCacheRamShare, fltCacheRamMinMb, fltCacheRamMaxMb)
 
 
 ## The style values for a CityDistrictStyle.Style.

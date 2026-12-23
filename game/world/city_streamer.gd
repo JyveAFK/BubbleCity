@@ -180,7 +180,7 @@ func _drop_far() -> void:
 func _retire(vc2iCell: Vector2i) -> void:
 	var nodChunk: CityChunk = dicChunks[vc2iCell]
 	dicChunks.erase(vc2iCell)
-	if resSettings.fltCacheMemoryMb <= 0.0:
+	if resSettings.cache_limit_mb() <= 0.0:
 		nodChunk.queue_free()
 		return
 	remove_child(nodChunk) # Out of the tree: no drawing, no collision, nothing to update.
@@ -214,7 +214,7 @@ func _trim_cache() -> void:
 			_free_cached(vc2iCell)
 		else:
 			dicDist[vc2iCell] = fltD
-	var intLimit: int = int(resSettings.fltCacheMemoryMb * 1048576.0)
+	var intLimit: int = int(resSettings.cache_limit_mb() * 1048576.0)
 	if intCacheBytes <= intLimit:
 		return
 	var arrOrder: Array[Vector2i] = dicDist.keys()
