@@ -20,10 +20,22 @@ const HIGHWAY_LAMP: String = "highway_lamp"
 ## A 40 ft container, middle of its foot at the origin, lying along x, door end at +x.
 const CONTAINER: String = "container"
 
+## Placeholder trees and bushes (M4b, CityFlora): trunk at the origin, up.
+const BROADLEAF: String = "tree_broadleaf"
+const PINE: String = "tree_pine"
+const BUSH: String = "bush"
+const COL_TRUNK: Color = Color(0.2, 0.13, 0.09, 0.02)
+const COL_LEAF: Color = Color(0.13, 0.33, 0.15, 0.06)
+const COL_NEEDLE: Color = Color(0.08, 0.24, 0.17, 0.06)
+const COL_SHRUB: Color = Color(0.17, 0.3, 0.12, 0.05)
+
 ## Kind -> [how far it is drawn (m), fade margin (m)], as the surfaces they came from had.
 const RANGES: Dictionary[String, Vector2] = {
 	"highway_lamp": Vector2(1400.0, 100.0),
 	"container": Vector2(1800.0, 150.0),
+	"tree_broadleaf": Vector2(1400.0, 150.0),
+	"tree_pine": Vector2(1400.0, 150.0),
+	"bush": Vector2(500.0, 60.0),
 }
 ## Kinds that use the buildings' material (the others use the blockout one).
 const BUILDING: Array[String] = ["container"]
@@ -54,3 +66,14 @@ static func _make(strKind: String, objB: CityMeshBuilder) -> void:
 			# The door end, a shade darker, so the boxes read as containers.
 			objB.box(Vector3(vc3S.x * 0.5 + 0.02, vc3S.y * 0.5, 0.0), Vector3(0.025, 0.0, 0.0), Vector3(0.0, vc3S.y * 0.46, 0.0),
 				Vector3(0.0, 0.0, vc3S.z * 0.46), Color(0.65, 0.65, 0.65, 1.0))
+		"tree_broadleaf":
+			objB.box(Vector3(0.0, 1.2, 0.0), Vector3(0.18, 0.0, 0.0), Vector3(0.0, 1.2, 0.0), Vector3(0.0, 0.0, 0.18), COL_TRUNK)
+			objB.cone(Vector3(0.0, 2.0, 0.0), 1.3, 2.3, 1.4, 6, COL_LEAF.darkened(0.3), COL_LEAF)
+			objB.cone(Vector3(0.0, 3.4, 0.0), 2.3, 0.0, 2.2, 6, COL_LEAF, COL_LEAF.lightened(0.15))
+		"tree_pine":
+			objB.box(Vector3(0.0, 0.8, 0.0), Vector3(0.15, 0.0, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 0.0, 0.15), COL_TRUNK)
+			objB.cone(Vector3(0.0, 1.4, 0.0), 1.8, 0.0, 3.2, 6, COL_NEEDLE.darkened(0.3), COL_NEEDLE)
+			objB.cone(Vector3(0.0, 3.4, 0.0), 1.3, 0.0, 3.0, 6, COL_NEEDLE, COL_NEEDLE.lightened(0.15))
+		"bush":
+			objB.cone(Vector3(0.0, 0.0, 0.0), 0.7, 0.95, 0.5, 6, COL_SHRUB.darkened(0.3), COL_SHRUB)
+			objB.cone(Vector3(0.0, 0.5, 0.0), 0.95, 0.0, 0.6, 6, COL_SHRUB, COL_SHRUB.lightened(0.15))

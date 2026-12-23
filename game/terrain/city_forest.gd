@@ -1,6 +1,6 @@
 class_name CityForest
 extends RefCounted
-## Where trees may grow (M4b, not placed yet): NoisyTerrain's forest rules, converted to the
+## Where trees may grow out past the city (M4b, used by CityFlora): NoisyTerrain's forest rules, converted to the
 ## coding rules. Forest needs wet enough ground (moisture over FLT_MOISTURE_MIN), above the water,
 ## below the tree line, and not too steep. cover() gives 0 to 1; a tree at a spot is kept when
 ## its dice roll (0 to 1, from a hash of the spot) is at most keep_limit(cover).
