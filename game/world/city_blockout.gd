@@ -82,6 +82,8 @@ static func build(objData: CityCellData) -> Dictionary:
 			continue
 		if strName == "collision":
 			dicOut[strName] = dicBuilders[strName].pckVerts
+		elif strName == "roads":
+			dicOut[strName] = dicBuilders[strName].arrays_planar_uv()
 		else:
 			dicOut[strName] = dicBuilders[strName].arrays()
 	if not objInstances.is_empty():

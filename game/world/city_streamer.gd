@@ -64,6 +64,7 @@ func setup(objLayoutIn: CityLayout, objOriginIn: CityOrigin, nodCameraIn: Node3D
 	objOrigin = objOriginIn
 	nodCamera = nodCameraIn
 	resSettings = objLayout.resSettings
+	CityChunk.matRoadOwn = resSettings.matRoad
 	intMaxTasks = resSettings.intWorkers
 	if intMaxTasks <= 0:
 		intMaxTasks = clampi(OS.get_processor_count() - 1, 1, 4)

@@ -27,6 +27,8 @@ const FLT_SEWER_RANGE: float = 500.0
 
 static var matBlockout: ShaderMaterial
 static var matRoad: ShaderMaterial
+## The road surface's material from CitySettings.matRoad (null: matRoad). Not the markings.
+static var matRoadOwn: Material
 ## The buildings' material (M3): blockout colours plus windows (building.gdshader).
 static var matBuilding: ShaderMaterial
 ## How much the building windows glow (CityNight.set_windows): 1 at night, 0 in the day.
@@ -80,6 +82,8 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 				nodMesh.material_override = matRoad
 			"low", "tall", "details", "cables", "village":
 				nodMesh.material_override = matBuilding
+		if strSurface == "roads" and matRoadOwn != null:
+			nodMesh.material_override = matRoadOwn
 		match strSurface:
 			"slabs":
 				nodMesh.visibility_range_end = FLT_LOW_RANGE * 1.5
