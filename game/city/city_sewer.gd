@@ -19,7 +19,16 @@ const FLT_HEIGHT: float = 4.0
 const FLT_TRUNK_WIDTH: float = 5.0
 const FLT_BRANCH_WIDTH: float = 3.2
 ## Roads shorter than this get no tunnel.
-const FLT_MIN_ROAD: float = 6.0
+const FLT_MIN_ROAD: float = 0.5
+## Where tunnels end on one another (a bend, a split in a road, a Y) they meet in a round hub
+## chamber this big, and ends this close together count as meeting, metres.
+const FLT_HUB_RADIUS: float = 4.5
+const FLT_HUB_JOIN: float = 1.5
+## How far the layout's street stubs reach past the border (_make_virtual_roads), metres.
+const FLT_STUB_OVERSHOOT: float = 1.0
+## In shore districts a neighbour's tunnel only counts where there is no water this far to
+## either side, metres.
+const FLT_COAST_CLEAR: float = 20.0
 
 ## Trench entrances: half width, shortest and longest half length of the open trench, the
 ## ramp's run per metre of drop, and the flat floor kept at the pipe end, metres.
@@ -47,8 +56,13 @@ class Tube:
 	## False for the tunnels of the roads the neighbouring districts draw (kept only so the ends
 	## here open into them).
 	var bolDraw: bool = true
+	## True for the tunnels of roads a neighbour draws (not drawn here); false for a tunnel left out
+	## because it is too short to show between two hubs (nothing may open into that one).
+	var bolVirtual: bool = false
 	## True for the connector tunnels' start at the trench: no end wall there.
 	var bolOpenA: bool = false
+	## True where the tunnel's end opens into a hub or carries straight on into the next tunnel.
+	var bolOpenB: bool = false
 	## Where the walls are left open (a tunnel crosses or ends in this one): per side (left, right
 	## of the direction of travel), pairs of metres along the tube from vc2A.
 	var arrOpenLeft: Array[Vector2] = []
@@ -90,12 +104,22 @@ class Entrance:
 		return CityGeom.positive(PackedVector2Array([at(-fltL, -fltW), at(fltL, -fltW), at(fltL, fltW), at(-fltL, fltW)]))
 
 
+## A round chamber where tunnels end on one another: the middle, and each arm as Vector2(the
+## direction out from the middle as an angle, the half angle its mouth takes up).
+class Hub:
+	extends RefCounted
+	var vc2P: Vector2
+	var arrArms: Array[Vector2] = []
+
+
 var arrTubes: Array[Tube] = []
 var arrEntrances: Array[Entrance] = []
+## The hubs this cell draws (a hub on a border or corner is drawn by one of the districts only).
+var arrHubs: Array[Hub] = []
 
 
 func is_empty() -> bool:
-	return arrTubes.is_empty() and arrEntrances.is_empty()
+	return arrTubes.is_empty() and arrEntrances.is_empty() and arrHubs.is_empty()
 
 
 ## Makes the cell's drains and puts the entrance lots' buildings out of the way (the lots'
@@ -103,8 +127,10 @@ func is_empty() -> bool:
 static func plan(objData: CityCellData) -> void:
 	var objPlan: CitySewer = CitySewer.new()
 	objData.objSewer = objPlan
-	# Shore districts and the land with no city have none yet: outfalls to the water come later.
-	if not objData.bolBuilt or objData.bolShore or objData.bolCoast:
+	# The land with no city has none. Shore districts have the tunnels under their roads (so the
+	# network carries on across them and nothing dead-ends at their borders) but no trench
+	# entrances; outfalls to the water come later.
+	if not objData.bolBuilt or objData.bolCoast:
 		return
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		if objRoad.intClass == CityCellData.RoadClass.ALLEY or objRoad.intDeck != CityCellData.Deck.GROUND:
@@ -121,9 +147,58 @@ static func plan(objData: CityCellData) -> void:
 			continue
 		if objRoad.length() < 1.0:
 			continue
-		objPlan.arrTubes.append(_tube_for(objRoad, false))
-	_plan_entrances(objData, objPlan)
+		var objVirtual: Tube = _tube_for(objRoad, false)
+		if objRoad.intBorderEdge < 0 and objVirtual.length() > 1.5:
+			# A neighbour's street stub reaches 1 m past the border (for the road's surface); the
+			# neighbour's tunnel ends on the border itself.
+			objVirtual.vc2B -= objVirtual.direction() * FLT_STUB_OVERSHOOT
+		if objData.bolShore:
+			# What the neighbour draws is cut at the water there; only trust the dry stretches,
+			# so no wall of ours opens into a tunnel that is not there.
+			objPlan.arrTubes.append_array(_dry_runs(objData, objVirtual))
+		else:
+			objPlan.arrTubes.append(objVirtual)
+	_make_hubs(objData, objPlan)
+	if not objData.bolShore:
+		_plan_entrances(objData, objPlan)
 	_find_openings(objPlan)
+	_open_border_ends(objData, objPlan)
+
+
+## The parts of a neighbour's tunnel (not drawn here) that are well inland: sampled every 8 m,
+## a sample counts if neither it nor the spots FLT_COAST_CLEAR either side of it are water.
+## Returns tubes along those runs (the whole tube if all of it is dry, none if none).
+static func _dry_runs(objData: CityCellData, objTube: Tube) -> Array[Tube]:
+	var arrOut: Array[Tube] = []
+	if CityGen.objLayout == null:
+		arrOut.append(objTube)
+		return arrOut
+	var objRegion: CityRegion = CityGen.objLayout.objRegion
+	var fltLen: float = objTube.length()
+	var vc2D: Vector2 = objTube.direction()
+	var vc2N: Vector2 = objTube.side()
+	var vc2O: Vector2 = Vector2(objData.fltOriginX, objData.fltOriginZ)
+	var intSteps: int = maxi(1, ceili(fltLen / 8.0))
+	var fltRunStart: float = -1.0
+	for intI: int in range(intSteps + 1):
+		var fltT: float = fltLen * float(intI) / float(intSteps)
+		var vc2W: Vector2 = vc2O + objTube.vc2A + vc2D * fltT
+		var bolDry: bool = not objRegion.is_water(vc2W.x, vc2W.y) \
+			and not objRegion.is_water(vc2W.x + vc2N.x * FLT_COAST_CLEAR, vc2W.y + vc2N.y * FLT_COAST_CLEAR) \
+			and not objRegion.is_water(vc2W.x - vc2N.x * FLT_COAST_CLEAR, vc2W.y - vc2N.y * FLT_COAST_CLEAR)
+		if bolDry and fltRunStart < 0.0:
+			fltRunStart = fltT
+		if (not bolDry or intI == intSteps) and fltRunStart >= 0.0:
+			var fltRunEnd: float = fltT if bolDry else fltLen * float(intI - 1) / float(intSteps)
+			if fltRunEnd - fltRunStart > 0.5:
+				var objPart: Tube = Tube.new()
+				objPart.vc2A = objTube.vc2A + vc2D * fltRunStart
+				objPart.vc2B = objTube.vc2A + vc2D * fltRunEnd
+				objPart.fltWidth = objTube.fltWidth
+				objPart.bolDraw = false
+				arrOut.append(objPart)
+			fltRunStart = -1.0
+	return arrOut
 
 
 static func _tube_for(objRoad: CityCellData.Road, bolDraw: bool) -> Tube:
@@ -133,7 +208,228 @@ static func _tube_for(objRoad: CityCellData.Road, bolDraw: bool) -> Tube:
 	var bolMain: bool = objRoad.intClass == CityCellData.RoadClass.ARTERIAL or objRoad.intClass == CityCellData.RoadClass.DIAGONAL
 	objTube.fltWidth = FLT_TRUNK_WIDTH if bolMain else FLT_BRANCH_WIDTH
 	objTube.bolDraw = bolDraw
+	objTube.bolVirtual = not bolDraw
 	return objTube
+
+
+# ---------------------------------------------------------------- hubs
+
+## Where the ends of tunnels meet (the road network is made of pieces: bends, splits, three
+## districts' borders at a corner), the ends must not be walled off. Two tunnels of the same
+## width carrying straight on just lose their end walls; anything else gets a round hub chamber
+## with a mouth for each tunnel, which is trimmed back to meet it. Every district sees the same
+## ends (its own tunnels and the neighbours' it knows of), so trims agree across borders; only
+## one district draws the hub.
+static func _make_hubs(objData: CityCellData, objPlan: CitySewer) -> void:
+	var arrEnds: Array = []
+	for objTube: Tube in objPlan.arrTubes:
+		if objTube.length() < 0.3:
+			continue
+		arrEnds.append([objTube, 0, objTube.vc2A])
+		arrEnds.append([objTube, 1, objTube.vc2B])
+	var arrUsed: Array[bool] = []
+	arrUsed.resize(arrEnds.size())
+	arrUsed.fill(false)
+	for intI: int in range(arrEnds.size()):
+		if arrUsed[intI]:
+			continue
+		var objSeed: Tube = arrEnds[intI][0]
+		if objSeed.bolOpenA and int(arrEnds[intI][1]) == 0:
+			continue
+		var vc2P: Vector2 = arrEnds[intI][2]
+		var arrCluster: Array[int] = [intI]
+		arrUsed[intI] = true
+		for intJ: int in range(intI + 1, arrEnds.size()):
+			if arrUsed[intJ]:
+				continue
+			var objOther: Tube = arrEnds[intJ][0]
+			if objOther.bolOpenA and int(arrEnds[intJ][1]) == 0:
+				continue
+			var bolSame: bool = false
+			for intC: int in arrCluster:
+				if arrEnds[intC][0] == objOther:
+					bolSame = true
+			if bolSame:
+				continue
+			if (arrEnds[intJ][2] as Vector2).distance_to(vc2P) < FLT_HUB_JOIN:
+				arrCluster.append(intJ)
+				arrUsed[intJ] = true
+		# A corner of the district is always a hub (three districts meet there and each sees a
+		# different part of it, so they could not otherwise agree); elsewhere ends meeting make one.
+		var vc2Corner: Vector2 = _corner_at(objData, vc2P)
+		var bolCorner: bool = vc2Corner.x < 1.0e8
+		if arrCluster.size() < (1 if bolCorner else 2):
+			continue
+		# The ends meet at their middle (at the corner, exactly there).
+		if bolCorner:
+			vc2P = vc2Corner
+		else:
+			var vc2Sum: Vector2 = Vector2.ZERO
+			for intC: int in arrCluster:
+				vc2Sum += arrEnds[intC][2]
+			vc2P = vc2Sum / float(arrCluster.size())
+		# A tunnel passing through the spot already opens into the ends (they end inside it).
+		var bolThrough: bool = false
+		for objTube: Tube in objPlan.arrTubes:
+			var bolInCluster: bool = false
+			for intC: int in arrCluster:
+				if arrEnds[intC][0] == objTube:
+					bolInCluster = true
+			if bolInCluster:
+				continue
+			if CityGeom.closest_on_segment(vc2P, objTube.vc2A, objTube.vc2B).distance_to(vc2P) < 0.4:
+				bolThrough = true
+				break
+		if bolThrough and not bolCorner:
+			continue
+		# Straight on: two tunnels of one width, opposite directions.
+		if arrCluster.size() == 2 and not bolCorner:
+			var objT0: Tube = arrEnds[arrCluster[0]][0]
+			var objT1: Tube = arrEnds[arrCluster[1]][0]
+			var vc2D0: Vector2 = _outward(objT0, int(arrEnds[arrCluster[0]][1]))
+			var vc2D1: Vector2 = _outward(objT1, int(arrEnds[arrCluster[1]][1]))
+			if is_equal_approx(objT0.fltWidth, objT1.fltWidth) and vc2D0.dot(vc2D1) < -0.98:
+				_move_end(objT0, int(arrEnds[arrCluster[0]][1]), vc2P)
+				_move_end(objT1, int(arrEnds[arrCluster[1]][1]), vc2P)
+				_open_end(objT0, int(arrEnds[arrCluster[0]][1]))
+				_open_end(objT1, int(arrEnds[arrCluster[1]][1]))
+				continue
+		var objHub: Hub = Hub.new()
+		objHub.vc2P = vc2P
+		for intC: int in arrCluster:
+			var objTube: Tube = arrEnds[intC][0]
+			var intEnd: int = arrEnds[intC][1]
+			_move_end(objTube, intEnd, vc2P)
+			var vc2Out: Vector2 = _outward(objTube, intEnd)
+			var fltDelta: float = asin(minf(objTube.fltWidth * 0.5 / FLT_HUB_RADIUS, 0.98))
+			# The arm points from the hub's middle along the tunnel (away from its outward end).
+			objHub.arrArms.append(Vector2((-vc2Out).angle(), fltDelta))
+			var fltTrim: float = FLT_HUB_RADIUS * cos(fltDelta)
+			if objTube.length() > fltTrim + 0.5:
+				# Back along the tunnel, away from the hub's middle.
+				if intEnd == 0:
+					objTube.vc2A -= vc2Out * fltTrim
+				else:
+					objTube.vc2B -= vc2Out * fltTrim
+				_open_end(objTube, intEnd)
+			else:
+				# Too short to show between the hub and its neighbour: left out.
+				objTube.bolDraw = false
+		_add_far_edge_arm(objData, vc2P, objHub)
+		if _owns_node(objData, vc2P):
+			objPlan.arrHubs.append(objHub)
+
+
+## Where the node is a corner of this district, three districts meet and the third border (the
+## one between the two neighbours) is not this district's to know: its tunnel leaves the corner
+## along the line half way between their sites, so the hub gets a mouth for it too.
+## The district's corner within FLT_HUB_JOIN of vc2P, or a far-away Vector2 if there is none.
+static func _corner_at(objData: CityCellData, vc2P: Vector2) -> Vector2:
+	for vc2Corner: Vector2 in objData.pckPolygon:
+		if vc2Corner.distance_to(vc2P) < FLT_HUB_JOIN:
+			return vc2Corner
+	return Vector2(1.0e9, 1.0e9)
+
+
+## Tunnels that reach a border of the district with the next one built and nothing there to meet
+## (a diagonal avenue crossing the border, drawn in pieces by each side) carry straight on.
+static func _open_border_ends(objData: CityCellData, objPlan: CitySewer) -> void:
+	var pckPoly: PackedVector2Array = objData.pckPolygon
+	var intCount: int = pckPoly.size()
+	for objTube: Tube in objPlan.arrTubes:
+		if not objTube.bolDraw:
+			continue
+		for intEnd: int in range(2):
+			if (intEnd == 0 and objTube.bolOpenA) or (intEnd == 1 and objTube.bolOpenB):
+				continue
+			var vc2E: Vector2 = objTube.vc2A if intEnd == 0 else objTube.vc2B
+			var fltAt: float = 0.0 if intEnd == 0 else objTube.length()
+			if is_open(objTube.arrOpenLeft, fltAt) and is_open(objTube.arrOpenRight, fltAt):
+				continue # it ends inside another tunnel already
+			for intI: int in range(intCount):
+				if CityGeom.closest_on_segment(vc2E, pckPoly[intI], pckPoly[(intI + 1) % intCount]).distance_to(vc2E) > 0.6:
+					continue
+				var vc2iOther: Vector2i = objData.arrNeighbours[intI]
+				if vc2iOther != CityHighways.VC2I_NONE and CityGen.objLayout != null and CityGen.objLayout.cell_builds(vc2iOther):
+					# Not where it only runs along the border (a border road): its end is a corner.
+					var vc2Edge: Vector2 = (pckPoly[(intI + 1) % intCount] - pckPoly[intI]).normalized()
+					if absf(objTube.direction().dot(vc2Edge)) < 0.9:
+						_open_end(objTube, intEnd)
+				break
+
+
+static func _add_far_edge_arm(objData: CityCellData, vc2P: Vector2, objHub: Hub) -> void:
+	if CityGen.objLayout == null:
+		return
+	var pckPoly: PackedVector2Array = objData.pckPolygon
+	var intCount: int = pckPoly.size()
+	for intI: int in range(intCount):
+		if pckPoly[intI].distance_to(vc2P) > 2.0:
+			continue
+		var vc2iA: Vector2i = objData.arrNeighbours[(intI + intCount - 1) % intCount]
+		var vc2iB: Vector2i = objData.arrNeighbours[intI]
+		if vc2iA == CityHighways.VC2I_NONE or vc2iB == CityHighways.VC2I_NONE or vc2iA == vc2iB:
+			return
+		if not CityGen.objLayout.cell_builds(vc2iA) or not CityGen.objLayout.cell_builds(vc2iB):
+			return
+		var arrSiteA: Array[float] = CityGen.objLayout.site_world(vc2iA)
+		var arrSiteB: Array[float] = CityGen.objLayout.site_world(vc2iB)
+		var vc2Across: Vector2 = Vector2(arrSiteB[0] - arrSiteA[0], arrSiteB[1] - arrSiteA[1])  # a difference: the same local or world
+		if vc2Across.length() < 1.0:
+			return
+		var vc2Edge: Vector2 = Vector2(-vc2Across.y, vc2Across.x).normalized()
+		if vc2Edge.dot(vc2P - objData.vc2Site) < 0.0:
+			vc2Edge = -vc2Edge
+		var fltAngle: float = vc2Edge.angle()
+		for vc2Arm: Vector2 in objHub.arrArms:
+			if absf(angle_difference(vc2Arm.x, fltAngle)) < 0.25:
+				return
+		var fltWidth: float = FLT_TRUNK_WIDTH if CityGen.objLayout.edge_is_arterial(vc2iA, vc2iB) else FLT_BRANCH_WIDTH
+		objHub.arrArms.append(Vector2(fltAngle, asin(minf(fltWidth * 0.5 / FLT_HUB_RADIUS, 0.98))))
+		return
+
+
+## The unit vector pointing out of a tunnel's end (away from the tunnel).
+static func _outward(objTube: Tube, intEnd: int) -> Vector2:
+	return -objTube.direction() if intEnd == 0 else objTube.direction()
+
+
+static func _move_end(objTube: Tube, intEnd: int, vc2To: Vector2) -> void:
+	if intEnd == 0:
+		objTube.vc2A = vc2To
+	else:
+		objTube.vc2B = vc2To
+
+
+static func _open_end(objTube: Tube, intEnd: int) -> void:
+	if intEnd == 0:
+		objTube.bolOpenA = true
+	else:
+		objTube.bolOpenB = true
+
+
+## True if this district is the one that draws the hub at vc2P: the lowest-numbered of the built
+## districts that meet there (the district itself if the spot is inside it).
+static func _owns_node(objData: CityCellData, vc2P: Vector2) -> bool:
+	var pckPoly: PackedVector2Array = objData.pckPolygon
+	var intCount: int = pckPoly.size()
+	var arrCells: Array[Vector2i] = []
+	for intI: int in range(intCount):
+		if pckPoly[intI].distance_to(vc2P) < 2.0:
+			arrCells.append(objData.arrNeighbours[(intI + intCount - 1) % intCount])
+			arrCells.append(objData.arrNeighbours[intI])
+	if arrCells.is_empty():
+		for intI: int in range(intCount):
+			if CityGeom.closest_on_segment(vc2P, pckPoly[intI], pckPoly[(intI + 1) % intCount]).distance_to(vc2P) < 2.0:
+				arrCells.append(objData.arrNeighbours[intI])
+	for vc2iOther: Vector2i in arrCells:
+		if vc2iOther == CityHighways.VC2I_NONE or vc2iOther == objData.vc2iCell:
+			continue
+		if CityGen.objLayout != null and not CityGen.objLayout.cell_builds(vc2iOther):
+			continue
+		if vc2iOther.y < objData.vc2iCell.y or (vc2iOther.y == objData.vc2iCell.y and vc2iOther.x < objData.vc2iCell.x):
+			return false
+	return true
 
 
 # ---------------------------------------------------------------- entrances
@@ -285,13 +581,15 @@ static func _find_openings(objPlan: CitySewer) -> void:
 			# Nearly parallel: no crossing to open (and collinear pieces must not open their whole length).
 			if absf(vc2D.dot(vc2M)) < 0.05:
 				continue
-			var fltReach: float = objOther.fltWidth * 0.5 + 0.05
+			# A little less than the other tunnel's half width, so the walls overlap its walls and
+			# leave no slit at the corners.
+			var fltReach: float = objOther.fltWidth * 0.5 - 0.02
 			var vc2Rel: Vector2 = objTube.vc2A - objOther.vc2A
 			for fltSide: float in [1.0, -1.0]:
 				var fltLat0: float = vc2Rel.dot(vc2M) + fltSide * fltHalf * vc2N.dot(vc2M)
 				var fltLon0: float = vc2Rel.dot(vc2E) + fltSide * fltHalf * vc2N.dot(vc2E)
 				var vc2Lat: Vector2 = _strip(fltLat0, vc2D.dot(vc2M), -fltReach, fltReach)
-				var vc2Lon: Vector2 = _strip(fltLon0, vc2D.dot(vc2E), -0.05, objOther.length() + 0.05)
+				var vc2Lon: Vector2 = _strip(fltLon0, vc2D.dot(vc2E), 0.02, objOther.length() - 0.02)
 				var fltFrom: float = maxf(vc2Lat.x, vc2Lon.x)
 				var fltTo: float = minf(vc2Lat.y, vc2Lon.y)
 				if fltTo - fltFrom < 0.05 or fltTo < -0.1 or fltFrom > objTube.length() + 0.1:

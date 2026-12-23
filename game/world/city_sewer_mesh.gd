@@ -31,6 +31,8 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 	for objTube: CitySewer.Tube in objPlan.arrTubes:
 		if objTube.bolDraw:
 			_tube(objTube, dicB["sewer"], dicB["collision"])
+	for objHub: CitySewer.Hub in objPlan.arrHubs:
+		_hub(objHub, dicB["sewer"], dicB["collision"])
 	for objEntrance: CitySewer.Entrance in objPlan.arrEntrances:
 		_trench(objEntrance, dicB["low"], dicB["details"], dicB["collision"])
 
@@ -89,7 +91,7 @@ static func _tube(objTube: CitySewer.Tube, objVis: CityMeshBuilder, objCol: City
 	# End walls.
 	if not objTube.bolOpenA and not _inside_other(objTube, 0.0):
 		_cap(objTube, objTube.vc2A, vc2D, vc2N, fltHalf, fltYFloor, fltYTop, objVis, objCol)
-	if not _inside_other(objTube, fltLength):
+	if not objTube.bolOpenB and not _inside_other(objTube, fltLength):
 		_cap(objTube, objTube.vc2B, -vc2D, vc2N, fltHalf, fltYFloor, fltYTop, objVis, objCol)
 	# Lamps on the ceiling where the walls are not open.
 	var fltLamp: float = FLT_LAMP_EVERY * 0.5
@@ -111,6 +113,45 @@ static func _cap(_objTube: CitySewer.Tube, vc2At: Vector2, vc2Face: Vector2, vc2
 		objVis: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	_quad(objVis, objCol, _v3(vc2At + vc2N * fltHalf, fltYFloor), _v3(vc2At - vc2N * fltHalf, fltYFloor), _v3(vc2At - vc2N * fltHalf, fltYTop),
 		_v3(vc2At + vc2N * fltHalf, fltYTop), Vector3(vc2Face.x, 0.0, vc2Face.y), COL_STAIN)
+
+
+## A round chamber where tunnels meet end to end: floor and ceiling discs, a lamp, and wall
+## between the mouths of the tunnels (each mouth as wide as its tunnel).
+static func _hub(objHub: CitySewer.Hub, objVis: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var fltR: float = CitySewer.FLT_HUB_RADIUS
+	var fltYFloor: float = -CitySewer.FLT_FLOOR
+	var fltYTop: float = fltYFloor + CitySewer.FLT_HEIGHT
+	var intSides: int = 24
+	for intI: int in range(intSides):
+		var vc2A: Vector2 = objHub.vc2P + Vector2.from_angle(TAU * float(intI) / float(intSides)) * fltR
+		var vc2B: Vector2 = objHub.vc2P + Vector2.from_angle(TAU * float(intI + 1) / float(intSides)) * fltR
+		_tri(objVis, objCol, _v3(objHub.vc2P, fltYFloor), _v3(vc2B, fltYFloor), _v3(vc2A, fltYFloor), Vector3.UP, COL_FLOOR)
+		_tri(objVis, objCol, _v3(objHub.vc2P, fltYTop), _v3(vc2A, fltYTop), _v3(vc2B, fltYTop), Vector3.DOWN, COL_CONCRETE)
+	var arrArms: Array[Vector2] = objHub.arrArms.duplicate()
+	arrArms.sort_custom(func(vc2A: Vector2, vc2B: Vector2) -> bool: return vc2A.x < vc2B.x)
+	for intI: int in range(arrArms.size()):
+		var intNext: int = (intI + 1) % arrArms.size()
+		var fltFrom: float = arrArms[intI].x + arrArms[intI].y
+		var fltTo: float = arrArms[intNext].x - arrArms[intNext].y
+		if intNext <= intI:
+			fltTo += TAU
+		if fltTo - fltFrom < 0.01:
+			continue
+		var intSteps: int = maxi(1, ceili((fltTo - fltFrom) / 0.35))
+		for intS: int in range(intSteps):
+			var fltA0: float = fltFrom + (fltTo - fltFrom) * float(intS) / float(intSteps)
+			var fltA1: float = fltFrom + (fltTo - fltFrom) * float(intS + 1) / float(intSteps)
+			var vc2P0: Vector2 = objHub.vc2P + Vector2.from_angle(fltA0) * fltR
+			var vc2P1: Vector2 = objHub.vc2P + Vector2.from_angle(fltA1) * fltR
+			var vc2In: Vector2 = -Vector2.from_angle((fltA0 + fltA1) * 0.5)
+			_quad(objVis, objCol, _v3(vc2P0, fltYFloor), _v3(vc2P1, fltYFloor), _v3(vc2P1, fltYTop), _v3(vc2P0, fltYTop),
+				Vector3(vc2In.x, 0.0, vc2In.y), COL_CONCRETE_LIGHT)
+	objVis.box(_v3(objHub.vc2P, fltYTop - 0.12), Vector3(0.3, 0.0, 0.0), Vector3(0.0, 0.07, 0.0), Vector3(0.0, 0.0, 0.3), COL_LAMP)
+
+
+static func _tri(objVis: CityMeshBuilder, objCol: CityMeshBuilder, vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3Out: Vector3, colIn: Color) -> void:
+	objVis.tri_out(vc3A, vc3B, vc3C, vc3Out, colIn)
+	objCol.tri_out(vc3A, vc3B, vc3C, vc3Out, colIn)
 
 
 # ---------------------------------------------------------------- trench entrances
