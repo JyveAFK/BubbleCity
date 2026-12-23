@@ -10,6 +10,7 @@ extends NoiseTerrainSettings
 ##   sea walls and bridges keep working.
 ## - Mountain bands: the region's foothills and mountains (CityRegion.mountain_height) with
 ##   NoisyTerrain's own ridge noise on top.
+## - Mountain lakes (CityMountainLakes): dug into all of that, each at its own height.
 ## - Road grades (M4): the hills are cut back wherever they are steeper than the preset's
 ##   fltRoadGradeMax, so roads, which lie on the ground, never need their own cuttings.
 ## - Water: 0, like flat land, so meshes that sit on the shoreline (sea walls, footpaths) are
@@ -42,6 +43,8 @@ var objGradeMutex: Mutex = Mutex.new()
 ## Grid steps round a point, nearest first: x, y the step, z its length in metres. Far
 ## enough for the tallest hill at the gentlest grade.
 var arrGradeSteps: Array[Vector3] = []
+## The lakes up in the mountains (shared by the per-thread copies).
+var objLakes: CityMountainLakes = CityMountainLakes.new()
 
 
 ## Call on the main thread, once, before asking for heights. resRegion: the city's region.
@@ -59,9 +62,10 @@ func setup(resRegion: CityRegion, intCitySeed: int) -> void:
 		noiIn.fractal_octaves = int(arrPair[3])
 	bolShoreCheck = _may_have_water(resRegion.resPreset)
 	_make_grade_steps()
+	objLakes.setup(resRegion, intCitySeed)
 
 
-## The water changed (a lake dug or filled): forget the shore distances.
+## The water changed (a lake dug or filled): forget the shore distances and mountain lakes.
 func clear_shore_cache() -> void:
 	objShoreMutex.lock()
 	dicShore.clear()
@@ -70,6 +74,7 @@ func clear_shore_cache() -> void:
 	dicHillRaw.clear()
 	dicHillGraded.clear()
 	objGradeMutex.unlock()
+	objLakes.clear()
 
 
 func _may_have_water(resPreset: CityRegionPreset) -> bool:
@@ -93,6 +98,11 @@ func far_height(fltX: float, fltZ: float) -> float:
 
 
 func _height_of(fltX: float, fltZ: float, bolGraded: bool) -> float:
+	return objLakes.shape(self, fltX, fltZ, dry_height(fltX, fltZ, bolGraded))
+
+
+## The ground before the mountain lakes are dug (which CityMountainLakes places by it).
+func dry_height(fltX: float, fltZ: float, bolGraded: bool) -> float:
 	var vc4S: Vector4 = objRegion.sample_packed(fltX, fltZ)
 	if vc4S.x > 0.5:
 		return 0.0

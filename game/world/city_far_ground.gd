@@ -11,6 +11,9 @@ const FLT_MOVE: float = 400.0
 ## Grid spacing (metres) out to each distance from the middle.
 const ARR_STEPS: Array[Vector2] = [Vector2(100.0, 3000.0), Vector2(200.0, 6000.0), Vector2(400.0, 1.0e9)]
 
+## Near the built ring, ground this close to a mountain lake is held below its water, metres.
+const FLT_LAKE_CLEAR: float = 250.0
+
 var objLayout: CityLayout
 var objOrigin: CityOrigin
 var nodCamera: Node3D
@@ -104,12 +107,22 @@ func _build(vc2Mid: Vector2, fltRing: float) -> void:
 			var colAt: Color = CityBlockout.COL_BANDS[CityRegion.Band.WATER]
 			if vc4S.x < 0.5:
 				# The city's own heights near the ring, where the two meet.
-				if Vector2(pckOffsets[intI], pckOffsets[intJ]).length() < fltRing + 800.0:
+				var bolNear: bool = Vector2(pckOffsets[intI], pckOffsets[intJ]).length() < fltRing + 800.0
+				if bolNear:
 					fltY = objTerrain.height(fltX, fltZ)
 				else:
 					fltY = objTerrain.far_height(fltX, fltZ)
 				var intBand: int = int(vc4S.y)
 				colAt = CityBlockout.COL_BANDS[clampi(intBand, 0, CityBlockout.COL_BANDS.size() - 1)]
+				var objLake: CityMountainLakes.Lake = objTerrain.objLakes.lake_near(objTerrain, fltX, fltZ)
+				if objLake != null:
+					if objLake.is_wet(fltX, fltZ):
+						fltY = objLake.fltLevel
+						colAt = CityBlockout.COL_BANDS[CityRegion.Band.WATER]
+					elif bolNear and objLake.is_wet(fltX, fltZ, FLT_LAKE_CLEAR):
+						# A steep bank's coarse triangles would cut through the water of the built
+						# cells above, so they are kept down here.
+						fltY = minf(fltY, objLake.fltLevel)
 			pckVerts[intJ * intSide + intI] = Vector3(pckOffsets[intI], fltY, pckOffsets[intJ])
 			pckColours[intJ * intSide + intI] = colAt
 	var pckNormals: PackedVector3Array = PackedVector3Array()

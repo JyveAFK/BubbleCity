@@ -43,6 +43,19 @@ static func ground_height(fltX: float, fltZ: float) -> float:
 	return objTerrain.height(fltX, fltZ)
 
 
+## The water surface's height (metres) if world x, z is on one of the lakes up in the mountains,
+## or NAN if it isn't. ground_height() there is the lake's bed, a metre lower. These lakes are
+## not in CityRegion.is_water(). fltMargin counts spots that close to the shore too. Safe on
+## worker threads.
+static func mountain_lake_at(fltX: float, fltZ: float, fltMargin: float = 0.0) -> float:
+	if objTerrain == null:
+		return NAN
+	var objLake: CityMountainLakes.Lake = objTerrain.objLakes.lake_near(objTerrain, fltX, fltZ)
+	if objLake == null or not objLake.is_wet(fltX, fltZ, fltMargin):
+		return NAN
+	return objLake.fltLevel
+
+
 ## Call at the start of a worker task: from now until release_task_terrain() on the same
 ## thread, ground_height() on it uses a copy of the terrain settings of its own.
 static func use_task_terrain() -> void:
