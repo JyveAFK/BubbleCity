@@ -63,16 +63,16 @@ const FLT_CONCOURSE_FLOOR: float = 26.5
 ## Tunnel and hall sizes (inside, metres): width, height; hall width and height.
 const FLT_TUNNEL_WIDTH: float = 9.0
 const FLT_TUNNEL_HEIGHT: float = 6.0
-const FLT_HALL_WIDTH: float = 17.0
+const FLT_HALL_WIDTH: float = 21.0
 const FLT_HALL_HEIGHT: float = 6.5
 ## Kinds of platform hall (Jyve, 2026-12-22): the single-stair island (the first kind), an island with a
 ## stair at each end, two side platforms, and an island with two side platforms.
 enum Kind { ISLAND, ISLAND_ENDS, SIDE, THREE }
 ## Per kind: the hall's width, the tracks' distance from the middle, and the platforms as
 ## [middle's sideways offset, half width] pairs (metres).
-const ARR_KIND_WIDTH: Array[float] = [17.0, 17.0, 21.0, 24.0]
-const ARR_KIND_TRACK: Array[float] = [5.6, 5.6, 3.0, 5.6]
-const ARR_KIND_PLATFORMS: Array = [[[0.0, 3.4]], [[0.0, 3.4]], [[-7.55, 2.95], [7.55, 2.95]], [[0.0, 3.4], [-9.5, 2.5], [9.5, 2.5]]]
+const ARR_KIND_WIDTH: Array[float] = [21.0, 21.0, 25.0, 31.0]
+const ARR_KIND_TRACK: Array[float] = [7.4, 7.4, 3.0, 7.4]
+const ARR_KIND_PLATFORMS: Array = [[[0.0, 5.0]], [[0.0, 5.0]], [[-8.4, 3.8], [8.4, 3.8]], [[0.0, 5.0], [-12.4, 2.9], [12.4, 2.9]]]
 ## Odds of each kind (cumulative, 0 to 1).
 const ARR_KIND_ODDS: Array[float] = [0.3, 0.55, 0.78, 1.0]
 ## Platform stairs: where a stair that comes in from the hub's side begins to swing sideways, how far it
@@ -82,7 +82,7 @@ const FLT_LATERAL_FROM: float = 9.0
 ## How far a dogleg stair keeps beside a shallower hall's axis (on top of the hall's own half width), metres.
 ## How far out from the hub's edge a dogleg stair has finished swinging out, metres.
 const FLT_DOGLEG_RUN: float = 10.0
-const FLT_DOGLEG_OFFSET: float = 17.0
+const FLT_DOGLEG_OFFSET: float = 21.0
 const FLT_HUB_SMALL: float = 9.0
 const FLT_HUB_BIG: float = 14.0
 const FLT_LATERAL_RUN: float = 12.0

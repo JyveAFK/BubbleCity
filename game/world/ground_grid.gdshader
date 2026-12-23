@@ -11,6 +11,7 @@ uniform float minor_spacing = 10.0;
 uniform float major_spacing = 100.0;
 uniform float line_width = 1.2; // In pixels.
 uniform float glow = 1.6;
+uniform float hole_radius = 0.0; // Metres from the camera left open (0: none).
 
 varying vec3 world_pos;
 
@@ -29,6 +30,9 @@ float grid_line(vec2 p, float spacing) {
 }
 
 void fragment() {
+	if (distance(world_pos.xz, CAMERA_POSITION_WORLD.xz) < hole_radius) {
+		discard;
+	}
 	float minor = grid_line(world_pos.xz, minor_spacing);
 	float major = grid_line(world_pos.xz, major_spacing);
 	ALBEDO = ground_color;

@@ -111,6 +111,9 @@ func _ready() -> void:
 		nodGround.fltHeightOffset = -3.0
 		add_child(nodGround)
 	nodGround.nodCamera = nodCamera
+	# Near the camera the city's own ground covers it, and the subway's stairs pass down through its
+	# height, so the plane is only drawn further out.
+	nodGround.fltHoleRadius = 500.0
 	_make_ui()
 
 
