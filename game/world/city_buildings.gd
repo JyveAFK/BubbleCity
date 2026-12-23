@@ -22,6 +22,10 @@ enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE }
 ## Window column widths by WindowStyle, metres (the building shader uses the same).
 const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0]
 const Y_SLAB: float = 0.15
+## Lots that rise more than this (metres) are terraced, each terrace at least this deep.
+const FLT_TERRACE_RISE: float = 1.2
+const FLT_TERRACE_DEPTH: float = 6.0
+const COL_PLINTH: Color = Color(0.2, 0.19, 0.2, 0.0)
 ## Where lots start back from a road's edge: the pavement, and the lots' own gap.
 const FLT_PAVEMENT: float = 3.0
 ## Piers' decks: a few centimetres under the shore park's top (CityStreets.Y_PARK, 0.17), so
@@ -92,7 +96,38 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 	var fltSeed: float = CitySettings.rand01([objData.intSeed, objLot.intIndex, int(objLot.vc2Door.x * 10.0), 92])
 	var fltTop: float = Y_SLAB + objLot.fltHeight
 	var colRoof: Color = colLot.lightened(0.15)
-	# On hills the building and its details stand on the lowest ground under the lot (M4).
+	var intSeed: int = CitySettings.hash_ints([objData.intSeed, objLot.intIndex, int(fltSeed * 100000.0)])
+	# On a slope the building steps up the hill in terraces (M4); on flatter lots it all stands
+	# on the lowest ground under the lot.
+	var arrSteps: Array[PackedVector2Array] = _terraces(objLot, objOut)
+	if not arrSteps.is_empty():
+		var pckRoofPiece: PackedVector2Array = arrSteps[0]
+		var fltRoofLevel: float = 0.0
+		var fltDoorLevel: float = 0.0
+		var fltDoorNear: float = INF
+		for pckStep: PackedVector2Array in arrSteps:
+			var vc2Mid: Vector2 = CityGeom.centroid(pckStep)
+			var fltLevel: float = objOut.ground_at(vc2Mid.x, vc2Mid.y)
+			var fltNear: float = CityGeom.closest_on_boundary(pckStep, objLot.vc2Door).distance_squared_to(objLot.vc2Door)
+			# The terrace with the door meets the street at the door.
+			if fltNear < fltDoorNear:
+				fltDoorNear = fltNear
+				fltLevel = objOut.ground_at(objLot.vc2Door.x, objLot.vc2Door.y)
+				fltDoorLevel = fltLevel
+			objOut.fltPad = fltLevel
+			objOut.building(pckStep, Y_SLAB, fltTop, colLot, colRoof, intStyle, objLot.fltLit, fltSeed, ARR_COLUMNS[intStyle])
+			_plinth(pckStep, fltLevel, objOut)
+			if CityGeom.area(pckStep) >= CityGeom.area(pckRoofPiece):
+				pckRoofPiece = pckStep
+				fltRoofLevel = fltLevel
+		if objLot.strAddress != "":
+			objDetails.fltPad = fltDoorLevel
+			_door(objData, objLot, objDetails, intSeed)
+		objDetails.fltPad = fltRoofLevel
+		_roof(objData, objLot, pckRoofPiece, fltTop, objDetails, intSeed)
+		objOut.clear_pad()
+		objDetails.clear_pad()
+		return
 	objOut.set_pad(objLot.pckPolygon)
 	objDetails.set_pad(objLot.pckPolygon)
 	if objLot.intType == CityCellData.LotType.KIOSK:
@@ -100,12 +135,80 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 		objOut.prism(objLot.pckPolygon, Y_SLAB, fltTop, colLot, colRoof, false, 0.0)
 	else:
 		objOut.building(objLot.pckPolygon, Y_SLAB, fltTop, colLot, colRoof, intStyle, objLot.fltLit, fltSeed, ARR_COLUMNS[intStyle])
-	var intSeed: int = CitySettings.hash_ints([objData.intSeed, objLot.intIndex, int(fltSeed * 100000.0)])
 	if objLot.strAddress != "":
 		_door(objData, objLot, objDetails, intSeed)
-	_roof(objData, objLot, fltTop, objDetails, intSeed)
+	_roof(objData, objLot, objLot.pckPolygon, fltTop, objDetails, intSeed)
 	objOut.clear_pad()
 	objDetails.clear_pad()
+
+
+## The strips, across the slope, that a building on this lot steps up in: empty for one level
+## (flat enough, too small, a tower or a kiosk).
+static func _terraces(objLot: CityCellData.Lot, objOut: CityMeshBuilder) -> Array[PackedVector2Array]:
+	var arrOut: Array[PackedVector2Array] = []
+	if not objOut.bolTerrain or objLot.intType == CityCellData.LotType.KIOSK or objLot.fltHeight >= 60.0:
+		return arrOut
+	var pckPoly: PackedVector2Array = objLot.pckPolygon
+	var vc2Centre: Vector2 = CityGeom.centroid(pckPoly)
+	var fltLow: float = INF
+	var fltHigh: float = -INF
+	# Which way the ground rises: a plane fitted to the heights at the corners.
+	var fltXx: float = 0.0
+	var fltXz: float = 0.0
+	var fltZz: float = 0.0
+	var vc2Sum: Vector2 = Vector2.ZERO
+	for vc2P: Vector2 in pckPoly:
+		var fltH: float = objOut.ground_at(vc2P.x, vc2P.y)
+		fltLow = minf(fltLow, fltH)
+		fltHigh = maxf(fltHigh, fltH)
+		var vc2R: Vector2 = vc2P - vc2Centre
+		fltXx += vc2R.x * vc2R.x
+		fltXz += vc2R.x * vc2R.y
+		fltZz += vc2R.y * vc2R.y
+		vc2Sum += vc2R * fltH
+	if fltHigh - fltLow < FLT_TERRACE_RISE:
+		return arrOut
+	var fltDet: float = fltXx * fltZz - fltXz * fltXz
+	if absf(fltDet) < 0.001:
+		return arrOut
+	var vc2Up: Vector2 = Vector2(vc2Sum.x * fltZz - vc2Sum.y * fltXz, vc2Sum.y * fltXx - vc2Sum.x * fltXz).normalized()
+	if vc2Up == Vector2.ZERO:
+		return arrOut
+	var fltFrom: float = INF
+	var fltTo: float = -INF
+	for vc2P: Vector2 in pckPoly:
+		fltFrom = minf(fltFrom, vc2Up.dot(vc2P))
+		fltTo = maxf(fltTo, vc2Up.dot(vc2P))
+	var intSteps: int = mini(ceili((fltHigh - fltLow) / FLT_TERRACE_RISE), mini(floori((fltTo - fltFrom) / FLT_TERRACE_DEPTH), 4))
+	if intSteps < 2:
+		return arrOut
+	var fltDepth: float = (fltTo - fltFrom) / float(intSteps)
+	for intI: int in range(intSteps):
+		var pckStep: PackedVector2Array = CityGeom.clip_half_plane(pckPoly, vc2Up, fltFrom + fltDepth * float(intI + 1))
+		pckStep = CityGeom.clip_half_plane(pckStep, -vc2Up, -(fltFrom + fltDepth * float(intI)))
+		if pckStep.size() >= 3 and CityGeom.area(pckStep) > 4.0:
+			arrOut.append(pckStep)
+	return arrOut
+
+
+## The retaining wall under one terrace, down to the ground wherever it is lower than the
+## terrace's level (objOut's pad must be that level).
+static func _plinth(pckStep: PackedVector2Array, fltLevel: float, objOut: CityMeshBuilder) -> void:
+	var pckP: PackedVector2Array = CityGeom.positive(pckStep)
+	for intI: int in range(pckP.size()):
+		var vc2A: Vector2 = pckP[intI]
+		var vc2D: Vector2 = pckP[(intI + 1) % pckP.size()] - vc2A
+		if vc2D.length_squared() < 0.01:
+			continue
+		var vc2Out: Vector2 = Vector2(vc2D.y, -vc2D.x).normalized()
+		var intCuts: int = maxi(1, ceili(vc2D.length() / 8.0))
+		for intC: int in range(intCuts):
+			var vc2P: Vector2 = vc2A + vc2D * (float(intC) / float(intCuts))
+			var vc2Q: Vector2 = vc2A + vc2D * (float(intC + 1) / float(intCuts))
+			var fltP: float = minf(objOut.ground_at(vc2P.x, vc2P.y) - fltLevel, 0.0)
+			var fltQ: float = minf(objOut.ground_at(vc2Q.x, vc2Q.y) - fltLevel, 0.0)
+			objOut.quad_out(Vector3(vc2P.x, fltP, vc2P.y), Vector3(vc2Q.x, fltQ, vc2Q.y), Vector3(vc2Q.x, Y_SLAB, vc2Q.y),
+				Vector3(vc2P.x, Y_SLAB, vc2P.y), Vector3(vc2Out.x, 0.0, vc2Out.y), COL_PLINTH)
 
 
 ## The edge of a polygon nearest a point on it: [a, b, outward normal].
@@ -198,17 +301,18 @@ static func _roof_spot(pckPoly: PackedVector2Array, intSeed: int, intSalt: int, 
 
 ## Roof clutter by type: towers get a plant room and antennas with red beacons, others plant
 ## boxes and water tanks, gothic houses a small spire now and then, gothic landmarks a tall one.
-static func _roof(objData: CityCellData, objLot: CityCellData.Lot, fltTop: float, objOut: CityMeshBuilder, intSeed: int) -> void:
-	var fltArea: float = CityGeom.area(objLot.pckPolygon)
+static func _roof(objData: CityCellData, objLot: CityCellData.Lot, pckRoof: PackedVector2Array, fltTop: float, objOut: CityMeshBuilder,
+		intSeed: int) -> void:
+	var fltArea: float = CityGeom.area(pckRoof)
 	match objLot.intType:
 		CityCellData.LotType.SKYSCRAPER:
-			var varPlant: Variant = _roof_spot(objLot.pckPolygon, intSeed, 10, 5.0)
+			var varPlant: Variant = _roof_spot(pckRoof, intSeed, 10, 5.0)
 			if varPlant != null:
 				var vc2P: Vector2 = varPlant
 				objOut.box(Vector3(vc2P.x, fltTop + 2.5, vc2P.y), Vector3(4.5, 0.0, 0.0), Vector3(0.0, 2.5, 0.0), Vector3(0.0, 0.0, 4.5), COL_ROOF_KIT)
 			var intAntennas: int = 1 + CitySettings.hash_ints([intSeed, 11]) % 3
 			for intA: int in range(intAntennas):
-				var varSpot: Variant = _roof_spot(objLot.pckPolygon, intSeed, 12 + intA, 1.0)
+				var varSpot: Variant = _roof_spot(pckRoof, intSeed, 12 + intA, 1.0)
 				if varSpot == null:
 					continue
 				var vc2S: Vector2 = varSpot
@@ -217,15 +321,15 @@ static func _roof(objData: CityCellData, objLot: CityCellData.Lot, fltTop: float
 				objOut.box(Vector3(vc2S.x, fltTop + fltH + 0.3, vc2S.y), Vector3(0.35, 0.0, 0.0), Vector3(0.0, 0.3, 0.0), Vector3(0.0, 0.0, 0.35), COL_BEACON)
 		CityCellData.LotType.LANDMARK:
 			if objData.intStyle == CityDistrictStyle.Style.GOTHIC or objData.fltFantasy >= 0.5:
-				var rctBox: Rect2 = CityStreets._box(objLot.pckPolygon)
+				var rctBox: Rect2 = CityStreets._box(pckRoof)
 				var fltR: float = minf(rctBox.size.x, rctBox.size.y) * 0.16
-				var vc2C: Vector2 = CityGeom.centroid(objLot.pckPolygon)
+				var vc2C: Vector2 = CityGeom.centroid(pckRoof)
 				objOut.cone(Vector3(vc2C.x, fltTop, vc2C.y), fltR, 0.0, objLot.fltHeight * 0.7, 8, COL_SPIRE, COL_SPIRE.lightened(0.2))
 				objOut.box(Vector3(vc2C.x, fltTop + objLot.fltHeight * 0.7 + 0.5, vc2C.y), Vector3(0.4, 0.0, 0.0), Vector3(0.0, 0.5, 0.0), Vector3(0.0, 0.0, 0.4),
 					COL_RUNES[CitySettings.hash_ints([intSeed, 30]) % COL_RUNES.size()])
 		CityCellData.LotType.GOTHIC:
 			if CitySettings.rand01([intSeed, 31]) < 0.35:
-				var varSpot: Variant = _roof_spot(objLot.pckPolygon, intSeed, 32, 1.4)
+				var varSpot: Variant = _roof_spot(pckRoof, intSeed, 32, 1.4)
 				if varSpot != null:
 					var vc2S: Vector2 = varSpot
 					var fltR: float = lerpf(0.9, 1.6, CitySettings.rand01([intSeed, 33]))
@@ -235,7 +339,7 @@ static func _roof(objData: CityCellData, objLot: CityCellData.Lot, fltTop: float
 	var intUnits: int = CitySettings.hash_ints([intSeed, 40]) % 4
 	for intU: int in range(intUnits):
 		var bolTank: bool = CitySettings.rand01([intSeed, 41 + intU]) < 0.35
-		var varSpot: Variant = _roof_spot(objLot.pckPolygon, intSeed, 50 + intU, 2.0)
+		var varSpot: Variant = _roof_spot(pckRoof, intSeed, 50 + intU, 2.0)
 		if varSpot == null:
 			continue
 		var vc2S: Vector2 = varSpot

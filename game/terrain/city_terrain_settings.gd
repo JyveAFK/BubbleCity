@@ -10,6 +10,8 @@ extends NoiseTerrainSettings
 ##   sea walls and bridges keep working.
 ## - Mountain bands: the region's foothills and mountains (CityRegion.mountain_height) with
 ##   NoisyTerrain's own ridge noise on top.
+## - Road grades (M4): the hills are cut back wherever they are steeper than the preset's
+##   fltRoadGradeMax, so roads, which lie on the ground, never need their own cuttings.
 ## - Water: 0, like flat land, so meshes that sit on the shoreline (sea walls, footpaths) are
 ##   never pulled down. The far ground will need a real bed (not done yet).
 
@@ -23,6 +25,9 @@ const FLT_SHORE_FAR: float = 450.0
 const FLT_SHORE_GRID: float = 100.0
 const ARR_SHORE_RADII: Array[float] = [60.0, 150.0, 300.0, 450.0]
 const INT_SHORE_CACHE_MAX: int = 40000
+## The grade limit is worked out on a grid this size (metres) and blended between.
+const FLT_GRADE_GRID: float = 50.0
+const INT_GRADE_CACHE_MAX: int = 60000
 
 var objRegion: CityRegion
 var noiHill: FastNoiseLite = FastNoiseLite.new()
@@ -30,6 +35,13 @@ var noiRipple: FastNoiseLite = FastNoiseLite.new()
 var bolShoreCheck: bool = false
 var dicShore: Dictionary = {}
 var objShoreMutex: Mutex = Mutex.new()
+## Grid point -> the hills there before and after the grade limit.
+var dicHillRaw: Dictionary = {}
+var dicHillGraded: Dictionary = {}
+var objGradeMutex: Mutex = Mutex.new()
+## Grid steps round a point, nearest first: x, y the step, z its length in metres. Far
+## enough for the tallest hill at the gentlest grade.
+var arrGradeSteps: Array[Vector3] = []
 
 
 ## Call on the main thread, once, before asking for heights. resRegion: the city's region.
@@ -46,6 +58,7 @@ func setup(resRegion: CityRegion, intCitySeed: int) -> void:
 		noiIn.fractal_type = FastNoiseLite.FRACTAL_FBM
 		noiIn.fractal_octaves = int(arrPair[3])
 	bolShoreCheck = _may_have_water(resRegion.resPreset)
+	_make_grade_steps()
 
 
 ## The water changed (a lake dug or filled): forget the shore distances.
@@ -53,6 +66,10 @@ func clear_shore_cache() -> void:
 	objShoreMutex.lock()
 	dicShore.clear()
 	objShoreMutex.unlock()
+	objGradeMutex.lock()
+	dicHillRaw.clear()
+	dicHillGraded.clear()
+	objGradeMutex.unlock()
 
 
 func _may_have_water(resPreset: CityRegionPreset) -> bool:
@@ -66,15 +83,100 @@ func _may_have_water(resPreset: CityRegionPreset) -> bool:
 
 ## The ground height at world x, z (the NoisyTerrain hook).
 func _noise_height(fltX: float, fltZ: float) -> float:
+	return _height_of(fltX, fltZ, true)
+
+
+## The ground for the far horizon (CityFarGround): the same without the road grade limit,
+## which is too costly to work out over kilometres and can't be told apart from there.
+func far_height(fltX: float, fltZ: float) -> float:
+	return _height_of(fltX, fltZ, false)
+
+
+func _height_of(fltX: float, fltZ: float, bolGraded: bool) -> float:
 	var vc4S: Vector4 = objRegion.sample_packed(fltX, fltZ)
 	if vc4S.x > 0.5:
 		return 0.0
-	var fltOut: float = hills(fltX, fltZ) * _shore_factor(fltX, fltZ)
+	var fltOut: float = graded_hills(fltX, fltZ) if bolGraded else hills(fltX, fltZ) * _shore_factor(fltX, fltZ)
 	var fltMountain: float = objRegion.mountain_height(fltX, fltZ)
 	if fltMountain > 0.0:
 		var fltRidge: float = noiRidge.get_noise_2d(fltX, fltZ) * 0.5 + 0.5
 		fltOut += fltMountain * (0.6 + 0.4 * fltRidge * fltRidge * fltRidgeAmount)
 	return fltOut
+
+
+## The hills with the shore fade and the road grade limit, metres.
+func graded_hills(fltX: float, fltZ: float) -> float:
+	if objRegion.resPreset.fltRoadGradeMax <= 0.0:
+		return hills(fltX, fltZ) * _shore_factor(fltX, fltZ)
+	var fltGx: float = fltX / FLT_GRADE_GRID
+	var fltGz: float = fltZ / FLT_GRADE_GRID
+	var intX0: int = floori(fltGx)
+	var intZ0: int = floori(fltGz)
+	var fltTx: float = fltGx - float(intX0)
+	var fltA: float = lerpf(_graded_corner(intX0, intZ0), _graded_corner(intX0 + 1, intZ0), fltTx)
+	var fltB: float = lerpf(_graded_corner(intX0, intZ0 + 1), _graded_corner(intX0 + 1, intZ0 + 1), fltTx)
+	return lerpf(fltA, fltB, fltGz - float(intZ0))
+
+
+## The highest a grid point may stand: no more than the grade above any other point's hill
+## plus the way there. Only ever lowers, never below 0, and depends on nothing but the spot,
+## so any cell asked in any order gets the same ground.
+func _graded_corner(intGx: int, intGz: int) -> float:
+	var vc2Key: Vector2i = Vector2i(intGx, intGz)
+	objGradeMutex.lock()
+	var varCached: Variant = dicHillGraded.get(vc2Key)
+	objGradeMutex.unlock()
+	if varCached != null:
+		return varCached
+	var fltGrade: float = objRegion.resPreset.fltRoadGradeMax
+	var fltBest: float = _raw_corner(intGx, intGz)
+	for vc3Step: Vector3 in arrGradeSteps:
+		# Hills are never below 0, so from here out no point can pull this one lower.
+		var fltRise: float = vc3Step.z * fltGrade
+		if fltRise >= fltBest:
+			break
+		fltBest = minf(fltBest, _raw_corner(intGx + int(vc3Step.x), intGz + int(vc3Step.y)) + fltRise)
+	objGradeMutex.lock()
+	if dicHillGraded.size() > INT_GRADE_CACHE_MAX:
+		dicHillGraded.clear()
+	dicHillGraded[vc2Key] = fltBest
+	objGradeMutex.unlock()
+	return fltBest
+
+
+func _raw_corner(intGx: int, intGz: int) -> float:
+	var vc2Key: Vector2i = Vector2i(intGx, intGz)
+	objGradeMutex.lock()
+	var varCached: Variant = dicHillRaw.get(vc2Key)
+	objGradeMutex.unlock()
+	if varCached != null:
+		return varCached
+	var fltX: float = float(intGx) * FLT_GRADE_GRID
+	var fltZ: float = float(intGz) * FLT_GRADE_GRID
+	var fltOut: float = 0.0
+	if not objRegion.is_water(fltX, fltZ):
+		fltOut = hills(fltX, fltZ) * _shore_factor(fltX, fltZ)
+	objGradeMutex.lock()
+	if dicHillRaw.size() > INT_GRADE_CACHE_MAX:
+		dicHillRaw.clear()
+	dicHillRaw[vc2Key] = fltOut
+	objGradeMutex.unlock()
+	return fltOut
+
+
+func _make_grade_steps() -> void:
+	arrGradeSteps.clear()
+	var resPreset: CityRegionPreset = objRegion.resPreset
+	if resPreset.fltRoadGradeMax <= 0.0:
+		return
+	var fltReach: float = (resPreset.fltHillHeight + FLT_RIPPLE_HEIGHT) / resPreset.fltRoadGradeMax
+	var intReach: int = mini(ceili(fltReach / FLT_GRADE_GRID), 24)
+	for intZ: int in range(-intReach, intReach + 1):
+		for intX: int in range(-intReach, intReach + 1):
+			var fltD: float = Vector2(intX, intZ).length() * FLT_GRADE_GRID
+			if fltD > 0.0 and fltD <= fltReach + FLT_GRADE_GRID:
+				arrGradeSteps.append(Vector3(intX, intZ, fltD))
+	arrGradeSteps.sort_custom(func(vc3A: Vector3, vc3B: Vector3) -> bool: return vc3A.z < vc3B.z)
 
 
 ## The hills alone (no shore fade), metres: from 0 up to fltHillHeight plus the ripple. Never

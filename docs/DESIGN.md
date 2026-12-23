@@ -277,6 +277,11 @@ made in Godot 4.5.1, so check it in 4.8 when it arrives). What the city uses fro
 - The gothic quarter on a hill is the classic look: stepped streets, stair alleys, the
   cathedral on the top.
 
+**As built (2026-12-23).** Rather than cuttings per road, the hills themselves are cut back to
+a single limit (`fltRoadGradeMax`, 8%), so arterials are not held to 5%. Buildings on lots that
+rise more than 1.2 m step up in up to four terraces; plazas and courtyards still slope. The far
+ground is `CityFarGround`'s own coarse mesh, not the `NoiseTerrain` node.
+
 **Sewer.** Depths are measured from the street above.
 
 - Tunnels stay 8 to 15 m under the street but must also fall gently so water drains, so they

@@ -114,6 +114,12 @@ func _ready() -> void:
 	# Near the camera the city's own ground covers it, and the subway's stairs pass down through its
 	# height, so the plane is only drawn further out.
 	nodGround.fltHoleRadius = 500.0
+	# The hills past the built ring (M4). The flat plane stays for its collision only.
+	nodGround.nodPlane.visible = false
+	var nodFar: CityFarGround = CityFarGround.new()
+	nodFar.name = "CityFarGround"
+	add_child(nodFar)
+	nodFar.setup(objLayout, nodOrigin, nodCamera, nodStreamer)
 	_make_ui()
 
 
