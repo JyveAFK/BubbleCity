@@ -42,6 +42,9 @@ The overlay shows the seed, time and region, the true world position (64-bit, ex
 thousand kilometres out), the district id, style and density under you, land or water and
 band, cells built and being made, the ring size, and the floating origin's shifts.
 
+The compass at the top right turns with the camera: the top is the way you face, N is pink, and
+the blue hand points to world 0, 0 with the distance under the dial.
+
 **Editing the look:** the `Sun` and `WorldEnvironment` are nodes in `game/world.tscn` (and
 `game/title.tscn`), sharing `game/world/night_environment.tres`. The time of night only sets
 the sky, fog and ambient colours and the Sun's angle, colour and energy; everything else is

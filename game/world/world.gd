@@ -160,6 +160,10 @@ func _make_ui() -> void:
 	nodHud.position = Vector2(16, 12)
 	nodHud.visible = bolHud
 	nodLayer.add_child(nodHud)
+	var nodCompass: Compass = Compass.new()
+	nodCompass.name = "Compass"
+	nodCompass.setup(nodCamera, nodOrigin)
+	nodLayer.add_child(nodCompass)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
 	nodLayer.add_child(nodPause)
