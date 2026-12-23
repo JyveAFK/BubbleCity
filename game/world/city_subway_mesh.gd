@@ -47,7 +47,7 @@ const FLT_STAIR_FOOT: float = 14.0
 const FLT_LANDING: float = 1.6
 const FLT_DOOR_HEIGHT: float = 2.5
 ## Half the width of a doorway into the hub, metres (the stairs and corridors are 3.6 to 3.7 wide).
-const FLT_DOOR_HALF: float = 1.95
+const FLT_DOOR_HALF: float = 1.5
 
 
 ## One cross-section of a path (local metres).
@@ -362,7 +362,7 @@ static func _hub_wall(vc2S: Vector2, vc2A: Vector2, vc2B: Vector2, fltFloor: flo
 			continue
 		# Where the ray from the middle meets this side, as a fraction t along it.
 		var fltT: float = (vc2S - vc2A).cross(vc2Dir) / fltDen
-		var fltHalfT: float = (FLT_DOOR_HALF + 0.15) / maxf(absf(vc2AB.dot(Vector2(-vc2Dir.y, vc2Dir.x))), 0.01) * 1.0
+		var fltHalfT: float = FLT_DOOR_HALF / maxf(absf(vc2AB.dot(Vector2(-vc2Dir.y, vc2Dir.x))), 0.01) * 1.0
 		var fltT0: float = clampf(fltT - fltHalfT, 0.0, 1.0)
 		var fltT1: float = clampf(fltT + fltHalfT, 0.0, 1.0)
 		if fltT1 > fltT0:
@@ -379,7 +379,7 @@ static func _hub_wall(vc2S: Vector2, vc2A: Vector2, vc2B: Vector2, fltFloor: flo
 	for arrD: Array in arrMerged:
 		if float(arrD[0]) > fltCursor + 0.001:
 			arrPieces.append([fltCursor, float(arrD[0]), fltFloor, fltCeiling])
-		arrPieces.append([float(arrD[0]), float(arrD[1]), fltFloor + FLT_STAIR_HEADROOM + 0.2, fltCeiling])
+		arrPieces.append([float(arrD[0]), float(arrD[1]), fltFloor + FLT_STAIR_HEADROOM, fltCeiling])
 		fltCursor = float(arrD[1])
 	if fltCursor < 0.999:
 		arrPieces.append([fltCursor, 1.0, fltFloor, fltCeiling])
