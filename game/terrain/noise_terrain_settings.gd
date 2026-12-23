@@ -128,6 +128,24 @@ func prepare() -> void:
 	bolPrepared = true
 
 
+## A copy for one thread to use alone (from NoisyTerrain). Godot counts the users of an object,
+## a noise or an array on every script call, and threads sharing them queue up to change those
+## counts. Cheap next to building a cell. Copies every variable, a subclass's too; anything but
+## noises and number arrays (a region, a mutex, a dictionary) stays shared.
+func thread_copy() -> NoiseTerrainSettings:
+	var objCopy: NoiseTerrainSettings = get_script().new()
+	for dicProperty: Dictionary in get_property_list():
+		if not (int(dicProperty.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var varValue: Variant = get(dicProperty.name)
+		if varValue is FastNoiseLite:
+			varValue = (varValue as FastNoiseLite).duplicate()
+		elif varValue is PackedFloat32Array:
+			varValue = (varValue as PackedFloat32Array).duplicate()
+		objCopy.set(dicProperty.name, varValue)
+	return objCopy
+
+
 func _setup(noiIn: FastNoiseLite, intOffset: int, fltFrequency: float, intOctaves: int, intFractal: int) -> void:
 	noiIn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noiIn.seed = intSeed * 31 + intOffset * 1013

@@ -46,6 +46,15 @@ var vc2LastCentre: Vector2 = Vector2(INF, INF)
 var fltLastRing: float = 0.0
 var fltRing: float = 0.0
 var intMaxTasks: int = 2
+## Holds the target frame rate while cells are made (CitySettings.intTargetFps).
+var objPacer: CityPacer = CityPacer.new()
+var intFrameAt: int = 0
+var fltDisplayFps: float = 0.0
+var bolWasBuilding: bool = false
+## False until the first rush of cells is in: the start-up goes at full speed.
+var bolSettled: bool = false
+## Frames to wait before the next round of adding finished cells (the pacer slows it down).
+var intRoundWait: int = 0
 var bolDebug: bool = false
 var bolStopping: bool = false
 
@@ -65,6 +74,7 @@ func setup(objLayoutIn: CityLayout, objOriginIn: CityOrigin, nodCameraIn: Node3D
 func _process(_fltDelta: float) -> void:
 	if objLayout == null or nodCamera == null:
 		return
+	_pace()
 	_update_heading(_fltDelta)
 	if _update_wanted():
 		_drop_far()
@@ -73,8 +83,54 @@ func _process(_fltDelta: float) -> void:
 	_reuse_cached()
 	_collect()
 	_start_tasks()
-	_add_ready()
+	if intRoundWait > 0:
+		intRoundWait -= 1
+	else:
+		_add_ready()
+		intRoundWait = objPacer.frames_per_round() - 1
 	_add_collision()
+
+
+## Measures the last frame and sets how hard to work in this one (CityPacer). The real clock:
+## delta is smoothed by Godot, which hides late frames.
+func _pace() -> void:
+	var intNow: int = Time.get_ticks_usec()
+	var bolFirst: bool = intFrameAt == 0
+	var fltFrameMs: float = float(intNow - intFrameAt) / 1000.0
+	intFrameAt = intNow
+	objPacer.intTargetFps = resSettings.intTargetFps
+	if bolFirst or Engine.get_process_frames() % 120 == 0:
+		fltDisplayFps = _find_display_fps()
+	var bolBuilding: bool = _is_building()
+	if not bolSettled:
+		bolSettled = not dicChunks.is_empty() and not bolBuilding
+	elif not bolFirst:
+		objPacer.update(fltFrameMs, bolWasBuilding, fltDisplayFps)
+	bolWasBuilding = bolBuilding
+
+
+func _is_building() -> bool:
+	if not dicTasks.is_empty():
+		return true
+	objMutex.lock()
+	var bolWaiting: bool = not dicResults.is_empty()
+	objMutex.unlock()
+	return bolWaiting
+
+
+## How many frames came late for the target frame rate while building, since the start.
+func get_late_frame_count() -> int:
+	return objPacer.intLateFrames
+
+
+## The most frames per second the frame cap and the screen allow (0 = no limit).
+func _find_display_fps() -> float:
+	var fltMost: float = float(Engine.max_fps)
+	if DisplayServer.get_name() != "headless" and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
+		var fltScreen: float = DisplayServer.screen_get_refresh_rate()
+		if fltScreen > 0.0:
+			fltMost = minf(fltMost, fltScreen) if fltMost > 0.0 else fltScreen
+	return fltMost
 
 
 ## The camera's world position [x, z], 64-bit.
@@ -266,7 +322,7 @@ func _collect() -> void:
 
 func _start_tasks() -> void:
 	for vc2iCell: Vector2i in arrWanted:
-		if dicTasks.size() >= intMaxTasks:
+		if dicTasks.size() >= objPacer.builders(intMaxTasks):
 			return
 		if dicChunks.has(vc2iCell) or dicCache.has(vc2iCell) or dicTasks.has(vc2iCell) or dicFailed.has(vc2iCell):
 			continue
@@ -276,7 +332,7 @@ func _start_tasks() -> void:
 		if bolWaiting:
 			continue
 		var intGeneration: int = dicGeneration.get(vc2iCell, 0)
-		dicTasks[vc2iCell] = WorkerThreadPool.add_task(_work.bind(vc2iCell, intGeneration), false, "City cell %s" % [vc2iCell])
+		dicTasks[vc2iCell] = WorkerThreadPool.add_task(_work.bind(vc2iCell, intGeneration), resSettings.bolHighPriorityTasks, "City cell %s" % [vc2iCell])
 
 
 ## On a worker thread: one cell's layout and blockout arrays.
@@ -284,10 +340,14 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 	if bolStopping:
 		return
 	var intT0: int = Time.get_ticks_msec()
+	if resSettings.bolTaskTerrainCopy:
+		CityGen.use_task_terrain()
 	var objData: CityCellData = objLayout.make_cell(vc2iCell)
 	var intT1: int = Time.get_ticks_msec()
 	var dicSurfaces: Dictionary = CityBlockout.build(objData)
 	var intT2: int = Time.get_ticks_msec()
+	if resSettings.bolTaskTerrainCopy:
+		CityGen.release_task_terrain()
 	var intTriangles: int = 0
 	for strName: String in dicSurfaces:
 		if strName != "collision" and strName != "instances":
