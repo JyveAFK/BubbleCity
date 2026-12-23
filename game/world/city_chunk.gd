@@ -135,7 +135,7 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		nodDebug.add_child(nodBorders)
 	var nodLabel: Label3D = Label3D.new()
 	nodLabel.name = "Id"
-	var strStyle: String = CityDistrictStyle.STR_STYLE_NAMES[objData.intStyle] if objData.bolBuilt else "No city"
+	var strStyle: String = CityDistrictStyle.STR_STYLE_NAMES[objData.intStyle] if objData.bolBuilt else CityTerrainType.label(objData.intTerrain)
 	nodLabel.text = "%d, %d\n%s" % [vc2iCell.x, vc2iCell.y, strStyle]
 	nodLabel.position = Vector3(objData.vc2Site.x, 30.0, objData.vc2Site.y)
 	nodLabel.billboard = BaseMaterial3D.BILLBOARD_ENABLED

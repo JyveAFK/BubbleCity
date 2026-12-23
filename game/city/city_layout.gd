@@ -60,6 +60,8 @@ var objMutex: Mutex = Mutex.new()
 var dicAvenueDropped: Dictionary[int, bool] = {}
 ## Cache of which cells are built (cheap to remake, but asked often by neighbours).
 var dicBuilt: Dictionary[Vector2i, bool] = {}
+## Cache of the cells' terrain types (cell_terrain).
+var dicTerrain: Dictionary[Vector2i, int] = {}
 var dicCellOverrides: Dictionary[Vector2i, CityCellOverride] = {}
 ## Block overrides by Vector4i(cell x, cell y, block x, block y).
 var dicBlockOverrides: Dictionary[Vector4i, CityBlockOverride] = {}
@@ -119,6 +121,7 @@ func add_water_override(resOverride: CityWaterOverride) -> void:
 	objMutex.lock()
 	objRegion.add_water(resOverride)
 	dicBuilt.clear()
+	dicTerrain.clear()
 	objMutex.unlock()
 	var arrIds: Array[Vector2i] = []
 	cells_changed.emit(arrIds)
@@ -242,18 +245,55 @@ func cell_builds(vc2iCell: Vector2i) -> bool:
 	return bolBuilds
 
 
-## The highest city density among a cell's centre, its outline's corners and the points
-## halfway to them (0 if none of them is city land).
-func _best_density(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> float:
-	var fltOx: float = float(vc2iCell.x) * fltCell
-	var fltOz: float = float(vc2iCell.y) * fltCell
+## A district's CityTerrainType.Type: CITY where it is built, otherwise the kind of land most
+## of its dry sample points are (so a mountain district with a lake in it is still MOUNTAINS),
+## WATER only if none of them is dry. Cached; safe on worker threads.
+func cell_terrain(vc2iCell: Vector2i) -> int:
+	if cell_builds(vc2iCell):
+		return CityTerrainType.Type.CITY
+	objMutex.lock()
+	if dicTerrain.has(vc2iCell):
+		var intCached: int = dicTerrain[vc2iCell]
+		objMutex.unlock()
+		return intCached
+	objMutex.unlock()
+	var intTerrain: int = CityTerrainType.Type.WATER
+	var intMost: int = 0
+	var dicCounts: Dictionary[int, int] = {}
+	for vc2P: Vector2 in _sample_points(vc2iCell, voronoi(vc2iCell)[0]):
+		var intAt: int = CityTerrainType.at(objRegion, float(vc2iCell.x) * fltCell + vc2P.x, float(vc2iCell.y) * fltCell + vc2P.y, fltMinDensity)
+		if intAt == CityTerrainType.Type.WATER:
+			continue
+		var intCount: int = int(dicCounts.get(intAt, 0)) + 1
+		dicCounts[intAt] = intCount
+		if intCount > intMost:
+			intMost = intCount
+			intTerrain = intAt
+	objMutex.lock()
+	if dicTerrain.size() > 50000:
+		dicTerrain.clear()
+	dicTerrain[vc2iCell] = intTerrain
+	objMutex.unlock()
+	return intTerrain
+
+
+## Where a district is sampled (local metres): its centre, its outline's corners (a little
+## inside) and the points halfway to them.
+func _sample_points(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Array[Vector2]:
 	var vc2Site: Vector2 = site_local(vc2iCell, vc2iCell)
-	var fltBest: float = 0.0
 	var arrPoints: Array[Vector2] = [vc2Site]
 	for vc2P: Vector2 in pckPoly:
 		arrPoints.append(vc2P.lerp(vc2Site, 0.1))
 		arrPoints.append(vc2P.lerp(vc2Site, 0.5))
-	for vc2P: Vector2 in arrPoints:
+	return arrPoints
+
+
+## The highest city density among a cell's sample points (0 if none of them is city land).
+func _best_density(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> float:
+	var fltOx: float = float(vc2iCell.x) * fltCell
+	var fltOz: float = float(vc2iCell.y) * fltCell
+	var fltBest: float = 0.0
+	for vc2P: Vector2 in _sample_points(vc2iCell, pckPoly):
 		var vc4S: Vector4 = objRegion.sample_packed(fltOx + vc2P.x, fltOz + vc2P.y)
 		if vc4S.x < 0.5 and int(vc4S.y) == CityRegion.Band.CITY:
 			fltBest = maxf(fltBest, vc4S.w)
@@ -322,7 +362,8 @@ func _is_industrial(vc2iCell: Vector2i, fltDensity: float) -> bool:
 	return fltDensity < 0.45 and fltPatch < 0.12 and fltOwn < 0.7
 
 
-## A quick look at a district for the HUD: {built, style, style_name, density}.
+## A quick look at a district for the HUD: {built, style, style_name (the terrain type where no
+## city is built), density, terrain (CityTerrainType.Type)}.
 func cell_summary(vc2iCell: Vector2i) -> Dictionary:
 	var pckPoly: PackedVector2Array = voronoi(vc2iCell)[0]
 	var bolBuilt: bool = cell_builds(vc2iCell)
@@ -330,8 +371,9 @@ func cell_summary(vc2iCell: Vector2i) -> Dictionary:
 	var resOverride: CityCellOverride = cell_override(vc2iCell)
 	if resOverride != null and resOverride.intStyle >= 0:
 		intStyle = resOverride.intStyle
-	return {"built": bolBuilt, "style": intStyle, "density": _best_density(vc2iCell, pckPoly),
-		"style_name": CityDistrictStyle.STR_STYLE_NAMES[intStyle] if bolBuilt else "No city"}
+	var intTerrain: int = cell_terrain(vc2iCell)
+	return {"built": bolBuilt, "style": intStyle, "terrain": intTerrain, "density": _best_density(vc2iCell, pckPoly),
+		"style_name": CityDistrictStyle.STR_STYLE_NAMES[intStyle] if bolBuilt else CityTerrainType.label(intTerrain)}
 
 
 # ---------------------------------------------------------------- roads between districts
@@ -489,6 +531,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objData.arrRoutes = dicNear["routes"]
 	objData.arrInterchanges = dicNear["interchanges"]
 	objData.bolBuilt = cell_builds(vc2iCell)
+	objData.intTerrain = cell_terrain(vc2iCell)
 	if not objData.bolBuilt:
 		# Nothing built, but a bridge may still cross the water here (M2), and out past the
 		# city there may be villages and farms (M3).

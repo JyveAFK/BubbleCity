@@ -235,8 +235,7 @@ func _hud_text() -> String:
 	if vc2iCell != vc2iHudCell:
 		vc2iHudCell = vc2iCell
 		dicHudCell = objLayout.cell_summary(vc2iCell)
-	var dicRegion: Dictionary = objLayout.objRegion.sample(fltX, fltZ)
-	var strLand: String = "Water" if dicRegion["water"] else str(dicRegion["band_name"])
+	var strLand: String = CityTerrainType.STR_TYPE_NAMES[CityGen.terrain_at(fltX, fltZ)]
 	var arrLines: Array[String] = [
 		"Seed %d   ·   %s   ·   %s   ·   %s" % [resCitySettings.intMasterSeed, CityNight.short_name(GameSettings.intTimeOfNight),
 			objLayout.objRegion.resPreset.strName, _speed_text(nodCamera.fltSpeed)],

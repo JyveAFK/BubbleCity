@@ -86,3 +86,16 @@ static func region_at(fltX: float, fltZ: float) -> Dictionary:
 	if objLayout == null:
 		return {}
 	return objLayout.objRegion.sample(fltX, fltZ)
+
+
+## What kind of land a spot is (CityTerrainType.Type): city, or the terrain type past it. CITY
+## before the world loads. Safe on worker threads.
+static func terrain_at(fltX: float, fltZ: float) -> int:
+	if objLayout == null:
+		return CityTerrainType.Type.CITY
+	return CityTerrainType.at(objLayout.objRegion, fltX, fltZ, objLayout.fltMinDensity)
+
+
+## What kind of land a whole district is (CityLayout.cell_terrain). CITY before the world loads.
+static func cell_terrain(vc2iCell: Vector2i) -> int:
+	return objLayout.cell_terrain(vc2iCell) if objLayout != null else CityTerrainType.Type.CITY
