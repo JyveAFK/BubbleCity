@@ -34,16 +34,20 @@ const FLT_STATION_CLASH: float = 1400.0
 ## station (where the hall, the stairs and the trains stop need the detail).
 const FLT_STEP: float = 40.0
 const FLT_STEP_NEAR: float = 2.5
-const FLT_NEAR_RANGE: float = 90.0
-## Stairs from the concourse down to a platform: rise per metre of run, where they start (distance
-## from the junction) when they are inside the concourse, the platform stair's width, and the
-## longest run that still lands inside the hall.
-const FLT_STAIR_SLOPE: float = 0.7
+const FLT_NEAR_RANGE: float = 130.0
+## Stairs from the concourse down to a platform: rise per metre of run (and the steepest one is made to
+## still land inside the hall).
+const FLT_STAIR_SLOPE: float = 0.5
+const FLT_STAIR_STEEPEST: float = 0.7
 ## Headroom a stair tube needs above its floor, metres (the mesh builds the same).
-const FLT_STAIR_CLEARANCE: float = 3.2
-const FLT_STAIR_START: float = 5.4
+const FLT_STAIR_CLEARANCE: float = 3.6
 const FLT_PLATFORM_STAIR_WIDTH: float = 3.6
-const FLT_STAIR_LAND_MAX: float = 68.0
+## No stair starts inside a concourse room: the nearest a head is to the hub's wall, the furthest from the
+## junction a stair's foot may land, and the landing's widening to reach stairs off to the sides, metres.
+const FLT_STAIR_HEAD_OUT: float = 4.0
+const FLT_STAIR_LAND_MAX: float = 112.0
+const FLT_STAIR_FAN_FROM: float = 28.0
+const FLT_STAIR_FAN: float = 13.0
 ## Trains: cruising speed (the average between stops), time standing in a station, seconds between
 ## trains on one track, cars in a train and a car's length, metres.
 const FLT_TRAIN_SPEED: float = 14.0
@@ -63,16 +67,16 @@ const FLT_CONCOURSE_FLOOR: float = 26.5
 ## Tunnel and hall sizes (inside, metres): width, height; hall width and height.
 const FLT_TUNNEL_WIDTH: float = 9.0
 const FLT_TUNNEL_HEIGHT: float = 6.0
-const FLT_HALL_WIDTH: float = 21.0
+const FLT_HALL_WIDTH: float = 23.0
 const FLT_HALL_HEIGHT: float = 6.5
 ## Kinds of platform hall (Jyve, 2026-12-22): the single-stair island (the first kind), an island with a
 ## stair at each end, two side platforms, and an island with two side platforms.
 enum Kind { ISLAND, ISLAND_ENDS, SIDE, THREE }
 ## Per kind: the hall's width, the tracks' distance from the middle, and the platforms as
 ## [middle's sideways offset, half width] pairs (metres).
-const ARR_KIND_WIDTH: Array[float] = [21.0, 21.0, 25.0, 31.0]
-const ARR_KIND_TRACK: Array[float] = [7.4, 7.4, 3.0, 7.4]
-const ARR_KIND_PLATFORMS: Array = [[[0.0, 5.0]], [[0.0, 5.0]], [[-8.4, 3.8], [8.4, 3.8]], [[0.0, 5.0], [-12.4, 2.9], [12.4, 2.9]]]
+const ARR_KIND_WIDTH: Array[float] = [23.0, 23.0, 28.0, 35.5]
+const ARR_KIND_TRACK: Array[float] = [8.4, 8.4, 3.0, 8.4]
+const ARR_KIND_PLATFORMS: Array = [[[0.0, 6.0]], [[0.0, 6.0]], [[-9.2, 4.56], [9.2, 4.56]], [[0.0, 6.0], [-14.0, 3.5], [14.0, 3.5]]]
 ## Odds of each kind (cumulative, 0 to 1).
 const ARR_KIND_ODDS: Array[float] = [0.3, 0.55, 0.78, 1.0]
 ## Platform stairs: where a stair that comes in from the hub's side begins to swing sideways, how far it
@@ -82,14 +86,14 @@ const FLT_LATERAL_FROM: float = 9.0
 ## How far a dogleg stair keeps beside a shallower hall's axis (on top of the hall's own half width), metres.
 ## How far out from the hub's edge a dogleg stair has finished swinging out, metres.
 const FLT_DOGLEG_RUN: float = 10.0
-const FLT_DOGLEG_OFFSET: float = 21.0
+const FLT_DOGLEG_OFFSET: float = 23.0
 const FLT_HUB_SMALL: float = 9.0
 const FLT_HUB_BIG: float = 14.0
 const FLT_LATERAL_RUN: float = 12.0
 ## The island platform stands this high over the track floor.
 const FLT_PLATFORM_HEIGHT_PUBLIC: float = 1.0
 ## The platform hall reaches this far along the line either side of the station, metres.
-const FLT_HALL_HALF: float = 70.0
+const FLT_HALL_HALF: float = 116.0
 ## Entrances: how far along the road from the junction, how wide the stair is, and how far
 ## from the road's centreline the stair's middle is at least (past the road and kerb), metres.
 const FLT_ENTRANCE_ALONG: float = 56.0
@@ -1047,50 +1051,69 @@ func _make_access(objLoop: Loop) -> void:
 		# Each spec: direction along the path, wanted start, platform index.
 		match intKind:
 			Kind.ISLAND:
-				arrSpecs = [[1, FLT_STAIR_START, 0]]
+				arrSpecs = [[1, 0.0, 0]]
 			Kind.ISLAND_ENDS:
 				arrSpecs = [[1, fltEnd, 0], [-1, fltEnd, 0]]
 			Kind.SIDE:
 				arrSpecs = [[1, fltMid, 0], [-1, fltEnd, 0], [-1, fltMid, 1], [1, fltEnd, 1]]
 			_:
-				arrSpecs = [[1, FLT_STAIR_START, 0], [-1, fltMid, 1], [1, fltEnd, 1], [1, fltMid, 2], [-1, fltEnd, 2]]
+				arrSpecs = [[1, 0.0, 0], [-1, fltMid, 1], [1, fltEnd, 1], [1, fltMid, 2], [-1, fltEnd, 2]]
 		var arrPlat: Array = ARR_KIND_PLATFORMS[intKind]
-		for arrSpec: Array in arrSpecs:
-			var objAccess: Access = Access.new()
-			objAccess.fltHubR = fltHubR
-			objAccess.fltHubFloorY = fltHubFloor
-			objAccess.fltTopY = fltHubFloor
-			objAccess.fltBottomY = fltBottom
-			objAccess.fltCeilingY = objLoop.floor_at(intAt) + FLT_HALL_HEIGHT
-			objAccess.fltRun = fltRun
-			objAccess.intDir = int(arrSpec[0])
-			objAccess.intPlatform = int(arrSpec[2])
-			objAccess.fltLateral = float(arrPlat[objAccess.intPlatform][0])
-			var fltWant: float = float(arrSpec[1])
-			objAccess.fltStart = fltWant
-			if fltWant < fltClearStart:
-				if fltClearStart + fltRun <= FLT_STAIR_LAND_MAX:
-					objAccess.fltStart = fltClearStart
-				else:
-					# The dogleg: start at the hub's edge, already beside the other hall.
-					objAccess.fltStart = maxf(fltWant, fltHubR + FLT_DOGLEG_RUN + 1.0)
+		var bolDogleg: bool = fltClearStart + fltRun > FLT_STAIR_LAND_MAX
+		# The stairs going one way from the junction share a landing, so they all start at the same place.
+		for intDir: int in [1, -1]:
+			var fltWant: float = 0.0
+			var bolSides: bool = bolDogleg
+			for arrSpec: Array in arrSpecs:
+				if int(arrSpec[0]) != intDir:
+					continue
+				fltWant = maxf(fltWant, float(arrSpec[1]))
+				bolSides = bolSides or float(arrPlat[int(arrSpec[2])][0]) != 0.0
+			# The nearest the head may be: clear of the hub, and where the landing widens, past the entrances.
+			var fltNearest: float = fltHubR + FLT_STAIR_HEAD_OUT
+			if bolSides:
+				fltNearest = maxf(fltNearest, FLT_STAIR_FAN_FROM + FLT_STAIR_FAN)
+			# At an interchange, far enough out for a second room between the hub and the head.
+			if fltHubR > FLT_HUB_SMALL:
+				fltWant = maxf(fltWant, fltHubR + 2.0 * FLT_ROOM_RADIUS + FLT_ROOM_GAP + 0.5 + (FLT_STAIR_FAN if bolSides else 3.0))
+			var fltStart: float = maxf(fltWant, fltNearest)
+			if not bolDogleg:
+				fltStart = maxf(fltStart, fltClearStart)
+			var fltLongest: float = FLT_STAIR_LAND_MAX - fltStart
+			if fltRun > fltLongest:
+				fltStart = maxf(FLT_STAIR_LAND_MAX - fltRun, maxf(fltNearest, 0.0 if bolDogleg else fltClearStart))
+			var fltRunHere: float = minf(fltRun, FLT_STAIR_LAND_MAX - fltStart)
+			# Too steep to be walked: no stair this way.
+			if fltRunHere * FLT_STAIR_STEEPEST < fltRun * FLT_STAIR_SLOPE:
+				continue
+			for arrSpec: Array in arrSpecs:
+				if int(arrSpec[0]) != intDir:
+					continue
+				var objAccess: Access = Access.new()
+				objAccess.fltHubFloorY = fltHubFloor
+				objAccess.fltTopY = fltHubFloor
+				objAccess.fltBottomY = fltBottom
+				objAccess.fltCeilingY = objLoop.floor_at(intAt) + FLT_HALL_HEIGHT
+				objAccess.fltRun = fltRunHere
+				objAccess.intDir = intDir
+				objAccess.intPlatform = int(arrSpec[2])
+				objAccess.fltLateral = float(arrPlat[objAccess.intPlatform][0])
+				objAccess.fltStart = fltStart
+				# The landing does the swinging out, so the stair is already at its platform's line.
+				objAccess.fltHubR = fltStart - FLT_LATERAL_RUN
+				if bolDogleg:
 					objAccess.fltDogleg = fltDogSide * FLT_DOGLEG_OFFSET
-					objAccess.fltDogBack = minf(fltDiveR + 1.0, fltRun - FLT_LATERAL_RUN * 0.5)
-			# A stair that would run past the hall's end is made steeper instead, up to a slope of 1.
-			var fltRoom: float = FLT_STAIR_LAND_MAX - objAccess.fltStart
-			if objAccess.fltRun > fltRoom and fltRoom * 1.0 >= fltRun * FLT_STAIR_SLOPE:
-				objAccess.fltRun = fltRoom
-			if objAccess.fltStart + objAccess.fltRun <= FLT_STAIR_LAND_MAX:
+					objAccess.fltDogBack = clampf(fltDiveR + 1.0, 0.0, fltRunHere - FLT_LATERAL_RUN * 0.5)
 				arrList.append(objAccess)
 		objLoop.arrAccess.append(arrList)
 	objLoop.bolAccessDone = true
 
 
 
-## How far the room's middle is behind its stair heads, how much bigger than the heads need it is, and the
+## The radius of an interchange's second rooms, and the
 ## shortest corridor between two rooms, metres.
-const FLT_ROOM_BEHIND: float = 3.0
-const FLT_ROOM_MIN: float = 9.0
+const FLT_ROOM_RADIUS: float = 11.0
+const FLT_ROOM_SMALL: float = 8.0
 const FLT_ROOM_GAP: float = 2.5
 ## The widest bearing between two rooms that still get a corridor of their own, degrees.
 const FLT_ROOM_LINK_MAX: float = 112.0
@@ -1100,11 +1123,10 @@ const FLT_NODE_RADIUS: float = 4.5
 const FLT_NODE_OUT: float = 9.0
 
 
-## The extra rooms at an interchange (an empty list at an ordinary station): one round the heads of each
-## line's stairs on one side of the junction that start out past the main hub, if it fits clear of the main
-## hub; a stair that has no room keeps its long corridor from the hub. arrBlockers are the entrance
-## corridors as [from, to] world points; a room or a link corridor is never put across one. Each Room's
-## arrLinks lists the neighbours it has a corridor to.
+## The extra rooms at an interchange (an empty list at an ordinary station): one on the way from the main hub
+## to each line's stair heads on one side of the junction, if it fits clear of the main hub; its landing runs
+## on from the room to the stairs. arrBlockers are the entrance corridors as [from, to] world points; a room
+## or a link corridor is never put across one. Each Room's arrLinks lists the neighbours it has a corridor to.
 func plan_rooms(objStation: Station, arrBlockers: Array) -> Array[Room]:
 	var arrRooms: Array[Room] = []
 	var arrLoops: Array = loops_at(objStation)
@@ -1117,51 +1139,49 @@ func plan_rooms(objStation: Station, arrBlockers: Array) -> Array[Room]:
 		var objLoop: Loop = arrAt[0]
 		var intRing: int = objLoop.arrStations.find(objStation)
 		for objAccess: Access in accesses_of(objLoop, intRing):
-			if objAccess.fltStart <= fltHubR + 6.0:
-				continue
 			var strKey: String = "%s_%d" % [objLoop.vc2iId, objAccess.intDir]
 			if not dicGroups.has(strKey):
 				dicGroups[strKey] = []
 			dicGroups[strKey].append([objLoop, intRing, objAccess])
+	# The ways from the hub straight to stairs that get no room: no room link may cross them.
+	var arrWays: Array = []
 	for strKey: String in dicGroups.keys():
 		var arrG: Array = dicGroups[strKey]
 		var objLoop: Loop = arrG[0][0]
-		var fltArcS: float = objLoop.pckArc[objLoop.pckStationAt[int(arrG[0][1])]]
-		var arrHeads: Array[Vector2] = []
-		var vc2Mean: Vector2 = Vector2.ZERO
-		var vc2Dir: Vector2 = Vector2.ZERO
+		var objFirst: Access = arrG[0][2]
+		var bolSides: bool = false
 		for arrE: Array in arrG:
 			var objAccess: Access = arrE[2]
-			var arrP: Array = path_at(objLoop, fltArcS + float(objAccess.intDir) * objAccess.fltStart)
-			var vc2Tan: Vector2 = (arrP[2] as Vector2) * float(objAccess.intDir)
-			var vc2Pos: Vector2 = Vector2(objLoop.fltCx, objLoop.fltCz) + (arrP[0] as Vector2) + Vector2(-(arrP[2] as Vector2).y, (arrP[2] as Vector2).x) * objAccess.lateral_at(objAccess.fltStart)
-			arrHeads.append(vc2Pos)
-			vc2Mean += vc2Pos
-			vc2Dir += vc2Tan
-		vc2Mean /= float(arrHeads.size())
-		vc2Dir = vc2Dir.normalized()
-		var vc2Side: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x)
-		var vc2C: Vector2 = vc2Mean - vc2Dir * FLT_ROOM_BEHIND
-		var fltNeed: float = FLT_ROOM_MIN
-		for vc2H: Vector2 in arrHeads:
-			for fltS: float in [-1.0, 1.0]:
-				fltNeed = maxf(fltNeed, vc2C.distance_to(vc2H + vc2Side * fltS * (FLT_STAIR_WIDTH * 0.5 + 0.2)) + 0.6)
-		if vc2C.distance_to(vc2S) < fltHubR + fltNeed + FLT_ROOM_GAP:
-			continue
-		var bolClear: bool = true
-		for arrB: Array in arrBlockers:
-			if _segment_distance(vc2C, arrB[0], arrB[1]) < fltNeed + 2.4:
-				bolClear = false
-		for objOther: Room in arrRooms:
-			if vc2C.distance_to(objOther.vc2Centre) < fltNeed + objOther.fltRadius + FLT_ROOM_GAP:
-				bolClear = false
-		if not bolClear:
-			continue
-		var objRoom: Room = Room.new()
-		objRoom.vc2Centre = vc2C
-		objRoom.fltRadius = fltNeed
-		objRoom.arrStairs = arrG
-		arrRooms.append(objRoom)
+			bolSides = bolSides or objAccess.fltLateral != 0.0 or objAccess.fltDogleg != 0.0
+		var fltArcS: float = objLoop.pckArc[objLoop.pckStationAt[int(arrG[0][1])]]
+		var vc2Centre: Vector2 = Vector2(objLoop.fltCx, objLoop.fltCz)
+		var bolPlaced: bool = false
+		# Back along the path from the stair heads: the landing, then the room, smaller if need be.
+		for fltRadius: float in [FLT_ROOM_RADIUS, FLT_ROOM_SMALL]:
+			var fltAt: float = objFirst.fltStart - (FLT_STAIR_FAN if bolSides else 3.0) - fltRadius
+			var arrP: Array = path_at(objLoop, fltArcS + float(objFirst.intDir) * fltAt)
+			var vc2C: Vector2 = vc2Centre + (arrP[0] as Vector2)
+			if vc2C.distance_to(vc2S) < fltHubR + fltRadius + FLT_ROOM_GAP:
+				continue
+			var bolClear: bool = true
+			for arrB: Array in arrBlockers:
+				if _segment_distance(vc2C, arrB[0], arrB[1]) < fltRadius + 2.4:
+					bolClear = false
+			for objOther: Room in arrRooms:
+				if vc2C.distance_to(objOther.vc2Centre) < fltRadius + objOther.fltRadius + FLT_ROOM_GAP:
+					bolClear = false
+			if not bolClear:
+				continue
+			var objRoom: Room = Room.new()
+			objRoom.vc2Centre = vc2C
+			objRoom.fltRadius = fltRadius
+			objRoom.arrStairs = arrG
+			arrRooms.append(objRoom)
+			bolPlaced = true
+			break
+		if not bolPlaced:
+			arrWays.append([vc2S, vc2Centre + (path_at(objLoop, fltArcS + float(objFirst.intDir) * objFirst.fltStart)[0] as Vector2)])
+	arrBlockers = arrBlockers + arrWays
 	# Corridors between rooms side by side round the junction (the next one in bearing order). Where they are
 	# close a straight corridor joins them; where they are far apart one goes round the main hub through a
 	# small round junction room (so the turn has no corner to leave gaps). Never through the main hub,

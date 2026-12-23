@@ -1063,3 +1063,13 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
 - The deeper line's stairs at an interchange start past the shallower hall's side, as before. Where that would put the landing more than 68 m out (halls nearly parallel), the stair is a **dogleg**: it starts at the hub's edge already 17 m to the side of the shallower hall, goes down until its headroom is under that hall's floor, then swings back to its platform (`Access.fltDogleg`, `fltDogBack`). A stair that would still run past the hall's end is made steeper (up to slope 1). A seed-2026 scan of 200 interchange stations leaves all but one with every stair.
 - Hub doorways are now 3 m wide (`FLT_DOOR_HALF` 1.5), narrower than the stair tubes, so the tube's walls hide behind the hub wall and no sliver of void shows beside a doorway.
 - Known gaps: the corridors between the two lines' hubs from the original sketch are not separate corridors; the one shared hub does that job. Two corridors leaving the same side of a hub share their first few metres.
+
+**Stairs and landings (2026-12-23, Jyve's third look)**
+
+- No stair starts inside a concourse room. Each line's stairs going one way share a level landing from the hub
+  (or, at an interchange, from their own room) to a common head; the landing widens to reach side platforms
+  (`CitySubwayMesh._landing`).
+- Platform stairs slope 0.5 (0.7 at most), with 3.6 m headroom and side walls up to the hall roof. Stairs may
+  land up to 112 m out, so halls reach 116 m each way.
+- Platforms are 20% wider; halls are 23/23/28/35.5 m.
+- Entrance stairs are steep until 13 m down (under the drains), then run gently to the foot.
