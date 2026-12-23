@@ -40,6 +40,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `world.gd` (+ `world.tscn`): world root, wires settings, streamer, origin, fly camera, pause and teleport.
 - `city_streamer.gd`: streams cells in a ring round the camera on worker threads (near cells first, then ahead of the camera heading, then sides, then behind), moves far ones into a cache (out of the scene, kept for reuse; freed by distance and the `CitySettings.cache_limit_mb()` limit: fixed, or a share of the machine's RAM) and swaps them back in when wanted again.
+- `city_pacer.gd`: holds `CitySettings.intTargetFps` (off, 30, 60): from the frame times it says how many cells may be made at once and how often finished ones are added (from NoisyTerrain); used by the streamer.
 - `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels.
 - `city_mesh_builder.gd`: mesh-array helper (polygons, prisms) used by all meshing scripts; lifts vertices onto the ground (and pads for buildings). `instance()` hands a repeated object to the cell's `CityInstances` instead of baking it.
 - `city_instances.gd`: a cell's repeated objects as one float buffer per kind (worker side). `city_instance_kinds.gd`: each kind's shared mesh, draw range and material (main side); `city_chunk.gd` makes one MultiMeshInstance3D per kind from them. Kinds so far: containers, highway lamps. Trees and bushes (M4b) go here.

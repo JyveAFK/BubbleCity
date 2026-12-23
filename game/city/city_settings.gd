@@ -162,6 +162,10 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var fltGroundStep: float = 20.0
 ## Worker threads making cells (0: one less than the processor count, at most 4).
 @export var intWorkers: int = 0
+## The frame rate to protect while cells are made (CityPacer): when frames come late, fewer
+## cells are made at once and finished ones are added less often, and it speeds up again when
+## there is room. 0 = off (always full speed). Does not cap the frame rate.
+@export_enum("Off:0", "30:30", "60:60") var intTargetFps: int = 60
 ## Make cells with high-priority tasks. Godot gives low-priority ones only about 30% of its
 ## worker threads, so fewer cells were being made at once than intWorkers allowed.
 @export var bolHighPriorityTasks: bool = true
