@@ -45,6 +45,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels.
 - `city_mesh_builder.gd`: mesh-array helper (polygons, prisms) used by all meshing scripts; lifts vertices onto the ground (and pads for buildings). `instance()` hands a repeated object to the cell's `CityInstances` instead of baking it.
 - `city_instances.gd`: a cell's repeated objects as one float buffer per kind (worker side). `city_instance_kinds.gd`: each kind's shared mesh, draw range and material (main side); `city_chunk.gd` makes one MultiMeshInstance3D per kind from them. Kinds: containers, highway lamps, broadleaf and pine trees, bushes.
+- `trees/city_trees.gd`: trees as models up close and impostor cards far out (bake at start-up, shared materials, the two MultiMeshInstance3D per tree kind per cell). `trees/tree_impostor*.gd` and shaders: the impostor baker from NoisyTerrain; `trees/city_tree_*.gdshader*`: model, impostor and flat-card shaders. Options: `city_settings.gd`, "Trees".
 - `city_flora.gd`: where the placeholder trees and bushes go (M4b): a mix per green area in the city, `CityForest`'s rules out past it.
 - `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
 - `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
