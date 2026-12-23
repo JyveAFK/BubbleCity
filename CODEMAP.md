@@ -35,6 +35,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/terrain/ (the ground, M4a)
 
 - `city_terrain_settings.gd`: the height function: gentle hills (faded out towards water, cut back to the road grade limit) and the region's mountains.
+- `city_mountain_lakes.gd`: the occasional lakes and ponds in the mountains, each at its own height (not in `CityRegion.is_water`): where they are, their outline, and the ground dug for them. Ask `CityGen.mountain_lake_at(x, z)`.
 - `city_forest.gd`: where trees may grow (M4b, used by `world/city_flora.gd` past the city): cover from moisture, height, tree line and slope, and the keep-roll limit; NoisyTerrain's rules.
 - `noise_terrain_settings.gd`, `noise_terrain_cell_override.gd`: from NoisyTerrain, converted to the coding rules (`thread_copy()` is NoisyTerrain's per-thread copy).
 

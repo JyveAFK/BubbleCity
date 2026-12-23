@@ -394,6 +394,14 @@ foothills to mountains, or go straight from flat plains to a steep wall:
 | `foothill_width` | per direction: how far before `mountains_at` the ground starts rising (0 = plains straight into mountains) |
 | `mountain_height`, `mountain_steepness` | per direction: how high, and from rounded (0) to sharp ridged (1) |
 
+**Mountain lakes** (`CityMountainLakes`, as built). Lakes and ponds up in the mountains, each
+at its own height, so they are not part of the one water level above. `mountain_lake_chance`
+(0 = none) and `mountain_lake_size` set them. Each 3 km square may hold one, on the most
+level spot found in it, at least 600 m from city, farmland, plains and other water. The ground is
+dug to a shallow bed with a beach that blends into the mountainside, and a bank on the downhill
+side. `CityGen.mountain_lake_at(x, z)` gives the surface height, or NAN off the water. The random
+lakes above keep out of the mountains.
+
 Inside the city the hills stay within the grades in 3.6 unless these values say otherwise.
 
 **Presets.** `CityRegionPreset` resources hold a full set of values. The city settings pick

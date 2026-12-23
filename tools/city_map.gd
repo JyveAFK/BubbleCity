@@ -72,6 +72,8 @@ func _run() -> void:
 			bolIds = false
 	fltMpp = fltAreaSize / float(intSize)
 	var objLayout: CityLayout = CityLayout.new(resSettings)
+	CityGen.objLayout = objLayout
+	CityGen.setup_terrain(objLayout, resSettings.intMasterSeed)
 	print("[CityMap] Seed %d, region %s, area x %.0f z %.0f, %.0f m wide, %.2f m a pixel" % [resSettings.intMasterSeed,
 		objLayout.objRegion.resPreset.strName, fltAreaX + fltAreaSize * 0.5, fltAreaZ + fltAreaSize * 0.5, fltAreaSize, fltMpp])
 	imgOut = Image.create(intSize, intSize, false, Image.FORMAT_RGB8)
@@ -83,6 +85,8 @@ func _run() -> void:
 			var colBand: Color = COL_BANDS[CityRegion.Band.WATER] if vc4S.x > 0.5 else COL_BANDS[int(vc4S.y)]
 			if vc4S.x < 0.5 and int(vc4S.y) == CityRegion.Band.CITY and vc4S.w < objLayout.fltMinDensity:
 				colBand = COL_BANDS[CityRegion.Band.PLAINS]
+			if not is_nan(CityGen.mountain_lake_at(fltAreaX + (float(intPx) + 0.5) * fltMpp, fltAreaZ + (float(intPy) + 0.5) * fltMpp)):
+				colBand = COL_BANDS[CityRegion.Band.WATER]
 			imgOut.fill_rect(Rect2i(intPx, intPy, intStep, intStep), colBand)
 	# Every district that touches the area.
 	var fltCell: float = objLayout.fltCell

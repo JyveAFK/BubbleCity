@@ -315,6 +315,8 @@ static func _wild(objPlot: Plot) -> void:
 			var vc4S: Vector4 = objRegion.sample_packed(fltWorldX, fltWorldZ)
 			if vc4S.x > 0.5 or int(vc4S.y) == CityRegion.Band.DESERT:
 				continue
+			if not is_nan(CityGen.mountain_lake_at(fltWorldX, fltWorldZ, 4.0)):
+				continue
 			var fltSpan: float = CityForest.FLT_SLOPE_SPAN
 			var fltH: float = objPlot.objOut.ground_at(vc2At.x, vc2At.y)
 			var fltDx: float = objPlot.objOut.ground_at(vc2At.x + fltSpan, vc2At.y) - fltH

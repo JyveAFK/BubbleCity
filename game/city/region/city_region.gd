@@ -139,7 +139,9 @@ func sample_packed(fltX: float, fltZ: float) -> Vector4:
 		var fltAlong: float = fltX * fltLakeSin + fltZ * fltLakeCos
 		var fltAcross: float = fltX * fltLakeCos - fltZ * fltLakeSin
 		var fltLake: float = noise_at(noiLake, fltAcross, fltAlong / maxf(resPreset.fltLakeStretch, 1.0), fltSize)
-		if fltLake > 0.62 - resPreset.fltLakeChance * 0.5:
+		# Not where the mountains lift the ground: this water is all at one level, so it would lie
+		# at the bottom of a pit there. CityMountainLakes makes the mountains' own lakes.
+		if fltLake > 0.62 - resPreset.fltLakeChance * 0.5 and mountain_height(fltX, fltZ) < 1.0:
 			bolWater = true
 	if not arrWater.is_empty():
 		var fltWarp: float = noise_at(noiEdge, fltX - 3301.0, fltZ + 1709.0, 300.0)

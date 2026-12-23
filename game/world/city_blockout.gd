@@ -72,6 +72,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		CityBuildings.piers(objData, dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"], dicBuilders["collision"])
 	else:
 		_build_ground(objData, dicBuilders["ground"])
+		_build_mountain_lakes(objData, dicBuilders["water"])
 		CityStreets.build_bridges(objData, dicBuilders)
 		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"])
 	CityHighwayMesh.build(objData, dicBuilders)
@@ -114,6 +115,25 @@ static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder) -> voi
 			pckSquare = CityGeom.clip_convex(pckSquare, objData.pckPolygon)
 		objOut.flat(pckSquare, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)],
 			Vector2.ZERO if intBand == CityRegion.Band.WATER else VC2_UV_DRY)
+
+
+## The water of any mountain lake in this district (CityMountainLakes): its outline in wedges
+## from the middle, cut to the district, flat at the lake's own height. It runs on a little
+## under the beach, so the shoreline is where the ground comes up through it.
+static func _build_mountain_lakes(objData: CityCellData, objOut: CityMeshBuilder) -> void:
+	var objTerrain: CityTerrainSettings = CityGen.objTerrain
+	if objTerrain == null:
+		return
+	var rctCell: Rect2 = CityHighwayStreets.box(objData.pckPolygon)
+	var fltOx: float = objData.fltOriginX
+	var fltOz: float = objData.fltOriginZ
+	for objLake: CityMountainLakes.Lake in objTerrain.objLakes.lakes_in(objTerrain, fltOx + rctCell.position.x, fltOz + rctCell.position.y,
+			fltOx + rctCell.end.x, fltOz + rctCell.end.y):
+		var vc2Mid: Vector2 = Vector2(objLake.fltX - fltOx, objLake.fltZ - fltOz)
+		var pckEdge: PackedVector2Array = objLake.outline(fltOx, fltOz, CityMountainLakes.FLT_WATER_REACH)
+		for intI: int in range(pckEdge.size()):
+			var pckWedge: PackedVector2Array = PackedVector2Array([vc2Mid, pckEdge[intI], pckEdge[(intI + 1) % pckEdge.size()]])
+			objOut.flat(CityGeom.clip_convex(pckWedge, objData.pckPolygon), objLake.fltLevel, COL_BANDS[CityRegion.Band.WATER])
 
 
 ## A district with no city that the coast crosses (CityLayout._trace_coast): water under the

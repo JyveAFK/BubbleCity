@@ -64,6 +64,10 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 ## The steepest the hills may be (rise over run: 0.08 is 8%), so the roads on them stay
 ## drivable: steeper ground is cut back to it. 0: no limit. Mountains are not limited.
 @export var fltRoadGradeMax: float = 0.08
+## Lakes and ponds up in the mountains, each at its own height: how often (0: none; 1: one in
+## nearly every 3 km square that has a level enough spot), and the biggest one's size, metres.
+@export_range(0.0, 1.0) var fltMountainLakeChance: float = 0.35
+@export var fltMountainLakeSize: float = 420.0
 @export_group("Crossings (M2, M8)")
 @export var fltBridgeMaxSpan: float = 700.0
 @export var fltSubwayMaxUnderwater: float = 1500.0
