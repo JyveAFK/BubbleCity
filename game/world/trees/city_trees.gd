@@ -194,7 +194,7 @@ static func _bake_card(strKind: String, nodHost: Node) -> void:
 	nodView.size = Vector2i(clampi(roundi(INT_CARD_HEIGHT * fltWidth / fltTop), 16, 512), INT_CARD_HEIGHT)
 	nodView.own_world_3d = true
 	nodView.transparent_bg = true
-	nodView.msaa_3d = Viewport.MSAA_4X
+	nodView.msaa_3d = nodHost.get_viewport().msaa_3d # The game's level: Godot precompiles pipelines for one only.
 	nodView.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var resEnv: Environment = Environment.new()
 	resEnv.background_mode = Environment.BG_COLOR
