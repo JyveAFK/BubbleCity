@@ -75,6 +75,7 @@ static func build(objData: CityCellData) -> Dictionary:
 	CityHighwayMesh.build(objData, dicBuilders)
 	CitySewerMesh.build(objData, dicBuilders)
 	CitySubwayMesh.build(objData, dicBuilders)
+	CityFlora.build(objData, dicBuilders["low"])
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
 		if dicBuilders[strName].is_empty():

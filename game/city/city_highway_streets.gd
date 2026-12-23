@@ -508,9 +508,10 @@ static func clear_rural(objData: CityCellData, objHighways: CityHighways) -> voi
 	_clear_list(objData, objHighways, false)
 
 
-static func _clear_list(objData: CityCellData, objHighways: CityHighways, bolPiers: bool) -> void:
-	if (bolPiers and objData.arrPiers.is_empty()) or (not bolPiers and objData.arrRural.is_empty()):
-		return
+## The ground near the highways that nothing else may stand on (rural buildings, piers, trees):
+## a band along every route near the cell and each interchange's outline. Also covers cells
+## with no city, which have no arrCorridors.
+static func keep_out(objData: CityCellData, objHighways: CityHighways) -> Array[PackedVector2Array]:
 	var fltOut: float = objHighways.resSettings.fltHighwayClear + 6.0 - CityHighways.FLT_FRONTAGE_OFFSET
 	var rctNear: Rect2 = box(objData.pckPolygon).grow(250.0)
 	var arrAreas: Array[PackedVector2Array] = []
@@ -521,6 +522,13 @@ static func _clear_list(objData: CityCellData, objHighways: CityHighways, bolPie
 				arrAreas.append(_band(objRoute, arrNear[1], intK, intK + 1, fltOut))
 	for arrNear: Array in objData.arrInterchanges:
 		arrAreas.append(_outline(arrNear[0], arrNear[1], objHighways.resSettings.fltHighwayWidth * 0.5 + objHighways.resSettings.fltHighwayClear))
+	return arrAreas
+
+
+static func _clear_list(objData: CityCellData, objHighways: CityHighways, bolPiers: bool) -> void:
+	if (bolPiers and objData.arrPiers.is_empty()) or (not bolPiers and objData.arrRural.is_empty()):
+		return
+	var arrAreas: Array[PackedVector2Array] = keep_out(objData, objHighways)
 	if bolPiers:
 		var arrPiers: Array[CityCellData.Pier] = []
 		for objPier: CityCellData.Pier in objData.arrPiers:
