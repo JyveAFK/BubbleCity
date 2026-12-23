@@ -70,10 +70,15 @@ static func _tube(objTube: CitySewer.Tube, objVis: CityMeshBuilder, objCol: City
 		var fltMid: float = (fltA + fltB) * 0.5
 		var vc2PA: Vector2 = objTube.vc2A + vc2D * fltA
 		var vc2PB: Vector2 = objTube.vc2A + vc2D * fltB
-		var vc2LA: Vector2 = vc2PA + vc2N * fltHalf
-		var vc2LB: Vector2 = vc2PB + vc2N * fltHalf
-		var vc2RA: Vector2 = vc2PA - vc2N * fltHalf
-		var vc2RB: Vector2 = vc2PB - vc2N * fltHalf
+		# At a slightly bent join the end corners stand on the mitre plane (Tube.fltMitre*).
+		var fltShLA: float = objTube.fltMitreAL if intI == 0 else 0.0
+		var fltShRA: float = objTube.fltMitreAR if intI == 0 else 0.0
+		var fltShLB: float = objTube.fltMitreBL if intI == arrCuts.size() - 2 else 0.0
+		var fltShRB: float = objTube.fltMitreBR if intI == arrCuts.size() - 2 else 0.0
+		var vc2LA: Vector2 = vc2PA + vc2N * fltHalf + vc2D * fltShLA
+		var vc2LB: Vector2 = vc2PB + vc2N * fltHalf + vc2D * fltShLB
+		var vc2RA: Vector2 = vc2PA - vc2N * fltHalf + vc2D * fltShRA
+		var vc2RB: Vector2 = vc2PB - vc2N * fltHalf + vc2D * fltShRB
 		# Floor and ceiling.
 		_quad(objVis, objCol, _v3(vc2LA, fltYFloor), _v3(vc2LB, fltYFloor), _v3(vc2RB, fltYFloor), _v3(vc2RA, fltYFloor), Vector3.UP, COL_FLOOR)
 		_quad(objVis, objCol, _v3(vc2LA, fltYTop), _v3(vc2LB, fltYTop), _v3(vc2RB, fltYTop), _v3(vc2RA, fltYTop), Vector3.DOWN, COL_CONCRETE)

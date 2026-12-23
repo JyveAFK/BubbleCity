@@ -8,7 +8,8 @@ extends Node3D
 ## only sets their colours and angle (CityNight.apply_time), unless bolTimeSetsLook is off.
 ##
 ## Keys (CityControls): Esc pauses (PauseMenu), B shows district borders and cell ids, T
-## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 hides the overlay.
+## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 shows or hides the overlay
+## (hidden when the world starts; its list of keys is part of it).
 ## The loading cover waits for the first ring of cells round the camera.
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
@@ -37,7 +38,7 @@ var nodStreamer: CityStreamer
 var nodTrains: CityTrains
 var objLayout: CityLayout
 var resEnv: Environment
-var bolHud: bool = true
+var bolHud: bool = false
 var bolBorders: bool = false
 ## The district under the camera, and what the HUD shows for it.
 var vc2iHudCell: Vector2i = Vector2i(2147483647, 0)
@@ -147,6 +148,7 @@ func _make_ui() -> void:
 	nodHud.add_theme_constant_override("shadow_offset_x", 1)
 	nodHud.add_theme_constant_override("shadow_offset_y", 1)
 	nodHud.position = Vector2(16, 12)
+	nodHud.visible = bolHud
 	nodLayer.add_child(nodHud)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
