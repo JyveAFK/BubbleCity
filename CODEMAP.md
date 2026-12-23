@@ -70,5 +70,6 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
+- Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
 - Terrain (M4a hills, M4b trees): everything asks `CityGen.ground_height`.

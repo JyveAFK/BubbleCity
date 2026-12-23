@@ -402,3 +402,28 @@ func arrays() -> Array:
 	arrOut[Mesh.ARRAY_TEX_UV] = pckUvs
 	arrOut[Mesh.ARRAY_TEX_UV2] = pckUv2s
 	return arrOut
+
+
+## arrays() for a surface that faces up (the roads), with a tiling texture's coordinates: UV
+## in metres straight down onto it (u = local x, v = local z), and the tangents a normal map
+## needs (the same way round as Godot's PlaneMesh).
+func arrays_planar_uv() -> Array:
+	var intCount: int = pckVerts.size()
+	var pckPlanar: PackedVector2Array = PackedVector2Array()
+	pckPlanar.resize(intCount)
+	var pckTangents: PackedFloat32Array = PackedFloat32Array()
+	pckTangents.resize(intCount * 4)
+	for intI: int in range(intCount):
+		var vc3V: Vector3 = pckVerts[intI]
+		var vc3N: Vector3 = pckNormals[intI]
+		pckPlanar[intI] = Vector2(vc3V.x, vc3V.z)
+		# +x, leaned to lie on the slope.
+		var vc3T: Vector3 = (Vector3.RIGHT - vc3N * vc3N.x).normalized()
+		pckTangents[intI * 4] = vc3T.x
+		pckTangents[intI * 4 + 1] = vc3T.y
+		pckTangents[intI * 4 + 2] = vc3T.z
+		pckTangents[intI * 4 + 3] = 1.0
+	var arrOut: Array = arrays()
+	arrOut[Mesh.ARRAY_TEX_UV] = pckPlanar
+	arrOut[Mesh.ARRAY_TANGENT] = pckTangents
+	return arrOut

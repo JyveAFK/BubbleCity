@@ -168,6 +168,14 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## Also bake a normal map, so far trees are lit like the models. Doubles the atlas memory.
 @export var bolImpostorNormalMap: bool = true
 
+@export_group("Materials")
+## Your own material for the road surface (streets, highway decks, bridges, country lanes):
+## a StandardMaterial3D or a ShaderMaterial. Empty: the built-in wet road (road.gdshader, with
+## its puddles). The road's UV (UV1 in a StandardMaterial3D) is in metres, so for a texture
+## that covers 4 x 4 m set uv1_scale to 0.25; sizes that divide into fltCellSize line up
+## across districts. The markings are a separate mesh and stay as they are.
+@export var matRoad: Material
+
 @export_group("Streaming")
 ## The ring of cells kept built round the camera, metres; it grows with height by
 ## fltRingPerHeight metres per metre up, to at most fltRingMax.
