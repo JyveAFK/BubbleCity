@@ -43,11 +43,15 @@ const FLT_HOUSE_WIDTH: float = 5.4
 const FLT_HOUSE_HEIGHT: float = 3.6
 ## The stair's foot is this far from the junction along the road.
 const FLT_STAIR_FOOT: float = 14.0
+## The least angle between an entrance's doorway and a platform stair's in a hub, degrees.
+const FLT_STAIR_APART: float = 40.0
 ## The landing between the doorway and the stair's top, and the doorway's height, metres.
 const FLT_LANDING: float = 1.6
 const FLT_DOOR_HEIGHT: float = 2.5
 ## Half the width of a doorway into the hub, metres (the stairs and corridors are 3.6 to 3.7 wide).
-const FLT_DOOR_HALF: float = 1.8
+const FLT_DOOR_HALF: float = 1.6
+## How far under a room's floor the level corridor floors that run into it sit, metres.
+const FLT_FLOOR_UNDER: float = 0.03
 ## Where a stair leaves a room it runs through a portal: walls and a flat roof up to the lintel, starting
 ## this far inside the wall and this long, metres, then a plate where the roof steps down to follow the stair.
 const FLT_PORTAL_EARLY: float = 1.0
@@ -138,7 +142,8 @@ static func _wrap(fltD: float, fltLength: float) -> float:
 
 
 ## The openings in a hall segment's roof (point i to i + 1) where platform stairs come down through it:
-## an array of [sideways middle, half width] pairs.
+## an array of [sideways middle, half width, from, to], where from and to are the fractions of the segment
+## that are open (the roof is cut exactly where the stair needs it, not a whole segment at a time).
 static func _holes(objSubway: CitySubway, objLoop: CitySubway.Loop, intI: int) -> Array:
 	var arrOut: Array = []
 	var intCount: int = objLoop.count()
@@ -152,9 +157,50 @@ static func _holes(objSubway: CitySubway, objLoop: CitySubway.Loop, intI: int) -
 			var fltD0: float = _wrap(fltA0 - fltAs, objLoop.fltLength) * float(objAccess.intDir)
 			var fltD1: float = _wrap(fltA1 - fltAs, objLoop.fltLength) * float(objAccess.intDir)
 			var arrRange: Array[float] = hole_range(objAccess)
-			if maxf(fltD0, fltD1) >= arrRange[0] and minf(fltD0, fltD1) <= arrRange[1]:
-				arrOut.append([objAccess.fltLateral, CitySubway.FLT_PLATFORM_STAIR_WIDTH * 0.5 + 0.1])
+			if maxf(fltD0, fltD1) <= arrRange[0] or minf(fltD0, fltD1) >= arrRange[1] or absf(fltD1 - fltD0) < 0.001:
+				continue
+			var fltTa: float = (arrRange[0] - fltD0) / (fltD1 - fltD0)
+			var fltTb: float = (arrRange[1] - fltD0) / (fltD1 - fltD0)
+			arrOut.append([objAccess.fltLateral, CitySubway.FLT_PLATFORM_STAIR_WIDTH * 0.5,
+				clampf(minf(fltTa, fltTb), 0.0, 1.0), clampf(maxf(fltTa, fltTb), 0.0, 1.0)])
 	return arrOut
+
+
+## A hall segment's roof with the stair openings left out: cut across the segment wherever an opening
+## begins or ends, then fill each slice between the openings that are in it.
+static func _open_roof(objF0: Frame, objF1: Frame, arrHoles: Array, objB: CityMeshBuilder) -> void:
+	var arrCuts: Array[float] = [0.0, 1.0]
+	for arrHole: Array in arrHoles:
+		arrCuts.append(float(arrHole[2]))
+		arrCuts.append(float(arrHole[3]))
+	arrCuts.sort()
+	var arrSorted: Array = arrHoles.duplicate()
+	arrSorted.sort_custom(func(arrX: Array, arrY: Array) -> bool: return float(arrX[0]) < float(arrY[0]))
+	for intI: int in range(arrCuts.size() - 1):
+		var fltA: float = arrCuts[intI]
+		var fltB: float = arrCuts[intI + 1]
+		if fltB - fltA < 0.001:
+			continue
+		var vc2Ca: Vector2 = objF0.vc2C.lerp(objF1.vc2C, fltA)
+		var vc2Cb: Vector2 = objF0.vc2C.lerp(objF1.vc2C, fltB)
+		var vc2Na: Vector2 = objF0.vc2N.lerp(objF1.vc2N, fltA)
+		var vc2Nb: Vector2 = objF0.vc2N.lerp(objF1.vc2N, fltB)
+		var fltYa: float = lerpf(objF0.fltY + objF0.fltHeight, objF1.fltY + objF1.fltHeight, fltA)
+		var fltYb: float = lerpf(objF0.fltY + objF0.fltHeight, objF1.fltY + objF1.fltHeight, fltB)
+		var fltWa: float = lerpf(objF0.fltHalf, objF1.fltHalf, fltA)
+		var fltWb: float = lerpf(objF0.fltHalf, objF1.fltHalf, fltB)
+		var fltFrom: float = -INF
+		for arrHole: Array in arrSorted:
+			if float(arrHole[2]) > fltA + 0.0005 or float(arrHole[3]) < fltB - 0.0005:
+				continue
+			var fltLo: float = float(arrHole[0]) - float(arrHole[1])
+			if fltLo > maxf(fltFrom, -minf(fltWa, fltWb)) + 0.01:
+				objB.quad_out(_p(vc2Ca, vc2Na, maxf(fltFrom, -fltWa), fltYa), _p(vc2Ca, vc2Na, fltLo, fltYa),
+					_p(vc2Cb, vc2Nb, fltLo, fltYb), _p(vc2Cb, vc2Nb, maxf(fltFrom, -fltWb), fltYb), Vector3.DOWN, COL_CEILING)
+			fltFrom = maxf(fltFrom, float(arrHole[0]) + float(arrHole[1]))
+		if minf(fltWa, fltWb) > fltFrom + 0.01:
+			objB.quad_out(_p(vc2Ca, vc2Na, maxf(fltFrom, -fltWa), fltYa), _p(vc2Ca, vc2Na, fltWa, fltYa),
+				_p(vc2Cb, vc2Nb, fltWb, fltYb), _p(vc2Cb, vc2Nb, maxf(fltFrom, -fltWb), fltYb), Vector3.DOWN, COL_CEILING)
 
 
 static func _p(vc2C: Vector2, vc2N: Vector2, fltOffset: float, fltY: float) -> Vector3:
@@ -180,22 +226,7 @@ static func _segment(objF0: Frame, objF1: Frame, colLine: Color, arrHoles: Array
 	var vc3TopR1: Vector3 = vc3FloorR1 + Vector3(0.0, fltH1, 0.0)
 	objB.quad_out(vc3FloorL0, vc3FloorR0, vc3FloorR1, vc3FloorL1, Vector3.UP, COL_FLOOR)
 	if bolOpenTop:
-		# Stairs come down through the roof here: it is left open over each stair's width.
-		var arrSorted: Array = arrHoles.duplicate()
-		arrSorted.sort_custom(func(arrX: Array, arrY: Array) -> bool: return float(arrX[0]) < float(arrY[0]))
-		var fltFrom0: float = -fltW0
-		var fltFrom1: float = -fltW1
-		for arrHole: Array in arrSorted:
-			var fltLo: float = float(arrHole[0]) - float(arrHole[1])
-			var fltHi: float = float(arrHole[0]) + float(arrHole[1])
-			if fltLo > fltFrom0 + 0.01:
-				objB.quad_out(_p(objF0.vc2C, objF0.vc2N, fltFrom0, fltY0 + fltH0), _p(objF0.vc2C, objF0.vc2N, fltLo, fltY0 + fltH0),
-					_p(objF1.vc2C, objF1.vc2N, fltLo, fltY1 + fltH1), _p(objF1.vc2C, objF1.vc2N, fltFrom1, fltY1 + fltH1), Vector3.DOWN, COL_CEILING)
-			fltFrom0 = fltHi
-			fltFrom1 = fltHi
-		if fltW0 > fltFrom0 + 0.01:
-			objB.quad_out(_p(objF0.vc2C, objF0.vc2N, fltFrom0, fltY0 + fltH0), _p(objF0.vc2C, objF0.vc2N, fltW0, fltY0 + fltH0),
-				_p(objF1.vc2C, objF1.vc2N, fltW1, fltY1 + fltH1), _p(objF1.vc2C, objF1.vc2N, fltFrom1, fltY1 + fltH1), Vector3.DOWN, COL_CEILING)
+		_open_roof(objF0, objF1, arrHoles, objB)
 	else:
 		objB.quad_out(vc3TopL0, vc3TopR0, vc3TopR1, vc3TopL1, Vector3.DOWN, COL_CEILING)
 	var vc3InL: Vector3 = Vector3(objF0.vc2N.x, 0.0, objF0.vc2N.y)
@@ -279,6 +310,7 @@ static func _station(objData: CityCellData, objSubway: CitySubway, objStation: C
 	# doorway's direction (not the road's: the stair is off to one side of the road's line through the junction).
 	# Its stair and corridor are also kept clear of the extra rooms.
 	var arrDoors: Array = []
+	var arrWays: Array[Vector2] = []
 	var arrBlock: Array = []
 	var vc2WorldS: Vector2 = Vector2(objStation.fltX, objStation.fltZ)
 	for objE: CitySubway.Entrance in objStation.arrEntrances:
@@ -286,7 +318,7 @@ static func _station(objData: CityCellData, objSubway: CitySubway, objStation: C
 		var vc2Top: Vector2 = Vector2(objE.fltX - objData.fltOriginX, objE.fltZ - objData.fltOriginZ)
 		var fltAlongS: float = (vc2Top - vc2S).dot(objE.vc2Along)
 		var vc2Foot: Vector2 = vc2Top - objE.vc2Along * maxf(fltAlongS - FLT_STAIR_FOOT, fltHubR + 3.0 if fltHubR > FLT_HUB_RADIUS else 6.0)
-		arrDoors.append([vc2S, (vc2Foot - vc2S).normalized()])
+		arrWays.append((vc2Foot - vc2S).normalized())
 		# Only the level part counts: further out the stair has risen clear of the concourse level.
 		arrBlock.append([vc2WorldS, vc2WorldS + (vc2Foot - vc2S).normalized() * (fltHubR + 7.0)])
 	var arrRooms: Array[CitySubway.Room] = objSubway.plan_rooms(objStation, arrBlock)
@@ -310,6 +342,17 @@ static func _station(objData: CityCellData, objSubway: CitySubway, objStation: C
 			else:
 				# A stair that starts out past the hub: a long level corridor from the hub's edge to it.
 				arrDoors.append([vc2S, objLoop.tangent(objLoop.pckStationAt[intRing]) * float(objAccess.intDir)])
+	# An entrance's corridor that would come in on top of a platform stair turns in further round.
+	var arrStairWays: Array[Vector2] = []
+	for arrStair: Array in arrStairs:
+		if not arrRoomOf.has(arrStair[2]):
+			var objLoop: CitySubway.Loop = arrStair[0]
+			arrStairWays.append(objLoop.tangent(objLoop.pckStationAt[int(arrStair[1])]) * float((arrStair[2] as CitySubway.Access).intDir))
+	for intE: int in range(arrWays.size()):
+		# Not where there are extra rooms: the turn would not have been kept clear of them.
+		if arrRooms.is_empty():
+			arrWays[intE] = _clear_way(arrWays[intE], arrStairWays)
+		arrDoors.append([vc2S, arrWays[intE]])
 	# The extra rooms: a doorway in the main hub towards each, and a short corridor to it.
 	var arrRoomLocal: Array[Vector2] = []
 	for objRoom: CitySubway.Room in arrRooms:
@@ -342,13 +385,24 @@ static func _station(objData: CityCellData, objSubway: CitySubway, objStation: C
 			vc2Round = arrRoomLocal[int(arrRoomOf[arrStair[2]])]
 			fltRoundR = arrRooms[int(arrRoomOf[arrStair[2]])].fltRadius
 		_stairs(objData, arrStair[0], int(arrStair[1]), arrStair[2], vc2Round, fltRoundR, bolRoom, objB, objCol)
-	for objE: CitySubway.Entrance in objStation.arrEntrances:
-		_entrance(objData, objStation, objE, vc2S, fltHubR, fltFloor, colSign, objB, objCol, objSample)
+	for intE: int in range(objStation.arrEntrances.size()):
+		_entrance(objData, objStation, objStation.arrEntrances[intE], vc2S, arrWays[intE], fltHubR, fltFloor, colSign, objB, objCol, objSample)
+
+
+## vc2Way (out from the hub's middle), turned away from any stair it is within FLT_STAIR_APART degrees
+## of, to the side it is already on.
+static func _clear_way(vc2Way: Vector2, arrStairWays: Array[Vector2]) -> Vector2:
+	for vc2Stair: Vector2 in arrStairWays:
+		var fltApart: float = vc2Stair.angle_to(vc2Way)
+		if absf(fltApart) < deg_to_rad(FLT_STAIR_APART):
+			return vc2Stair.rotated(deg_to_rad(FLT_STAIR_APART) * (1.0 if fltApart >= 0.0 else -1.0))
+	return vc2Way
 
 
 ## A level corridor between two rooms: vc2A to vc2B at the concourse floor, as wide as a stair.
 static func _corridor(vc2A: Vector2, vc2B: Vector2, fltFloor: float, objB: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
-	_tube(Vector3(vc2A.x, fltFloor - 0.03, vc2A.y), Vector3(vc2B.x, fltFloor - 0.03, vc2B.y), CitySubway.FLT_STAIR_WIDTH * 0.5, FLT_STAIR_HEADROOM, false, objB, objCol)
+	var fltY: float = fltFloor - FLT_FLOOR_UNDER
+	_tube(Vector3(vc2A.x, fltY, vc2A.y), Vector3(vc2B.x, fltY, vc2B.y), CitySubway.FLT_STAIR_WIDTH * 0.5, FLT_STAIR_HEADROOM, false, objB, objCol)
 
 
 ## Where a stair leaves the round room at vc2C (radius fltR): [a point on its centre line just inside, the
@@ -502,7 +556,7 @@ static func _hub_wall(vc2S: Vector2, vc2A: Vector2, vc2B: Vector2, fltFloor: flo
 
 ## One entrance: the building on the pavement, the stair running down parallel to the road and
 ## the level corridor from its foot into the hub.
-static func _entrance(objData: CityCellData, _objStation: CitySubway.Station, objE: CitySubway.Entrance, vc2S: Vector2, fltHubR: float, fltFloor: float,
+static func _entrance(objData: CityCellData, _objStation: CitySubway.Station, objE: CitySubway.Entrance, vc2S: Vector2, vc2Door: Vector2, fltHubR: float, fltFloor: float,
 		colSign: Color, objB: CityMeshBuilder, objCol: CityMeshBuilder, objSample: CityMeshBuilder) -> void:
 	var vc2Top: Vector2 = Vector2(objE.fltX - objData.fltOriginX, objE.fltZ - objData.fltOriginZ)
 	var vc2Down: Vector2 = -objE.vc2Along
@@ -551,21 +605,60 @@ static func _entrance(objData: CityCellData, _objStation: CitySubway.Station, ob
 	# The stair: a sloped tube from the street down to the foot, then level into the hub.
 	var vc3T: Vector3 = Vector3(vc2Top.x, fltTopY + 0.15, vc2Top.y)
 	var vc3F: Vector3 = Vector3(vc2Foot.x, fltFloor, vc2Foot.y)
-	_tube(vc3T, vc3F, fltHalf, fltHead, true, objB, objCol)
-	var vc2Way: Vector2 = (vc2S - vc2Foot).normalized()
-	var vc3H: Vector3 = Vector3(vc2S.x - vc2Way.x * fltHubR * 0.9, fltFloor, vc2S.y - vc2Way.y * fltHubR * 0.9)
-	_tube(vc3F, vc3H, fltHalf, fltHead, false, objB, objCol)
+	# The stair falls steeply enough to be under the drains soon after the top, then runs level.
+	var fltStairLen: float = minf((vc3T.y - fltFloor) / CitySubway.FLT_ENTRANCE_SLOPE, vc2Top.distance_to(vc2Foot))
+	var vc2Landing: Vector2 = vc2Top.move_toward(vc2Foot, fltStairLen)
+	var vc3M: Vector3 = Vector3(vc2Landing.x, fltFloor, vc2Landing.y)
+	var vc2Hub: Vector2 = vc2S + vc2Door * fltHubR * 0.9
+	var vc3H: Vector3 = Vector3(vc2Hub.x, fltFloor, vc2Hub.y)
+	# The level part sits a little low, so its floor doesn't flicker against the room's.
+	var vc3Low: Vector3 = Vector3(0.0, FLT_FLOOR_UNDER, 0.0)
+	var arrPts: Array[Vector3] = [vc3T]
+	if vc2Landing.distance_to(vc2Foot) > 0.5:
+		arrPts.append(vc3M - vc3Low)
+	else:
+		vc3F = vc3M
+	arrPts.append(vc3F - vc3Low)
+	if absf(vc2Door.angle_to(vc2Foot - vc2S)) > 0.01:
+		# Turned in further round: out to a point opposite the doorway, then straight in.
+		var vc2Turn: Vector2 = vc2S + vc2Door * (fltHubR + 4.0)
+		arrPts.append(Vector3(vc2Turn.x, fltFloor, vc2Turn.y) - vc3Low)
+	arrPts.append(vc3H - vc3Low)
+	_bent_tube(arrPts, fltHalf, fltHead, objB, objCol)
+
+
+## Tubes through arrPts (the first one stairs, the rest level), mitred where they bend so the walls
+## meet with no gap and neither pokes into the other.
+static func _bent_tube(arrPts: Array[Vector3], fltHalf: float, fltHead: float, objB: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+	var arrNormals: Array[Vector2] = []
+	for intI: int in range(arrPts.size() - 1):
+		var vc2T: Vector2 = Vector2(arrPts[intI + 1].x - arrPts[intI].x, arrPts[intI + 1].z - arrPts[intI].z).normalized()
+		arrNormals.append(Vector2(-vc2T.y, vc2T.x))
+	var arrSides: Array[Vector2] = [arrNormals[0] * fltHalf]
+	for intI: int in range(1, arrNormals.size()):
+		var vc2M: Vector2 = (arrNormals[intI - 1] + arrNormals[intI]).normalized()
+		arrSides.append(vc2M * fltHalf / maxf(vc2M.dot(arrNormals[intI]), 0.35))
+	arrSides.append(arrNormals[arrNormals.size() - 1] * fltHalf)
+	for intI: int in range(arrPts.size() - 1):
+		_tube(arrPts[intI], arrPts[intI + 1], fltHalf, fltHead, intI == 0, objB, objCol, arrSides[intI], arrSides[intI + 1])
 
 
 ## A rectangular tube from vc3A to vc3B (floor centre line), fltHalf wide each side and fltHead
-## high above the floor, faces inside. Sloped tubes get steps and a handrail light.
-static func _tube(vc3A: Vector3, vc3B: Vector3, fltHalf: float, fltHead: float, bolStairs: bool, objB: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
+## high above the floor, faces inside. Sloped tubes get steps and a handrail light. vc2SideA and
+## vc2SideB, if given, are the half-width offsets at the ends (for a mitred bend).
+static func _tube(vc3A: Vector3, vc3B: Vector3, fltHalf: float, fltHead: float, bolStairs: bool, objB: CityMeshBuilder, objCol: CityMeshBuilder,
+		vc2SideA: Vector2 = Vector2.ZERO, vc2SideB: Vector2 = Vector2.ZERO) -> void:
 	var vc3D: Vector3 = vc3B - vc3A
 	var vc2Flat: Vector2 = Vector2(vc3D.x, vc3D.z)
 	if vc2Flat.length() < 0.5:
 		return
 	var vc2T: Vector2 = vc2Flat.normalized()
-	var vc3S: Vector3 = Vector3(-vc2T.y, 0.0, vc2T.x) * fltHalf
+	var vc2Square: Vector2 = Vector2(-vc2T.y, vc2T.x) * fltHalf
+	var vc2EndA: Vector2 = vc2Square if vc2SideA == Vector2.ZERO else vc2SideA
+	var vc2EndB: Vector2 = vc2Square if vc2SideB == Vector2.ZERO else vc2SideB
+	var vc3SA: Vector3 = Vector3(vc2EndA.x, 0.0, vc2EndA.y)
+	var vc3SB: Vector3 = Vector3(vc2EndB.x, 0.0, vc2EndB.y)
+	var vc3S: Vector3 = Vector3(vc2Square.x, 0.0, vc2Square.y)
 	var vc3Up: Vector3 = Vector3(0.0, fltHead, 0.0)
 	# Floor: steps when sloped.
 	if bolStairs:
@@ -574,24 +667,26 @@ static func _tube(vc3A: Vector3, vc3B: Vector3, fltHalf: float, fltHead: float, 
 		for intK: int in range(intBands):
 			var vc3P0: Vector3 = vc3A + vc3D * (float(intK) / float(intBands))
 			var vc3P1: Vector3 = vc3A + vc3D * (float(intK + 1) / float(intBands))
-			objB.quad_out(vc3P0 - vc3S, vc3P0 + vc3S, vc3P1 + vc3S, vc3P1 - vc3S, Vector3.UP, COL_STAIR if intK % 2 == 0 else COL_FLOOR)
-		objCol.quad_out(vc3A - vc3S, vc3A + vc3S, vc3B + vc3S, vc3B - vc3S, Vector3.UP, COL_STAIR)
+			var vc3S0: Vector3 = vc3SA.lerp(vc3SB, float(intK) / float(intBands))
+			var vc3S1: Vector3 = vc3SA.lerp(vc3SB, float(intK + 1) / float(intBands))
+			objB.quad_out(vc3P0 - vc3S0, vc3P0 + vc3S0, vc3P1 + vc3S1, vc3P1 - vc3S1, Vector3.UP, COL_STAIR if intK % 2 == 0 else COL_FLOOR)
+		objCol.quad_out(vc3A - vc3SA, vc3A + vc3SA, vc3B + vc3SB, vc3B - vc3SB, Vector3.UP, COL_STAIR)
 		var vc3W: Vector3 = vc3S * 0.12
 		objB.quad_out(vc3A + vc3Up * 0.99 - vc3W, vc3A + vc3Up * 0.99 + vc3W, vc3B + vc3Up * 0.99 + vc3W, vc3B + vc3Up * 0.99 - vc3W, Vector3.DOWN, COL_LIGHT)
 	else:
-		objB.quad_out(vc3A - vc3S, vc3A + vc3S, vc3B + vc3S, vc3B - vc3S, Vector3.UP, COL_FLOOR)
-		objCol.quad_out(vc3A - vc3S, vc3A + vc3S, vc3B + vc3S, vc3B - vc3S, Vector3.UP, COL_FLOOR)
+		objB.quad_out(vc3A - vc3SA, vc3A + vc3SA, vc3B + vc3SB, vc3B - vc3SB, Vector3.UP, COL_FLOOR)
+		objCol.quad_out(vc3A - vc3SA, vc3A + vc3SA, vc3B + vc3SB, vc3B - vc3SB, Vector3.UP, COL_FLOOR)
 		var vc3W2: Vector3 = vc3S * 0.12
 		objB.quad_out(vc3A + vc3Up * 0.99 - vc3W2, vc3A + vc3Up * 0.99 + vc3W2, vc3B + vc3Up * 0.99 + vc3W2, vc3B + vc3Up * 0.99 - vc3W2, Vector3.DOWN, COL_LIGHT)
-	objB.quad_out(vc3A + vc3Up - vc3S, vc3A + vc3Up + vc3S, vc3B + vc3Up + vc3S, vc3B + vc3Up - vc3S, Vector3.DOWN, COL_CEILING)
-	objB.quad_out(vc3A + vc3Up - vc3S, vc3A + vc3Up + vc3S, vc3B + vc3Up + vc3S, vc3B + vc3Up - vc3S, Vector3.UP, COL_CEILING)
-	objB.quad_out(vc3A - vc3S, vc3A + vc3S, vc3B + vc3S, vc3B - vc3S, Vector3.DOWN, COL_FLOOR)
-	objB.quad_out(vc3A - vc3S, vc3B - vc3S, vc3B - vc3S + vc3Up, vc3A - vc3S + vc3Up, vc3S, COL_WALL)
-	objB.quad_out(vc3A + vc3S, vc3B + vc3S, vc3B + vc3S + vc3Up, vc3A + vc3S + vc3Up, -vc3S, COL_WALL)
-	objB.quad_out(vc3A - vc3S, vc3B - vc3S, vc3B - vc3S + vc3Up, vc3A - vc3S + vc3Up, -vc3S, COL_WALL)
-	objB.quad_out(vc3A + vc3S, vc3B + vc3S, vc3B + vc3S + vc3Up, vc3A + vc3S + vc3Up, vc3S, COL_WALL)
-	objCol.quad_out(vc3A - vc3S, vc3B - vc3S, vc3B - vc3S + vc3Up, vc3A - vc3S + vc3Up, vc3S, COL_WALL)
-	objCol.quad_out(vc3A + vc3S, vc3B + vc3S, vc3B + vc3S + vc3Up, vc3A + vc3S + vc3Up, -vc3S, COL_WALL)
+	objB.quad_out(vc3A + vc3Up - vc3SA, vc3A + vc3Up + vc3SA, vc3B + vc3Up + vc3SB, vc3B + vc3Up - vc3SB, Vector3.DOWN, COL_CEILING)
+	objB.quad_out(vc3A + vc3Up - vc3SA, vc3A + vc3Up + vc3SA, vc3B + vc3Up + vc3SB, vc3B + vc3Up - vc3SB, Vector3.UP, COL_CEILING)
+	objB.quad_out(vc3A - vc3SA, vc3A + vc3SA, vc3B + vc3SB, vc3B - vc3SB, Vector3.DOWN, COL_FLOOR)
+	objB.quad_out(vc3A - vc3SA, vc3B - vc3SB, vc3B - vc3SB + vc3Up, vc3A - vc3SA + vc3Up, vc3S, COL_WALL)
+	objB.quad_out(vc3A + vc3SA, vc3B + vc3SB, vc3B + vc3SB + vc3Up, vc3A + vc3SA + vc3Up, -vc3S, COL_WALL)
+	objB.quad_out(vc3A - vc3SA, vc3B - vc3SB, vc3B - vc3SB + vc3Up, vc3A - vc3SA + vc3Up, -vc3S, COL_WALL)
+	objB.quad_out(vc3A + vc3SA, vc3B + vc3SB, vc3B + vc3SB + vc3Up, vc3A + vc3SA + vc3Up, vc3S, COL_WALL)
+	objCol.quad_out(vc3A - vc3SA, vc3B - vc3SB, vc3B - vc3SB + vc3Up, vc3A - vc3SA + vc3Up, vc3S, COL_WALL)
+	objCol.quad_out(vc3A + vc3SA, vc3B + vc3SB, vc3B + vc3SB + vc3Up, vc3A + vc3SA + vc3Up, -vc3S, COL_WALL)
 
 
 # ---------------------------------------------------------------- platform stairs
@@ -627,9 +722,10 @@ static func _stairs(objData: CityCellData, objLoop: CitySubway.Loop, intRing: in
 		var vc3L1: Vector3 = Vector3(vc2P1.x - vc2N1.x, fltY1, vc2P1.y - vc2N1.y)
 		var vc3R1: Vector3 = Vector3(vc2P1.x + vc2N1.x, fltY1, vc2P1.y + vc2N1.y)
 		var colFloor: Color = COL_STAIR if intK % 2 == 0 else COL_FLOOR
-		objB.quad_out(vc3L0, vc3R0, vc3R1, vc3L1, Vector3.UP, colFloor)
-		objB.quad_out(vc3L0, vc3R0, vc3R1, vc3L1, Vector3.DOWN, COL_FLOOR) # Seen from below too.
-		objCol.quad_out(vc3L0, vc3R0, vc3R1, vc3L1, Vector3.UP, colFloor)
+		var vc3Under: Vector3 = Vector3(0.0, FLT_FLOOR_UNDER if fltY1 >= objAccess.fltHubFloorY - 0.01 else 0.0, 0.0)
+		objB.quad_out(vc3L0 - vc3Under, vc3R0 - vc3Under, vc3R1 - vc3Under, vc3L1 - vc3Under, Vector3.UP, colFloor)
+		objB.quad_out(vc3L0 - vc3Under, vc3R0 - vc3Under, vc3R1 - vc3Under, vc3L1 - vc3Under, Vector3.DOWN, COL_FLOOR) # Seen from below too.
+		objCol.quad_out(vc3L0 - vc3Under, vc3R0 - vc3Under, vc3R1 - vc3Under, vc3L1 - vc3Under, Vector3.UP, colFloor)
 		# Walls: handrails in the hub and under the hall's roof, a tube between.
 		var fltYMid: float = (fltY0 + fltY1) * 0.5
 		var bolHub: bool = ((vc2P0 + vc2P1) * 0.5).distance_to(vc2Round) < fltRoundR * cos(PI / float(INT_HUB_SIDES * 2 if fltRoundR > FLT_HUB_RADIUS else INT_HUB_SIDES)) - FLT_PORTAL_EARLY

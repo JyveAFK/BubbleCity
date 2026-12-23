@@ -15,6 +15,8 @@ const SHD_GRID: Shader = preload("res://game/world/ground_grid.gdshader")
 @export var fltStep: float = 100.0
 ## The plane's height (the collision stays at 0).
 @export var fltHeightOffset: float = 0.0
+## The plane isn't drawn within this many metres of the camera, across the ground (0: drawn everywhere).
+@export var fltHoleRadius: float = 0.0
 
 var nodPlane: MeshInstance3D
 
@@ -55,3 +57,4 @@ func _follow() -> void:
 	# A fixed height, not the ground under the camera: the hills are never below 0, and a plane
 	# that rose with them hid the roads, ground and water (M4).
 	nodPlane.global_position = Vector3(fltX, fltHeightOffset, fltZ)
+	(nodPlane.material_override as ShaderMaterial).set_shader_parameter("hole_radius", fltHoleRadius)
