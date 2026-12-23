@@ -174,15 +174,25 @@ static func _band(objRoute: CityHighways.Route, vc2Shift: Vector2, intFrom: int,
 		var vc2T: Vector2 = objRoute.pckT[intK]
 		var vc2C: Vector2 = objRoute.pckC[intK] + vc2Shift
 		if intK == 0:
-			vc2C -= vc2T * (8.0 if objRoute.bolAvenue0 else 3.0)
+			vc2C -= vc2T * _past_end(objRoute.fltTerm0, objRoute.bolAvenue0, fltExtra)
 		elif intK == objRoute.pckC.size() - 1:
-			vc2C += vc2T * (8.0 if objRoute.bolAvenue1 else 3.0)
+			vc2C += vc2T * _past_end(objRoute.fltTerm1, objRoute.bolAvenue1, fltExtra)
 		var vc2Out: Vector2 = CityHighways.right_of(vc2T) * (objRoute.frontage_at(objRoute.pckS[intK]) + fltExtra)
 		pckRight.append(vc2C + vc2Out)
 		pckLeft.append(vc2C - vc2Out)
 	pckLeft.reverse()
 	pckRight.append_array(pckLeft)
 	return pckRight
+
+
+## How far a band goes on past the end of its route: a little into an interchange, on to a
+## wall's side road, or, where a cross street is the end, round that street like the rest.
+static func _past_end(fltTerm: float, bolAvenue: bool, fltExtra: float) -> float:
+	if fltTerm < 0.0:
+		return 3.0
+	if bolAvenue:
+		return 8.0
+	return fltExtra + (CityHighways.FLT_CROSS_WIDTH - CityHighways.FLT_FRONTAGE_WIDTH) * 0.5
 
 
 ## The kerbed ground between the frontage roads, open where a road crosses and beside the
