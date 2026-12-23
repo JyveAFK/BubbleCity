@@ -61,6 +61,9 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 @export var fltHillSize: float = 2000.0
 @export var bolHillsHaveBuildings: bool = true
 @export var fltHillBuildMaxSlope: float = 0.12
+## The steepest the hills may be (rise over run: 0.08 is 8%), so the roads on them stay
+## drivable: steeper ground is cut back to it. 0: no limit. Mountains are not limited.
+@export var fltRoadGradeMax: float = 0.08
 @export_group("Crossings (M2, M8)")
 @export var fltBridgeMaxSpan: float = 700.0
 @export var fltSubwayMaxUnderwater: float = 1500.0
