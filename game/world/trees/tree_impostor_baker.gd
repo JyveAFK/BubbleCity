@@ -108,7 +108,7 @@ func _render_atlas(mesh: Mesh, host: Node, imp: TreeImpostor) -> Image:
 		vp.size = Vector2i(t, t)
 		vp.world_3d = world
 		vp.transparent_bg = true
-		vp.msaa_3d = Viewport.MSAA_4X
+		vp.msaa_3d = host.get_viewport().msaa_3d # The game's level: Godot precompiles pipelines for one only.
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		var cam: Camera3D = Camera3D.new()
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
