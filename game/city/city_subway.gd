@@ -127,6 +127,7 @@ class Entrance:
 	var vc2Face: Vector2 = Vector2.DOWN
 	## Which of the station's three roads (index in Station.arrDirs).
 	var intRoad: int = 0
+	var bolMayFlip: bool = true
 	## The district the stair's top is in (which cuts the hole in the street).
 	var vc2iCell: Vector2i
 	## How the site was worked out, so it can be moved: from the station's junction, this far along
@@ -387,6 +388,18 @@ func _near_highway(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i, fltX: floa
 	return false
 
 
+## The direction from a station to the foot of an entrance's stair.
+func _corridor_way(vc2Dir: Vector2, vc2Perp: Vector2, fltOffset: float) -> Vector2:
+	return (vc2Dir * FLT_ENTRANCE_FOOT + vc2Perp * fltOffset).normalized()
+
+
+func _crowds(vc2Way: Vector2, arrWays: Array[Vector2]) -> bool:
+	for vc2Other: Vector2 in arrWays:
+		if absf(vc2Way.angle_to(vc2Other)) < deg_to_rad(FLT_CORRIDOR_APART):
+			return true
+	return false
+
+
 func _build_station(vc2iId: Vector2i, vc2iCell: Vector2i, pckPoly: PackedVector2Array, arrLabels: Array, intI: int, fltOx: float, fltOz: float) -> Station:
 	var intCount: int = pckPoly.size()
 	var objOut: Station = Station.new()
@@ -409,13 +422,21 @@ func _build_station(vc2iId: Vector2i, vc2iCell: Vector2i, pckPoly: PackedVector2
 		fltArterial if objLayout.edge_is_arterial(vc2iPrev, vc2iNext) else fltStreet]
 	var intNumber: int = 2 + int(CitySettings.rand01([intSeed, 3, vc2iId.x, vc2iId.y]) * 3.0)
 	intNumber = clampi(intNumber, 2, 4)
+	# Each entrance's level corridor runs from its stair's foot to the hub, so two that come in at
+	# nearly the same angle would cut into each other. All sit on the same hand of their road, and a
+	# site that would still crowd an earlier one is left out.
+	var arrWays: Array[Vector2] = []
 	for intK: int in range(intNumber):
 		var intRoad: int = intK % 3
-		var fltSide: float = 1.0 if intK % 2 == 0 else -1.0
+		var fltSide: float = 1.0 if intK < 3 else -1.0
 		var vc2Dir: Vector2 = objOut.arrDirs[intRoad]
 		var vc2Perp: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x) * fltSide
 		var fltAlong: float = FLT_ENTRANCE_ALONG + CitySettings.rand01([intSeed, 4, vc2iId.x, vc2iId.y, intK]) * 10.0
 		var fltOffset: float = maxf(objOut.arrWidths[intRoad] * 0.5 + 3.0 + 1.5, FLT_STAIR_MIN_OFFSET)
+		var vc2Way: Vector2 = _corridor_way(vc2Dir, vc2Perp, fltOffset)
+		if _crowds(vc2Way, arrWays):
+			continue
+		arrWays.append(vc2Way)
 		var objEntrance: Entrance = Entrance.new()
 		objEntrance.fltX = objOut.fltX + vc2Dir.x * fltAlong + vc2Perp.x * fltOffset
 		objEntrance.fltZ = objOut.fltZ + vc2Dir.y * fltAlong + vc2Perp.y * fltOffset
@@ -428,6 +449,17 @@ func _build_station(vc2iId: Vector2i, vc2iCell: Vector2i, pckPoly: PackedVector2
 		objEntrance.intRoad = intRoad
 		objEntrance.vc2iCell = objLayout.cell_at(objEntrance.fltX, objEntrance.fltZ)
 		objOut.arrEntrances.append(objEntrance)
+	# A site may move to the other side of its road only if its corridor stays clear of the others there.
+	for intK: int in range(objOut.arrEntrances.size()):
+		var objE: Entrance = objOut.arrEntrances[intK]
+		var vc2Flipped: Vector2 = _corridor_way(objE.vc2Along, -objE.vc2Side, objE.fltOffset)
+		var arrOthers: Array[Vector2] = []
+		for intJ: int in range(objOut.arrEntrances.size()):
+			if intJ != intK:
+				var objO: Entrance = objOut.arrEntrances[intJ]
+				arrOthers.append(arrWays[intJ])
+				arrOthers.append(_corridor_way(objO.vc2Along, -objO.vc2Side, objO.fltOffset))
+		objE.bolMayFlip = not _crowds(vc2Flipped, arrOthers)
 	var intWordA: int = int(CitySettings.rand01([intSeed, 5, vc2iId.x, vc2iId.y]) * float(STR_STATION_WORDS.size()))
 	objOut.strName = STR_STATION_WORDS[clampi(intWordA, 0, STR_STATION_WORDS.size() - 1)]
 	return objOut
@@ -489,6 +521,10 @@ func resolve_entrances(objData: CityCellData) -> void:
 				if not objE.bolResolved:
 					_resolve_entrance(objData, objE)
 					objE.bolResolved = true
+				else:
+					# A district laid out again starts with all its lots: clear the site's once more.
+					var vc2Top: Vector2 = Vector2(objE.fltX - objData.fltOriginX, objE.fltZ - objData.fltOriginZ)
+					_clear_lots(objData, vc2Top, -objE.vc2Along, objE.vc2Side)
 				objMutex.unlock()
 
 
@@ -501,6 +537,16 @@ func ensure_resolved(objE: Entrance) -> void:
 		objMutex.unlock()
 
 
+## Where an entrance's stair ends, metres along its road from the station (the mesher's FLT_STAIR_FOOT),
+## and the least angle between two corridors into one hub, degrees.
+const FLT_ENTRANCE_FOOT: float = 14.0
+const FLT_CORRIDOR_APART: float = 40.0
+## How much further from the road's middle a site may be moved, metres.
+const ARR_OFFSET_STEPS: Array[float] = [0.0, 4.0, 9.0]
+## How steeply an entrance's stair falls, and how much of it from the top must be clear of streets: by then
+## its ceiling is under the drains' floor.
+const FLT_ENTRANCE_SLOPE: float = 0.75
+const FLT_ENTRANCE_CHECK: float = 18.0
 const ARR_ALONG_STEPS: Array[float] = [0.0, 6.0, -6.0, 12.0, -12.0, 18.0, -18.0, 26.0, -26.0, 36.0, 48.0, 62.0, 80.0, 100.0]
 
 
@@ -513,35 +559,43 @@ func _resolve_entrance(objData: CityCellData, objE: Entrance) -> void:
 	var vc2BestTop: Vector2 = Vector2(objE.fltX, objE.fltZ)
 	var vc2BestSide: Vector2 = vc2Perp0
 	var fltBestAlong: float = objE.fltAlongD
+	var fltBestOffset: float = objE.fltOffset
 	# First pass: the house and the whole stair clear of every street. If no spot along the road has that
 	# much room, a second pass only keeps the house and the top of the stair clear.
 	for bolStair: bool in [true, false]:
 		var bolFound: bool = false
-		for intSide: int in range(2):
+		for intTry: int in range(2 * ARR_OFFSET_STEPS.size()):
+			var intSide: int = intTry % 2
+			var fltOffset: float = objE.fltOffset + ARR_OFFSET_STEPS[intTry >> 1]
+			if intSide == 1 and not objE.bolMayFlip:
+				continue
 			var vc2Side: Vector2 = vc2Perp0 * arrSides[intSide]
 			for fltStep: float in ARR_ALONG_STEPS:
 				var fltAlong: float = objE.fltAlongD + fltStep
 				if fltAlong < 36.0:
 					continue
-				var vc2Top: Vector2 = objE.vc2Origin + objE.vc2Along * fltAlong + vc2Side * objE.fltOffset
+				var vc2Top: Vector2 = objE.vc2Origin + objE.vc2Along * fltAlong + vc2Side * fltOffset
 				if objLayout.cell_at(vc2Top.x, vc2Top.y) != objData.vc2iCell:
 					continue
 				var vc2Local: Vector2 = vc2Top - vc2OrigD
-				var fltRun: float = maxf(fltAlong - 14.0, 6.0) if bolStair else 0.0
+				# Only the top of the stair is at the drains' depth; below that and along the corridor nothing is in the way.
+				var fltRun: float = minf(maxf(fltAlong - 14.0, 6.0), FLT_ENTRANCE_CHECK) if bolStair else 0.0
 				if _site_blocked(objData, vc2Local, vc2Down, fltRun):
 					continue
-				var fltScore: float = absf(fltStep) + float(intSide) * 4.0
+				var fltScore: float = absf(fltStep) + float(intSide) * 4.0 + ARR_OFFSET_STEPS[intTry >> 1] * 1.5
 				if fltScore < fltBestScore:
 					fltBestScore = fltScore
 					vc2BestTop = vc2Top
 					vc2BestSide = vc2Side
 					fltBestAlong = fltAlong
+					fltBestOffset = fltOffset
 					bolFound = true
 		if bolFound:
 			break
 	objE.fltX = vc2BestTop.x
 	objE.fltZ = vc2BestTop.y
 	objE.fltAlongD = fltBestAlong
+	objE.fltOffset = fltBestOffset
 	objE.vc2Side = vc2BestSide
 	objE.vc2Face = -vc2BestSide
 	_clear_lots(objData, vc2BestTop - vc2OrigD, vc2Down, objE.vc2Side)
