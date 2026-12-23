@@ -1,12 +1,16 @@
 shader_type spatial;
 // The M1 blockout's one material: vertex colours, wet and shiny on the flat parts, with the
 // vertex colour's alpha used as how much it glows (not transparency), and lit window bands
-// on building walls (UV.x 1 marks a wall, UV.y is the share of windows lit).
+// on building walls (UV.x 1 marks a wall, UV.y is the share of windows lit). UV.x -1 marks
+// natural ground (hills, mountains, fields), which is rough instead of wet.
 // Windows are worked out from world position. The floating origin always moves by whole
 // multiples of 400 m, and the pattern repeats every 400 m along a wall, so windows never jump
 // when the world shifts.
 
 uniform float glow = 1.0;
+// Natural ground: the same as far_ground.gdshader, so the two meet without a change of shine.
+uniform float ground_roughness = 0.7;
+uniform float ground_specular = 0.2;
 uniform float floor_height = 3.5;
 uniform float window_width = 4.0;
 uniform vec3 window_color : source_color = vec3(1.0, 0.78, 0.5);
@@ -31,8 +35,9 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	bool wall = UV.x > 0.5 && abs(world_normal.y) < 0.5;
-	ROUGHNESS = wall ? 0.6 : 0.22;
-	SPECULAR = 0.5;
+	bool dry_ground = UV.x < -0.5;
+	ROUGHNESS = dry_ground ? ground_roughness : (wall ? 0.6 : 0.22);
+	SPECULAR = dry_ground ? ground_specular : 0.5;
 	vec3 emit = COLOR.rgb * COLOR.a * glow;
 	if (wall) {
 		float along = world_pos.x * world_normal.z - world_pos.z * world_normal.x;

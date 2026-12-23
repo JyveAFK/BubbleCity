@@ -43,6 +43,8 @@ const COL_LOTS: Dictionary[int, Color] = {
 	CityCellData.LotType.CONTAINERS: Color(0.22, 0.22, 0.24, 0.02),
 	CityCellData.LotType.EMPTY: Color(0.2, 0.2, 0.2, 0.0),
 }
+## UV that marks natural ground (hills, mountains, fields): blockout.gdshader draws it rough, not wet.
+const VC2_UV_DRY: Vector2 = Vector2(-1.0, 0.0)
 const COL_BORDER: Color = Color(1.0, 0.15, 0.75, 2.5)
 const COL_POI: Color = Color(0.2, 0.95, 1.0, 3.0)
 
@@ -110,7 +112,8 @@ static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder) -> voi
 		if not bolInside:
 			# Squares on the outline are clipped to it, so they meet the next cell exactly.
 			pckSquare = CityGeom.clip_convex(pckSquare, objData.pckPolygon)
-		objOut.flat(pckSquare, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)])
+		objOut.flat(pckSquare, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)],
+			Vector2.ZERO if intBand == CityRegion.Band.WATER else VC2_UV_DRY)
 
 
 ## A district with no city that the coast crosses (CityLayout._trace_coast): water under the
@@ -120,7 +123,7 @@ static func _build_coast(objData: CityCellData, objOut: CityMeshBuilder) -> void
 	objOut.flat(objData.pckPolygon, objData.fltWaterLevel, COL_BANDS[CityRegion.Band.WATER])
 	for intI: int in range(objData.arrLandPieces.size()):
 		var intBand: int = objData.pckLandBands[intI] if intI < objData.pckLandBands.size() else CityRegion.Band.PLAINS
-		objOut.flat(objData.arrLandPieces[intI], 0.0, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)])
+		objOut.flat(objData.arrLandPieces[intI], 0.0, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)], VC2_UV_DRY)
 	var fltLow: float = objData.fltWaterLevel - 2.5
 	for intI: int in range(0, objData.pckShore.size() - 1, 2):
 		var vc2P: Vector2 = objData.pckShore[intI]
