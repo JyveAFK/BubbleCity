@@ -11,6 +11,11 @@ static var objLayout: CityLayout
 
 ## The city's ground (M4): null before the world loads, which keeps the ground flat (the title).
 static var objTerrain: CityTerrainSettings
+## Per-task copies of the terrain settings (see use_task_terrain): thread id -> copy. The
+## worker threads of the streamer each use their own, so they don't queue up on the shared
+## object's reference counts. Empty on the main thread and whenever the option is off.
+static var dicTaskTerrain: Dictionary = {}
+static var objTaskMutex: Mutex = Mutex.new()
 
 
 ## Makes the ground for the running layout (the world calls this right after setting objLayout).
@@ -29,7 +34,31 @@ static func cell_size() -> float:
 static func ground_height(fltX: float, fltZ: float) -> float:
 	if objTerrain == null:
 		return 0.0
+	if not dicTaskTerrain.is_empty():
+		objTaskMutex.lock()
+		var varOwn: Variant = dicTaskTerrain.get(OS.get_thread_caller_id())
+		objTaskMutex.unlock()
+		if varOwn != null:
+			return (varOwn as CityTerrainSettings).height(fltX, fltZ)
 	return objTerrain.height(fltX, fltZ)
+
+
+## Call at the start of a worker task: from now until release_task_terrain() on the same
+## thread, ground_height() on it uses a copy of the terrain settings of its own.
+static func use_task_terrain() -> void:
+	if objTerrain == null:
+		return
+	var objCopy: CityTerrainSettings = objTerrain.thread_copy() as CityTerrainSettings
+	objTaskMutex.lock()
+	dicTaskTerrain[OS.get_thread_caller_id()] = objCopy
+	objTaskMutex.unlock()
+
+
+## Ends use_task_terrain() for the calling thread.
+static func release_task_terrain() -> void:
+	objTaskMutex.lock()
+	dicTaskTerrain.erase(OS.get_thread_caller_id())
+	objTaskMutex.unlock()
 
 
 ## Changes one district by value, from a script (DESIGN.md 3.5). It is remade at once.

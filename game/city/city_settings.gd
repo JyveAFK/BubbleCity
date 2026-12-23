@@ -162,6 +162,18 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var fltGroundStep: float = 20.0
 ## Worker threads making cells (0: one less than the processor count, at most 4).
 @export var intWorkers: int = 0
+## The frame rate to protect while cells are made (CityPacer): when frames come late, fewer
+## cells are made at once and finished ones are added less often, and it speeds up again when
+## there is room. 0 = off (always full speed). Does not cap the frame rate.
+@export_enum("Off:0", "30:30", "60:60") var intTargetFps: int = 60
+## Make cells with high-priority tasks. Godot gives low-priority ones only about 30% of its
+## worker threads, so fewer cells were being made at once than intWorkers allowed.
+@export var bolHighPriorityTasks: bool = true
+## Each cell's task uses its own copy of the terrain settings (see CityGen.use_task_terrain),
+## so the workers don't queue up on the shared one. The cells come out the same either way.
+## Off by default: on a 4-core machine it measured about 4% slower (no contention to save);
+## worth trying with many cores (set intWorkers higher too).
+@export var bolTaskTerrainCopy: bool = false
 ## Milliseconds a frame may spend adding finished cells to the scene.
 @export var fltAddBudgetMs: float = 3.0
 ## Cells whose centre is within this of the camera get collision (roads, kerbs, seawall,
