@@ -124,6 +124,10 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## One pizza shop in every square of this many by this many districts, where there is city.
 ## 0: none.
 @export var intPizzaSpacing: int = 3
+## Share of districts with a landmark building of their style's own (CityLandmarks). 0: none.
+@export_range(0.0, 1.0, 0.01) var fltLandmarkCells: float = 0.17
+## Share of those that have a second one.
+@export_range(0.0, 1.0, 0.01) var fltSecondLandmark: float = 0.35
 
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water (lots still partly in the water become

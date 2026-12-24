@@ -572,6 +572,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		if objHighways.objSeaWall.enabled():
 			objHighways.objSeaWall.clear_piers(objData)
 	objSubway.resolve_entrances(objData)
+	CityLandmarks.plan(objData, self)
 	CitySewer.plan(objData)
 	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
 	CityAddresses.assign(objData, self)

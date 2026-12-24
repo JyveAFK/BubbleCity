@@ -1057,6 +1057,29 @@ landmark districts, airports, then service stations and single-lane mountain roa
   a random address 250 m to 1.5 km away, with a beam at the door and the route on both maps.
 - **Open**: parking at pizza shops, several doors to a tower, one-way streets in routes.
 
+**Single landmark buildings** (`city_landmarks.gd`, `city_landmark_mesh.gd`; not run in Godot when written):
+
+- About one district in six has a landmark (`CitySettings.fltLandmarkCells`), and about a third of those a
+  second, different one (`fltSecondLandmark`). The kinds belong to the district's style:
+
+  | Style | Landmarks |
+  | --- | --- |
+  | Corporate core | green spire tower, twin towers with a lit skybridge |
+  | Eixample grid | mosaic corner house, iron and glass market hall |
+  | Gothic quarter | black and gold tower, striped arch front, brick corner house with a turret |
+  | Mixed fringe | neon cinema, capsule tower |
+  | Open / plaza | glasshouse, observation tower |
+  | Waterfront | lighthouse (as near the water as it fits), liner hotel |
+  | Industrial | gasholders, four-chimney power station |
+
+- Each takes a rectangle at the edge of one block facing its street; lots under it go and lots it clips are
+  trimmed. It only goes where lots already stand, so never on a highway strip, subway entrance or alley. If
+  a kind doesn't fit anywhere in the district, another of the style's kinds is tried, then it is left out.
+- Which districts are meant to have which comes from the ids alone (`CityLandmarks.kinds_of`), so the map can
+  be searched without laying districts out.
+- A gold diamond on both maps, with the name on the full map once zoomed in. They have addresses, but are
+  never the pizza shop.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in

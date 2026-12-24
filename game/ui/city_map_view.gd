@@ -26,6 +26,7 @@ const FLT_ZOOM_STEP: float = 1.2
 const FLT_NAMES_BIG: float = 0.3
 const FLT_NAMES_ALL: float = 0.7
 const INT_NAME_SIZE: int = 13
+const COL_LANDMARK: Color = Color(1.0, 0.8, 0.3)
 const COL_PIZZA: Color = Color(1.0, 0.3, 0.15)
 const COL_ROUTE: Color = Color(0.25, 0.9, 1.0)
 ## Metres a second across the full map with the pad or keys, at one pixel a metre.
@@ -101,7 +102,7 @@ func open_full() -> void:
 	fltCentreX = nodOrigin.world_x(nodCamera.global_position.x)
 	fltCentreZ = nodOrigin.world_z(nodCamera.global_position.z)
 	fltLookWait = 0.0
-	nodHelp.text = "Drag to move  ·  wheel to zoom  ·  %s to close\nWhite: subway stations  ·  orange: ways into the drains  ·  red slice: pizza shops" % GameSettings.binding_text("city_map")
+	nodHelp.text = "Drag to move  ·  wheel to zoom  ·  %s to close\nWhite: subway stations  ·  orange: ways into the drains  ·  red slice: pizza shops  ·  gold: landmarks" % GameSettings.binding_text("city_map")
 
 
 func close_full() -> void:
@@ -197,6 +198,16 @@ func _draw_marks() -> void:
 			if rctSeen.has_point(vc2P):
 				nodMarks.draw_circle(vc2P, 7.0, Color.WHITE)
 				nodMarks.draw_circle(vc2P, 4.0, Color(0.1, 0.1, 0.35))
+		for arrLandmark: Array in nodCell.arrLandmarks:
+			var vc2P: Vector2 = trnMap * (nodCell.position + (arrLandmark[1] as Vector2))
+			if rctSeen.has_point(vc2P):
+				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(0.0, -9.0), vc2P + Vector2(9.0, 0.0), vc2P + Vector2(0.0, 9.0), vc2P + Vector2(-9.0, 0.0)]), Ui.COL_CARD)
+				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(0.0, -7.0), vc2P + Vector2(7.0, 0.0), vc2P + Vector2(0.0, 7.0), vc2P + Vector2(-7.0, 0.0)]), COL_LANDMARK)
+				if bolFull and fltZoom >= FLT_NAMES_BIG:
+					var fntName: Font = get_theme_default_font()
+					var vc2At: Vector2 = vc2P + Vector2(12.0, 5.0)
+					nodMarks.draw_string_outline(fntName, vc2At, arrLandmark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE, 5, Color(Ui.COL_CARD, 0.9))
+					nodMarks.draw_string(fntName, vc2At, arrLandmark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE, COL_LANDMARK)
 		for vc2Shop: Vector2 in nodCell.pckPizza:
 			var vc2P: Vector2 = trnMap * (nodCell.position + vc2Shop)
 			if rctSeen.has_point(vc2P):
