@@ -26,6 +26,11 @@ var fltOriginZ: float = 0.0
 ## In the cell's metres: subway stations and drain entrances (drawn by CityMapView).
 var pckStations: PackedVector2Array = PackedVector2Array()
 var pckDrains: PackedVector2Array = PackedVector2Array()
+## The pizza shop's door, if the district has one (M6).
+var pckPizza: PackedVector2Array = PackedVector2Array()
+## The streets' names (M6), each once, on its longest piece: [name, Vector2 middle, angle
+## (radians, never upside down), length (metres), big road].
+var arrNames: Array = []
 
 var _pckPoints: PackedVector2Array = PackedVector2Array()
 var _pckColours: PackedColorArray = PackedColorArray()
@@ -44,12 +49,30 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 		_road(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth,
 			COL_ROADS[objRoad.intClass] if objRoad.intDeck == CityCellData.Deck.GROUND else COL_BRIDGE)
 	_highways(objData)
+	_street_names(objData)
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.bolPizza:
+				pckPizza.append(objLot.vc2Door)
 	if objData.objSewer != null:
 		for objEntrance: CitySewer.Entrance in objData.objSewer.arrEntrances:
 			pckDrains.append(objEntrance.vc2Centre)
 	if objSubway != null:
 		for objStation: CitySubway.Station in objSubway.stations_of(vc2iCell):
 			pckStations.append(Vector2(objStation.fltX - fltOriginX, objStation.fltZ - fltOriginZ))
+
+
+func _street_names(objData: CityCellData) -> void:
+	var dicLongest: Dictionary[int, CityCellData.Road] = {}
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.strName == "" or objRoad.bolOneWay:
+			continue
+		if not dicLongest.has(objRoad.intRoadId) or dicLongest[objRoad.intRoadId].length() < objRoad.length():
+			dicLongest[objRoad.intRoadId] = objRoad
+	for intId: int in dicLongest:
+		var objRoad: CityCellData.Road = dicLongest[intId]
+		arrNames.append([objRoad.strName, (objRoad.vc2A + objRoad.vc2B) * 0.5, wrapf(objRoad.direction().angle(), -PI * 0.5, PI * 0.5),
+			objRoad.length(), objRoad.intClass == CityCellData.RoadClass.ARTERIAL or objRoad.intClass == CityCellData.RoadClass.DIAGONAL])
 
 
 func _city(objData: CityCellData) -> void:

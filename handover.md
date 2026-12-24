@@ -78,6 +78,7 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
 - **M8 subway** first pass written and cloud-tested (PR below once merged): stations, loop lines, interchanges, tunnels, halls, concourse, entrances; part 2 (platform stairs, walkable entrances, trains, riding with R) in the next PR. See DESIGN.md "M8 subway (as built)".
 - **M7 sewers** first pass written (PR below once merged): tunnels under every road, trench entrances in low lots. See DESIGN.md "M7 sewers (as built)".
 - **M5 getting around** written 2026-12-24 (PR 68; first run in Godot the same day, when a camera loop at floating-origin shifts was fixed): walking, bicycle, hoverbike, car, chase camera, minimap and full map (`game/player/`, `game/ui/city_map_view.gd`). See DESIGN.md "M5 getting around (as built)".
+- **M6 POIs** started 2026-12-24 (Jyve's go), one PR per part. Addresses, pizza shops, street names on the map and a test delivery are written (not run in Godot when written). Next: single landmark buildings, whole landmark districts, airports with a debug "Find nearest", service stations and single-lane mountain roads. See DESIGN.md "M6 points of interest (as built)".
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 
 ## 7. Where to look

@@ -1038,6 +1038,25 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 - **Not yet**: street names and addresses on the map (M6), sounds for the vehicles, collision for trees,
   traffic and damage (M10).
 
+### M6 points of interest (as built)
+
+Built as separate PRs in this order (Jyve, 2026-12-24): addresses, single landmark buildings, whole
+landmark districts, airports, then service stations and single-lane mountain roads.
+
+**Addresses** (`city_addresses.gd`; not run in Godot when written):
+
+- Worked out last in `make_cell`, after the highways, shore, subway and drains have changed the streets,
+  so a door is always on a road that is there. Border roads drawn by the next district count too.
+- A building's id is district, block, piece and lot, and stays the same for a seed. House numbers are odd
+  on one side and even on the other, and narrow lots share one with a letter (14, 14b). Buildings in the
+  middle of a deep block have an address but no street in front (`Lot.bolOnStreet`).
+- **Pizza shops**: one in every 3 by 3 districts (`CitySettings.intPizzaSpacing`), a shop or a low
+  building's ground floor, with an awning and a glowing slice over the door.
+- **Maps**: pizza shops on both, street names on the full map once zoomed in.
+- **Test delivery** (`city_delivery.gd`, `city_route.gd`): tick `bolDebugTools` on the World node, then G picks
+  a random address 250 m to 1.5 km away, with a beam at the door and the route on both maps.
+- **Open**: parking at pizza shops, several doors to a tower, one-way streets in routes.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in
