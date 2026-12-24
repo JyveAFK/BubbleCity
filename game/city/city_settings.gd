@@ -128,6 +128,9 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export_range(0.0, 1.0, 0.01) var fltLandmarkCells: float = 0.17
 ## Share of those that have a second one.
 @export_range(0.0, 1.0, 0.01) var fltSecondLandmark: float = 0.35
+## Share of the gothic, fringe, open, waterfront and industrial districts that are one whole
+## landmark (CityLandmarkAreas): timber lanes, walled slum, fairground, shanty town, refinery. 0: none.
+@export_range(0.0, 1.0, 0.01) var fltLandmarkAreas: float = 0.02
 ## About one airport in this many districts (225 or more; fewer where no place fits). 0: none.
 @export var intAirportCells: int = 1000
 ## About one skyport in this many districts (25 or more). 0: none.

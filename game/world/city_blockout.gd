@@ -174,6 +174,9 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			if objLot.bolTrench:
 				continue
+			if objLot.intPart >= 0:
+				CityLandmarkAreaMesh.build(objData, objLot, objSlabs, objTall if objLot.fltHeight >= FLT_TALL else objLow, objDetails, objCol)
+				continue
 			var colLot: Color = COL_LOTS.get(objLot.intType, COL_LOTS[CityCellData.LotType.EMPTY])
 			if objLot.fltHeight <= 0.0:
 				if objBlock.bolWet and objData.bolShore:

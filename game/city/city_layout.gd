@@ -561,6 +561,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objData.intStyle = dicPlan["style"]
 	var resStyle: CityDistrictStyle = dicPlan["res_style"]
 	objData.strPoi = dicPlan["poi"]
+	objData.intArea = dicPlan["area"]
 	objData.colTint = resStyle.colTint
 	objData.fltFantasy = resStyle.fltFantasyAmount
 	objData.fltGridAngle = dicPlan["angle"]
@@ -590,6 +591,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 			objHighways.objSeaWall.clear_piers(objData)
 	objSubway.resolve_entrances(objData)
 	CityLandmarks.plan(objData, self)
+	CityLandmarkAreas.plan(objData, self)
 	CitySewer.plan(objData)
 	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
 	CityAddresses.assign(objData, self)
@@ -598,7 +600,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 
 ## What a district is before anything is laid out in it, from its id, the seed, the region
 ## and its override only: {seed, style, res_style (the style's values with the override on
-## top), poi, angle (radians), grid}. Neighbours ask it too, to find where this district's
+## top), poi, area (CityLandmarkAreas.Area or -1), angle (radians), grid}. Neighbours ask it too, to find where this district's
 ## streets meet their shared border, so it must stay exactly what make_cell uses.
 func cell_plan(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 	var resOverride: CityCellOverride = cell_override(vc2iCell)
@@ -608,10 +610,15 @@ func cell_plan(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 	var intStyle: int = pick_style(vc2iCell, pckPoly)
 	var resStyle: CityDistrictStyle = resSettings.style(intStyle)
 	var strPoi: String = ""
+	if resOverride != null and resOverride.intStyle >= 0:
+		intStyle = resOverride.intStyle
+		resStyle = resSettings.style(intStyle)
+	var intArea: int = CityLandmarkAreas.area_of(self, vc2iCell, intStyle, resOverride)
+	if intArea >= 0:
+		# An override can ask for one in a district of another style.
+		intStyle = CityLandmarkAreas.ARR_STYLE[intArea]
+		resStyle = CityLandmarkAreas.adjust(resSettings.style(intStyle), intArea)
 	if resOverride != null:
-		if resOverride.intStyle >= 0:
-			intStyle = resOverride.intStyle
-			resStyle = resSettings.style(intStyle)
 		resStyle = _style_with_override(resStyle, resOverride)
 		strPoi = resOverride.strPoi
 	var arrSite: Array[float] = site_world(vc2iCell)
@@ -620,7 +627,7 @@ func cell_plan(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 	if resOverride != null and resOverride.fltGridAngleDegrees >= 0.0:
 		fltAngle = deg_to_rad(resOverride.fltGridAngleDegrees)
 	var dicGrid: Dictionary = _grid_for(pckPoly, site_local(vc2iCell, vc2iCell), fltAngle, intSeed, resStyle)
-	return {"seed": intSeed, "style": intStyle, "res_style": resStyle, "poi": strPoi, "angle": fltAngle, "grid": dicGrid}
+	return {"seed": intSeed, "style": intStyle, "res_style": resStyle, "poi": strPoi, "area": intArea, "angle": fltAngle, "grid": dicGrid}
 
 
 ## True if water is inside the district or within the waterfront width of its outline.

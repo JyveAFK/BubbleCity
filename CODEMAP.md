@@ -24,9 +24,10 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_names.gd`: made-up street names.
 - `city_addresses.gd`: every building's door, house number and street, its stable id, and which building is the pizza shop (M6). Made at the end of `make_cell`; ask `of_cell`, `find`, `pick`.
 - `city_landmarks.gd`: landmark buildings (M6): the kinds by district style, which districts have one (`kinds_of`, from the ids alone, for map searches) and where they stand (`plan`, in `make_cell`).
+- `city_landmark_areas.gd`: whole landmark districts (M6): which districts are one (`area_of`, `find_area`, from the ids alone), their street grid (`adjust`) and the parts in their blocks (`plan`, in `make_cell`).
 - `city_airports.gd`: airports and skyports (M6): where they are from the seed alone (`site`, `near_cell`), the level ground (`level_ground`, asked by `CityGen.ground_height`), district styles by the runway, the road round the wall, and low buildings under the way in (`ceiling`).
 - `city_country.gd`: outside the city (M6): service stations beside the highways and single-lane mountain roads to one lone place; finds their way (`lane_of_station`, `lane_of_village`) and fills cells with no city (`plan`). `CityHighways._place_station` picks the spot on the highway.
-- `city_finder.gd`: the nearest airport, skyport, landmark, service station or mountain road to a spot, for the debug "Find nearest" (M6). Slow: worker thread only.
+- `city_finder.gd`: the nearest airport, skyport, landmark, whole landmark district, service station or mountain road to a spot, for the debug "Find nearest" (M6). Slow: worker thread only.
 - `city_route.gd`: the way along the streets between two spots, over the districts it is given (M6).
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
@@ -72,6 +73,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_subway_mesh.gd`: meshes the subway into the "subway" surface (render layer 2) and collision: tunnels, platform halls, concourse hub and extra interchange rooms with their corridors, stairs (with sealed doorway portals), entrance buildings.
 - `city_trains.gd`: moving subway trains near the camera (built from `CitySubway.train_at`) and riding them (R key, `FlyCamera.bolFrozen`).
 - `city_landmark_mesh.gd`: builds the 15 landmark buildings, one function each, in a frame facing the street (M6).
+- `city_landmark_area_mesh.gd`: builds the parts of the whole landmark districts (timber houses, slum towers, fairground rides, container homes, refinery plant), one function each (M6).
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.
 - `city_delivery.gd`: a test delivery (G, only with `bolDebugTools` on the World node): a random address, a beam at its door, and the route for the maps (M6).
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers, service station, radio mast, observatory); village-only buildings carry ModelOverride ids.

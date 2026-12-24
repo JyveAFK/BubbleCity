@@ -1040,8 +1040,8 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 
 ### M6 points of interest (as built)
 
-Built as separate PRs in this order (Jyve, 2026-12-24): addresses, single landmark buildings, whole
-landmark districts, airports, then service stations and single-lane mountain roads.
+Built as separate PRs in this order (Jyve, 2026-12-24): addresses, single landmark buildings,
+airports, service stations and single-lane mountain roads, then whole landmark districts.
 
 **Addresses** (`city_addresses.gd`; not run in Godot when written):
 
@@ -1116,6 +1116,27 @@ landmark districts, airports, then service stations and single-lane mountain roa
   road lies on the ground as it is (no cuttings), so short bits can be steeper and it tilts on side slopes.
 - **Seattle preset**: no villages lie near its mountains, so mountain roads there start at service stations.
 - **Maps and Find nearest** show and find both.
+
+**Whole landmark districts** (`city_landmark_areas.gd`, `city_landmark_area_mesh.gd`; not run in Godot when written):
+
+- About one district in 50 of the five styles below (`CitySettings.fltLandmarkAreas`, 0.02) is given over to one
+  thing. Corporate core and Eixample have none: Jyve dropped the stepped pyramid and the unfinished basilica.
+
+  | Style | District |
+  | --- | --- |
+  | Gothic | Crooked timber lanes: bent, narrow cobbled lanes through the blocks, between leaning half-timbered houses whose upper floors overhang the shops |
+  | Mixed fringe | Walled slum: towers packed wall to wall, hung with cages and tin sheds, behind a patched wall |
+  | Open | Night fairground: big wheel, coaster, big top, carousel, swing tower, helter skelter, dodgems (no cars), stalls, lit gates |
+  | Waterfront | Shanty town: homes in stacked containers, beached boats, tin shacks |
+  | Industrial | Refinery: flare stacks, columns, furnaces, gas spheres, tanks, pipe racks |
+
+- Which districts they are comes from the ids alone, and `CityLayout.cell_plan` gives them their own block and
+  street sizes, so neighbours still meet their streets and the map can find them without building them.
+- Never the pizza shop's district, nor one near an airport or skyport, and no single landmarks stand in one.
+- Each thing is a `Lot` with an `intPart`, placed after highways, shore and subway entrances have taken their
+  space, and only where the block's own lots stood. Homes get addresses; rides and plant do not.
+- `CityCellOverride.intLandmarkArea` forces one on a district of any style, or none.
+- **Maps and Find nearest** show and find them by name.
 
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 

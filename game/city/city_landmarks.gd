@@ -74,6 +74,8 @@ static func kinds_of(objLayout: CityLayout, vc2iCell: Vector2i) -> Array[int]:
 	if resOverride != null and resOverride.intStyle >= 0:
 		intStyle = resOverride.intStyle
 	var arrOut: Array[int] = wanted(objLayout, vc2iCell, intStyle)
+	if not arrOut.is_empty() and CityLandmarkAreas.area_of(objLayout, vc2iCell, intStyle, resOverride) >= 0:
+		return arrNone
 	return arrOut if arrOut.is_empty() or objLayout.objAirports.near_cell(vc2iCell).is_empty() else arrNone
 
 
@@ -92,8 +94,8 @@ static func landmarks_in(objData: CityCellData) -> Array[CityCellData.Lot]:
 ## Puts the district's landmarks in (call once its streets are final, before the drains).
 static func plan(objData: CityCellData, objLayout: CityLayout) -> void:
 	var arrWanted: Array[int] = wanted(objLayout, objData.vc2iCell, objData.intStyle)
-	# None by an airport: buildings there are kept low.
-	if arrWanted.is_empty() or not objData.arrLowSites.is_empty():
+	# None by an airport (buildings there are kept low) or in a whole landmark district.
+	if arrWanted.is_empty() or not objData.arrLowSites.is_empty() or objData.intArea >= 0:
 		return
 	var arrLeft: Array = (ARR_BY_STYLE[objData.intStyle] as Array).duplicate()
 	for intKind: int in arrWanted:
