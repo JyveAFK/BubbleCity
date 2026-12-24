@@ -6,7 +6,8 @@ extends RefCounted
 ## out, to see where its landmark really stands. Slow the first time: call find() on a worker
 ## thread.
 
-## What to look for: these, then every CityLandmarks.Kind (its number + INT_FIRST_KIND).
+## What to look for: these, then every CityLandmarks.Kind (its number + INT_FIRST_KIND), then every
+## CityLandmarkAreas.Area.
 const INT_AIRPORT: int = 0
 const INT_SKYPORT: int = 1
 const INT_ANY_LANDMARK: int = 2
@@ -16,6 +17,8 @@ const INT_FIRST_KIND: int = 5
 ## How far out it looks: squares (airports, skyports) and districts (landmarks) each way.
 const ARR_RINGS: Array[int] = [5, 8]
 const INT_CELL_RINGS: int = 45
+## The same for whole landmark districts, which are rarer (and need no laying out to tell).
+const INT_AREA_RINGS: int = 80
 ## The same for highways (districts) and villages (their own squares).
 const INT_ROUTE_RINGS: int = 75
 const INT_VILLAGE_RINGS: int = 10
@@ -30,6 +33,7 @@ var bolStop: bool = false
 static func names() -> Array[String]:
 	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark", "Service station", "Mountain road"]
 	arrOut.append_array(CityLandmarks.STR_NAMES)
+	arrOut.append_array(CityLandmarkAreas.STR_NAMES)
 	return arrOut
 
 
@@ -42,6 +46,9 @@ func find(objLayout: CityLayout, intWhat: int, fltX: float, fltZ: float) -> Arra
 		return _find_site(objLayout, CityAirports.Kind.SKYPORT, fltX, fltZ)
 	if intWhat == INT_SERVICE_STATION or intWhat == INT_MOUNTAIN_ROAD:
 		return _find_country(objLayout, intWhat == INT_MOUNTAIN_ROAD, fltX, fltZ)
+	var intArea: int = intWhat - INT_FIRST_KIND - CityLandmarks.STR_NAMES.size()
+	if intArea >= 0:
+		return _find_area(objLayout, intArea, fltX, fltZ)
 	return _find_landmark(objLayout, intWhat - INT_FIRST_KIND, fltX, fltZ)
 
 
@@ -152,6 +159,39 @@ func _find_landmark(objLayout: CityLayout, intKind: int, fltX: float, fltZ: floa
 					fltBest = fltFar
 					arrBest = [CityLandmarks.STR_NAMES[objLot.intLandmark], fltAtX, fltAtZ, fltFar]
 	return arrBest
+
+
+## The nearest whole landmark district of a kind: the street nearest its middle.
+func _find_area(objLayout: CityLayout, intArea: int, fltX: float, fltZ: float) -> Array:
+	var vc2iBest: Vector2i = Vector2i.ZERO
+	var fltBest: float = INF
+	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
+	for intRing: int in range(INT_AREA_RINGS + 1):
+		if float(intRing - 2) * objLayout.fltCell > fltBest:
+			break
+		for vc2iCell: Vector2i in _ring(vc2iHere, intRing):
+			if bolStop:
+				return []
+			if vc2iCell == vc2iHere or CityLandmarkAreas.find_area(objLayout, vc2iCell) != intArea:
+				continue
+			var arrMid: Array[float] = objLayout.site_world(vc2iCell)
+			var fltFar: float = Vector2(arrMid[0] - fltX, arrMid[1] - fltZ).length()
+			if fltFar < fltBest:
+				fltBest = fltFar
+				vc2iBest = vc2iCell
+	if fltBest == INF:
+		return []
+	var objData: CityCellData = objLayout.make_cell(vc2iBest)
+	var vc2At: Vector2 = objData.vc2Site
+	var fltNear: float = INF
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		var vc2Q: Vector2 = CityGeom.closest_on_segment(objData.vc2Site, objRoad.vc2A, objRoad.vc2B)
+		if objRoad.intDeck == CityCellData.Deck.GROUND and vc2Q.distance_to(objData.vc2Site) < fltNear:
+			fltNear = vc2Q.distance_to(objData.vc2Site)
+			vc2At = vc2Q
+	var fltAtX: float = objData.fltOriginX + vc2At.x
+	var fltAtZ: float = objData.fltOriginZ + vc2At.y
+	return [CityLandmarkAreas.STR_NAMES[intArea], fltAtX, fltAtZ, Vector2(fltAtX - fltX, fltAtZ - fltZ).length()]
 
 
 ## The squares exactly intRing away from one (itself for 0).

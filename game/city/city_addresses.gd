@@ -66,13 +66,13 @@ static func assign(objData: CityCellData, objLayout: CityLayout) -> void:
 
 
 static func has_building(objLot: CityCellData.Lot) -> bool:
-	return objLot.fltHeight > 0.0 and not objLot.bolTrench
+	return objLot.fltHeight > 0.0 and not objLot.bolTrench and (objLot.intPart < 0 or CityLandmarkAreas.ARR_HOMES.has(objLot.intPart))
 
 
 static func _address(objData: CityCellData, objLayout: CityLayout, objLot: CityCellData.Lot, arrRoads: Array[CityCellData.Road],
 		fltReach: float, dicUsed: Dictionary[String, int]) -> void:
 	# A landmark's door is the middle of its front already; the others get the point nearest a street.
-	var bolLandmark: bool = objLot.intLandmark >= 0
+	var bolLandmark: bool = objLot.intLandmark >= 0 or objLot.intPart >= 0
 	var vc2C: Vector2 = objLot.vc2Door if bolLandmark else CityGeom.centroid(objLot.pckPolygon)
 	var objNearest: CityCellData.Road = null
 	var vc2OnRoad: Vector2 = vc2C

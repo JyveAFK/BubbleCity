@@ -118,6 +118,11 @@ class Lot:
 	## A landmark building (M6): its CityLandmarks.Kind, or -1; and the way its front faces.
 	var intLandmark: int = -1
 	var vc2Front: Vector2 = Vector2.RIGHT
+	## Part of a whole landmark district (M6): its CityLandmarkAreas.Part, or -1; its ground along
+	## its front and back from it; and how high footbridges to the next one can be (0: none).
+	var intPart: int = -1
+	var vc2Size: Vector2 = Vector2.ZERO
+	var fltJoin: float = 0.0
 	## A sewer access candidate (DESIGN.md 3.4): no tall building, near an alley, back from the
 	## main roads.
 	var bolSewerCandidate: bool = false
@@ -161,6 +166,8 @@ var fltDensity: float = 0.0
 var fltGridAngle: float = 0.0
 var intSeed: int = 0
 var strPoi: String = ""
+## The whole landmark district it is (M6, CityLandmarkAreas.Area), or -1.
+var intArea: int = -1
 var arrRoads: Array[Road] = []
 var arrJunctions: Array[Junction] = []
 var arrBlocks: Array[Block] = []

@@ -11,6 +11,10 @@ extends Resource
 ## A CityDistrictStyle.Style (-1: as generated).
 @export_enum("As generated:-1", "Corporate core:0", "Eixample grid:1", "Gothic quarter:2", "Mixed fringe:3",
 	"Open / plaza:4", "Waterfront:5") var intStyle: int = -1
+## Makes it a whole landmark district (CityLandmarkAreas.Area) or keeps it from being one; it
+## then has that area's own style.
+@export_enum("As generated:-1", "None:-2", "Crooked timber lanes:0", "Walled slum:1", "Night fairground:2", "Shanty town:3",
+	"Refinery:4") var intLandmarkArea: int = -1
 ## Re-rolls just this cell (-1: its own seed).
 @export var intSeed: int = -1
 ## The street grid's angle, degrees (-1: as generated).

@@ -516,7 +516,7 @@ static func _lot_buckets(objData: CityCellData) -> Dictionary[Vector2i, Array]:
 	var dicOut: Dictionary[Vector2i, Array] = {}
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
-			if objLot.fltHeight <= 0.0 or objLot.intType == CityCellData.LotType.KIOSK or objLot.intLandmark >= 0:
+			if objLot.fltHeight <= 0.0 or objLot.intType == CityCellData.LotType.KIOSK or objLot.intLandmark >= 0 or objLot.intPart >= 0:
 				continue
 			var rctBox: Rect2 = CityStreets._box(objLot.pckPolygon)
 			for intZ: int in range(floori(rctBox.position.y / FLT_BUCKET), floori(rctBox.end.y / FLT_BUCKET) + 1):
