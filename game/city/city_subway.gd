@@ -506,8 +506,9 @@ func stations_of(vc2iCell: Vector2i) -> Array[Station]:
 ## real roads, junctions and lots. A site on a road, a junction mouth or a side street slides along the
 ## road (or to its other side) to the nearest clear spot; lots under the house and stair are removed.
 ## Deterministic from the district's data, so whoever asks first gets the same answer.
+## With the subway off only an airport's own station keeps its ground free (M6), for later.
 func resolve_entrances(objData: CityCellData) -> void:
-	if not enabled():
+	if not enabled() and objData.arrLowSites.is_empty():
 		return
 	var vc2iCell: Vector2i = objData.vc2iCell
 	var fltCx: float = (float(vc2iCell.x) + 0.5) * objLayout.fltCell
@@ -516,7 +517,7 @@ func resolve_entrances(objData: CityCellData) -> void:
 	for intDy: int in range(-1, 2):
 		for intDx: int in range(-1, 2):
 			var objS: Station = station(vc2iSquare + Vector2i(intDx, intDy))
-			if objS == null:
+			if objS == null or (not enabled() and not objLayout.objAirports.keeps_station(objS)):
 				continue
 			for objE: Entrance in objS.arrEntrances:
 				if objE.vc2iCell != vc2iCell:

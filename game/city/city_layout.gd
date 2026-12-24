@@ -70,6 +70,8 @@ var imgHeightMap: Image
 var objHighways: CityHighways
 ## The subway's stations and loop lines (CitySubway).
 var objSubway: CitySubway
+## Airports and skyports (M6).
+var objAirports: CityAirports
 
 
 ## Call on the main thread (it reads textures). resSettingsIn is used as it is (the world
@@ -83,6 +85,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	objRegion = CityRegion.new(resPreset, intLayoutSeed, resSettings.arrWaterOverrides)
 	objHighways = CityHighways.new(self, resSettings, objRegion, intLayoutSeed)
 	objSubway = CitySubway.new(self, resSettings, intLayoutSeed)
+	objAirports = CityAirports.new(self, resSettings, intLayoutSeed)
 	for resOverride: CityCellOverride in resSettings.arrCellOverrides:
 		if resOverride != null:
 			dicCellOverrides[resOverride.vc2iCell] = resOverride
@@ -123,6 +126,7 @@ func add_water_override(resOverride: CityWaterOverride) -> void:
 	dicBuilt.clear()
 	dicTerrain.clear()
 	objMutex.unlock()
+	objAirports.clear()
 	var arrIds: Array[Vector2i] = []
 	cells_changed.emit(arrIds)
 
@@ -300,10 +304,16 @@ func _best_density(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> float:
 	return fltBest
 
 
-## The style a district gets from the region (before overrides): towers where the city is
+## The style a district gets (before overrides): the one an airport there needs, or natural_style.
+func pick_style(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> int:
+	var intStyle: int = objAirports.style_of(vc2iCell)
+	return intStyle if intStyle >= 0 else natural_style(vc2iCell, pckPoly)
+
+
+## The style a district gets from the region: towers where the city is
 ## densest, Eixample and gothic patches in the middle, fringe and parks where it thins, and
 ## the waterfront on the shore.
-func pick_style(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> int:
+func natural_style(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> int:
 	var fltDensity: float = _best_density(vc2iCell, pckPoly)
 	var arrSite: Array[float] = site_world(vc2iCell)
 	var fltStyle: float = objRegion.style_noise(arrSite[0], arrSite[1])
@@ -565,9 +575,11 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	_mark_sewer_candidates(objData)
 	_cut_roads_at_water(objData, dicAvenues)
 	CityHighwayStreets.apply(objData, objHighways)
+	objAirports.apply(objData)
 	if objData.bolShore:
 		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, maxf(resSettings.fltShoreParkWidth, 0.0))
 		CityPort.plan(objData, objRegion)
+		CityAirports.clear_piers(objData)
 		CityHighwayStreets.clear_piers(objData, objHighways)
 		if objHighways.objSeaWall.enabled():
 			objHighways.objSeaWall.clear_piers(objData)

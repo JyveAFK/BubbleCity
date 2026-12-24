@@ -18,6 +18,9 @@ const COL_LINK: Color = Color(0.25, 0.6, 0.35)
 const COL_WALL: Color = Color(0.62, 0.16, 0.16)
 const COL_PARK: Color = Color(0.12, 0.27, 0.15)
 const COL_PIER: Color = Color(0.45, 0.45, 0.46)
+const COL_AIRPORT: Color = Color(0.1, 0.2, 0.13)
+const COL_RUNWAY: Color = Color(0.72, 0.74, 0.78)
+const COL_APRON: Color = Color(0.36, 0.37, 0.4)
 const COL_BUILDING: Color = Color(0.95, 0.75, 0.45)
 
 var vc2iCell: Vector2i = Vector2i.ZERO
@@ -28,7 +31,7 @@ var pckStations: PackedVector2Array = PackedVector2Array()
 var pckDrains: PackedVector2Array = PackedVector2Array()
 ## The pizza shop's door, if the district has one (M6).
 var pckPizza: PackedVector2Array = PackedVector2Array()
-## Landmarks (M6): [name, Vector2 middle].
+## Landmarks, airports and skyports (M6): [name, Vector2 middle].
 var arrLandmarks: Array = []
 ## The streets' names (M6), each once, on its longest piece: [name, Vector2 middle, angle
 ## (radians, never upside down), length (metres), big road].
@@ -45,6 +48,7 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 	fltOriginZ = objData.fltOriginZ
 	if objData.bolBuilt:
 		_city(objData)
+		_airports(objData)
 	else:
 		_country(objData)
 	for objRoad: CityCellData.Road in objData.arrRoads:
@@ -93,6 +97,38 @@ func _city(objData: CityCellData) -> void:
 		if objBlock.bolWet:
 			continue # Partly in the water: the land under it shows.
 		_fan(objBlock.pckPolygon, COL_PARK if objBlock.intType == CityCellData.BlockType.PARK else colBlock)
+
+
+## The part of an airport or skyport (M6) in this district: its walled ground, runway, taxiway,
+## landing pads and buildings. Its name goes with the district its middle is in.
+func _airports(objData: CityCellData) -> void:
+	for objSite: CityAirports.Site in objData.arrLowSites:
+		if not objSite.dicCells.has(objData.vc2iCell):
+			continue
+		var vc2H: Vector2 = objSite.vc2Half
+		_site_box(objData, objSite, -vc2H.x, vc2H.x, -vc2H.y, vc2H.y, COL_AIRPORT)
+		if objSite.intKind == CityAirports.Kind.AIRPORT:
+			var fltRun: float = CityAirports.FLT_RUNWAY_HALF
+			var fltT: float = CityAirports.FLT_BUILDING_T
+			_site_box(objData, objSite, -fltRun, fltRun, CityAirportMesh.FLT_TAXI_T - 10.0, CityAirportMesh.FLT_TAXI_T + 10.0, COL_APRON)
+			_site_box(objData, objSite, -fltRun, fltRun, CityAirports.FLT_RUNWAY_T - 22.0, CityAirports.FLT_RUNWAY_T + 22.0, COL_RUNWAY)
+			_site_box(objData, objSite, objSite.fltTerminal - CityAirports.FLT_TERMINAL_HALF, objSite.fltTerminal + CityAirports.FLT_TERMINAL_HALF, fltT - 21.0, fltT + 21.0, COL_BUILDING)
+			for fltHangar: float in objSite.pckHangars:
+				_site_box(objData, objSite, fltHangar - 26.0, fltHangar + 26.0, fltT - 21.0, fltT + 26.0, COL_BUILDING)
+			_site_box(objData, objSite, objSite.fltTower - 8.0, objSite.fltTower + 8.0, fltT - 8.0, fltT + 8.0, COL_BUILDING)
+		else:
+			for fltPad: float in [-50.0, 0.0, 50.0]:
+				_site_box(objData, objSite, fltPad - 17.0, fltPad + 17.0, -45.0, -11.0, COL_RUNWAY)
+			_site_box(objData, objSite, -50.0, 6.0, 21.0, 39.0, COL_BUILDING)
+		var vc2Mid: Vector2 = objSite.in_cell(objData, Vector2.ZERO)
+		if CityGeom.contains_convex(objData.pckPolygon, vc2Mid):
+			arrLandmarks.append([objSite.strName, vc2Mid])
+
+
+## A rectangle in a site's own frame, cut to this district.
+func _site_box(objData: CityCellData, objSite: CityAirports.Site, fltS0: float, fltS1: float, fltT0: float, fltT1: float, colIn: Color) -> void:
+	_fan(CityGeom.clip_convex(PackedVector2Array([objSite.in_cell(objData, Vector2(fltS0, fltT0)), objSite.in_cell(objData, Vector2(fltS1, fltT0)),
+		objSite.in_cell(objData, Vector2(fltS1, fltT1)), objSite.in_cell(objData, Vector2(fltS0, fltT1))]), objData.pckPolygon), colIn)
 
 
 func _country(objData: CityCellData) -> void:

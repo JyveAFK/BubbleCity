@@ -1000,7 +1000,7 @@ func _survey(objRoute: Route) -> void:
 		var fltG: float = -INF
 		for fltSide: float in [0.0, 1.0, -1.0]:
 			var vc2Off: Vector2 = vc2N * (fltSide * objRoute.fltHalf)
-			fltG = maxf(fltG, CityGen.ground_height(arrW[0] + vc2Off.x, arrW[1] + vc2Off.y))
+			fltG = maxf(fltG, CityGen.natural_height(arrW[0] + vc2Off.x, arrW[1] + vc2Off.y))
 		var bolWet: bool = objRegion.is_water(arrW[0], arrW[1])
 		objRoute.pckWet.append(1 if bolWet else 0)
 		objRoute.pckGround.append(maxf(fltG, 0.0) if bolWet else fltG)
@@ -1256,7 +1256,7 @@ func _corner_need(arrIds: Array[Vector2i]) -> float:
 				var vc2N: Vector2 = right_of(arrGates[intA].bezier_derivative(arrGates[intA] - arrOut[intA] * fltHandle, arrGates[intB] - arrOut[intB] * fltHandle, arrGates[intB], fltT).normalized())
 				for fltSide: float in [0.0, 20.0, -20.0]:
 					var arrW: Array[float] = _world(arrIds[0], vc2P + vc2N * fltSide)
-					fltOut = maxf(fltOut, CityGen.ground_height(arrW[0], arrW[1]) + FLT_INTERCHANGE_RAISE)
+					fltOut = maxf(fltOut, CityGen.natural_height(arrW[0], arrW[1]) + FLT_INTERCHANGE_RAISE)
 	objMutex.lock()
 	if dicCornerNeed.size() > 2000:
 		dicCornerNeed.clear()
@@ -1379,7 +1379,7 @@ func _island_room(objRoute: Route, fltS: float, fltOff: float, fltRelief: float)
 		for fltSide: float in [0.0, 33.0, -33.0, 45.0, -45.0]:
 			var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltAt) + objRoute.right_at(fltAt) * (fltOff + fltSide))
 			if not objRegion.is_water(arrW[0], arrW[1]) and objLayout.cell_builds(objLayout.cell_at(arrW[0], arrW[1])):
-				var fltG: float = CityGen.ground_height(arrW[0], arrW[1])
+				var fltG: float = CityGen.natural_height(arrW[0], arrW[1])
 				fltLow = minf(fltLow, fltG)
 				fltHigh = maxf(fltHigh, fltG)
 				if fltHigh - fltLow > fltRelief:
@@ -1530,7 +1530,7 @@ func _wall_ground(fltX: float, fltZ: float) -> bool:
 ## The evened-out ground at a world point that a wall's height is measured from.
 func wall_base(fltX: float, fltZ: float) -> float:
 	return _lattice(fltX, fltZ, FLT_WALL_GROUND, func(intX: int, intZ: int) -> float:
-		return maxf(CityGen.ground_height(float(intX) * FLT_WALL_GROUND, float(intZ) * FLT_WALL_GROUND), 0.0))
+		return maxf(CityGen.natural_height(float(intX) * FLT_WALL_GROUND, float(intZ) * FLT_WALL_GROUND), 0.0))
 
 
 ## How high a wall stands over wall_base there: slow noise between the two heights set, so walls
@@ -1835,7 +1835,7 @@ func _gentle(objRoute: Route, bolStart: bool, fltTerm: float) -> bool:
 		var fltHigh: float = -INF
 		for fltSide: float in [0.0, 22.0, -22.0]:
 			var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltS) + objRoute.right_at(fltS) * fltSide)
-			var fltG: float = maxf(CityGen.ground_height(arrW[0], arrW[1]), 0.0)
+			var fltG: float = maxf(CityGen.natural_height(arrW[0], arrW[1]), 0.0)
 			fltLow = minf(fltLow, fltG)
 			fltHigh = maxf(fltHigh, fltG)
 		if intI == -1:
