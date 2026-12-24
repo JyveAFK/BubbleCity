@@ -264,9 +264,11 @@ func _hud_text() -> String:
 		vc2iHudCell = vc2iCell
 		dicHudCell = objLayout.cell_summary(vc2iCell)
 	var strLand: String = CityTerrainType.STR_TYPE_NAMES[CityGen.terrain_at(fltX, fltZ)]
+	# The fly camera's speed only means something while flying.
+	var strFlySpeed: String = "" if nodPlayer.bolPlaying else "   ·   " + _speed_text(nodCamera.fltSpeed)
 	var arrLines: Array[String] = [
-		"Seed %d   ·   %s   ·   %s   ·   %s" % [resCitySettings.intMasterSeed, CityNight.short_name(GameSettings.intTimeOfNight),
-			objLayout.objRegion.resPreset.strName, _speed_text(nodCamera.fltSpeed)],
+		"Seed %d   ·   %s   ·   %s%s" % [resCitySettings.intMasterSeed, CityNight.short_name(GameSettings.intTimeOfNight),
+			objLayout.objRegion.resPreset.strName, strFlySpeed],
 		"World x %s  z %s m   ·   height %.0f m   ·   %s km from the start" % [_big(fltX), _big(fltZ),
 			vc3At.y - CityGen.ground_height(fltX, fltZ), _big(sqrt(fltX * fltX + fltZ * fltZ) / 1000.0, 1)],
 		"District %d, %d   ·   %s   ·   density %.2f   ·   %s" % [vc2iCell.x, vc2iCell.y, dicHudCell.get("style_name", "?"),
