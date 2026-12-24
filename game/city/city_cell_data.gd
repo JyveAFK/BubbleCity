@@ -106,11 +106,15 @@ class Lot:
 	var fltHeight: float = 0.0
 	## Share of windows lit at night (0 to 1).
 	var fltLit: float = 0.5
-	## The door: a point on the lot's edge facing its street, the address on it.
+	## The door: a point on the lot's edge facing its street, the address on it (CityAddresses).
 	var vc2Door: Vector2
 	var intNumber: int = 0
 	var strStreet: String = ""
 	var strAddress: String = ""
+	## The door opens onto its street's pavement (not into the middle of a deep block).
+	var bolOnStreet: bool = false
+	## The neighbourhood's pizza shop (M6): a sign over the door, a mark on the map.
+	var bolPizza: bool = false
 	## A sewer access candidate (DESIGN.md 3.4): no tall building, near an alley, back from the
 	## main roads.
 	var bolSewerCandidate: bool = false

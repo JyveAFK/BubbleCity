@@ -562,7 +562,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	_finish_near_junctions(objData)
 	_make_blocks(objData, resStyle, dicGrid, pckInsets, arrDiagonals)
 	_separate_walls(objData)
-	_make_addresses(objData)
+	_mark_sewer_candidates(objData)
 	_cut_roads_at_water(objData, dicAvenues)
 	CityHighwayStreets.apply(objData, objHighways)
 	if objData.bolShore:
@@ -574,6 +574,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objSubway.resolve_entrances(objData)
 	CitySewer.plan(objData)
 	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
+	CityAddresses.assign(objData, self)
 	return objData
 
 
@@ -1008,6 +1009,7 @@ func _make_virtual_roads(objData: CityCellData, dicAvenues: Dictionary) -> void:
 			objBorder.intLanes = 2 if bolArterial else 1
 			objBorder.intBorderEdge = intI
 			objBorder.intRoadId = _edge_id(objData.vc2iCell, vc2iOther)
+			objBorder.strName = CityNames.road_name(objBorder.intRoadId, objBorder.intClass)
 			objData.arrVirtualRoads.append(objBorder)
 			continue
 		# This cell draws this border: where do the neighbour's streets meet it?
@@ -1535,12 +1537,11 @@ func _height_map_factor(objData: CityCellData, vc2Local: Vector2) -> float:
 	return 1.0 + resSettings.fltHeightMapBoost * imgHeightMap.get_pixel(intX, intY).get_luminance()
 
 
-# ---------------------------------------------------------------- addresses and water
+# ---------------------------------------------------------------- drain entrances and water
 
-## Every lot with a building gets a door on its nearest street and an address on it
-## (house numbers run along the road the same way in every cell), and sewer access
-## candidates are marked.
-func _make_addresses(objData: CityCellData) -> void:
+## Marks the lots a drain's trench entrance could go in (CitySewer): low buildings near an
+## alley, back from the main roads.
+func _mark_sewer_candidates(objData: CityCellData) -> void:
 	var arrAlleys: Array[CityCellData.Road] = []
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		if objRoad.intClass == CityCellData.RoadClass.ALLEY:
@@ -1553,25 +1554,14 @@ func _make_addresses(objData: CityCellData) -> void:
 				continue
 			var vc2C: Vector2 = CityGeom.centroid(objLot.pckPolygon)
 			var objNearest: CityCellData.Road = null
-			var vc2OnRoad: Vector2 = vc2C
 			var fltBest: float = INF
 			for objRoad: CityCellData.Road in objData.arrRoads:
-				var vc2Q: Vector2 = CityGeom.closest_on_segment(vc2C, objRoad.vc2A, objRoad.vc2B)
-				var fltD: float = vc2Q.distance_to(vc2C) - objRoad.fltWidth * 0.5
+				var fltD: float = CityGeom.closest_on_segment(vc2C, objRoad.vc2A, objRoad.vc2B).distance_to(vc2C) - objRoad.fltWidth * 0.5
 				if fltD < fltBest:
 					fltBest = fltD
 					objNearest = objRoad
-					vc2OnRoad = vc2Q
 			if objNearest == null:
 				continue
-			objLot.vc2Door = CityGeom.closest_on_boundary(objLot.pckPolygon, vc2OnRoad)
-			var vc2Dir: Vector2 = (objNearest.vc2B - objNearest.vc2A).normalized()
-			# Along the road in world metres, so numbers carry on across cells.
-			var fltAlong: float = (objData.fltOriginX + objLot.vc2Door.x) * vc2Dir.x + (objData.fltOriginZ + objLot.vc2Door.y) * vc2Dir.y
-			var bolLeft: bool = vc2Dir.cross(objLot.vc2Door - objNearest.vc2A) > 0.0
-			objLot.intNumber = posmod(floori(fltAlong / 14.0), 500) * 2 + (1 if bolLeft else 2)
-			objLot.strStreet = objNearest.strName
-			objLot.strAddress = "%d %s" % [objLot.intNumber, objNearest.strName]
 			if objLot.fltHeight < 30.0 and objNearest.intClass != CityCellData.RoadClass.ARTERIAL \
 					and objNearest.intClass != CityCellData.RoadClass.DIAGONAL:
 				for objAlley: CityCellData.Road in arrAlleys:

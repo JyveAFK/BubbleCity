@@ -39,6 +39,11 @@ const COL_NEON: Array[Color] = [Color(1.0, 0.15, 0.6, 3.5), Color(0.1, 0.9, 1.0,
 	Color(0.55, 1.0, 0.2, 3.0), Color(0.75, 0.3, 1.0, 3.5)]
 const COL_AWNINGS: Array[Color] = [Color(0.5, 0.12, 0.12, 0.0), Color(0.12, 0.3, 0.35, 0.0), Color(0.4, 0.35, 0.1, 0.0),
 	Color(0.2, 0.2, 0.22, 0.0)]
+const COL_PIZZA_RED: Color = Color(0.75, 0.06, 0.05, 0.25)
+const COL_PIZZA_WHITE: Color = Color(0.85, 0.82, 0.75, 0.25)
+const COL_PIZZA_CHEESE: Color = Color(1.0, 0.72, 0.2, 3.0)
+const COL_PIZZA_SPOT: Color = Color(0.9, 0.08, 0.05, 2.5)
+const COL_PIZZA_CRUST: Color = Color(0.8, 0.42, 0.14, 1.5)
 const COL_ROOF_KIT: Color = Color(0.3, 0.3, 0.32, 0.0)
 const COL_TANK: Color = Color(0.36, 0.28, 0.22, 0.0)
 const COL_ANTENNA: Color = Color(0.4, 0.4, 0.42, 0.0)
@@ -272,6 +277,9 @@ static func _door(objData: CityCellData, objLot: CityCellData.Lot, objOut: CityM
 		CityPlaceholders.box(objOut, xfDoor, Vector3(0.0, fltDoorH + 0.15, 0.08), Vector3(fltDoorW + 0.42, 0.12, 0.08), colRune)
 	else:
 		CityPlaceholders.box(objOut, xfDoor, Vector3(0.0, fltDoorH + 0.35, 0.25), Vector3(0.5, 0.2, 0.3), COL_DOOR_LAMP)
+	if objLot.bolPizza:
+		_pizza_sign(objOut, xfDoor, fltDoorH, minf(fltEdgeLen - 0.6, 6.0), Y_SLAB + objLot.fltHeight)
+		return
 	if objLot.intType == CityCellData.LotType.SHOP and objLot.fltHeight >= 3.4 and fltEdgeLen > 4.0:
 		var fltW: float = minf(fltEdgeLen - 1.0, 7.0)
 		var vc2Mid: Vector2 = arrEdge[0] + vc2Along * (fltEdgeLen * 0.5)
@@ -289,6 +297,29 @@ static func _door(objData: CityCellData, objLot: CityCellData.Lot, objOut: CityM
 		else:
 			# A blade sign standing out from the wall.
 			CityPlaceholders.box(objOut, xfShop, Vector3(fltW * 0.5 - 0.3, fltSignY + 0.6, 0.7), Vector3(0.12, 2.2, 1.1), colSign)
+
+
+## A pizza shop's front (M6): a red and white awning over the door and a glowing slice of pizza
+## on a blade sign, so you can tell it from down the street. fltTop: the building's roof.
+static func _pizza_sign(objOut: CityMeshBuilder, xfDoor: Transform3D, fltDoorH: float, fltWidth: float, fltTop: float) -> void:
+	var intStripes: int = maxi(3, roundi(fltWidth / 0.6))
+	var fltStripe: float = fltWidth / float(intStripes)
+	for intI: int in range(intStripes):
+		CityPlaceholders.box_turned(objOut, xfDoor, Basis(Vector3.RIGHT, 0.3),
+			Vector3((float(intI) + 0.5) * fltStripe - fltWidth * 0.5, fltDoorH + 0.55, 0.75), Vector3(fltStripe, 0.08, 1.6),
+			COL_PIZZA_RED if intI % 2 == 0 else COL_PIZZA_WHITE)
+	# The slice hangs point down, square to the wall, lit from inside and seen from both ways
+	# along the street. Lower on a low building, so it keeps to the wall.
+	var fltFoot: float = minf(fltDoorH + 1.3, fltTop - Y_SLAB - 1.0)
+	var vc3Point: Vector3 = Vector3(0.0, fltFoot, 1.15)
+	var vc3In: Vector3 = Vector3(0.0, fltFoot + 2.4, 0.25)
+	var vc3Far: Vector3 = Vector3(0.0, fltFoot + 2.4, 2.05)
+	for fltSide: float in [1.0, -1.0]:
+		var vc3Off: Vector3 = Vector3(fltSide * 0.09, 0.0, 0.0)
+		CityPlaceholders.tri(objOut, xfDoor, vc3Point + vc3Off, vc3In + vc3Off, vc3Far + vc3Off, Vector3(fltSide, 0.0, 0.0), COL_PIZZA_CHEESE)
+		for vc3Spot: Vector3 in [Vector3(0.0, fltFoot + 1.0, 1.15), Vector3(0.0, fltFoot + 1.8, 0.8), Vector3(0.0, fltFoot + 1.75, 1.5)]:
+			CityPlaceholders.box(objOut, xfDoor, vc3Spot + Vector3(fltSide * 0.11, 0.0, 0.0), Vector3(0.04, 0.3, 0.3), COL_PIZZA_SPOT)
+	CityPlaceholders.box(objOut, xfDoor, Vector3(0.0, fltFoot + 2.5, 1.1), Vector3(0.3, 0.3, 2.1), COL_PIZZA_CRUST)
 
 
 ## A spot on the roof for something fltR across: near the middle, moved by the seed, kept

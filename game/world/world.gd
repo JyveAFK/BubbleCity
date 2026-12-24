@@ -28,6 +28,10 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 ## Where the camera starts, and the point it looks at.
 @export var vc3StartPosition: Vector3 = Vector3(0.0, 60.0, 120.0)
 @export var vc3StartLookAt: Vector3 = Vector3(0.0, 0.0, 0.0)
+@export_group("Debug")
+## Tools for trying things out, not for the game itself. G: a random address near you, with the
+## way to it on the map (CityDelivery).
+@export var bolDebugTools: bool = false
 
 var nodCamera: FlyCamera
 var nodPause: PauseMenu
@@ -40,6 +44,8 @@ var nodStreamer: CityStreamer
 var nodTrains: CityTrains
 var nodPlayer: CityPlayer
 var nodMap: CityMapView
+## The test delivery (null unless bolDebugTools is on).
+var nodDelivery: CityDelivery
 var objLayout: CityLayout
 var resEnv: Environment
 var bolHud: bool = false
@@ -118,6 +124,11 @@ func _ready() -> void:
 		nodPlayer.name = "CityPlayer"
 		add_child(nodPlayer)
 	nodPlayer.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodTrains)
+	if bolDebugTools:
+		nodDelivery = CityDelivery.new()
+		nodDelivery.name = "Delivery"
+		add_child(nodDelivery)
+		nodDelivery.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer)
 	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
 		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
 
@@ -186,6 +197,7 @@ func _make_ui() -> void:
 	nodMap = CityMapView.new()
 	nodMap.name = "Map"
 	nodMap.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer)
+	nodMap.nodDelivery = nodDelivery
 	nodLayer.add_child(nodMap)
 	nodMap.closed.connect(_on_map_closed)
 	nodPlayer.make_ui(nodLayer)
@@ -278,6 +290,8 @@ func _hud_text() -> String:
 		"F street / fly  ·  E on / off  ·  V vehicles  ·  M map  ·  N minimap",
 		"B borders  ·  T teleport  ·  U underground %s  ·  R ride  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide" % ("ON" if nodCamera.bolUnderground else "off"),
 	]
+	if bolDebugTools:
+		arrLines.append("Debug: G random address and the way there")
 	if nodTrains != null and nodTrains.riding():
 		arrLines.append(nodTrains.ride_text())
 	return "\n".join(arrLines)
@@ -300,6 +314,8 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodMap.bolMini = not nodMap.bolMini
 	elif evInput.is_action_pressed("city_play"):
 		nodPlayer.toggle_play()
+	elif evInput.is_action_pressed("city_address") and nodDelivery != null:
+		nodDelivery.pick()
 	elif evInput.is_action_pressed("city_borders"):
 		bolBorders = not bolBorders
 		nodStreamer.set_debug(bolBorders)

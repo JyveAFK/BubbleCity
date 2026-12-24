@@ -21,6 +21,13 @@ const FLT_ZOOM_START: float = 0.35
 const FLT_ZOOM_MIN: float = 0.12
 const FLT_ZOOM_MAX: float = 2.5
 const FLT_ZOOM_STEP: float = 1.2
+## Street names show on the full map from this scale up (big roads) and this one (all of them),
+## pixels a metre, in letters this tall.
+const FLT_NAMES_BIG: float = 0.3
+const FLT_NAMES_ALL: float = 0.7
+const INT_NAME_SIZE: int = 13
+const COL_PIZZA: Color = Color(1.0, 0.3, 0.15)
+const COL_ROUTE: Color = Color(0.25, 0.9, 1.0)
 ## Metres a second across the full map with the pad or keys, at one pixel a metre.
 const FLT_PAN_SPEED: float = 700.0
 ## Districts being laid out at once for the full map, and how many the map keeps.
@@ -32,6 +39,8 @@ var nodOrigin: CityOrigin
 var nodCamera: FlyCamera
 var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
+## The test delivery, whose route and door are drawn (M6), or null.
+var nodDelivery: CityDelivery
 
 var bolFull: bool = false
 var bolMini: bool = true
@@ -92,7 +101,7 @@ func open_full() -> void:
 	fltCentreX = nodOrigin.world_x(nodCamera.global_position.x)
 	fltCentreZ = nodOrigin.world_z(nodCamera.global_position.z)
 	fltLookWait = 0.0
-	nodHelp.text = "Drag to move  ·  wheel to zoom  ·  %s to close\nWhite: subway stations  ·  orange: ways into the drains" % GameSettings.binding_text("city_map")
+	nodHelp.text = "Drag to move  ·  wheel to zoom  ·  %s to close\nWhite: subway stations  ·  orange: ways into the drains  ·  red slice: pizza shops" % GameSettings.binding_text("city_map")
 
 
 func close_full() -> void:
@@ -175,6 +184,8 @@ func _draw() -> void:
 func _draw_marks() -> void:
 	var trnMap: Transform2D = _to_frame()
 	var rctSeen: Rect2 = Rect2(Vector2.ZERO, size).grow(12.0)
+	_draw_names(trnMap, rctSeen)
+	_draw_route(trnMap)
 	for vc2iCell: Vector2i in dicCells:
 		var nodCell: CityMapCell = dicCells[vc2iCell]
 		for vc2Drain: Vector2 in nodCell.pckDrains:
@@ -186,6 +197,12 @@ func _draw_marks() -> void:
 			if rctSeen.has_point(vc2P):
 				nodMarks.draw_circle(vc2P, 7.0, Color.WHITE)
 				nodMarks.draw_circle(vc2P, 4.0, Color(0.1, 0.1, 0.35))
+		for vc2Shop: Vector2 in nodCell.pckPizza:
+			var vc2P: Vector2 = trnMap * (nodCell.position + vc2Shop)
+			if rctSeen.has_point(vc2P):
+				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(-8.0, -8.0), vc2P + Vector2(8.0, -8.0), vc2P + Vector2(0.0, 9.0)]), Ui.COL_CARD)
+				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(-6.0, -7.0), vc2P + Vector2(6.0, -7.0), vc2P + Vector2(0.0, 6.0)]), COL_PIZZA)
+	_draw_target(trnMap)
 	if nodPlayer.bolPlaying:
 		for intI: int in CityPlayer.ARR_VEHICLES:
 			if nodPlayer.arrPlaced[intI] and intI != nodPlayer.intMode:
@@ -202,6 +219,56 @@ func _draw_marks() -> void:
 	nodMarks.draw_colored_polygon(pckArrow, Ui.COL_EDGE)
 	pckArrow.append(pckArrow[0])
 	nodMarks.draw_polyline(pckArrow, Color.WHITE, 1.5, true)
+
+
+## Street names along the streets, on the full map once there is room for them.
+func _draw_names(trnMap: Transform2D, rctSeen: Rect2) -> void:
+	if not bolFull or fltZoom < FLT_NAMES_BIG:
+		return
+	var fntName: Font = get_theme_default_font()
+	for vc2iCell: Vector2i in dicCells:
+		var nodCell: CityMapCell = dicCells[vc2iCell]
+		for arrName: Array in nodCell.arrNames:
+			if not bool(arrName[4]) and fltZoom < FLT_NAMES_ALL:
+				continue
+			var vc2P: Vector2 = trnMap * (nodCell.position + (arrName[1] as Vector2))
+			if not rctSeen.has_point(vc2P):
+				continue
+			var vc2Text: Vector2 = fntName.get_string_size(arrName[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE)
+			if vc2Text.x > float(arrName[3]) * fltZoom:
+				continue
+			nodMarks.draw_set_transform(vc2P, float(arrName[2]))
+			var vc2At: Vector2 = Vector2(-vc2Text.x * 0.5, fntName.get_ascent(INT_NAME_SIZE) - vc2Text.y * 0.5)
+			nodMarks.draw_string_outline(fntName, vc2At, arrName[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE, 5, Color(Ui.COL_CARD, 0.9))
+			nodMarks.draw_string(fntName, vc2At, arrName[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE, Ui.COL_TEXT)
+	nodMarks.draw_set_transform(Vector2.ZERO)
+
+
+## The way to the test delivery's door.
+func _draw_route(trnMap: Transform2D) -> void:
+	if nodDelivery == null:
+		return
+	var pckLine: PackedVector2Array = trnMap * nodDelivery.route_points()
+	if pckLine.size() >= 2:
+		nodMarks.draw_polyline(pckLine, Color(Ui.COL_CARD, 0.8), 7.0)
+		nodMarks.draw_polyline(pckLine, COL_ROUTE, 4.0)
+
+
+## Its door: a pin, held at the edge of the map when it is further out, with the address on the
+## full map.
+func _draw_target(trnMap: Transform2D) -> void:
+	if nodDelivery == null or nodDelivery.target() == null:
+		return
+	var objTarget: CityAddresses.Address = nodDelivery.target()
+	var vc2P: Vector2 = trnMap * Vector2(nodOrigin.scene_x(objTarget.fltX), nodOrigin.scene_z(objTarget.fltZ))
+	vc2P = vc2P.clamp(Vector2(10.0, 10.0), size - Vector2(10.0, 10.0))
+	nodMarks.draw_circle(vc2P, 8.0, Ui.COL_CARD)
+	nodMarks.draw_circle(vc2P, 6.0, COL_ROUTE)
+	nodMarks.draw_circle(vc2P, 2.5, Color.WHITE)
+	if bolFull:
+		var fntName: Font = get_theme_default_font()
+		nodMarks.draw_string_outline(fntName, vc2P + Vector2(14.0, 6.0), objTarget.strAddress, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Ui.COL_CARD)
+		nodMarks.draw_string(fntName, vc2P + Vector2(14.0, 6.0), objTarget.strAddress, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
 
 
 # ---------------------------------------------------------------- the full map's controls

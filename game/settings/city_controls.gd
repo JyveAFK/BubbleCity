@@ -16,6 +16,7 @@ extends RefCounted
 ##   1 / 2 / 3    jump 10 / 100 / 1000 km ahead
 ##   F3           show / hide the debug overlay
 ##   U            underground mode: fly below the ground (drains, M7)
+##   G            a random address and the way to it (only with World's bolDebugTools on, M6)
 ##   R            board the nearest subway train, or leave the one you ride (M8)
 ##
 ## Getting around (M5, CityPlayer), with the pad in brackets:
@@ -64,6 +65,7 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"city_unstick": [KEY_BACKSPACE],
 	"city_map": [KEY_M],
 	"city_minimap": [KEY_N],
+	"city_address": [KEY_G],
 }
 const DIC_BUTTONS: Dictionary[String, Array] = {
 	"fly_up": [JOY_BUTTON_RIGHT_SHOULDER],

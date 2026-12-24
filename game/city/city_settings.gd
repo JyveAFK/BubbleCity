@@ -120,6 +120,11 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## need a longer crossing loses the station on the far side.
 @export var fltSubwayMaxUnderwater: float = 900.0
 
+@export_group("Points of interest (M6)")
+## One pizza shop in every square of this many by this many districts, where there is city.
+## 0: none.
+@export var intPizzaSpacing: int = 3
+
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water (lots still partly in the water become
 ## parking, or a small park where no road reaches them), metres.
