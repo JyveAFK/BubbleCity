@@ -10,6 +10,8 @@ extends Node3D
 ## Keys (CityControls): Esc pauses (PauseMenu), B shows district borders and cell ids, T
 ## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 shows or hides the overlay
 ## (hidden when the world starts; its list of keys is part of it).
+## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
+## car. M opens the full map and N hides the minimap (CityMapView).
 ## The loading cover waits for the first ring of cells round the camera.
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
@@ -36,6 +38,8 @@ var nodHud: Label
 var nodOrigin: CityOrigin
 var nodStreamer: CityStreamer
 var nodTrains: CityTrains
+var nodPlayer: CityPlayer
+var nodMap: CityMapView
 var objLayout: CityLayout
 var resEnv: Environment
 var bolHud: bool = false
@@ -51,6 +55,10 @@ var nodHeadlamp: OmniLight3D
 
 
 func _enter_tree() -> void:
+	# Physics interpolation only for what CityPlayer moves: everything else here is moved frame
+	# by frame, or jumps with the floating origin.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_tree().physics_interpolation = true
 	GameSettings.setup()
 	if resCitySettings == null:
 		resCitySettings = load(STR_SETTINGS_PATH) as CitySettings
@@ -63,6 +71,10 @@ func _enter_tree() -> void:
 		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset
 		if resPreset != null:
 			resCitySettings.resRegionPreset = resPreset
+
+
+func _exit_tree() -> void:
+	get_tree().physics_interpolation = false
 
 
 func _ready() -> void:
@@ -100,6 +112,12 @@ func _ready() -> void:
 	nodTrains.name = "Trains"
 	add_child(nodTrains)
 	nodTrains.setup(objLayout, nodOrigin, nodCamera)
+	nodPlayer = _find_existing("CityPlayer") as CityPlayer
+	if nodPlayer == null:
+		nodPlayer = CityPlayer.new()
+		nodPlayer.name = "CityPlayer"
+		add_child(nodPlayer)
+	nodPlayer.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodTrains)
 	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
 		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
 
@@ -109,12 +127,13 @@ func _ready() -> void:
 		nodGround = CityGround.new()
 		nodGround.name = "CityGround"
 		nodGround.fltHeightOffset = -3.0
+		nodGround.bolSolid = false
 		add_child(nodGround)
 	nodGround.nodCamera = nodCamera
 	# Near the camera the city's own ground covers it, and the subway's stairs pass down through its
 	# height, so the plane is only drawn further out.
 	nodGround.fltHoleRadius = 500.0
-	# The hills past the built ring (M4). The flat plane stays for its collision only.
+	# The hills past the built ring (M4). The flat plane is not drawn.
 	nodGround.nodPlane.visible = false
 	var nodFar: CityFarGround = CityFarGround.new()
 	nodFar.name = "CityFarGround"
@@ -164,6 +183,12 @@ func _make_ui() -> void:
 	nodCompass.name = "Compass"
 	nodCompass.setup(nodCamera, nodOrigin)
 	nodLayer.add_child(nodCompass)
+	nodMap = CityMapView.new()
+	nodMap.name = "Map"
+	nodMap.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer)
+	nodLayer.add_child(nodMap)
+	nodMap.closed.connect(_on_map_closed)
+	nodPlayer.make_ui(nodLayer)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
 	nodLayer.add_child(nodPause)
@@ -182,7 +207,10 @@ func _make_ui() -> void:
 	nodTeleport.teleport_to_cell.connect(func(vc2iCell: Vector2i) -> void:
 		var arrSite: Array[float] = objLayout.site_world(vc2iCell)
 		_teleport(arrSite[0], arrSite[1]))
-	nodTeleport.closed.connect(func() -> void: nodCamera.set_process(true))
+	nodTeleport.closed.connect(func() -> void:
+		nodCamera.set_process(true)
+		nodPlayer.bolInputEnabled = true
+		nodPlayer.capture_mouse())
 	var nodCoverLayer: CanvasLayer = CanvasLayer.new()
 	nodCoverLayer.name = "CoverLayer"
 	nodCoverLayer.layer = 10
@@ -245,6 +273,7 @@ func _hud_text() -> String:
 			float(dicHudCell.get("density", 0.0)), strLand],
 		"Cells %d built, %d being made, %d kept (%.0f MB) (ring %.1f km)   ·   origin shifts %d, origin at %s, %s" % [nodStreamer.loaded_count(),
 			nodStreamer.pending_count(), nodStreamer.cached_count(), nodStreamer.cache_mb(), nodStreamer.fltRing / 1000.0, nodOrigin.intShifts, _big(float(nodOrigin.intOriginX)), _big(float(nodOrigin.intOriginZ))],
+		"F street / fly  ·  E on / off  ·  V vehicles  ·  M map  ·  N minimap",
 		"B borders  ·  T teleport  ·  U underground %s  ·  R ride  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide" % ("ON" if nodCamera.bolUnderground else "off"),
 	]
 	if nodTrains != null and nodTrains.riding():
@@ -255,17 +284,32 @@ func _hud_text() -> String:
 func _unhandled_input(evInput: InputEvent) -> void:
 	if get_tree().paused or nodTeleport.visible:
 		return
+	if nodMap.bolFull:
+		if evInput.is_action_pressed("city_pause") or evInput.is_action_pressed("city_map"):
+			get_viewport().set_input_as_handled()
+			nodMap.close_full()
+		return
 	if evInput.is_action_pressed("city_pause"):
 		get_viewport().set_input_as_handled()
 		_pause()
+	elif evInput.is_action_pressed("city_map"):
+		_open_map()
+	elif evInput.is_action_pressed("city_minimap"):
+		nodMap.bolMini = not nodMap.bolMini
+	elif evInput.is_action_pressed("city_play"):
+		nodPlayer.toggle_play()
 	elif evInput.is_action_pressed("city_borders"):
 		bolBorders = not bolBorders
 		nodStreamer.set_debug(bolBorders)
 	elif evInput.is_action_pressed("city_underground"):
-		nodCamera.bolUnderground = not nodCamera.bolUnderground
+		if not nodPlayer.bolPlaying:
+			nodCamera.bolUnderground = not nodCamera.bolUnderground
 		fltHudWait = 0.0
 	elif evInput.is_action_pressed("city_ride"):
-		nodTrains.toggle_ride()
+		if nodPlayer.bolPlaying:
+			nodPlayer.toggle_ride()
+		else:
+			nodTrains.toggle_ride()
 		fltHudWait = 0.0
 	elif evInput.is_action_pressed("city_hud"):
 		bolHud = not bolHud
@@ -281,8 +325,24 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		_jump(1000000.0)
 
 
+func _open_map() -> void:
+	nodCamera.set_process(false)
+	nodCamera.vc3Velocity = Vector3.ZERO
+	nodCamera.bolLooking = false
+	nodPlayer.bolInputEnabled = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	nodMap.open_full()
+
+
+func _on_map_closed() -> void:
+	nodCamera.set_process(true)
+	nodPlayer.bolInputEnabled = true
+	nodPlayer.capture_mouse()
+
+
 func _open_teleport() -> void:
 	nodCamera.set_process(false)
+	nodPlayer.bolInputEnabled = false
 	nodCamera.vc3Velocity = Vector3.ZERO
 	nodCamera.bolLooking = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -307,6 +367,7 @@ func _teleport(fltX: float, fltZ: float) -> void:
 	nodCamera.vc3Velocity = Vector3.ZERO
 	nodOrigin.teleport(fltX, fltZ)
 	nodStreamer.clear_all()
+	nodPlayer.on_teleport(fltX, fltZ)
 
 
 func _pause() -> void:
@@ -319,6 +380,7 @@ func _pause() -> void:
 func _resume() -> void:
 	nodPause.hide()
 	get_tree().paused = false
+	nodPlayer.capture_mouse()
 
 
 func _back_to_title() -> void:
@@ -341,6 +403,7 @@ func _to_start() -> void:
 	nodCamera.global_position = vc3StartPosition - Vector3(float(nodOrigin.intOriginX), 0.0, float(nodOrigin.intOriginZ))
 	nodCamera.look_toward(nodCamera.global_position + (vc3StartLookAt - vc3StartPosition))
 	nodStreamer.clear_all()
+	nodPlayer.on_teleport(vc3StartPosition.x, vc3StartPosition.z)
 
 
 ## The fly speed in words: m/s, and km/h for scale.

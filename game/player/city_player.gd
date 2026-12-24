@@ -1,0 +1,843 @@
+class_name CityPlayer
+extends Node3D
+## Getting around the city (M5): on foot, by bicycle, hoverbike or car. The world starts with
+## the fly camera; F steps down to the nearest street (or, below the ground, to the floor under
+## the camera) with the vehicles parked alongside, and F again flies off.
+##
+## This node owns the person and the three vehicles, passes them the keys and pad, gets on and
+## off, and carries the world's FlyCamera behind whichever is in use. The camera stays the one
+## everything else follows (streaming, floating origin, trains, compass).
+##
+## - Bodies only move where the city under them has its collision; until then they are held.
+## - Water: the hoverbike floats over it. Anyone else sinks and is put back on the nearest road.
+## - The car stays out of the drains: posts and railings keep it out of the trenches, and if it
+##   gets below the ground some other way it is put back on the road.
+## - Positions that must last (where to be put, the last safe spot) are world metres; the rest
+##   are scene positions, moved with the floating origin.
+##
+## Your own models: add a CityPlayer to world.tscn and fill its slots (see PlayerModels for
+## where the origins are and which node names matter).
+
+enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR }
+
+const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car"]
+const ARR_VEHICLES: Array[int] = [Mode.BICYCLE, Mode.HOVERBIKE, Mode.CAR]
+## By Mode: the camera's distance, the extra distance at speed, and how high over the body's
+## origin it looks, metres.
+const ARR_CAM_DISTANCE: Array[float] = [3.6, 4.8, 6.0, 8.0]
+const ARR_CAM_FAST: Array[float] = [0.6, 1.5, 4.0, 4.0]
+const ARR_CAM_HEIGHT: Array[float] = [1.55, 1.5, 0.9, 1.7]
+## How close to a vehicle's middle you must be to get on, and how far to its side and its ends
+## you get off, metres.
+const ARR_REACH: Array[float] = [0.0, 2.2, 2.6, 3.6]
+const ARR_SIDE: Array[float] = [0.0, 0.95, 1.1, 1.95]
+const ARR_END: Array[float] = [0.0, 1.4, 1.8, 2.9]
+## Where each is parked when they are brought to you, metres ahead (negative: behind). On foot
+## or a bike, and in the car.
+const ARR_PARK: Array[float] = [0.0, 3.5, -4.0, 9.0]
+const ARR_PARK_CAR: Array[float] = [0.0, -5.0, -8.5, 0.0]
+## Faster than this (m/s) you can't get off.
+const FLT_GET_OFF_SPEED: float = 4.0
+## This far below the ground counts as underground, metres.
+const FLT_UNDERGROUND: float = 2.5
+## The camera swings back behind a vehicle this long after you last looked round, seconds.
+const FLT_LOOK_HOLD: float = 1.5
+const FLT_CAM_PITCH: float = -0.2
+const FLT_MOUSE_TURN: float = 0.0025
+## Radians a second with the pad's right stick.
+const FLT_STICK_TURN: float = 2.6
+## Seconds in the water before being put back on the road.
+const FLT_SINK_TIME: float = 1.2
+## Seconds to wait for the city at a new spot before giving up.
+const FLT_WAIT_MAX: float = 60.0
+## Falling this long means there is nothing below, seconds.
+const FLT_FALL_MAX: float = 8.0
+
+@export var scnPerson: PackedScene
+@export var scnBicycle: PackedScene
+@export var scnHoverbike: PackedScene
+@export var scnCar: PackedScene
+
+var objLayout: CityLayout
+var nodOrigin: CityOrigin
+var nodCamera: FlyCamera
+var nodStreamer: CityStreamer
+var nodTrains: CityTrains
+
+var nodWalker: WalkController
+var nodBicycle: BicycleController
+var nodHoverbike: HoverBikeController
+var nodCar: CarController
+## By Mode: the model (its "Rider" and "Headlight" are switched), and whether it stands
+## somewhere in the world yet.
+var arrModels: Array[Node3D] = []
+var arrPlaced: Array[bool] = [false, false, false, false]
+var intMode: int = Mode.FOOT
+## Off while a popup or the full map has the keys.
+var bolInputEnabled: bool = true
+## True on the ground (F), false with the fly camera.
+var bolPlaying: bool = false
+var bolRiding: bool = false
+
+# --- being put somewhere (place_at) ---
+var bolWaiting: bool = false
+var fltPlaceX: float = 0.0
+var fltPlaceZ: float = 0.0
+## Look for a floor below this height; NAN: at the street.
+var fltPlaceY: float = NAN
+var fltPlaceHeading: float = 0.0
+var bolPlaceRoad: bool = false
+var bolPlaceVehicles: bool = false
+var fltWaited: float = 0.0
+var intSettle: int = 0
+
+# --- held over a cell with no collision yet ---
+var bolHeld: bool = false
+var vc3HeldVelocity: Vector3 = Vector3.ZERO
+var vc3HeldSpin: Vector3 = Vector3.ZERO
+
+var fltSink: float = 0.0
+var fltFalling: float = 0.0
+var fltSafeWait: float = 0.0
+var bolHasSafe: bool = false
+var fltSafeX: float = 0.0
+var fltSafeY: float = 0.0
+var fltSafeZ: float = 0.0
+
+var fltCamYaw: float = 0.0
+var fltCamPitch: float = FLT_CAM_PITCH
+var fltCamDistance: float = 4.0
+var fltLookHold: float = 0.0
+
+var nodPrompt: Label
+var nodSpeed: Label
+var strMessage: String = ""
+var fltMessage: float = 0.0
+var fltUiWait: float = 0.0
+
+
+func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: FlyCamera, nodStreamerIn: CityStreamer, nodTrainsIn: CityTrains) -> void:
+	objLayout = objLayoutIn
+	nodOrigin = nodOriginIn
+	nodCamera = nodCameraIn
+	nodStreamer = nodStreamerIn
+	nodTrains = nodTrainsIn
+	nodOrigin.origin_shifted.connect(_on_origin_shifted)
+
+
+## The speed and the prompt line at the bottom of the screen.
+func make_ui(nodLayer: CanvasLayer) -> void:
+	nodSpeed = _bottom_label(nodLayer, 30, 84.0)
+	nodPrompt = _bottom_label(nodLayer, 18, 44.0)
+	say("%s: get down to the street" % GameSettings.binding_text("city_play"), 15.0)
+
+
+static func _bottom_label(nodLayer: CanvasLayer, intSize: int, fltUp: float) -> Label:
+	var nodLabel: Label = Ui.text("", intSize)
+	nodLabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nodLabel.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	nodLabel.add_theme_constant_override("shadow_offset_x", 1)
+	nodLabel.add_theme_constant_override("shadow_offset_y", 1)
+	nodLabel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nodLabel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	nodLabel.offset_top = -fltUp
+	nodLabel.offset_bottom = -fltUp + 36.0
+	nodLayer.add_child(nodLabel)
+	return nodLabel
+
+
+## A line at the bottom of the screen for a few seconds.
+func say(strText: String, fltSeconds: float = 3.0) -> void:
+	strMessage = strText
+	fltMessage = fltSeconds
+	fltUiWait = 0.0
+
+
+# ---------------------------------------------------------------- on the ground, or flying
+
+## F: down to the street, or off with the fly camera again.
+func toggle_play() -> void:
+	if bolRiding:
+		return
+	if bolPlaying:
+		stop_playing()
+		return
+	_make_bodies()
+	bolPlaying = true
+	nodCamera.bolFrozen = true
+	nodCamera.vc3Velocity = Vector3.ZERO
+	nodCamera.bolLooking = false
+	nodCamera.set_process_unhandled_input(false)
+	capture_mouse()
+	fltCamYaw = nodCamera.fltYaw
+	fltCamPitch = FLT_CAM_PITCH
+	var vc3Cam: Vector3 = nodCamera.global_position
+	if arrPlaced[intMode] and _body(intMode).global_position.distance_to(vc3Cam) < 30.0:
+		_set_live(intMode, true) # Still right here: carry on.
+		return
+	var fltX: float = nodOrigin.world_x(vc3Cam.x)
+	var fltZ: float = nodOrigin.world_z(vc3Cam.z)
+	if arrPlaced[intMode] and intMode != Mode.FOOT:
+		_set_live(intMode, false)
+	_use(Mode.FOOT)
+	if vc3Cam.y < CityGen.ground_height(fltX, fltZ) - FLT_UNDERGROUND:
+		place_at(fltX, fltZ, vc3Cam.y, false, true)
+	else:
+		place_at(fltX, fltZ, NAN, true, true)
+
+
+func stop_playing() -> void:
+	if not bolPlaying:
+		return
+	bolPlaying = false
+	bolWaiting = false
+	bolHeld = false
+	_set_live(intMode, false)
+	var vc3Cam: Vector3 = nodCamera.global_position
+	if vc3Cam.y < CityGen.ground_height(nodOrigin.world_x(vc3Cam.x), nodOrigin.world_z(vc3Cam.z)) + nodCamera.fltMinClearance:
+		nodCamera.bolUnderground = true
+	nodCamera.bolFrozen = false
+	nodCamera.set_process_unhandled_input(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Takes the mouse for looking round (after a menu, too).
+func capture_mouse() -> void:
+	if bolPlaying:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Puts whoever is playing at world x, z as soon as the city there is solid. fltY NAN: on the
+## street; otherwise on the first floor below that height. bolRoad: on the nearest road to it.
+## bolVehicles: the vehicles come too.
+func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles: bool) -> void:
+	_set_live(intMode, false)
+	fltPlaceX = fltX
+	fltPlaceZ = fltZ
+	fltPlaceY = fltY
+	fltPlaceHeading = fltCamYaw
+	bolPlaceRoad = bolRoad
+	bolPlaceVehicles = bolVehicles
+	bolWaiting = true
+	bolHeld = false
+	fltWaited = 0.0
+	intSettle = 0
+	fltSink = 0.0
+	fltFalling = 0.0
+
+
+## The world moved the camera to world x, z (teleport, jump, restart).
+func on_teleport(fltX: float, fltZ: float) -> void:
+	bolHasSafe = false
+	if bolPlaying and not bolRiding:
+		place_at(fltX, fltZ, NAN, true, true)
+
+
+# ---------------------------------------------------------------- the bodies
+
+func _make_bodies() -> void:
+	if nodWalker != null:
+		return
+	nodWalker = WalkController.new()
+	nodWalker.name = "Walker"
+	nodBicycle = BicycleController.new()
+	nodBicycle.name = "Bicycle"
+	nodHoverbike = HoverBikeController.new()
+	nodHoverbike.name = "Hoverbike"
+	nodHoverbike.cbWaterHeight = _water_under
+	nodCar = CarController.new()
+	nodCar.name = "Car"
+	nodCar.bolMakeCamera = false
+	for nodRolling: CarController in [nodBicycle, nodCar]:
+		nodRolling.bolPlayerControlled = false
+		nodRolling.bolUseOverride = true
+	arrModels.clear()
+	for intI: int in range(4):
+		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar][intI]
+		var nodModel: Node3D = null
+		if scnOwn != null:
+			nodModel = scnOwn.instantiate() as Node3D
+		else:
+			match intI:
+				Mode.FOOT:
+					nodModel = PlayerModels.person()
+				Mode.BICYCLE:
+					nodModel = PlayerModels.bicycle()
+				Mode.HOVERBIKE:
+					nodModel = PlayerModels.hoverbike()
+				_:
+					nodModel = PlayerModels.car()
+		arrModels.append(nodModel)
+		var nodBody: Node3D = _body(intI)
+		nodBody.add_child(nodModel)
+		# The world leaves physics interpolation off; these move in physics ticks, so they want it.
+		nodBody.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+		add_child(nodBody)
+		_set_live(intI, false)
+		nodBody.visible = false
+		_solid(intI, false)
+
+
+func _body(intWhich: int) -> Node3D:
+	match intWhich:
+		Mode.BICYCLE:
+			return nodBicycle
+		Mode.HOVERBIKE:
+			return nodHoverbike
+		Mode.CAR:
+			return nodCar
+	return nodWalker
+
+
+## The bicycle or car as a CarController, or null.
+func _rolling(intWhich: int) -> CarController:
+	return _body(intWhich) as CarController
+
+
+## Lets a body move, or stops it where it is.
+func _set_live(intWhich: int, bolLive: bool) -> void:
+	var nodBody: Node3D = _body(intWhich)
+	if nodBody == null:
+		return
+	var nodRolling: CarController = _rolling(intWhich)
+	if nodRolling != null:
+		if not bolLive:
+			nodRolling.nodBall.linear_velocity = Vector3.ZERO
+			nodRolling.nodBall.angular_velocity = Vector3.ZERO
+			for nodPuff: Node in nodRolling.find_children("*", "GPUParticles3D", false, false):
+				(nodPuff as GPUParticles3D).emitting = false
+		nodRolling.nodBall.freeze = not bolLive
+	elif not bolLive:
+		(nodBody as CharacterBody3D).velocity = Vector3.ZERO
+	nodBody.set_physics_process(bolLive)
+
+
+## Whether other things bump into a body (off while it isn't anywhere, or you are on a vehicle).
+func _solid(intWhich: int, bolSolid: bool) -> void:
+	var nodRolling: CarController = _rolling(intWhich)
+	var nodBody: CollisionObject3D = nodRolling.nodBall if nodRolling != null else _body(intWhich) as CollisionObject3D
+	nodBody.collision_layer = 1 if bolSolid else 0
+
+
+## Switches who you are: hides or shows the person, the riders and the headlights.
+func _use(intNew: int) -> void:
+	intMode = intNew
+	nodWalker.visible = intMode == Mode.FOOT
+	_solid(Mode.FOOT, intMode == Mode.FOOT)
+	for intI: int in ARR_VEHICLES:
+		for strPart: String in ["Rider", "Headlight"]:
+			var nodPart: Node3D = arrModels[intI].find_child(strPart, true, false) as Node3D
+			if nodPart != null:
+				nodPart.visible = intI == intMode
+	fltSink = 0.0
+	fltFalling = 0.0
+	fltCamDistance = minf(fltCamDistance, ARR_CAM_DISTANCE[intMode])
+
+
+func _put(intWhich: int, vc3Ground: Vector3, fltHeading: float) -> void:
+	var trnTo: Transform3D = Transform3D(Basis(Vector3.UP, fltHeading), vc3Ground)
+	match intWhich:
+		Mode.FOOT:
+			nodWalker.teleport(trnTo)
+		Mode.HOVERBIKE:
+			nodHoverbike.teleport(trnTo)
+		_:
+			_rolling(intWhich).teleport(trnTo)
+	arrPlaced[intWhich] = true
+	_body(intWhich).visible = intWhich != Mode.FOOT or intMode == Mode.FOOT
+	_solid(intWhich, intWhich != Mode.FOOT or intMode == Mode.FOOT)
+
+
+func _speed(intWhich: int) -> float:
+	match intWhich:
+		Mode.FOOT:
+			return nodWalker.fltSpeed
+		Mode.HOVERBIKE:
+			return nodHoverbike.velocity.length()
+	return _rolling(intWhich).nodBall.linear_velocity.length()
+
+
+func _grounded(intWhich: int) -> bool:
+	match intWhich:
+		Mode.FOOT:
+			return nodWalker.is_on_floor()
+		Mode.HOVERBIKE:
+			return nodHoverbike.bolGrounded
+	return _rolling(intWhich).bolGrounded
+
+
+func _on_origin_shifted(vc3Offset: Vector3) -> void:
+	if nodWalker == null:
+		return
+	for intI: int in range(4):
+		var nodBody: Node3D = _body(intI)
+		var nodRolling: CarController = _rolling(intI)
+		nodBody.global_position -= vc3Offset
+		if nodRolling != null:
+			nodRolling.nodBall.global_position -= vc3Offset
+			nodRolling.nodBall.reset_physics_interpolation()
+		nodBody.reset_physics_interpolation()
+
+
+# ---------------------------------------------------------------- each physics tick
+
+func _physics_process(fltDelta: float) -> void:
+	if not bolPlaying or bolRiding:
+		return
+	if bolWaiting:
+		_try_place(fltDelta)
+		return
+	var vc3At: Vector3 = _body(intMode).global_position
+	var fltX: float = nodOrigin.world_x(vc3At.x)
+	var fltZ: float = nodOrigin.world_z(vc3At.z)
+	if not _hold_for_ground(_ground_ready(fltX, fltZ)):
+		_drive()
+		_watch(fltDelta, vc3At, fltX, fltZ)
+
+
+## Passes the keys and pad to whoever is moving.
+func _drive() -> void:
+	var fltThrottle: float = 0.0
+	var fltSteer: float = 0.0
+	var bolFast: bool = false
+	var bolJump: bool = false
+	var bolSlide: bool = false
+	if bolInputEnabled:
+		fltThrottle = Input.get_axis("move_back", "move_forward")
+		fltSteer = Input.get_axis("move_left", "move_right")
+		bolFast = Input.is_action_pressed("move_fast")
+		bolJump = Input.is_action_pressed("move_jump")
+		bolSlide = Input.is_action_pressed("move_slide")
+	match intMode:
+		Mode.FOOT:
+			nodWalker.vc3Move = (Basis(Vector3.UP, fltCamYaw) * Vector3(fltSteer, 0.0, -fltThrottle)).limit_length(1.0)
+			nodWalker.bolRun = bolFast
+			nodWalker.bolJump = bolJump
+		Mode.HOVERBIKE:
+			nodHoverbike.fltThrottle = fltThrottle
+			nodHoverbike.fltSteer = fltSteer
+			nodHoverbike.bolBoost = bolFast
+			nodHoverbike.bolThrust = bolJump
+			nodHoverbike.bolClutch = bolSlide
+		_:
+			var nodRolling: CarController = _rolling(intMode)
+			nodRolling.fltThrottleOverride = fltThrottle
+			nodRolling.fltSteerOverride = fltSteer
+			nodRolling.bolBoostOverride = bolFast
+
+
+## True if the city at world x, z is built and solid.
+func _ground_ready(fltX: float, fltZ: float) -> bool:
+	var nodChunk: CityChunk = _chunk(objLayout.cell_at(fltX, fltZ))
+	return nodChunk != null and nodChunk.has_collision()
+
+
+func _chunk(vc2iCell: Vector2i) -> CityChunk:
+	return nodStreamer.dicChunks[vc2iCell] if nodStreamer.dicChunks.has(vc2iCell) else null
+
+
+## Stops the body, keeping its speed, while there is nothing solid below it yet. True if held.
+func _hold_for_ground(bolReady: bool) -> bool:
+	if bolReady != bolHeld: # Nothing has changed.
+		return bolHeld
+	bolHeld = not bolReady
+	var nodRolling: CarController = _rolling(intMode)
+	if bolHeld:
+		if nodRolling != null:
+			vc3HeldVelocity = nodRolling.nodBall.linear_velocity
+			vc3HeldSpin = nodRolling.nodBall.angular_velocity
+		else:
+			vc3HeldVelocity = (_body(intMode) as CharacterBody3D).velocity
+		_set_live(intMode, false)
+		return true
+	_set_live(intMode, true)
+	if nodRolling != null:
+		nodRolling.nodBall.linear_velocity = vc3HeldVelocity
+		nodRolling.nodBall.angular_velocity = vc3HeldSpin
+	else:
+		(_body(intMode) as CharacterBody3D).velocity = vc3HeldVelocity
+	return false
+
+
+## Water, the car below the ground, falling out of the world; and the last safe spot.
+func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
+	var fltGround: float = CityGen.ground_height(fltX, fltZ)
+	var fltWater: float = _water_under(vc3At)
+	if intMode != Mode.HOVERBIKE and not is_nan(fltWater) and vc3At.y < fltWater - 0.7 and vc3At.y > fltWater - 8.0 \
+			and not _grounded(intMode):
+		fltSink += fltDelta
+		# Sinking slowly, not falling.
+		var nodRolling: CarController = _rolling(intMode)
+		if nodRolling != null:
+			nodRolling.nodBall.linear_velocity = nodRolling.nodBall.linear_velocity.limit_length(1.5)
+		else:
+			nodWalker.velocity = nodWalker.velocity.limit_length(1.5)
+		if fltSink > FLT_SINK_TIME:
+			_respawn("Out of the water, back on the road")
+		return
+	fltSink = 0.0
+	if intMode == Mode.CAR and vc3At.y < fltGround - FLT_UNDERGROUND:
+		_respawn("Cars don't fit down there")
+		return
+	var bolGrounded: bool = _grounded(intMode)
+	fltFalling = 0.0 if bolGrounded else fltFalling + fltDelta
+	if fltFalling > FLT_FALL_MAX and vc3At.y < fltGround - 20.0:
+		_respawn("You fell out of the city")
+		return
+	fltSafeWait -= fltDelta
+	if bolGrounded and fltSafeWait <= 0.0 and is_nan(fltWater):
+		fltSafeWait = 0.5
+		bolHasSafe = true
+		fltSafeX = fltX
+		fltSafeY = vc3At.y + 1.0
+		fltSafeZ = fltZ
+
+
+func _respawn(strWhy: String) -> void:
+	say(strWhy)
+	var vc3At: Vector3 = _body(intMode).global_position
+	place_at(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z), NAN, true, false)
+
+
+## The water's height at a scene position, or NAN: none, or far overhead (the subway).
+func _water_under(vc3At: Vector3) -> float:
+	var fltWater: float = CityGen.water_height(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z))
+	return NAN if is_nan(fltWater) or vc3At.y < fltWater - 8.0 else fltWater
+
+
+# ---------------------------------------------------------------- being put somewhere
+
+func _try_place(fltDelta: float) -> void:
+	fltWaited += fltDelta
+	if fltWaited > FLT_WAIT_MAX:
+		say("The city there isn't ready", 5.0)
+		stop_playing()
+		return
+	if not _ground_ready(fltPlaceX, fltPlaceZ):
+		intSettle = 0
+		return
+	if bolPlaceRoad:
+		bolPlaceRoad = false
+		var arrRoad: Array[float] = _nearest_road(fltPlaceX, fltPlaceZ)
+		if not arrRoad.is_empty():
+			fltPlaceX = arrRoad[0]
+			fltPlaceZ = arrRoad[1]
+			fltPlaceHeading = arrRoad[2]
+		elif bolHasSafe:
+			fltPlaceX = fltSafeX
+			fltPlaceY = fltSafeY
+			fltPlaceZ = fltSafeZ
+		intSettle = 0
+		return # The road may be in the next district: that has to be ready too.
+	# A few ticks for the physics server to take in the collision.
+	intSettle += 1
+	if intSettle < 4:
+		return
+	var fltGround: float = CityGen.ground_height(fltPlaceX, fltPlaceZ)
+	var fltFrom: float = fltGround + 4.0 if is_nan(fltPlaceY) else fltPlaceY
+	var fltTo: float = fltGround - 6.0 if is_nan(fltPlaceY) else fltPlaceY - 60.0
+	var vc3Spot: Vector3 = Vector3(nodOrigin.scene_x(fltPlaceX), fltFrom, nodOrigin.scene_z(fltPlaceZ))
+	var varFloor: Variant = _floor(vc3Spot, fltTo)
+	if varFloor == null:
+		if not is_nan(fltPlaceY):
+			# No floor down there after all: the street instead.
+			fltPlaceY = NAN
+			bolPlaceRoad = true
+			return
+		varFloor = Vector3(vc3Spot.x, maxf(fltGround, 0.0), vc3Spot.z)
+	bolWaiting = false
+	_put(intMode, varFloor, fltPlaceHeading)
+	_set_live(intMode, true)
+	fltCamYaw = fltPlaceHeading
+	fltCamPitch = FLT_CAM_PITCH
+	fltLookHold = 0.0
+	if bolPlaceVehicles:
+		bring_vehicles()
+
+
+## Where the first solid thing below vc3From is (down to height fltTo), or null.
+func _floor(vc3From: Vector3, fltTo: float) -> Variant:
+	var dicHit: Dictionary = _ray(vc3From, Vector3(vc3From.x, fltTo, vc3From.z))
+	return dicHit["position"] if not dicHit.is_empty() else null
+
+
+## A ray through the city that ignores the player and the vehicles.
+func _ray(vc3From: Vector3, vc3To: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, 1, _own_rids()))
+
+
+func _own_rids() -> Array[RID]:
+	return [nodWalker.get_rid(), nodHoverbike.get_rid(), nodBicycle.nodBall.get_rid(), nodCar.nodBall.get_rid()]
+
+
+## The nearest spot on a road to world x, z, in the lane you drive in, from the districts round
+## it: [world x, world z, heading]; empty if there is none.
+func _nearest_road(fltX: float, fltZ: float) -> Array[float]:
+	var arrOut: Array[float] = []
+	var fltBest: float = INF
+	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
+	for intDz: int in range(-1, 2):
+		for intDx: int in range(-1, 2):
+			var nodChunk: CityChunk = _chunk(vc2iHere + Vector2i(intDx, intDz))
+			if nodChunk == null:
+				continue
+			var objData: CityCellData = nodChunk.objData
+			var vc2At: Vector2 = Vector2(fltX - objData.fltOriginX, fltZ - objData.fltOriginZ)
+			for objRoad: CityCellData.Road in objData.arrRoads + objData.arrVillageRoads:
+				var fltLength: float = objRoad.length()
+				if objRoad.intDeck != CityCellData.Deck.GROUND or objRoad.intClass == CityCellData.RoadClass.ALLEY or fltLength < 8.0:
+					continue
+				var vc2Way: Vector2 = objRoad.direction()
+				var fltAlong: float = clampf((vc2At - objRoad.vc2A).dot(vc2Way), 4.0, fltLength - 4.0)
+				# The right-hand side of the road going A to B (x east, z south), or the left.
+				var vc2Lane: Vector2 = Vector2(-vc2Way.y, vc2Way.x) * objRoad.fltWidth * (-0.25 if objData.bolDriveOnLeft else 0.25)
+				if objRoad.bolOneWay:
+					vc2Lane = Vector2.ZERO
+				var vc2Spot: Vector2 = objRoad.vc2A + vc2Way * fltAlong + vc2Lane
+				var fltFar: float = vc2Spot.distance_squared_to(vc2At)
+				if fltFar < fltBest:
+					fltBest = fltFar
+					arrOut = [objData.fltOriginX + vc2Spot.x, objData.fltOriginZ + vc2Spot.y, atan2(-vc2Way.x, -vc2Way.y)]
+	return arrOut
+
+
+## V: parks the vehicles you aren't on near you, in line with the way you face. Below the
+## ground the car stays behind.
+func bring_vehicles() -> void:
+	if not bolPlaying or bolWaiting or bolRiding:
+		return
+	var vc3Here: Vector3 = _body(intMode).global_position
+	var bolBelow: bool = vc3Here.y < CityGen.ground_height(nodOrigin.world_x(vc3Here.x), nodOrigin.world_z(vc3Here.z)) - FLT_UNDERGROUND
+	var fltHeading: float = _body(intMode).global_rotation.y
+	var vc3Ahead: Vector3 = -Basis(Vector3.UP, fltHeading).z
+	var vc3Eye: Vector3 = vc3Here + Vector3.UP
+	for intI: int in ARR_VEHICLES:
+		if intI == intMode or (bolBelow and intI == Mode.CAR):
+			continue
+		var fltOffset: float = ARR_PARK_CAR[intI] if intMode == Mode.CAR else ARR_PARK[intI]
+		var fltRoom: float = ARR_END[intI] + 0.2
+		var vc3Way: Vector3 = vc3Ahead * signf(fltOffset)
+		var fltFar: float = absf(fltOffset)
+		var dicWall: Dictionary = _ray(vc3Eye, vc3Eye + vc3Way * (fltFar + fltRoom))
+		if not dicWall.is_empty():
+			fltFar = vc3Eye.distance_to(dicWall["position"]) - fltRoom
+			if fltFar < ARR_END[intI] + ARR_END[intMode] + 0.3:
+				continue # No room that way.
+		var varFloor: Variant = _floor(vc3Eye + vc3Way * fltFar + Vector3.UP, vc3Here.y - 8.0)
+		if varFloor == null:
+			continue
+		_set_live(intI, false)
+		_put(intI, varFloor, fltHeading)
+
+
+# ---------------------------------------------------------------- getting on and off
+
+## E: on to the nearest vehicle, or off this one.
+func use() -> void:
+	if not bolPlaying or bolWaiting or bolHeld or bolRiding:
+		return
+	if intMode != Mode.FOOT:
+		_get_off()
+		return
+	var intNear: int = _nearest_vehicle()
+	if intNear == Mode.FOOT:
+		return
+	_set_live(Mode.FOOT, false)
+	_use(intNear)
+	_set_live(intNear, true)
+
+
+## The vehicle close enough to get on, or Mode.FOOT for none.
+func _nearest_vehicle() -> int:
+	var intBest: int = Mode.FOOT
+	var fltBest: float = INF
+	var vc3Here: Vector3 = nodWalker.global_position
+	for intI: int in ARR_VEHICLES:
+		if not arrPlaced[intI]:
+			continue
+		var vc3To: Vector3 = _body(intI).global_position - vc3Here
+		var fltFar: float = Vector2(vc3To.x, vc3To.z).length()
+		if absf(vc3To.y) < 2.5 and fltFar < ARR_REACH[intI] and fltFar < fltBest:
+			fltBest = fltFar
+			intBest = intI
+	return intBest
+
+
+func _get_off() -> void:
+	if _speed(intMode) > FLT_GET_OFF_SPEED:
+		say("Slow down to get off")
+		return
+	if not _grounded(intMode) or fltSink > 0.0:
+		say("You can't get off here")
+		return
+	var nodBody: Node3D = _body(intMode)
+	var vc3Here: Vector3 = nodBody.global_position
+	var fltHeading: float = nodBody.global_rotation.y
+	var basHeading: Basis = Basis(Vector3.UP, fltHeading)
+	for vc3Way: Vector3 in [-basHeading.x * ARR_SIDE[intMode], basHeading.x * ARR_SIDE[intMode],
+			basHeading.z * ARR_END[intMode], -basHeading.z * ARR_END[intMode]]:
+		var varFloor: Variant = _standing_room(vc3Here, vc3Here + vc3Way)
+		if varFloor == null:
+			continue
+		_set_live(intMode, false)
+		_use(Mode.FOOT)
+		_put(Mode.FOOT, varFloor, fltHeading)
+		_set_live(Mode.FOOT, true)
+		return
+	say("No room to get off here")
+
+
+## The floor at vc3To if a person fits there and can get to it from vc3From, else null.
+func _standing_room(vc3From: Vector3, vc3To: Vector3) -> Variant:
+	var vc3Up: Vector3 = Vector3.UP * 0.9
+	if not _ray(vc3From + vc3Up, vc3To + vc3Up).is_empty():
+		return null
+	var varFloor: Variant = _floor(vc3To + vc3Up, vc3To.y - 2.5)
+	if varFloor == null:
+		return null
+	var resCapsule: CapsuleShape3D = CapsuleShape3D.new()
+	resCapsule.radius = nodWalker.fltRadius
+	resCapsule.height = nodWalker.fltHeight
+	var prmRoom: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	prmRoom.shape = resCapsule
+	prmRoom.collision_mask = 1
+	prmRoom.exclude = _own_rids()
+	# A little off the floor, so a slope or kerb isn't in the way.
+	prmRoom.transform = Transform3D(Basis.IDENTITY, (varFloor as Vector3) + Vector3.UP * (nodWalker.fltHeight * 0.5 + 0.2))
+	return varFloor if get_world_3d().direct_space_state.intersect_shape(prmRoom, 1).is_empty() else null
+
+
+## Backspace: back on the nearest road, if stuck.
+func back_to_road() -> void:
+	if bolPlaying and not bolWaiting and not bolRiding:
+		_respawn("Back on the road")
+
+
+# ---------------------------------------------------------------- the subway
+
+## R: on to the nearest train (the bicycle or hoverbike comes along), or off it.
+func toggle_ride() -> void:
+	if bolRiding:
+		nodTrains.toggle_ride() # _process sees the ride has ended.
+		return
+	if bolWaiting or bolHeld:
+		return
+	if intMode == Mode.CAR:
+		say("Not with the car")
+		return
+	nodTrains.toggle_ride()
+	if not nodTrains.riding():
+		return
+	bolRiding = true
+	_set_live(intMode, false)
+	_body(intMode).visible = false
+	_solid(intMode, false)
+	nodCamera.set_process_unhandled_input(true) # Looking round is the fly camera's own.
+
+
+func _end_ride() -> void:
+	bolRiding = false
+	nodCamera.bolFrozen = true
+	nodCamera.set_process_unhandled_input(false)
+	var vc3Cam: Vector3 = nodCamera.global_position
+	fltCamYaw = nodCamera.fltYaw
+	place_at(nodOrigin.world_x(vc3Cam.x), nodOrigin.world_z(vc3Cam.z), vc3Cam.y, false, false)
+
+
+# ---------------------------------------------------------------- camera, looking and prompts
+
+func _unhandled_input(evInput: InputEvent) -> void:
+	if not bolPlaying or bolRiding or not bolInputEnabled:
+		return
+	if evInput is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var vc2Moved: Vector2 = (evInput as InputEventMouseMotion).relative * FLT_MOUSE_TURN * GameSettings.fltMouseSensitivity
+		_look(-vc2Moved.x, -vc2Moved.y)
+	elif evInput is InputEventMouseButton and evInput.is_pressed() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		capture_mouse()
+	elif evInput.is_action_pressed("fly_capture_mouse"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+	elif evInput.is_action_pressed("move_use"):
+		use()
+	elif evInput.is_action_pressed("city_call"):
+		bring_vehicles()
+	elif evInput.is_action_pressed("city_unstick"):
+		back_to_road()
+
+
+func _look(fltYaw: float, fltPitch: float) -> void:
+	fltCamYaw = wrapf(fltCamYaw + fltYaw, -PI, PI)
+	fltCamPitch = clampf(fltCamPitch + fltPitch * (-1.0 if GameSettings.bolInvertY else 1.0), -1.35, 0.9)
+	fltLookHold = FLT_LOOK_HOLD
+
+
+func _process(fltDelta: float) -> void:
+	if bolRiding and not nodTrains.riding():
+		_end_ride()
+	if bolPlaying and not bolRiding and not bolWaiting:
+		_follow(fltDelta)
+	_update_ui(fltDelta)
+
+
+## The chase camera: behind the body, pulled in when something is in the way.
+func _follow(fltDelta: float) -> void:
+	if bolInputEnabled:
+		var vc2Stick: Vector2 = Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		if vc2Stick != Vector2.ZERO:
+			_look(-vc2Stick.x * FLT_STICK_TURN * fltDelta, -vc2Stick.y * FLT_STICK_TURN * 0.7 * fltDelta)
+	var nodBody: Node3D = _body(intMode)
+	var trnBody: Transform3D = nodBody.get_global_transform_interpolated()
+	var fltShare: float = 0.0
+	fltLookHold = maxf(fltLookHold - fltDelta, 0.0)
+	if intMode != Mode.FOOT:
+		var fltFast: float = nodHoverbike.fltMaxSpeed if intMode == Mode.HOVERBIKE else _rolling(intMode).fltMaxSpeed
+		fltShare = clampf(_speed(intMode) / fltFast, 0.0, 1.0)
+		if fltLookHold <= 0.0 and _speed(intMode) > 0.5:
+			var fltEase: float = 1.0 - exp(-4.0 * fltDelta)
+			fltCamYaw = lerp_angle(fltCamYaw, atan2(trnBody.basis.z.x, trnBody.basis.z.z), fltEase)
+			fltCamPitch = lerpf(fltCamPitch, FLT_CAM_PITCH, fltEase * 0.5)
+	var vc3Target: Vector3 = trnBody.origin + Vector3.UP * ARR_CAM_HEIGHT[intMode]
+	var vc3Back: Vector3 = Basis.from_euler(Vector3(fltCamPitch, fltCamYaw, 0.0)).z
+	var fltWant: float = ARR_CAM_DISTANCE[intMode] + ARR_CAM_FAST[intMode] * fltShare
+	fltCamDistance = lerpf(fltCamDistance, fltWant, 1.0 - exp(-3.0 * fltDelta))
+	var dicWall: Dictionary = _ray(vc3Target, vc3Target + vc3Back * (fltCamDistance + 0.3))
+	if not dicWall.is_empty():
+		fltCamDistance = maxf(vc3Target.distance_to(dicWall["position"]) - 0.3, 0.15)
+	nodCamera.global_position = vc3Target + vc3Back * fltCamDistance
+	nodCamera.fltYaw = fltCamYaw
+	nodCamera.fltPitch = fltCamPitch
+	nodCamera._apply_rotation()
+	# Right up against a wall the camera is inside the person: don't draw them.
+	if intMode == Mode.FOOT:
+		nodWalker.visible = fltCamDistance > 0.7
+
+
+func _update_ui(fltDelta: float) -> void:
+	fltMessage = maxf(fltMessage - fltDelta, 0.0)
+	fltUiWait -= fltDelta
+	if nodPrompt == null or fltUiWait > 0.0:
+		return
+	fltUiWait = 0.1
+	nodSpeed.text = ""
+	if bolPlaying and not bolRiding and not bolWaiting and intMode != Mode.FOOT:
+		nodSpeed.text = "%.0f km/h" % (_speed(intMode) * 3.6)
+	nodPrompt.text = _prompt()
+
+
+func _prompt() -> String:
+	if fltMessage > 0.0:
+		return strMessage
+	if not bolPlaying:
+		return ""
+	if bolRiding:
+		return nodTrains.ride_text()
+	if bolWaiting or bolHeld:
+		return "Building the city here..."
+	if intMode != Mode.FOOT:
+		return ""
+	var intNear: int = _nearest_vehicle()
+	if intNear != Mode.FOOT:
+		return "%s: get on the %s" % [GameSettings.binding_text("move_use"), STR_NAMES[intNear]] if intNear != Mode.CAR \
+			else "%s: get in the car" % GameSettings.binding_text("move_use")
+	if nodTrains.can_board():
+		return "%s: board the train" % GameSettings.binding_text("city_ride")
+	return ""

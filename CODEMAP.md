@@ -11,6 +11,7 @@ The world sets up `CityGen` with a `CityLayout`, then `CityStreamer` asks for ea
 On a worker thread: `CityLayout.make_cell` makes a `CityCellData` (plain data), then `CityBlockout`, `CityStreets` and `CityBuildings` fill `CityMeshBuilder` arrays from it.
 On the main thread: `CityChunk` turns those arrays into meshes (and collision when the camera is near) and the streamer adds it to the scene.
 `CityOrigin` shifts everything when the camera strays far (floating origin).
+`CityPlayer` (F) puts you on the street and carries the same camera behind you, so everything above keeps following the camera.
 
 ## game/city/ (what the city is: pure data, no nodes)
 
@@ -39,6 +40,13 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_forest.gd`: where trees may grow (M4b, used by `world/city_flora.gd` past the city): cover from moisture, height, tree line and slope, and the keep-roll limit; NoisyTerrain's rules.
 - `noise_terrain_settings.gd`, `noise_terrain_cell_override.gd`: from NoisyTerrain, converted to the coding rules (`thread_copy()` is NoisyTerrain's per-thread copy).
 
+## game/player/ (getting around, M5)
+
+- `city_player.gd`: the hub. F to the street or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera, being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
+- `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball with a smaller ball and other values.
+- `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains). `walk_controller.gd`: walking, jumping, stepping up kerbs.
+- `player_models.gd`: placeholder person, bicycle, hoverbike and car, built in code.
+
 ## game/world/ (turning the city into 3D)
 
 - `world.gd` (+ `world.tscn`): world root, wires settings, streamer, origin, fly camera, pause and teleport.
@@ -64,7 +72,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## Everything else
 
-- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`.
+- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap and full map (M5); `ui/city_map_cell.gd`: one district drawn on it.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11).
@@ -75,6 +83,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
+- Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
 - Place something by kind of land past the city (e.g. only in the mountains): `CityGen.terrain_at` / `cell_terrain` (`region/city_terrain_type.gd`).
 - Terrain (M4a hills, M4b trees): everything asks `CityGen.ground_height`.

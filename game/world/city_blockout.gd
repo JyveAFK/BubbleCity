@@ -67,14 +67,15 @@ static func build(objData: CityCellData) -> Dictionary:
 	_build_debug(objData, dicBuilders["debug"])
 	if objData.bolBuilt:
 		CityStreets.build(objData, dicBuilders)
-		_build_blocks(objData, dicBuilders["slabs"], dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"])
+		_build_blocks(objData, dicBuilders["slabs"], dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"],
+			dicBuilders["collision"])
 		CityBuildings.cables(objData, dicBuilders["cables"])
 		CityBuildings.piers(objData, dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"], dicBuilders["collision"])
 	else:
-		_build_ground(objData, dicBuilders["ground"])
+		_build_ground(objData, dicBuilders["ground"], dicBuilders["collision"])
 		_build_mountain_lakes(objData, dicBuilders["water"])
 		CityStreets.build_bridges(objData, dicBuilders)
-		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"])
+		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"], dicBuilders["collision"])
 	CityHighwayMesh.build(objData, dicBuilders)
 	CitySewerMesh.build(objData, dicBuilders)
 	CitySubwayMesh.build(objData, dicBuilders)
@@ -94,9 +95,10 @@ static func build(objData: CityCellData) -> Dictionary:
 	return dicOut
 
 
-static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder) -> void:
+## The ground of a district with no city. All of it but the water is solid too (M5).
+static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	if objData.bolCoast:
-		_build_coast(objData, objOut)
+		_build_coast(objData, objOut, objCol)
 		return
 	var fltHalf: float = objData.fltGroundStep * 0.5
 	for intI: int in range(objData.pckGroundCentres.size()):
@@ -115,6 +117,8 @@ static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder) -> voi
 			pckSquare = CityGeom.clip_convex(pckSquare, objData.pckPolygon)
 		objOut.flat(pckSquare, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)],
 			Vector2.ZERO if intBand == CityRegion.Band.WATER else VC2_UV_DRY)
+		if intBand != CityRegion.Band.WATER:
+			objCol.flat(pckSquare, fltY, Color.WHITE)
 
 
 ## The water of any mountain lake in this district (CityMountainLakes): its outline in wedges
@@ -139,11 +143,12 @@ static func _build_mountain_lakes(objData: CityCellData, objOut: CityMeshBuilder
 ## A district with no city that the coast crosses (CityLayout._trace_coast): water under the
 ## whole outline, the traced land pieces on top in their bands' colours, and a seawall down
 ## into the water along the shoreline, so the land never ends in mid air.
-static func _build_coast(objData: CityCellData, objOut: CityMeshBuilder) -> void:
+static func _build_coast(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	objOut.flat(objData.pckPolygon, objData.fltWaterLevel, COL_BANDS[CityRegion.Band.WATER])
 	for intI: int in range(objData.arrLandPieces.size()):
 		var intBand: int = objData.pckLandBands[intI] if intI < objData.pckLandBands.size() else CityRegion.Band.PLAINS
 		objOut.flat(objData.arrLandPieces[intI], 0.0, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)], VC2_UV_DRY)
+		objCol.flat(objData.arrLandPieces[intI], 0.0, Color.WHITE)
 	var fltLow: float = objData.fltWaterLevel - 2.5
 	for intI: int in range(0, objData.pckShore.size() - 1, 2):
 		var vc2P: Vector2 = objData.pckShore[intI]
@@ -155,13 +160,15 @@ static func _build_coast(objData: CityCellData, objOut: CityMeshBuilder) -> void
 		var vc2Water: Vector2 = Vector2(vc2D.y, -vc2D.x).normalized()
 		objOut.quad_out(Vector3(vc2P.x, 0.0, vc2P.y), Vector3(vc2Q.x, 0.0, vc2Q.y), Vector3(vc2Q.x, fltLow, vc2Q.y),
 			Vector3(vc2P.x, fltLow, vc2P.y), Vector3(vc2Water.x, 0.0, vc2Water.y), CityStreets.COL_SEAWALL)
+		objCol.quad_out(Vector3(vc2P.x, 0.0, vc2P.y), Vector3(vc2Q.x, 0.0, vc2Q.y), Vector3(vc2Q.x, fltLow, vc2Q.y),
+			Vector3(vc2P.x, fltLow, vc2P.y), Vector3(vc2Water.x, 0.0, vc2Water.y), Color.WHITE)
 
 
 ## The lots on the blocks (the blocks' pavements and kerbs are CityStreets' since M2): flat
 ## lots (plazas, parks, courtyards, container yards with their stacks) and the buildings
 ## (CityBuildings, M3: the blockout prism with shader windows, and its details).
 static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objLow: CityMeshBuilder, objTall: CityMeshBuilder,
-		objDetails: CityMeshBuilder) -> void:
+		objDetails: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			if objLot.bolTrench:
@@ -176,11 +183,13 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 					objSlabs.flat(objLot.pckPolygon, Y_SLAB + 0.05, colLot)
 				if objLot.intType == CityCellData.LotType.CONTAINERS:
 					objLow.set_pad(objLot.pckPolygon)
-					CityBuildings.containers(objData, objLot, objLow)
+					objCol.set_pad(objLot.pckPolygon)
+					CityBuildings.containers(objData, objLot, objLow, objCol)
 					objLow.clear_pad()
+					objCol.clear_pad()
 				continue
 			var objOut: CityMeshBuilder = objTall if objLot.fltHeight >= FLT_TALL else objLow
-			CityBuildings.building(objData, objLot, colLot, objOut, objDetails)
+			CityBuildings.building(objData, objLot, colLot, objOut, objDetails, objCol)
 
 
 ## The district's outline as a glowing strip (shown with the borders toggle).

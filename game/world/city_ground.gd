@@ -17,6 +17,9 @@ const SHD_GRID: Shader = preload("res://game/world/ground_grid.gdshader")
 @export var fltHeightOffset: float = 0.0
 ## The plane isn't drawn within this many metres of the camera, across the ground (0: drawn everywhere).
 @export var fltHoleRadius: float = 0.0
+## Off in the world (M5): the city and country round it are solid themselves, and a solid plane at
+## 0 would cut through the drains and subway.
+@export var bolSolid: bool = true
 
 var nodPlane: MeshInstance3D
 
@@ -34,13 +37,15 @@ func _ready() -> void:
 	nodPlane.material_override = matGrid
 	nodPlane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(nodPlane)
+	_follow()
+	if not bolSolid:
+		return
 	var nodBody: StaticBody3D = StaticBody3D.new()
 	nodBody.name = "Collision"
 	var nodShape: CollisionShape3D = CollisionShape3D.new()
 	nodShape.shape = WorldBoundaryShape3D.new()
 	nodBody.add_child(nodShape)
 	add_child(nodBody)
-	_follow()
 
 
 func _process(_fltDelta: float) -> void:

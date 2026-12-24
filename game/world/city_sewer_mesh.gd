@@ -8,6 +8,10 @@ extends RefCounted
 ## worker thread: it only fills CityMeshBuilder arrays.
 
 ## Tunnels are cut into pieces about this long so they follow the hills.
+## The trench railings' and posts' collision is this tall, and this many posts stand across the
+## top of the ramp (gaps of 2.25 m: a car's ball is 3 m across), M5.
+const FLT_SOLID_RAIL: float = 2.2
+const INT_POSTS: int = 3
 const FLT_STEP: float = 16.0
 const FLT_LAMP_EVERY: float = 24.0
 ## The kerb of the block the trench is cut into (CityStreets.Y_KERB), the railing stands on it.
@@ -217,6 +221,17 @@ static func _trench(objE: CitySewer.Entrance, objLow: CityMeshBuilder, objDetail
 	_rail(objE.at(-fltL, fltW + fltOut), objE.at(fltL + fltOut, fltW + fltOut), objDetails)
 	_rail(objE.at(-fltL, -fltW - fltOut), objE.at(fltL + fltOut, -fltW - fltOut), objDetails)
 	_rail(objE.at(fltL + fltOut, fltW + fltOut), objE.at(fltL + fltOut, -fltW - fltOut), objDetails)
+	# The railings are solid (M5), higher than they look so a car can't roll over them.
+	for arrRail: Array in [[objE.at(-fltL, fltW + fltOut), objE.at(fltL + fltOut, fltW + fltOut)],
+			[objE.at(-fltL, -fltW - fltOut), objE.at(fltL + fltOut, -fltW - fltOut)],
+			[objE.at(fltL + fltOut, fltW + fltOut), objE.at(fltL + fltOut, -fltW - fltOut)]]:
+		objCol.wall(arrRail[0], arrRail[1], Y_TOP, Y_TOP, FLT_SOLID_RAIL, 0.1, COL_RAIL)
+	# Posts across the top of the ramp: people and bikes go between them, cars do not.
+	var fltGap: float = fltW * 2.0 / float(INT_POSTS + 1)
+	for intPost: int in range(INT_POSTS):
+		var vc2Post: Vector2 = objE.at(-fltL + 0.4, -fltW + fltGap * float(intPost + 1))
+		objDetails.box(_v3(vc2Post, 0.4), Vector3(0.09, 0.0, 0.0), Vector3(0.0, 0.7, 0.0), Vector3(0.0, 0.0, 0.09), COL_WARNING)
+		objCol.box(_v3(vc2Post, FLT_SOLID_RAIL * 0.5), Vector3(0.09, 0.0, 0.0), Vector3(0.0, FLT_SOLID_RAIL * 0.5 + 0.4, 0.0), Vector3(0.0, 0.0, 0.09), COL_RAIL)
 
 
 ## A railing from vc2A to vc2B on the kerb: two rails on posts every 4 m.

@@ -36,6 +36,22 @@ you go.
 | Show / hide the debug overlay (hidden at the start; it lists these keys too) | F3 | |
 | Menu (pause: resume, options, back to the start, back to title) | Esc | Start |
 
+Getting around (M5):
+
+| Control | Keyboard / mouse | Pad |
+| --- | --- | --- |
+| Down to the street / fly again | F | D-pad down |
+| Get on / off a vehicle | E | Y |
+| Walk, or throttle, brake and steer | W A S D, arrow keys | left stick (triggers drive too) |
+| Run, sprint, boost | Shift | RB |
+| Jump, hoverbike thruster | Space | A |
+| Hoverbike slide | Ctrl | B |
+| Look round | mouse | right stick |
+| Board / leave a subway train | R | X |
+| Bring your vehicles to you | V | D-pad up |
+| Back on the nearest road, if stuck | Backspace | |
+| Full map / minimap on or off | M / N | Back / |
+
 Every key can be changed in Options.
 
 The overlay shows the seed, time and region, the true world position (64-bit, exact a

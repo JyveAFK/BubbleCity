@@ -1,0 +1,136 @@
+class_name CityMapCell
+extends Node2D
+## One district on the map (CityMapView): its land, water, blocks, roads and highways, worked
+## out once from its CityCellData and drawn as one batch of coloured triangles, in the cell's
+## own metres (x east, y south). The layout itself is not kept.
+
+const COL_WATER: Color = Color(0.07, 0.17, 0.32)
+const COL_LAND: Color = Color(0.1, 0.1, 0.13)
+const COL_SHORE_LAND: Color = Color(0.09, 0.17, 0.11)
+## By CityRegion.Band, for land with no city.
+const COL_BANDS: Array[Color] = [Color(0.13, 0.17, 0.13), Color(0.2, 0.25, 0.12), Color(0.22, 0.27, 0.17), Color(0.36, 0.31, 0.2),
+	Color(0.27, 0.26, 0.26), COL_WATER]
+## By CityCellData.RoadClass.
+const COL_ROADS: Array[Color] = [Color(0.95, 0.62, 0.25), Color(0.95, 0.4, 0.75), Color(0.5, 0.54, 0.66), Color(0.3, 0.3, 0.36)]
+const COL_BRIDGE: Color = Color(0.78, 0.8, 0.86)
+const COL_HIGHWAY: Color = Color(0.35, 0.85, 0.45)
+const COL_LINK: Color = Color(0.25, 0.6, 0.35)
+const COL_WALL: Color = Color(0.62, 0.16, 0.16)
+const COL_PARK: Color = Color(0.12, 0.27, 0.15)
+const COL_PIER: Color = Color(0.45, 0.45, 0.46)
+const COL_BUILDING: Color = Color(0.95, 0.75, 0.45)
+
+var vc2iCell: Vector2i = Vector2i.ZERO
+var fltOriginX: float = 0.0
+var fltOriginZ: float = 0.0
+## In the cell's metres: subway stations and drain entrances (drawn by CityMapView).
+var pckStations: PackedVector2Array = PackedVector2Array()
+var pckDrains: PackedVector2Array = PackedVector2Array()
+
+var _pckPoints: PackedVector2Array = PackedVector2Array()
+var _pckColours: PackedColorArray = PackedColorArray()
+var _pckIndices: PackedInt32Array = PackedInt32Array()
+
+
+func setup(objData: CityCellData, objSubway: CitySubway) -> void:
+	vc2iCell = objData.vc2iCell
+	fltOriginX = objData.fltOriginX
+	fltOriginZ = objData.fltOriginZ
+	if objData.bolBuilt:
+		_city(objData)
+	else:
+		_country(objData)
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		_road(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth,
+			COL_ROADS[objRoad.intClass] if objRoad.intDeck == CityCellData.Deck.GROUND else COL_BRIDGE)
+	_highways(objData)
+	if objData.objSewer != null:
+		for objEntrance: CitySewer.Entrance in objData.objSewer.arrEntrances:
+			pckDrains.append(objEntrance.vc2Centre)
+	if objSubway != null:
+		for objStation: CitySubway.Station in objSubway.stations_of(vc2iCell):
+			pckStations.append(Vector2(objStation.fltX - fltOriginX, objStation.fltZ - fltOriginZ))
+
+
+func _city(objData: CityCellData) -> void:
+	if objData.bolShore:
+		_fan(objData.pckPolygon, COL_WATER)
+		for pckLand: PackedVector2Array in objData.arrLandPieces:
+			_fan(pckLand, COL_SHORE_LAND)
+	else:
+		_fan(objData.pckPolygon, COL_LAND)
+	for objPier: CityCellData.Pier in objData.arrPiers:
+		_fan(objPier.pckPolygon, COL_PIER)
+	var colBlock: Color = COL_LAND.lerp(Color(objData.colTint, 1.0), 0.55)
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		if objBlock.bolWet:
+			continue # Partly in the water: the land under it shows.
+		_fan(objBlock.pckPolygon, COL_PARK if objBlock.intType == CityCellData.BlockType.PARK else colBlock)
+
+
+func _country(objData: CityCellData) -> void:
+	if objData.bolCoast:
+		_fan(objData.pckPolygon, COL_WATER)
+		for intI: int in range(objData.arrLandPieces.size()):
+			var intBand: int = objData.pckLandBands[intI] if intI < objData.pckLandBands.size() else CityRegion.Band.PLAINS
+			_fan(objData.arrLandPieces[intI], COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)])
+	else:
+		var vc2X: Vector2 = Vector2(objData.fltGroundStep * 0.5, 0.0)
+		var vc2Y: Vector2 = Vector2(0.0, objData.fltGroundStep * 0.5)
+		for intI: int in range(objData.pckGroundCentres.size()):
+			var vc2C: Vector2 = objData.pckGroundCentres[intI]
+			_fan(PackedVector2Array([vc2C - vc2X - vc2Y, vc2C + vc2X - vc2Y, vc2C + vc2X + vc2Y, vc2C - vc2X + vc2Y]),
+				COL_BANDS[clampi(objData.pckGroundBands[intI], 0, COL_BANDS.size() - 1)])
+	for objRoad: CityCellData.Road in objData.arrVillageRoads:
+		_road(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth, COL_ROADS[CityCellData.RoadClass.STREET])
+	for objHouse: CityCellData.RuralBuilding in objData.arrRural:
+		_road(objHouse.vc2Position - Vector2(5.0, 0.0), objHouse.vc2Position + Vector2(5.0, 0.0), 10.0, COL_BUILDING)
+
+
+## The parts of the big loops and their interchanges inside this district (they are listed
+## whole in every district they come near).
+func _highways(objData: CityCellData) -> void:
+	for arrNear: Array in objData.arrRoutes:
+		var objRoute: CityHighways.Route = arrNear[0]
+		var vc2Shift: Vector2 = arrNear[1]
+		for intK: int in range(objRoute.pckC.size() - 1):
+			if objRoute.stands(intK) and objRoute.stands(intK + 1):
+				_road_inside(objData, objRoute.pckC[intK] + vc2Shift, objRoute.pckC[intK + 1] + vc2Shift, 26.0,
+					COL_WALL if objRoute.bolWall else COL_HIGHWAY)
+	for arrNear: Array in objData.arrInterchanges:
+		var objX: CityHighways.Interchange = arrNear[0]
+		var vc2Shift: Vector2 = arrNear[1]
+		if not objX.bolStands:
+			continue
+		for objLink: CityHighways.Link in objX.arrLinks:
+			for intK: int in range(objLink.pckC.size() - 1):
+				_road_inside(objData, objLink.pckC[intK] + vc2Shift, objLink.pckC[intK + 1] + vc2Shift, objLink.fltWidth, COL_LINK)
+
+
+func _road_inside(objData: CityCellData, vc2A: Vector2, vc2B: Vector2, fltWidth: float, colIn: Color) -> void:
+	if CityGeom.contains_convex(objData.pckPolygon, (vc2A + vc2B) * 0.5):
+		_road(vc2A, vc2B, fltWidth, colIn)
+
+
+func _road(vc2A: Vector2, vc2B: Vector2, fltWidth: float, colIn: Color) -> void:
+	if vc2A.distance_squared_to(vc2B) > 0.01:
+		_fan(CityGeom.ribbon(vc2A, vc2B, fltWidth), colIn)
+
+
+## A convex polygon as triangles.
+func _fan(pckPoly: PackedVector2Array, colIn: Color) -> void:
+	var intFirst: int = _pckPoints.size()
+	if pckPoly.size() < 3:
+		return
+	for vc2P: Vector2 in pckPoly:
+		_pckPoints.append(vc2P)
+		_pckColours.append(colIn)
+	for intI: int in range(1, pckPoly.size() - 1):
+		_pckIndices.append(intFirst)
+		_pckIndices.append(intFirst + intI)
+		_pckIndices.append(intFirst + intI + 1)
+
+
+func _draw() -> void:
+	if not _pckIndices.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _pckIndices, _pckPoints, _pckColours)

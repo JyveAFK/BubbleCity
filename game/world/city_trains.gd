@@ -170,6 +170,23 @@ func toggle_ride() -> void:
 	if strRide != "":
 		_leave()
 		return
+	var strBest: String = _nearest_train()
+	if strBest == "":
+		return
+	strRide = strBest
+	nodCamera.bolFrozen = true
+	nodCamera.vc3Velocity = Vector3.ZERO
+	fltLastYaw = NAN
+	_ride_camera(_clock())
+
+
+## True if R would board a train now.
+func can_board() -> bool:
+	return strRide == "" and _nearest_train() != ""
+
+
+## The key of the nearest train close enough to board, or "".
+func _nearest_train() -> String:
 	var vc3Cam: Vector3 = nodCamera.global_position
 	var strBest: String = ""
 	var fltBest: float = INF
@@ -183,13 +200,7 @@ func toggle_ride() -> void:
 			if fltD < FLT_BOARD_REACH and fltD < fltBest:
 				fltBest = fltD
 				strBest = strKey
-	if strBest == "":
-		return
-	strRide = strBest
-	nodCamera.bolFrozen = true
-	nodCamera.vc3Velocity = Vector3.ZERO
-	fltLastYaw = NAN
-	_ride_camera(_clock())
+	return strBest
 
 
 ## Leaves the train: at a station you step out onto the platform, otherwise you stay where

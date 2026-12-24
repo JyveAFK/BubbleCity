@@ -17,6 +17,17 @@ extends RefCounted
 ##   F3           show / hide the debug overlay
 ##   U            underground mode: fly below the ground (drains, M7)
 ##   R            board the nearest subway train, or leave the one you ride (M8)
+##
+## Getting around (M5, CityPlayer), with the pad in brackets:
+##   F            down to the street, or fly again (D-pad down)
+##   E            get on or off (Y)
+##   W A S D      walk, or throttle, brake and steer (left stick; the triggers drive too)
+##   Shift        run, sprint or boost (RB)     Space  jump, or the hoverbike's thruster (A)
+##   Ctrl         the hoverbike's clutch: slide (B)
+##   Mouse        look round (right stick)
+##   V            bring your vehicles to you (D-pad up)
+##   Backspace    back on the nearest road, if stuck
+##   M            the full map (Back)           N      minimap on / off
 
 const DIC_KEYS: Dictionary[String, Array] = {
 	"fly_forward": [KEY_W, KEY_UP],
@@ -36,19 +47,52 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"city_hud": [KEY_F3],
 	"city_underground": [KEY_U],
 	"city_ride": [KEY_R],
+	"city_play": [KEY_F],
+	"move_forward": [KEY_W, KEY_UP],
+	"move_back": [KEY_S, KEY_DOWN],
+	"move_left": [KEY_A, KEY_LEFT],
+	"move_right": [KEY_D, KEY_RIGHT],
+	"move_fast": [KEY_SHIFT],
+	"move_jump": [KEY_SPACE],
+	"move_slide": [KEY_CTRL],
+	"move_use": [KEY_E],
+	"look_left": [],
+	"look_right": [],
+	"look_up": [],
+	"look_down": [],
+	"city_call": [KEY_V],
+	"city_unstick": [KEY_BACKSPACE],
+	"city_map": [KEY_M],
+	"city_minimap": [KEY_N],
 }
 const DIC_BUTTONS: Dictionary[String, Array] = {
 	"fly_up": [JOY_BUTTON_RIGHT_SHOULDER],
 	"fly_down": [JOY_BUTTON_LEFT_SHOULDER],
 	"fly_fast": [JOY_BUTTON_A],
 	"city_pause": [JOY_BUTTON_START],
+	"city_ride": [JOY_BUTTON_X],
+	"city_play": [JOY_BUTTON_DPAD_DOWN],
+	"city_call": [JOY_BUTTON_DPAD_UP],
+	"city_map": [JOY_BUTTON_BACK],
+	"move_fast": [JOY_BUTTON_RIGHT_SHOULDER],
+	"move_jump": [JOY_BUTTON_A],
+	"move_slide": [JOY_BUTTON_B],
+	"move_use": [JOY_BUTTON_Y],
 }
-## [axis, direction] pairs for the pad's left stick.
+## [axis, direction] pairs for the pad's sticks and triggers.
 const DIC_AXES: Dictionary[String, Array] = {
 	"fly_forward": [[JOY_AXIS_LEFT_Y, -1.0]],
 	"fly_back": [[JOY_AXIS_LEFT_Y, 1.0]],
 	"fly_left": [[JOY_AXIS_LEFT_X, -1.0]],
 	"fly_right": [[JOY_AXIS_LEFT_X, 1.0]],
+	"move_forward": [[JOY_AXIS_LEFT_Y, -1.0], [JOY_AXIS_TRIGGER_RIGHT, 1.0]],
+	"move_back": [[JOY_AXIS_LEFT_Y, 1.0], [JOY_AXIS_TRIGGER_LEFT, 1.0]],
+	"move_left": [[JOY_AXIS_LEFT_X, -1.0]],
+	"move_right": [[JOY_AXIS_LEFT_X, 1.0]],
+	"look_left": [[JOY_AXIS_RIGHT_X, -1.0]],
+	"look_right": [[JOY_AXIS_RIGHT_X, 1.0]],
+	"look_up": [[JOY_AXIS_RIGHT_Y, -1.0]],
+	"look_down": [[JOY_AXIS_RIGHT_Y, 1.0]],
 }
 
 

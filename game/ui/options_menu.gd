@@ -77,13 +77,23 @@ func _ready() -> void:
 
 	nodRight.add_child(Ui.text("Controls", 26))
 	nodRight.add_child(Ui.text("Click one, then press the new key or pad button.", 15))
+	# The list is taller than the screen, so it scrolls.
+	var nodScroll: ScrollContainer = ScrollContainer.new()
+	nodScroll.custom_minimum_size = Vector2(460, 520)
+	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nodScroll.follow_focus = true
+	nodRight.add_child(nodScroll)
+	var nodList: VBoxContainer = VBoxContainer.new()
+	nodList.add_theme_constant_override("separation", 8)
+	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nodScroll.add_child(nodList)
 	for strAction: String in GameSettings.DIC_ACTIONS:
 		var nodBind: Button = Button.new()
 		nodBind.clip_text = true
 		nodBind.custom_minimum_size = Vector2(220, 0)
 		nodBind.pressed.connect(_start_rebind.bind(strAction, nodBind))
 		dicBindButtons[strAction] = nodBind
-		nodRight.add_child(Ui.row(GameSettings.DIC_ACTIONS[strAction], nodBind, 190.0))
+		nodList.add_child(Ui.row(GameSettings.DIC_ACTIONS[strAction], nodBind, 190.0))
 	nodRight.add_child(Ui.button("Reset controls", func() -> void:
 		GameSettings.reset_controls()
 		_changed()))
