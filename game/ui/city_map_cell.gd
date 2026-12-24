@@ -31,7 +31,7 @@ var pckStations: PackedVector2Array = PackedVector2Array()
 var pckDrains: PackedVector2Array = PackedVector2Array()
 ## The pizza shop's door, if the district has one (M6).
 var pckPizza: PackedVector2Array = PackedVector2Array()
-## Landmarks, airports and skyports (M6): [name, Vector2 middle].
+## Landmarks, airports, service stations and lone places in the mountains (M6): [name, Vector2 middle].
 var arrLandmarks: Array = []
 ## The streets' names (M6), each once, on its longest piece: [name, Vector2 middle, angle
 ## (radians, never upside down), length (metres), big road].
@@ -51,6 +51,7 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 		_airports(objData)
 	else:
 		_country(objData)
+		arrLandmarks.append_array(objData.arrPlaces)
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		_road(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth,
 			COL_ROADS[objRoad.intClass] if objRoad.intDeck == CityCellData.Deck.GROUND else COL_BRIDGE)

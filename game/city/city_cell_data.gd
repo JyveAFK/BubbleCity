@@ -14,7 +14,7 @@ enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, CO
 enum PierKind { PIER, CRANES, FERRY }
 ## Buildings out past the city (M3), the SolarPunkGlider placeholders: houses round a
 ## village's crossroads and the farmsteads in the fields.
-enum RuralKind { COTTAGE, FARMHOUSE, BARN, SHED, SILO, CHAPEL }
+enum RuralKind { COTTAGE, FARMHOUSE, BARN, SHED, SILO, CHAPEL, FUEL_CANOPY, DINER, STATION_SIGN, RADIO_MAST, OBSERVATORY }
 
 const STR_ROAD_CLASS_NAMES: Array[String] = ["Arterial", "Diagonal avenue", "Street", "Alley"]
 const STR_LOT_TYPE_NAMES: Array[String] = ["Empty", "Skyscraper", "Mid-rise", "Gothic", "Shop", "Warehouse",
@@ -22,7 +22,7 @@ const STR_LOT_TYPE_NAMES: Array[String] = ["Empty", "Skyscraper", "Mid-rise", "G
 ## The ModelOverride ids the rural placeholders are meant to go by (Jyve's tool for swapping
 ## them for real models later), by RuralKind.
 const STR_RURAL_MODEL_IDS: Array[String] = ["village/cottage", "village/farmhouse", "village/barn", "village/shed",
-	"village/silo", "village/chapel"]
+	"village/silo", "village/chapel", "country/fuel_canopy", "country/diner", "country/station_sign", "country/radio_mast", "country/observatory"]
 
 
 class Road:
@@ -260,6 +260,9 @@ var arrPiers: Array[Pier] = []
 ## clips their ribbons to the outline, so they meet the next cell's exactly).
 var arrRural: Array[RuralBuilding] = []
 var arrVillageRoads: Array[Road] = []
+## Named places out there for the map (M6: service stations and what mountain roads lead to),
+## each in the cell its middle is in: [name, Vector2 middle].
+var arrPlaces: Array = []
 
 
 ## The big loops (CityHighways) that reach this cell, as [Route or Interchange, Vector2 shift

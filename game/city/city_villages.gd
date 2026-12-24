@@ -88,10 +88,20 @@ static func village_at(objRegion: CityRegion, intSeed: int, intGx: int, intGz: i
 	return Vector3(fltX, fltZ, CitySettings.rand01([intV, 4]) * PI)
 
 
+## How far out from its middle the houses of the village with this seed go, metres.
+static func _radius(intV: int, fltSize: float) -> float:
+	return fltSize * lerpf(0.6, 1.0, CitySettings.rand01([intV, 5]))
+
+
+## How far its main lane goes each way from its middle, metres (mountain roads carry on from there).
+static func main_lane_reach(intV: int, fltSize: float) -> float:
+	return _radius(intV, fltSize) * FLT_REACH
+
+
 static func _build_village(objData: CityCellData, objRegion: CityRegion, intV: int, vc3V: Vector3, fltSize: float) -> void:
 	var vc2Mid: Vector2 = Vector2(vc3V.x - objData.fltOriginX, vc3V.y - objData.fltOriginZ)
 	var fltAngle: float = vc3V.z
-	var fltRadius: float = fltSize * lerpf(0.6, 1.0, CitySettings.rand01([intV, 5]))
+	var fltRadius: float = _radius(intV, fltSize)
 	var vc2Main: Vector2 = Vector2(cos(fltAngle), sin(fltAngle))
 	var fltCross: float = fltAngle + PI * 0.5 + (CitySettings.rand01([intV, 6]) - 0.5) * 0.6
 	var vc2Cross: Vector2 = Vector2(cos(fltCross), sin(fltCross))

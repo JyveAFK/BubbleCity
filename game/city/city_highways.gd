@@ -209,6 +209,10 @@ class Route:
 	var pckRamps: PackedFloat32Array = PackedFloat32Array()
 	## How long each set's ramps are beyond their feet, as a share of the full length.
 	var pckSqueeze: PackedFloat32Array = PackedFloat32Array()
+	## The set of ramps out in open land that leads to a service station (CityCountry; -1: none),
+	## and which side of the route the station is on (1: the right).
+	var fltStation: float = -1.0
+	var fltStationSide: float = 1.0
 	## Where roads cross under the deck (the ramps' cross street too).
 	var pckCross: PackedFloat32Array = PackedFloat32Array()
 	var fltHalf: float = 22.5
@@ -742,6 +746,8 @@ func _make_route(arrStart: Array[Vector2i], vc2iP: Vector2i, vc2iQ: Vector2i, vc
 	if resSettings.bolRamps and resSettings.fltJunctionMinDistance > 0.0:
 		_place_island_ramps(objRoute)
 		_place_ramp(objRoute, vc2iP, vc2iQ)
+		if not walled():
+			_place_station(objRoute)
 	if bolTerminus and not (_terminus(objRoute, true) and _terminus(objRoute, false)):
 		return null
 	if bolTerminus:
@@ -1297,6 +1303,46 @@ func _place_ramp(objRoute: Route, vc2iP: Vector2i, vc2iQ: Vector2i) -> void:
 			objRoute.pckRamps.append(fltS)
 			objRoute.pckSqueeze.append(1.0)
 			return
+
+
+## Gives some routes a service station out in open land (CityCountry): a set of ramps like any
+## other, clear of the rest, where the ground is dry and nearly level.
+func _place_station(objRoute: Route) -> void:
+	if CitySettings.rand01([intSeed, 78, objRoute.intId, 1]) >= resSettings.fltServiceStations:
+		return
+	var intCount: int = floori((objRoute.fltLength - FLT_RAMP_END * 2.0) / 100.0)
+	if intCount < 1:
+		return
+	var intFirst: int = CitySettings.hash_ints([intSeed, 78, objRoute.intId, 2]) % intCount
+	var fltSide: float = 1.0 if CitySettings.rand01([intSeed, 78, objRoute.intId, 3]) < 0.5 else -1.0
+	for intTry: int in range(intCount):
+		# Whole metres, as for the other ramps.
+		var fltS: float = roundf(FLT_RAMP_END + 100.0 * float((intFirst + intTry) % intCount))
+		if objRoute.ramp_u(fltS) < FLT_RAMP_GAP or not _in_open_land(objRoute, fltS):
+			continue
+		for fltTry: float in [fltSide, -fltSide]:
+			if objLayout.objCountry.station_fits(objRoute, fltS, fltTry):
+				objRoute.fltStation = fltS
+				objRoute.fltStationSide = fltTry
+				objRoute.pckRamps.append(fltS)
+				objRoute.pckSqueeze.append(1.0)
+				return
+
+
+## True if there is dry land with no city all along a set of ramps at fltS, and the ground
+## doesn't rise or fall much from there.
+func _in_open_land(objRoute: Route, fltS: float) -> bool:
+	var arrMid: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltS))
+	var fltG: float = CityGen.natural_height(arrMid[0], arrMid[1])
+	for intK: int in [0, 4, -4, 2, -2, 3, -3, 1, -1]:
+		var fltAt: float = fltS + float(intK) * FLT_RAMP_ZONE / 4.0
+		for fltSide: float in [0.0, 45.0, -45.0]:
+			var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltAt) + objRoute.right_at(fltAt) * fltSide)
+			if not objLayout.objCountry.is_open(arrW[0], arrW[1]):
+				return false
+			if absf(CityGen.natural_height(arrW[0], arrW[1]) - fltG) > CityCountry.FLT_RAMP_RELIEF:
+				return false
+	return true
 
 
 ## Puts a set of on/off ramps on every island the route crosses that has streets and room for
@@ -2059,6 +2105,49 @@ func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 					if Rect2(objX.rctBox.position + vc2ShiftX, objX.rctBox.size).intersects(rctCell):
 						arrCross.append([objX, vc2ShiftX])
 	return dicOut
+
+
+## Every route that may come into a box (world metres), and maybe some more: their plans, which
+## may not have their heights yet.
+func routes_in(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> Array[Route]:
+	var arrOut: Array[Route] = []
+	if not enabled():
+		return arrOut
+	# A route may leave the borders it follows (near).
+	var intRings: int = 2
+	var vc2iMid: Vector2i = objLayout.cell_at((fltX0 + fltX1) * 0.5, (fltZ0 + fltZ1) * 0.5)
+	if not walled() and (_near_mountains(vc2iMid) or fltX1 - fltX0 > 2000.0):
+		intRings += ceili(FLT_CONTOUR_REACH / fltCell)
+	var dicSeen: Dictionary[String, bool] = {}
+	for intZ: int in range(floori(fltZ0 / fltCell) - intRings, floori(fltZ1 / fltCell) + intRings + 1):
+		for intX: int in range(floori(fltX0 / fltCell) - intRings, floori(fltX1 / fltCell) + intRings + 1):
+			for objRoute: Route in routes_by(Vector2i(intX, intZ)):
+				if not dicSeen.has(objRoute.strKey):
+					dicSeen[objRoute.strKey] = true
+					arrOut.append(objRoute)
+	return arrOut
+
+
+## The plans of the routes that follow a district's own borders.
+func routes_by(vc2iCell: Vector2i) -> Array[Route]:
+	var arrOut: Array[Route] = []
+	if not enabled():
+		return arrOut
+	var vc3iMine: Vector3i = region_of(vc2iCell)
+	var bolMixed: bool = false
+	for intDy: int in range(-1, 2):
+		for intDx: int in range(-1, 2):
+			if region_of(vc2iCell + Vector2i(intDx, intDy)) != vc3iMine:
+				bolMixed = true
+	if not bolMixed:
+		return arrOut
+	for vc2iN: Vector2i in _vor(vc2iCell)[1]:
+		if vc2iN == VC2I_NONE or region_of(vc2iN) == vc3iMine:
+			continue
+		var objRoute: Route = _plan_of(vc2iCell, vc2iN)
+		if objRoute != null and not arrOut.has(objRoute):
+			arrOut.append(objRoute)
+	return arrOut
 
 
 ## True if a route may have been moved to near this district to go round a mountain.

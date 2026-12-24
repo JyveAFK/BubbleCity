@@ -1102,6 +1102,21 @@ landmark districts, airports, then service stations and single-lane mountain roa
 - **Find nearest** (debug): with `bolDebugTools` ticked on the World node, the teleport card (T) can look for
   the nearest airport, skyport or any landmark and fill in the coordinates.
 
+**Service stations and mountain roads** (`city_country.gd`; not run in Godot when written):
+
+- **Service stations** (`fltServiceStations`, 0.35 of the highways that run through open country): one on
+  a highway at most, where the ground is dry, nearly level and 600 m or more from a village. An ordinary set of
+  on/off ramps, a cross street under the deck, and a forecourt with pumps under a lit canopy, a diner and
+  a 26 m sign. None in a walled city, whose loops are walls, and none if `bolRamps` is off.
+- **Mountain roads** (`fltMountainRoads`, 0.5 of the service stations and villages near mountains): 4 m wide,
+  with a passing place every 260 m, 0.9 to 2.6 km (as the crow flies) up to one lone farm, cabin, chapel,
+  radio mast or observatory. Those from a service station have a few cottages at the start.
+- **Their way** is looked for on a 50 m grid (A*): climbs over 6% and turns cost extra, and no step climbs more
+  than 22% or turns more than about 80 degrees. It keeps off highways, water, the city and other villages. The
+  road lies on the ground as it is (no cuttings), so short bits can be steeper and it tilts on side slopes.
+- **Seattle preset**: no villages lie near its mountains, so mountain roads there start at service stations.
+- **Maps and Find nearest** show and find both.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in

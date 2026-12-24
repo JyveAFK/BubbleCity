@@ -132,6 +132,12 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var intAirportCells: int = 1000
 ## About one skyport in this many districts (25 or more). 0: none.
 @export var intSkyportCells: int = 200
+## Share of the highways that run through open land that have a service station beside them
+## (CityCountry; needs bolRamps, none in a walled city). 0: none.
+@export_range(0.0, 1.0, 0.01) var fltServiceStations: float = 0.35
+## Share of the service stations and villages near mountains that have a single-lane road up to
+## a lone farm, cabin, chapel, radio mast or observatory. 0: none.
+@export_range(0.0, 1.0, 0.01) var fltMountainRoads: float = 0.5
 
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water (lots still partly in the water become
