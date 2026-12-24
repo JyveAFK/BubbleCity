@@ -60,6 +60,9 @@ const FLT_CABLE_LOW_ALLEY: float = 6.0
 const FLT_CABLE_LOW_GOTHIC: float = 8.0
 const FLT_CABLE_HIGH: float = 60.0
 const INT_CABLE_SEGMENTS: int = 6
+## How far a terraced building's collision goes down under its level, metres.
+## Less than the depth of the drains, which run under some lots.
+const FLT_SOLID_FOOT: float = 3.0
 ## The lot lookup's bucket size, metres.
 const FLT_BUCKET: float = 20.0
 
@@ -90,8 +93,9 @@ static func pane_uv(intSeed: int) -> Vector2:
 # ---------------------------------------------------------------- buildings and details
 
 ## One building lot: the prism with its windows (into objOut: the low or tall surface) and
-## its details close up (objDetails).
-static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color, objOut: CityMeshBuilder, objDetails: CityMeshBuilder) -> void:
+## its details close up (objDetails). Its walls and roof are solid (objCol, M5), not the details.
+static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color, objOut: CityMeshBuilder, objDetails: CityMeshBuilder,
+		objCol: CityMeshBuilder) -> void:
 	var intStyle: int = window_style(objLot.intType, objData.intStyle)
 	var fltSeed: float = CitySettings.rand01([objData.intSeed, objLot.intIndex, int(objLot.vc2Door.x * 10.0), 92])
 	var fltTop: float = Y_SLAB + objLot.fltHeight
@@ -117,6 +121,9 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 			objOut.fltPad = fltLevel
 			objOut.building(pckStep, Y_SLAB, fltTop, colLot, colRoof, intStyle, objLot.fltLit, fltSeed, ARR_COLUMNS[intStyle])
 			_plinth(pckStep, fltLevel, objOut)
+			# Solid down past the lowest ground, so the plinth under it is too.
+			objCol.fltPad = fltLevel
+			objCol.prism(pckStep, -FLT_SOLID_FOOT, fltTop, Color.WHITE, Color.WHITE, false, 0.0)
 			if CityGeom.area(pckStep) >= CityGeom.area(pckRoofPiece):
 				pckRoofPiece = pckStep
 				fltRoofLevel = fltLevel
@@ -127,7 +134,11 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 		_roof(objData, objLot, pckRoofPiece, fltTop, objDetails, intSeed)
 		objOut.clear_pad()
 		objDetails.clear_pad()
+		objCol.clear_pad()
 		return
+	objCol.set_pad(objLot.pckPolygon)
+	objCol.prism(objLot.pckPolygon, 0.0, fltTop, Color.WHITE, Color.WHITE, false, 0.0)
+	objCol.clear_pad()
 	objOut.set_pad(objLot.pckPolygon)
 	objDetails.set_pad(objLot.pckPolygon)
 	if objLot.intType == CityCellData.LotType.KIOSK:
@@ -357,8 +368,8 @@ static func _roof(objData: CityCellData, objLot: CityCellData.Lot, pckRoof: Pack
 
 
 ## A container yard: rows of stacked containers on the lot, lined up with its longest edge,
-## with driving lanes between every pair of rows.
-static func containers(objData: CityCellData, objLot: CityCellData.Lot, objOut: CityMeshBuilder) -> void:
+## with driving lanes between every pair of rows. Each stack is one solid box (objCol).
+static func containers(objData: CityCellData, objLot: CityCellData.Lot, objOut: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var pckP: PackedVector2Array = CityGeom.positive(objLot.pckPolygon)
 	var intCount: int = pckP.size()
 	var vc2U: Vector2 = Vector2.RIGHT
@@ -398,11 +409,22 @@ static func containers(objData: CityCellData, objLot: CityCellData.Lot, objOut: 
 				for intLevel: int in range(intStack):
 					var intC: int = CitySettings.hash_ints([objData.intSeed, objLot.intIndex, intRow, intCol, intLevel])
 					CityPlaceholders.container(objOut, Transform3D(basC, Vector3(vc2C.x, Y_SLAB + 0.05 + float(intLevel) * vc3S.y, vc2C.y)), Vector3.ZERO, intC)
+				_solid_stack(objCol, vc2C, vc2U, vc2V, Y_SLAB + 0.05, intStack)
 			fltU += fltStepU
 			intCol += 1
 		intRow += 1
 		# A lane for the straddle carriers after every second row.
 		fltV += fltStepV + (6.0 if intRow % 2 == 0 else 0.0)
+
+
+## The collision of a stack of intStack containers standing at height fltY, its middle at vc2At.
+static func _solid_stack(objCol: CityMeshBuilder, vc2At: Vector2, vc2U: Vector2, vc2V: Vector2, fltY: float, intStack: int) -> void:
+	if intStack <= 0:
+		return
+	var vc3Half: Vector3 = CityPlaceholders.VC3_CONTAINER * 0.5
+	var fltHalfY: float = vc3Half.y * float(intStack)
+	objCol.box(Vector3(vc2At.x, fltY + fltHalfY, vc2At.y), Vector3(vc2U.x, 0.0, vc2U.y) * vc3Half.x, Vector3(0.0, fltHalfY, 0.0),
+		Vector3(vc2V.x, 0.0, vc2V.y) * vc3Half.z, Color.WHITE)
 
 
 # ---------------------------------------------------------------- cables
@@ -583,7 +605,9 @@ static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objT
 				var basCrane: Basis = Basis(Vector3(vc2Dir.x, 0.0, vc2Dir.y), Vector3.UP, Vector3(vc2Out.x, 0.0, vc2Out.y))
 				for intC: int in range(objPier.pckCranes.size()):
 					var vc2C: Vector2 = objPier.vc2Root + vc2Dir * objPier.pckCranes[intC] + vc2Out * fltHalf
-					CityPlaceholders.gantry_crane(objTall, Transform3D(basCrane, Vector3(vc2C.x, Y_DECK, vc2C.y)), CitySettings.hash_ints([objPier.intSeed, 20, intC]))
+					for objInto: CityMeshBuilder in [objTall, objCol]:
+						CityPlaceholders.gantry_crane(objInto, Transform3D(basCrane, Vector3(vc2C.x, Y_DECK, vc2C.y)),
+							CitySettings.hash_ints([objPier.intSeed, 20, intC]))
 				var vc3S: Vector3 = CityPlaceholders.VC3_CONTAINER
 				var basStack: Basis = Basis(Vector3(vc2Dir.x, 0.0, vc2Dir.y), Vector3.UP, Vector3(vc2Side.x, 0.0, vc2Side.y))
 				var fltV: float = -fltHalf + 2.0 + vc3S.z * 0.5
@@ -602,6 +626,7 @@ static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objT
 						for intLevel: int in range(intStack):
 							CityPlaceholders.container(objLow, Transform3D(basStack, Vector3(vc2P.x, Y_DECK + float(intLevel) * vc3S.y, vc2P.y)), Vector3.ZERO,
 								CitySettings.hash_ints([objPier.intSeed, 31, intRow, intCol, intLevel]))
+						_solid_stack(objCol, vc2P, vc2Dir, vc2Side, Y_DECK, intStack)
 						fltU += vc3S.x + 0.6
 						intCol += 1
 					fltV += vc3S.z + 0.25
@@ -609,19 +634,22 @@ static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objT
 			CityCellData.PierKind.FERRY:
 				var fltHall: float = objPier.fltLength * 0.45
 				var vc2H: Vector2 = objPier.vc2Root + vc2Dir * (objPier.fltLength - fltHall * 0.5 - 4.0)
-				CityPlaceholders.ferry_terminal(objLow, Transform3D(basPier, Vector3(vc2H.x, Y_DECK, vc2H.y)), objPier.fltWidth - 4.0, fltHall)
+				for objInto: CityMeshBuilder in [objLow, objCol]:
+					CityPlaceholders.ferry_terminal(objInto, Transform3D(basPier, Vector3(vc2H.x, Y_DECK, vc2H.y)), objPier.fltWidth - 4.0, fltHall)
 
 
 # ---------------------------------------------------------------- out past the city
 
 ## The village and farm buildings standing in a cell with no city, and its village lanes
-## (clipped to the outline, so they meet the next cell's exactly).
-static func rural(objData: CityCellData, objVillage: CityMeshBuilder, objRoads: CityMeshBuilder) -> void:
+## (clipped to the outline, so they meet the next cell's exactly). The buildings are solid; the
+## lanes lie on the ground, which is.
+static func rural(objData: CityCellData, objVillage: CityMeshBuilder, objRoads: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	for objB: CityCellData.RuralBuilding in objData.arrRural:
 		var xfB: Transform3D = Transform3D(Basis(Vector3.UP, objB.fltAngle), Vector3(objB.vc2Position.x, 0.0, objB.vc2Position.y))
-		objVillage.set_pad_at(objB.vc2Position)
-		CityPlaceholders.rural(objVillage, objB.intKind, xfB, objB.intSeed, pane_uv(objB.intSeed))
-		objVillage.clear_pad()
+		for objInto: CityMeshBuilder in [objVillage, objCol]:
+			objInto.set_pad_at(objB.vc2Position)
+			CityPlaceholders.rural(objInto, objB.intKind, xfB, objB.intSeed, pane_uv(objB.intSeed))
+			objInto.clear_pad()
 	for objRoad: CityCellData.Road in objData.arrVillageRoads:
 		var pckLane: PackedVector2Array = CityGeom.clip_convex(CityGeom.ribbon(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth), objData.pckPolygon)
 		if pckLane.size() >= 3:

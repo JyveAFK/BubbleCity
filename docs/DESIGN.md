@@ -695,7 +695,7 @@ near the end.
 **Order (Jyve, 2026-12-22):** the milestone numbers stay as they are, but the order of work is now
 M0 to M3, M4a (first pass merged), **M7 sewers and M8 subway** (both underground, so they barely overlap
 the highway work), then the rest of M4 (the unfinished hills items and M4b trees), then M5, M6, M9, M10, M11.
-The table is in that order. Until M5 the underground is explored with the fly camera (U lets it go below the ground).
+The table is in that order. The underground can also be explored with the fly camera (U lets it go below the ground).
 
 M1 is the one to get right: everything else reads its data and streams through its chunks.
 Being able to fly far out from the start shows early whether the endless city holds together
@@ -1011,6 +1011,32 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
 ## 13. Open questions
 
 None at the moment.
+
+### M5 getting around (as built, first pass)
+
+Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot when written.
+
+- **Flying stays the start.** The world opens with the fly camera as before; F goes down to the nearest road
+  (or, below the ground, to the floor under the camera) on foot, with the bicycle, hoverbike and car parked in
+  line. F again flies off. The fly camera is also the chase camera, so streaming, the floating origin, trains
+  and the compass follow it without knowing about the player.
+- **Car**: VehicleControllers' `CarController`, unchanged. **Bicycle**: the same class with a 0.45 m ball, about
+  29 km/h (43 sprinting) and a deep lean. **Hoverbike**: VehicleControllers' script in the coding rules, with a
+  spring that follows slopes (so it can float at 1.1 m and fit the drains), water as a surface, brakes, and
+  the bank on the model only. **Walking**: a capsule with step-up for kerbs.
+- **Solid city**: buildings, container stacks, cranes, village buildings, trench railings and the ground of
+  districts with no city are now in the collision (trees are not). The flat plane at height 0 is no longer
+  solid in the world, as it would have cut through the drains. The physics engine is Jolt, as in VehicleControllers.
+- **No cars in the drains**: three posts across each trench's ramp (2.25 m gaps; the car's ball is 3 m) and
+  solid railings. A car that gets below the ground anyway is put back on the road.
+- **Water**: the hoverbike crosses it. Everyone else sinks for a moment and is put back on the nearest road.
+- **Streaming**: a body is held still, keeping its speed, while the district under it has no collision yet.
+- **Subway**: R boards on foot or with the bicycle or hoverbike.
+- **Maps**: a minimap (bottom right, turns with the camera; N hides it) and a full map (M; drag, wheel, pad)
+  from the same layouts as the city. Stations are white, drain entrances orange, your vehicles blue. The full
+  map lays out districts past the built ring on worker threads.
+- **Not yet**: street names and addresses on the map (M6), sounds for the vehicles, collision for trees,
+  traffic and damage (M10).
 
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 

@@ -1,6 +1,6 @@
 # BubbleCity handover
 
-Last updated 2026-12-20. For anyone (or any Claude session) picking the project up cold.
+Last updated 2026-12-24. For anyone (or any Claude session) picking the project up cold.
 The design lives in [docs/DESIGN.md](docs/DESIGN.md); this file is the short version of where things stand.
 
 ## 1. Project summary
@@ -17,7 +17,7 @@ Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night m
 | --- | --- |
 | [BubbleCity](https://github.com/JyveAFK/BubbleCity) | The main repo: this project. |
 | [SolarPunkGlider](https://github.com/JyveAFK/SolarPunkGlider) | Reference for the title and options screens, and the source of the placeholder buildings. Placeholders are for **villages only**; city buildings stay procedural blockout prisms. |
-| [VehicleControllers](https://github.com/JyveAFK/VehicleControllers) | Vehicle controllers (bicycle, hoverbike) and the source of the code-style type prefixes. It has no car controller; a new rolling-ball `CarController` is planned for M5. |
+| [VehicleControllers](https://github.com/JyveAFK/VehicleControllers) | Vehicle controllers (bicycle, hoverbike) and the source of the code-style type prefixes. Its rolling-ball `CarController` is copied into `game/player/` (M5). |
 | [NoisyTerrain](https://github.com/JyveAFK/NoisyTerrain) | Gentle hills and placeholder trees, arriving in M4. |
 | [ModelOverride](https://github.com/JyveAFK/ModelOverride) | Jyve's tool for swapping placeholder buildings for real models later. Village placeholders already carry ids such as `village/cottage`. |
 
@@ -77,6 +77,7 @@ M4 is split in two PRs (Jyve, 2026-12-21) so the ground can be checked before an
 Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** (underground, little overlap with the highway work; explored with the fly camera, U goes below ground), then the rest of M4 (hills items and M4b trees), then M5 getting around (rolling ball car, bicycle, hoverbike, walking), M6 POIs and addresses, M9 atmosphere, M10 traffic and damage, M11 hand-off to the game. Milestone numbers are unchanged.
 - **M8 subway** first pass written and cloud-tested (PR below once merged): stations, loop lines, interchanges, tunnels, halls, concourse, entrances; part 2 (platform stairs, walkable entrances, trains, riding with R) in the next PR. See DESIGN.md "M8 subway (as built)".
 - **M7 sewers** first pass written (PR below once merged): tunnels under every road, trench entrances in low lots. See DESIGN.md "M7 sewers (as built)".
+- **M5 getting around** written 2026-12-24 (not run in Godot yet): walking, bicycle, hoverbike, car, chase camera, minimap and full map (`game/player/`, `game/ui/city_map_view.gd`). See DESIGN.md "M5 getting around (as built)".
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 
 ## 7. Where to look

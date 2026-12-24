@@ -17,6 +17,10 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 	"city_pause": "Menu", "city_borders": "District borders and ids", "city_teleport": "Teleport to coordinates",
 	"city_jump_10": "Jump 10 km ahead", "city_jump_100": "Jump 100 km ahead", "city_jump_1000": "Jump 1000 km ahead",
 	"city_hud": "Show / hide the debug overlay", "city_underground": "Fly underground (drains)", "city_ride": "Board / leave a subway train",
+	"city_play": "Down to the street / fly", "move_forward": "Walk, drive forward", "move_back": "Back, brake",
+	"move_left": "Left", "move_right": "Right", "move_fast": "Run, boost", "move_jump": "Jump, thruster",
+	"move_slide": "Hoverbike slide", "move_use": "Get on / off", "city_call": "Bring your vehicles",
+	"city_unstick": "Back to the road", "city_map": "Map", "city_minimap": "Minimap on / off",
 }
 const STR_BUSES: Array[String] = ["Music", "Effects"]
 const STR_PATH: String = "user://settings.cfg"

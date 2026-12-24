@@ -56,6 +56,16 @@ static func mountain_lake_at(fltX: float, fltZ: float, fltMargin: float = 0.0) -
 	return objLake.fltLevel
 
 
+## The surface height (metres) of the water at world x, z: the sea and lakes at the region's water
+## level, the mountain lakes at their own; NAN on land.
+static func water_height(fltX: float, fltZ: float) -> float:
+	if objLayout == null:
+		return NAN
+	if objLayout.objRegion.is_water(fltX, fltZ):
+		return objLayout.objRegion.resPreset.fltWaterLevel
+	return mountain_lake_at(fltX, fltZ)
+
+
 ## Call at the start of a worker task: from now until release_task_terrain() on the same
 ## thread, ground_height() on it uses a copy of the terrain settings of its own.
 static func use_task_terrain() -> void:
