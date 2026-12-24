@@ -128,6 +128,10 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export_range(0.0, 1.0, 0.01) var fltLandmarkCells: float = 0.17
 ## Share of those that have a second one.
 @export_range(0.0, 1.0, 0.01) var fltSecondLandmark: float = 0.35
+## About one airport in this many districts (225 or more; fewer where no place fits). 0: none.
+@export var intAirportCells: int = 1000
+## About one skyport in this many districts (25 or more). 0: none.
+@export var intSkyportCells: int = 200
 
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water (lots still partly in the water become

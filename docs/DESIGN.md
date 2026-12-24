@@ -1080,6 +1080,28 @@ landmark districts, airports, then service stations and single-lane mountain roa
 - A gold diamond on both maps, with the name on the full map once zoomed in. They have addresses, but are
   never the pizza shop.
 
+**Airports and skyports** (`city_airports.gd`, `city_airport_mesh.gd`, `city_finder.gd`; not run in Godot when written):
+
+- **How many**: the map is cut into squares of about 1,000 districts with at most one airport each
+  (`CitySettings.intAirportCells`), and squares of about 200 with at most one skyport (`intSkyportCells`). Some
+  squares have no place that fits, so there are somewhat fewer than that. 0 turns either off.
+- **Where an airport goes**: by a subway station (which has a place whether or not the subway is on), so the
+  station is across the road from the terminal, trying the thinnest city first. The walled ground is 1,760 by
+  340 m over at least four districts, none of them corporate core, on dry and nearly level ground, joined to a
+  good stretch of dry land (small islands are left out for now, as nothing can tell whether a bridge reaches
+  one). Never where a highway, interchange or giant wall runs, so highways go round it.
+- **Round it**: the ground is levelled, a public road runs round the wall and streets end at it. The district
+  past each end of the runway is open, waterfront or industrial (or open water). Buildings are kept low beside
+  it and under the way in and out for 1 km, cranes too, and no landmarks stand near.
+- **In it**: runway with markings, number and lights, taxiway, aprons, terminal with a forecourt open to the
+  road, three hollow hangars in another district than the terminal, control tower, and three gates with
+  checkpoints, which stand open. No aircraft or vehicles are shown.
+- **Subway off**: the station's entrances aren't built, but their ground is still kept clear.
+- **A skyport** is 160 by 120 m inside one district: three landing pads, a small terminal, a fence, one gate.
+- **Maps**: the ground, runway and buildings are drawn, with the name on a gold diamond.
+- **Find nearest** (debug): with `bolDebugTools` ticked on the World node, the teleport card (T) can look for
+  the nearest airport, skyport or any landmark and fill in the coordinates.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in

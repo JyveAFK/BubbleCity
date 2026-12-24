@@ -30,8 +30,17 @@ static func cell_size() -> float:
 
 
 ## The ground's height (metres) at world x, z: 0 until the world loads, then the region's
-## ground plus hills (CityTerrainSettings). Safe on worker threads.
+## ground plus hills (CityTerrainSettings), levelled for airports. Safe on worker threads.
 static func ground_height(fltX: float, fltZ: float) -> float:
+	var fltNatural: float = natural_height(fltX, fltZ)
+	if objTerrain == null or objLayout == null:
+		return fltNatural
+	return objLayout.objAirports.level_ground(fltX, fltZ, fltNatural)
+
+
+## The ground before it is levelled for airports. For what airports are placed by (the highways
+## and the airport search itself): asking ground_height there would never end.
+static func natural_height(fltX: float, fltZ: float) -> float:
 	if objTerrain == null:
 		return 0.0
 	if not dicTaskTerrain.is_empty():

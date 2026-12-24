@@ -275,6 +275,9 @@ var arrDrains: Array[Road] = []
 var arrVirtualDrains: Array[Road] = []
 ## Where a ramp is still low (convex): the shore's parapet leaves a gap there.
 var arrLowRamps: Array[PackedVector2Array] = []
+## Airports and skyports (M6) that are in this district or keep its buildings low
+## (CityAirports.Site; Site.dicCells says which are in it).
+var arrLowSites: Array = []
 ## Kerbed ground under and beside the decks (any shape, inside the cell), and which of them
 ## is grass (1) rather than paving (0).
 var arrVerges: Array[PackedVector2Array] = []

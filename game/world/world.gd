@@ -215,6 +215,8 @@ func _make_ui() -> void:
 	nodTeleport = TeleportPopup.new()
 	nodTeleport.name = "TeleportPopup"
 	nodLayer.add_child(nodTeleport)
+	if bolDebugTools:
+		nodTeleport.add_finder(objLayout)
 	nodTeleport.teleport_to.connect(_teleport)
 	nodTeleport.teleport_to_cell.connect(func(vc2iCell: Vector2i) -> void:
 		var arrSite: Array[float] = objLayout.site_world(vc2iCell)
@@ -365,6 +367,8 @@ func _open_teleport() -> void:
 	nodCamera.bolLooking = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var vc3At: Vector3 = nodCamera.global_position
+	nodTeleport.fltFromX = nodOrigin.world_x(vc3At.x)
+	nodTeleport.fltFromZ = nodOrigin.world_z(vc3At.z)
 	nodTeleport.open("%.0f, %.0f" % [nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)])
 
 

@@ -109,7 +109,7 @@ func _build(vc2Mid: Vector2, fltRing: float) -> void:
 				# The city's own heights near the ring, where the two meet.
 				var bolNear: bool = Vector2(pckOffsets[intI], pckOffsets[intJ]).length() < fltRing + 800.0
 				if bolNear:
-					fltY = objTerrain.height(fltX, fltZ)
+					fltY = CityGen.ground_height(fltX, fltZ)
 				else:
 					fltY = objTerrain.far_height(fltX, fltZ)
 				var intBand: int = int(vc4S.y)
