@@ -108,6 +108,8 @@ var fltCamYaw: float = 0.0
 var fltCamPitch: float = FLT_CAM_PITCH
 var fltCamDistance: float = 4.0
 var fltLookHold: float = 0.0
+## The floating origin has just moved everything, the camera too (see _on_origin_shifted).
+var bolShifted: bool = false
 
 var nodPrompt: Label
 var nodSpeed: Label
@@ -369,6 +371,9 @@ func _grounded(intWhich: int) -> bool:
 func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	if nodWalker == null:
 		return
+	# Until the next frame Godot still gives the bodies' interpolated positions from before the
+	# shift. Following those would carry the camera back out, and set off shift after shift.
+	bolShifted = true
 	for intI: int in range(4):
 		var nodBody: Node3D = _body(intI)
 		var nodRolling: CarController = _rolling(intI)
@@ -773,8 +778,9 @@ func _look(fltYaw: float, fltPitch: float) -> void:
 func _process(fltDelta: float) -> void:
 	if bolRiding and not nodTrains.riding():
 		_end_ride()
-	if bolPlaying and not bolRiding and not bolWaiting:
+	if bolPlaying and not bolRiding and not bolWaiting and not bolShifted:
 		_follow(fltDelta)
+	bolShifted = false
 	_update_ui(fltDelta)
 
 
