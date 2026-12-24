@@ -188,6 +188,9 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 					objLow.clear_pad()
 					objCol.clear_pad()
 				continue
+			if objLot.intLandmark >= 0:
+				CityLandmarkMesh.build(objData, objLot, objTall, objDetails, objCol)
+				continue
 			var objOut: CityMeshBuilder = objTall if objLot.fltHeight >= FLT_TALL else objLow
 			CityBuildings.building(objData, objLot, colLot, objOut, objDetails, objCol)
 

@@ -115,6 +115,9 @@ class Lot:
 	var bolOnStreet: bool = false
 	## The neighbourhood's pizza shop (M6): a sign over the door, a mark on the map.
 	var bolPizza: bool = false
+	## A landmark building (M6): its CityLandmarks.Kind, or -1; and the way its front faces.
+	var intLandmark: int = -1
+	var vc2Front: Vector2 = Vector2.RIGHT
 	## A sewer access candidate (DESIGN.md 3.4): no tall building, near an alley, back from the
 	## main roads.
 	var bolSewerCandidate: bool = false

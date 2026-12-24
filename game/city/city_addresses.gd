@@ -71,7 +71,9 @@ static func has_building(objLot: CityCellData.Lot) -> bool:
 
 static func _address(objData: CityCellData, objLayout: CityLayout, objLot: CityCellData.Lot, arrRoads: Array[CityCellData.Road],
 		fltReach: float, dicUsed: Dictionary[String, int]) -> void:
-	var vc2C: Vector2 = CityGeom.centroid(objLot.pckPolygon)
+	# A landmark's door is the middle of its front already; the others get the point nearest a street.
+	var bolLandmark: bool = objLot.intLandmark >= 0
+	var vc2C: Vector2 = objLot.vc2Door if bolLandmark else CityGeom.centroid(objLot.pckPolygon)
 	var objNearest: CityCellData.Road = null
 	var vc2OnRoad: Vector2 = vc2C
 	var fltBest: float = INF
@@ -89,7 +91,8 @@ static func _address(objData: CityCellData, objLayout: CityLayout, objLot: CityC
 		vc2OnRoad = vc2Q
 	if objNearest == null:
 		return
-	objLot.vc2Door = CityGeom.closest_on_boundary(objLot.pckPolygon, vc2OnRoad)
+	if not bolLandmark:
+		objLot.vc2Door = CityGeom.closest_on_boundary(objLot.pckPolygon, vc2OnRoad)
 	objLot.bolOnStreet = objLot.vc2Door.distance_to(vc2OnRoad) - objNearest.fltWidth * 0.5 <= fltReach
 	# Always read the road the same way round (west to east), so the districts on both sides of
 	# it number it alike.

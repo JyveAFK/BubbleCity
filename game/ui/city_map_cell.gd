@@ -28,6 +28,8 @@ var pckStations: PackedVector2Array = PackedVector2Array()
 var pckDrains: PackedVector2Array = PackedVector2Array()
 ## The pizza shop's door, if the district has one (M6).
 var pckPizza: PackedVector2Array = PackedVector2Array()
+## Landmarks (M6): [name, Vector2 middle].
+var arrLandmarks: Array = []
 ## The streets' names (M6), each once, on its longest piece: [name, Vector2 middle, angle
 ## (radians, never upside down), length (metres), big road].
 var arrNames: Array = []
@@ -54,6 +56,8 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			if objLot.bolPizza:
 				pckPizza.append(objLot.vc2Door)
+	for objLot: CityCellData.Lot in CityLandmarks.landmarks_in(objData):
+		arrLandmarks.append([CityLandmarks.STR_NAMES[objLot.intLandmark], CityGeom.centroid(objLot.pckPolygon)])
 	if objData.objSewer != null:
 		for objEntrance: CitySewer.Entrance in objData.objSewer.arrEntrances:
 			pckDrains.append(objEntrance.vc2Centre)
