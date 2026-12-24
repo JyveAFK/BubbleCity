@@ -33,6 +33,14 @@ const COL_CONCRETE: Color = Color(0.4, 0.4, 0.39, 0.0)
 const COL_PILE: Color = Color(0.16, 0.14, 0.12, 0.0)
 const COL_BOLLARD: Color = Color(0.1, 0.1, 0.1, 0.0)
 const COL_BEACON_RED: Color = Color(1.0, 0.1, 0.05, 3.0)
+## Service stations, masts and observatories.
+const COL_STATION: Color = Color(0.72, 0.73, 0.76, 0.0)
+const COL_STATION_GLOW: Color = Color(1.0, 0.45, 0.1, 2.5)
+const COL_LAMP_WHITE: Color = Color(1.0, 0.96, 0.88, 4.0)
+const COL_DINER_GLOW: Color = Color(0.1, 0.85, 1.0, 2.5)
+const COL_DINER_GLASS: Color = Color(1.0, 0.78, 0.45, 0.9)
+const COL_DOME: Color = Color(0.86, 0.87, 0.9, 0.0)
+const COL_SLIT: Color = Color(0.25, 0.3, 0.5, 0.4)
 const COL_SIGN_FERRY: Color = Color(0.1, 0.85, 1.0, 2.5)
 ## A 40 ft container, metres.
 const VC3_CONTAINER: Vector3 = Vector3(12.2, 2.6, 2.44)
@@ -144,6 +152,16 @@ static func rural(objOut: CityMeshBuilder, intKind: int, xfIn: Transform3D, intS
 			silo(objOut, xfIn, intSeed)
 		CityCellData.RuralKind.CHAPEL:
 			chapel(objOut, xfIn, vc2Pane)
+		CityCellData.RuralKind.FUEL_CANOPY:
+			fuel_canopy(objOut, xfIn)
+		CityCellData.RuralKind.DINER:
+			diner(objOut, xfIn, vc2Pane)
+		CityCellData.RuralKind.STATION_SIGN:
+			station_sign(objOut, xfIn)
+		CityCellData.RuralKind.RADIO_MAST:
+			radio_mast(objOut, xfIn, intSeed)
+		CityCellData.RuralKind.OBSERVATORY:
+			observatory(objOut, xfIn, vc2Pane)
 
 
 ## A two-storey farmhouse about 10 x 7 m, some with solar panels on the front roof.
@@ -229,6 +247,125 @@ static func chapel(objOut: CityMeshBuilder, xfIn: Transform3D, vc2Pane: Vector2)
 		for fltX: float in [-4.03, 4.03]:
 			box(objOut, xfIn, Vector3(fltX, 3.0, fltZ - 2.0), Vector3(0.08, 2.4, 1.0), COL_GLASS, _pane(vc2Pane, intPane))
 			intPane += 1
+
+
+# ---------------------------------------------------------------- by the highway and in the mountains (M6)
+
+## A service station's canopy, about 28 x 16 m, lit from underneath, over two rows of pumps.
+## Cars pass between them along x.
+static func fuel_canopy(objOut: CityMeshBuilder, xfIn: Transform3D) -> void:
+	box(objOut, xfIn, Vector3(0.0, 5.6, 0.0), Vector3(28.0, 0.7, 16.0), COL_STATION)
+	box(objOut, xfIn, Vector3(0.0, 5.6, 0.0), Vector3(28.3, 0.3, 16.3), COL_STATION_GLOW)
+	for fltZ: float in [-4.0, 4.0]:
+		box(objOut, xfIn, Vector3(0.0, 5.2, fltZ), Vector3(24.0, 0.08, 0.9), COL_LAMP_WHITE)
+		box(objOut, xfIn, Vector3(0.0, -0.3, fltZ), Vector3(20.0, 1.0, 1.3), COL_CONCRETE)
+		for fltX: float in [-9.0, 9.0]:
+			box(objOut, xfIn, Vector3(fltX, 2.2, fltZ), Vector3(0.45, 6.4, 0.45), COL_STATION)
+		for fltX: float in [-5.0, 0.0, 5.0]:
+			box(objOut, xfIn, Vector3(fltX, 1.15, fltZ), Vector3(1.1, 1.9, 0.7), COL_STATION)
+			for fltFace: float in [-1.0, 1.0]:
+				box(objOut, xfIn, Vector3(fltX, 1.55, fltZ + fltFace * 0.36), Vector3(0.7, 0.45, 0.05), COL_STATION_GLOW)
+
+
+## The diner and shop, about 28 x 12 m: a long low building with a glass front (+z), a rounded
+## look from its banded edge, and a sign on its roof.
+static func diner(objOut: CityMeshBuilder, xfIn: Transform3D, vc2Pane: Vector2) -> void:
+	box(objOut, xfIn, Vector3(0.0, 1.4, -0.5), Vector3(28.0, 5.4, 11.0), COL_STATION)
+	box(objOut, xfIn, Vector3(0.0, 4.3, -0.2), Vector3(29.0, 0.5, 12.6), Color(0.62, 0.64, 0.68, 0.0))
+	box(objOut, xfIn, Vector3(0.0, 4.3, 0.0), Vector3(29.2, 0.16, 12.8), COL_DINER_GLOW)
+	for intI: int in range(8):
+		var fltX: float = -12.25 + float(intI) * 3.5
+		if intI == 5:
+			box(objOut, xfIn, Vector3(fltX, 1.2, 5.05), Vector3(2.0, 2.4, 0.12), COL_WOOD)
+			box(objOut, xfIn, Vector3(fltX, 2.9, 5.6), Vector3(3.0, 0.2, 1.4), COL_DINER_GLOW)
+		else:
+			box(objOut, xfIn, Vector3(fltX, 1.9, 5.05), Vector3(3.0, 2.0, 0.12), COL_DINER_GLASS)
+	for fltSide: float in [-1.0, 1.0]:
+		box(objOut, xfIn, Vector3(14.03 * fltSide, 1.9, 1.0), Vector3(0.12, 1.6, 4.0), COL_GLASS, _pane(vc2Pane, 1 if fltSide > 0.0 else 2))
+	box(objOut, xfIn, Vector3(-5.0, 5.7, 3.0), Vector3(12.0, 1.7, 0.35), COL_SLATE)
+	box(objOut, xfIn, Vector3(-5.0, 5.7, 3.2), Vector3(11.0, 0.9, 0.1), COL_DINER_GLOW)
+	for fltX: float in [-9.5, -0.5]:
+		box(objOut, xfIn, Vector3(fltX, 4.9, 2.9), Vector3(0.25, 1.0, 0.25), COL_SLATE)
+	box(objOut, xfIn, Vector3(8.0, 5.2, -2.5), Vector3(3.0, 1.4, 2.4), COL_CONCRETE)
+
+
+## The sign you see from the highway, 26 m tall, lit on both faces.
+static func station_sign(objOut: CityMeshBuilder, xfIn: Transform3D) -> void:
+	for fltX: float in [-1.6, 1.6]:
+		box(objOut, xfIn, Vector3(fltX, 11.0, 0.0), Vector3(0.6, 24.0, 0.6), COL_SLATE)
+	var basTurn: Basis = Basis(Vector3.UP, PI * 0.5)
+	# Its faces look up and down the highway.
+	box_turned(objOut, xfIn, basTurn, Vector3(0.0, 22.5, 0.0), Vector3(8.0, 6.0, 4.4), COL_SLATE)
+	for fltSide: float in [-1.0, 1.0]:
+		box_turned(objOut, xfIn, basTurn, Vector3(2.22 * fltSide, 23.6, 0.0), Vector3(7.0, 2.6, 0.1), COL_STATION_GLOW)
+		box_turned(objOut, xfIn, basTurn, Vector3(2.22 * fltSide, 20.8, 0.0), Vector3(7.0, 1.4, 0.1), COL_DINER_GLOW)
+
+
+## A lattice radio mast 48 m tall with red lights, and its hut.
+static func radio_mast(objOut: CityMeshBuilder, xfIn: Transform3D, intSeed: int) -> void:
+	const FLT_TALL: float = 48.0
+	const INT_BAYS: int = 12
+	for intK: int in range(4):
+		var vc2Leg: Vector2 = Vector2(1.0, 0.0).rotated(PI * 0.25 + PI * 0.5 * float(intK))
+		var vc3Foot: Vector3 = Vector3(vc2Leg.x * 3.6, -1.5, vc2Leg.y * 3.6)
+		var vc3Head: Vector3 = Vector3(vc2Leg.x * 0.6, FLT_TALL, vc2Leg.y * 0.6)
+		var vc2Next: Vector2 = vc2Leg.rotated(PI * 0.5)
+		_strut(objOut, xfIn, vc3Foot, vc3Head, 0.28, COL_CONCRETE)
+		for intB: int in range(INT_BAYS):
+			var fltLow: float = float(intB) / float(INT_BAYS)
+			var fltHigh: float = float(intB + 1) / float(INT_BAYS)
+			var fltR0: float = lerpf(3.6, 0.6, fltLow)
+			var fltR1: float = lerpf(3.6, 0.6, fltHigh)
+			var vc3A: Vector3 = Vector3(vc2Leg.x * fltR0, lerpf(-1.5, FLT_TALL, fltLow), vc2Leg.y * fltR0)
+			var vc3B: Vector3 = Vector3(vc2Next.x * fltR1, lerpf(-1.5, FLT_TALL, fltHigh), vc2Next.y * fltR1)
+			_strut(objOut, xfIn, vc3A, vc3B, 0.12, COL_CRANE if intB % 2 == 0 else COL_CRANE_WHITE)
+	box(objOut, xfIn, Vector3(0.0, FLT_TALL + 3.0, 0.0), Vector3(0.2, 6.0, 0.2), COL_CONCRETE)
+	for fltY: float in [FLT_TALL * 0.5, FLT_TALL + 6.2]:
+		box(objOut, xfIn, Vector3(0.0, fltY, 0.0), Vector3(0.8, 0.8, 0.8), COL_BEACON_RED)
+	# Dishes, turned any way.
+	var rngIn: RandomNumberGenerator = _rng(intSeed)
+	for intI: int in range(3):
+		var basDish: Basis = Basis(Vector3.UP, rngIn.randf_range(0.0, TAU))
+		box_turned(objOut, xfIn, basDish, Vector3(0.0, 30.0 + float(intI) * 5.0, 0.0) + basDish * Vector3(0.0, 0.0, 1.9), Vector3(2.0, 2.0, 0.5), COL_CRANE_WHITE)
+	box(objOut, xfIn, Vector3(8.0, 0.6, 2.0), Vector3(5.0, 4.2, 4.0), COL_CONCRETE)
+	box(objOut, xfIn, Vector3(8.0, 2.8, 2.0), Vector3(5.6, 0.25, 4.6), COL_SLATE)
+	box(objOut, xfIn, Vector3(8.0, 1.1, 4.03), Vector3(1.0, 2.1, 0.08), COL_WOOD)
+
+
+## An observatory: a white dome 14 m across on a round wall, its slit open and glowing dimly,
+## with a low house beside it.
+static func observatory(objOut: CityMeshBuilder, xfIn: Transform3D, vc2Pane: Vector2) -> void:
+	const INT_ROUND: int = 16
+	const INT_UP: int = 5
+	const FLT_R: float = 7.0
+	const FLT_WALL: float = 5.0
+	objOut.cone(xfIn.origin + Vector3(0.0, -1.5, 0.0), FLT_R - 0.4, FLT_R - 0.4, FLT_WALL + 1.6, INT_ROUND, COL_DOME.darkened(0.2), COL_DOME.darkened(0.1))
+	for intU: int in range(INT_UP):
+		var fltE0: float = PI * 0.5 * float(intU) / float(INT_UP)
+		var fltE1: float = PI * 0.5 * float(intU + 1) / float(INT_UP)
+		for intI: int in range(INT_ROUND):
+			# The slit: a bay on the front (+z), up to the top.
+			var bolSlit: bool = intI == 0 and intU > 0
+			var fltA0: float = PI * 0.5 + TAU * (float(intI) - 0.5) / float(INT_ROUND)
+			var fltA1: float = PI * 0.5 + TAU * (float(intI) + 0.5) / float(INT_ROUND)
+			var arrQ: Array = []
+			for vc2P: Vector2 in [Vector2(fltA0, fltE0), Vector2(fltA1, fltE0), Vector2(fltA1, fltE1), Vector2(fltA0, fltE1)]:
+				arrQ.append(Vector3(cos(vc2P.x) * cos(vc2P.y) * FLT_R, FLT_WALL + sin(vc2P.y) * FLT_R, sin(vc2P.x) * cos(vc2P.y) * FLT_R))
+			var vc3Out: Vector3 = (arrQ[0] as Vector3) + (arrQ[2] as Vector3) - Vector3(0.0, FLT_WALL * 2.0, 0.0)
+			var colIn: Color = COL_SLIT if bolSlit else COL_DOME.darkened(0.05 * float(intI % 2))
+			if intU == INT_UP - 1:
+				tri(objOut, xfIn, arrQ[0], arrQ[1], arrQ[2], vc3Out, colIn)
+			else:
+				quad(objOut, xfIn, arrQ, vc3Out, colIn)
+	box(objOut, xfIn, Vector3(0.0, 1.2, FLT_R - 0.4), Vector3(1.6, 2.4, 0.5), COL_WOOD)
+	house(objOut, xfIn * Transform3D(Basis(), Vector3(13.0, 0.0, 0.0)), Vector3(9.0, 3.2, 6.0), 1.8, COL_DOME, COL_SLATE, true, 0.6, vc2Pane)
+
+
+## A thin square bar from one spot to another.
+static func _strut(objOut: CityMeshBuilder, xfIn: Transform3D, vc3A: Vector3, vc3B: Vector3, fltThick: float, colIn: Color) -> void:
+	var vc3Y: Vector3 = (vc3B - vc3A).normalized()
+	var vc3X: Vector3 = vc3Y.cross(Vector3.FORWARD).normalized()
+	box_turned(objOut, xfIn, Basis(vc3X, vc3Y, vc3X.cross(vc3Y)), (vc3A + vc3B) * 0.5, Vector3(fltThick, vc3A.distance_to(vc3B), fltThick), colIn)
 
 
 # ---------------------------------------------------------------- the port

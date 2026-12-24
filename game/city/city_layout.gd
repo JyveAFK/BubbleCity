@@ -72,6 +72,8 @@ var objHighways: CityHighways
 var objSubway: CitySubway
 ## Airports and skyports (M6).
 var objAirports: CityAirports
+## Service stations and mountain roads outside the city (M6).
+var objCountry: CityCountry
 
 
 ## Call on the main thread (it reads textures). resSettingsIn is used as it is (the world
@@ -86,6 +88,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	objHighways = CityHighways.new(self, resSettings, objRegion, intLayoutSeed)
 	objSubway = CitySubway.new(self, resSettings, intLayoutSeed)
 	objAirports = CityAirports.new(self, resSettings, intLayoutSeed)
+	objCountry = CityCountry.new(self, resSettings, intLayoutSeed)
 	for resOverride: CityCellOverride in resSettings.arrCellOverrides:
 		if resOverride != null:
 			dicCellOverrides[resOverride.vc2iCell] = resOverride
@@ -127,6 +130,7 @@ func add_water_override(resOverride: CityWaterOverride) -> void:
 	dicTerrain.clear()
 	objMutex.unlock()
 	objAirports.clear()
+	objCountry.clear()
 	var arrIds: Array[Vector2i] = []
 	cells_changed.emit(arrIds)
 
@@ -548,6 +552,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		_make_water_bridges(objData)
 		_trace_coast(objData)
 		CityVillages.plan(objData, objRegion, resSettings.system_seed("villages"))
+		objCountry.plan(objData)
 		CityHighwayStreets.clear_rural(objData, objHighways)
 		return objData
 

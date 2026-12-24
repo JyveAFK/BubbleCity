@@ -25,7 +25,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_addresses.gd`: every building's door, house number and street, its stable id, and which building is the pizza shop (M6). Made at the end of `make_cell`; ask `of_cell`, `find`, `pick`.
 - `city_landmarks.gd`: landmark buildings (M6): the kinds by district style, which districts have one (`kinds_of`, from the ids alone, for map searches) and where they stand (`plan`, in `make_cell`).
 - `city_airports.gd`: airports and skyports (M6): where they are from the seed alone (`site`, `near_cell`), the level ground (`level_ground`, asked by `CityGen.ground_height`), district styles by the runway, the road round the wall, and low buildings under the way in (`ceiling`).
-- `city_finder.gd`: the nearest airport, skyport or landmark to a spot, for the debug "Find nearest" (M6). Slow: worker thread only.
+- `city_country.gd`: outside the city (M6): service stations beside the highways and single-lane mountain roads to one lone place; finds their way (`lane_of_station`, `lane_of_village`) and fills cells with no city (`plan`). `CityHighways._place_station` picks the spot on the highway.
+- `city_finder.gd`: the nearest airport, skyport, landmark, service station or mountain road to a spot, for the debug "Find nearest" (M6). Slow: worker thread only.
 - `city_route.gd`: the way along the streets between two spots, over the districts it is given (M6).
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
@@ -73,14 +74,14 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_landmark_mesh.gd`: builds the 15 landmark buildings, one function each, in a frame facing the street (M6).
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.
 - `city_delivery.gd`: a test delivery (G, only with `bolDebugTools` on the World node): a random address, a beam at its door, and the route for the maps (M6).
-- `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers); village-only buildings carry ModelOverride ids.
+- `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers, service station, radio mast, observatory); village-only buildings carry ModelOverride ids.
 - `city_far_ground.gd` (+ `far_ground.gdshader`): the coarse ground (hills, mountains, water) past the built ring.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: sky, sun and glow by time of night.
 - Shaders: `building.gdshader` (windows), `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
 
 ## Everything else
 
-- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap and full map (M5), with street names, pizza shops, landmarks, airports and the test delivery's route (M6); `ui/city_map_cell.gd`: one district drawn on it.
+- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap and full map (M5), with street names, pizza shops, landmarks, airports, service stations and the test delivery's route (M6); `ui/city_map_cell.gd`: one district drawn on it.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11).

@@ -1,6 +1,6 @@
 class_name CityFinder
 extends RefCounted
-## Finds the nearest airport, skyport or landmark to a spot (M6): the debug "Find nearest" on the
+## Finds the nearest airport, skyport, landmark, service station or mountain road to a spot (M6): the debug "Find nearest" on the
 ## teleport card. Airports and skyports come from CityAirports and the districts to try from
 ## CityLandmarks.kinds_of, neither of which lays a district out; only a likely district is laid
 ## out, to see where its landmark really stands. Slow the first time: call find() on a worker
@@ -10,10 +10,15 @@ extends RefCounted
 const INT_AIRPORT: int = 0
 const INT_SKYPORT: int = 1
 const INT_ANY_LANDMARK: int = 2
-const INT_FIRST_KIND: int = 3
+const INT_SERVICE_STATION: int = 3
+const INT_MOUNTAIN_ROAD: int = 4
+const INT_FIRST_KIND: int = 5
 ## How far out it looks: squares (airports, skyports) and districts (landmarks) each way.
 const ARR_RINGS: Array[int] = [5, 8]
 const INT_CELL_RINGS: int = 45
+## The same for highways (districts) and villages (their own squares).
+const INT_ROUTE_RINGS: int = 75
+const INT_VILLAGE_RINGS: int = 10
 ## Places nearer than this are where you already are, metres.
 const FLT_HERE: float = 150.0
 
@@ -23,7 +28,7 @@ var bolStop: bool = false
 
 ## Everything find() can look for, in order.
 static func names() -> Array[String]:
-	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark"]
+	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark", "Service station", "Mountain road"]
 	arrOut.append_array(CityLandmarks.STR_NAMES)
 	return arrOut
 
@@ -35,6 +40,8 @@ func find(objLayout: CityLayout, intWhat: int, fltX: float, fltZ: float) -> Arra
 		return _find_site(objLayout, CityAirports.Kind.AIRPORT, fltX, fltZ)
 	if intWhat == INT_SKYPORT:
 		return _find_site(objLayout, CityAirports.Kind.SKYPORT, fltX, fltZ)
+	if intWhat == INT_SERVICE_STATION or intWhat == INT_MOUNTAIN_ROAD:
+		return _find_country(objLayout, intWhat == INT_MOUNTAIN_ROAD, fltX, fltZ)
 	return _find_landmark(objLayout, intWhat - INT_FIRST_KIND, fltX, fltZ)
 
 
@@ -60,6 +67,58 @@ func _find_site(objLayout: CityLayout, intKind: int, fltX: float, fltZ: float) -
 			if fltFar > FLT_HERE and fltFar < fltBest:
 				fltBest = fltFar
 				arrBest = [objSite.strName, objSite.fltX, objSite.fltZ, fltFar]
+	return arrBest
+
+
+## The nearest service station, or the start of the nearest mountain road (from a service
+## station or a village).
+func _find_country(objLayout: CityLayout, bolRoad: bool, fltX: float, fltZ: float) -> Array:
+	var objCountry: CityCountry = objLayout.objCountry
+	var arrBest: Array = []
+	var fltBest: float = INF
+	if bolRoad and objLayout.resSettings.fltMountainRoads > 0.0:
+		var fltSpacing: float = objLayout.objRegion.resPreset.fltVillageSpacing
+		var vc2iSquare: Vector2i = Vector2i(floori(fltX / maxf(fltSpacing, 1.0)), floori(fltZ / maxf(fltSpacing, 1.0)))
+		for intRing: int in range(INT_VILLAGE_RINGS + 1 if fltSpacing > 0.0 else 0):
+			if float(intRing - 2) * fltSpacing > fltBest:
+				break
+			for vc2iV: Vector2i in _ring(vc2iSquare, intRing):
+				if bolStop:
+					return []
+				var objLane: CityCountry.Lane = objCountry.lane_of_village(vc2iV.x, vc2iV.y)
+				if objLane != null:
+					var fltFar: float = Vector2(objLane.fltBaseX - fltX, objLane.fltBaseZ - fltZ).length()
+					if fltFar > FLT_HERE and fltFar < fltBest:
+						fltBest = fltFar
+						arrBest = [objLane.strName, objLane.fltBaseX, objLane.fltBaseZ, fltFar]
+	if objLayout.resSettings.fltServiceStations <= 0.0 or objLayout.objHighways.walled():
+		return arrBest
+	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
+	var dicSeen: Dictionary[String, bool] = {}
+	for intRing: int in range(INT_ROUTE_RINGS + 1):
+		# A highway may be this far from the borders it follows.
+		if float(intRing - 5) * objLayout.fltCell > fltBest:
+			break
+		for vc2iCell: Vector2i in _ring(vc2iHere, intRing):
+			if bolStop:
+				return []
+			for objRoute: CityHighways.Route in objLayout.objHighways.routes_by(vc2iCell):
+				if dicSeen.has(objRoute.strKey):
+					continue
+				dicSeen[objRoute.strKey] = true
+				var objStation: CityCountry.Station = objCountry.station_of(objRoute)
+				if objStation == null:
+					continue
+				var strName: String = "Service station"
+				if bolRoad:
+					var objLane: CityCountry.Lane = objCountry.lane_of_station(objStation)
+					if objLane == null:
+						continue
+					strName = objLane.strName
+				var fltFar: float = Vector2(objStation.fltX - fltX, objStation.fltZ - fltZ).length()
+				if fltFar > FLT_HERE and fltFar < fltBest:
+					fltBest = fltFar
+					arrBest = [strName, objStation.fltX, objStation.fltZ, fltFar]
 	return arrBest
 
 
