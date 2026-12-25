@@ -8,7 +8,7 @@ extends RefCounted
 ## CityMeshBuilder arrays.
 ##
 ## Nothing may stand where a car drives: parapets are left out where a ramp's lane leaves the
-## deck and where two links split or join, pillars where a road crosses underneath or another
+## deck and where two links split or join (they end in a rounded nose there), pillars where a road crosses underneath or another
 ## link runs below (tools/check_highways.gd drives a car's shape along all of it).
 ##
 ## Surfaces: deck tops in "roads" (the road shader, wet like the streets), lane lines in
@@ -349,16 +349,49 @@ static func _interchange(objData: CityCellData, objX: CityHighways.Interchange, 
 				_link(objX, objLink, intK, vc2Shift, objOut)
 
 
-## One stretch of a link. Sideways is to the keep side; an inner link has its median side at
-## minus its half width and splits from (or joins) its outer neighbour on its plus side, and
-## an outer link the other way round.
+## One stretch of a link, cut in two or more where it splits from or joins its neighbour, so
+## both links' parapets start at the same spot.
 static func _link(objX: CityHighways.Interchange, objLink: CityHighways.Link, intK: int, vc2Shift: Vector2, objOut: Out) -> void:
-	var objA: Cut = _cut(objLink.pckC[intK] + vc2Shift, objLink.pckN[intK], objLink.pckTop[intK])
-	var objB: Cut = _cut(objLink.pckC[intK + 1] + vc2Shift, objLink.pckN[intK + 1], objLink.pckTop[intK + 1])
+	var fltFrom: float = objLink.pckS[intK]
+	var fltTo: float = objLink.pckS[intK + 1]
+	var arrAt: Array[float] = [fltFrom]
+	for fltAt: float in [objLink.fltJoin0, objLink.fltNose0, objLink.length() - objLink.fltNose1, objLink.length() - objLink.fltJoin1]:
+		if fltAt > arrAt[-1] + 0.02 and fltAt < fltTo - 0.02:
+			arrAt.append(fltAt)
+	arrAt.append(fltTo)
+	for intI: int in range(arrAt.size() - 1):
+		_link_piece(objLink, arrAt[intI], arrAt[intI + 1], vc2Shift, objOut)
+	var objA: Cut = _link_cut(objLink, fltFrom, vc2Shift)
+	var objB: Cut = _link_cut(objLink, fltTo, vc2Shift)
+	# The dashes between an inner link's lanes, one a stretch.
+	if objLink.bolInner:
+		var fltLine: float = CityHighways.FLT_FIRST_LANE - objLink.fltOffset + CityHighways.FLT_LANE
+		_line(objA, objB, fltLine, fltLine, true, COL_WHITE, objOut)
+	var fltPost: float = (-1.0 if objLink.bolInner else 1.0) * (objLink.fltWidth + CityHighways.FLT_PARAPET) * 0.5
+	if intK % INT_LAMP_EVERY == 0 and not _over(objX, objLink, objA.vc2C - vc2Shift, objA.fltTop, true):
+		_lamp(objA, fltPost, objOut)
+	if intK % INT_PILLAR_EVERY == 1 and not _over(objX, objLink, (objA.vc2C + objB.vc2C) * 0.5 - vc2Shift, objA.fltTop, false):
+		_pillar(objA, objB, 0.0, objLink.fltWidth, CityHighways.FLT_LINK_THICKNESS, objOut)
+
+
+## A link's cut at any distance along it.
+static func _link_cut(objLink: CityHighways.Link, fltS: float, vc2Shift: Vector2) -> Cut:
+	var vc2C: Vector2 = objLink.point_at(fltS)
+	return _cut(vc2C + vc2Shift, objLink.point_at(fltS, 1.0) - vc2C, objLink.top_at(fltS))
+
+
+## The road between two spots of a link. Sideways is to the keep side; an inner link has its
+## median side at minus its half width and splits from (or joins) its outer neighbour on its
+## plus side, and an outer link the other way round.
+static func _link_piece(objLink: CityHighways.Link, fltFrom: float, fltTo: float, vc2Shift: Vector2, objOut: Out) -> void:
+	var objA: Cut = _link_cut(objLink, fltFrom, vc2Shift)
+	var objB: Cut = _link_cut(objLink, fltTo, vc2Shift)
 	var fltW: float = objLink.fltWidth * 0.5
 	var fltPar: float = CityHighways.FLT_PARAPET
 	var fltThick: float = CityHighways.FLT_LINK_THICKNESS
-	var bolJoined: bool = objLink.pckJoined[intK] == 1 or objLink.pckJoined[intK + 1] == 1
+	var fltMid: float = (fltFrom + fltTo) * 0.5
+	var fltBack: float = objLink.length() - fltMid
+	var bolJoined: bool = fltMid < objLink.fltJoin0 or fltBack < objLink.fltJoin1
 	var fltFree: float = -1.0 if objLink.bolInner else 1.0
 	var fltShut: float = 0.0 if bolJoined else fltPar
 	# The free side (no neighbour) has its parapet all the way.
@@ -371,30 +404,75 @@ static func _link(objX: CityHighways.Interchange, objLink: CityHighways.Link, in
 	_barrier(objA, objB, fltFree * (fltW + fltPar * 0.5), fltFree * (fltW + fltPar * 0.5), fltPar, objOut)
 	if not bolJoined:
 		_barrier(objA, objB, -fltFree * (fltW + fltPar * 0.5), -fltFree * (fltW + fltPar * 0.5), fltPar, objOut)
-	elif not objLink.bolInner:
-		# The wedge between the two, paved while it is too narrow for a barrier either side.
-		_surface(objA, objB, -fltW - objLink.pckGore[intK], -fltW, -fltW - objLink.pckGore[intK + 1], -fltW, objOut)
+	if not objLink.bolInner:
+		if fltMid < objLink.fltNose0 and objLink.objWith0 != null:
+			_gore(objLink, objLink.objWith0, true, fltFrom, fltTo, vc2Shift, objOut)
+		elif fltBack < objLink.fltNose1 and objLink.objWith1 != null:
+			_gore(objLink, objLink.objWith1, false, objLink.length() - fltTo, objLink.length() - fltFrom, vc2Shift, objOut)
 	# Lines: they carry on from the carriageway's at the gates.
 	if objLink.bolInner:
 		var fltIn: float = CityHighways.FLT_FIRST_LANE - objLink.fltOffset
 		_line(objA, objB, fltIn, fltIn, false, COL_YELLOW, objOut)
-		_line(objA, objB, fltIn + CityHighways.FLT_LANE, fltIn + CityHighways.FLT_LANE, true, COL_WHITE, objOut)
 		_line(objA, objB, fltW - 0.25, fltW - 0.25, false, COL_WHITE, objOut)
 	else:
-		var fltA: float = lane_drift(objLink, intK)
-		var fltB: float = lane_drift(objLink, intK + 1)
+		var fltA: float = _drift(objLink, fltFrom)
+		var fltB: float = _drift(objLink, fltTo)
 		_line(objA, objB, -fltW + 0.25 + fltA, -fltW + 0.25 + fltB, false, COL_WHITE, objOut)
 		_line(objA, objB, -fltW + CityHighways.FLT_LANE + fltA, -fltW + CityHighways.FLT_LANE + fltB, false, COL_WHITE, objOut)
-	if intK % INT_LAMP_EVERY == 0 and not _over(objX, objLink, objA.vc2C - vc2Shift, objA.fltTop, true):
-		_lamp(objA, fltFree * (fltW + fltPar * 0.5), objOut)
-	if intK % INT_PILLAR_EVERY == 1 and not _over(objX, objLink, (objA.vc2C + objB.vc2C) * 0.5 - vc2Shift, objA.fltTop, false):
-		_pillar(objA, objB, 0.0, objLink.fltWidth, fltThick, objOut)
+
+
+## What fills the space between an outer link and the inner one it splits from (bolStart) or
+## joins, from fltNear to fltFar away from the end they share: road while they run flush, then
+## a solid block as high as the parapets, with a rounded nose towards the traffic.
+static func _gore(objLink: CityHighways.Link, objWith: CityHighways.Link, bolStart: bool, fltNear: float, fltFar: float, vc2Shift: Vector2, objOut: Out) -> void:
+	const INT_ROUND: int = 8
+	var fltThick: float = CityHighways.FLT_LINK_THICKNESS
+	var fltJoin: float = objLink.fltJoin0 if bolStart else objLink.fltJoin1
+	var fltNose: float = objLink.fltNose0 if bolStart else objLink.fltNose1
+	var bolRoad: bool = (fltNear + fltFar) * 0.5 < fltJoin
+	# The corners: this link's side and the other's, near and far.
+	var arrC: Array[Vector3] = []
+	for fltD: float in [fltNear, fltFar]:
+		for objOf: CityHighways.Link in [objLink, objWith]:
+			var vc2P: Vector2 = objOf.gap_edge(fltD, bolStart) + vc2Shift
+			arrC.append(Vector3(vc2P.x, objOf.top_at(fltD if bolStart else objOf.length() - fltD), vc2P.y))
+	var vc3Under: Vector3 = Vector3.DOWN * fltThick
+	objOut.objHigh.quad_out(arrC[0] + vc3Under, arrC[1] + vc3Under, arrC[3] + vc3Under, arrC[2] + vc3Under, Vector3.DOWN, COL_CONCRETE_DARK)
+	if bolRoad:
+		# A little way in over both links, so no seam shows where their edges curve.
+		var vc3Lap: Vector3 = Vector3.UP * 0.006
+		var vc3N0: Vector3 = Vector3(arrC[1].x - arrC[0].x, 0.0, arrC[1].z - arrC[0].z).normalized() * 0.15
+		var vc3N1: Vector3 = Vector3(arrC[3].x - arrC[2].x, 0.0, arrC[3].z - arrC[2].z).normalized() * 0.15
+		for objTo: CityMeshBuilder in [objOut.objRoads, objOut.objCol]:
+			objTo.quad_out(arrC[0] - vc3N0 + vc3Lap, arrC[1] + vc3N0 + vc3Lap, arrC[3] + vc3N1 + vc3Lap, arrC[2] - vc3N1 + vc3Lap, Vector3.UP, COL_ASPHALT)
+		return
+	var vc3Up: Vector3 = Vector3.UP * FLT_PARAPET_HEIGHT
+	var vc3Way: Vector3 = (arrC[2] + arrC[3] - arrC[0] - arrC[1]) * Vector3(1.0, 0.0, 1.0)
+	for objTo: CityMeshBuilder in [objOut.objHigh, objOut.objCol]:
+		objTo.quad_out(arrC[0] + vc3Up, arrC[1] + vc3Up, arrC[3] + vc3Up, arrC[2] + vc3Up, Vector3.UP, COL_CONCRETE)
+		if fltFar > fltNose - 0.05:
+			objTo.quad_out(arrC[2] + vc3Up, arrC[3] + vc3Up, arrC[3] + vc3Under, arrC[2] + vc3Under, vc3Way, COL_CONCRETE)
+		if fltNear < fltJoin + 0.05:
+			var vc3Mid: Vector3 = (arrC[0] + arrC[1]) * 0.5
+			var vc3Half: Vector3 = (arrC[0] - arrC[1]) * 0.5
+			var vc3Front: Vector3 = -vc3Way.normalized() * vc3Half.length()
+			var vc3Was: Vector3 = arrC[0]
+			for intI: int in range(1, INT_ROUND + 1):
+				var fltTurn: float = PI * float(intI) / float(INT_ROUND)
+				var vc3Now: Vector3 = vc3Mid + vc3Half * cos(fltTurn) + vc3Front * sin(fltTurn)
+				var vc3Foot: Vector3 = Vector3.DOWN * 0.1
+				objTo.quad_out(vc3Was + vc3Foot, vc3Now + vc3Foot, vc3Now + vc3Up, vc3Was + vc3Up, (vc3Was + vc3Now) * 0.5 - vc3Mid, COL_CONCRETE)
+				objTo.tri_out(vc3Mid + vc3Up, vc3Was + vc3Up, vc3Now + vc3Up, Vector3.UP, COL_CONCRETE)
+				vc3Was = vc3Now
 
 
 ## How far an outer link's lane has moved towards the middle of its surface at a point: none
 ## at the gates, where it carries on from the carriageway's outside lane.
 static func lane_drift(objLink: CityHighways.Link, intK: int) -> float:
-	var fltS: float = objLink.pckS[intK]
+	return _drift(objLink, objLink.pckS[intK])
+
+
+static func _drift(objLink: CityHighways.Link, fltS: float) -> float:
 	return 2.0 * smoothstep(60.0, 140.0, minf(fltS, objLink.length() - fltS))
 
 
