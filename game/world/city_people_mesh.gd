@@ -13,6 +13,8 @@ extends RefCounted
 ## - The orc nightclub (Lot.bolNightclub, CityCommunities): a bunker with checks, a stave gable
 ##   with a troll's hand in it, tusks round the door and red neon.
 ## - Elves, high elves, dark elves and the undead: city_people_mesh_elves.gd.
+## - Trolls, gnomes, mindflayers, the Dark order, those from another dimension, and the corporate
+##   tower with a dragon's door at the top (Lot.bolDragonTower): city_people_mesh_others.gd.
 ##
 ## A building fills its lot to the ground, so its door, shop front and address stay as they are on
 ## any other (CityBuildings._door), and stays within the lot's height but for masts and chimneys
@@ -23,7 +25,8 @@ extends RefCounted
 ## To add a people: a function here, and a line in OWN and in build().
 
 const OWN: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, CityPeople.Kind.GOBLIN,
-	CityPeople.Kind.ELF, CityPeople.Kind.HIGH_ELF, CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD]
+	CityPeople.Kind.ELF, CityPeople.Kind.HIGH_ELF, CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD,
+	CityPeople.Kind.TROLL, CityPeople.Kind.GNOME, CityPeople.Kind.MINDFLAYER, CityPeople.Kind.DARK_ORDER, CityPeople.Kind.OTHERWORLD]
 const Y_SLAB: float = 0.15
 ## The ground floor: doors, awnings and signs keep to it.
 const FLT_GROUND: float = 4.4
@@ -37,6 +40,7 @@ const COL_SHINGLE: Color = Color(0.09, 0.075, 0.07, 0.0)
 const COL_CONCRETE: Color = Color(0.3, 0.29, 0.27, 0.0)
 const COL_ORC_RED: Color = Color(0.72, 0.05, 0.03, 0.0)
 const COL_ORC_PALE: Color = Color(0.82, 0.78, 0.68, 0.0)
+const COL_CORPORATE: Color = Color(0.25, 0.75, 1.0, 3.0)
 const COL_EMBER: Color = Color(1.0, 0.35, 0.08, 2.0)
 
 
@@ -45,6 +49,9 @@ class Site:
 	extends RefCounted
 	var objBig: CityMeshBuilder
 	var objFine: CityMeshBuilder
+	## For middling parts that shape the building but are not missed from far off: objFine on low
+	## buildings, there being so many of them, and objBig on tall ones, seen to the horizon.
+	var objTrim: CityMeshBuilder
 	var objCol: CityMeshBuilder
 	## Its outline (CityGeom's winding), and about how deep it is from an edge to the middle.
 	var pckLot: PackedVector2Array
@@ -80,11 +87,11 @@ class Site:
 ## Builds the lot's building if it is one of these; false (and nothing built) if it isn't.
 static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color, objBig: CityMeshBuilder, objFine: CityMeshBuilder,
 		objCol: CityMeshBuilder, intSeed: int, fltSeed: float) -> bool:
-	if not OWN.has(objLot.intPeople) or objLot.fltHeight < 6.0 or CityGen.objLayout == null:
+	if (not OWN.has(objLot.intPeople) and not objLot.bolDragonTower) or objLot.fltHeight < 6.0 or CityGen.objLayout == null:
 		return false
 	if objLot.intType == CityCellData.LotType.KIOSK or objLot.intType == CityCellData.LotType.LANDMARK:
 		return false
-	if not objLot.bolNightclub and CitySettings.rand01([intSeed, 799]) >= CityGen.objLayout.resSettings.fltOwnShapes:
+	if not objLot.bolNightclub and not objLot.bolDragonTower and CitySettings.rand01([intSeed, 799]) >= CityGen.objLayout.resSettings.fltOwnShapes:
 		return false
 	var pckLot: PackedVector2Array = CityGeom.positive(objLot.pckPolygon)
 	var fltAround: float = 0.0
@@ -111,6 +118,7 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 	var objSite: Site = Site.new()
 	objSite.objBig = objBig
 	objSite.objFine = objFine
+	objSite.objTrim = objBig if objLot.fltHeight >= CityBlockout.FLT_TALL else objFine
 	objSite.objCol = objCol
 	objSite.pckLot = pckLot
 	objSite.fltDeep = fltDeep
@@ -123,7 +131,7 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 	objSite.vc2Out = arrEdge[2]
 	objSite.fltDoor = (objLot.vc2Door - arrEdge[0]).dot(objSite.vc2Along)
 	objSite.colWall = colLot
-	objSite.colLight = CityGen.people(objLot.intPeople).light_colour(3.0)
+	objSite.colLight = CityGen.people(objLot.intPeople).light_colour(3.0) if objLot.intPeople != CityPeople.Kind.HUMAN else COL_CORPORATE
 	objSite.intPeople = objLot.intPeople
 	objSite.fltLit = objLot.fltLit
 	objSite.fltSeed = fltSeed
@@ -133,6 +141,8 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 	objCol.prism(pckLot, -CityBuildings.FLT_SOLID_FOOT if bolSlope else 0.0, Y_SLAB + FLT_GROUND, Color.WHITE, Color.WHITE, false, 0.0)
 	if objLot.bolNightclub:
 		_nightclub(objSite)
+	elif objLot.bolDragonTower:
+		CityPeopleMeshOthers.dragon_tower(objSite)
 	else:
 		match objLot.intPeople:
 			CityPeople.Kind.DWARF:
@@ -147,6 +157,16 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 				CityPeopleMeshElves.high_elf(objSite)
 			CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD:
 				CityPeopleMeshElves.gothic(objSite, objLot.intPeople == CityPeople.Kind.UNDEAD)
+			CityPeople.Kind.TROLL:
+				CityPeopleMeshOthers.troll(objSite)
+			CityPeople.Kind.GNOME:
+				CityPeopleMeshOthers.gnome(objSite)
+			CityPeople.Kind.MINDFLAYER:
+				CityPeopleMeshOthers.mindflayer(objSite)
+			CityPeople.Kind.DARK_ORDER:
+				CityPeopleMeshOthers.dark_order(objSite)
+			CityPeople.Kind.OTHERWORLD:
+				CityPeopleMeshOthers.otherworld(objSite)
 	objLot.fltStreetWall = objSite.fltStreetWall
 	for objB: CityMeshBuilder in [objBig, objFine]:
 		objB.set_people(CityPeople.Kind.HUMAN)
@@ -209,13 +229,16 @@ static func _inset(pckPoly: PackedVector2Array, fltBy: float) -> PackedVector2Ar
 	return pckOut
 
 
-## A solid mass from fltY0 to fltY1 with windows (CityBuildings.WindowStyle; NONE: blind).
-static func _mass(objSite: Site, pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colIn: Color, intStyle: int, bolSolid: bool = true) -> void:
+## A solid mass from fltY0 to fltY1 with windows (CityBuildings.WindowStyle; NONE: blind), its top
+## moved over by vc2Lean. intPart: what the walls are made of.
+static func _mass(objSite: Site, pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colIn: Color, intStyle: int, bolSolid: bool = true,
+		vc2Lean: Vector2 = Vector2.ZERO, intPart: int = CityMeshBuilder.Part.WALL) -> void:
 	if pckPoly.size() < 3 or fltY1 - fltY0 < 0.05:
 		return
 	objSite.objBig.set_people(CityPeople.Kind.HUMAN)
+	objSite.objBig.intPart = intPart
 	objSite.objBig.building(pckPoly, fltY0, fltY1, colIn, colIn.lightened(0.1), intStyle, objSite.fltLit, objSite.fltSeed,
-		CityBuildings.ARR_COLUMNS[intStyle], objSite.intPeople)
+		CityBuildings.ARR_COLUMNS[intStyle], objSite.intPeople, vc2Lean)
 	if bolSolid:
 		objSite.objCol.prism(pckPoly, fltY0, fltY1, Color.WHITE, Color.WHITE, false, 0.0)
 
@@ -392,10 +415,10 @@ static func _dwarf_fins(objSite: Site, pckTier: PackedVector2Array, fltY0: float
 		var fltProud: float = fltWide * 0.6
 		for intC: int in range(intEvery, intColumns, intEvery):
 			var vc2At: Vector2 = vc2A + vc2D * (float(intC) / float(intColumns))
-			_stone(objSite, objSite.objBig)
-			_fin(objSite.objBig, vc2At, vc2U, vc2Out, fltWide, fltProud, fltY0, fltY1 + 0.5, colStone)
-			_metal(objSite, objSite.objBig)
-			_fin(objSite.objBig, vc2At, vc2U, vc2Out, fltWide * 0.6, fltProud + 0.06, fltY1 - 0.9, fltY1 + 1.3, COL_METAL)
+			_stone(objSite, objSite.objTrim)
+			_fin(objSite.objTrim, vc2At, vc2U, vc2Out, fltWide, fltProud, fltY0, fltY1 + 0.5, colStone)
+			_metal(objSite, objSite.objTrim)
+			_fin(objSite.objTrim, vc2At, vc2U, vc2Out, fltWide * 0.6, fltProud + 0.06, fltY1 - 0.9, fltY1 + 1.3, COL_METAL)
 
 
 ## A half sun over the first tier's parapet, on the street side: brass rays with amber between.
@@ -531,7 +554,7 @@ static func _orc(objSite: Site) -> void:
 
 ## Concrete blades down the slab's walls, as deep as its floor and brow.
 static func _orc_blades(objSite: Site, pckSlab: PackedVector2Array, fltY0: float, fltY1: float, colBody: Color) -> void:
-	_stone(objSite, objSite.objBig)
+	_stone(objSite, objSite.objTrim)
 	for intI: int in range(pckSlab.size()):
 		var vc2A: Vector2 = pckSlab[intI]
 		var vc2D: Vector2 = pckSlab[(intI + 1) % pckSlab.size()] - vc2A
@@ -540,7 +563,7 @@ static func _orc_blades(objSite: Site, pckSlab: PackedVector2Array, fltY0: float
 			continue
 		var vc2U: Vector2 = vc2D.normalized()
 		for intB: int in range(intBays + 1):
-			_fin(objSite.objBig, vc2A + vc2D * (float(intB) / float(intBays)), vc2U, Vector2(vc2U.y, -vc2U.x), 0.4, 0.62, fltY0, fltY1, colBody)
+			_fin(objSite.objTrim, vc2A + vc2D * (float(intB) / float(intBays)), vc2U, Vector2(vc2U.y, -vc2U.x), 0.4, 0.62, fltY0, fltY1, colBody)
 
 
 ## The blind tower's street side: a checkerboard or a red stripe (red goes faster), top to bottom.
@@ -581,25 +604,25 @@ static func _square_panel(objSite: Site, fltX: float, fltY: float, fltWide: floa
 ## Sloping buttresses along the street side, clear of the door.
 static func _orc_foot(objSite: Site, colBody: Color) -> void:
 	var intCount: int = floori(objSite.fltFront / 5.0)
-	_stone(objSite, objSite.objBig)
+	_stone(objSite, objSite.objTrim)
 	for intI: int in range(intCount + 1):
 		var fltX: float = 0.5 + (objSite.fltFront - 1.0) * float(intI) / float(maxi(intCount, 1))
 		if absf(fltX - objSite.fltDoor) < 3.4 or (intI > 0 and intI < intCount and objSite.fltFront < 14.0):
 			continue
 		for fltSide: float in [-1.0, 1.0]:
-			objSite.objBig.tri_out(objSite.at(fltX + fltSide * 0.45, Y_SLAB, 0.0), objSite.at(fltX + fltSide * 0.45, Y_SLAB, 1.1),
+			objSite.objTrim.tri_out(objSite.at(fltX + fltSide * 0.45, Y_SLAB, 0.0), objSite.at(fltX + fltSide * 0.45, Y_SLAB, 1.1),
 				objSite.at(fltX + fltSide * 0.45, FLT_GROUND, 0.0), Vector3(objSite.vc2Along.x, 0.0, objSite.vc2Along.y) * fltSide, colBody)
-		objSite.objBig.quad_out(objSite.at(fltX - 0.45, Y_SLAB, 1.1), objSite.at(fltX + 0.45, Y_SLAB, 1.1), objSite.at(fltX + 0.45, FLT_GROUND, 0.0),
+		objSite.objTrim.quad_out(objSite.at(fltX - 0.45, Y_SLAB, 1.1), objSite.at(fltX + 0.45, Y_SLAB, 1.1), objSite.at(fltX + 0.45, FLT_GROUND, 0.0),
 			objSite.at(fltX - 0.45, FLT_GROUND, 0.0), Vector3(objSite.vc2Out.x, 0.25, objSite.vc2Out.y), colBody)
 
 
 static func _orc_roof_tusks(objSite: Site, pckBody: PackedVector2Array, fltY: float) -> void:
-	_stone(objSite, objSite.objBig)
+	_stone(objSite, objSite.objTrim)
 	var fltLong: float = clampf(objSite.fltTop * 0.12, 1.8, 7.0)
 	var vc2C: Vector2 = CityGeom.centroid(pckBody)
 	for vc2P: Vector2 in _inset(pckBody, fltLong * 0.16):
 		var vc2Away: Vector2 = (vc2P - vc2C).normalized()
-		_tusk(objSite.objBig, Vector3(vc2P.x, fltY - 0.2, vc2P.y), Vector3(vc2Away.x * 0.5, 0.8, vc2Away.y * 0.5).normalized(),
+		_tusk(objSite.objTrim, Vector3(vc2P.x, fltY - 0.2, vc2P.y), Vector3(vc2Away.x * 0.5, 0.8, vc2Away.y * 0.5).normalized(),
 			Vector3(-vc2Away.x * 0.4, 1.0, -vc2Away.y * 0.4).normalized(), fltLong, fltLong * 0.14, 3, 6)
 
 
@@ -678,16 +701,16 @@ static func _goblin_sawtooth(objSite: Site, fltY: float) -> void:
 
 ## An iron frame round a tower's box: posts at the corners and a brace across each long side.
 static func _goblin_frame(objSite: Site, pckBox: PackedVector2Array, fltY0: float, fltY1: float) -> void:
-	_struts(objSite, objSite.objBig)
+	_struts(objSite, objSite.objTrim)
 	var pckOut: PackedVector2Array = _inset(pckBox, -0.12)
 	for intI: int in range(pckOut.size()):
 		var vc2P: Vector2 = pckOut[intI]
 		var vc2Q: Vector2 = pckOut[(intI + 1) % pckOut.size()]
 		if vc2P.distance_to(vc2Q) < 5.0:
 			continue
-		objSite.objBig.tube(Vector3(vc2P.x, fltY0, vc2P.y), Vector3(vc2P.x, fltY1, vc2P.y), 0.24, 0.24, 4, COL_METAL, false)
+		objSite.objTrim.tube(Vector3(vc2P.x, fltY0, vc2P.y), Vector3(vc2P.x, fltY1, vc2P.y), 0.24, 0.24, 4, COL_METAL, false)
 		if objSite.roll(90 + intI + int(fltY0)) < 0.5:
-			objSite.objBig.tube(Vector3(vc2P.x, fltY0 + 0.3, vc2P.y), Vector3(vc2Q.x, fltY1 - 0.5, vc2Q.y), 0.14, 0.14, 4, COL_METAL, false)
+			objSite.objTrim.tube(Vector3(vc2P.x, fltY0 + 0.3, vc2P.y), Vector3(vc2Q.x, fltY1 - 0.5, vc2Q.y), 0.14, 0.14, 4, COL_METAL, false)
 
 
 ## A fat pipe up the front of a tower, into the wall near the top.
@@ -718,26 +741,26 @@ static func _goblin_roof(objSite: Site, pckRoof: PackedVector2Array, fltY: float
 		if fltTall < 1.0:
 			continue
 		var fltR: float = lerpf(0.55, 0.95, objSite.roll(46 + intI)) * fltSize
-		_metal(objSite, objSite.objBig)
-		objSite.objBig.tube(Vector3(vc2P.x, fltY - 0.1, vc2P.y), Vector3(vc2P.x, fltY + fltTall, vc2P.y), fltR * 1.15, fltR, 10, COL_METAL)
-		objSite.objBig.tube(Vector3(vc2P.x, fltY + fltTall - 0.9 * fltSize, vc2P.y), Vector3(vc2P.x, fltY + fltTall - 0.4 * fltSize, vc2P.y), fltR * 1.3, fltR * 1.3, 10,
+		_metal(objSite, objSite.objTrim)
+		objSite.objTrim.tube(Vector3(vc2P.x, fltY - 0.1, vc2P.y), Vector3(vc2P.x, fltY + fltTall, vc2P.y), fltR * 1.15, fltR, 10, COL_METAL)
+		objSite.objTrim.tube(Vector3(vc2P.x, fltY + fltTall - 0.9 * fltSize, vc2P.y), Vector3(vc2P.x, fltY + fltTall - 0.4 * fltSize, vc2P.y), fltR * 1.3, fltR * 1.3, 10,
 			COL_METAL)
-		_light(objSite, objSite.objBig, intI)
-		objSite.objBig.tube(Vector3(vc2P.x, fltY + fltTall - 0.05, vc2P.y), Vector3(vc2P.x, fltY + fltTall + 0.06, vc2P.y), fltR * 0.75, fltR * 0.7, 8, COL_EMBER)
+		_light(objSite, objSite.objTrim, intI)
+		objSite.objTrim.tube(Vector3(vc2P.x, fltY + fltTall - 0.05, vc2P.y), Vector3(vc2P.x, fltY + fltTall + 0.06, vc2P.y), fltR * 0.75, fltR * 0.7, 8, COL_EMBER)
 	if objSite.roll(50) < 0.7 and objSite.fltOver > 0.0:
 		var varTank: Variant = CityBuildings._roof_spot(pckRoof, objSite.intSeed, 820, 3.2 * fltSize)
 		if varTank != null:
 			var vc2T: Vector2 = varTank
 			var vc3Half: Vector3 = Vector3(objSite.vc2Along.x, 0.0, objSite.vc2Along.y) * 2.6 * fltSize
 			var vc3Mid: Vector3 = Vector3(vc2T.x, fltY + (objSite.fltTop - fltY) * 0.7 + 1.9 * fltSize, vc2T.y)
-			_metal(objSite, objSite.objBig)
-			objSite.objBig.tube(vc3Mid - vc3Half, vc3Mid + vc3Half, 1.4 * fltSize, 1.4 * fltSize, 12, COL_METAL)
+			_metal(objSite, objSite.objTrim)
+			objSite.objTrim.tube(vc3Mid - vc3Half, vc3Mid + vc3Half, 1.4 * fltSize, 1.4 * fltSize, 12, COL_METAL)
 			for fltEnd: float in [-1.0, 1.0]:
-				_metal(objSite, objSite.objBig)
-				objSite.objBig.tube(vc3Mid + vc3Half * fltEnd, vc3Mid + vc3Half * fltEnd * 1.2, 1.4 * fltSize, 0.7 * fltSize, 12, COL_METAL)
+				_metal(objSite, objSite.objTrim)
+				objSite.objTrim.tube(vc3Mid + vc3Half * fltEnd, vc3Mid + vc3Half * fltEnd * 1.2, 1.4 * fltSize, 0.7 * fltSize, 12, COL_METAL)
 				var vc3Leg: Vector3 = vc3Mid + vc3Half * fltEnd * 0.7
-				_struts(objSite, objSite.objBig)
-				objSite.objBig.box(Vector3(vc3Leg.x, (fltY + vc3Mid.y) * 0.5, vc3Leg.z), vc3Half.normalized() * 0.15, Vector3(0.0, (vc3Mid.y - fltY) * 0.5, 0.0),
+				_struts(objSite, objSite.objTrim)
+				objSite.objTrim.box(Vector3(vc3Leg.x, (fltY + vc3Mid.y) * 0.5, vc3Leg.z), vc3Half.normalized() * 0.15, Vector3(0.0, (vc3Mid.y - fltY) * 0.5, 0.0),
 					Vector3(objSite.vc2Out.x, 0.0, objSite.vc2Out.y) * 1.1 * fltSize, COL_METAL)
 
 
@@ -779,7 +802,7 @@ static func _goblin_front(objSite: Site, fltTop: float) -> void:
 
 
 static func _goblin_cabin(objSite: Site, fltX: float, fltY: float) -> void:
-	var objOut: CityMeshBuilder = objSite.objBig
+	var objOut: CityMeshBuilder = objSite.objTrim
 	_metal(objSite, objOut)
 	_front_box(objSite, objOut, Vector3(fltX, fltY, 0.75), Vector3(3.2, 2.5, 1.6), COL_METAL)
 	_front_box(objSite, objOut, Vector3(fltX, fltY + 1.35, 0.85), Vector3(3.6, 0.15, 2.0), COL_METAL)

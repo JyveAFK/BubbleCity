@@ -165,8 +165,32 @@ func assign(objData: CityCellData, resOverride: CityCellOverride) -> void:
 			if objLot.fltHeight <= 0.0 or objLot.intLandmark >= 0 or objLot.intPart >= 0 or objLot.bolTrench:
 				continue
 			objLot.bolNightclub = false
+			objLot.bolDragonTower = false
 			objLot.intPeople = _of_lot(objData, objBlock.intPeople, CitySettings.hash_ints([intHash, 2, objLot.intIndex]), intForced == CityPeople.Kind.HUMAN)
 	_pick_nightclub(objData)
+	if dragon_here(objData.vc2iCell, objData.intStyle):
+		_pick_dragon_tower(objData)
+
+
+## Whether a district of this style is one with a dragon tower (if it has a lot for it).
+func dragon_here(vc2iCell: Vector2i, intStyle: int) -> bool:
+	return intStyle == CityDistrictStyle.Style.CORE and CitySettings.rand01([intSeed, 4, vc2iCell.x, vc2iCell.y]) < objLayout.resSettings.fltDragonTowers
+
+
+## Turns a corporate district's best skyscraper lot into the dragon tower: high, wide, on a street.
+func _pick_dragon_tower(objData: CityCellData) -> void:
+	var objBest: CityCellData.Lot = null
+	var fltBest: float = 0.0
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.intType != CityCellData.LotType.SKYSCRAPER or objLot.bolPizza or objLot.strAddress == "" or objLot.fltHeight < 90.0 or objLot.intLandmark >= 0:
+				continue
+			var fltFit: float = objLot.fltHeight * minf(CityGeom.area(CityGeom.positive(objLot.pckPolygon)), 1600.0)
+			if fltFit > fltBest:
+				fltBest = fltFit
+				objBest = objLot
+	if objBest != null:
+		objBest.bolDragonTower = true
 
 
 ## Turns one building of a district's orc community into their nightclub, now and then: a low one

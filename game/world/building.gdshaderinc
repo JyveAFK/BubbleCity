@@ -10,14 +10,15 @@
 //   CUSTOM0  four bytes: the window style (low half, CityBuildings.WindowStyle) and whose
 //            building it is (high half, CityPeople.Kind); the building's own number, so each
 //            building gets its own lit windows; the share of its windows lit at night; and
-//            what the part is made of (CityMeshBuilder.Part);
+//            what the part is made of (CityMeshBuilder.Part), plus 16 for styles from 16 up;
 //   UV2      on walls: metres along the wall and metres above the building's foot. The length
 //            along the wall is stretched so a whole number of window columns fits, so windows
 //            line up with the corners.
 // These are the chunk's own coordinates, not world positions, so nothing moves when the
 // floating origin shifts.
 // Style 7 (WindowStyle.METAL) is a plain part in its people's metal, 8 (CHECKS) one painted in
-// checks, 9 to 11 are orc, dwarf and goblin windows, 12 to 15 elf, high elf, dark elf and undead ones.
+// checks, 9 to 11 are orc, dwarf and goblin windows, 12 to 15 elf, high elf, dark elf and undead ones,
+// 16 to 20 troll, gnome, mindflayer, Dark order and other dimension.
 // Style 6 (WindowStyle.PANE) is a pane of glass on its own (the village houses' windows):
 // the whole face is one window, lit or not.
 //
@@ -159,7 +160,9 @@ void vertex() {
 	their_glow = people_glow[row];
 	their_struts = people_struts[row];
 	float style_in = info.x - people * PEOPLE_STEP;
-	part = info.w;
+	// The part, and the style's top bit.
+	part = mod(info.w, 16.0);
+	style_in += floor(info.w / 16.0) * 16.0;
 	building_info = vec3(style_in, info.y / 256.0, info.z / 255.0);
 }
 
@@ -290,6 +293,36 @@ void fragment() {
 			column_w = 2.6;
 			lo = vec2(0.32, 0.1);
 			hi = vec2(0.68, 0.94);
+		} else if (style > 15.5 && style < 16.5) {
+			// Troll: small square lights under the eaves.
+			storey_h = 3.6;
+			column_w = 2.6;
+			lo = vec2(0.3, 0.42);
+			hi = vec2(0.7, 0.72);
+		} else if (style > 16.5 && style < 17.5) {
+			// Gnome: tall narrow sashes.
+			storey_h = 3.9;
+			column_w = 2.2;
+			lo = vec2(0.25, 0.2);
+			hi = vec2(0.75, 0.84);
+		} else if (style > 17.5 && style < 18.5) {
+			// Mindflayer: soft pods, no two the same size.
+			storey_h = 4.0;
+			column_w = 3.2;
+			lo = vec2(0.14, 0.16);
+			hi = vec2(0.86, 0.84);
+		} else if (style > 18.5 && style < 19.5) {
+			// Dark order: slits three storeys tall, narrower at the top.
+			storey_h = 11.0;
+			column_w = 2.0;
+			lo = vec2(0.28, 0.08);
+			hi = vec2(0.72, 0.9);
+		} else if (style > 19.5) {
+			// Another dimension: slashes, each at its own slant.
+			storey_h = 5.0;
+			column_w = 4.0;
+			lo = vec2(0.02, 0.06);
+			hi = vec2(0.98, 0.94);
 		} else if (style > 14.5) {
 			// Undead: gothic windows, many of them holes.
 			storey_h = 4.4;
@@ -325,6 +358,25 @@ void fragment() {
 		} else if (style > 12.5 && style < 13.5) {
 			// A row of small squares along the top of the glass.
 			in_glass *= step(0.03, abs(g.y - 0.74));
+		} else if (style > 15.5) {
+			float odd = hash12(vec2(column * 1.3, storey * 2.1) + seed * 61.0);
+			if (style < 16.5) {
+				// A cross of bars, and the planks of the wall.
+				in_glass *= step(0.09, abs(g.x)) * step(0.05, abs(g.y - 0.5));
+				float plank = line(w.x, 0.325, 0.035, wall_px.x);
+				ALBEDO *= 1.0 - 0.45 * plank;
+			} else if (style < 17.5) {
+				// A low arch at the head, the rail across the middle.
+				in_glass *= step(g.y, 1.0 - 0.12 * g.x * g.x) * step(0.025, abs(g.y - 0.55)) * max(step(0.06, abs(g.x)), step(g.y, 0.55));
+			} else if (style < 18.5) {
+				vec2 pod = vec2(g.x + 0.18 * sin(g.y * 4.0 + odd * 6.28), g.y * 2.0 - 1.0);
+				in_glass *= step(dot(pod, pod), mix(0.4, 0.85, odd));
+			} else if (style < 19.5) {
+				in_glass *= step(abs(g.x), 1.0 - 0.45 * g.y) * step(0.012, abs(fract(g.y * 3.0) - 0.5));
+			} else {
+				float slash = g.x - (odd - 0.5) * 2.4 * (g.y - 0.5);
+				in_glass *= step(abs(slash - (odd - 0.5) * 0.6), 0.16 + 0.3 * fract(odd * 7.0)) * step(0.25, fract(odd * 13.0));
+			}
 		} else if (style > 13.5) {
 			// Pointed heads; the lancets have a bar at each floor, the ruin's are half broken.
 			bool ruin = style > 14.5;
@@ -354,7 +406,7 @@ void fragment() {
 		// Offices light up in runs of a few columns, homes window by window.
 		float h_run = hash12(vec2(floor(column / 4.0), storey) + seed * 71.0);
 		float lit = step(style > 1.5 && style < 2.5 ? h_run : h, lit_share);
-		if (style > 14.5) {
+		if (style > 14.5 && style < 15.5) {
 			// Whole panes only here and there: the rest are dark holes.
 			lit *= step(0.45, hash12(floor(g * vec2(1.0, 2.0)) + vec2(column, storey) * 5.0 + seed * 17.0));
 		}

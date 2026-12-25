@@ -20,7 +20,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_cell_data.gd`: one cell's layout as plain arrays and constants. The contract between layout and meshing.
 - `city_district_style.gd`: values for one district style (grid, block size, height profile); styles include Waterfront and Industrial area (picked in `city_layout.gd` `pick_style` / `_is_industrial`).
 - `city_people.gd`: one people's values (dwarves, elves, orcs...): which districts they lean to, and their walls, metal, trim and lights. Edited in `city_settings.tres`, "Peoples".
-- `city_communities.gd`: who lives where: communities of a few blocks, and each building's people (`Lot.intPeople`; `assign`, at the end of `make_cell`), and which one is the orc nightclub (`Lot.bolNightclub`). Ask `CityGen.people_at(x, z)` for a spot.
+- `city_communities.gd`: who lives where: communities of a few blocks, and each building's people (`Lot.intPeople`; `assign`, at the end of `make_cell`), which one is the orc nightclub (`Lot.bolNightclub`), and which skyscraper is a dragon tower (`Lot.bolDragonTower`, `dragon_here`). Ask `CityGen.people_at(x, z)` for a spot.
 - `city_settings.gd` (+ `city_settings.tres`): seed, sub-seeds and city values.
 - `city_geom.gd`: small 2D convex polygon helpers.
 - `city_names.gd`: made-up street names.
@@ -76,6 +76,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_trains.gd`: moving subway trains near the camera (built from `CitySubway.train_at`) and riding them (R key, `FlyCamera.bolFrozen`).
 - `city_people_mesh.gd`: buildings in their people's own shape (dwarves, orcs, goblins, the orc nightclub), one function a people, and the parts they are made from (tiers, wedges, fins, tusks); asked first by `CityBuildings.building`.
 - `city_people_mesh_elves.gd`: the same for the elves, high elves, dark elves and the undead (called by `city_people_mesh.gd`, whose parts it uses).
+- `city_people_mesh_others.gd`: the same for trolls, gnomes, mindflayers, the Dark order and the otherworlders, and the corporate tower with the dragon's door (uses the parts of both files above).
 - `city_landmark_mesh.gd`: builds the 15 landmark buildings, one function each, in a frame facing the street (M6).
 - `city_landmark_area_mesh.gd`: builds the parts of the whole landmark districts (timber houses, slum towers, fairground rides, container homes, refinery plant), one function each (M6).
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.
@@ -99,7 +100,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
 - Your own building textures: load them into `game/world/materials/building_stone.tres`, `building_metal.tres`, `building_struts.tres` (or point `city_settings.tres`, "Materials", at others). Each group's tint and glow: `city_people.gd`. UV1 is in metres on every building face: `CityMeshBuilder.arrays_building()` (what the vertex data holds) and `CityMeshBuilder.Part` (what each part is made of, which picks its material).
-- Add building shapes for a people: a function in `city_people_mesh.gd` and a line in its `OWN` and `build()`.
+- Add building shapes for a people: a function in `city_people_mesh.gd` (or `_elves`, `_others`) and a line in its `OWN` and `build()`. Small parts on low buildings go in `Site.objTrim`, which is not drawn from afar. How often dragon towers turn up: `city_settings.tres`, "Peoples".
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.

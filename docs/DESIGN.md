@@ -1204,11 +1204,32 @@ where, on the buildings the city already has; new building shapes come later.
   trays with ribbon windows set back between them, low wide roofs, a stone chimney block with leaded glass,
   copper edges), dark elven gothic (tiers, buttresses with pinnacles, a gable with a lit rose window, spires
   and steel thorns), and the undead's ruin of it (walls broken off, snapped spires, ribs of bone on the roof,
-  many windows dark holes). Each has windows of its own (`WindowStyle` 12 to 15; the enum is now full).
+  many windows dark holes). Each has windows of its own (`WindowStyle` 12 to 15).
 - **Cost**: about 320 to 940 triangles a building with 85 to 380 more close up, against 10 and 65 for a plain
   one. Over 64 districts round the origin (seed 11440), 2.55 million triangles instead of 1.79 million and an
-  estimated 595 MB instead of 455 MB.
+  estimated 595 MB instead of 455 MB (since trimmed, see part 2c).
 - **Finding them**: "Find nearest" on the debug teleport card.
+
+### Peoples (as built, part 2c: trolls, gnomes, mindflayers, the Dark order, otherworlders) and the dragon tower
+
+- **Shapes** (`CityPeopleMeshOthers`, by the same rules as part 2a): troll stave halls (plank walls in tiers
+  under steep skirt roofs, corner posts, crossed prows over the porch), gnomish steampunk Victorian (bay
+  windows, a gable or tower with a clock, pipes, cogs, chimney pots), mindflayer Gaudi (rounded corners, floors
+  with swelling lips, a tiled hump of a roof with an eye and tentacles, clusters of spires on towers), the Dark
+  order's art deco Egypt (battered tiers, pylons either side of the door under a winged sun, obelisks, gold
+  edges, a pyramid on top) and the otherworlders' broken blocks (leaning pieces, beams through them).
+- **Dragon tower** (`dragon_tower`): a corporate tower with a firelit hall open to the street near the top, a
+  ledge to land on, scales of plate up its front, an eye and two horns. `CityCommunities` picks at most one a
+  district, the best skyscraper lot of 90 m or more, in `fltDragonTowers` (0.12) of the corporate districts.
+- **Window styles**: 32 now (`WindowStyle` 16 to 20 are new: STAVE, SASH, POD, TEMPLE, SHARD). The packed
+  vertex data keeps the style's low four bits where they were and the fifth above the part number.
+- **Trimming**: small parts of buildings under 30 m, in all three sets, moved to the "details" surface
+  (`Site.objTrim`), which stops at 700 m and casts no shadow. Low undead and dark elf buildings went from
+  about 410 triangles seen from afar to 55 and 80.
+- **Cost**: over the same 64 districts 2.96 million triangles against 2.55 million before this set, and an
+  estimated 670 MB against 595 MB. Drawn in a frame, in four test views: undead 513 thousand (was 881), dark
+  elves 210 (205), elves 248 (194), high elves with mindflayers 638 (442).
+- **Finding them**: "Find nearest" on the debug teleport card has the five peoples and "Dragon tower".
 
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
