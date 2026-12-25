@@ -50,6 +50,9 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export_range(0.0, 1.0, 0.05) var fltNightclubs: float = 0.5
 ## Chance that a corporate district has a tower with a dragon's door at the top.
 @export_range(0.0, 1.0, 0.01) var fltDragonTowers: float = 0.12
+## Share of districts meant to have a walled block (CityWalledBlocks): a ring of houses round a
+## courtyard with a gatehouse and a tower. Fewer do: it needs a community and a block that suits.
+@export_range(0.0, 1.0, 0.01) var fltWalledBlocks: float = 0.15
 
 @export_group("Roads")
 ## Share of district borders that are arterials (2 + 2 lanes); the rest are ordinary streets.

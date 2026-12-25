@@ -123,6 +123,8 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 	var resPeople: CityPeople = CityGen.people(objLot.intPeople)
 	if resPeople != null:
 		colLot = resPeople.light_colour(colLot.a) if objLot.intType == CityCellData.LotType.KIOSK else resPeople.wall_colour(colLot, intSeed)
+	if CityWalledMesh.build(objData, objLot, colLot, objOut, objDetails, objCol, intSeed, fltSeed):
+		return
 	# Some peoples have buildings of their own shape.
 	if CityPeopleMesh.build(objData, objLot, colLot, objOut, objDetails, objCol, intSeed, fltSeed):
 		return

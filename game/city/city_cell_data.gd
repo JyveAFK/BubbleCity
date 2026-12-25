@@ -134,6 +134,10 @@ class Lot:
 	var bolNightclub: bool = false
 	## A corporate tower with a dragon's door at the top (picked and built like the nightclub).
 	var bolDragonTower: bool = false
+	## Part of a walled block: its CityWalledBlocks.Role, or -1; and the heights of the houses that
+	## touch it on the same side, before and after it along its front (0: none, or the gatehouse).
+	var intWalled: int = -1
+	var vc2Beside: Vector2 = Vector2.ZERO
 	## How high its walls stand at the edge of the lot, metres, for the cables (0: all the way up).
 	## Set by CityPeopleMesh for buildings that step back.
 	var fltStreetWall: float = 0.0

@@ -198,6 +198,8 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 						objSlabs.flat(pckDry, Y_SLAB + 0.05, colLot)
 				else:
 					objSlabs.flat(objLot.pckPolygon, Y_SLAB + 0.05, colLot)
+				if objLot.intWalled == CityWalledBlocks.Role.YARD:
+					CityWalledMesh.yard(objLot, objDetails)
 				if objLot.intType == CityCellData.LotType.CONTAINERS:
 					objLow.set_pad(objLot.pckPolygon)
 					objCol.set_pad(objLot.pckPolygon)
