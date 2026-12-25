@@ -1142,6 +1142,28 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - `CityCellOverride.intLandmarkArea` forces one on a district of any style, or none.
 - **Maps and Find nearest** show and find them by name.
 
+### Peoples (as built, part 1)
+
+Magic shows in who built a place, not in floating towers (Jyve, 2026-12-25). Part 1 is who lives
+where, on the buildings the city already has; new building shapes come later.
+
+- **Peoples** (`CityPeople`, `CitySettings.arrPeoples`): dwarves, elves, high elves, gnomes, goblins,
+  trolls, orcs, dark elves, undead, a dark order, mindflayers and otherworlders. Humans are the
+  default and look exactly as before.
+- **Communities** (`CityCommunities`): each square of the district grid may hold one, a few blocks
+  across, and it can run over a district border. Which people is a leaning by district style, never
+  a rule. In one, 82% of buildings are theirs, 6% another people's and the rest human; outside, 3%
+  are anyone's. Its size is worked out from `fltPeopleShare` (0.25: about 1 building in 4).
+- **Slots**: wall, metal, trim and light, filled by each people. Walls are vertex colours; the rest
+  are small tables in the buildings' one material, picked by a number carried in UV.x, so there are
+  no extra materials, vertices or draw calls. Bands and uprights are drawn by the shader.
+- **Light**: their colour is in most of their lit windows, door lamps, signs and lanterns, and in a lit
+  line over the ground floor that washes the wall. The undead's wavers slowly.
+- **Own seed** (`peoples`): nothing else in the city moves. Landmarks and landmark districts keep
+  their own look.
+- `CityCellOverride.intPeople` gives a district to one people or keeps it human. The F3 overlay says
+  whose community you are over; `tools/city_map.gd --peoples` draws them.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in

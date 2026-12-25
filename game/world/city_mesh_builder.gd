@@ -25,6 +25,9 @@ var bolTerrain: bool = false
 var vc2Origin: Vector2 = Vector2.ZERO
 ## A constant lift used instead of the ground under each vertex (NAN: none).
 var fltPad: float = NAN
+## The UV that plain parts (no UV of their own) get: which people's they are and whether they are
+## metal (set_people). Zero: nobody's, drawn from the vertex colour alone.
+var vc2PlainUv: Vector2 = Vector2.ZERO
 ## The cell's repeated objects (shared by all its builders; null: instance() does nothing).
 var objInstances: CityInstances = null
 ## Flat polygons are cut into triangles no longer than this (metres) so they follow the ground.
@@ -104,6 +107,17 @@ func clear_pad() -> void:
 	fltPad = NAN
 
 
+## Plain parts built from now on belong to a people (CityPeople.Kind; 0: nobody, as at the
+## start), for building.gdshader: in their metal, or in the vertex colour (their lamps and signs,
+## which then waver if their lights do, each fltSeed, 0 to 1, in its own time). Only for the surfaces with the buildings' material.
+func set_people(intPeople: int, bolMetal: bool = false, fltSeed: float = 0.0) -> void:
+	if intPeople <= 0:
+		vc2PlainUv = Vector2.ZERO
+		return
+	vc2PlainUv = Vector2(CityBuildings.people_uv(intPeople) + (float(CityBuildings.WindowStyle.METAL) if bolMetal else 0.0)
+		+ clampf(fltSeed, 0.0, 0.99), 0.0)
+
+
 func _lift(vc3In: Vector3) -> Vector3:
 	if not bolTerrain:
 		return vc3In
@@ -136,6 +150,8 @@ func _tri_raw(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn:
 	pckVerts.append(vc3A)
 	pckVerts.append(vc3B)
 	pckVerts.append(vc3C)
+	if vc2Uv == Vector2.ZERO:
+		vc2Uv = vc2PlainUv
 	for intI: int in range(3):
 		pckNormals.append(vc3N)
 		pckColours.append(colIn)
@@ -357,17 +373,17 @@ func cone(vc3Base: Vector3, fltR0: float, fltR1: float, fltHeight: float, intSid
 
 ## A building (M3): the polygon from fltY0 up to fltY1 with a flat roof and walls for the
 ## building shader. UV.x is the window style (whole part, CityBuildings.WindowStyle) plus the
-## building's own seed (fractional part, 0 to 0.99); UV.y the share of windows lit. Each wall
+## building's own seed (fractional part, 0 to 0.99) plus whose it is (people_uv); UV.y the share of windows lit. Each wall
 ## gets UV2 = (metres along it, stretched a little so a whole number of fltColumn wide window
 ## columns fits, metres above fltY0), so windows line up with the building's corners.
 func building(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: Color, colRoof: Color, intStyle: int, fltLit: float,
-		fltSeed: float, fltColumn: float) -> void:
+		fltSeed: float, fltColumn: float, intPeople: int = 0) -> void:
 	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
 	var intCount: int = pckP.size()
 	if intCount < 3:
 		return
 	flat(pckP, fltY1, colRoof)
-	var vc2Uv: Vector2 = Vector2(float(intStyle) + clampf(fltSeed, 0.0, 0.99), fltLit)
+	var vc2Uv: Vector2 = Vector2(CityBuildings.people_uv(intPeople) + float(intStyle) + clampf(fltSeed, 0.0, 0.99), fltLit)
 	var fltH: float = fltY1 - fltY0
 	for intI: int in range(intCount):
 		var vc2A: Vector2 = pckP[intI]

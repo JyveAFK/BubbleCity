@@ -12,6 +12,8 @@ extends SceneTree
 ##   --out=PATH        where to save (default user://city_map.png)
 ##   --ids=0           leave out the cell ids
 ##   --walls           the big loops as giant walls
+##   --peoples         buildings coloured by whose they are (the colour of their light; humans
+##                     dark grey), and how many each people has
 ## e.g. godot --headless -s tools/city_map.gd -- --area=1000000,0,3000 --preset=2
 ##
 ## Water blue, bands coloured (farmland green, plains pale green, desert sand, mountains
@@ -37,6 +39,9 @@ var fltAreaZ: float = -2000.0
 var fltAreaSize: float = 4000.0
 var fltMpp: float = 4.0
 var imgOut: Image
+var bolPeoples: bool = false
+## Buildings by CityPeople.Kind, over the districts drawn.
+var dicPeoples: Dictionary[int, int] = {}
 ## Highways already drawn (each reaches many districts).
 var dicDrawn: Dictionary[String, bool] = {}
 
@@ -58,6 +63,8 @@ func _run() -> void:
 			fltAreaZ = arrV[1].to_float() - fltAreaSize * 0.5
 		elif strArg == "--walls":
 			resSettings.intRouteKind = CitySettings.RouteKind.WALL
+		elif strArg == "--peoples":
+			bolPeoples = true
 		elif strArg.begins_with("--seed="):
 			resSettings.intMasterSeed = strArg.trim_prefix("--seed=").to_int()
 		elif strArg.begins_with("--preset="):
@@ -111,6 +118,8 @@ func _run() -> void:
 		if objData.bolBuilt:
 			_draw_roads(objData)
 		_draw_m3(objData)
+	if bolPeoples:
+		_print_peoples()
 	for objData: CityCellData in arrCells:
 		_draw_highways(objData)
 	_draw_subway(objLayout)
@@ -175,7 +184,21 @@ func _draw_blocks(objData: CityCellData, bolLots: bool) -> void:
 			var colLot: Color = CityBlockout.COL_LOTS.get(objLot.intType, objData.colTint)
 			colLot.a = 1.0
 			colLot = colLot.lightened(clampf(objLot.fltHeight / 250.0, 0.0, 0.7))
+			if bolPeoples and objLot.fltHeight > 0.0:
+				dicPeoples[objLot.intPeople] = dicPeoples.get(objLot.intPeople, 0) + 1
+				var resPeople: CityPeople = CityGen.people(objLot.intPeople)
+				colLot = Color(0.22, 0.22, 0.24) if resPeople == null else resPeople.colLight
 			_fill(objData, objLot.pckPolygon, colLot)
+
+
+## How many buildings each people has in the area.
+func _print_peoples() -> void:
+	var intAll: int = 0
+	for intPeople: int in dicPeoples:
+		intAll += dicPeoples[intPeople]
+	for intPeople: int in range(CityPeople.STR_NAMES.size()):
+		var intTheirs: int = dicPeoples.get(intPeople, 0)
+		print("[CityMap] %s: %d of %d buildings (%.1f%%)" % [CityPeople.STR_NAMES[intPeople], intTheirs, intAll, 100.0 * float(intTheirs) / maxf(float(intAll), 1.0)])
 
 
 func _draw_roads(objData: CityCellData) -> void:

@@ -15,6 +15,9 @@ extends Resource
 ## then has that area's own style.
 @export_enum("As generated:-1", "None:-2", "Crooked timber lanes:0", "Walled slum:1", "Night fairground:2", "Shanty town:3",
 	"Refinery:4") var intLandmarkArea: int = -1
+## Gives the whole district to one people (CityPeople.Kind), or keeps it to humans.
+@export_enum("As generated:-1", "Humans only:0", "Dwarves:1", "Elves:2", "High elves:3", "Gnomes:4", "Goblins:5", "Trolls:6",
+	"Orcs:7", "Dark elves:8", "Undead:9", "Dark order:10", "Mindflayers:11", "Otherworlders:12") var intPeople: int = -1
 ## Re-rolls just this cell (-1: its own seed).
 @export var intSeed: int = -1
 ## The street grid's angle, degrees (-1: as generated).

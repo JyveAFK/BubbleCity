@@ -128,6 +128,8 @@ class Lot:
 	var bolSewerCandidate: bool = false
 	## A trench entrance to the drains was cut into this lot (CitySewer): no building, no slab.
 	var bolTrench: bool = false
+	## Whose building it is (CityPeople.Kind, CityCommunities): its colours, metal and lights.
+	var intPeople: int = 0 # CityPeople.Kind.HUMAN
 
 
 class Block:
@@ -142,6 +144,8 @@ class Block:
 	var arrLots: Array[Lot] = []
 	## Partly in the water (its slab is drawn on the land only).
 	var bolWet: bool = false
+	## The community it is in (CityPeople.Kind; HUMAN: none). Some of its buildings are others'.
+	var intPeople: int = 0
 
 
 var vc2iCell: Vector2i

@@ -110,6 +110,7 @@ func _ready() -> void:
 	objLayout = CityLayout.new(resCitySettings)
 	CityGen.objLayout = objLayout
 	CityGen.setup_terrain(objLayout, resCitySettings.intMasterSeed)
+	CityChunk.set_peoples(objLayout.objCommunities.arrPeoples)
 	nodStreamer = CityStreamer.new()
 	nodStreamer.name = "City"
 	add_child(nodStreamer)
@@ -286,8 +287,8 @@ func _hud_text() -> String:
 			objLayout.objRegion.resPreset.strName, strFlySpeed],
 		"World x %s  z %s m   ·   height %.0f m   ·   %s km from the start" % [_big(fltX), _big(fltZ),
 			vc3At.y - CityGen.ground_height(fltX, fltZ), _big(sqrt(fltX * fltX + fltZ * fltZ) / 1000.0, 1)],
-		"District %d, %d   ·   %s   ·   density %.2f   ·   %s" % [vc2iCell.x, vc2iCell.y, dicHudCell.get("style_name", "?"),
-			float(dicHudCell.get("density", 0.0)), strLand],
+		"District %d, %d   ·   %s   ·   density %.2f   ·   %s   ·   lived in by %s" % [vc2iCell.x, vc2iCell.y, dicHudCell.get("style_name", "?"),
+			float(dicHudCell.get("density", 0.0)), strLand, _people_text(vc2iCell, fltX, fltZ)],
 		"Cells %d built, %d being made, %d kept (%.0f MB) (ring %.1f km)   ·   origin shifts %d, origin at %s, %s" % [nodStreamer.loaded_count(),
 			nodStreamer.pending_count(), nodStreamer.cached_count(), nodStreamer.cache_mb(), nodStreamer.fltRing / 1000.0, nodOrigin.intShifts, _big(float(nodOrigin.intOriginX)), _big(float(nodOrigin.intOriginZ))],
 		"F street / fly  ·  E on / off  ·  V vehicles  ·  M map  ·  N minimap",
@@ -298,6 +299,17 @@ func _hud_text() -> String:
 	if nodTrains != null and nodTrains.riding():
 		arrLines.append(nodTrains.ride_text())
 	return "\n".join(arrLines)
+
+
+## Whose community the camera is over, for the overlay ("nobody" where there is no city).
+func _people_text(vc2iCell: Vector2i, fltX: float, fltZ: float) -> String:
+	if not bool(dicHudCell.get("built", false)):
+		return "nobody"
+	var resOverride: CityCellOverride = objLayout.cell_override(vc2iCell)
+	var intPeople: int = CityGen.people_at(fltX, fltZ)
+	if resOverride != null and resOverride.intPeople >= 0:
+		intPeople = resOverride.intPeople
+	return objLayout.objCommunities.arrPeoples[intPeople].strName.to_lower()
 
 
 func _unhandled_input(evInput: InputEvent) -> void:

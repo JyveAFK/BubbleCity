@@ -19,6 +19,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_layout.gd`: the generator (the biggest script). Voronoi districts, streets, blocks, lots, water, shores, bridges. Cell in, `CityCellData` out, deterministic from the seed.
 - `city_cell_data.gd`: one cell's layout as plain arrays and constants. The contract between layout and meshing.
 - `city_district_style.gd`: values for one district style (grid, block size, height profile); styles include Waterfront and Industrial area (picked in `city_layout.gd` `pick_style` / `_is_industrial`).
+- `city_people.gd`: one people's values (dwarves, elves, orcs...): which districts they lean to, and their walls, metal, trim and lights. Edited in `city_settings.tres`, "Peoples".
+- `city_communities.gd`: who lives where: communities of a few blocks, and each building's people (`Lot.intPeople`; `assign`, at the end of `make_cell`). Ask `CityGen.people_at(x, z)` for a spot.
 - `city_settings.gd` (+ `city_settings.tres`): seed, sub-seeds and city values.
 - `city_geom.gd`: small 2D convex polygon helpers.
 - `city_names.gd`: made-up street names.
@@ -86,13 +88,14 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover; `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap and full map (M5), with street names, pizza shops, landmarks, airports, service stations and the test delivery's route (M6); `ui/city_map_cell.gd`: one district drawn on it.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
-- `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11).
+- `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11); `--peoples` colours buildings by who lives there.
 - `tools/check_highways.gd`: builds the real districts near a spot and drives a car's shape along every highway link, ramp, frontage road and street mouth, listing anything in the way. `--routes=1`: a whole highway end to end. `--walls`: gates, corners and highway ends at walls too.
 
 ## Where to start for common jobs
 
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
+- Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshader` (tables from `CityChunk.set_peoples`).
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.

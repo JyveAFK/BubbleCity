@@ -74,6 +74,8 @@ var objSubway: CitySubway
 var objAirports: CityAirports
 ## Service stations and mountain roads outside the city (M6).
 var objCountry: CityCountry
+## Who lives where: the peoples and their communities.
+var objCommunities: CityCommunities
 
 
 ## Call on the main thread (it reads textures). resSettingsIn is used as it is (the world
@@ -89,6 +91,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	objSubway = CitySubway.new(self, resSettings, intLayoutSeed)
 	objAirports = CityAirports.new(self, resSettings, intLayoutSeed)
 	objCountry = CityCountry.new(self, resSettings, intLayoutSeed)
+	objCommunities = CityCommunities.new(self, resSettings)
 	for resOverride: CityCellOverride in resSettings.arrCellOverrides:
 		if resOverride != null:
 			dicCellOverrides[resOverride.vc2iCell] = resOverride
@@ -596,6 +599,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		CitySewer.plan(objData)
 	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
 	CityAddresses.assign(objData, self)
+	objCommunities.assign(objData, cell_override(vc2iCell))
 	return objData
 
 

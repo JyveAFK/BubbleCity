@@ -75,6 +75,24 @@ static func water_height(fltX: float, fltZ: float) -> float:
 	return mountain_lake_at(fltX, fltZ)
 
 
+## A people's values (CityPeople.Kind): null for humans, whose buildings keep their own look, and
+## before the world loads. Safe on worker threads.
+static func people(intKind: int) -> CityPeople:
+	if objLayout == null or intKind <= 0 or intKind >= objLayout.objCommunities.arrPeoples.size():
+		return null
+	return objLayout.objCommunities.arrPeoples[intKind]
+
+
+## Whose community world x, z is in (CityPeople.Kind; HUMAN outside them all). Safe on worker
+## threads.
+static func people_at(fltX: float, fltZ: float) -> int:
+	if objLayout == null:
+		return CityPeople.Kind.HUMAN
+	var vc2iSquare: Vector2i = Vector2i(floori(fltX / objLayout.fltCell), floori(fltZ / objLayout.fltCell))
+	return objLayout.objCommunities.people_at(vc2iSquare, Vector2(fltX - float(vc2iSquare.x) * objLayout.fltCell,
+		fltZ - float(vc2iSquare.y) * objLayout.fltCell))
+
+
 ## Call at the start of a worker task: from now until release_task_terrain() on the same
 ## thread, ground_height() on it uses a copy of the terrain settings of its own.
 static func use_task_terrain() -> void:

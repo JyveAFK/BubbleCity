@@ -1,6 +1,6 @@
 # BubbleCity handover
 
-Last updated 2026-12-24. For anyone (or any Claude session) picking the project up cold.
+Last updated 2026-12-25. For anyone (or any Claude session) picking the project up cold.
 The design lives in [docs/DESIGN.md](docs/DESIGN.md); this file is the short version of where things stand.
 
 ## 1. Project summary
@@ -79,6 +79,7 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
 - **M7 sewers** first pass written (PR below once merged): tunnels under every road, trench entrances in low lots. See DESIGN.md "M7 sewers (as built)".
 - **M5 getting around** written 2026-12-24 (PR 68; first run in Godot the same day, when a camera loop at floating-origin shifts was fixed): walking, bicycle, hoverbike, car, chase camera, minimap and full map (`game/player/`, `game/ui/city_map_view.gd`). See DESIGN.md "M5 getting around (as built)".
 - **M6 POIs** started 2026-12-24 (Jyve's go), one PR per part. Addresses, pizza shops, street names on the map and a test delivery are written (not run in Godot when written). Single landmark buildings (15 kinds, about one district in six) are written too, and so are airports and skyports with a debug "Find nearest" on the teleport card, all not run. Service stations beside the highways and single-lane mountain roads are written as well, not run. Whole landmark districts (crooked timber lanes, walled slum, night fairground, shanty town, refinery) are the last part, written, not run. See DESIGN.md "M6 points of interest (as built)".
+- **Peoples, part 1: who lives where** (Jyve's go 2026-12-25, tested in Godot in the cloud): twelve fantasy peoples in communities of a few blocks, about 1 building in 4, as colours, metal, trim and lights on the buildings the city already has (`city_people.gd`, `city_communities.gd`). See DESIGN.md "Peoples (as built, part 1)". Still to come, each waiting for Jyve's go: new building shapes per people, walled blocks with bridges and gate towers, night and dawn, rain, sound.
 - **Title options**: "Subway" and "Sewers" are both off by default (Jyve, 2026-12-24); turn them on there to work on either.
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 
