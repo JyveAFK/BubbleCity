@@ -24,7 +24,8 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 }
 const STR_BUSES: Array[String] = ["Music", "Effects"]
 const STR_PATH: String = "user://settings.cfg"
-const INT_SETTINGS_VERSION: int = 1
+## 2: the subway starts off, so a choice saved by an older version is not read.
+const INT_SETTINGS_VERSION: int = 2
 ## The seed's range on the title screen.
 const INT_MAX_SEED: int = 99999999
 
@@ -57,7 +58,9 @@ static var intRegionPreset: int = 0
 ## walls.
 static var intRouteKind: int = CitySettings.RouteKind.HIGHWAY
 ## The subway (stations, tunnels) on or off, from the title screen.
-static var bolSubway: bool = true
+static var bolSubway: bool = false
+## The sewers (drains and their trench entrances) on or off, from the title screen.
+static var bolSewers: bool = false
 
 static var dicDefaultEvents: Dictionary[String, Array] = {}
 static var bolSetUp: bool = false
@@ -132,6 +135,7 @@ static func save_settings() -> void:
 	objConfig.set_value("city", "region_preset", intRegionPreset)
 	objConfig.set_value("city", "route_kind", intRouteKind)
 	objConfig.set_value("city", "subway", bolSubway)
+	objConfig.set_value("city", "sewers", bolSewers)
 	for strAction: String in DIC_ACTIONS:
 		objConfig.set_value("controls", strAction, InputMap.action_get_events(strAction))
 	objConfig.save(STR_PATH)
@@ -155,7 +159,9 @@ static func load_settings() -> void:
 	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
 	intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", intRegionPreset)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
 	intRouteKind = clampi(int(objConfig.get_value("city", "route_kind", intRouteKind)), 0, CitySettings.RouteKind.WALL)
-	bolSubway = bool(objConfig.get_value("city", "subway", bolSubway))
+	if int(objConfig.get_value("meta", "version", 1)) >= 2:
+		bolSubway = bool(objConfig.get_value("city", "subway", bolSubway))
+	bolSewers = bool(objConfig.get_value("city", "sewers", bolSewers))
 	for strAction: String in DIC_ACTIONS:
 		if not objConfig.has_section_key("controls", strAction):
 			continue

@@ -48,6 +48,8 @@ func _ready() -> void:
 		func(intIndex: int) -> void: GameSettings.intRouteKind = intIndex), 160.0))
 	nodColumn.add_child(Ui.row("Subway", Ui.options(["Off", "On"], 1 if GameSettings.bolSubway else 0,
 		func(intIndex: int) -> void: GameSettings.bolSubway = intIndex == 1), 160.0))
+	nodColumn.add_child(Ui.row("Sewers", Ui.options(["Off", "On"], 1 if GameSettings.bolSewers else 0,
+		func(intIndex: int) -> void: GameSettings.bolSewers = intIndex == 1), 160.0))
 	nodStart = Ui.button("Start", func() -> void:
 		GameSettings.save_settings()
 		start_pressed.emit(), 60.0)
