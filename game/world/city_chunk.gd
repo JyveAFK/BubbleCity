@@ -31,6 +31,8 @@ static var matRoad: ShaderMaterial
 static var matRoadOwn: Material
 ## The buildings' material (M3): blockout colours plus windows (building.gdshader).
 static var matBuilding: ShaderMaterial
+## The peoples' slots, as the building shader's tables (set_peoples), by uniform name.
+static var dicPeopleTables: Dictionary[String, PackedVector4Array] = {}
 ## How much the building windows glow (CityNight.set_windows): 1 at night, 0 in the day.
 static var fltWindows: float = 1.0
 ## Whether the roads show puddles (GameSettings.bolPuddles, the options card).
@@ -58,6 +60,7 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 	if matBuilding == null:
 		matBuilding = ShaderMaterial.new()
 		matBuilding.shader = SHD_BUILDING
+		_apply_people_tables()
 		matBuilding.set_shader_parameter("window_on", fltWindows)
 	if matRoad == null:
 		matRoad = ShaderMaterial.new()
@@ -259,6 +262,36 @@ static func set_windows(fltOn: float) -> void:
 		matBlockout.set_shader_parameter("window_on", fltWindows)
 	if matBuilding != null:
 		matBuilding.set_shader_parameter("window_on", fltWindows)
+
+
+## Hands the peoples' metal, trim and lights (CityPeople, by Kind) to the buildings' one
+## material. Main thread, before the city shows. Kept for the material if no chunk has made it
+## yet. Colours go in linear, as the shader works.
+static func set_peoples(arrPeoples: Array[CityPeople]) -> void:
+	var pckLight: PackedVector4Array = PackedVector4Array()
+	var pckMetal: PackedVector4Array = PackedVector4Array()
+	var pckFinish: PackedVector4Array = PackedVector4Array()
+	var pckTrim: PackedVector4Array = PackedVector4Array()
+	for pckTable: PackedVector4Array in [pckLight, pckMetal, pckFinish, pckTrim]:
+		pckTable.resize(CityPeople.INT_MAX)
+	# Humans (0) keep zeros: the shader leaves their buildings alone.
+	for intI: int in range(1, mini(arrPeoples.size(), CityPeople.INT_MAX)):
+		var resPeople: CityPeople = arrPeoples[intI]
+		var colLight: Color = resPeople.colLight.srgb_to_linear()
+		var colMetal: Color = resPeople.colMetal.srgb_to_linear()
+		pckLight[intI] = Vector4(colLight.r, colLight.g, colLight.b, resPeople.fltLightShare)
+		pckMetal[intI] = Vector4(colMetal.r, colMetal.g, colMetal.b, resPeople.fltRoughness)
+		pckFinish[intI] = Vector4(resPeople.fltMetallic, resPeople.fltRust, resPeople.fltFlicker, resPeople.fltGlowLine)
+		pckTrim[intI] = Vector4(float(resPeople.intBandStoreys), float(resPeople.intUprightColumns), 1.0 if resPeople.bolChecks else 0.0, 0.0)
+	dicPeopleTables = {"people_light": pckLight, "people_metal": pckMetal, "people_finish": pckFinish, "people_trim": pckTrim}
+	_apply_people_tables()
+
+
+static func _apply_people_tables() -> void:
+	if matBuilding == null:
+		return
+	for strTable: String in dicPeopleTables:
+		matBuilding.set_shader_parameter(strTable, dicPeopleTables[strTable])
 
 
 ## Turns the puddles on the roads on or off everywhere. Kept for the material if no chunk has

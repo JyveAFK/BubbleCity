@@ -34,6 +34,16 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var arrStyles: Array[CityDistrictStyle] = []
 @export_tool_button("Fill the styles with the built-in values") var cbFillStyles: Callable = fill_default_styles
 
+@export_group("Peoples")
+## About this share of the city's buildings belong to other peoples than humans, in communities
+## of a few blocks (CityCommunities). 0: humans only.
+@export_range(0.0, 0.8, 0.01) var fltPeopleShare: float = 0.25
+## One CityPeople per people, in CityPeople.Kind order: where they like to live, their walls,
+## metal, trim and lights. A missing entry uses the built-in values (the button below fills
+## the list with them, to edit).
+@export var arrPeoples: Array[CityPeople] = []
+@export_tool_button("Fill the peoples with the built-in values") var cbFillPeoples: Callable = fill_default_peoples
+
 @export_group("Roads")
 ## Share of district borders that are arterials (2 + 2 lanes); the rest are ordinary streets.
 @export_range(0.0, 1.0) var fltArterialChance: float = 0.55
@@ -298,6 +308,25 @@ func fill_default_styles() -> void:
 		else:
 			arrNew.append(CityDistrictStyle.default_for(intI))
 	arrStyles = arrNew
+	notify_property_list_changed()
+
+
+## The values for a CityPeople.Kind.
+func people(intKind: int) -> CityPeople:
+	if intKind >= 0 and intKind < arrPeoples.size() and arrPeoples[intKind] != null:
+		return arrPeoples[intKind]
+	return CityPeople.default_for(intKind)
+
+
+## Fills arrPeoples with the built-in values (keeps any already set), so they can be edited.
+func fill_default_peoples() -> void:
+	var arrNew: Array[CityPeople] = []
+	for intI: int in range(CityPeople.STR_NAMES.size()):
+		if intI < arrPeoples.size() and arrPeoples[intI] != null:
+			arrNew.append(arrPeoples[intI])
+		else:
+			arrNew.append(CityPeople.default_for(intI))
+	arrPeoples = arrNew
 	notify_property_list_changed()
 
 
