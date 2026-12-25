@@ -110,8 +110,14 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## off it, with openings where bridges cross. Off: the walls stop at the water's edge.
 @export var bolSeaWall: bool = false
 
+@export_group("Sewers")
+## Whether the city has storm drains (CitySewer): tunnels under the streets and the open trenches
+## that lead down to them. In the game the title screen's choice replaces this.
+@export var bolSewers: bool = true
+
 @export_group("Subway")
 ## Whether the city has a subway (CitySubway): loop lines, tunnels and stations deep under it.
+## In the game the title screen's choice replaces this.
 @export var bolSubway: bool = true
 ## Stations come from a jittered grid of squares this size, metres. Loop lines run on a grid
 ## three times as coarse (docs/DESIGN.md section 8).

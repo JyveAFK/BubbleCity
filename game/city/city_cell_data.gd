@@ -294,7 +294,7 @@ var arrVerges: Array[PackedVector2Array] = []
 var pckVergeGrass: PackedByteArray = PackedByteArray()
 
 ## The storm drains under this cell (M7, CitySewer): tunnels and trench entrances. Null until the
-## layout has made them (and for the cells it gives none).
+## layout has made them, and always null when the sewers are off (CitySettings.bolSewers).
 var objSewer: CitySewer = null
 ## Stair holes the subway's entrances cut in the street here (CitySewer.Entrance rectangles, see
 ## CitySubway.holes_for), cut by CitySewer.carve with the trenches.

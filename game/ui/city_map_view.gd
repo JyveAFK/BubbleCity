@@ -102,7 +102,12 @@ func open_full() -> void:
 	fltCentreX = nodOrigin.world_x(nodCamera.global_position.x)
 	fltCentreZ = nodOrigin.world_z(nodCamera.global_position.z)
 	fltLookWait = 0.0
-	nodHelp.text = "Drag to move  ·  wheel to zoom  ·  %s to close\nWhite: subway stations  ·  orange: ways into the drains  ·  red slice: pizza shops  ·  gold: landmarks" % GameSettings.binding_text("city_map")
+	var strKey: String = "red slice: pizza shops  ·  gold: landmarks"
+	if GameSettings.bolSewers:
+		strKey = "orange: ways into the drains  ·  " + strKey
+	if GameSettings.bolSubway:
+		strKey = "white: subway stations  ·  " + strKey
+	nodHelp.text = "Drag to move  ·  wheel to zoom  ·  %s to close\n%s" % [GameSettings.binding_text("city_map"), strKey]
 
 
 func close_full() -> void:

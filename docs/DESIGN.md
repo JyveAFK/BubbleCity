@@ -1000,6 +1000,10 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
   "sewer" surface is on render layer 2, which the Sun's cull mask leaves out, so daylight does not
   shine through the ground; a camera lamp (`World`) comes on below the ground.
 - **Exploring**: U toggles underground mode on the fly camera (it then has no ground floor).
+- **Options**: title row "Sewers" On/Off, off by default (`GameSettings.bolSewers`,
+  `CitySettings.bolSewers`). Off, no cell plans any drains: lots that would have had a trench keep
+  their low building (which can then be picked as the district's pizza shop), and no other lot or
+  road changes.
 - **Depths shared with the subway** (agreed with that thread): everything sewer is within 8.5 m of
   the surface; subway concourse ceiling 17 m, tunnel crowns 22 m or deeper. The subway's entrance
   stairs (6 by 12 m shafts beside the road) are the only things that pass the sewer level.
@@ -1171,7 +1175,7 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
   collision for riders (M5), `CitySubwayOverride`, station names on a map, links to the drains, subway lines under walls.
 - **Look**: tunnels are drawn from the inside only (two tracks, ledge, lights, a stripe in the line's colour) in the
   "subway" surface on render layer 2, like the drains; fly under the ground with U to see them.
-- **Options**: title row "Subway" On/Off (`GameSettings.bolSubway`), `CitySettings.bolSubway`,
+- **Options**: title row "Subway" On/Off, off by default (`GameSettings.bolSubway`), `CitySettings.bolSubway`,
   `fltSubwaySpacing`, `fltSubwayMaxUnderwater`. The map tool draws loops in their colour, stations as white
   squares (bigger at interchanges) and entrances as yellow dots.
 
