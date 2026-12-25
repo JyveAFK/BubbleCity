@@ -1231,6 +1231,34 @@ where, on the buildings the city already has; new building shapes come later.
   elves 210 (205), elves 248 (194), high elves with mindflayers 638 (442).
 - **Finding them**: "Find nearest" on the debug teleport card has the five peoples and "Dragon tower".
 
+### Peoples (as built, part 3: walled blocks)
+
+One block shut off from the street and held by one people: interlocked houses all round, one gatehouse (the
+barbican), a courtyard and their own tower in the middle. Bridges across roads and gate towers over roads are
+not built.
+
+- **Where** (`CityWalledBlocks`): `fltWalledBlocks` (0.15, "Peoples") of the districts are meant to have one,
+  by a roll on the ids alone. The block is the first, in seeded order, that belongs to a community, is at
+  least 16.5 m from its middle to its nearest side, is not on ground that falls too much, and has no
+  landmark, subway entrance or corridor. In a test of six 361-district areas about 1 built district in 10 got
+  one, and all twelve peoples had theirs. At most one a district; the other districts' lots are unchanged.
+- **Lots**: made in `make_cell` in place of the block's own, with `Lot.intWalled` (HOUSE, GATE, TOWER, YARD)
+  and the block's type set to `COURTYARD_BLOCK`. The ring is 6 to 14 m deep. Houses turn and turn about low
+  and high; the gatehouse is on one of the longer sides, 1.85 times the houses' height; the tower is an
+  ordinary building of the people's (so it follows their shapes); the way in is paved, the rest planted.
+- **Interlocking** (`CityWalledMesh`): a high house's upper floors reach 1.5 m over its lower neighbours, and
+  stones lock across each seam. Those floors stand 0.12 m proud, so they are never level with a neighbour's
+  gable (it flickered).
+- **Gatehouse**: two towers 0.7 m out over the pavement and floors across between them, over a passage 4.8 to
+  7.2 m wide and 5.8 to 8.2 m high that a car drives through (tested with a car-sized box). The arch, the
+  light round it, the points of the portcullis and the tops are each people's own.
+- **By people**: roofs, doors, windows and trim reuse the parts of 2a to 2c. Lamps in the courtyard burn in
+  the people's light. UV1 is in metres as everywhere, and the stone, metal and struts materials apply.
+- **Addresses**: houses have street doors and the tower's faces the gate; the gatehouse has no address and is on the map as
+  "Walled block (dwarves)" and so on.
+- **Cost**: from 3,000 fewer to 24,000 more triangles in a district that has one (ten measured: 11% more on average).
+- **Finding them**: "Walled block" in "Find nearest" on the debug teleport card.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in

@@ -148,6 +148,18 @@ func people_at(vc2iCell: Vector2i, vc2Local: Vector2, fltRagged: float = 0.0) ->
 
 # ---------------------------------------------------------------- buildings
 
+## Whose community a block is in (CityPeople.Kind), a district's override first.
+func block_people(objData: CityCellData, objBlock: CityCellData.Block, resOverride: CityCellOverride) -> int:
+	var intForced: int = resOverride.intPeople if resOverride != null else -1
+	if intForced >= 0:
+		return mini(intForced, arrPeoples.size() - 1)
+	return people_at(objData.vc2iCell, CityGeom.centroid(objBlock.pckPolygon), CitySettings.rand01([_block_hash(objData, objBlock), 1]) * 2.0 - 1.0)
+
+
+func _block_hash(objData: CityCellData, objBlock: CityCellData.Block) -> int:
+	return CitySettings.hash_ints([intSeed, 2, objData.vc2iCell.x, objData.vc2iCell.y, objBlock.vc2iBlock.x, objBlock.vc2iBlock.y, objBlock.intPiece])
+
+
 ## Gives every block its community and every ordinary building its people (at the end of
 ## CityLayout.make_cell).
 func assign(objData: CityCellData, resOverride: CityCellOverride) -> void:
@@ -155,14 +167,11 @@ func assign(objData: CityCellData, resOverride: CityCellOverride) -> void:
 	if intForced < 0 and fltShare <= 0.0:
 		return
 	for objBlock: CityCellData.Block in objData.arrBlocks:
-		var intHash: int = CitySettings.hash_ints([intSeed, 2, objData.vc2iCell.x, objData.vc2iCell.y, objBlock.vc2iBlock.x, objBlock.vc2iBlock.y,
-			objBlock.intPiece])
-		if intForced >= 0:
-			objBlock.intPeople = mini(intForced, arrPeoples.size() - 1)
-		else:
-			objBlock.intPeople = people_at(objData.vc2iCell, CityGeom.centroid(objBlock.pckPolygon), CitySettings.rand01([intHash, 1]) * 2.0 - 1.0)
+		var intHash: int = _block_hash(objData, objBlock)
+		objBlock.intPeople = block_people(objData, objBlock, resOverride)
 		for objLot: CityCellData.Lot in objBlock.arrLots:
-			if objLot.fltHeight <= 0.0 or objLot.intLandmark >= 0 or objLot.intPart >= 0 or objLot.bolTrench:
+			# A walled block's lots have theirs already.
+			if objLot.fltHeight <= 0.0 or objLot.intLandmark >= 0 or objLot.intPart >= 0 or objLot.bolTrench or objLot.intWalled >= 0:
 				continue
 			objLot.bolNightclub = false
 			objLot.bolDragonTower = false
@@ -183,7 +192,7 @@ func _pick_dragon_tower(objData: CityCellData) -> void:
 	var fltBest: float = 0.0
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
-			if objLot.intType != CityCellData.LotType.SKYSCRAPER or objLot.bolPizza or objLot.strAddress == "" or objLot.fltHeight < 90.0 or objLot.intLandmark >= 0:
+			if objLot.intType != CityCellData.LotType.SKYSCRAPER or objLot.bolPizza or objLot.strAddress == "" or objLot.fltHeight < 90.0 or objLot.intLandmark >= 0 or objLot.intWalled >= 0:
 				continue
 			var fltFit: float = objLot.fltHeight * minf(CityGeom.area(CityGeom.positive(objLot.pckPolygon)), 1600.0)
 			if fltFit > fltBest:
@@ -204,7 +213,7 @@ func _pick_nightclub(objData: CityCellData) -> void:
 		if objBlock.intPeople != CityPeople.Kind.ORC:
 			continue
 		for objLot: CityCellData.Lot in objBlock.arrLots:
-			if objLot.intPeople != CityPeople.Kind.ORC or objLot.bolPizza or objLot.strAddress == "" or objLot.fltHeight < 9.0 or objLot.fltHeight > 30.0:
+			if objLot.intPeople != CityPeople.Kind.ORC or objLot.intWalled >= 0 or objLot.bolPizza or objLot.strAddress == "" or objLot.fltHeight < 9.0 or objLot.fltHeight > 30.0:
 				continue
 			var fltArea: float = CityGeom.area(CityGeom.positive(objLot.pckPolygon))
 			# About 20 by 20 m is right; much bigger would look like a barn.

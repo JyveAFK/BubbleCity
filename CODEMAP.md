@@ -20,7 +20,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_cell_data.gd`: one cell's layout as plain arrays and constants. The contract between layout and meshing.
 - `city_district_style.gd`: values for one district style (grid, block size, height profile); styles include Waterfront and Industrial area (picked in `city_layout.gd` `pick_style` / `_is_industrial`).
 - `city_people.gd`: one people's values (dwarves, elves, orcs...): which districts they lean to, and their walls, metal, trim and lights. Edited in `city_settings.tres`, "Peoples".
-- `city_communities.gd`: who lives where: communities of a few blocks, and each building's people (`Lot.intPeople`; `assign`, at the end of `make_cell`), which one is the orc nightclub (`Lot.bolNightclub`), and which skyscraper is a dragon tower (`Lot.bolDragonTower`, `dragon_here`). Ask `CityGen.people_at(x, z)` for a spot.
+- `city_communities.gd`: who lives where: communities of a few blocks, and each building's people (`Lot.intPeople`; `assign`, at the end of `make_cell`), which one is the orc nightclub (`Lot.bolNightclub`), and which skyscraper is a dragon tower (`Lot.bolDragonTower`, `dragon_here`). Ask `CityGen.people_at(x, z)` for a spot, `block_people` for a block's community.
+- `city_walled_blocks.gd`: the rare walled block of one people: which districts have one (`walled_here`) and its lots (`plan`, in `make_cell`: the ring of houses, the gatehouse, the tower, the courtyard; `Lot.intWalled` says which). `gate_in` finds its gate.
 - `city_settings.gd` (+ `city_settings.tres`): seed, sub-seeds and city values.
 - `city_geom.gd`: small 2D convex polygon helpers.
 - `city_names.gd`: made-up street names.
@@ -29,7 +30,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_landmark_areas.gd`: whole landmark districts (M6): which districts are one (`area_of`, `find_area`, from the ids alone), their street grid (`adjust`) and the parts in their blocks (`plan`, in `make_cell`).
 - `city_airports.gd`: airports and skyports (M6): where they are from the seed alone (`site`, `near_cell`), the level ground (`level_ground`, asked by `CityGen.ground_height`), district styles by the runway, the road round the wall, and low buildings under the way in (`ceiling`).
 - `city_country.gd`: outside the city (M6): service stations beside the highways and single-lane mountain roads to one lone place; finds their way (`lane_of_station`, `lane_of_village`) and fills cells with no city (`plan`). `CityHighways._place_station` picks the spot on the highway.
-- `city_finder.gd`: the nearest airport, skyport, landmark, whole landmark district, service station, mountain road, orc nightclub or dwarf, orc or goblin community to a spot, for the debug "Find nearest" (M6). Slow: worker thread only.
+- `city_finder.gd`: the nearest airport, skyport, landmark, whole landmark district, service station, mountain road, orc nightclub, a people's community, dragon tower or walled block to a spot, for the debug "Find nearest" (M6). Slow: worker thread only.
 - `city_route.gd`: the way along the streets between two spots, over the districts it is given (M6).
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
@@ -77,6 +78,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_people_mesh.gd`: buildings in their people's own shape (dwarves, orcs, goblins, the orc nightclub), one function a people, and the parts they are made from (tiers, wedges, fins, tusks); asked first by `CityBuildings.building`.
 - `city_people_mesh_elves.gd`: the same for the elves, high elves, dark elves and the undead (called by `city_people_mesh.gd`, whose parts it uses).
 - `city_people_mesh_others.gd`: the same for trolls, gnomes, mindflayers, the Dark order and the otherworlders, and the corporate tower with the dragon's door (uses the parts of both files above).
+- `city_walled_mesh.gd`: the houses and gatehouse of a walled block, by people (from the parts of the three files above), and the lamps in its courtyard. Asked before `city_people_mesh.gd`; the tower inside is an ordinary building of the people's.
 - `city_landmark_mesh.gd`: builds the 15 landmark buildings, one function each, in a frame facing the street (M6).
 - `city_landmark_area_mesh.gd`: builds the parts of the whole landmark districts (timber houses, slum towers, fairground rides, container homes, refinery plant), one function each (M6).
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.
@@ -101,6 +103,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
 - Your own building textures: load them into `game/world/materials/building_stone.tres`, `building_metal.tres`, `building_struts.tres` (or point `city_settings.tres`, "Materials", at others). Each group's tint and glow: `city_people.gd`. UV1 is in metres on every building face: `CityMeshBuilder.arrays_building()` (what the vertex data holds) and `CityMeshBuilder.Part` (what each part is made of, which picks its material).
 - Add building shapes for a people: a function in `city_people_mesh.gd` (or `_elves`, `_others`) and a line in its `OWN` and `build()`. Small parts on low buildings go in `Site.objTrim`, which is not drawn from afar. How often dragon towers turn up: `city_settings.tres`, "Peoples".
+- Change the walled blocks: how often, `fltWalledBlocks` in `city_settings.tres`, "Peoples"; sizes, heights and layout, `city_walled_blocks.gd`; a people's house tops, arch and gate towers, `_roof`, `_arch_line` and `_gate_tops` in `city_walled_mesh.gd`.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.

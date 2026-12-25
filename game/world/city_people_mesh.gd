@@ -91,15 +91,54 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 		return false
 	if objLot.intType == CityCellData.LotType.KIOSK or objLot.intType == CityCellData.LotType.LANDMARK:
 		return false
-	if not objLot.bolNightclub and not objLot.bolDragonTower and CitySettings.rand01([intSeed, 799]) >= CityGen.objLayout.resSettings.fltOwnShapes:
+	if not objLot.bolNightclub and not objLot.bolDragonTower and objLot.intWalled < 0 and CitySettings.rand01([intSeed, 799]) >= CityGen.objLayout.resSettings.fltOwnShapes:
 		return false
+	var objSite: Site = site_for(objData, objLot, colLot, objBig, objFine, objCol, intSeed, fltSeed)
+	if objSite == null:
+		return false
+	if objLot.bolNightclub:
+		_nightclub(objSite)
+	elif objLot.bolDragonTower:
+		CityPeopleMeshOthers.dragon_tower(objSite)
+	else:
+		match objLot.intPeople:
+			CityPeople.Kind.DWARF:
+				_dwarf(objSite)
+			CityPeople.Kind.ORC:
+				_orc(objSite)
+			CityPeople.Kind.GOBLIN:
+				_goblin(objSite, objLot.intType == CityCellData.LotType.SHOP)
+			CityPeople.Kind.ELF:
+				CityPeopleMeshElves.elf(objSite)
+			CityPeople.Kind.HIGH_ELF:
+				CityPeopleMeshElves.high_elf(objSite)
+			CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD:
+				CityPeopleMeshElves.gothic(objSite, objLot.intPeople == CityPeople.Kind.UNDEAD)
+			CityPeople.Kind.TROLL:
+				CityPeopleMeshOthers.troll(objSite)
+			CityPeople.Kind.GNOME:
+				CityPeopleMeshOthers.gnome(objSite)
+			CityPeople.Kind.MINDFLAYER:
+				CityPeopleMeshOthers.mindflayer(objSite)
+			CityPeople.Kind.DARK_ORDER:
+				CityPeopleMeshOthers.dark_order(objSite)
+			CityPeople.Kind.OTHERWORLD:
+				CityPeopleMeshOthers.otherworld(objSite)
+	finish(objSite, objData, objLot)
+	return true
+
+
+## Sets a building up: its Site, level with the street at its door on a slope, with the ground under it
+## made up and its foot solid. Null if the lot is too small or too steep. Call finish() when it is built.
+static func site_for(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color, objBig: CityMeshBuilder, objFine: CityMeshBuilder,
+		objCol: CityMeshBuilder, intSeed: int, fltSeed: float) -> Site:
 	var pckLot: PackedVector2Array = CityGeom.positive(objLot.pckPolygon)
 	var fltAround: float = 0.0
 	for intI: int in range(pckLot.size()):
 		fltAround += pckLot[intI].distance_to(pckLot[(intI + 1) % pckLot.size()])
 	var fltDeep: float = CityGeom.area(pckLot) * 2.0 / maxf(fltAround, 1.0)
 	if fltDeep < 3.2:
-		return false
+		return null
 	# Level: on flat lots the lowest ground, on sloping ones the street at the door.
 	var fltLow: float = INF
 	var fltHigh: float = -INF
@@ -108,7 +147,7 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 		fltLow = minf(fltLow, fltG)
 		fltHigh = maxf(fltHigh, fltG)
 	if fltHigh - fltLow > FLT_MAX_FALL:
-		return false
+		return null
 	var bolSlope: bool = fltHigh - fltLow >= CityBuildings.FLT_TERRACE_RISE
 	var fltLevel: float = objBig.ground_at(objLot.vc2Door.x, objLot.vc2Door.y) if bolSlope else fltLow
 	if objBig.bolTerrain:
@@ -138,43 +177,21 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 	objSite.intSeed = intSeed
 	if bolSlope:
 		CityBuildings._plinth(pckLot, fltLevel, objBig)
-	objCol.prism(pckLot, -CityBuildings.FLT_SOLID_FOOT if bolSlope else 0.0, Y_SLAB + FLT_GROUND, Color.WHITE, Color.WHITE, false, 0.0)
-	if objLot.bolNightclub:
-		_nightclub(objSite)
-	elif objLot.bolDragonTower:
-		CityPeopleMeshOthers.dragon_tower(objSite)
-	else:
-		match objLot.intPeople:
-			CityPeople.Kind.DWARF:
-				_dwarf(objSite)
-			CityPeople.Kind.ORC:
-				_orc(objSite)
-			CityPeople.Kind.GOBLIN:
-				_goblin(objSite, objLot.intType == CityCellData.LotType.SHOP)
-			CityPeople.Kind.ELF:
-				CityPeopleMeshElves.elf(objSite)
-			CityPeople.Kind.HIGH_ELF:
-				CityPeopleMeshElves.high_elf(objSite)
-			CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD:
-				CityPeopleMeshElves.gothic(objSite, objLot.intPeople == CityPeople.Kind.UNDEAD)
-			CityPeople.Kind.TROLL:
-				CityPeopleMeshOthers.troll(objSite)
-			CityPeople.Kind.GNOME:
-				CityPeopleMeshOthers.gnome(objSite)
-			CityPeople.Kind.MINDFLAYER:
-				CityPeopleMeshOthers.mindflayer(objSite)
-			CityPeople.Kind.DARK_ORDER:
-				CityPeopleMeshOthers.dark_order(objSite)
-			CityPeople.Kind.OTHERWORLD:
-				CityPeopleMeshOthers.otherworld(objSite)
+	if objLot.intWalled != CityWalledBlocks.Role.GATE:
+		# (A gatehouse has a way through.)
+		objCol.prism(pckLot, -CityBuildings.FLT_SOLID_FOOT if bolSlope else 0.0, Y_SLAB + FLT_GROUND, Color.WHITE, Color.WHITE, false, 0.0)
+	return objSite
+
+
+## Its door, and the builders set back for the next building.
+static func finish(objSite: Site, objData: CityCellData, objLot: CityCellData.Lot) -> void:
 	objLot.fltStreetWall = objSite.fltStreetWall
-	for objB: CityMeshBuilder in [objBig, objFine]:
+	for objB: CityMeshBuilder in [objSite.objBig, objSite.objFine]:
 		objB.set_people(CityPeople.Kind.HUMAN)
 	if objLot.strAddress != "":
-		CityBuildings._door(objData, objLot, objFine, intSeed)
-	for objB: CityMeshBuilder in [objBig, objFine, objCol]:
+		CityBuildings._door(objData, objLot, objSite.objFine, objSite.intSeed)
+	for objB: CityMeshBuilder in [objSite.objBig, objSite.objFine, objSite.objCol]:
 		objB.clear_pad()
-	return true
 
 
 # ---------------------------------------------------------------- materials

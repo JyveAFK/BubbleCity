@@ -63,6 +63,9 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 				pckPizza.append(objLot.vc2Door)
 	for objLot: CityCellData.Lot in CityLandmarks.landmarks_in(objData):
 		arrLandmarks.append([CityLandmarks.STR_NAMES[objLot.intLandmark], CityGeom.centroid(objLot.pckPolygon)])
+	var objGate: CityCellData.Lot = CityWalledBlocks.gate_in(objData)
+	if objGate != null:
+		arrLandmarks.append([CityWalledBlocks.name_of(objGate.intPeople), objGate.vc2Door])
 	if objData.intArea >= 0:
 		arrLandmarks.append([CityLandmarkAreas.STR_NAMES[objData.intArea], CityGeom.centroid(objData.pckPolygon)])
 	if objData.objSewer != null:
