@@ -886,7 +886,8 @@ Over water a highway is a bridge.
   450 m from the corner into a two-lane inner link and a one-lane outer link, and each link is a
   one-way curve that merges into the highway it goes to. Arriving carriageways climb 7 m first and
   links come down along their way, so links that cross pass over each other. No barrier or lamp
-  where two links split or join.
+  where two links split or join: the wedge between them is road until it is 2 m wide, then a solid
+  block with a rounded nose fills the space between the two parapets until it is 4.5 m wide.
 - **Mountains** (Jyve 2026-12-23: keep the highways there, no cuttings or tunnels, a bit steeper,
   round the side of a mountain where they can): the grade may go up to `fltMountainGrade` (12%;
   lower is gentler but stands on taller pillars), only as steep as the ground asks. A route may

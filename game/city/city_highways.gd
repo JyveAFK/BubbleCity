@@ -89,6 +89,10 @@ const FLT_CONTOUR_COST: float = 1.0
 ## The deck's girder is this thick under its surface; the links' is thinner.
 const FLT_DECK_THICKNESS: float = 2.5
 const FLT_LINK_THICKNESS: float = 1.4
+## Where two links split: the paved wedge between them ends in a rounded barrier nose where it
+## is FLT_SPLIT_GAP wide, and the space behind that is solid until it is FLT_NOSE_GAP wide.
+const FLT_SPLIT_GAP: float = 2.0
+const FLT_NOSE_GAP: float = 4.5
 ## Across a carriageway, from the route's middle: the median barrier's edge, the first lane's
 ## inner edge, lane width.
 const FLT_MEDIAN_EDGE: float = 1.1
@@ -319,10 +323,16 @@ class Link:
 	## Unit vector to the keep side at each point.
 	var pckN: PackedVector2Array = PackedVector2Array()
 	var pckTop: PackedFloat32Array = PackedFloat32Array()
-	## 1 where the link still runs flush beside the one it splits from or joins (no barrier).
-	var pckJoined: PackedByteArray = PackedByteArray()
-	## Outer links: how wide the paved wedge to the neighbouring inner link is, metres.
-	var pckGore: PackedFloat32Array = PackedFloat32Array()
+	## How far from its start it runs flush beside the link it splits from, and from its end
+	## beside the one it joins (no barrier between them there).
+	var fltJoin0: float = 0.0
+	var fltJoin1: float = 0.0
+	## Outer links: those two inner links, and how far from each end the space between the two
+	## parapets is filled solid.
+	var objWith0: Link
+	var objWith1: Link
+	var fltNose0: float = 0.0
+	var fltNose1: float = 0.0
 
 	func length() -> float:
 		return pckS[pckS.size() - 1]
@@ -337,6 +347,11 @@ class Link:
 		var intK: int = mini(floori(fltK), pckS.size() - 2)
 		var fltF: float = fltK - float(intK)
 		return pckC[intK].lerp(pckC[intK + 1], fltF) + pckN[intK].lerp(pckN[intK + 1], fltF) * fltSide
+
+	## The edge of the surface on the side of the link it splits from or joins, fltD from its
+	## start (bolStart) or end.
+	func gap_edge(fltD: float, bolStart: bool) -> Vector2:
+		return point_at(fltD if bolStart else length() - fltD, fltWidth * (0.5 if bolInner else -0.5))
 
 	func top_at(fltS: float) -> float:
 		var fltK: float = _find(fltS)
@@ -2022,29 +2037,35 @@ static func _handle(fltFar: float, fltTurn: float) -> float:
 	return fltFar * (4.0 / 3.0) * tan(fltTurn * 0.25) / (2.0 * sin(fltTurn * 0.5))
 
 
-## Works out where a link still runs flush with the one it splits from (at its start) and the
-## one it merges with (at its end).
+## Works out where an outer link splits from the inner one it starts beside, and where it joins
+## the one it ends beside: how far from each end they run flush, and how far the solid nose
+## between their parapets goes on past that. Both links stop and start at the same spots.
 func _join_link(objX: Interchange, objLink: Link) -> void:
-	var objStart: Link = null
-	var objEnd: Link = null
+	if objLink.bolInner:
+		return
 	for objOther: Link in objX.arrLinks:
-		if objOther == objLink:
+		if not objOther.bolInner:
 			continue
 		if objOther.intFrom == objLink.intFrom:
-			objStart = objOther
+			objLink.objWith0 = objOther
+			objLink.fltJoin0 = _gap_reaches(objLink, objOther, true, FLT_SPLIT_GAP)
+			objLink.fltNose0 = _gap_reaches(objLink, objOther, true, FLT_NOSE_GAP)
+			objOther.fltJoin0 = objLink.fltJoin0
 		if objOther.intTo == objLink.intTo:
-			objEnd = objOther
-	var fltMine: float = objLink.fltWidth * (0.5 if objLink.bolInner else -0.5)
-	for intK: int in range(objLink.pckS.size()):
-		var fltS: float = objLink.pckS[intK]
-		var fltBack: float = objLink.length() - fltS
-		var vc2Edge: Vector2 = objLink.pckC[intK] + objLink.pckN[intK] * fltMine
-		var objWith: Link = objStart if fltS < fltBack else objEnd
-		var fltTheirs: float = objWith.fltWidth * (0.5 if objWith.bolInner else -0.5)
-		var vc2Other: Vector2 = objWith.point_at(fltS if fltS < fltBack else objWith.length() - fltBack, fltTheirs)
-		var fltGap: float = vc2Edge.distance_to(vc2Other)
-		objLink.pckJoined.append(1 if fltGap < 1.7 else 0)
-		objLink.pckGore.append(fltGap)
+			objLink.objWith1 = objOther
+			objLink.fltJoin1 = _gap_reaches(objLink, objOther, false, FLT_SPLIT_GAP)
+			objLink.fltNose1 = _gap_reaches(objLink, objOther, false, FLT_NOSE_GAP)
+			objOther.fltJoin1 = objLink.fltJoin1
+
+
+## How far from their shared end (bolStart: where they start) the gap between an outer and an
+## inner link's surfaces gets fltGap wide, metres.
+static func _gap_reaches(objOuter: Link, objInner: Link, bolStart: bool, fltGap: float) -> float:
+	var fltMost: float = minf(objOuter.length(), objInner.length()) * 0.5
+	var fltD: float = 0.0
+	while fltD < fltMost and objOuter.gap_edge(fltD, bolStart).distance_to(objInner.gap_edge(fltD, bolStart)) < fltGap:
+		fltD += 0.5
+	return fltD
 
 
 # ---------------------------------------------------------------- what is near a district
