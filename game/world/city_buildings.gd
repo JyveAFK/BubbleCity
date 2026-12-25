@@ -19,12 +19,15 @@ extends RefCounted
 ##   CityPlaceholders) and the village lanes (CityVillages plans where).
 
 ## METAL is not a window: a plain part in its people's metal (CityMeshBuilder.set_people).
-enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE, METAL }
+## CHECKS is a plain part painted in checks; SLOT, DECO and WORKS are the orcs', dwarves' and
+## goblins' own windows, VINE, RIBBON, LANCET and RUIN the elves', high elves', dark elves' and
+## undead's (CityPeopleMesh). At most 16, so there is no room for more.
+enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE, METAL, CHECKS, SLOT, DECO, WORKS, VINE, RIBBON, LANCET, RUIN }
 ## UV.x also carries whose building it is: the style plus this times the CityPeople.Kind.
 const INT_PEOPLE_STEP: int = 16
 
 ## Window column widths by WindowStyle, metres (the building shader uses the same).
-const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0]
+const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0, 0.0, 0.0, 4.5, 2.4, 3.4, 2.8, 1.5, 2.6, 3.0]
 const Y_SLAB: float = 0.15
 ## Lots that rise more than this (metres) are terraced, each terrace at least this deep.
 const FLT_TERRACE_RISE: float = 1.2
@@ -117,6 +120,9 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 	var resPeople: CityPeople = CityGen.people(objLot.intPeople)
 	if resPeople != null:
 		colLot = resPeople.light_colour(colLot.a) if objLot.intType == CityCellData.LotType.KIOSK else resPeople.wall_colour(colLot, intSeed)
+	# Some peoples have buildings of their own shape.
+	if CityPeopleMesh.build(objData, objLot, colLot, objOut, objDetails, objCol, intSeed, fltSeed):
+		return
 	var colRoof: Color = colLot.lightened(0.15)
 	# On a slope the building steps up the hill in terraces (M4); on flatter lots it all stands
 	# on the lowest ground under the lot.
@@ -399,6 +405,7 @@ static func _roof_parts(objData: CityCellData, objLot: CityCellData.Lot, pckRoof
 					continue
 				var vc2S: Vector2 = varSpot
 				var fltH: float = lerpf(8.0, 30.0, CitySettings.rand01([intSeed, 20 + intA])) * (1.0 if intA == 0 else 0.5)
+				objOut.set_struts(objLot.intPeople)
 				objOut.box(Vector3(vc2S.x, fltTop + fltH * 0.5, vc2S.y), Vector3(0.25, 0.0, 0.0), Vector3(0.0, fltH * 0.5, 0.0), Vector3(0.0, 0.0, 0.25), COL_ANTENNA)
 				objOut.set_people(CityPeople.Kind.HUMAN)
 				objOut.box(Vector3(vc2S.x, fltTop + fltH + 0.3, vc2S.y), Vector3(0.35, 0.0, 0.0), Vector3(0.0, 0.3, 0.0), Vector3(0.0, 0.0, 0.35), COL_BEACON)
@@ -431,9 +438,10 @@ static func _roof_parts(objData: CityCellData, objLot: CityCellData.Lot, pckRoof
 		var vc2S: Vector2 = varSpot
 		if bolTank:
 			# A wooden water tank on legs, with a conical lid.
-			objOut.set_people(CityPeople.Kind.HUMAN)
+			objOut.set_struts(CityPeople.Kind.HUMAN)
 			for vc2Leg: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(1.0, 1.0), Vector2(-1.0, 1.0)]:
 				objOut.box(Vector3(vc2S.x + vc2Leg.x, fltTop + 0.8, vc2S.y + vc2Leg.y), Vector3(0.1, 0.0, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 0.0, 0.1), COL_POLE)
+			objOut.set_people(CityPeople.Kind.HUMAN)
 			objOut.cone(Vector3(vc2S.x, fltTop + 1.6, vc2S.y), 1.5, 1.5, 2.6, 8, COL_TANK, COL_TANK)
 			objOut.cone(Vector3(vc2S.x, fltTop + 4.2, vc2S.y), 1.6, 0.0, 1.0, 8, COL_TANK.darkened(0.3), COL_TANK.darkened(0.3))
 			objOut.set_people(objLot.intPeople, true)
@@ -580,9 +588,11 @@ static func _lot_buckets(objData: CityCellData) -> Dictionary[Vector2i, Array]:
 	return dicOut
 
 
-## The roof height of a building (0 if there is none).
+## How high a cable can hang from a building: its roof, or its first step back (0 if there is none).
 static func _roof_height(objLot: CityCellData.Lot) -> float:
-	return Y_SLAB + objLot.fltHeight if objLot != null else 0.0
+	if objLot == null:
+		return 0.0
+	return Y_SLAB + (objLot.fltStreetWall if objLot.fltStreetWall > 0.0 else objLot.fltHeight)
 
 
 ## The building standing at a spot (null if none).

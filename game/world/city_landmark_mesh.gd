@@ -151,9 +151,14 @@ static func _box_turned(objSite: Site, bolBig: bool, basIn: Basis, vc3At: Vector
 
 
 ## A square bar from one spot to another.
-static func _bar(objSite: Site, bolBig: bool, vc3A: Vector3, vc3B: Vector3, fltThick: float, colIn: Color) -> void:
+static func _bar(objSite: Site, bolBig: bool, vc3A: Vector3, vc3B: Vector3, fltThick: float, colIn: Color, intPart: int = CityMeshBuilder.Part.STRUT) -> void:
 	var vc3Lift: Vector3 = Vector3(0.0, Y_SLAB, 0.0)
-	CityBuildings._segment(objSite.objBig if bolBig else objSite.objFine, objSite.xfSite * (vc3A + vc3Lift), objSite.xfSite * (vc3B + vc3Lift), fltThick, colIn)
+	var objOut: CityMeshBuilder = objSite.objBig if bolBig else objSite.objFine
+	var intWas: int = objOut.intPart
+	# Neon is no steel.
+	objOut.intPart = intPart if colIn.a < 0.5 else CityMeshBuilder.Part.PLAIN
+	CityBuildings._segment(objOut, objSite.xfSite * (vc3A + vc3Lift), objSite.xfSite * (vc3B + vc3Lift), fltThick, colIn)
+	objOut.intPart = intWas
 
 
 ## A cone or tapering cylinder (fltR1 0: a point), closed underneath when it hangs in the air.

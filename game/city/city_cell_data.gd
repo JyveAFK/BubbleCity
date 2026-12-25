@@ -130,6 +130,11 @@ class Lot:
 	var bolTrench: bool = false
 	## Whose building it is (CityPeople.Kind, CityCommunities): its colours, metal and lights.
 	var intPeople: int = 0 # CityPeople.Kind.HUMAN
+	## An orc nightclub (CityCommunities picks it, CityPeopleMesh builds it).
+	var bolNightclub: bool = false
+	## How high its walls stand at the edge of the lot, metres, for the cables (0: all the way up).
+	## Set by CityPeopleMesh for buildings that step back.
+	var fltStreetWall: float = 0.0
 
 
 class Block:

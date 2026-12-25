@@ -164,7 +164,33 @@ func assign(objData: CityCellData, resOverride: CityCellOverride) -> void:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			if objLot.fltHeight <= 0.0 or objLot.intLandmark >= 0 or objLot.intPart >= 0 or objLot.bolTrench:
 				continue
+			objLot.bolNightclub = false
 			objLot.intPeople = _of_lot(objData, objBlock.intPeople, CitySettings.hash_ints([intHash, 2, objLot.intIndex]), intForced == CityPeople.Kind.HUMAN)
+	_pick_nightclub(objData)
+
+
+## Turns one building of a district's orc community into their nightclub, now and then: a low one
+## on a street, with room for it, and not the pizza shop.
+func _pick_nightclub(objData: CityCellData) -> void:
+	if CitySettings.rand01([intSeed, 3, objData.vc2iCell.x, objData.vc2iCell.y]) >= objLayout.resSettings.fltNightclubs:
+		return
+	var objBest: CityCellData.Lot = null
+	var fltBest: float = 0.0
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		if objBlock.intPeople != CityPeople.Kind.ORC:
+			continue
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.intPeople != CityPeople.Kind.ORC or objLot.bolPizza or objLot.strAddress == "" or objLot.fltHeight < 9.0 or objLot.fltHeight > 30.0:
+				continue
+			var fltArea: float = CityGeom.area(CityGeom.positive(objLot.pckPolygon))
+			# About 20 by 20 m is right; much bigger would look like a barn.
+			var fltFit: float = 1.0 - absf(fltArea - 400.0) / 400.0
+			if fltArea >= 160.0 and fltFit > fltBest:
+				fltBest = fltFit
+				objBest = objLot
+	if objBest != null:
+		objBest.bolNightclub = true
+		objBest.fltHeight = clampf(objBest.fltHeight, 9.0, 17.0)
 
 
 func _of_lot(objData: CityCellData, intHere: int, intHash: int, bolHumansOnly: bool) -> int:

@@ -47,9 +47,13 @@ static var dicMeshes: Dictionary[String, ArrayMesh] = {}
 static func mesh_for(strKind: String) -> ArrayMesh:
 	if not dicMeshes.has(strKind):
 		var objB: CityMeshBuilder = CityMeshBuilder.new()
+		if BUILDING.has(strKind):
+			# All metal, so all of it in the one builder.
+			objB.bolSurfaceUv = true
+			objB.intPart = CityMeshBuilder.Part.METAL
 		_make(strKind, objB)
 		var mshOut: ArrayMesh = ArrayMesh.new()
-		mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, objB.arrays())
+		mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, objB.arrays_building(false) if BUILDING.has(strKind) else objB.arrays())
 		dicMeshes[strKind] = mshOut
 	return dicMeshes[strKind]
 

@@ -824,7 +824,7 @@ Written, not yet run (Jyve runs it first).
   placeholders each carry a ModelOverride id instead (`village/cottage`, `village/farmhouse`,
   `village/barn`, `village/shed`, `village/silo`, `village/chapel`) for swapping in real
   models later with [ModelOverride](https://github.com/JyveAFK/ModelOverride).
-- **Windows** (`building.gdshader`): drawn on the walls, in a style per lot type: office grids
+- **Windows** (`building.gdshaderinc`): drawn on the walls, in a style per lot type: office grids
   on mid-rises, glass curtain walls with offices lit in runs on towers, tall pointed windows
   on gothic houses (now and then lit like stained glass), shop windows on the ground floor of
   shops, one high strip on warehouses. Each building has its own seed, so its lit windows
@@ -1164,6 +1164,51 @@ where, on the buildings the city already has; new building shapes come later.
   their own look.
 - `CityCellOverride.intPeople` gives a district to one people or keeps it human. The F3 overlay says
   whose community you are over; `tools/city_map.gd --peoples` draws them.
+
+### Peoples (as built, part 2a: dwarves, orcs, goblins) and the buildings' UV1
+
+- **Shapes** (`CityPeopleMesh`): dwarven art deco (steps, fins, sunburst, brass crown), orc
+  brutalism (slabs with dark gaps, blades, a blind tower with red stripes or checks, tusks), goblin
+  dieselpunk (sawtooth workshops, piled up towers, pipes, tanks, chimneys, fans). `fltOwnShapes`
+  (0.85) of their buildings; the rest, and lots on steep ground or too small, stay ordinary ones in
+  their colours. They fill the lot at street level, so doors, shop fronts and addresses are
+  unchanged, and keep to the lot's height but for masts and chimneys (none by airports).
+- **Nightclub** (`Lot.bolNightclub`): `fltNightclubs` (0.5) of districts with an orc community and a
+  fitting lot have one: an orc bunker with a troll's stave roof.
+- **Finding them**: "Find nearest" on the debug teleport card.
+- **UV1** (`CityMeshBuilder.arrays_building`): every building in the city, old and new, has UV1 in
+  metres on the face itself, upright, never stretched, carried on round corners, pipes and tanks,
+  with tangents for normal maps. Seams: one corner of each building, and between the sides of a cone.
+  What UV1 carried before (window style, whose, seed, lit share) is in CUSTOM0, with what the part is
+  made of (`Part`). Windows keep UV2.
+- **Materials** (Jyve, 2026-12-25: one shader a type of material, no texture of its own for each group):
+  `building_stone.tres`, `building_metal.tres` and `building_struts.tres` in `game/world/materials/`, with
+  slots for a colour, normal, roughness and glow texture, metres a repeat (4, struts 2) and strengths.
+  `CitySettings` "Materials" can point at others. The shaders share `building.gdshaderinc`.
+- **Each group's tint and glow** are passed in as tables, so all of them share the three materials and the
+  same stone reads as dwarven or orcish: `CityPeople` "Wall" (stone tint), "Metal", "Struts" (tints), "Tint
+  and glow" (how much the tint replaces the texture's colours; how strongly the glow textures shine, in the
+  group's light). The tint is measured against the texture's average, so textures need mipmaps. Humans take
+  the building's own colour and the material's `tint_amount`.
+- **What is which**: stone is walls, trim and roofs, and carries the windows, lights and small painted parts
+  too; metal is caps, pipes, tanks, plates, roof kit, containers; struts is beams, braces, masts, lattice.
+  A district's building mesh has one surface for each it uses.
+- **Not textured yet**: glass, doors, awnings, wood, bone, small painted details, and the metal bands
+  the shader draws on walls. Roofs share the stone texture. Highways, bridges, the subway and drains have
+  no texture UV.
+
+### Peoples (as built, part 2b: elves, high elves, dark elves, the undead)
+
+- **Shapes** (`CityPeopleMeshElves`, by the same rules as part 2a): elven art nouveau (round corners, bows,
+  climbing vines, a flowing gable, bell domes, a bud of petals on towers), high elven Frank Lloyd Wright (level
+  trays with ribbon windows set back between them, low wide roofs, a stone chimney block with leaded glass,
+  copper edges), dark elven gothic (tiers, buttresses with pinnacles, a gable with a lit rose window, spires
+  and steel thorns), and the undead's ruin of it (walls broken off, snapped spires, ribs of bone on the roof,
+  many windows dark holes). Each has windows of its own (`WindowStyle` 12 to 15; the enum is now full).
+- **Cost**: about 320 to 940 triangles a building with 85 to 380 more close up, against 10 and 65 for a plain
+  one. Over 64 districts round the origin (seed 11440), 2.55 million triangles instead of 1.79 million and an
+  estimated 595 MB instead of 455 MB.
+- **Finding them**: "Find nearest" on the debug teleport card.
 
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 

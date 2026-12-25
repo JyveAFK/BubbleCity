@@ -13,7 +13,12 @@ const INT_SKYPORT: int = 1
 const INT_ANY_LANDMARK: int = 2
 const INT_SERVICE_STATION: int = 3
 const INT_MOUNTAIN_ROAD: int = 4
-const INT_FIRST_KIND: int = 5
+## The nearest community of a people with buildings of their own shape (ARR_PEOPLES, in order).
+const INT_NIGHTCLUB: int = 5
+const INT_FIRST_PEOPLE: int = 6
+const ARR_PEOPLES: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, CityPeople.Kind.GOBLIN,
+	CityPeople.Kind.ELF, CityPeople.Kind.HIGH_ELF, CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD]
+const INT_FIRST_KIND: int = 13
 ## How far out it looks: squares (airports, skyports) and districts (landmarks) each way.
 const ARR_RINGS: Array[int] = [5, 8]
 const INT_CELL_RINGS: int = 45
@@ -31,7 +36,8 @@ var bolStop: bool = false
 
 ## Everything find() can look for, in order.
 static func names() -> Array[String]:
-	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark", "Service station", "Mountain road"]
+	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark", "Service station", "Mountain road", "Orc nightclub",
+		"Dwarf community", "Orc community", "Goblin community", "Elf community", "High elf community", "Dark elf community", "Undead community"]
 	arrOut.append_array(CityLandmarks.STR_NAMES)
 	arrOut.append_array(CityLandmarkAreas.STR_NAMES)
 	return arrOut
@@ -46,10 +52,52 @@ func find(objLayout: CityLayout, intWhat: int, fltX: float, fltZ: float) -> Arra
 		return _find_site(objLayout, CityAirports.Kind.SKYPORT, fltX, fltZ)
 	if intWhat == INT_SERVICE_STATION or intWhat == INT_MOUNTAIN_ROAD:
 		return _find_country(objLayout, intWhat == INT_MOUNTAIN_ROAD, fltX, fltZ)
+	if intWhat >= INT_NIGHTCLUB and intWhat < INT_FIRST_KIND:
+		var bolClub: bool = intWhat == INT_NIGHTCLUB
+		return _find_people(objLayout, CityPeople.Kind.ORC if bolClub else ARR_PEOPLES[intWhat - INT_FIRST_PEOPLE], bolClub, fltX, fltZ)
 	var intArea: int = intWhat - INT_FIRST_KIND - CityLandmarks.STR_NAMES.size()
 	if intArea >= 0:
 		return _find_area(objLayout, intArea, fltX, fltZ)
 	return _find_landmark(objLayout, intWhat - INT_FIRST_KIND, fltX, fltZ)
+
+
+## The street nearest the middle of the nearest community of a people, or in front of the nearest
+## nightclub.
+func _find_people(objLayout: CityLayout, intPeople: int, bolClub: bool, fltX: float, fltZ: float) -> Array:
+	var arrBest: Array = []
+	var fltBest: float = INF
+	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
+	for intRing: int in range(INT_CELL_RINGS + 1):
+		if float(intRing - 2) * objLayout.fltCell > fltBest:
+			break
+		for vc2iSquare: Vector2i in _ring(vc2iHere, intRing):
+			if bolStop:
+				return []
+			var objHere: CityCommunities.Community = objLayout.objCommunities.community(vc2iSquare)
+			if objHere == null or objHere.intPeople != intPeople:
+				continue
+			var fltMidX: float = float(vc2iSquare.x) * objLayout.fltCell + objHere.vc2Middle.x
+			var fltMidZ: float = float(vc2iSquare.y) * objLayout.fltCell + objHere.vc2Middle.y
+			if Vector2(fltMidX - fltX, fltMidZ - fltZ).length() - objLayout.fltCell > fltBest:
+				continue
+			var objData: CityCellData = objLayout.make_cell(objLayout.cell_at(fltMidX, fltMidZ))
+			var vc2Mid: Vector2 = Vector2(fltMidX - objData.fltOriginX, fltMidZ - objData.fltOriginZ)
+			var arrSpots: Array[Vector2] = []
+			for objBlock: CityCellData.Block in objData.arrBlocks:
+				for objLot: CityCellData.Lot in objBlock.arrLots:
+					if objLot.intPeople == intPeople and objLot.strAddress != "" and objLot.bolNightclub == bolClub:
+						arrSpots.append(objLot.vc2Door + (objLot.vc2Door - CityGeom.centroid(objLot.pckPolygon)).normalized() * 6.0)
+			var fltNear: float = INF
+			var vc2At: Vector2 = Vector2.ZERO
+			for vc2Spot: Vector2 in arrSpots:
+				if vc2Spot.distance_to(vc2Mid) < fltNear:
+					fltNear = vc2Spot.distance_to(vc2Mid)
+					vc2At = vc2Spot
+			var fltFar: float = Vector2(objData.fltOriginX + vc2At.x - fltX, objData.fltOriginZ + vc2At.y - fltZ).length()
+			if fltNear < INF and fltFar > FLT_HERE and fltFar < fltBest:
+				fltBest = fltFar
+				arrBest = ["Orc nightclub" if bolClub else CityPeople.STR_NAMES[intPeople], objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y, fltFar]
+	return arrBest
 
 
 func _find_site(objLayout: CityLayout, intKind: int, fltX: float, fltZ: float) -> Array:

@@ -13,6 +13,10 @@ extends RefCounted
 ## colour glows, so roads and windows read at night. UV.x 1 marks building walls (windows),
 ## UV.y is the share of windows lit.
 
+## The surfaces with the buildings' material, and what each is mostly made of
+## (CityMeshBuilder.Part): these get texture coordinates (CityMeshBuilder.arrays_building).
+const DIC_BUILDING: Dictionary[String, int] = {"low": CityMeshBuilder.Part.WALL, "tall": CityMeshBuilder.Part.WALL,
+	"details": CityMeshBuilder.Part.PLAIN, "cables": CityMeshBuilder.Part.PLAIN, "village": CityMeshBuilder.Part.WALL}
 ## The mesh surfaces a cell's chunk has, in order. Since M2 the roads, markings, pavements,
 ## shore and bridges come from CityStreets; "collision" isn't drawn (its triangles become the
 ## chunk's collision shape). M3 adds "details" (doors, signs, roof clutter, bollards, lamps),
@@ -61,6 +65,8 @@ static func build(objData: CityCellData) -> Dictionary:
 	for strName: String in STR_SURFACES:
 		dicBuilders[strName] = CityMeshBuilder.new()
 		dicBuilders[strName].objInstances = objInstances
+		if DIC_BUILDING.has(strName):
+			dicBuilders[strName].use_surface_uv(DIC_BUILDING[strName])
 		# The water sits at its own level, not on the hills (M4); everything else follows the ground.
 		if strName != "water" and strName != "subway":
 			dicBuilders[strName].use_terrain(vc2World.x, vc2World.y, dicHeights, dicCorners)
@@ -89,6 +95,13 @@ static func build(objData: CityCellData) -> Dictionary:
 			dicOut[strName] = dicBuilders[strName].pckVerts
 		elif strName == "roads":
 			dicOut[strName] = dicBuilders[strName].arrays_planar_uv()
+		elif DIC_BUILDING.has(strName):
+			# One mesh, a surface a material (CityChunk).
+			var objB: CityMeshBuilder = dicBuilders[strName]
+			var arrBuilders: Array[CityMeshBuilder] = [objB, objB.objMetal, objB.objStruts]
+			for intI: int in range(arrBuilders.size()):
+				if not arrBuilders[intI].pckVerts.is_empty():
+					dicOut[strName + CityChunk.ARR_MATERIAL_SUFFIX[intI]] = arrBuilders[intI].arrays_building()
 		else:
 			dicOut[strName] = dicBuilders[strName].arrays()
 	if not objInstances.is_empty():

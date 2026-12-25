@@ -44,6 +44,12 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var arrPeoples: Array[CityPeople] = []
 @export_tool_button("Fill the peoples with the built-in values") var cbFillPeoples: Callable = fill_default_peoples
 
+## Of the peoples who have buildings of their own shape (CityPeopleMesh: dwarves, orcs, goblins),
+## the share of their buildings that are; the rest are ordinary ones in their colours. 0: none.
+@export_range(0.0, 1.0, 0.05) var fltOwnShapes: float = 0.85
+## Chance that an orc community's part of a district has a nightclub.
+@export_range(0.0, 1.0, 0.05) var fltNightclubs: float = 0.5
+
 @export_group("Roads")
 ## Share of district borders that are arterials (2 + 2 lanes); the rest are ordinary streets.
 @export_range(0.0, 1.0) var fltArterialChance: float = 0.55
@@ -229,6 +235,15 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## that covers 4 x 4 m set uv1_scale to 0.25; sizes that divide into fltCellSize line up
 ## across districts. The markings are a separate mesh and stay as they are.
 @export var matRoad: Material
+## The buildings' materials, one a type, for every building and every group: stone (walls, stone
+## trim, roofs, and the windows on them), metal, and struts (beams, braces, masts). Load your
+## tiling textures into them (mipmaps on). Each group's tint and glow are passed in: "Peoples",
+## under Wall, Metal, Struts and Glow. Any other material works too, laid on by UV1 (metres), but
+## then the windows and tints are yours to draw: see building.gdshaderinc for what the meshes
+## carry. Empty: the ones in game/world/materials.
+@export var matStone: Material
+@export var matMetal: Material
+@export var matStruts: Material
 
 @export_group("Streaming")
 ## The ring of cells kept built round the camera, metres; it grows with height by

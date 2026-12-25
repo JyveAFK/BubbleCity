@@ -65,6 +65,7 @@ func setup(objLayoutIn: CityLayout, objOriginIn: CityOrigin, nodCameraIn: Node3D
 	nodCamera = nodCameraIn
 	resSettings = objLayout.resSettings
 	CityChunk.matRoadOwn = resSettings.matRoad
+	CityChunk.set_building_materials([resSettings.matStone, resSettings.matMetal, resSettings.matStruts])
 	intMaxTasks = resSettings.intWorkers
 	if intMaxTasks <= 0:
 		intMaxTasks = clampi(OS.get_processor_count() - 1, 1, 4)

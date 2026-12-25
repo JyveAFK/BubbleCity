@@ -5,6 +5,9 @@ extends RefCounted
 ## the city's shaders use it as how much the colour glows. UV.x 1 marks building walls
 ## (windows), UV.y is the share of windows lit; UV.x -1 marks natural ground (rough). Godot's front faces wind clockwise, so every
 ## helper here winds its faces that way (quad_out turns a quad round to face where asked).
+##
+## The buildings' surfaces (bolSurfaceUv) come out through arrays_building() instead: UV1 is then
+## the texture coordinates, in metres on every face, and what UV carried here is in CUSTOM0.
 
 var pckVerts: PackedVector3Array = PackedVector3Array()
 var pckNormals: PackedVector3Array = PackedVector3Array()
@@ -28,6 +31,26 @@ var fltPad: float = NAN
 ## The UV that plain parts (no UV of their own) get: which people's they are and whether they are
 ## metal (set_people). Zero: nobody's, drawn from the vertex colour alone.
 var vc2PlainUv: Vector2 = Vector2.ZERO
+## What each part of a building is made of, so textures go where they belong (CUSTOM0's last
+## byte, read by building.gdshaderinc) and which material it has. Anything that glows counts as LIGHT whatever it was set to.
+enum Part { PLAIN, WALL, METAL, TRIM, LIGHT, ROOF, STRUT }
+## On for the buildings' surfaces: remembers, for each triangle, what arrays_building() needs.
+var bolSurfaceUv: bool = false
+## What the parts built from now on are made of, and what set_people() goes back to.
+var intPart: int = Part.PLAIN
+var intBasePart: int = Part.PLAIN
+## Which way is up for the texture on the faces built from now on, and how far it is moved along
+## (metres). Up by default; along the axis on pipes, along an edge on flat roofs.
+var vc3TexUp: Vector3 = Vector3.UP
+var vc2TexShift: Vector2 = Vector2.ZERO
+## One of each a triangle (only with bolSurfaceUv).
+## The metal and strut parts have materials of their own, so they are kept apart from the rest, in
+## builders of their own (only with bolSurfaceUv; null in those two).
+var objMetal: CityMeshBuilder = null
+var objStruts: CityMeshBuilder = null
+var pckTriParts: PackedByteArray = PackedByteArray()
+var pckTriUps: PackedVector3Array = PackedVector3Array()
+var pckTriShifts: PackedVector2Array = PackedVector2Array()
 ## The cell's repeated objects (shared by all its builders; null: instance() does nothing).
 var objInstances: CityInstances = null
 ## Flat polygons are cut into triangles no longer than this (metres) so they follow the ground.
@@ -108,14 +131,51 @@ func clear_pad() -> void:
 
 
 ## Plain parts built from now on belong to a people (CityPeople.Kind; 0: nobody, as at the
-## start), for building.gdshader: in their metal, or in the vertex colour (their lamps and signs,
+## start), for building.gdshaderinc: in their metal, or in the vertex colour (their lamps and signs,
 ## which then waver if their lights do, each fltSeed, 0 to 1, in its own time). Only for the surfaces with the buildings' material.
 func set_people(intPeople: int, bolMetal: bool = false, fltSeed: float = 0.0) -> void:
+	intPart = Part.METAL if bolMetal else intBasePart
 	if intPeople <= 0:
 		vc2PlainUv = Vector2.ZERO
 		return
 	vc2PlainUv = Vector2(CityBuildings.people_uv(intPeople) + (float(CityBuildings.WindowStyle.METAL) if bolMetal else 0.0)
 		+ clampf(fltSeed, 0.0, 0.99), 0.0)
+
+
+## This is one of the buildings' surfaces, mostly made of intMostly (Part).
+func use_surface_uv(intMostly: int) -> void:
+	bolSurfaceUv = true
+	intBasePart = intMostly
+	intPart = intMostly
+	objMetal = CityMeshBuilder.new()
+	objMetal.bolSurfaceUv = true
+	objStruts = CityMeshBuilder.new()
+	objStruts.bolSurfaceUv = true
+
+
+## As set_people(..., true), for beams, braces and masts: their struts' tint, or for nobody's the
+## vertex colour.
+func set_struts(intPeople: int) -> void:
+	set_people(intPeople, true)
+	intPart = Part.STRUT
+
+
+## Where the triangle about to be made goes: here, or the metal's or struts' own builder.
+func _home() -> CityMeshBuilder:
+	if objMetal == null or (intPart != Part.METAL and intPart != Part.STRUT):
+		return self
+	var objTo: CityMeshBuilder = objMetal if intPart == Part.METAL else objStruts
+	objTo.intPart = intPart
+	objTo.vc3TexUp = vc3TexUp
+	objTo.vc2TexShift = vc2TexShift
+	objTo.vc2PlainUv = vc2PlainUv
+	return objTo
+
+
+func _mark_tri(intPartIn: int) -> void:
+	pckTriParts.append(intPartIn)
+	pckTriUps.append(vc3TexUp)
+	pckTriShifts.append(vc2TexShift)
 
 
 func _lift(vc3In: Vector3) -> Vector3:
@@ -138,7 +198,7 @@ func instance(strKind: String, xfIn: Transform3D, colIn: Color = Color.WHITE) ->
 
 
 func is_empty() -> bool:
-	return pckVerts.is_empty()
+	return pckVerts.is_empty() and (objMetal == null or (objMetal.is_empty() and objStruts.is_empty()))
 
 
 func _tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
@@ -147,6 +207,12 @@ func _tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Col
 
 ## A triangle exactly as given (already lifted).
 func _tri_raw(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
+	if bolSurfaceUv:
+		var objTo: CityMeshBuilder = _home()
+		if objTo != self:
+			objTo._tri_raw(vc3A, vc3B, vc3C, vc3N, colIn, vc2Uv)
+			return
+		_mark_tri(intPart)
 	pckVerts.append(vc3A)
 	pckVerts.append(vc3B)
 	pckVerts.append(vc3C)
@@ -229,12 +295,15 @@ func prism(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: Col
 	var intCount: int = pckP.size()
 	if intCount < 3:
 		return
-	flat(pckP, fltY1, colRoof)
+	_roof(pckP, fltY1, colRoof)
 	var vc2Uv: Vector2 = Vector2(1.0 if bolWindows else 0.0, fltLit)
+	var fltRound: float = 0.0
 	for intI: int in range(intCount):
 		var vc2A: Vector2 = pckP[intI]
 		var vc2B: Vector2 = pckP[(intI + 1) % intCount]
 		var vc2D: Vector2 = vc2B - vc2A
+		if bolSurfaceUv:
+			fltRound = _wrap_wall(vc2A, vc2D, fltRound)
 		if vc2D.length_squared() < 0.0001:
 			continue
 		var vc2Out: Vector2 = Vector2(vc2D.y, -vc2D.x).normalized()
@@ -255,6 +324,32 @@ func prism(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: Col
 			var vc3A1: Vector3 = Vector3(vc2P0.x, fltY1, vc2P0.y)
 			_tri(vc3A0, vc3B0, vc3B1, vc3N, colWall, vc2Uv)
 			_tri(vc3A0, vc3B1, vc3A1, vc3N, colWall, vc2Uv)
+	vc2TexShift = Vector2.ZERO
+
+
+## Lines a wall's texture up with the wall before it, so it carries on round the corner:
+## fltRound is how far round the outline vc2A is; returns how far its other end is. Courses
+## start at the building's pad, so they are level over the whole building.
+func _wrap_wall(vc2A: Vector2, vc2D: Vector2, fltRound: float) -> float:
+	var fltLen: float = vc2D.length()
+	if fltLen < 0.0001:
+		return fltRound
+	vc2TexShift = Vector2(vc2A.dot(vc2D) / fltLen - fltRound, fltPad if bolTerrain and not is_nan(fltPad) else 0.0)
+	return fltRound + fltLen
+
+
+## The flat top of a prism or a building, its texture square to the first wall.
+func _roof(pckP: PackedVector2Array, fltY: float, colRoof: Color) -> void:
+	var intWas: int = intPart
+	var vc3WasUp: Vector3 = vc3TexUp
+	if intPart == Part.WALL:
+		intPart = Part.ROOF
+	var vc2D: Vector2 = pckP[1] - pckP[0]
+	if vc2D.length_squared() > 0.0001:
+		vc3TexUp = Vector3(vc2D.x, 0.0, vc2D.y).normalized()
+	flat(pckP, fltY, colRoof)
+	intPart = intWas
+	vc3TexUp = vc3WasUp
 
 
 ## A quad (a, b, c, d in order round it) whose front faces vc3Out; the winding is
@@ -263,12 +358,17 @@ func quad_out(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3D: Vector3, vc3Out
 	var vc3N: Vector3 = vc3Out.normalized()
 	# Godot's front faces wind clockwise, so a front normal is -(b - a) x (c - a).
 	var vc3Front: Vector3 = -((vc3B - vc3A).cross(vc3C - vc3A))
+	var vc3WasUp: Vector3 = vc3TexUp
+	if absf(vc3N.y) > 0.95 and vc3TexUp == Vector3.UP:
+		# A level face has no up: its texture runs along its first edge.
+		vc3TexUp = (vc3B - vc3A).normalized()
 	if vc3Front.dot(vc3N) < 0.0:
 		_tri(vc3A, vc3D, vc3C, vc3N, colIn, Vector2.ZERO)
 		_tri(vc3A, vc3C, vc3B, vc3N, colIn, Vector2.ZERO)
 	else:
 		_tri(vc3A, vc3B, vc3C, vc3N, colIn, Vector2.ZERO)
 		_tri(vc3A, vc3C, vc3D, vc3N, colIn, Vector2.ZERO)
+	vc3TexUp = vc3WasUp
 
 
 ## A box round vc3Centre with half-axes vc3X, vc3Y, vc3Z (any directions, at right
@@ -341,8 +441,12 @@ func box_xf(xfIn: Transform3D, vc3Size: Vector3, colIn: Color, vc2Uv: Vector2 = 
 		var vc3P1: Vector3 = vc3Mid + vc3U - vc3V
 		var vc3P2: Vector3 = vc3Mid + vc3U + vc3V
 		var vc3P3: Vector3 = vc3Mid - vc3U + vc3V
+		var vc3WasUp: Vector3 = vc3TexUp
+		if absf(vc3Out.y) > 0.95 * vc3Out.length() and vc3TexUp == Vector3.UP:
+			vc3TexUp = (vc3P1 - vc3P0).normalized()
 		tri_out(vc3P0, vc3P1, vc3P2, vc3Out, colIn, vc2Uv)
 		tri_out(vc3P0, vc3P2, vc3P3, vc3Out, colIn, vc2Uv)
+		vc3TexUp = vc3WasUp
 
 
 ## A cone or cylinder along +y from vc3Base (radius fltR0 at the foot, fltR1 at the top;
@@ -359,9 +463,17 @@ func cone(vc3Base: Vector3, fltR0: float, fltR1: float, fltHeight: float, intSid
 		var vc3P10: Vector3 = vc3Base + vc3D1 * fltR0
 		var vc3P01: Vector3 = vc3Base + vc3D0 * fltR1 + Vector3(0.0, fltHeight, 0.0)
 		var vc3P11: Vector3 = vc3Base + vc3D1 * fltR1 + Vector3(0.0, fltHeight, 0.0)
+		if bolSurfaceUv:
+			# Each side is laid flat next to the one before; they meet all the way up on a
+			# cylinder, and at the widest end on a cone.
+			var vc3Along: Vector3 = Vector3(vc3Out.z, 0.0, -vc3Out.x).normalized()
+			var vc3Mid: Vector3 = _lift((vc3P00 + vc3P10) * 0.5)
+			vc2TexShift = Vector2(-(float(intI) + 0.5) * 2.0 * maxf(fltR0, fltR1) * sin(PI / float(intSides)) - vc3Mid.dot(vc3Along),
+				vc3Mid.dot(vc3Out.cross(vc3Along)))
 		tri_out(vc3P00, vc3P10, vc3P01, vc3Out, colFoot)
 		if fltR1 > 0.0:
 			tri_out(vc3P10, vc3P11, vc3P01, vc3Out, colTop)
+	vc2TexShift = Vector2.ZERO
 	if fltR1 > 0.0:
 		var vc3Top: Vector3 = vc3Base + Vector3(0.0, fltHeight, 0.0)
 		for intI: int in range(intSides):
@@ -369,6 +481,67 @@ func cone(vc3Base: Vector3, fltR0: float, fltR1: float, fltHeight: float, intSid
 			var fltA1: float = TAU * float(intI + 1) / float(intSides)
 			tri_out(vc3Top, vc3Top + Vector3(cos(fltA0), 0.0, sin(fltA0)) * fltR1, vc3Top + Vector3(cos(fltA1), 0.0, sin(fltA1)) * fltR1,
 				Vector3.UP, colTop)
+
+
+## A round pipe, tank or horn from vc3A to vc3B (radius fltR0 there, fltR1 at the far end),
+## shaded round, with its texture wrapped round it and running along it. fltAlong is how far
+## along the texture is at vc3A, to carry it on from another piece. bolCaps closes the ends.
+func tube(vc3A: Vector3, vc3B: Vector3, fltR0: float, fltR1: float, intSides: int, colIn: Color, bolCaps: bool = true, fltAlong: float = 0.0) -> void:
+	var vc3Axis: Vector3 = (vc3B - vc3A).normalized()
+	if vc3Axis == Vector3.ZERO:
+		return
+	var vc3X: Vector3 = vc3Axis.cross(Vector3.UP if absf(vc3Axis.y) < 0.9 else Vector3.RIGHT).normalized()
+	var vc3Y: Vector3 = vc3Axis.cross(vc3X)
+	var vc3LA: Vector3 = _lift(vc3A)
+	var vc3LB: Vector3 = vc3LA + vc3B - vc3A
+	var vc2Uv: Vector2 = vc2PlainUv
+	var vc3WasUp: Vector3 = vc3TexUp
+	vc3TexUp = vc3Axis
+	var fltSide: float = 2.0 * maxf(fltR0, fltR1) * sin(PI / float(intSides))
+	var fltLean: float = (fltR0 - fltR1) / maxf(vc3A.distance_to(vc3B), 0.001)
+	for intI: int in range(intSides):
+		var fltA0: float = TAU * float(intI) / float(intSides)
+		var fltA1: float = TAU * float(intI + 1) / float(intSides)
+		var vc3D0: Vector3 = vc3X * cos(fltA0) + vc3Y * sin(fltA0)
+		var vc3D1: Vector3 = vc3X * cos(fltA1) + vc3Y * sin(fltA1)
+		var vc3N0: Vector3 = (vc3D0 + vc3Axis * fltLean).normalized()
+		var vc3N1: Vector3 = (vc3D1 + vc3Axis * fltLean).normalized()
+		if bolSurfaceUv:
+			var vc3Out: Vector3 = (vc3D0 + vc3D1).normalized()
+			var vc3Mid: Vector3 = vc3LA + (vc3D0 + vc3D1) * 0.5 * fltR0
+			var vc3Face: Vector3 = (vc3Out + vc3Axis * fltLean).normalized()
+			var vc3Round: Vector3 = vc3Axis.cross(vc3Out)
+			vc2TexShift = Vector2((float(intI) + 0.5) * fltSide - vc3Mid.dot(vc3Round), vc3Mid.dot(vc3Face.cross(vc3Round)) - fltAlong)
+		var vc3P00: Vector3 = vc3LA + vc3D0 * fltR0
+		var vc3P10: Vector3 = vc3LA + vc3D1 * fltR0
+		var vc3P01: Vector3 = vc3LB + vc3D0 * fltR1
+		var vc3P11: Vector3 = vc3LB + vc3D1 * fltR1
+		if fltR0 > 0.0:
+			_tri_smooth(vc3P00, vc3P01, vc3P10, vc3N0, vc3N0, vc3N1, colIn, vc2Uv)
+		if fltR1 > 0.0:
+			_tri_smooth(vc3P10, vc3P01, vc3P11, vc3N1, vc3N0, vc3N1, colIn, vc2Uv)
+	vc2TexShift = Vector2.ZERO
+	vc3TexUp = vc3X
+	if bolCaps:
+		for intI: int in range(1, intSides - 1):
+			var arrD: Array[Vector3] = []
+			for intK: int in [0, intI, intI + 1]:
+				var fltA: float = TAU * float(intK) / float(intSides)
+				arrD.append(vc3X * cos(fltA) + vc3Y * sin(fltA))
+			if fltR0 > 0.05:
+				_tri_raw(vc3LA + arrD[0] * fltR0, vc3LA + arrD[1] * fltR0, vc3LA + arrD[2] * fltR0, -vc3Axis, colIn, vc2Uv)
+			if fltR1 > 0.05:
+				_tri_raw(vc3LB + arrD[0] * fltR1, vc3LB + arrD[2] * fltR1, vc3LB + arrD[1] * fltR1, vc3Axis, colIn, vc2Uv)
+	vc3TexUp = vc3WasUp
+
+
+## A triangle as given (already lifted, clockwise from its front), with a normal at each corner.
+func _tri_smooth(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3Na: Vector3, vc3Nb: Vector3, vc3Nc: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
+	_tri_raw(vc3A, vc3B, vc3C, vc3Na, colIn, vc2Uv)
+	var objTo: CityMeshBuilder = _home() if bolSurfaceUv else self
+	var intAt: int = objTo.pckNormals.size() - 3
+	objTo.pckNormals[intAt + 1] = vc3Nb
+	objTo.pckNormals[intAt + 2] = vc3Nc
 
 
 ## A building (M3): the polygon from fltY0 up to fltY1 with a flat roof and walls for the
@@ -382,7 +555,8 @@ func building(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: 
 	var intCount: int = pckP.size()
 	if intCount < 3:
 		return
-	flat(pckP, fltY1, colRoof)
+	_roof(pckP, fltY1, colRoof)
+	var fltRound: float = 0.0
 	var vc2Uv: Vector2 = Vector2(CityBuildings.people_uv(intPeople) + float(intStyle) + clampf(fltSeed, 0.0, 0.99), fltLit)
 	var fltH: float = fltY1 - fltY0
 	for intI: int in range(intCount):
@@ -400,12 +574,17 @@ func building(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: 
 		var arrCorners: Array[Vector3] = [Vector3(vc2A.x, fltY0, vc2A.y), Vector3(vc2B.x, fltY0, vc2B.y),
 			Vector3(vc2B.x, fltY1, vc2B.y), Vector3(vc2A.x, fltY1, vc2A.y)]
 		var arrWall: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(fltU1, 0.0), Vector2(fltU1, fltH), Vector2(0.0, fltH)]
+		if bolSurfaceUv:
+			fltRound = _wrap_wall(vc2A, vc2D, fltRound)
+			_mark_tri(intPart)
+			_mark_tri(intPart)
 		for intK: int in [0, 1, 2, 0, 2, 3]:
 			pckVerts.append(_lift(arrCorners[intK]))
 			pckNormals.append(vc3N)
 			pckColours.append(colWall)
 			pckUvs.append(vc2Uv)
 			pckUv2s.append(arrWall[intK])
+	vc2TexShift = Vector2.ZERO
 
 
 ## The arrays for ArrayMesh.add_surface_from_arrays().
@@ -442,4 +621,66 @@ func arrays_planar_uv() -> Array:
 	var arrOut: Array = arrays()
 	arrOut[Mesh.ARRAY_TEX_UV] = pckPlanar
 	arrOut[Mesh.ARRAY_TANGENT] = pckTangents
+	return arrOut
+
+
+## arrays() for the buildings (needs bolSurfaceUv), made for textures with no triplanar mapping:
+##
+## - UV (UV1): metres on the face itself, never stretched: u to the right and v down, seen from
+##   outside, so a texture stands upright. It carries on round a building's corners and round
+##   pipes and tanks. The walls' last corner has a seam, and so does each side of a cone.
+## - Tangents, for normal maps (Godot's usual way: green is up).
+## - CUSTOM0, four bytes: the window style (low half) and whose it is (high half); the building's
+##   own number; the share of windows lit; and the Part.
+## - UV2: the windows' coordinates, as before.
+## bolGlowIsLight off: for meshes whose instances bring their own colour (CityInstanceKinds).
+## The metal's and struts' triangles are not in it: see objMetal and objStruts.
+func arrays_building(bolGlowIsLight: bool = true) -> Array:
+	var intTris: int = pckTriParts.size()
+	var pckTex: PackedVector2Array = PackedVector2Array()
+	pckTex.resize(intTris * 3)
+	var pckTangents: PackedFloat32Array = PackedFloat32Array()
+	pckTangents.resize(intTris * 12)
+	var pckInfo: PackedInt32Array = PackedInt32Array()
+	pckInfo.resize(intTris * 3)
+	for intT: int in range(intTris):
+		var intV: int = intT * 3
+		var vc3A: Vector3 = pckVerts[intV]
+		var vc3B: Vector3 = pckVerts[intV + 1]
+		var vc3C: Vector3 = pckVerts[intV + 2]
+		var vc3N: Vector3 = pckNormals[intV]
+		var bolSmooth: bool = pckNormals[intV + 1] != vc3N or pckNormals[intV + 2] != vc3N
+		if bolSmooth:
+			vc3N = -((vc3B - vc3A).cross(vc3C - vc3A)).normalized()
+		var vc3T: Vector3 = pckTriUps[intT].cross(vc3N)
+		if vc3T.length_squared() < 0.0001:
+			vc3T = Vector3.FORWARD.cross(vc3N)
+		vc3T = vc3T.normalized()
+		var vc3Up: Vector3 = vc3N.cross(vc3T)
+		var vc2S: Vector2 = pckTriShifts[intT]
+		pckTex[intV] = Vector2(vc3A.dot(vc3T) + vc2S.x, vc2S.y - vc3A.dot(vc3Up))
+		pckTex[intV + 1] = Vector2(vc3B.dot(vc3T) + vc2S.x, vc2S.y - vc3B.dot(vc3Up))
+		pckTex[intV + 2] = Vector2(vc3C.dot(vc3T) + vc2S.x, vc2S.y - vc3C.dot(vc3Up))
+		var intF: int = intT * 12
+		for intK: int in range(3):
+			if bolSmooth:
+				var vc3Own: Vector3 = pckNormals[intV + intK]
+				vc3T = (vc3T - vc3Own * vc3Own.dot(vc3T)).normalized()
+			pckTangents[intF] = vc3T.x
+			pckTangents[intF + 1] = vc3T.y
+			pckTangents[intF + 2] = vc3T.z
+			pckTangents[intF + 3] = 1.0
+			intF += 4
+		var vc2Uv: Vector2 = pckUvs[intV]
+		var intStyle: int = maxi(floori(vc2Uv.x + 0.001), 0)
+		var intIs: int = Part.LIGHT if bolGlowIsLight and pckColours[intV].a >= 0.5 else pckTriParts[intT]
+		var intInfo: int = (intStyle & 255) | (int(clampf(fposmod(vc2Uv.x + 0.001, 1.0), 0.0, 1.0) * 255.0) << 8) \
+			| (roundi(clampf(vc2Uv.y, 0.0, 1.0) * 255.0) << 16) | (intIs << 24)
+		pckInfo[intV] = intInfo
+		pckInfo[intV + 1] = intInfo
+		pckInfo[intV + 2] = intInfo
+	var arrOut: Array = arrays()
+	arrOut[Mesh.ARRAY_TEX_UV] = pckTex
+	arrOut[Mesh.ARRAY_TANGENT] = pckTangents
+	arrOut[Mesh.ARRAY_CUSTOM0] = pckInfo.to_byte_array()
 	return arrOut
