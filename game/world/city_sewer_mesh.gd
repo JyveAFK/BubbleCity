@@ -16,6 +16,17 @@ const FLT_STEP: float = 16.0
 const FLT_LAMP_EVERY: float = 24.0
 ## The kerb of the block the trench is cut into (CityStreets.Y_KERB), the railing stands on it.
 const Y_TOP: float = 0.15
+## The trench's walls lean back, from just inside the edge of the hole at their foot to this far
+## behind it at their top, which stops half way up the kerb, metres. The kerb round the hole
+## (CityStreets) covers their top; walls standing in the kerb's own plane flicker against it.
+const FLT_WALL_FOOT_IN: float = 0.01
+const FLT_WALL_BACK: float = 0.03
+const Y_WALL_TOP: float = 0.07
+## The walls go this far below the floor, so no slit opens there on a slope, metres.
+const FLT_WALL_UNDER: float = 0.3
+## The long walls are cut into pieces about this long, so their tops follow the hills and stay
+## behind the kerb.
+const FLT_WALL_PIECE: float = 4.0
 
 const COL_CONCRETE: Color = Color(0.2, 0.2, 0.21, 0.0)
 const COL_CONCRETE_LIGHT: Color = Color(0.3, 0.3, 0.31, 0.0)
@@ -181,9 +192,10 @@ static func _trench(objE: CitySewer.Entrance, objLow: CityMeshBuilder, objDetail
 	objCol.flat(CityGeom.positive(pckFlat), fltYFloor, COL_FLOOR)
 	var pckWater: PackedVector2Array = PackedVector2Array([objE.at(fltFlatFrom, -0.6), objE.at(fltL, -0.6), objE.at(fltL, 0.6), objE.at(fltFlatFrom, 0.6)])
 	objLow.flat(CityGeom.positive(pckWater), fltYFloor + 0.03, COL_WATER)
-	# The ramp.
-	_quad(objLow, objCol, _v3(objE.at(-fltL, -fltW), 0.0), _v3(objE.at(fltFlatFrom, -fltW), fltYFloor), _v3(objE.at(fltFlatFrom, fltW), fltYFloor),
-		_v3(objE.at(-fltL, fltW), 0.0), Vector3.UP, COL_FLOOR)
+	# The ramp, wide enough to reach the walls where they lean back.
+	var fltRampW: float = fltW + FLT_WALL_BACK
+	_quad(objLow, objCol, _v3(objE.at(-fltL, -fltRampW), 0.0), _v3(objE.at(fltFlatFrom, -fltRampW), fltYFloor), _v3(objE.at(fltFlatFrom, fltRampW), fltYFloor),
+		_v3(objE.at(-fltL, fltRampW), 0.0), Vector3.UP, COL_FLOOR)
 	# Chevrons across the ramp every few metres.
 	var fltChevron: float = 2.0
 	while fltChevron < fltRamp - 1.0:
@@ -194,19 +206,30 @@ static func _trench(objE: CitySewer.Entrance, objLow: CityMeshBuilder, objDetail
 			_v3(objE.at(fltU, fltW - 0.4), fltY), Vector3.UP, COL_WARNING)
 		fltChevron += 2.5
 	# Walls, facing into the trench: both sides, the pipe end (with the mouth) and nothing at the ramp end.
-	_quad(objLow, objCol, _v3(objE.at(-fltL, fltW), fltYFloor), _v3(objE.at(fltL, fltW), fltYFloor), _v3(objE.at(fltL, fltW), Y_TOP), _v3(objE.at(-fltL, fltW), Y_TOP),
-		-Vector3(objE.vc2V.x, 0.0, objE.vc2V.y), COL_CONCRETE)
-	_quad(objLow, objCol, _v3(objE.at(-fltL, -fltW), fltYFloor), _v3(objE.at(fltL, -fltW), fltYFloor), _v3(objE.at(fltL, -fltW), Y_TOP), _v3(objE.at(-fltL, -fltW), Y_TOP),
-		Vector3(objE.vc2V.x, 0.0, objE.vc2V.y), COL_CONCRETE)
+	var fltYFoot: float = fltYFloor - FLT_WALL_UNDER
 	var fltMouth: float = CitySewer.FLT_BRANCH_WIDTH * 0.5
 	var fltMouthTop: float = fltYFloor + CitySewer.FLT_HEIGHT
+	var fltFootOut: float = _lean(fltYFoot)
+	var fltTopOut: float = _lean(Y_WALL_TOP)
+	var fltMouthOut: float = _lean(fltMouthTop)
+	var intPieces: int = maxi(1, ceili(fltL * 2.0 / FLT_WALL_PIECE))
+	for fltSide: float in [1.0, -1.0]:
+		var vc3In: Vector3 = Vector3(objE.vc2V.x, 0.0, objE.vc2V.y) * -fltSide
+		for intPiece: int in range(intPieces):
+			var fltU0: float = lerpf(-fltL, fltL, float(intPiece) / float(intPieces))
+			var fltU1: float = lerpf(-fltL, fltL, float(intPiece + 1) / float(intPieces))
+			# The last piece runs on to meet the end wall.
+			if intPiece == intPieces - 1:
+				fltU1 = fltL + FLT_WALL_BACK
+			_quad(objLow, objCol, _v3(objE.at(fltU0, fltSide * (fltW + fltFootOut)), fltYFoot), _v3(objE.at(fltU1, fltSide * (fltW + fltFootOut)), fltYFoot),
+				_v3(objE.at(fltU1, fltSide * (fltW + fltTopOut)), Y_WALL_TOP), _v3(objE.at(fltU0, fltSide * (fltW + fltTopOut)), Y_WALL_TOP), vc3In, COL_CONCRETE)
 	var vc3Back: Vector3 = -Vector3(objE.vc2U.x, 0.0, objE.vc2U.y)
-	_quad(objLow, objCol, _v3(objE.at(fltL, fltW), fltYFloor), _v3(objE.at(fltL, fltMouth), fltYFloor), _v3(objE.at(fltL, fltMouth), Y_TOP),
-		_v3(objE.at(fltL, fltW), Y_TOP), vc3Back, COL_CONCRETE)
-	_quad(objLow, objCol, _v3(objE.at(fltL, -fltMouth), fltYFloor), _v3(objE.at(fltL, -fltW), fltYFloor), _v3(objE.at(fltL, -fltW), Y_TOP),
-		_v3(objE.at(fltL, -fltMouth), Y_TOP), vc3Back, COL_CONCRETE)
-	_quad(objLow, objCol, _v3(objE.at(fltL, fltMouth), fltMouthTop), _v3(objE.at(fltL, -fltMouth), fltMouthTop), _v3(objE.at(fltL, -fltMouth), Y_TOP),
-		_v3(objE.at(fltL, fltMouth), Y_TOP), vc3Back, COL_CONCRETE)
+	var fltEndW: float = fltW + FLT_WALL_BACK
+	for fltSide: float in [1.0, -1.0]:
+		_quad(objLow, objCol, _v3(objE.at(fltL + fltFootOut, fltSide * fltEndW), fltYFoot), _v3(objE.at(fltL + fltFootOut, fltSide * fltMouth), fltYFoot),
+			_v3(objE.at(fltL + fltTopOut, fltSide * fltMouth), Y_WALL_TOP), _v3(objE.at(fltL + fltTopOut, fltSide * fltEndW), Y_WALL_TOP), vc3Back, COL_CONCRETE)
+	_quad(objLow, objCol, _v3(objE.at(fltL + fltMouthOut, fltMouth), fltMouthTop), _v3(objE.at(fltL + fltMouthOut, -fltMouth), fltMouthTop),
+		_v3(objE.at(fltL + fltTopOut, -fltMouth), Y_WALL_TOP), _v3(objE.at(fltL + fltTopOut, fltMouth), Y_WALL_TOP), vc3Back, COL_CONCRETE)
 	# A dark frame and a warning lamp over the mouth.
 	_quad(objLow, objCol, _v3(objE.at(fltL - 0.02, fltMouth + 0.35), fltYFloor), _v3(objE.at(fltL - 0.02, fltMouth), fltYFloor), _v3(objE.at(fltL - 0.02, fltMouth), fltMouthTop + 0.35),
 		_v3(objE.at(fltL - 0.02, fltMouth + 0.35), fltMouthTop + 0.35), vc3Back, COL_MOUTH)
@@ -232,6 +255,11 @@ static func _trench(objE: CitySewer.Entrance, objLow: CityMeshBuilder, objDetail
 		var vc2Post: Vector2 = objE.at(-fltL + 0.4, -fltW + fltGap * float(intPost + 1))
 		objDetails.box(_v3(vc2Post, 0.4), Vector3(0.09, 0.0, 0.0), Vector3(0.0, 0.7, 0.0), Vector3(0.0, 0.0, 0.09), COL_WARNING)
 		objCol.box(_v3(vc2Post, FLT_SOLID_RAIL * 0.5), Vector3(0.09, 0.0, 0.0), Vector3(0.0, FLT_SOLID_RAIL * 0.5 + 0.4, 0.0), Vector3(0.0, 0.0, 0.09), COL_RAIL)
+
+
+## How far outside the edge of the hole a trench wall stands at height fltY (see FLT_WALL_BACK).
+static func _lean(fltY: float) -> float:
+	return remap(fltY, -CitySewer.FLT_FLOOR - FLT_WALL_UNDER, Y_WALL_TOP, -FLT_WALL_FOOT_IN, FLT_WALL_BACK)
 
 
 ## A railing from vc2A to vc2B on the kerb: two rails on posts every 4 m.
