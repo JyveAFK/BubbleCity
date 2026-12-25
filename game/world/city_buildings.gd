@@ -19,12 +19,14 @@ extends RefCounted
 ##   CityPlaceholders) and the village lanes (CityVillages plans where).
 
 ## METAL is not a window: a plain part in its people's metal (CityMeshBuilder.set_people).
-enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE, METAL }
+## CHECKS is a plain part painted in checks; SLOT, DECO and WORKS are the orcs', dwarves' and
+## goblins' own windows (CityPeopleMesh). At most 16.
+enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE, METAL, CHECKS, SLOT, DECO, WORKS }
 ## UV.x also carries whose building it is: the style plus this times the CityPeople.Kind.
 const INT_PEOPLE_STEP: int = 16
 
 ## Window column widths by WindowStyle, metres (the building shader uses the same).
-const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0]
+const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0, 0.0, 0.0, 4.5, 2.4, 3.4]
 const Y_SLAB: float = 0.15
 ## Lots that rise more than this (metres) are terraced, each terrace at least this deep.
 const FLT_TERRACE_RISE: float = 1.2
@@ -117,6 +119,9 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 	var resPeople: CityPeople = CityGen.people(objLot.intPeople)
 	if resPeople != null:
 		colLot = resPeople.light_colour(colLot.a) if objLot.intType == CityCellData.LotType.KIOSK else resPeople.wall_colour(colLot, intSeed)
+	# Dwarves, orcs and goblins have buildings of their own shape.
+	if CityPeopleMesh.build(objData, objLot, colLot, objOut, objDetails, objCol, intSeed, fltSeed):
+		return
 	var colRoof: Color = colLot.lightened(0.15)
 	# On a slope the building steps up the hill in terraces (M4); on flatter lots it all stands
 	# on the lowest ground under the lot.
@@ -580,9 +585,11 @@ static func _lot_buckets(objData: CityCellData) -> Dictionary[Vector2i, Array]:
 	return dicOut
 
 
-## The roof height of a building (0 if there is none).
+## How high a cable can hang from a building: its roof, or its first step back (0 if there is none).
 static func _roof_height(objLot: CityCellData.Lot) -> float:
-	return Y_SLAB + objLot.fltHeight if objLot != null else 0.0
+	if objLot == null:
+		return 0.0
+	return Y_SLAB + (objLot.fltStreetWall if objLot.fltStreetWall > 0.0 else objLot.fltHeight)
 
 
 ## The building standing at a spot (null if none).

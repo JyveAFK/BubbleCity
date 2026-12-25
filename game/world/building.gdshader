@@ -3,18 +3,24 @@ shader_type spatial;
 // much the colour glows, not transparency), plus windows drawn on the walls rather than
 // built, so towers stay cheap.
 //
-// Walls made by CityMeshBuilder.building() carry:
-//   UV.x  the window style (whole part, CityBuildings.WindowStyle) and the building's own seed
-//         (fractional part), so each building gets its own lit windows;
-//   UV.y  the share of its windows lit at night;
-//   UV2   (metres along the wall, metres above the building's foot). The length along the
-//         wall is stretched so a whole number of window columns fits, so windows line up
-//         with the corners.
+// Every mesh with this material comes from CityMeshBuilder.arrays_building():
+//   UV       texture coordinates in metres on the face (u right, v down), never stretched;
+//   CUSTOM0  four bytes: the window style (low half, CityBuildings.WindowStyle) and whose
+//            building it is (high half, CityPeople.Kind); the building's own number, so each
+//            building gets its own lit windows; the share of its windows lit at night; and
+//            what the part is made of (CityMeshBuilder.Part);
+//   UV2      on walls: metres along the wall and metres above the building's foot. The length
+//            along the wall is stretched so a whole number of window columns fits, so windows
+//            line up with the corners.
 // These are the chunk's own coordinates, not world positions, so nothing moves when the
 // floating origin shifts.
-// Style 7 (WindowStyle.METAL) is a plain part in its people's metal.
+// Style 7 (WindowStyle.METAL) is a plain part in its people's metal, 8 (CHECKS) one painted in
+// checks, 9 to 11 are orc, dwarf and goblin windows.
 // Style 6 (WindowStyle.PANE) is a pane of glass on its own (the village houses' windows):
 // the whole face is one window, lit or not.
+//
+// Your own textures (CitySettings, "Materials": matWall and matMetal) go on the walls and on the
+// metal, tinted with the building's colours. Windows, lights and small painted parts keep out of it.
 
 uniform float glow = 1.0;
 uniform float window_glow = 1.5;
@@ -27,8 +33,7 @@ uniform vec3 neon_a : source_color = vec3(1.0, 0.2, 0.75);
 uniform vec3 neon_b : source_color = vec3(0.15, 0.9, 1.0);
 uniform vec3 stained_color : source_color = vec3(0.65, 0.25, 1.0);
 
-// The peoples (CityPeople, filled by CityChunk.set_peoples), by CityPeople.Kind. UV.x carries
-// whose building a part is as 16 x that, on top of its style. 0 (humans) uses none of this.
+// The peoples (CityPeople, filled by CityChunk.set_peoples), by CityPeople.Kind. 0 (humans) uses none of this.
 // Colours are linear.
 const float PEOPLE_STEP = 16.0;
 // rgb: their light; a: the share of lit windows in it.
@@ -41,8 +46,29 @@ uniform vec4 people_finish[16];
 uniform vec4 people_trim[16];
 // How much their lit line lights the wall round it, and how much their trim stands out at night.
 uniform float wall_wash = 0.55;
+uniform float trim_wash = 0.1;
 uniform float metal_sheen = 0.12;
+uniform float paint_sheen = 0.1;
 uniform vec3 rust_color : source_color = vec3(0.42, 0.19, 0.08);
+
+// Own textures, set by CityChunk.set_own_materials: x wall, y metal; 1 where there is one.
+uniform vec2 own_on = vec2(0.0);
+uniform vec2 own_normal_on = vec2(0.0);
+// Repeats a metre (xy) and normal map strength (z).
+uniform vec3 wall_scale = vec3(0.25, 0.25, 1.0);
+uniform vec3 metal_scale = vec3(0.25, 0.25, 1.0);
+// Which channel holds the roughness, and what it is multiplied by.
+uniform vec4 wall_rough_mask = vec4(1.0, 0.0, 0.0, 0.0);
+uniform vec4 metal_rough_mask = vec4(1.0, 0.0, 0.0, 0.0);
+uniform vec2 own_rough = vec2(1.0);
+// 0: the texture's own colours. 1: only its light and dark, in the building's colours.
+uniform float own_tint = 0.8;
+uniform sampler2D wall_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform sampler2D wall_normal : repeat_enable, filter_linear_mipmap_anisotropic, hint_normal;
+uniform sampler2D wall_rough : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform sampler2D metal_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform sampler2D metal_normal : repeat_enable, filter_linear_mipmap_anisotropic, hint_normal;
+uniform sampler2D metal_rough : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
 
 varying vec3 local_normal;
 // The window style, the building's seed and its lit share, passed flat (not interpolated):
@@ -54,6 +80,7 @@ varying flat vec4 their_metal;
 varying flat vec4 their_finish;
 varying flat vec4 their_trim;
 varying flat float is_people;
+varying flat float part;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -100,22 +127,25 @@ vec3 light_color(float h, float style) {
 	return h > 0.35 ? warm_color : cool_color;
 }
 
+float own_px(vec2 dx, vec2 dy) {
+	return max(max(abs(dx.x), abs(dy.x)), max(abs(dx.y), abs(dy.y)));
+}
+
 void vertex() {
 	// The chunk's own frame (chunks are never turned), unlike NORMAL in fragment(), which is
 	// in view space.
 	local_normal = NORMAL;
-	float people = max(floor((UV.x + 0.001) / PEOPLE_STEP), 0.0);
+	vec4 info = floor(CUSTOM0 * 255.0 + 0.5);
+	float people = floor(info.x / PEOPLE_STEP);
 	is_people = step(0.5, people);
 	int row = int(people + 0.5);
 	their_light = people_light[row];
 	their_metal = people_metal[row];
 	their_finish = people_finish[row];
 	their_trim = people_trim[row];
-	float style_in = floor(UV.x + 0.001) - people * PEOPLE_STEP;
-	// Quantised as well, so every vertex of a building gives exactly the same numbers.
-	float seed_in = floor(fract(UV.x + 0.001) * 1000.0 + 0.5) / 1000.0;
-	float lit_in = floor(UV.y * 1000.0 + 0.5) / 1000.0;
-	building_info = vec3(style_in, seed_in, lit_in);
+	float style_in = info.x - people * PEOPLE_STEP;
+	part = info.w;
+	building_info = vec3(style_in, info.y / 256.0, info.z / 255.0);
 }
 
 void fragment() {
@@ -127,21 +157,48 @@ void fragment() {
 	float style = building_info.x;
 	float seed = building_info.y;
 	float lit_share = building_info.z;
-	bool wall = style > 0.5 && abs(local_normal.y) < 0.5;
+	bool wall = (style > 0.5 && style < 5.5 || style > 8.5) && abs(local_normal.y) < 0.5;
+	// What own texture this part takes, if any: stone (walls, stone trim, roofs) or metal.
+	bool own_wall = own_on.x > 0.5 && (part > 0.5 && part < 1.5 || part > 2.5 && part < 3.5 || part > 4.5);
+	bool own_metal = own_on.y > 0.5 && part > 1.5 && part < 2.5;
+	vec3 own_detail = vec3(1.0);
+	vec3 own_color = vec3(1.0);
+	// How much of the own texture is left once glass and painted metal have covered it.
+	float own_left = 1.0;
+	// Pixel sizes, taken here because they can't be inside a branch.
+	vec2 own_dx = dFdx(UV);
+	vec2 own_dy = dFdy(UV);
+	if (own_wall && COLOR.a < 0.5) {
+		own_color = textureGrad(wall_albedo, UV * wall_scale.xy, own_dx * wall_scale.xy, own_dy * wall_scale.xy).rgb;
+		// Against its own average colour (its smallest mipmap), so it adds detail and no darkness.
+		own_detail = own_color / max(textureLod(wall_albedo, vec2(0.5), 20.0).rgb, vec3(0.02));
+	} else if (own_metal && COLOR.a < 0.5) {
+		own_color = textureGrad(metal_albedo, UV * metal_scale.xy, own_dx * metal_scale.xy, own_dy * metal_scale.xy).rgb;
+		own_detail = own_color / max(textureLod(metal_albedo, vec2(0.5), 20.0).rgb, vec3(0.02));
+	} else {
+		own_left = 0.0;
+	}
 	bool peoples = is_people > 0.5;
-	// Pixel sizes in wall metres, taken here because they can't be inside a branch.
 	vec2 wall_px = fwidth(UV2);
 	if (peoples && COLOR.a > 0.5) {
 		// Their lamps and signs.
 		emit *= waver(seed, their_finish.z);
 	}
-	if (style > 6.5) {
+	if (style > 7.5 && style < 8.5) {
+		// Painted in big checks, dark and light, a metre a side, a little worn.
+		vec2 square = floor(UV);
+		float px = max(own_px(own_dx, own_dy), 0.0001);
+		float check = mix(0.5, mod(square.x + square.y, 2.0), clamp(1.5 - px * 2.0, 0.0, 1.0));
+		ALBEDO = mix(vec3(0.02), COLOR.rgb, check) * mix(0.75, 1.0, soft_noise(UV * 1.7 + seed * 31.0));
+		emit = ALBEDO * paint_sheen * window_on;
+	} else if (style > 6.5 && style < 7.5) {
 		// A plain part in their metal.
 		ALBEDO = mix(their_metal.rgb, rust_color, their_finish.y * 0.5);
 		METALLIC = their_finish.x;
 		ROUGHNESS = their_metal.a;
-		emit = vec3(0.0);
-	} else if (style > 5.5) {
+		// A little of its own light, or brass is as black as iron at night.
+		emit = ALBEDO * metal_sheen * window_on;
+	} else if (style > 5.5 && style < 6.5) {
 		// A pane of glass: lit or not as a whole.
 		float lit = step(seed, lit_share);
 		ALBEDO = mix(COLOR.rgb * 0.4, vec3(0.05, 0.06, 0.08), 0.5);
@@ -177,6 +234,27 @@ void fragment() {
 			column_w = 4.0;
 			lo = vec2(0.2, 0.72);
 			hi = vec2(0.8, 0.86);
+		} else if (style > 8.5 && style < 9.5) {
+			// Orc: long low slots under heavy brows, with much blind concrete.
+			storey_h = 4.0;
+			column_w = 4.5;
+			lo = vec2(0.08, 0.34);
+			hi = vec2(0.92, 0.62);
+		} else if (style > 9.5 && style < 10.5) {
+			// Dwarf: tall strips that run up the building, three storeys to a strip.
+			storey_h = 3.6;
+			column_w = 2.4;
+			lo = vec2(0.24, 0.2);
+			hi = vec2(0.76, 1.0);
+			if (mod(floor(w.y / storey_h), 3.0) > 1.5) {
+				hi.y = 0.7;
+			}
+		} else if (style > 10.5) {
+			// Goblin: big works windows of many small panes.
+			storey_h = 4.6;
+			column_w = 3.4;
+			lo = vec2(0.12, 0.26);
+			hi = vec2(0.88, 0.8);
 		}
 		float column = floor(w.x / column_w);
 		float storey = floor(w.y / storey_h);
@@ -187,6 +265,20 @@ void fragment() {
 			float top = (f.y - (hi.y - 0.2)) / 0.2;
 			float half_w = (hi.x - lo.x) * 0.5;
 			in_glass *= step(abs(f.x - 0.5), half_w * (1.0 - clamp(top, 0.0, 1.0)));
+		}
+		if (style > 8.5 && style < 9.5) {
+			// One bay in three has no window at all.
+			in_glass *= step(0.33, hash12(vec2(column, floor(storey / 2.0)) + seed * 19.0));
+		} else if (style > 9.5 && style < 10.5) {
+			// A slim mullion up the middle of each strip.
+			in_glass *= step(0.03, abs(f.x - 0.5));
+		} else if (style > 10.5) {
+			// The panes' bars, and here and there a pane boarded over.
+			vec2 pane = (f - lo) / (hi - lo) * vec2(5.0, 4.0);
+			float px = max(wall_px.x * 2.0, wall_px.y * 1.6);
+			vec2 bar = step(vec2(0.1), fract(pane)) * step(fract(pane), vec2(0.9));
+			in_glass *= mix(bar.x * bar.y, 0.64, clamp(px * 1.5, 0.0, 1.0));
+			in_glass *= step(0.12, hash12(floor(pane) + vec2(column, storey) * 7.0 + seed * 23.0));
 		}
 		float h = hash12(vec2(column, storey) + seed * 113.0);
 		// Offices light up in runs of a few columns, homes window by window.
@@ -233,6 +325,7 @@ void fragment() {
 				vec2 square = floor(w / 0.5);
 				metal = mix(metal * 0.5, metal * mod(square.x + square.y, 2.0), clamp(1.5 - max(wall_px.x, wall_px.y) * 2.0, 0.0, 1.0));
 			}
+			own_left *= 1.0 - trim;
 			ALBEDO = mix(mix(ALBEDO, rust_color * 0.5, grime * 0.55), mix(metal, rust_color, grime * 0.8), trim);
 			METALLIC = their_finish.x * trim * (1.0 - grime);
 			ROUGHNESS = mix(ROUGHNESS, mix(their_metal.a, 0.9, grime), trim);
@@ -243,9 +336,44 @@ void fragment() {
 			emit += their_light.rgb * glow_line * here + ALBEDO * (their_light.rgb + 0.35) * wash * here;
 			emit += metal * trim * (1.0 - grime) * metal_sheen * window_on;
 		}
+		own_left *= 1.0 - in_glass;
 		ALBEDO = mix(ALBEDO, ALBEDO * 0.35 + vec3(0.02, 0.03, 0.05), in_glass);
 		ROUGHNESS = mix(ROUGHNESS, 0.12, in_glass);
 		emit += lamp * in_glass * lit * window_glow * window_on;
+	}
+	if (peoples && style < 0.5 && COLOR.a < 0.5) {
+		// Blind walls, lit from the line over the ground floor like the walls with windows, and
+		// stone trim, a little of the same light all over.
+		float here = their_finish.w * window_on * waver(seed, their_finish.z);
+		float wash = 0.0;
+		if (part > 0.5 && part < 1.5) {
+			wash = exp(-abs(UV2.y - 3.95) * 0.4) * wall_wash;
+		} else if (part > 2.5 && part < 3.5) {
+			wash = trim_wash;
+		}
+		emit += ALBEDO * (their_light.rgb + 0.35) * wash * here;
+	}
+	if (own_left > 0.0) {
+		// Painted checks keep their paint, over the texture's light and dark.
+		float tint = style > 7.5 && style < 8.5 ? 1.0 : own_tint;
+		ALBEDO = mix(ALBEDO, mix(own_color, ALBEDO * own_detail, tint), own_left);
+		// What lights the wall from close by shows the texture too.
+		emit *= mix(vec3(1.0), own_detail, own_left);
+		if (own_wall) {
+			float rough = dot(textureGrad(wall_rough, UV * wall_scale.xy, own_dx * wall_scale.xy, own_dy * wall_scale.xy), wall_rough_mask);
+			ROUGHNESS = mix(ROUGHNESS, clamp(rough * own_rough.x, 0.04, 1.0), own_left);
+			if (own_normal_on.x > 0.5) {
+				NORMAL_MAP = textureGrad(wall_normal, UV * wall_scale.xy, own_dx * wall_scale.xy, own_dy * wall_scale.xy).rgb;
+				NORMAL_MAP_DEPTH = wall_scale.z * own_left;
+			}
+		} else {
+			float rough = dot(textureGrad(metal_rough, UV * metal_scale.xy, own_dx * metal_scale.xy, own_dy * metal_scale.xy), metal_rough_mask);
+			ROUGHNESS = mix(ROUGHNESS, clamp(rough * own_rough.y, 0.04, 1.0), own_left);
+			if (own_normal_on.y > 0.5) {
+				NORMAL_MAP = textureGrad(metal_normal, UV * metal_scale.xy, own_dx * metal_scale.xy, own_dy * metal_scale.xy).rgb;
+				NORMAL_MAP_DEPTH = metal_scale.z * own_left;
+			}
+		}
 	}
 	EMISSION = emit;
 }

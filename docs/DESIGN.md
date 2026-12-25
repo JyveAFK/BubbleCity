@@ -1164,6 +1164,30 @@ where, on the buildings the city already has; new building shapes come later.
 - `CityCellOverride.intPeople` gives a district to one people or keeps it human. The F3 overlay says
   whose community you are over; `tools/city_map.gd --peoples` draws them.
 
+### Peoples (as built, part 2a: dwarves, orcs, goblins) and the buildings' UV1
+
+- **Shapes** (`CityPeopleMesh`): dwarven art deco (steps, fins, sunburst, brass crown), orc
+  brutalism (slabs with dark gaps, blades, a blind tower with red stripes or checks, tusks), goblin
+  dieselpunk (sawtooth workshops, piled up towers, pipes, tanks, chimneys, fans). `fltOwnShapes`
+  (0.85) of their buildings; the rest, and lots on steep ground or too small, stay ordinary ones in
+  their colours. They fill the lot at street level, so doors, shop fronts and addresses are
+  unchanged, and keep to the lot's height but for masts and chimneys (none by airports).
+- **Nightclub** (`Lot.bolNightclub`): `fltNightclubs` (0.5) of districts with an orc community and a
+  fitting lot have one: an orc bunker with a troll's stave roof.
+- **Finding them**: "Find nearest" on the debug teleport card.
+- **UV1** (`CityMeshBuilder.arrays_building`): every building in the city, old and new, has UV1 in
+  metres on the face itself, upright, never stretched, carried on round corners, pipes and tanks,
+  with tangents for normal maps. Seams: one corner of each building, and between the sides of a cone.
+  What UV1 carried before (window style, whose, seed, lit share) is in CUSTOM0, with what the part is
+  made of (`Part`). Windows keep UV2.
+- **Own textures** (`CitySettings`, "Materials"): `matWall` on walls, stone trim and roofs, `matMetal`
+  on metalwork, one repeat every `fltTextureMetres` (4), tinted by `fltTextureTint` (0.8) with the
+  building's colour measured against the texture's own average (so textures need mipmaps).
+  `matBuilding` replaces the whole material, windows included.
+- **Not textured yet**: glass, doors, awnings, wood, bone, small painted details, and the metal bands
+  the shader draws on walls. Roofs share the wall texture. Highways, bridges, the subway and drains have
+  no texture UV.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in
