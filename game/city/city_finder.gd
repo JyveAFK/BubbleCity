@@ -17,8 +17,10 @@ const INT_MOUNTAIN_ROAD: int = 4
 const INT_NIGHTCLUB: int = 5
 const INT_FIRST_PEOPLE: int = 6
 const ARR_PEOPLES: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, CityPeople.Kind.GOBLIN,
-	CityPeople.Kind.ELF, CityPeople.Kind.HIGH_ELF, CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD]
-const INT_FIRST_KIND: int = 13
+	CityPeople.Kind.ELF, CityPeople.Kind.HIGH_ELF, CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD,
+	CityPeople.Kind.TROLL, CityPeople.Kind.GNOME, CityPeople.Kind.MINDFLAYER, CityPeople.Kind.DARK_ORDER, CityPeople.Kind.OTHERWORLD]
+const INT_DRAGON_TOWER: int = 18
+const INT_FIRST_KIND: int = 19
 ## How far out it looks: squares (airports, skyports) and districts (landmarks) each way.
 const ARR_RINGS: Array[int] = [5, 8]
 const INT_CELL_RINGS: int = 45
@@ -37,7 +39,8 @@ var bolStop: bool = false
 ## Everything find() can look for, in order.
 static func names() -> Array[String]:
 	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark", "Service station", "Mountain road", "Orc nightclub",
-		"Dwarf community", "Orc community", "Goblin community", "Elf community", "High elf community", "Dark elf community", "Undead community"]
+		"Dwarf community", "Orc community", "Goblin community", "Elf community", "High elf community", "Dark elf community", "Undead community",
+		"Troll community", "Gnome community", "Mindflayer community", "Dark order community", "Otherworld community", "Dragon tower"]
 	arrOut.append_array(CityLandmarks.STR_NAMES)
 	arrOut.append_array(CityLandmarkAreas.STR_NAMES)
 	return arrOut
@@ -52,6 +55,8 @@ func find(objLayout: CityLayout, intWhat: int, fltX: float, fltZ: float) -> Arra
 		return _find_site(objLayout, CityAirports.Kind.SKYPORT, fltX, fltZ)
 	if intWhat == INT_SERVICE_STATION or intWhat == INT_MOUNTAIN_ROAD:
 		return _find_country(objLayout, intWhat == INT_MOUNTAIN_ROAD, fltX, fltZ)
+	if intWhat == INT_DRAGON_TOWER:
+		return _find_dragon_tower(objLayout, fltX, fltZ)
 	if intWhat >= INT_NIGHTCLUB and intWhat < INT_FIRST_KIND:
 		var bolClub: bool = intWhat == INT_NIGHTCLUB
 		return _find_people(objLayout, CityPeople.Kind.ORC if bolClub else ARR_PEOPLES[intWhat - INT_FIRST_PEOPLE], bolClub, fltX, fltZ)
@@ -97,6 +102,32 @@ func _find_people(objLayout: CityLayout, intPeople: int, bolClub: bool, fltX: fl
 			if fltNear < INF and fltFar > FLT_HERE and fltFar < fltBest:
 				fltBest = fltFar
 				arrBest = ["Orc nightclub" if bolClub else CityPeople.STR_NAMES[intPeople], objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y, fltFar]
+	return arrBest
+
+
+## In front of the nearest dragon tower.
+func _find_dragon_tower(objLayout: CityLayout, fltX: float, fltZ: float) -> Array:
+	var arrBest: Array = []
+	var fltBest: float = INF
+	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
+	for intRing: int in range(INT_CELL_RINGS + 1):
+		if float(intRing - 2) * objLayout.fltCell > fltBest:
+			break
+		for vc2iCell: Vector2i in _ring(vc2iHere, intRing):
+			if bolStop:
+				return []
+			if not objLayout.cell_builds(vc2iCell) or not objLayout.objCommunities.dragon_here(vc2iCell, objLayout.pick_style(vc2iCell, objLayout.voronoi(vc2iCell)[0])):
+				continue
+			var objData: CityCellData = objLayout.make_cell(vc2iCell)
+			for objBlock: CityCellData.Block in objData.arrBlocks:
+				for objLot: CityCellData.Lot in objBlock.arrLots:
+					if not objLot.bolDragonTower:
+						continue
+					var vc2At: Vector2 = objLot.vc2Door + (objLot.vc2Door - CityGeom.centroid(objLot.pckPolygon)).normalized() * 6.0
+					var fltFar: float = Vector2(objData.fltOriginX + vc2At.x - fltX, objData.fltOriginZ + vc2At.y - fltZ).length()
+					if fltFar > FLT_HERE and fltFar < fltBest:
+						fltBest = fltFar
+						arrBest = ["Dragon tower", objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y, fltFar]
 	return arrBest
 
 

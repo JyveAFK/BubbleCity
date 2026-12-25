@@ -166,7 +166,7 @@ static func elf(objSite: CityPeopleMesh.Site) -> void:
 
 ## Bows up the front with a small bell on each, and a silver vine between them.
 static func _elf_bows(objSite: CityPeopleMesh.Site, fltY0: float, fltY1: float, fltBack: float, fltR: float, colStone: Color) -> void:
-	var objBig: CityMeshBuilder = objSite.objBig
+	var objBig: CityMeshBuilder = objSite.objTrim
 	var fltFrom: float = fltBack + fltR * 0.35
 	var fltWide: float = objSite.fltFront - fltFrom * 2.0
 	if fltWide < 3.0:
@@ -189,7 +189,7 @@ static func _elf_bows(objSite: CityPeopleMesh.Site, fltY0: float, fltY1: float, 
 		var vc3Cap: Vector3 = objSite.at(fltMid, fltTop + 0.08, -fltBack * 0.5)
 		_bell(objBig, vc3Cap, minf((fltX1 - fltX0) * 0.36, fltBack * 0.95 + 0.4), clampf(fltEach * 0.36, 1.2, 2.8), 8, COL_METAL)
 	# Vines in the gaps, swaying as they climb, and curling over at the top.
-	var objVine: CityMeshBuilder = objSite.objBig if fltY1 > 30.0 else objSite.objFine
+	var objVine: CityMeshBuilder = objSite.objTrim
 	PMesh._struts(objSite, objVine)
 	for intI: int in range(0, intBows + 1, 1 if fltY1 < 45.0 else 2):
 		var fltX: float = fltFrom + fltEach * float(intI)
@@ -213,6 +213,7 @@ static func _elf_bows(objSite: CityPeopleMesh.Site, fltY0: float, fltY1: float, 
 ## The gable: one flowing line up from both ends to a round head in the middle, with a light along it.
 static func _elf_gable(objSite: CityPeopleMesh.Site, fltY: float, fltHigh: float, fltZ: float, colStone: Color) -> void:
 	var objBig: CityMeshBuilder = objSite.objBig
+	var objTrim: CityMeshBuilder = objSite.objTrim
 	const INT_STEPS: int = 12
 	var fltIn: float = maxf(0.0, -fltZ) * 1.6
 	var fltX0: float = fltIn
@@ -240,15 +241,15 @@ static func _elf_gable(objSite: CityPeopleMesh.Site, fltY: float, fltHigh: float
 	for fltSide: float in [0.0, 1.0]:
 		var vc3E: Vector3 = arrLine[0] if fltSide == 0.0 else arrLine[INT_STEPS]
 		objBig.quad_out(Vector3(vc3E.x, fltY, vc3E.z), vc3E, vc3E + vc3Back, Vector3(vc3E.x, fltY, vc3E.z) + vc3Back, vc3Along * (fltSide * 2.0 - 1.0), colStone)
-	PMesh._metal(objSite, objBig)
-	_vine(objBig, arrLine, 0.13, 0.13, 4, COL_METAL)
+	PMesh._metal(objSite, objTrim)
+	_vine(objTrim, arrLine, 0.13, 0.13, 4, COL_METAL)
 	# An eye of coloured glass in the head.
 	if fltHigh > 1.8:
 		var fltEye: float = minf(fltHigh * 0.27, (fltX1 - fltX0) * 0.08)
 		var fltX: float = (fltX0 + fltX1) * 0.5
-		objBig.tube(objSite.at(fltX, fltY + fltHigh * 0.58, fltZ + 0.05), objSite.at(fltX, fltY + fltHigh * 0.58, fltZ + 0.24), fltEye * 1.2, fltEye * 1.2, 10, COL_METAL)
-		PMesh._light(objSite, objBig, 5)
-		objBig.tube(objSite.at(fltX, fltY + fltHigh * 0.58, fltZ + 0.1), objSite.at(fltX, fltY + fltHigh * 0.58, fltZ + 0.3), fltEye, fltEye, 10,
+		objTrim.tube(objSite.at(fltX, fltY + fltHigh * 0.58, fltZ + 0.05), objSite.at(fltX, fltY + fltHigh * 0.58, fltZ + 0.24), fltEye * 1.2, fltEye * 1.2, 10, COL_METAL)
+		PMesh._light(objSite, objTrim, 5)
+		objTrim.tube(objSite.at(fltX, fltY + fltHigh * 0.58, fltZ + 0.1), objSite.at(fltX, fltY + fltHigh * 0.58, fltZ + 0.3), fltEye, fltEye, 10,
 			objSite.colLight * Color(1.0, 1.0, 1.0, 0.5))
 
 
@@ -495,7 +496,7 @@ static func gothic(objSite: CityPeopleMesh.Site, bolRuin: bool) -> void:
 
 ## Buttresses at a tier's corners and every few windows, in two steps, each with a pinnacle.
 static func _buttresses(objSite: CityPeopleMesh.Site, pckTier: PackedVector2Array, fltY0: float, fltY1: float, colStone: Color, intTier: int, bolRuin: bool) -> void:
-	var objBig: CityMeshBuilder = objSite.objBig
+	var objBig: CityMeshBuilder = objSite.objTrim
 	var fltColumn: float = CityBuildings.ARR_COLUMNS[Style.RUIN if bolRuin else Style.LANCET]
 	var fltWide: float = clampf(objSite.fltTop * 0.012, 0.5, 1.1)
 	var intEvery: int = 2 if objSite.fltTop < 60.0 else 3
@@ -543,7 +544,7 @@ static func _buttresses(objSite: CityPeopleMesh.Site, pckTier: PackedVector2Arra
 
 ## The top of a ruined tier's walls: jagged, open to the sky.
 static func _broken_wall(objSite: CityPeopleMesh.Site, pckTier: PackedVector2Array, fltY: float, fltHigh: float, intTier: int) -> void:
-	var objBig: CityMeshBuilder = objSite.objBig
+	var objBig: CityMeshBuilder = objSite.objTrim
 	var pckIn: PackedVector2Array = PMesh._inset(pckTier, 0.45)
 	if pckIn.size() != pckTier.size():
 		return
@@ -590,6 +591,7 @@ static func _gothic_front(objSite: CityPeopleMesh.Site, fltY: float, colStone: C
 	if objSite.fltFront < 6.0:
 		return
 	var objBig: CityMeshBuilder = objSite.objBig
+	var objTrim: CityMeshBuilder = objSite.objTrim
 	var fltHalf: float = clampf(objSite.fltFront * 0.2, 1.8, 5.5)
 	var fltX: float = objSite.fltFront * 0.5
 	var fltHigh: float = minf(fltHalf * 2.3, maxf(objSite.fltTop - fltY, 2.5))
@@ -601,31 +603,32 @@ static func _gothic_front(objSite: CityPeopleMesh.Site, fltY: float, colStone: C
 		if bolRuin and objSite.roll(240) < 0.6 and fltSide > 0.0:
 			# The upper half of it has fallen.
 			arrCope[1] = arrCope[0].lerp(arrCope[1], 0.45)
-		_vine(objBig, arrCope, 0.2, 0.2, 4, colStone)
+		_vine(objTrim, arrCope, 0.2, 0.2, 4, colStone)
 	if not bolRuin:
-		PMesh._metal(objSite, objBig)
-		_spire(objBig, objSite.at(fltX, fltY + fltHigh, 0.25), 0.22, fltHalf * 0.7, 4, COL_METAL)
+		PMesh._metal(objSite, objTrim)
+		_spire(objTrim, objSite.at(fltX, fltY + fltHigh, 0.25), 0.22, fltHalf * 0.7, 4, COL_METAL)
 	var fltR: float = fltHalf * 0.42
 	var fltMid: float = fltY + fltHigh * 0.3
-	PMesh._stone(objSite, objBig)
-	objBig.tube(objSite.at(fltX, fltMid, 0.2), objSite.at(fltX, fltMid, 0.48), fltR * 1.18, fltR * 1.18, 12, colStone)
+	PMesh._stone(objSite, objTrim)
+	objTrim.tube(objSite.at(fltX, fltMid, 0.2), objSite.at(fltX, fltMid, 0.48), fltR * 1.18, fltR * 1.18, 12, colStone)
 	if bolRuin:
-		objBig.intPart = CityMeshBuilder.Part.PLAIN
-		objBig.tube(objSite.at(fltX, fltMid, 0.3), objSite.at(fltX, fltMid, 0.5), fltR, fltR, 12, COL_DARK)
+		objTrim.intPart = CityMeshBuilder.Part.PLAIN
+		objTrim.tube(objSite.at(fltX, fltMid, 0.3), objSite.at(fltX, fltMid, 0.5), fltR, fltR, 12, COL_DARK)
 	else:
-		PMesh._light(objSite, objBig, 6)
-		objBig.tube(objSite.at(fltX, fltMid, 0.3), objSite.at(fltX, fltMid, 0.5), fltR, fltR, 12, objSite.colLight * Color(1.0, 1.0, 1.0, 0.5))
-	PMesh._struts(objSite, objBig)
+		PMesh._light(objSite, objTrim, 6)
+		objTrim.tube(objSite.at(fltX, fltMid, 0.3), objSite.at(fltX, fltMid, 0.5), fltR, fltR, 12, objSite.colLight * Color(1.0, 1.0, 1.0, 0.5))
+	PMesh._struts(objSite, objTrim)
 	for intI: int in range(4):
 		if bolRuin and objSite.roll(250 + intI) < 0.4:
 			continue
-		PMesh._front_box(objSite, objBig, Vector3(fltX, fltMid, 0.52), Vector3(fltR * 2.0, 0.09, 0.08), COL_METAL, PI * float(intI) / 4.0)
+		PMesh._front_box(objSite, objTrim, Vector3(fltX, fltMid, 0.52), Vector3(fltR * 2.0, 0.09, 0.08), COL_METAL, PI * float(intI) / 4.0)
 
 
 ## The top: a great spire with smaller ones at the corners; steel thorns curling round it, or in a ruin
 ## most of them snapped off.
 static func _gothic_crown(objSite: CityPeopleMesh.Site, pckTop: PackedVector2Array, fltY: float, colStone: Color, bolRuin: bool) -> void:
 	var objBig: CityMeshBuilder = objSite.objBig
+	var objTrim: CityMeshBuilder = objSite.objTrim
 	var fltLeft: float = maxf(objSite.fltTop - fltY, 1.5) * (1.0 if objSite.fltOver <= 0.0 else 1.25)
 	var fltR: float = clampf(sqrt(CityGeom.area(pckTop) / PI) * 0.5, 0.8, 7.0)
 	var vc2C: Vector2 = CityGeom.centroid(pckTop)
@@ -659,17 +662,17 @@ static func _gothic_crown(objSite: CityPeopleMesh.Site, pckTop: PackedVector2Arr
 			continue
 		if pckCorner[intI].distance_to(vc2C) < fltR * 1.1:
 			continue
-		PMesh._stone(objSite, objBig)
-		objBig.tube(vc3P, vc3P + Vector3(0.0, fltLeft * 0.14, 0.0), fltR * 0.27, fltR * 0.27, 4, colStone, false)
-		_spire(objBig, vc3P + Vector3(0.0, fltLeft * 0.14, 0.0), fltR * 0.32, fltLeft * 0.38, 4, colStone.darkened(0.2))
+		PMesh._stone(objSite, objTrim)
+		objTrim.tube(vc3P, vc3P + Vector3(0.0, fltLeft * 0.14, 0.0), fltR * 0.27, fltR * 0.27, 4, colStone, false)
+		_spire(objTrim, vc3P + Vector3(0.0, fltLeft * 0.14, 0.0), fltR * 0.32, fltLeft * 0.38, 4, colStone.darkened(0.2))
 		if not bolRuin:
 			# A thorn from the corner, leaning in over the great spire.
-			PMesh._struts(objSite, objBig)
+			PMesh._struts(objSite, objTrim)
 			var vc3In: Vector3 = (vc3C - vc3P).normalized()
 			var arrAt: Array[Vector3] = []
 			for vc2T: Vector2 in [Vector2(-0.05, 0.0), Vector2(-0.3, 0.16), Vector2(-0.34, 0.34), Vector2(-0.12, 0.52), Vector2(0.35, 0.66)]:
 				arrAt.append(vc3P + vc3In * vc2T.x * fltR * 1.4 + Vector3(0.0, vc2T.y * fltLeft, 0.0))
-			_vine(objBig, _smooth(arrAt, 2) if fltR > 2.5 else arrAt, fltR * 0.1, 0.02, 4, COL_METAL)
+			_vine(objTrim, _smooth(arrAt, 2) if fltR > 2.5 else arrAt, fltR * 0.1, 0.02, 4, COL_METAL)
 
 
 ## Ribs of bone in pairs over the roof, along the lot's depth or its width, whichever is longer.
@@ -686,8 +689,8 @@ static func _ribs(objSite: CityPeopleMesh.Site, pckTop: PackedVector2Array, fltY
 	var fltHalf: float = (PMesh._span(pckTop, vc2Wide).y - PMesh._span(pckTop, vc2Wide).x) * 0.42
 	var fltHigh: float = minf(maxf(objSite.fltTop - fltY, 2.0), fltHalf * 1.5)
 	var intPairs: int = clampi(roundi(fltLong * 2.0 / 2.6), 2, 4 if fltHalf < 6.0 else 6)
-	objSite.objBig.set_people(CityPeople.Kind.HUMAN)
-	objSite.objBig.intPart = CityMeshBuilder.Part.PLAIN
+	objSite.objTrim.set_people(CityPeople.Kind.HUMAN)
+	objSite.objTrim.intPart = CityMeshBuilder.Part.PLAIN
 	for intI: int in range(intPairs):
 		var fltAt: float = lerpf(-0.85, 0.85, float(intI) / float(maxi(intPairs - 1, 1))) * fltLong
 		var fltSize: float = 1.0 - 0.3 * pow(fltAt / fltLong, 2.0)
@@ -698,7 +701,7 @@ static func _ribs(objSite: CityPeopleMesh.Site, pckTop: PackedVector2Array, fltY
 			for vc2T: Vector2 in [Vector2(0.88, 0.0), Vector2(1.06, 0.3), Vector2(1.0, 0.62), Vector2(0.72, 0.88), Vector2(0.3, 1.0)]:
 				var vc2P: Vector2 = vc2C + vc2Long * fltAt + vc2Wide * fltSide * vc2T.x * fltHalf * fltSize
 				arrAt.append(Vector3(vc2P.x, fltY + vc2T.y * fltHigh * fltSize, vc2P.y))
-			_vine(objSite.objBig, _smooth(arrAt, 2) if fltHalf > 6.0 else arrAt, clampf(fltHalf * 0.075, 0.16, 0.6), 0.05, 4, COL_BONE)
+			_vine(objSite.objTrim, _smooth(arrAt, 2) if fltHalf > 6.0 else arrAt, clampf(fltHalf * 0.075, 0.16, 0.6), 0.05, 4, COL_BONE)
 
 
 ## A pointed arch round the door.

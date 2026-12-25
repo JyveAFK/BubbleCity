@@ -21,13 +21,16 @@ extends RefCounted
 ## METAL is not a window: a plain part in its people's metal (CityMeshBuilder.set_people).
 ## CHECKS is a plain part painted in checks; SLOT, DECO and WORKS are the orcs', dwarves' and
 ## goblins' own windows, VINE, RIBBON, LANCET and RUIN the elves', high elves', dark elves' and
-## undead's (CityPeopleMesh). At most 16, so there is no room for more.
-enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE, METAL, CHECKS, SLOT, DECO, WORKS, VINE, RIBBON, LANCET, RUIN }
+## undead's; STAVE, SASH, POD, TEMPLE and SHARD the trolls', gnomes', mindflayers', Dark order's and
+## those from another dimension (CityPeopleMesh). At most 32.
+enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE, METAL, CHECKS, SLOT, DECO, WORKS, VINE, RIBBON, LANCET, RUIN,
+	STAVE, SASH, POD, TEMPLE, SHARD }
 ## UV.x also carries whose building it is: the style plus this times the CityPeople.Kind.
-const INT_PEOPLE_STEP: int = 16
+const INT_PEOPLE_STEP: int = 32
 
 ## Window column widths by WindowStyle, metres (the building shader uses the same).
-const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0, 0.0, 0.0, 4.5, 2.4, 3.4, 2.8, 1.5, 2.6, 3.0]
+const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0, 0.0, 0.0, 4.5, 2.4, 3.4, 2.8, 1.5, 2.6, 3.0,
+	2.6, 2.2, 3.2, 2.0, 4.0]
 const Y_SLAB: float = 0.15
 ## Lots that rise more than this (metres) are terraced, each terrace at least this deep.
 const FLT_TERRACE_RISE: float = 1.2

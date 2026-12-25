@@ -132,6 +132,8 @@ class Lot:
 	var intPeople: int = 0 # CityPeople.Kind.HUMAN
 	## An orc nightclub (CityCommunities picks it, CityPeopleMesh builds it).
 	var bolNightclub: bool = false
+	## A corporate tower with a dragon's door at the top (picked and built like the nightclub).
+	var bolDragonTower: bool = false
 	## How high its walls stand at the edge of the lot, metres, for the cables (0: all the way up).
 	## Set by CityPeopleMesh for buildings that step back.
 	var fltStreetWall: float = 0.0

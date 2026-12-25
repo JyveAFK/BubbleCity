@@ -44,11 +44,12 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var arrPeoples: Array[CityPeople] = []
 @export_tool_button("Fill the peoples with the built-in values") var cbFillPeoples: Callable = fill_default_peoples
 
-## Of the peoples who have buildings of their own shape (CityPeopleMesh: dwarves, orcs, goblins),
-## the share of their buildings that are; the rest are ordinary ones in their colours. 0: none.
+## Of the peoples who have buildings of their own shape (CityPeopleMesh), the share of their buildings that are; the rest are ordinary ones in their colours. 0: none.
 @export_range(0.0, 1.0, 0.05) var fltOwnShapes: float = 0.85
 ## Chance that an orc community's part of a district has a nightclub.
 @export_range(0.0, 1.0, 0.05) var fltNightclubs: float = 0.5
+## Chance that a corporate district has a tower with a dragon's door at the top.
+@export_range(0.0, 1.0, 0.01) var fltDragonTowers: float = 0.12
 
 @export_group("Roads")
 ## Share of district borders that are arterials (2 + 2 lanes); the rest are ordinary streets.

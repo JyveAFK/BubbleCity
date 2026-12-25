@@ -548,14 +548,15 @@ func _tri_smooth(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3Na: Vector3, vc
 ## building shader. UV.x is the window style (whole part, CityBuildings.WindowStyle) plus the
 ## building's own seed (fractional part, 0 to 0.99) plus whose it is (people_uv); UV.y the share of windows lit. Each wall
 ## gets UV2 = (metres along it, stretched a little so a whole number of fltColumn wide window
-## columns fits, metres above fltY0), so windows line up with the building's corners.
+## columns fits, metres above fltY0), so windows line up with the building's corners. vc2Lean moves
+## its top over to one side.
 func building(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: Color, colRoof: Color, intStyle: int, fltLit: float,
-		fltSeed: float, fltColumn: float, intPeople: int = 0) -> void:
+		fltSeed: float, fltColumn: float, intPeople: int = 0, vc2Lean: Vector2 = Vector2.ZERO) -> void:
 	var pckP: PackedVector2Array = CityGeom.positive(pckPoly)
 	var intCount: int = pckP.size()
 	if intCount < 3:
 		return
-	_roof(pckP, fltY1, colRoof)
+	_roof(pckP if vc2Lean == Vector2.ZERO else Transform2D(0.0, vc2Lean) * pckP, fltY1, colRoof)
 	var fltRound: float = 0.0
 	var vc2Uv: Vector2 = Vector2(CityBuildings.people_uv(intPeople) + float(intStyle) + clampf(fltSeed, 0.0, 0.99), fltLit)
 	var fltH: float = fltY1 - fltY0
@@ -570,9 +571,9 @@ func building(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: 
 		if fltColumn > 0.0:
 			fltU1 = maxf(1.0, roundf(fltLen / fltColumn)) * fltColumn
 		var vc2Out: Vector2 = Vector2(vc2D.y, -vc2D.x) / fltLen
-		var vc3N: Vector3 = Vector3(vc2Out.x, 0.0, vc2Out.y)
+		var vc3N: Vector3 = Vector3(vc2Out.x, -vc2Lean.dot(vc2Out) / maxf(fltH, 0.01), vc2Out.y).normalized()
 		var arrCorners: Array[Vector3] = [Vector3(vc2A.x, fltY0, vc2A.y), Vector3(vc2B.x, fltY0, vc2B.y),
-			Vector3(vc2B.x, fltY1, vc2B.y), Vector3(vc2A.x, fltY1, vc2A.y)]
+			Vector3(vc2B.x + vc2Lean.x, fltY1, vc2B.y + vc2Lean.y), Vector3(vc2A.x + vc2Lean.x, fltY1, vc2A.y + vc2Lean.y)]
 		var arrWall: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(fltU1, 0.0), Vector2(fltU1, fltH), Vector2(0.0, fltH)]
 		if bolSurfaceUv:
 			fltRound = _wrap_wall(vc2A, vc2D, fltRound)
@@ -674,8 +675,9 @@ func arrays_building(bolGlowIsLight: bool = true) -> Array:
 		var vc2Uv: Vector2 = pckUvs[intV]
 		var intStyle: int = maxi(floori(vc2Uv.x + 0.001), 0)
 		var intIs: int = Part.LIGHT if bolGlowIsLight and pckColours[intV].a >= 0.5 else pckTriParts[intT]
-		var intInfo: int = (intStyle & 255) | (int(clampf(fposmod(vc2Uv.x + 0.001, 1.0), 0.0, 1.0) * 255.0) << 8) \
-			| (roundi(clampf(vc2Uv.y, 0.0, 1.0) * 255.0) << 16) | (intIs << 24)
+		# A byte each: the style's low half and whose, the seed, the lit share, the part and the style's top bit.
+		var intInfo: int = (intStyle & 15) | (intStyle / CityBuildings.INT_PEOPLE_STEP) << 4 | (int(clampf(fposmod(vc2Uv.x + 0.001, 1.0), 0.0, 1.0) * 255.0) << 8) \
+			| (roundi(clampf(vc2Uv.y, 0.0, 1.0) * 255.0) << 16) | (intIs << 24) | ((intStyle >> 4 & 1) << 28)
 		pckInfo[intV] = intInfo
 		pckInfo[intV + 1] = intInfo
 		pckInfo[intV + 2] = intInfo
