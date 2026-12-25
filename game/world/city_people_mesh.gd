@@ -160,7 +160,12 @@ static func _metal(objSite: Site, objOut: CityMeshBuilder) -> void:
 	objOut.set_people(objSite.intPeople, true)
 
 
-## Wood: neither of the two textures suits it.
+## Beams, braces and masts.
+static func _struts(objSite: Site, objOut: CityMeshBuilder) -> void:
+	objOut.set_struts(objSite.intPeople)
+
+
+## Wood: none of the textures suits it.
 static func _timber(objOut: CityMeshBuilder) -> void:
 	objOut.set_people(CityPeople.Kind.HUMAN)
 	objOut.intPart = CityMeshBuilder.Part.PLAIN
@@ -455,7 +460,7 @@ static func _dwarf_crown(objSite: Site, pckTop: PackedVector2Array, fltY: float)
 	if objSite.fltOver > 0.0 and objSite.fltTop > 20.0:
 		var vc2C: Vector2 = CityGeom.centroid(pckTop)
 		var fltMast: float = clampf(objSite.fltTop * 0.14, 4.0, 26.0)
-		_metal(objSite, objSite.objBig)
+		_struts(objSite, objSite.objBig)
 		objSite.objBig.tube(Vector3(vc2C.x, fltAt - 0.2, vc2C.y), Vector3(vc2C.x, fltAt + fltMast, vc2C.y), fltMast * 0.035, 0.05, 6, COL_METAL, false)
 
 
@@ -665,7 +670,7 @@ static func _goblin_sawtooth(objSite: Site, fltY: float) -> void:
 
 ## An iron frame round a tower's box: posts at the corners and a brace across each long side.
 static func _goblin_frame(objSite: Site, pckBox: PackedVector2Array, fltY0: float, fltY1: float) -> void:
-	_metal(objSite, objSite.objBig)
+	_struts(objSite, objSite.objBig)
 	var pckOut: PackedVector2Array = _inset(pckBox, -0.12)
 	for intI: int in range(pckOut.size()):
 		var vc2P: Vector2 = pckOut[intI]
@@ -720,8 +725,10 @@ static func _goblin_roof(objSite: Site, pckRoof: PackedVector2Array, fltY: float
 			_metal(objSite, objSite.objBig)
 			objSite.objBig.tube(vc3Mid - vc3Half, vc3Mid + vc3Half, 1.4 * fltSize, 1.4 * fltSize, 12, COL_METAL)
 			for fltEnd: float in [-1.0, 1.0]:
+				_metal(objSite, objSite.objBig)
 				objSite.objBig.tube(vc3Mid + vc3Half * fltEnd, vc3Mid + vc3Half * fltEnd * 1.2, 1.4 * fltSize, 0.7 * fltSize, 12, COL_METAL)
 				var vc3Leg: Vector3 = vc3Mid + vc3Half * fltEnd * 0.7
+				_struts(objSite, objSite.objBig)
 				objSite.objBig.box(Vector3(vc3Leg.x, (fltY + vc3Mid.y) * 0.5, vc3Leg.z), vc3Half.normalized() * 0.15, Vector3(0.0, (vc3Mid.y - fltY) * 0.5, 0.0),
 					Vector3(objSite.vc2Out.x, 0.0, objSite.vc2Out.y) * 1.1 * fltSize, COL_METAL)
 
@@ -768,6 +775,7 @@ static func _goblin_cabin(objSite: Site, fltX: float, fltY: float) -> void:
 	_metal(objSite, objOut)
 	_front_box(objSite, objOut, Vector3(fltX, fltY, 0.75), Vector3(3.2, 2.5, 1.6), COL_METAL)
 	_front_box(objSite, objOut, Vector3(fltX, fltY + 1.35, 0.85), Vector3(3.6, 0.15, 2.0), COL_METAL)
+	_struts(objSite, objOut)
 	for fltSide: float in [-1.2, 1.2]:
 		objOut.tube(objSite.at(fltX + fltSide, fltY - 2.6, 0.0), objSite.at(fltX + fltSide, fltY - 1.2, 1.4), 0.1, 0.1, 4, COL_METAL, false)
 	_light(objSite, objOut, 3)

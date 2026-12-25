@@ -244,7 +244,7 @@ static func _house_roof(objSite: CityLandmarkMesh.Site, fltY: float, fltZ: float
 		for fltSide: float in [-1.0, 1.0]:
 			CityPlaceholders.quad(objSite.objBig, objSite.xfSite, [Vector3(fltSide * (fltHw + 0.02), fltFoot - 0.05, fltBack), Vector3(fltSide * (fltHw + 0.02), fltFoot - 0.05, fltZ + 0.3),
 				Vector3(0.0, fltFoot + fltRise, fltZ + 0.3), Vector3(0.0, fltFoot + fltRise, fltBack)], Vector3(fltSide * fltRise, fltHw, 0.0), colTile)
-			CityLandmarkMesh._bar(objSite, false, Vector3(fltSide * fltHw, fltY, fltZ + 0.2), Vector3(0.0, fltY + fltRise - 0.1, fltZ + 0.2), 0.2, COL_TIMBER)
+			CityLandmarkMesh._bar(objSite, false, Vector3(fltSide * fltHw, fltY, fltZ + 0.2), Vector3(0.0, fltY + fltRise - 0.1, fltZ + 0.2), 0.2, COL_TIMBER, CityMeshBuilder.Part.PLAIN)
 		for arrEnd: Array in [[fltZ, Vector3.BACK], [fltBack, Vector3.FORWARD]]:
 			CityPlaceholders.tri(objSite.objBig, objSite.xfSite, Vector3(-fltHw, fltFoot, float(arrEnd[0])), Vector3(fltHw, fltFoot, float(arrEnd[0])),
 				Vector3(0.0, fltFoot + fltRise, float(arrEnd[0])), arrEnd[1], colWall)
@@ -579,7 +579,7 @@ static func _boat_home(objSite: CityLandmarkMesh.Site) -> void:
 	_solid(objSite, _hull(objSite, 18.0, 2.5), 0.0, 3.0)
 	for fltX: float in [-5.5, 0.0, 5.0]:
 		for fltSide: float in [-1.0, 1.0]:
-			CityLandmarkMesh._bar(objSite, false, Vector3(fltX, 0.0, fltSide * 3.2), Vector3(fltX, 2.1, fltSide * 2.2), 0.22, COL_TIMBER.lightened(0.12))
+			CityLandmarkMesh._bar(objSite, false, Vector3(fltX, 0.0, fltSide * 3.2), Vector3(fltX, 2.1, fltSide * 2.2), 0.22, COL_TIMBER.lightened(0.12), CityMeshBuilder.Part.PLAIN)
 	CityLandmarkMesh._box(objSite, true, Vector3(-4.6, 4.2, 0.0), Vector3(6.4, 2.4, 3.4), _pick(objSite, COL_TIN, 11))
 	CityLandmarkMesh._box(objSite, true, Vector3(-4.6, 5.5, 0.0), Vector3(7.0, 0.16, 4.0), _pick(objSite, COL_TIN, 12))
 	CityLandmarkMesh._box(objSite, true, Vector3(-6.2, 6.6, 0.0), Vector3(2.6, 2.0, 2.6), COL_LAUNDRY[0].darkened(0.2))
@@ -595,7 +595,7 @@ static func _boat_home(objSite: CityLandmarkMesh.Site) -> void:
 	CityLandmarkMesh._box(objSite, false, Vector3(2.4, 7.6, 0.25), Vector3(0.3, 0.4, 0.3), CityLandmarkMesh.COL_LAMP)
 	# The ladder up.
 	for fltX: float in [-0.35, 0.35]:
-		CityLandmarkMesh._bar(objSite, false, Vector3(1.0 + fltX, 0.0, 3.4), Vector3(1.0 + fltX, 3.3, 2.7), 0.09, COL_TIMBER.lightened(0.2))
+		CityLandmarkMesh._bar(objSite, false, Vector3(1.0 + fltX, 0.0, 3.4), Vector3(1.0 + fltX, 3.3, 2.7), 0.09, COL_TIMBER.lightened(0.2), CityMeshBuilder.Part.PLAIN)
 	for intI: int in range(7):
 		CityLandmarkMesh._box(objSite, false, Vector3(1.0, 0.4 + float(intI) * 0.45, 3.32 - float(intI) * 0.095), Vector3(0.7, 0.06, 0.06), COL_TIMBER.lightened(0.2))
 

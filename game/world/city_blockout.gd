@@ -96,7 +96,12 @@ static func build(objData: CityCellData) -> Dictionary:
 		elif strName == "roads":
 			dicOut[strName] = dicBuilders[strName].arrays_planar_uv()
 		elif DIC_BUILDING.has(strName):
-			dicOut[strName] = dicBuilders[strName].arrays_building()
+			# One mesh, a surface a material (CityChunk).
+			var objB: CityMeshBuilder = dicBuilders[strName]
+			var arrBuilders: Array[CityMeshBuilder] = [objB, objB.objMetal, objB.objStruts]
+			for intI: int in range(arrBuilders.size()):
+				if not arrBuilders[intI].pckVerts.is_empty():
+					dicOut[strName + CityChunk.ARR_MATERIAL_SUFFIX[intI]] = arrBuilders[intI].arrays_building()
 		else:
 			dicOut[strName] = dicBuilders[strName].arrays()
 	if not objInstances.is_empty():

@@ -404,6 +404,7 @@ static func _roof_parts(objData: CityCellData, objLot: CityCellData.Lot, pckRoof
 					continue
 				var vc2S: Vector2 = varSpot
 				var fltH: float = lerpf(8.0, 30.0, CitySettings.rand01([intSeed, 20 + intA])) * (1.0 if intA == 0 else 0.5)
+				objOut.set_struts(objLot.intPeople)
 				objOut.box(Vector3(vc2S.x, fltTop + fltH * 0.5, vc2S.y), Vector3(0.25, 0.0, 0.0), Vector3(0.0, fltH * 0.5, 0.0), Vector3(0.0, 0.0, 0.25), COL_ANTENNA)
 				objOut.set_people(CityPeople.Kind.HUMAN)
 				objOut.box(Vector3(vc2S.x, fltTop + fltH + 0.3, vc2S.y), Vector3(0.35, 0.0, 0.0), Vector3(0.0, 0.3, 0.0), Vector3(0.0, 0.0, 0.35), COL_BEACON)
@@ -436,9 +437,10 @@ static func _roof_parts(objData: CityCellData, objLot: CityCellData.Lot, pckRoof
 		var vc2S: Vector2 = varSpot
 		if bolTank:
 			# A wooden water tank on legs, with a conical lid.
-			objOut.set_people(CityPeople.Kind.HUMAN)
+			objOut.set_struts(CityPeople.Kind.HUMAN)
 			for vc2Leg: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(1.0, 1.0), Vector2(-1.0, 1.0)]:
 				objOut.box(Vector3(vc2S.x + vc2Leg.x, fltTop + 0.8, vc2S.y + vc2Leg.y), Vector3(0.1, 0.0, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 0.0, 0.1), COL_POLE)
+			objOut.set_people(CityPeople.Kind.HUMAN)
 			objOut.cone(Vector3(vc2S.x, fltTop + 1.6, vc2S.y), 1.5, 1.5, 2.6, 8, COL_TANK, COL_TANK)
 			objOut.cone(Vector3(vc2S.x, fltTop + 4.2, vc2S.y), 1.6, 0.0, 1.0, 8, COL_TANK.darkened(0.3), COL_TANK.darkened(0.3))
 			objOut.set_people(objLot.intPeople, true)

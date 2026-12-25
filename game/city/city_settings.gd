@@ -235,23 +235,15 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## that covers 4 x 4 m set uv1_scale to 0.25; sizes that divide into fltCellSize line up
 ## across districts. The markings are a separate mesh and stay as they are.
 @export var matRoad: Material
-## Your own textures for the buildings: ordinary materials (StandardMaterial3D or ORMMaterial3D)
-## with an albedo and, if you have them, a normal map and roughness. They must tile, with mipmaps
-## on. matWall goes on walls, stone trim and roofs, matMetal on metalwork; windows, lights and
-## each people's colours stay. Only those textures, the UV1 scale and the normal and roughness
-## strengths are used. Empty: plain colours.
-@export var matWall: BaseMaterial3D
-@export var matMetal: BaseMaterial3D
-## How much of a wall one repeat of those textures covers, metres (a material's own UV1 scale is
-## on top of it).
-@export_range(0.5, 32.0, 0.5) var fltTextureMetres: float = 4.0
-## How much the building's own colour tints them. 0: the texture's colours as they are. 1: only
-## its light and dark, in the building's colour.
-@export_range(0.0, 1.0, 0.05) var fltTextureTint: float = 0.8
-## A whole material of your own for every building, in place of the built-in one, so windows and
-## the peoples' colours are yours to draw: UV1 is in metres on every face, UV2 is metres along
-## the wall and up it, COLOR the building's colour (alpha: glow), CUSTOM0 as in building.gdshader.
-@export var matBuilding: Material
+## The buildings' materials, one a type, for every building and every group: stone (walls, stone
+## trim, roofs, and the windows on them), metal, and struts (beams, braces, masts). Load your
+## tiling textures into them (mipmaps on). Each group's tint and glow are passed in: "Peoples",
+## under Wall, Metal, Struts and Glow. Any other material works too, laid on by UV1 (metres), but
+## then the windows and tints are yours to draw: see building.gdshaderinc for what the meshes
+## carry. Empty: the ones in game/world/materials.
+@export var matStone: Material
+@export var matMetal: Material
+@export var matStruts: Material
 
 @export_group("Streaming")
 ## The ring of cells kept built round the camera, metres; it grows with height by

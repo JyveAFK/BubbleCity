@@ -82,7 +82,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers, service station, radio mast, observatory); village-only buildings carry ModelOverride ids.
 - `city_far_ground.gd` (+ `far_ground.gdshader`): the coarse ground (hills, mountains, water) past the built ring.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: sky, sun and glow by time of night.
-- Shaders: `building.gdshader` (windows, the peoples' trim, own wall and metal textures), `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
+- Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
 
 ## Everything else
 
@@ -96,8 +96,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
-- Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshader` (tables from `CityChunk.set_peoples`).
-- Your own building materials: `city_settings.tres`, "Materials", `matWall`, `matMetal` (textures in the built-in shader) or `matBuilding` (all of it). UV1 is in metres on every building face: `CityMeshBuilder.arrays_building()` (what the vertex data holds) and `CityMeshBuilder.Part` (what each part is made of).
+- Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
+- Your own building textures: load them into `game/world/materials/building_stone.tres`, `building_metal.tres`, `building_struts.tres` (or point `city_settings.tres`, "Materials", at others). Each group's tint and glow: `city_people.gd`. UV1 is in metres on every building face: `CityMeshBuilder.arrays_building()` (what the vertex data holds) and `CityMeshBuilder.Part` (what each part is made of, which picks its material).
 - Add building shapes for a people: a function in `city_people_mesh.gd` and a line in its `OWN` and `build()`.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.

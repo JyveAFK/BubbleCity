@@ -365,7 +365,10 @@ static func observatory(objOut: CityMeshBuilder, xfIn: Transform3D, vc2Pane: Vec
 static func _strut(objOut: CityMeshBuilder, xfIn: Transform3D, vc3A: Vector3, vc3B: Vector3, fltThick: float, colIn: Color) -> void:
 	var vc3Y: Vector3 = (vc3B - vc3A).normalized()
 	var vc3X: Vector3 = vc3Y.cross(Vector3.FORWARD).normalized()
+	var intWas: int = objOut.intPart
+	objOut.intPart = CityMeshBuilder.Part.STRUT
 	box_turned(objOut, xfIn, Basis(vc3X, vc3Y, vc3X.cross(vc3Y)), (vc3A + vc3B) * 0.5, Vector3(fltThick, vc3A.distance_to(vc3B), fltThick), colIn)
+	objOut.intPart = intWas
 
 
 # ---------------------------------------------------------------- the port

@@ -824,7 +824,7 @@ Written, not yet run (Jyve runs it first).
   placeholders each carry a ModelOverride id instead (`village/cottage`, `village/farmhouse`,
   `village/barn`, `village/shed`, `village/silo`, `village/chapel`) for swapping in real
   models later with [ModelOverride](https://github.com/JyveAFK/ModelOverride).
-- **Windows** (`building.gdshader`): drawn on the walls, in a style per lot type: office grids
+- **Windows** (`building.gdshaderinc`): drawn on the walls, in a style per lot type: office grids
   on mid-rises, glass curtain walls with offices lit in runs on towers, tall pointed windows
   on gothic houses (now and then lit like stained glass), shop windows on the ground floor of
   shops, one high strip on warehouses. Each building has its own seed, so its lit windows
@@ -1180,12 +1180,20 @@ where, on the buildings the city already has; new building shapes come later.
   with tangents for normal maps. Seams: one corner of each building, and between the sides of a cone.
   What UV1 carried before (window style, whose, seed, lit share) is in CUSTOM0, with what the part is
   made of (`Part`). Windows keep UV2.
-- **Own textures** (`CitySettings`, "Materials"): `matWall` on walls, stone trim and roofs, `matMetal`
-  on metalwork, one repeat every `fltTextureMetres` (4), tinted by `fltTextureTint` (0.8) with the
-  building's colour measured against the texture's own average (so textures need mipmaps).
-  `matBuilding` replaces the whole material, windows included.
+- **Materials** (Jyve, 2026-12-25: one shader a type of material, no texture of its own for each group):
+  `building_stone.tres`, `building_metal.tres` and `building_struts.tres` in `game/world/materials/`, with
+  slots for a colour, normal, roughness and glow texture, metres a repeat (4, struts 2) and strengths.
+  `CitySettings` "Materials" can point at others. The shaders share `building.gdshaderinc`.
+- **Each group's tint and glow** are passed in as tables, so all of them share the three materials and the
+  same stone reads as dwarven or orcish: `CityPeople` "Wall" (stone tint), "Metal", "Struts" (tints), "Tint
+  and glow" (how much the tint replaces the texture's colours; how strongly the glow textures shine, in the
+  group's light). The tint is measured against the texture's average, so textures need mipmaps. Humans take
+  the building's own colour and the material's `tint_amount`.
+- **What is which**: stone is walls, trim and roofs, and carries the windows, lights and small painted parts
+  too; metal is caps, pipes, tanks, plates, roof kit, containers; struts is beams, braces, masts, lattice.
+  A district's building mesh has one surface for each it uses.
 - **Not textured yet**: glass, doors, awnings, wood, bone, small painted details, and the metal bands
-  the shader draws on walls. Roofs share the wall texture. Highways, bridges, the subway and drains have
+  the shader draws on walls. Roofs share the stone texture. Highways, bridges, the subway and drains have
   no texture UV.
 
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)

@@ -48,7 +48,9 @@ static func mesh_for(strKind: String) -> ArrayMesh:
 	if not dicMeshes.has(strKind):
 		var objB: CityMeshBuilder = CityMeshBuilder.new()
 		if BUILDING.has(strKind):
-			objB.use_surface_uv(CityMeshBuilder.Part.METAL)
+			# All metal, so all of it in the one builder.
+			objB.bolSurfaceUv = true
+			objB.intPart = CityMeshBuilder.Part.METAL
 		_make(strKind, objB)
 		var mshOut: ArrayMesh = ArrayMesh.new()
 		mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, objB.arrays_building(false) if BUILDING.has(strKind) else objB.arrays())

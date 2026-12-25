@@ -32,8 +32,8 @@ var fltPad: float = NAN
 ## metal (set_people). Zero: nobody's, drawn from the vertex colour alone.
 var vc2PlainUv: Vector2 = Vector2.ZERO
 ## What each part of a building is made of, so textures go where they belong (CUSTOM0's last
-## byte, read by building.gdshader). Anything that glows counts as LIGHT whatever it was set to.
-enum Part { PLAIN, WALL, METAL, TRIM, LIGHT, ROOF }
+## byte, read by building.gdshaderinc) and which material it has. Anything that glows counts as LIGHT whatever it was set to.
+enum Part { PLAIN, WALL, METAL, TRIM, LIGHT, ROOF, STRUT }
 ## On for the buildings' surfaces: remembers, for each triangle, what arrays_building() needs.
 var bolSurfaceUv: bool = false
 ## What the parts built from now on are made of, and what set_people() goes back to.
@@ -44,6 +44,10 @@ var intBasePart: int = Part.PLAIN
 var vc3TexUp: Vector3 = Vector3.UP
 var vc2TexShift: Vector2 = Vector2.ZERO
 ## One of each a triangle (only with bolSurfaceUv).
+## The metal and strut parts have materials of their own, so they are kept apart from the rest, in
+## builders of their own (only with bolSurfaceUv; null in those two).
+var objMetal: CityMeshBuilder = null
+var objStruts: CityMeshBuilder = null
 var pckTriParts: PackedByteArray = PackedByteArray()
 var pckTriUps: PackedVector3Array = PackedVector3Array()
 var pckTriShifts: PackedVector2Array = PackedVector2Array()
@@ -127,7 +131,7 @@ func clear_pad() -> void:
 
 
 ## Plain parts built from now on belong to a people (CityPeople.Kind; 0: nobody, as at the
-## start), for building.gdshader: in their metal, or in the vertex colour (their lamps and signs,
+## start), for building.gdshaderinc: in their metal, or in the vertex colour (their lamps and signs,
 ## which then waver if their lights do, each fltSeed, 0 to 1, in its own time). Only for the surfaces with the buildings' material.
 func set_people(intPeople: int, bolMetal: bool = false, fltSeed: float = 0.0) -> void:
 	intPart = Part.METAL if bolMetal else intBasePart
@@ -143,6 +147,29 @@ func use_surface_uv(intMostly: int) -> void:
 	bolSurfaceUv = true
 	intBasePart = intMostly
 	intPart = intMostly
+	objMetal = CityMeshBuilder.new()
+	objMetal.bolSurfaceUv = true
+	objStruts = CityMeshBuilder.new()
+	objStruts.bolSurfaceUv = true
+
+
+## As set_people(..., true), for beams, braces and masts: their struts' tint, or for nobody's the
+## vertex colour.
+func set_struts(intPeople: int) -> void:
+	set_people(intPeople, true)
+	intPart = Part.STRUT
+
+
+## Where the triangle about to be made goes: here, or the metal's or struts' own builder.
+func _home() -> CityMeshBuilder:
+	if objMetal == null or (intPart != Part.METAL and intPart != Part.STRUT):
+		return self
+	var objTo: CityMeshBuilder = objMetal if intPart == Part.METAL else objStruts
+	objTo.intPart = intPart
+	objTo.vc3TexUp = vc3TexUp
+	objTo.vc2TexShift = vc2TexShift
+	objTo.vc2PlainUv = vc2PlainUv
+	return objTo
 
 
 func _mark_tri(intPartIn: int) -> void:
@@ -171,7 +198,7 @@ func instance(strKind: String, xfIn: Transform3D, colIn: Color = Color.WHITE) ->
 
 
 func is_empty() -> bool:
-	return pckVerts.is_empty()
+	return pckVerts.is_empty() and (objMetal == null or (objMetal.is_empty() and objStruts.is_empty()))
 
 
 func _tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
@@ -181,6 +208,10 @@ func _tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Col
 ## A triangle exactly as given (already lifted).
 func _tri_raw(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
 	if bolSurfaceUv:
+		var objTo: CityMeshBuilder = _home()
+		if objTo != self:
+			objTo._tri_raw(vc3A, vc3B, vc3C, vc3N, colIn, vc2Uv)
+			return
 		_mark_tri(intPart)
 	pckVerts.append(vc3A)
 	pckVerts.append(vc3B)
@@ -507,9 +538,10 @@ func tube(vc3A: Vector3, vc3B: Vector3, fltR0: float, fltR1: float, intSides: in
 ## A triangle as given (already lifted, clockwise from its front), with a normal at each corner.
 func _tri_smooth(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3Na: Vector3, vc3Nb: Vector3, vc3Nc: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
 	_tri_raw(vc3A, vc3B, vc3C, vc3Na, colIn, vc2Uv)
-	var intAt: int = pckNormals.size() - 3
-	pckNormals[intAt + 1] = vc3Nb
-	pckNormals[intAt + 2] = vc3Nc
+	var objTo: CityMeshBuilder = _home() if bolSurfaceUv else self
+	var intAt: int = objTo.pckNormals.size() - 3
+	objTo.pckNormals[intAt + 1] = vc3Nb
+	objTo.pckNormals[intAt + 2] = vc3Nc
 
 
 ## A building (M3): the polygon from fltY0 up to fltY1 with a flat roof and walls for the
@@ -602,6 +634,7 @@ func arrays_planar_uv() -> Array:
 ##   own number; the share of windows lit; and the Part.
 ## - UV2: the windows' coordinates, as before.
 ## bolGlowIsLight off: for meshes whose instances bring their own colour (CityInstanceKinds).
+## The metal's and struts' triangles are not in it: see objMetal and objStruts.
 func arrays_building(bolGlowIsLight: bool = true) -> Array:
 	var intTris: int = pckTriParts.size()
 	var pckTex: PackedVector2Array = PackedVector2Array()

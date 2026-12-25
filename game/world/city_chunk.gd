@@ -8,7 +8,12 @@ extends Node3D
 
 const SHD_BLOCKOUT: Shader = preload("res://game/world/blockout.gdshader")
 const SHD_ROAD: Shader = preload("res://game/world/road.gdshader")
-const SHD_BUILDING: Shader = preload("res://game/world/building.gdshader")
+## The buildings' own materials, by Mat: walls and all that is on them, metal, and struts.
+enum Mat { STONE, METAL, STRUTS }
+const STR_BUILDING_MATERIALS: Array[String] = ["res://game/world/materials/building_stone.tres",
+	"res://game/world/materials/building_metal.tres", "res://game/world/materials/building_struts.tres"]
+## A building surface's arrays are kept by its name and one of these, by Mat.
+const ARR_MATERIAL_SUFFIX: Array[String] = ["", "/metal", "/struts"]
 ## Low buildings, pavements and lights stop being drawn this far away, metres.
 const FLT_LOW_RANGE: float = 1800.0
 ## Road markings and street furniture (signals, railings, the seawall's parapet) stop being
@@ -29,12 +34,8 @@ static var matBlockout: ShaderMaterial
 static var matRoad: ShaderMaterial
 ## The road surface's material from CitySettings.matRoad (null: matRoad). Not the markings.
 static var matRoadOwn: Material
-## The buildings' material (M3): blockout colours plus windows (building.gdshader).
-static var matBuilding: ShaderMaterial
-## CitySettings.matBuilding, in place of matBuilding everywhere (null: matBuilding).
-static var matBuildingOwn: Material
-## CitySettings.matWall and matMetal, as the building shader's parameters (set_own_materials).
-static var dicOwnTextures: Dictionary[String, Variant] = {}
+## The buildings' materials, by Mat (building.gdshaderinc, or your own from CitySettings).
+static var arrMatBuildings: Array[Material] = []
 ## The peoples' slots, as the building shader's tables (set_peoples), by uniform name.
 static var dicPeopleTables: Dictionary[String, PackedVector4Array] = {}
 ## How much the building windows glow (CityNight.set_windows): 1 at night, 0 in the day.
@@ -61,12 +62,8 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		matBlockout = ShaderMaterial.new()
 		matBlockout.shader = SHD_BLOCKOUT
 		matBlockout.set_shader_parameter("window_on", fltWindows)
-	if matBuilding == null:
-		matBuilding = ShaderMaterial.new()
-		matBuilding.shader = SHD_BUILDING
-		_apply_people_tables()
-		_apply_own_textures()
-		matBuilding.set_shader_parameter("window_on", fltWindows)
+	if arrMatBuildings.is_empty():
+		set_building_materials([null, null, null])
 	if matRoad == null:
 		matRoad = ShaderMaterial.new()
 		matRoad.shader = SHD_ROAD
@@ -75,9 +72,15 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		pckCollision = dicSurfaces["collision"]
 	intBytes = _estimate_bytes(dicSurfaces)
 	for strSurface: String in CityBlockout.STR_SURFACES:
-		if not dicSurfaces.has(strSurface) or strSurface == "debug" or strSurface == "collision":
+		if strSurface == "debug" or strSurface == "collision":
 			continue
-		var nodMesh: MeshInstance3D = _mesh(strSurface, dicSurfaces[strSurface])
+		var nodMesh: MeshInstance3D = null
+		if CityBlockout.DIC_BUILDING.has(strSurface):
+			nodMesh = _building_mesh(strSurface, dicSurfaces)
+		elif dicSurfaces.has(strSurface):
+			nodMesh = _mesh(strSurface, dicSurfaces[strSurface])
+		if nodMesh == null:
+			continue
 		match strSurface:
 			"ground", "water", "roads", "markings", "slabs":
 				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -88,8 +91,6 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		match strSurface:
 			"roads", "markings", "slabs":
 				nodMesh.material_override = matRoad
-			"low", "tall", "details", "cables", "village":
-				nodMesh.material_override = matBuildingOwn if matBuildingOwn != null else matBuilding
 		if strSurface == "roads" and matRoadOwn != null:
 			nodMesh.material_override = matRoadOwn
 		match strSurface:
@@ -245,12 +246,27 @@ func _instances(dicBuffers: Dictionary) -> void:
 		nodKind.custom_aabb = AABB(Vector3(0.0, -200.0, 0.0), Vector3(fltCell, 1400.0, fltCell))
 		nodKind.material_override = matBlockout
 		if CityInstanceKinds.BUILDING.has(strKind):
-			nodKind.material_override = matBuildingOwn if matBuildingOwn != null else matBuilding
+			nodKind.material_override = arrMatBuildings[Mat.METAL]
 		var vc2Range: Vector2 = CityInstanceKinds.RANGES[strKind]
 		nodKind.visibility_range_end = vc2Range.x
 		nodKind.visibility_range_end_margin = vc2Range.y
 		nodKind.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(nodKind)
+
+
+## A buildings' surface: one mesh with a surface for each material it has (null: nothing in it).
+func _building_mesh(strName: String, dicSurfaces: Dictionary) -> MeshInstance3D:
+	var mshOut: ArrayMesh = ArrayMesh.new()
+	for intMat: int in range(ARR_MATERIAL_SUFFIX.size()):
+		if dicSurfaces.has(strName + ARR_MATERIAL_SUFFIX[intMat]):
+			mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dicSurfaces[strName + ARR_MATERIAL_SUFFIX[intMat]])
+			mshOut.surface_set_material(mshOut.get_surface_count() - 1, arrMatBuildings[intMat])
+	if mshOut.get_surface_count() == 0:
+		return null
+	var nodMesh: MeshInstance3D = MeshInstance3D.new()
+	nodMesh.name = strName.capitalize()
+	nodMesh.mesh = mshOut
+	return nodMesh
 
 
 func _mesh(strName: String, arrArrays: Array) -> MeshInstance3D:
@@ -269,8 +285,7 @@ static func set_windows(fltOn: float) -> void:
 	fltWindows = clampf(fltOn, 0.0, 1.0)
 	if matBlockout != null:
 		matBlockout.set_shader_parameter("window_on", fltWindows)
-	if matBuilding != null:
-		matBuilding.set_shader_parameter("window_on", fltWindows)
+	_building_parameter("window_on", fltWindows)
 
 
 ## Hands the peoples' metal, trim and lights (CityPeople, by Kind) to the buildings' one
@@ -281,7 +296,9 @@ static func set_peoples(arrPeoples: Array[CityPeople]) -> void:
 	var pckMetal: PackedVector4Array = PackedVector4Array()
 	var pckFinish: PackedVector4Array = PackedVector4Array()
 	var pckTrim: PackedVector4Array = PackedVector4Array()
-	for pckTable: PackedVector4Array in [pckLight, pckMetal, pckFinish, pckTrim]:
+	var pckGlow: PackedVector4Array = PackedVector4Array()
+	var pckStruts: PackedVector4Array = PackedVector4Array()
+	for pckTable: PackedVector4Array in [pckLight, pckMetal, pckFinish, pckTrim, pckGlow, pckStruts]:
 		pckTable.resize(CityPeople.INT_MAX)
 	# Humans (0) keep zeros: the shader leaves their buildings alone.
 	for intI: int in range(1, mini(arrPeoples.size(), CityPeople.INT_MAX)):
@@ -292,59 +309,44 @@ static func set_peoples(arrPeoples: Array[CityPeople]) -> void:
 		pckMetal[intI] = Vector4(colMetal.r, colMetal.g, colMetal.b, resPeople.fltRoughness)
 		pckFinish[intI] = Vector4(resPeople.fltMetallic, resPeople.fltRust, resPeople.fltFlicker, resPeople.fltGlowLine)
 		pckTrim[intI] = Vector4(float(resPeople.intBandStoreys), float(resPeople.intUprightColumns), 1.0 if resPeople.bolChecks else 0.0, 0.0)
-	dicPeopleTables = {"people_light": pckLight, "people_metal": pckMetal, "people_finish": pckFinish, "people_trim": pckTrim}
+		var colStruts: Color = resPeople.colStruts.srgb_to_linear()
+		pckGlow[intI] = Vector4(resPeople.fltGlowStone, resPeople.fltGlowMetal, resPeople.fltGlowStruts, 0.0)
+		pckStruts[intI] = Vector4(colStruts.r, colStruts.g, colStruts.b, resPeople.fltTint)
+	dicPeopleTables = {"people_light": pckLight, "people_metal": pckMetal, "people_finish": pckFinish, "people_trim": pckTrim,
+		"people_glow": pckGlow, "people_struts": pckStruts}
 	_apply_people_tables()
 
 
 static func _apply_people_tables() -> void:
-	if matBuilding == null:
-		return
 	for strTable: String in dicPeopleTables:
-		matBuilding.set_shader_parameter(strTable, dicPeopleTables[strTable])
+		_building_parameter(strTable, dicPeopleTables[strTable])
 
 
-## Your own materials for the buildings (CitySettings, "Materials"): matWall and matMetal lend
-## their textures to the buildings' one shader; matBuilding replaces it. Main thread, before the
-## city shows.
-static func set_own_materials(resSettings: CitySettings) -> void:
-	matBuildingOwn = resSettings.matBuilding
-	var vc2On: Vector2 = Vector2.ZERO
-	var vc2Normals: Vector2 = Vector2.ZERO
-	var vc2Rough: Vector2 = Vector2.ONE
-	dicOwnTextures = {"own_tint": resSettings.fltTextureTint}
-	for intI: int in range(2):
-		var matOwn: BaseMaterial3D = resSettings.matWall if intI == 0 else resSettings.matMetal
-		var strName: String = "wall" if intI == 0 else "metal"
-		if matOwn == null:
-			continue
-		vc2On[intI] = 1.0
-		vc2Normals[intI] = 1.0 if matOwn.normal_enabled and matOwn.normal_texture != null else 0.0
-		var fltRepeat: float = 1.0 / maxf(resSettings.fltTextureMetres, 0.01)
-		dicOwnTextures[strName + "_scale"] = Vector3(matOwn.uv1_scale.x * fltRepeat, matOwn.uv1_scale.y * fltRepeat, matOwn.normal_scale)
-		dicOwnTextures[strName + "_albedo"] = matOwn.albedo_texture
-		dicOwnTextures[strName + "_normal"] = matOwn.normal_texture
-		if matOwn is ORMMaterial3D:
-			dicOwnTextures[strName + "_rough"] = matOwn.orm_texture
-			dicOwnTextures[strName + "_rough_mask"] = Vector4(0.0, 1.0, 0.0, 0.0)
-		else:
-			vc2Rough[intI] = matOwn.roughness
-			dicOwnTextures[strName + "_rough"] = matOwn.roughness_texture
-			var vc4Mask: Vector4 = Vector4(0.333, 0.333, 0.333, 0.0)
-			if matOwn.roughness_texture_channel < BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE:
-				vc4Mask = Vector4.ZERO
-				vc4Mask[matOwn.roughness_texture_channel] = 1.0
-			dicOwnTextures[strName + "_rough_mask"] = vc4Mask
-	dicOwnTextures["own_on"] = vc2On
-	dicOwnTextures["own_normal_on"] = vc2Normals
-	dicOwnTextures["own_rough"] = vc2Rough
-	_apply_own_textures()
+## Sets one of building.gdshaderinc's parameters on all the buildings' materials that are shaders.
+static func _building_parameter(strName: String, varValue: Variant) -> void:
+	for matOne: Material in arrMatBuildings:
+		if matOne is ShaderMaterial:
+			(matOne as ShaderMaterial).set_shader_parameter(strName, varValue)
 
 
-static func _apply_own_textures() -> void:
-	if matBuilding == null:
-		return
-	for strName: String in dicOwnTextures:
-		matBuilding.set_shader_parameter(strName, dicOwnTextures[strName])
+## The buildings' materials by Mat, from CitySettings (null: the ones in game/world/materials).
+## Shaders are copied, so what is set here never ends up in the saved ones. Main thread, before
+## the city shows.
+static func set_building_materials(arrOwn: Array[Material]) -> void:
+	arrMatBuildings = []
+	for intMat: int in range(STR_BUILDING_MATERIALS.size()):
+		var matOne: Material = arrOwn[intMat] if arrOwn[intMat] != null else load(STR_BUILDING_MATERIALS[intMat]) as Material
+		if matOne is ShaderMaterial:
+			var matShader: ShaderMaterial = matOne.duplicate() as ShaderMaterial
+			var vc4On: Vector4 = Vector4.ZERO
+			for intI: int in range(4):
+				if matShader.get_shader_parameter(["albedo_texture", "normal_texture", "roughness_texture", "glow_texture"][intI]) != null:
+					vc4On[intI] = 1.0
+			matShader.set_shader_parameter("texture_on", vc4On)
+			matOne = matShader
+		arrMatBuildings.append(matOne)
+	_apply_people_tables()
+	_building_parameter("window_on", fltWindows)
 
 
 ## Turns the puddles on the roads on or off everywhere. Kept for the material if no chunk has

@@ -13,6 +13,10 @@ enum Kind { HUMAN, DWARF, ELF, HIGH_ELF, GNOME, GOBLIN, TROLL, ORC, DARK_ELF, UN
 
 const STR_NAMES: Array[String] = ["Humans", "Dwarves", "Elves", "High elves", "Gnomes", "Goblins", "Trolls", "Orcs", "Dark elves",
 	"Undead", "Dark order", "Mindflayers", "Otherworlders"]
+## The built-in colStruts, by Kind.
+const ARR_STRUTS: Array[Color] = [Color(0.36, 0.36, 0.38), Color(0.62, 0.44, 0.17), Color(0.3, 0.42, 0.34), Color(0.4, 0.2, 0.1),
+	Color(0.24, 0.12, 0.08), Color(0.3, 0.15, 0.08), Color(0.09, 0.055, 0.035), Color(0.5, 0.06, 0.04), Color(0.2, 0.15, 0.28),
+	Color(0.2, 0.21, 0.2), Color(0.06, 0.055, 0.06), Color(0.16, 0.4, 0.38), Color(0.6, 0.62, 0.68)]
 ## The most the building shader's tables hold.
 const INT_MAX: int = 16
 
@@ -34,6 +38,18 @@ const INT_MAX: int = 16
 @export_range(0.05, 1.0) var fltRoughness: float = 0.35
 ## Rust and grime, on the metal and (less) on the walls. 0: clean.
 @export_range(0.0, 1.0) var fltRust: float = 0.0
+@export_group("Struts")
+## Tint of beams, braces and masts.
+@export var colStruts: Color = Color(0.36, 0.36, 0.38)
+@export_group("Tint and glow")
+## How much their colours replace the textures' own: 0 the texture as it is, 1 only its light and
+## dark, in their colour.
+@export_range(0.0, 1.0) var fltTint: float = 0.8
+## How strongly the glow textures of the stone, metal and strut materials shine on their
+## buildings, in their light's colour. 0: not at all.
+@export_range(0.0, 4.0) var fltGlowStone: float = 1.0
+@export_range(0.0, 4.0) var fltGlowMetal: float = 1.0
+@export_range(0.0, 4.0) var fltGlowStruts: float = 1.0
 @export_group("Trim")
 ## A metal band round the building every this many storeys (0: only the one over the ground
 ## floor), and an upright every this many window columns (0: none).
@@ -74,6 +90,7 @@ func light_colour(fltGlow: float) -> Color:
 static func default_for(intKind: int) -> CityPeople:
 	var resOut: CityPeople = CityPeople.new()
 	resOut.strName = STR_NAMES[clampi(intKind, 0, STR_NAMES.size() - 1)]
+	resOut.colStruts = ARR_STRUTS[clampi(intKind, 0, ARR_STRUTS.size() - 1)]
 	match intKind:
 		Kind.HUMAN:
 			# Everywhere already: never picked for a community, slots unused.

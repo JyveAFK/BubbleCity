@@ -1,7 +1,9 @@
-shader_type spatial;
-// The buildings' material (M3): vertex colours as in the blockout shader (the alpha is how
-// much the colour glows, not transparency), plus windows drawn on the walls rather than
-// built, so towers stay cheap.
+// The buildings' look (M3), shared by the three building materials: building_stone.gdshader (walls,
+// stone trim, roofs, and all the windows, lights and small painted parts), building_metal.gdshader
+// and building_struts.gdshader (beams, braces and masts). Each defines BUILDING_STONE,
+// BUILDING_METAL or BUILDING_STRUTS, then includes this. Vertex colours as in the blockout
+// shader (the alpha is how much the colour glows, not transparency), plus windows drawn on the
+// walls rather than built, so towers stay cheap.
 //
 // Every mesh with this material comes from CityMeshBuilder.arrays_building():
 //   UV       texture coordinates in metres on the face (u right, v down), never stretched;
@@ -19,8 +21,10 @@ shader_type spatial;
 // Style 6 (WindowStyle.PANE) is a pane of glass on its own (the village houses' windows):
 // the whole face is one window, lit or not.
 //
-// Your own textures (CitySettings, "Materials": matWall and matMetal) go on the walls and on the
-// metal, tinted with the building's colours. Windows, lights and small painted parts keep out of it.
+// Your own textures go in the materials (game/world/materials/, or your own in CitySettings,
+// "Materials"). One set does for every group: CityPeople passes each group's tint and glow in
+// (CityChunk.set_peoples), so the same stone reads as dwarven or orcish. The look-ups below:
+// their_light, their_metal, their_struts, their_glow.
 
 uniform float glow = 1.0;
 uniform float window_glow = 1.5;
@@ -51,24 +55,31 @@ uniform float metal_sheen = 0.12;
 uniform float paint_sheen = 0.1;
 uniform vec3 rust_color : source_color = vec3(0.42, 0.19, 0.08);
 
-// Own textures, set by CityChunk.set_own_materials: x wall, y metal; 1 where there is one.
-uniform vec2 own_on = vec2(0.0);
-uniform vec2 own_normal_on = vec2(0.0);
-// Repeats a metre (xy) and normal map strength (z).
-uniform vec3 wall_scale = vec3(0.25, 0.25, 1.0);
-uniform vec3 metal_scale = vec3(0.25, 0.25, 1.0);
-// Which channel holds the roughness, and what it is multiplied by.
-uniform vec4 wall_rough_mask = vec4(1.0, 0.0, 0.0, 0.0);
-uniform vec4 metal_rough_mask = vec4(1.0, 0.0, 0.0, 0.0);
-uniform vec2 own_rough = vec2(1.0);
-// 0: the texture's own colours. 1: only its light and dark, in the building's colours.
-uniform float own_tint = 0.8;
-uniform sampler2D wall_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
-uniform sampler2D wall_normal : repeat_enable, filter_linear_mipmap_anisotropic, hint_normal;
-uniform sampler2D wall_rough : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
-uniform sampler2D metal_albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
-uniform sampler2D metal_normal : repeat_enable, filter_linear_mipmap_anisotropic, hint_normal;
-uniform sampler2D metal_rough : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
+// How strongly each group's glow map shines, in its light: x stone, y metal, z struts.
+uniform vec4 people_glow[16];
+// rgb: their struts' tint; a: how much of each texture's own colour their tint replaces.
+uniform vec4 people_struts[16];
+
+group_uniforms Textures;
+// Tiling textures with mipmaps, laid on by UV1 with no triplanar.
+uniform sampler2D albedo_texture : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform sampler2D normal_texture : repeat_enable, filter_linear_mipmap_anisotropic, hint_normal;
+uniform sampler2D roughness_texture : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
+// Where it glows, in each group's own light.
+uniform sampler2D glow_texture : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_black;
+// How much of a wall one repeat covers, metres.
+uniform float texture_metres : hint_range(0.25, 32.0) = 4.0;
+uniform float normal_strength : hint_range(0.0, 4.0) = 1.0;
+uniform float roughness_strength : hint_range(0.0, 2.0) = 1.0;
+// Which channel of roughness_texture holds the roughness (green in an ORM texture).
+uniform int roughness_channel : hint_enum("Red", "Green", "Blue") = 0;
+uniform float glow_strength : hint_range(0.0, 8.0) = 1.5;
+// The tint for buildings of no group (humans): 0 the texture's own colours, 1 only its light and
+// dark in the building's colour.
+uniform float tint_amount : hint_range(0.0, 1.0) = 0.8;
+group_uniforms;
+// Which textures are filled in: set by CityChunk (x albedo, y normal, z roughness, w glow).
+uniform vec4 texture_on = vec4(0.0);
 
 varying vec3 local_normal;
 // The window style, the building's seed and its lit share, passed flat (not interpolated):
@@ -79,6 +90,8 @@ varying flat vec4 their_light;
 varying flat vec4 their_metal;
 varying flat vec4 their_finish;
 varying flat vec4 their_trim;
+varying flat vec4 their_glow;
+varying flat vec4 their_struts;
 varying flat float is_people;
 varying flat float part;
 
@@ -143,6 +156,8 @@ void vertex() {
 	their_metal = people_metal[row];
 	their_finish = people_finish[row];
 	their_trim = people_trim[row];
+	their_glow = people_glow[row];
+	their_struts = people_struts[row];
 	float style_in = info.x - people * PEOPLE_STEP;
 	part = info.w;
 	building_info = vec3(style_in, info.y / 256.0, info.z / 255.0);
@@ -158,25 +173,26 @@ void fragment() {
 	float seed = building_info.y;
 	float lit_share = building_info.z;
 	bool wall = (style > 0.5 && style < 5.5 || style > 8.5) && abs(local_normal.y) < 0.5;
-	// What own texture this part takes, if any: stone (walls, stone trim, roofs) or metal.
-	bool own_wall = own_on.x > 0.5 && (part > 0.5 && part < 1.5 || part > 2.5 && part < 3.5 || part > 4.5);
-	bool own_metal = own_on.y > 0.5 && part > 1.5 && part < 2.5;
+#ifdef BUILDING_STONE
+	// Walls, trim and roofs; not the glass, lights and painted odds and ends.
+	bool own = part > 0.5 && part < 1.5 || part > 2.5 && part < 3.5 || part > 4.5 && part < 5.5;
+#else
+	bool own = true;
+#endif
+	own = own && COLOR.a < 0.5;
+	float per_metre = 1.0 / max(texture_metres, 0.01);
+	vec2 own_uv = UV * per_metre;
+	// Pixel sizes, taken here because they can't be inside a branch.
+	vec2 own_dx = dFdx(UV) * per_metre;
+	vec2 own_dy = dFdy(UV) * per_metre;
 	vec3 own_detail = vec3(1.0);
 	vec3 own_color = vec3(1.0);
-	// How much of the own texture is left once glass and painted metal have covered it.
-	float own_left = 1.0;
-	// Pixel sizes, taken here because they can't be inside a branch.
-	vec2 own_dx = dFdx(UV);
-	vec2 own_dy = dFdy(UV);
-	if (own_wall && COLOR.a < 0.5) {
-		own_color = textureGrad(wall_albedo, UV * wall_scale.xy, own_dx * wall_scale.xy, own_dy * wall_scale.xy).rgb;
+	// How much of the texture is left once glass and painted metal have covered it.
+	float own_left = own ? 1.0 : 0.0;
+	if (own && texture_on.x > 0.5) {
+		own_color = textureGrad(albedo_texture, own_uv, own_dx, own_dy).rgb;
 		// Against its own average colour (its smallest mipmap), so it adds detail and no darkness.
-		own_detail = own_color / max(textureLod(wall_albedo, vec2(0.5), 20.0).rgb, vec3(0.02));
-	} else if (own_metal && COLOR.a < 0.5) {
-		own_color = textureGrad(metal_albedo, UV * metal_scale.xy, own_dx * metal_scale.xy, own_dy * metal_scale.xy).rgb;
-		own_detail = own_color / max(textureLod(metal_albedo, vec2(0.5), 20.0).rgb, vec3(0.02));
-	} else {
-		own_left = 0.0;
+		own_detail = own_color / max(textureLod(albedo_texture, vec2(0.5), 20.0).rgb, vec3(0.02));
 	}
 	bool peoples = is_people > 0.5;
 	vec2 wall_px = fwidth(UV2);
@@ -184,20 +200,27 @@ void fragment() {
 		// Their lamps and signs.
 		emit *= waver(seed, their_finish.z);
 	}
-	if (style > 7.5 && style < 8.5) {
-		// Painted in big checks, dark and light, a metre a side, a little worn.
-		vec2 square = floor(UV);
-		float px = max(own_px(own_dx, own_dy), 0.0001);
-		float check = mix(0.5, mod(square.x + square.y, 2.0), clamp(1.5 - px * 2.0, 0.0, 1.0));
-		ALBEDO = mix(vec3(0.02), COLOR.rgb, check) * mix(0.75, 1.0, soft_noise(UV * 1.7 + seed * 31.0));
-		emit = ALBEDO * paint_sheen * window_on;
-	} else if (style > 6.5 && style < 7.5) {
-		// A plain part in their metal.
-		ALBEDO = mix(their_metal.rgb, rust_color, their_finish.y * 0.5);
+	if (style > 6.5 && style < 7.5) {
+		// A plain part in their metal, or their struts' own tint.
+#ifdef BUILDING_STRUTS
+		vec3 tint = their_struts.rgb;
+#else
+		vec3 tint = their_metal.rgb;
+#endif
+		ALBEDO = mix(tint, rust_color, their_finish.y * 0.5);
 		METALLIC = their_finish.x;
 		ROUGHNESS = their_metal.a;
 		// A little of its own light, or brass is as black as iron at night.
 		emit = ALBEDO * metal_sheen * window_on;
+	}
+#ifdef BUILDING_STONE
+	else if (style > 7.5 && style < 8.5) {
+		// Painted in big checks, dark and light, a metre a side, a little worn.
+		vec2 square = floor(UV);
+		float px = max(own_px(own_dx, own_dy) * texture_metres, 0.0001);
+		float check = mix(0.5, mod(square.x + square.y, 2.0), clamp(1.5 - px * 2.0, 0.0, 1.0));
+		ALBEDO = mix(vec3(0.02), COLOR.rgb, check) * mix(0.75, 1.0, soft_noise(UV * 1.7 + seed * 31.0));
+		emit = ALBEDO * paint_sheen * window_on;
 	} else if (style > 5.5 && style < 6.5) {
 		// A pane of glass: lit or not as a whole.
 		float lit = step(seed, lit_share);
@@ -353,27 +376,33 @@ void fragment() {
 		}
 		emit += ALBEDO * (their_light.rgb + 0.35) * wash * here;
 	}
-	if (own_left > 0.0) {
+#endif
+	if (own_left > 0.0 && texture_on.x > 0.5) {
 		// Painted checks keep their paint, over the texture's light and dark.
-		float tint = style > 7.5 && style < 8.5 ? 1.0 : own_tint;
+		float tint = style > 7.5 && style < 8.5 ? 1.0 : (peoples ? their_struts.a : tint_amount);
 		ALBEDO = mix(ALBEDO, mix(own_color, ALBEDO * own_detail, tint), own_left);
 		// What lights the wall from close by shows the texture too.
 		emit *= mix(vec3(1.0), own_detail, own_left);
-		if (own_wall) {
-			float rough = dot(textureGrad(wall_rough, UV * wall_scale.xy, own_dx * wall_scale.xy, own_dy * wall_scale.xy), wall_rough_mask);
-			ROUGHNESS = mix(ROUGHNESS, clamp(rough * own_rough.x, 0.04, 1.0), own_left);
-			if (own_normal_on.x > 0.5) {
-				NORMAL_MAP = textureGrad(wall_normal, UV * wall_scale.xy, own_dx * wall_scale.xy, own_dy * wall_scale.xy).rgb;
-				NORMAL_MAP_DEPTH = wall_scale.z * own_left;
-			}
-		} else {
-			float rough = dot(textureGrad(metal_rough, UV * metal_scale.xy, own_dx * metal_scale.xy, own_dy * metal_scale.xy), metal_rough_mask);
-			ROUGHNESS = mix(ROUGHNESS, clamp(rough * own_rough.y, 0.04, 1.0), own_left);
-			if (own_normal_on.y > 0.5) {
-				NORMAL_MAP = textureGrad(metal_normal, UV * metal_scale.xy, own_dx * metal_scale.xy, own_dy * metal_scale.xy).rgb;
-				NORMAL_MAP_DEPTH = metal_scale.z * own_left;
-			}
-		}
+	}
+	if (own_left > 0.0 && texture_on.z > 0.5) {
+		vec3 rough_mask = vec3(roughness_channel == 0, roughness_channel == 1, roughness_channel == 2);
+		float rough = dot(textureGrad(roughness_texture, own_uv, own_dx, own_dy).rgb, rough_mask);
+		ROUGHNESS = mix(ROUGHNESS, clamp(rough * roughness_strength, 0.04, 1.0), own_left);
+	}
+	if (own_left > 0.0 && texture_on.y > 0.5) {
+		NORMAL_MAP = textureGrad(normal_texture, own_uv, own_dx, own_dy).rgb;
+		NORMAL_MAP_DEPTH = normal_strength * own_left;
+	}
+	if (own_left > 0.0 && texture_on.w > 0.5) {
+#if defined(BUILDING_STONE)
+		float amount = their_glow.x;
+#elif defined(BUILDING_METAL)
+		float amount = their_glow.y;
+#else
+		float amount = their_glow.z;
+#endif
+		vec3 light = peoples ? their_light.rgb * waver(seed, their_finish.z) : warm_color;
+		emit += textureGrad(glow_texture, own_uv, own_dx, own_dy).rgb * light * (peoples ? amount : 1.0) * glow_strength * window_on * own_left;
 	}
 	EMISSION = emit;
 }
