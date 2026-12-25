@@ -75,6 +75,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_subway_mesh.gd`: meshes the subway into the "subway" surface (render layer 2) and collision: tunnels, platform halls, concourse hub and extra interchange rooms with their corridors, stairs (with sealed doorway portals), entrance buildings.
 - `city_trains.gd`: moving subway trains near the camera (built from `CitySubway.train_at`) and riding them (R key, `FlyCamera.bolFrozen`).
 - `city_people_mesh.gd`: buildings in their people's own shape (dwarves, orcs, goblins, the orc nightclub), one function a people, and the parts they are made from (tiers, wedges, fins, tusks); asked first by `CityBuildings.building`.
+- `city_people_mesh_elves.gd`: the same for the elves, high elves, dark elves and the undead (called by `city_people_mesh.gd`, whose parts it uses).
 - `city_landmark_mesh.gd`: builds the 15 landmark buildings, one function each, in a frame facing the street (M6).
 - `city_landmark_area_mesh.gd`: builds the parts of the whole landmark districts (timber houses, slum towers, fairground rides, container homes, refinery plant), one function each (M6).
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.

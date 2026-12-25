@@ -16,8 +16,9 @@ const INT_MOUNTAIN_ROAD: int = 4
 ## The nearest community of a people with buildings of their own shape (ARR_PEOPLES, in order).
 const INT_NIGHTCLUB: int = 5
 const INT_FIRST_PEOPLE: int = 6
-const ARR_PEOPLES: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, CityPeople.Kind.GOBLIN]
-const INT_FIRST_KIND: int = 9
+const ARR_PEOPLES: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, CityPeople.Kind.GOBLIN,
+	CityPeople.Kind.ELF, CityPeople.Kind.HIGH_ELF, CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD]
+const INT_FIRST_KIND: int = 13
 ## How far out it looks: squares (airports, skyports) and districts (landmarks) each way.
 const ARR_RINGS: Array[int] = [5, 8]
 const INT_CELL_RINGS: int = 45
@@ -36,7 +37,7 @@ var bolStop: bool = false
 ## Everything find() can look for, in order.
 static func names() -> Array[String]:
 	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark", "Service station", "Mountain road", "Orc nightclub",
-		"Dwarf community", "Orc community", "Goblin community"]
+		"Dwarf community", "Orc community", "Goblin community", "Elf community", "High elf community", "Dark elf community", "Undead community"]
 	arrOut.append_array(CityLandmarks.STR_NAMES)
 	arrOut.append_array(CityLandmarkAreas.STR_NAMES)
 	return arrOut

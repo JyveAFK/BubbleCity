@@ -1196,6 +1196,19 @@ where, on the buildings the city already has; new building shapes come later.
   the shader draws on walls. Roofs share the stone texture. Highways, bridges, the subway and drains have
   no texture UV.
 
+### Peoples (as built, part 2b: elves, high elves, dark elves, the undead)
+
+- **Shapes** (`CityPeopleMeshElves`, by the same rules as part 2a): elven art nouveau (round corners, bows,
+  climbing vines, a flowing gable, bell domes, a bud of petals on towers), high elven Frank Lloyd Wright (level
+  trays with ribbon windows set back between them, low wide roofs, a stone chimney block with leaded glass,
+  copper edges), dark elven gothic (tiers, buttresses with pinnacles, a gable with a lit rose window, spires
+  and steel thorns), and the undead's ruin of it (walls broken off, snapped spires, ribs of bone on the roof,
+  many windows dark holes). Each has windows of its own (`WindowStyle` 12 to 15; the enum is now full).
+- **Cost**: about 320 to 940 triangles a building with 85 to 380 more close up, against 10 and 65 for a plain
+  one. Over 64 districts round the origin (seed 11440), 2.55 million triangles instead of 1.79 million and an
+  estimated 595 MB instead of 455 MB.
+- **Finding them**: "Find nearest" on the debug teleport card.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in

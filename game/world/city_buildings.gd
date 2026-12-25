@@ -20,13 +20,14 @@ extends RefCounted
 
 ## METAL is not a window: a plain part in its people's metal (CityMeshBuilder.set_people).
 ## CHECKS is a plain part painted in checks; SLOT, DECO and WORKS are the orcs', dwarves' and
-## goblins' own windows (CityPeopleMesh). At most 16.
-enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE, METAL, CHECKS, SLOT, DECO, WORKS }
+## goblins' own windows, VINE, RIBBON, LANCET and RUIN the elves', high elves', dark elves' and
+## undead's (CityPeopleMesh). At most 16, so there is no room for more.
+enum WindowStyle { NONE, OFFICE, TOWER, GOTHIC, SHOP, WAREHOUSE, PANE, METAL, CHECKS, SLOT, DECO, WORKS, VINE, RIBBON, LANCET, RUIN }
 ## UV.x also carries whose building it is: the style plus this times the CityPeople.Kind.
 const INT_PEOPLE_STEP: int = 16
 
 ## Window column widths by WindowStyle, metres (the building shader uses the same).
-const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0, 0.0, 0.0, 4.5, 2.4, 3.4]
+const ARR_COLUMNS: Array[float] = [0.0, 3.0, 1.8, 3.2, 3.0, 4.0, 0.0, 0.0, 0.0, 4.5, 2.4, 3.4, 2.8, 1.5, 2.6, 3.0]
 const Y_SLAB: float = 0.15
 ## Lots that rise more than this (metres) are terraced, each terrace at least this deep.
 const FLT_TERRACE_RISE: float = 1.2
@@ -119,7 +120,7 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Co
 	var resPeople: CityPeople = CityGen.people(objLot.intPeople)
 	if resPeople != null:
 		colLot = resPeople.light_colour(colLot.a) if objLot.intType == CityCellData.LotType.KIOSK else resPeople.wall_colour(colLot, intSeed)
-	# Dwarves, orcs and goblins have buildings of their own shape.
+	# Some peoples have buildings of their own shape.
 	if CityPeopleMesh.build(objData, objLot, colLot, objOut, objDetails, objCol, intSeed, fltSeed):
 		return
 	var colRoof: Color = colLot.lightened(0.15)

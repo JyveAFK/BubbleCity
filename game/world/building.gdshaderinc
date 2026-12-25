@@ -17,7 +17,7 @@
 // These are the chunk's own coordinates, not world positions, so nothing moves when the
 // floating origin shifts.
 // Style 7 (WindowStyle.METAL) is a plain part in its people's metal, 8 (CHECKS) one painted in
-// checks, 9 to 11 are orc, dwarf and goblin windows.
+// checks, 9 to 11 are orc, dwarf and goblin windows, 12 to 15 elf, high elf, dark elf and undead ones.
 // Style 6 (WindowStyle.PANE) is a pane of glass on its own (the village houses' windows):
 // the whole face is one window, lit or not.
 //
@@ -272,6 +272,30 @@ void fragment() {
 			if (mod(floor(w.y / storey_h), 3.0) > 1.5) {
 				hi.y = 0.7;
 			}
+		} else if (style > 11.5 && style < 12.5) {
+			// Elf: tall windows with round heads.
+			storey_h = 4.2;
+			column_w = 2.8;
+			lo = vec2(0.2, 0.14);
+			hi = vec2(0.8, 0.88);
+		} else if (style > 12.5 && style < 13.5) {
+			// High elf: one long ribbon of glass a storey, cut only by thin bars.
+			storey_h = 3.5;
+			column_w = 1.5;
+			lo = vec2(0.06, 0.34);
+			hi = vec2(0.94, 0.84);
+		} else if (style > 13.5 && style < 14.5) {
+			// Dark elf: lancets two storeys tall.
+			storey_h = 7.0;
+			column_w = 2.6;
+			lo = vec2(0.32, 0.1);
+			hi = vec2(0.68, 0.94);
+		} else if (style > 14.5) {
+			// Undead: gothic windows, many of them holes.
+			storey_h = 4.4;
+			column_w = 3.0;
+			lo = vec2(0.26, 0.16);
+			hi = vec2(0.74, 0.88);
 		} else if (style > 10.5) {
 			// Goblin: big works windows of many small panes.
 			storey_h = 4.6;
@@ -289,13 +313,36 @@ void fragment() {
 			float half_w = (hi.x - lo.x) * 0.5;
 			in_glass *= step(abs(f.x - 0.5), half_w * (1.0 - clamp(top, 0.0, 1.0)));
 		}
+		// How far across the glass (-1 to 1) and up it (0 to 1).
+		vec2 g = (f - lo) / (hi - lo) * vec2(2.0, 1.0) - vec2(1.0, 0.0);
+		vec2 g_px = wall_px / vec2(column_w, storey_h) / (hi - lo) * vec2(2.0, 1.0);
+		if (style > 11.5 && style < 12.5) {
+			// A round head, and two bars that part like stems near the top.
+			float head = max(g.y - 0.72, 0.0) / 0.28;
+			in_glass *= step(g.x * g.x + head * head, 1.0);
+			float stem = abs(abs(g.x) - 0.75 * smoothstep(0.35, 1.0, g.y));
+			in_glass *= mix(1.0, smoothstep(0.05, 0.07, stem), clamp(1.5 - g_px.x * 8.0, 0.0, 1.0));
+		} else if (style > 12.5 && style < 13.5) {
+			// A row of small squares along the top of the glass.
+			in_glass *= step(0.03, abs(g.y - 0.74));
+		} else if (style > 13.5) {
+			// Pointed heads; the lancets have a bar at each floor, the ruin's are half broken.
+			bool ruin = style > 14.5;
+			float point = max(g.y - (ruin ? 0.62 : 0.8), 0.0) / (ruin ? 0.38 : 0.2);
+			in_glass *= step(abs(g.x), 1.0 - point * point);
+			if (ruin) {
+				in_glass *= step(0.05, abs(g.x)) * step(0.02, abs(g.y - 0.5));
+			} else {
+				in_glass *= step(0.025, abs(g.y - 0.47)) * step(0.07, abs(g.x));
+			}
+		}
 		if (style > 8.5 && style < 9.5) {
 			// One bay in three has no window at all.
 			in_glass *= step(0.33, hash12(vec2(column, floor(storey / 2.0)) + seed * 19.0));
 		} else if (style > 9.5 && style < 10.5) {
 			// A slim mullion up the middle of each strip.
 			in_glass *= step(0.03, abs(f.x - 0.5));
-		} else if (style > 10.5) {
+		} else if (style > 10.5 && style < 11.5) {
 			// The panes' bars, and here and there a pane boarded over.
 			vec2 pane = (f - lo) / (hi - lo) * vec2(5.0, 4.0);
 			float px = max(wall_px.x * 2.0, wall_px.y * 1.6);
@@ -307,6 +354,10 @@ void fragment() {
 		// Offices light up in runs of a few columns, homes window by window.
 		float h_run = hash12(vec2(floor(column / 4.0), storey) + seed * 71.0);
 		float lit = step(style > 1.5 && style < 2.5 ? h_run : h, lit_share);
+		if (style > 14.5) {
+			// Whole panes only here and there: the rest are dark holes.
+			lit *= step(0.45, hash12(floor(g * vec2(1.0, 2.0)) + vec2(column, storey) * 5.0 + seed * 17.0));
+		}
 		vec3 lamp = light_color(hash12(vec2(column * 0.37, storey * 1.3) + seed * 29.0), style);
 		if (ground_floor > 0.0 && w.y < ground_floor) {
 			// The shop window: a wide band of glass, nearly always lit, often neon tinted.

@@ -12,6 +12,7 @@ extends RefCounted
 ##   patched plates and a big fan.
 ## - The orc nightclub (Lot.bolNightclub, CityCommunities): a bunker with checks, a stave gable
 ##   with a troll's hand in it, tusks round the door and red neon.
+## - Elves, high elves, dark elves and the undead: city_people_mesh_elves.gd.
 ##
 ## A building fills its lot to the ground, so its door, shop front and address stay as they are on
 ## any other (CityBuildings._door), and stays within the lot's height but for masts and chimneys
@@ -21,7 +22,8 @@ extends RefCounted
 ##
 ## To add a people: a function here, and a line in OWN and in build().
 
-const OWN: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, CityPeople.Kind.GOBLIN]
+const OWN: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, CityPeople.Kind.GOBLIN,
+	CityPeople.Kind.ELF, CityPeople.Kind.HIGH_ELF, CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD]
 const Y_SLAB: float = 0.15
 ## The ground floor: doors, awnings and signs keep to it.
 const FLT_GROUND: float = 4.4
@@ -139,6 +141,12 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 				_orc(objSite)
 			CityPeople.Kind.GOBLIN:
 				_goblin(objSite, objLot.intType == CityCellData.LotType.SHOP)
+			CityPeople.Kind.ELF:
+				CityPeopleMeshElves.elf(objSite)
+			CityPeople.Kind.HIGH_ELF:
+				CityPeopleMeshElves.high_elf(objSite)
+			CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD:
+				CityPeopleMeshElves.gothic(objSite, objLot.intPeople == CityPeople.Kind.UNDEAD)
 	objLot.fltStreetWall = objSite.fltStreetWall
 	for objB: CityMeshBuilder in [objBig, objFine]:
 		objB.set_people(CityPeople.Kind.HUMAN)
