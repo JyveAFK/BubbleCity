@@ -44,6 +44,8 @@ static var fltWindows: float = 1.0
 static var fltNeon: float = 1.0
 ## Whether the roads show puddles (GameSettings.bolPuddles, the options card).
 static var bolPuddles: bool = true
+## The wet road's parameters by name (set_wet, set_rain_cover), for the material once it is made.
+static var dicWet: Dictionary[String, Variant] = {}
 
 var vc2iCell: Vector2i
 var objData: CityCellData
@@ -70,6 +72,8 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		matRoad = ShaderMaterial.new()
 		matRoad.shader = SHD_ROAD
 		matRoad.set_shader_parameter("puddles_on", 1.0 if bolPuddles else 0.0)
+		for strName: String in dicWet:
+			matRoad.set_shader_parameter(strName, dicWet[strName])
 	if dicSurfaces.has("collision"):
 		pckCollision = dicSurfaces["collision"]
 	intBytes = _estimate_bytes(dicSurfaces)
@@ -365,3 +369,30 @@ static func set_puddles(bolOn: bool) -> void:
 	bolPuddles = bolOn
 	if matRoad != null:
 		matRoad.set_shader_parameter("puddles_on", 1.0 if bolPuddles else 0.0)
+
+
+## How wet the roads and pavements are (CityWeather): the share of a level road under puddles, the
+## roughness between them, and how hard it rains (the ripples), all 0 to 1. A road material of your
+## own that is a shader gets the same parameters: puddle_amount, wet_roughness, rain and rain_cover.
+static func set_wet(fltPuddles: float, fltRoughness: float, fltRain: float) -> void:
+	_road_parameter("puddle_amount", fltPuddles)
+	_road_parameter("wet_roughness", fltRoughness)
+	_road_parameter("rain", fltRain)
+
+
+## The map of what is under cover round the camera (CityRain).
+static func set_rain_cover(texCover: Texture2D) -> void:
+	_road_parameter("rain_cover", texCover)
+
+
+static func _road_parameter(strName: String, varValue: Variant) -> void:
+	dicWet[strName] = varValue
+	for matOne: Material in [matRoad, matRoadOwn]:
+		if matOne is ShaderMaterial:
+			(matOne as ShaderMaterial).set_shader_parameter(strName, varValue)
+
+
+## How far on a street's neon is, 0 to 1, by its turn (CityMeshBuilder.street_turn): the same sum as in
+## building.gdshaderinc.
+static func neon_of(intTurn: int) -> float:
+	return smoothstep(0.0, 0.012, fltNeon - (float(intTurn) + 0.3) / 16.0)

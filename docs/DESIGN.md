@@ -1304,6 +1304,27 @@ Jyve's go 2026-12-26. Values in `game/world/night_settings.tres`.
   the peoples' lit trim; windows only dim, and street lamps and signals stay on. By day the neon is off.
 - The low sun's shadows are the dear part: in the views tried, triangles drawn about doubled at sunrise.
 
+### Rain, wet roads and reflections (as built)
+
+Jyve's go 2026-12-26. Values in `game/world/weather_settings.tres`.
+
+- **The night's weather** (`CityWeather`): a night starts with one kind (drizzle 65%, downpour 20%, dry 15%), which
+  lasts 40 to 80% of the night; then it is dry, and about one night in eight another kind comes in the early hours. It is
+  rolled afresh each session, not from the seed. Frozen times roll a new plan every night's length. "Weather" on the
+  title fixes one kind instead. Snow and seasons are for later: a kind more, and a settings resource a season.
+- **Rain** (`CityRain`, `rain.gdshader`): 14,000 streaks in one mesh in a 40 m box round the camera, moved by the shader
+  with no simulation. The box divides the floating origin's 400 m steps, so a shift never shows. Streaks lean into
+  the camera's speed. "Detail" sets how many fall.
+- **None under cover**: a 40 x 40 map, 1 m a square, of the highest thing over the ground, from rays onto the city's
+  collision (about 0.1 ms a physics frame in the cloud). What has no collision, such as awnings and cables, keeps no rain off.
+- **Wet roads**: always damp. Puddles grow over a few minutes of rain and shrink more slowly after it, and slopes hold
+  fewer. Rings spread within 18 m of the camera. Rain thickens the haze (`fltHaze`).
+- **Reflections** (options, "Road reflections", Low at first): Low and High mirror the street in the wet (screen-space
+  reflections, so only what is on the screen; half size on Low), and nearby signs throw their colour on the road from
+  14 or 36 lamps with no shadows. Off has neither.
+- A road material of your own that is a shader gets `puddle_amount`, `wet_roughness`, `rain` and `rain_cover`.
+- Driving is unchanged: wet roads are no more slippery.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in

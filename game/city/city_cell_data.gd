@@ -324,6 +324,9 @@ class Parking:
 var fltFantasy: float = 0.0
 ## Shore districts (M3): piers, container quays and ferry terminals along the water.
 var arrPiers: Array[Pier] = []
+## Where signs and lanterns glow, for the light they throw on the road (CityGlows.to_array). Filled while
+## meshing, not by the layout.
+var pckGlows: PackedFloat32Array = PackedFloat32Array()
 ## Out past the city (M3): village and farm buildings standing in this cell (each in the one
 ## cell its middle is in), and the village lanes that cross it (whole dry pieces; the mesher
 ## clips their ribbons to the outline, so they meet the next cell's exactly).
