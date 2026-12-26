@@ -134,7 +134,8 @@ class Lot:
 	var bolNightclub: bool = false
 	## A corporate tower with a dragon's door at the top (picked and built like the nightclub).
 	var bolDragonTower: bool = false
-	## Part of a walled block: its CityWalledBlocks.Role, or -1; and the heights of the houses that
+	## Part of a walled block, or a side of a building over the road (CityCrossings): its
+	## CityWalledBlocks.Role, or -1; and the heights of the houses that
 	## touch it on the same side, before and after it along its front (0: none, or the gatehouse).
 	var intWalled: int = -1
 	var vc2Beside: Vector2 = Vector2.ZERO
@@ -157,6 +158,50 @@ class Block:
 	var bolWet: bool = false
 	## The community it is in (CityPeople.Kind; HUMAN: none). Some of its buildings are others'.
 	var intPeople: int = 0
+
+
+## A building over a street, from a lot on one side to a lot on the other (CityCrossings).
+class Crossing:
+	extends RefCounted
+	var intKind: int = 0 # CityCrossings.Kind.BRIDGE
+	## Where it crosses the middle of the road, and which way it faces along the road.
+	var vc2Mid: Vector2
+	var vc2Front: Vector2 = Vector2.RIGHT
+	## From the middle of the road to its lots on either side, how far back they go, and how wide
+	## it is along the road, metres.
+	var fltHalf: float = 8.0
+	var fltBase: float = 11.0
+	var fltWide: float = 7.0
+	## The room under it, over the road, metres; the height of the lots at its sides (a gate tower's
+	## gatehouse); and how high the tower stands on that.
+	var fltUnder: float = 9.0
+	var fltHeight: float = 20.0
+	var fltTower: float = 0.0
+	var fltLit: float = 0.5
+	var intPeople: int = 0
+	var intSeed: int = 0
+	var objBlockA: Block = null
+	var objBlockB: Block = null
+	var objLotA: Lot = null
+	var objLotB: Lot = null
+
+	## Across the road, from lot A's side to lot B's.
+	func across() -> Vector2:
+		return Vector2(-vc2Front.y, vc2Front.x)
+
+	## A rectangle over the road, fltOut metres to each side of its middle and fltAlong along it.
+	func outline(fltOut: float, fltAlong: float) -> PackedVector2Array:
+		var vc2X: Vector2 = across() * fltOut
+		var vc2Z: Vector2 = vc2Front * (fltAlong * 0.5)
+		return CityGeom.positive(PackedVector2Array([vc2Mid - vc2X - vc2Z, vc2Mid + vc2X - vc2Z, vc2Mid + vc2X + vc2Z, vc2Mid - vc2X + vc2Z]))
+
+	## The ground of its lot on one side (0: A, 1: B).
+	func base(intSide: int) -> PackedVector2Array:
+		var vc2X: Vector2 = across() * (-1.0 if intSide == 0 else 1.0)
+		var vc2Z: Vector2 = vc2Front * (fltWide * 0.5)
+		var vc2Near: Vector2 = vc2Mid + vc2X * fltHalf
+		var vc2Far: Vector2 = vc2Near + vc2X * fltBase
+		return CityGeom.positive(PackedVector2Array([vc2Near - vc2Z, vc2Near + vc2Z, vc2Far + vc2Z, vc2Far - vc2Z]))
 
 
 var vc2iCell: Vector2i
@@ -186,6 +231,8 @@ var intArea: int = -1
 var arrRoads: Array[Road] = []
 var arrJunctions: Array[Junction] = []
 var arrBlocks: Array[Block] = []
+## Buildings over the streets: bridges between blocks and gate towers.
+var arrCrossings: Array[Crossing] = []
 ## The ground: square centres (local) and what each is (CityRegion.Band), fltGroundStep wide.
 var pckGroundCentres: PackedVector2Array = PackedVector2Array()
 var pckGroundBands: PackedByteArray = PackedByteArray()

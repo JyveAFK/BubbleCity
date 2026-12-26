@@ -66,6 +66,10 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 	var objGate: CityCellData.Lot = CityWalledBlocks.gate_in(objData)
 	if objGate != null:
 		arrLandmarks.append([CityWalledBlocks.name_of(objGate.intPeople), objGate.vc2Door])
+	for intKind: int in range(CityCrossings.STR_NAMES.size()):
+		var objCrossing: CityCellData.Crossing = CityCrossings.first_in(objData, intKind)
+		if objCrossing != null:
+			arrLandmarks.append([CityCrossings.name_of(objCrossing), objCrossing.vc2Mid])
 	if objData.intArea >= 0:
 		arrLandmarks.append([CityLandmarkAreas.STR_NAMES[objData.intArea], CityGeom.centroid(objData.pckPolygon)])
 	if objData.objSewer != null:

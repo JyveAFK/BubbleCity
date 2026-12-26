@@ -53,6 +53,10 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## Share of districts meant to have a walled block (CityWalledBlocks): a ring of houses round a
 ## courtyard with a gatehouse and a tower. Fewer do: it needs a community and a block that suits.
 @export_range(0.0, 1.0, 0.01) var fltWalledBlocks: float = 0.15
+## Share of districts meant to have two or three blocks joined by buildings that bridge the street,
+## and a gate tower over a street (CityCrossings). Fewer do, as with the walled blocks.
+@export_range(0.0, 1.0, 0.01) var fltBridgedBlocks: float = 0.14
+@export_range(0.0, 1.0, 0.01) var fltGateTowers: float = 0.08
 
 @export_group("Roads")
 ## Share of district borders that are arterials (2 + 2 lanes); the rest are ordinary streets.

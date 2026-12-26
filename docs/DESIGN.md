@@ -1235,7 +1235,7 @@ where, on the buildings the city already has; new building shapes come later.
 
 One block shut off from the street and held by one people: interlocked houses all round, one gatehouse (the
 barbican), a courtyard and their own tower in the middle. Bridges across roads and gate towers over roads are
-not built.
+part 3b.
 
 - **Where** (`CityWalledBlocks`): `fltWalledBlocks` (0.15, "Peoples") of the districts are meant to have one,
   by a roll on the ids alone. The block is the first, in seeded order, that belongs to a community, is at
@@ -1258,6 +1258,31 @@ not built.
   "Walled block (dwarves)" and so on.
 - **Cost**: from 3,000 fewer to 24,000 more triangles in a district that has one (ten measured: 11% more on average).
 - **Finding them**: "Walled block" in "Find nearest" on the debug teleport card.
+
+### Peoples (as built, part 3b: bridges between blocks, gate towers)
+
+Buildings over the road, both of one people. A bridge is two floors across a street, between a tall house on
+either side; one district has two neighbouring blocks joined, or three. A gate tower is a gatehouse the
+street runs through, where it comes into the community: the buildings at its sides are the bases, and one of
+the people's own towers stands on the floors between them.
+
+- **Where** (`CityCrossings`): `fltBridgedBlocks` (0.14) and `fltGateTowers` (0.08), "Peoples", are the shares
+  of districts meant to have them, by a roll on the ids alone; fewer have the room. Over three Seattle seeds
+  (about 300 built districts each) 1 built district in 15 had bridges, a third of those with three blocks, and
+  1 in 34 a gate tower; on the Endless preset (seed 1) it was 1 in 12 and 1 in 14. Both sides of the street must belong to the same community's people.
+- **Kept off**: border roads (another district half draws them), highways, diagonals, water, airports, landmark
+  districts, subway entrances and ground that falls too much. Gate towers are within 70 m of the district's edge.
+- **Room below**: the building's underside is planned at 8.5 m or more over the highest bit of the road, and more
+  in tall districts (bridges to 26 m, gate arches 12 to 15.5 m). Measured on every one of 141 districts' own
+  triangles, the lowest solid part over the carriageway was 8.2 m up and the lowest lantern 6.9 m.
+- **Lots**: one on each side of the street, cut out of the lots there as a landmark's is. `Lot.intWalled` is WING
+  (a house at a bridge's end, with an address) or BASE (the side of a gate tower, without).
+- **Mesh** (`CityCrossingMesh`): built once a crossing, not by lot, from the walled block's gatehouse and arches
+  (`CityWalledMesh`) and the people's own building shapes on a raised pad. UV1 in metres and the stone, metal and
+  struts materials apply. Hanging cables keep 5 m clear.
+- **Cost**: 2.4% more triangles on average in a district that has one (141 measured, from 1.4% fewer to 14.9% more). Not timed on a real graphics card.
+- **With both settings at 0** the city is exactly as it was before (64 districts compared).
+- **Finding them**: "Bridged blocks" and "Gate tower" in "Find nearest", and both are named on the map.
 
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 

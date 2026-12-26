@@ -21,7 +21,10 @@ const ARR_PEOPLES: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, Cit
 	CityPeople.Kind.TROLL, CityPeople.Kind.GNOME, CityPeople.Kind.MINDFLAYER, CityPeople.Kind.DARK_ORDER, CityPeople.Kind.OTHERWORLD]
 const INT_DRAGON_TOWER: int = 18
 const INT_WALLED_BLOCK: int = 19
-const INT_FIRST_KIND: int = 20
+## CityCrossings.Kind, in order.
+const INT_BRIDGED: int = 20
+const INT_GATE_TOWER: int = 21
+const INT_FIRST_KIND: int = 22
 ## How far out it looks: squares (airports, skyports) and districts (landmarks) each way.
 const ARR_RINGS: Array[int] = [5, 8]
 const INT_CELL_RINGS: int = 45
@@ -42,6 +45,7 @@ static func names() -> Array[String]:
 	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark", "Service station", "Mountain road", "Orc nightclub",
 		"Dwarf community", "Orc community", "Goblin community", "Elf community", "High elf community", "Dark elf community", "Undead community",
 		"Troll community", "Gnome community", "Mindflayer community", "Dark order community", "Otherworld community", "Dragon tower", "Walled block"]
+	arrOut.append_array(CityCrossings.STR_NAMES)
 	arrOut.append_array(CityLandmarks.STR_NAMES)
 	arrOut.append_array(CityLandmarkAreas.STR_NAMES)
 	return arrOut
@@ -60,6 +64,8 @@ func find(objLayout: CityLayout, intWhat: int, fltX: float, fltZ: float) -> Arra
 		return _find_dragon_tower(objLayout, fltX, fltZ)
 	if intWhat == INT_WALLED_BLOCK:
 		return _find_walled_block(objLayout, fltX, fltZ)
+	if intWhat == INT_BRIDGED or intWhat == INT_GATE_TOWER:
+		return _find_crossing(objLayout, intWhat - INT_BRIDGED, fltX, fltZ)
 	if intWhat >= INT_NIGHTCLUB and intWhat < INT_FIRST_KIND:
 		var bolClub: bool = intWhat == INT_NIGHTCLUB
 		return _find_people(objLayout, CityPeople.Kind.ORC if bolClub else ARR_PEOPLES[intWhat - INT_FIRST_PEOPLE], bolClub, fltX, fltZ)
@@ -156,6 +162,32 @@ func _find_walled_block(objLayout: CityLayout, fltX: float, fltZ: float) -> Arra
 			if fltFar > FLT_HERE and fltFar < fltBest:
 				fltBest = fltFar
 				arrBest = [CityWalledBlocks.name_of(objGate.intPeople), objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y, fltFar]
+	return arrBest
+
+
+## In the street in front of the nearest blocks joined by a bridge, or gate tower.
+func _find_crossing(objLayout: CityLayout, intKind: int, fltX: float, fltZ: float) -> Array:
+	var arrBest: Array = []
+	var fltBest: float = INF
+	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
+	for intRing: int in range(INT_CELL_RINGS + 1):
+		if float(intRing - 2) * objLayout.fltCell > fltBest:
+			break
+		for vc2iCell: Vector2i in _ring(vc2iHere, intRing):
+			if bolStop:
+				return []
+			var bolMeant: bool = CityCrossings.bridged_here(objLayout, vc2iCell) if intKind == CityCrossings.Kind.BRIDGE else CityCrossings.gate_here(objLayout, vc2iCell)
+			if not bolMeant or not objLayout.cell_builds(vc2iCell):
+				continue
+			var objData: CityCellData = objLayout.make_cell(vc2iCell)
+			var objCrossing: CityCellData.Crossing = CityCrossings.first_in(objData, intKind)
+			if objCrossing == null:
+				continue
+			var vc2At: Vector2 = objCrossing.vc2Mid + objCrossing.vc2Front * (objCrossing.fltWide * 0.5 + 14.0)
+			var fltFar: float = Vector2(objData.fltOriginX + vc2At.x - fltX, objData.fltOriginZ + vc2At.y - fltZ).length()
+			if fltFar > FLT_HERE and fltFar < fltBest:
+				fltBest = fltFar
+				arrBest = [CityCrossings.name_of(objCrossing), objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y, fltFar]
 	return arrBest
 
 

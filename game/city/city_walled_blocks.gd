@@ -12,7 +12,9 @@ extends RefCounted
 ## through; the tower; and the courtyard in pieces, the one from the gate to the tower paved, the
 ## others planted. All of them belong to the block's community (Lot.intPeople).
 
-enum Role { HOUSE, GATE, TOWER, YARD }
+## WING and BASE are the sides of a building over the road (CityCrossings): a house with a bridge
+## from it, and one of the two a gate tower stands on.
+enum Role { HOUSE, GATE, TOWER, YARD, WING, BASE }
 
 ## Sides shorter than this are cut off the block's outline, metres.
 const FLT_MIN_SIDE: float = 9.0
