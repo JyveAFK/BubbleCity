@@ -47,16 +47,17 @@ const ARR_WALL_SHARE: Array[float] = [0.95, 0.9, 0.8, 0.84, 0.76, 0.72, 0.6, 0.9
 ## Builds the lot if it is a house or the gatehouse of a walled block; false if it isn't.
 static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color, objBig: CityMeshBuilder, objFine: CityMeshBuilder,
 		objCol: CityMeshBuilder, intSeed: int, fltSeed: float) -> bool:
-	if objLot.intWalled != CityWalledBlocks.Role.HOUSE and objLot.intWalled != CityWalledBlocks.Role.GATE:
+	if objLot.intWalled == CityWalledBlocks.Role.BASE:
+		return true # The gate tower's, built whole by CityCrossingMesh.
+	if objLot.intWalled != CityWalledBlocks.Role.HOUSE and objLot.intWalled != CityWalledBlocks.Role.GATE and objLot.intWalled != CityWalledBlocks.Role.WING:
 		return false
 	var objSite: CityPeopleMesh.Site = PMesh.site_for(objData, objLot, colLot, objBig, objFine, objCol, intSeed, fltSeed)
 	if objSite == null:
 		return false
 	if objLot.intPeople == CityPeople.Kind.ORC:
-		# Raw concrete, with the odd house painted.
-		objSite.colWall = PMesh.COL_CONCRETE.darkened(0.25 * objSite.roll(1)) if objSite.roll(2) < 0.7 else _orc_paint(objSite)
+		objSite.colWall = orc_wall(objSite)
 	if objLot.intWalled == CityWalledBlocks.Role.GATE:
-		_gate(objSite, objLot)
+		_gate(objSite)
 	else:
 		_house(objSite, objLot)
 	PMesh.finish(objSite, objData, objLot)
@@ -96,6 +97,11 @@ static func yard(objLot: CityCellData.Lot, objFine: CityMeshBuilder) -> void:
 
 
 # ---------------------------------------------------------------- parts
+
+## Raw concrete, with the odd house painted.
+static func orc_wall(objSite: CityPeopleMesh.Site) -> Color:
+	return PMesh.COL_CONCRETE.darkened(0.25 * objSite.roll(1)) if objSite.roll(2) < 0.7 else _orc_paint(objSite)
+
 
 static func _orc_paint(objSite: CityPeopleMesh.Site) -> Color:
 	var arrOdd: Array[Color] = CityGen.people(CityPeople.Kind.ORC).arrWalls
@@ -433,18 +439,24 @@ static func _prows(objSite: CityPeopleMesh.Site, fltY0: float, fltY1: float) -> 
 
 # ---------------------------------------------------------------- the gatehouse
 
-static func _gate(objSite: CityPeopleMesh.Site, objLot: CityCellData.Lot) -> void:
-	var fltW: float = objSite.fltFront
-	var fltDeep: float = PMesh._span(objSite.pckLot, objSite.vc2Out).y - PMesh._span(objSite.pckLot, objSite.vc2Out).x
-	var fltH: float = objSite.fltTop - Y_SLAB
+static func _gate(objSite: CityPeopleMesh.Site) -> void:
 	# The way through: wide and high enough for the car, with room over it for the arch.
-	var fltWay: float = clampf(fltW * 0.38, 4.8, 7.2)
+	var fltWay: float = clampf(objSite.fltFront * 0.38, 4.8, 7.2)
 	if objSite.intPeople == CityPeople.Kind.DARK_ORDER:
 		fltWay += 2.0 * FLT_LEAN # Their pylons' feet spread into it.
 	var fltArch: float = Y_SLAB + clampf(fltWay * 1.2, 5.8, 8.2)
+	_gatehouse(objSite, fltWay, fltArch, Y_SLAB + maxf((objSite.fltTop - Y_SLAB) * 0.72, fltArch + 4.0), true)
+
+
+## The gatehouse over a way fltWay wide, its underside at fltArch and the top of its floors at
+## fltMidTop. bolTopped: those end in something of their own; otherwise they are left flat, for
+## something to stand on.
+static func _gatehouse(objSite: CityPeopleMesh.Site, fltWay: float, fltArch: float, fltMidTop: float, bolTopped: bool) -> void:
+	var fltW: float = objSite.fltFront
+	var fltDeep: float = PMesh._span(objSite.pckLot, objSite.vc2Out).y - PMesh._span(objSite.pckLot, objSite.vc2Out).x
+	var fltH: float = objSite.fltTop - Y_SLAB
 	var fltX0: float = (fltW - fltWay) * 0.5
 	var fltX1: float = fltX0 + fltWay
-	var fltMidTop: float = Y_SLAB + maxf(fltH * 0.72, fltArch + 4.0)
 	var intStyle: int = ARR_WINDOWS[objSite.intPeople]
 	var intPart: int = _wall_part(objSite)
 	var colStone: Color = _stone_colour(objSite)
@@ -468,7 +480,7 @@ static func _gate(objSite: CityPeopleMesh.Site, objLot: CityCellData.Lot) -> voi
 	_arch(objSite, fltX0, fltX1, fltDeep, fltArch, colStone)
 	_portcullis(objSite, fltX0, fltX1, fltArch)
 	_gate_lamps(objSite, fltX0, fltX1, fltDeep, fltArch)
-	_gate_tops(objSite, arrTowers, pckMid, fltX0, fltX1, fltShaft, fltMidTop, fltDeep, colStone)
+	_gate_tops(objSite, arrTowers, pckMid, fltX0, fltX1, fltShaft, fltMidTop, fltDeep, colStone, bolTopped)
 
 
 ## The arch's shape, by people: from the left foot to the right, x from -1 to 1 across the way and y
@@ -504,12 +516,16 @@ static func _arch_line(intPeople: int) -> PackedVector2Array:
 
 
 ## Fills in over the arch, front and back, lines its underside all the way through, and runs a rib and a
-## line of light round it on both faces.
-static func _arch(objSite: CityPeopleMesh.Site, fltX0: float, fltX1: float, fltDeep: float, fltTop: float, colStone: Color) -> void:
+## line of light round it on both faces. It leaves the walls at fltSpringAt (NAN: about half way up);
+## bolFeet: the ribs run on down to the ground.
+static func _arch(objSite: CityPeopleMesh.Site, fltX0: float, fltX1: float, fltDeep: float, fltTop: float, colStone: Color, fltSpringAt: float = NAN,
+		bolFeet: bool = true) -> void:
 	var objBig: CityMeshBuilder = objSite.objBig
 	var fltMid: float = (fltX0 + fltX1) * 0.5
 	var fltHalf: float = (fltX1 - fltX0) * 0.5
-	var fltSpring: float = lerpf(Y_SLAB, fltTop, 0.52)
+	var fltSpring: float = lerpf(Y_SLAB, fltTop, 0.52) if is_nan(fltSpringAt) else fltSpringAt
+	# Somewhere under the arch, which its underside faces.
+	var fltUnder: float = minf(Y_SLAB, fltSpring - 4.0)
 	var vc3Out: Vector3 = Vector3(objSite.vc2Out.x, 0.0, objSite.vc2Out.y)
 	var arrLine: Array[Vector2] = []
 	for vc2P: Vector2 in _arch_line(objSite.intPeople):
@@ -528,19 +544,23 @@ static func _arch(objSite: CityPeopleMesh.Site, fltX0: float, fltX1: float, fltD
 			continue # The tower's own wall.
 		var vc3Way: Vector3 = objSite.at(vc2Q.x, vc2Q.y, 0.0) - objSite.at(vc2P.x, vc2P.y, 0.0)
 		var vc3In: Vector3 = vc3Way.cross(vc3Out)
-		if vc3In.dot(objSite.at(fltMid, Y_SLAB, 0.0) - objSite.at((vc2P.x + vc2Q.x) * 0.5, (vc2P.y + vc2Q.y) * 0.5, 0.0)) < 0.0:
+		if vc3In.dot(objSite.at(fltMid, fltUnder, 0.0) - objSite.at((vc2P.x + vc2Q.x) * 0.5, (vc2P.y + vc2Q.y) * 0.5, 0.0)) < 0.0:
 			vc3In = -vc3In
 		objBig.quad_out(objSite.at(vc2P.x, vc2P.y, 0.0), objSite.at(vc2Q.x, vc2Q.y, 0.0), objSite.at(vc2Q.x, vc2Q.y, -fltDeep), objSite.at(vc2P.x, vc2P.y, -fltDeep),
 			vc3In, colStone.darkened(0.2))
 	for fltFace: float in [0.0, -fltDeep]:
 		var fltSign: float = 1.0 if fltFace == 0.0 else -1.0
-		var arrRib: Array[Vector3] = [objSite.at(fltX0 + 0.05, Y_SLAB, fltFace + 0.1 * fltSign)]
-		var arrGlow: Array[Vector3] = [objSite.at(fltX0 + 0.05, Y_SLAB + 0.9, fltFace + 0.34 * fltSign)]
+		var arrRib: Array[Vector3] = []
+		var arrGlow: Array[Vector3] = []
+		if bolFeet:
+			arrRib.append(objSite.at(fltX0 + 0.05, Y_SLAB, fltFace + 0.1 * fltSign))
+			arrGlow.append(objSite.at(fltX0 + 0.05, Y_SLAB + 0.9, fltFace + 0.34 * fltSign))
 		for vc2P: Vector2 in arrLine:
 			arrRib.append(objSite.at(vc2P.x, vc2P.y, fltFace + 0.1 * fltSign))
 			arrGlow.append(objSite.at(vc2P.x, vc2P.y, fltFace + 0.34 * fltSign))
-		arrRib.append(objSite.at(fltX1 - 0.05, Y_SLAB, fltFace + 0.1 * fltSign))
-		arrGlow.append(objSite.at(fltX1 - 0.05, Y_SLAB + 0.9, fltFace + 0.34 * fltSign))
+		if bolFeet:
+			arrRib.append(objSite.at(fltX1 - 0.05, Y_SLAB, fltFace + 0.1 * fltSign))
+			arrGlow.append(objSite.at(fltX1 - 0.05, Y_SLAB + 0.9, fltFace + 0.34 * fltSign))
 		PMesh._metal(objSite, objSite.objTrim)
 		if objSite.intPeople == CityPeople.Kind.TROLL:
 			PMesh._timber(objSite.objTrim)
@@ -591,7 +611,7 @@ static func _gate_lamps(objSite: CityPeopleMesh.Site, fltX0: float, fltX1: float
 
 ## What the gatehouse ends in, by people: the tops of its two towers and of the floors between them.
 static func _gate_tops(objSite: CityPeopleMesh.Site, arrTowers: Array[PackedVector2Array], pckMid: PackedVector2Array, fltX0: float, fltX1: float, fltShaft: float,
-		fltMidTop: float, fltDeep: float, colStone: Color) -> void:
+		fltMidTop: float, fltDeep: float, colStone: Color, bolTopped: bool) -> void:
 	var objBig: CityMeshBuilder = objSite.objBig
 	var fltW: float = objSite.fltFront
 	var fltMid: float = fltW * 0.5
@@ -683,9 +703,10 @@ static func _gate_tops(objSite: CityPeopleMesh.Site, arrTowers: Array[PackedVect
 				objBig.tube(vc3C + Vector3(0.0, fltLeft * 0.6, 0.0), vc3C + Vector3(0.0, fltLeft * 0.75, 0.0), fltHalf * 1.02, fltHalf * 1.0, 10, objSite.colLight * Color(1.0, 1.0, 1.0, 0.6), false)
 				OMesh._tentacles(objTower, objSite.objTrim, pckTower, fltShaft, fltLeft * 1.3, 2)
 			CityPeople.Kind.DARK_ORDER:
-				# Pylons: their walls lean in, under a gold cornice and a pyramid.
-				var pckFoot: PackedVector2Array = PMesh._inset(pckTower, -FLT_LEAN)
-				OMesh._skirt(objBig, pckFoot, Y_SLAB, PMesh._inset(pckTower, -0.05), fltShaft - 1.0, objSite.colWall.lightened(0.06))
+				# Pylons: their walls lean in, under a gold cornice and a pyramid. The wide ones of a gate
+				# over the road stand straight and keep their windows.
+				if bolTopped:
+					OMesh._skirt(objBig, PMesh._inset(pckTower, -FLT_LEAN), Y_SLAB, PMesh._inset(pckTower, -0.05), fltShaft - 1.0, objSite.colWall.lightened(0.06))
 				OMesh._skirt(objBig, pckTower, fltShaft - 1.0, PMesh._inset(pckTower, -0.45), fltShaft, objSite.colWall.lightened(0.1))
 				PMesh._metal(objSite, objBig)
 				PMesh._slab(objBig, PMesh._inset(pckTower, -0.45), fltShaft, fltShaft + 0.35, COL_METAL)
@@ -701,6 +722,8 @@ static func _gate_tops(objSite: CityPeopleMesh.Site, arrTowers: Array[PackedVect
 				PMesh._stone(objSite, objBig)
 				PMesh._slab(objBig, Transform2D(0.0, -vc2Lean * 0.5) * pckTower, fltShaft + 0.5, fltShaft + 0.6, colStone)
 				OMesh._otherworld_blades(objTower, Y_SLAB + FLT_GROUND)
+	if not bolTopped:
+		return
 	PMesh._stone(objSite, objBig)
 	match objSite.intPeople:
 		CityPeople.Kind.DWARF:

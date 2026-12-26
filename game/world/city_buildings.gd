@@ -112,17 +112,33 @@ static func pane_uv(intSeed: int) -> Vector2:
 
 # ---------------------------------------------------------------- buildings and details
 
+## A building's own number, 0 to 1, and its seed.
+static func _lot_roll(objData: CityCellData, objLot: CityCellData.Lot) -> float:
+	return CitySettings.rand01([objData.intSeed, objLot.intIndex, int(objLot.vc2Door.x * 10.0), 92])
+
+
+static func _lot_seed(objData: CityCellData, objLot: CityCellData.Lot) -> int:
+	return CitySettings.hash_ints([objData.intSeed, objLot.intIndex, int(_lot_roll(objData, objLot) * 100000.0)])
+
+
+## Its walls' colour: its type's, or its people's.
+static func lot_colour(objData: CityCellData, objLot: CityCellData.Lot) -> Color:
+	var colLot: Color = CityBlockout.COL_LOTS.get(objLot.intType, CityBlockout.COL_LOTS[CityCellData.LotType.EMPTY])
+	var resPeople: CityPeople = CityGen.people(objLot.intPeople)
+	if resPeople == null:
+		return colLot
+	return resPeople.light_colour(colLot.a) if objLot.intType == CityCellData.LotType.KIOSK else resPeople.wall_colour(colLot, _lot_seed(objData, objLot))
+
+
 ## One building lot: the prism with its windows (into objOut: the low or tall surface) and
 ## its details close up (objDetails). Its walls and roof are solid (objCol, M5), not the details.
-static func building(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color, objOut: CityMeshBuilder, objDetails: CityMeshBuilder,
+static func building(objData: CityCellData, objLot: CityCellData.Lot, objOut: CityMeshBuilder, objDetails: CityMeshBuilder,
 		objCol: CityMeshBuilder) -> void:
 	var intStyle: int = window_style(objLot.intType, objData.intStyle)
-	var fltSeed: float = CitySettings.rand01([objData.intSeed, objLot.intIndex, int(objLot.vc2Door.x * 10.0), 92])
+	var fltSeed: float = _lot_roll(objData, objLot)
 	var fltTop: float = Y_SLAB + objLot.fltHeight
-	var intSeed: int = CitySettings.hash_ints([objData.intSeed, objLot.intIndex, int(fltSeed * 100000.0)])
-	var resPeople: CityPeople = CityGen.people(objLot.intPeople)
-	if resPeople != null:
-		colLot = resPeople.light_colour(colLot.a) if objLot.intType == CityCellData.LotType.KIOSK else resPeople.wall_colour(colLot, intSeed)
+	var intSeed: int = _lot_seed(objData, objLot)
+	var colLot: Color = lot_colour(objData, objLot)
 	if CityWalledMesh.build(objData, objLot, colLot, objOut, objDetails, objCol, intSeed, fltSeed):
 		return
 	# Some peoples have buildings of their own shape.
@@ -550,7 +566,7 @@ static func cables(objData: CityCellData, objOut: CityMeshBuilder) -> void:
 			var intSeed: int = CitySettings.hash_ints([objData.intSeed, intRoad, intStation, 701])
 			fltS += fltSpacing * lerpf(0.7, 1.3, CitySettings.rand01([intSeed, 1]))
 			intStation += 1
-			if CitySettings.rand01([intSeed, 2]) > 0.75:
+			if CitySettings.rand01([intSeed, 2]) > 0.75 or CityCrossings.near(objData, objRoad.vc2A + vc2D * fltS, 5.0):
 				continue
 			var fltSkew: float = (CitySettings.rand01([intSeed, 3]) - 0.5) * minf(fltSpacing * 0.5, 8.0)
 			var vc2A: Vector2 = objRoad.vc2A + vc2D * (fltS - fltSkew * 0.5) + vc2N * fltReach

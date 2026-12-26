@@ -211,7 +211,8 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 				CityLandmarkMesh.build(objData, objLot, objTall, objDetails, objCol)
 				continue
 			var objOut: CityMeshBuilder = objTall if objLot.fltHeight >= FLT_TALL else objLow
-			CityBuildings.building(objData, objLot, colLot, objOut, objDetails, objCol)
+			CityBuildings.building(objData, objLot, objOut, objDetails, objCol)
+	CityCrossingMesh.build(objData, objLow, objTall, objDetails, objCol)
 
 
 ## The district's outline as a glowing strip (shown with the borders toggle).

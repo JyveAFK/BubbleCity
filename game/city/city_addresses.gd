@@ -66,7 +66,8 @@ static func assign(objData: CityCellData, objLayout: CityLayout) -> void:
 
 
 static func has_building(objLot: CityCellData.Lot) -> bool:
-	return objLot.fltHeight > 0.0 and not objLot.bolTrench and objLot.intWalled != CityWalledBlocks.Role.GATE and (objLot.intPart < 0 or CityLandmarkAreas.ARR_HOMES.has(objLot.intPart))
+	return objLot.fltHeight > 0.0 and not objLot.bolTrench and objLot.intWalled != CityWalledBlocks.Role.GATE \
+		and objLot.intWalled != CityWalledBlocks.Role.BASE and (objLot.intPart < 0 or CityLandmarkAreas.ARR_HOMES.has(objLot.intPart))
 
 
 static func _address(objData: CityCellData, objLayout: CityLayout, objLot: CityCellData.Lot, arrRoads: Array[CityCellData.Road],

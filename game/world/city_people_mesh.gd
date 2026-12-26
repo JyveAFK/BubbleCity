@@ -101,31 +101,36 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, colLot: Color
 	elif objLot.bolDragonTower:
 		CityPeopleMeshOthers.dragon_tower(objSite)
 	else:
-		match objLot.intPeople:
-			CityPeople.Kind.DWARF:
-				_dwarf(objSite)
-			CityPeople.Kind.ORC:
-				_orc(objSite)
-			CityPeople.Kind.GOBLIN:
-				_goblin(objSite, objLot.intType == CityCellData.LotType.SHOP)
-			CityPeople.Kind.ELF:
-				CityPeopleMeshElves.elf(objSite)
-			CityPeople.Kind.HIGH_ELF:
-				CityPeopleMeshElves.high_elf(objSite)
-			CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD:
-				CityPeopleMeshElves.gothic(objSite, objLot.intPeople == CityPeople.Kind.UNDEAD)
-			CityPeople.Kind.TROLL:
-				CityPeopleMeshOthers.troll(objSite)
-			CityPeople.Kind.GNOME:
-				CityPeopleMeshOthers.gnome(objSite)
-			CityPeople.Kind.MINDFLAYER:
-				CityPeopleMeshOthers.mindflayer(objSite)
-			CityPeople.Kind.DARK_ORDER:
-				CityPeopleMeshOthers.dark_order(objSite)
-			CityPeople.Kind.OTHERWORLD:
-				CityPeopleMeshOthers.otherworld(objSite)
+		shape(objSite, objLot.intType == CityCellData.LotType.SHOP)
 	finish(objSite, objData, objLot)
 	return true
+
+
+## A people's building on a Site that is set up (CityCrossingMesh stands them over the road too).
+static func shape(objSite: Site, bolShop: bool = false) -> void:
+	match objSite.intPeople:
+		CityPeople.Kind.DWARF:
+			_dwarf(objSite)
+		CityPeople.Kind.ORC:
+			_orc(objSite)
+		CityPeople.Kind.GOBLIN:
+			_goblin(objSite, bolShop)
+		CityPeople.Kind.ELF:
+			CityPeopleMeshElves.elf(objSite)
+		CityPeople.Kind.HIGH_ELF:
+			CityPeopleMeshElves.high_elf(objSite)
+		CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD:
+			CityPeopleMeshElves.gothic(objSite, objSite.intPeople == CityPeople.Kind.UNDEAD)
+		CityPeople.Kind.TROLL:
+			CityPeopleMeshOthers.troll(objSite)
+		CityPeople.Kind.GNOME:
+			CityPeopleMeshOthers.gnome(objSite)
+		CityPeople.Kind.MINDFLAYER:
+			CityPeopleMeshOthers.mindflayer(objSite)
+		CityPeople.Kind.DARK_ORDER:
+			CityPeopleMeshOthers.dark_order(objSite)
+		CityPeople.Kind.OTHERWORLD:
+			CityPeopleMeshOthers.otherworld(objSite)
 
 
 ## Sets a building up: its Site, level with the street at its door on a slope, with the ground under it
