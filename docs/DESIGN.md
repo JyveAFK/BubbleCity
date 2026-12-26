@@ -1319,12 +1319,26 @@ Jyve's go 2026-12-26. Values in `game/world/weather_settings.tres`.
 - **None under cover**: a 40 x 40 map, 1 m a square, of the highest thing over the ground, from rays onto the city's
   collision (about 0.1 ms a physics frame in the cloud). What has no collision, such as awnings and cables, keeps no rain off.
 - **Wet roads**: always damp. Puddles grow over a few minutes of rain and shrink more slowly after it, and slopes hold
-  fewer. Rings spread within 18 m of the camera. Rain thickens the haze (`fltHaze`).
+  fewer. Rings spread within 18 m of the camera. Rain brings the fog nearer (`fltHaze`).
 - **Reflections** (options, "Road reflections", Low at first): Low and High mirror the street in the wet (screen-space
   reflections, so only what is on the screen; half size on Low), and nearby signs throw their colour on the road from
   14 or 36 lamps with no shadows. Off has neither.
 - A road material of your own that is a shader gets `puddle_amount`, `wet_roughness`, `rain` and `rain_cover`.
 - Driving is unchanged: wet roads are no more slippery.
+
+### Distance fog (as built)
+
+Jyve's go 2026-12-26. Values in `game/world/night_environment.tres`, "Fog" (Godot's depth fog), shared with the title.
+
+- **The fade**: clear up to `fog_depth_begin` (800 m), then thicker to `fog_depth_end` (2,000 m), where `fog_density`
+  (0.97) leaves the brightest windows as faint points. `fog_depth_curve` (0.5) makes it build early: lit windows
+  are so bright that an even fade hardly shows. The city is still built inside it, out to the ring (2,200 m).
+- **Colour**: the horizon's, at every time of night, and the sky under the horizon is the same colour, so towers and the
+  ground's far edge melt into it. Godot's aerial perspective was tried and dropped: it lags behind the dawn.
+- **Higher up** the ring grows, and both distances stretch with it (`CityNight.set_fog`, from `World`).
+- **Haze**: rain brings both distances nearer (a full downpour: from about 320 to 1,260 m). At dawn the start moves out, to 1,200 m
+  at most, and the end stays, as it hides where the city stops.
+- **Cost**: nothing less is drawn (the same draw calls with and without). Not timed on a real graphics card.
 
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 

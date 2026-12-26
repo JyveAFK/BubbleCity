@@ -31,7 +31,7 @@ const STR_PATH: String = "res://game/world/weather_settings.tres"
 ## How hard it rains, 0 to 1 (1: every drop there is).
 @export_range(0.0, 1.0, 0.01) var fltDrizzleStrength: float = 0.3
 @export_range(0.0, 1.0, 0.01) var fltDownpourStrength: float = 1.0
-## How much thicker a full downpour makes the haze (0: not at all, 1: twice as thick).
+## How much nearer a full downpour brings the distance fog (0: not at all, 1: it starts at half the distance).
 @export_range(0.0, 10.0, 0.05, "or_greater") var fltHaze: float = 1.5
 
 @export_group("Puddles")

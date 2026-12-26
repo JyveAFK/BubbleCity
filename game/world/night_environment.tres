@@ -3,7 +3,7 @@
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_night"]
 sky_top_color = Color(0.01, 0.008, 0.03, 1)
 sky_horizon_color = Color(0.22, 0.07, 0.2, 1)
-ground_bottom_color = Color(0, 0, 0, 1)
+ground_bottom_color = Color(0.22, 0.07, 0.2, 1)
 ground_horizon_color = Color(0.22, 0.07, 0.2, 1)
 sun_angle_max = 1.0
 
@@ -21,6 +21,10 @@ glow_enabled = true
 glow_intensity = 0.9
 glow_bloom = 0.05
 fog_enabled = true
-fog_light_color = Color(0.09, 0.05, 0.12, 1)
-fog_density = 0.0005
-fog_sky_affect = 0.25
+fog_light_color = Color(0.22, 0.07, 0.2, 1)
+fog_mode = 1
+fog_density = 0.97
+fog_sky_affect = 0.0
+fog_depth_curve = 0.5
+fog_depth_begin = 800.0
+fog_depth_end = 2000.0
