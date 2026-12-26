@@ -56,6 +56,8 @@ var pckTriUps: PackedVector3Array = PackedVector3Array()
 var pckTriShifts: PackedVector2Array = PackedVector2Array()
 ## The cell's repeated objects (shared by all its builders; null: instance() does nothing).
 var objInstances: CityInstances = null
+## Gathers what glows brightly, for the light it throws on the road (null: not gathered).
+var objGlows: CityGlows = null
 ## Flat polygons are cut into triangles no longer than this (metres) so they follow the ground.
 const FLT_MAX_EDGE: float = 20.0
 ## The ground is asked for on a grid this size (metres) and blended between, once per grid
@@ -217,6 +219,8 @@ func _tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Col
 
 ## A triangle exactly as given (already lifted).
 func _tri_raw(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3N: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
+	if objGlows != null and colIn.a >= CityGlows.FLT_MIN_GLOW:
+		objGlows.add(vc3A, vc3B, vc3C, colIn, intStreet)
 	if bolSurfaceUv:
 		var objTo: CityMeshBuilder = _home()
 		if objTo != self:

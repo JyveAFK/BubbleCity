@@ -89,6 +89,9 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_far_ground.gd` (+ `far_ground.gdshader`): the coarse ground (hills, mountains, water) past the built ring.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: the looks (sky, sun, haze, windows, neon) by time of night, and the dawn between them.
 - `night_clock.gd`: runs the night in the world and says when it is over (`night_over`, for the delivery game). `night_settings.gd` (+ `night_settings.tres`): how long the night and dawn last, and when it is night on machine time; also read by the title.
+- `city_weather.gd`: the night's weather: what falls and when, how hard it rains now, how far the puddles have grown (`rain()`, `wet()` for the game). `weather_settings.gd` (+ `weather_settings.tres`): how likely each kind is, how long and how hard it rains, the puddles.
+- `city_rain.gd` (+ `rain.gdshader`): the rain round the camera, and the map of what is under cover (rays down onto the city's collision), which the road's rings read too.
+- `city_sign_lights.gd`: the glow of nearby signs on the road, a few lamps handed round. `city_glows.gd`: where a cell's signs are, gathered while meshing (`CityCellData.pckGlows`).
 - Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
 
 ## Everything else
@@ -109,6 +112,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Add building shapes for a people: a function in `city_people_mesh.gd` (or `_elves`, `_others`) and a line in its `OWN` and `build()`. Small parts on low buildings go in `Site.objTrim`, which is not drawn from afar. How often dragon towers turn up: `city_settings.tres`, "Peoples".
 - Change the walled blocks: how often, `fltWalledBlocks` in `city_settings.tres`, "Peoples"; sizes, heights and layout, `city_walled_blocks.gd`; a people's house tops, arch and gate towers, `_roof`, `_arch_line` and `_gate_tops` in `city_walled_mesh.gd`.
 - Change the bridges and gate towers: how often, `fltBridgedBlocks` and `fltGateTowers` in `city_settings.tres`, "Peoples"; where, sizes and room over the road (`FLT_CLEAR`), `city_crossings.gd`; looks, `city_crossing_mesh.gd`.
+- Change the weather: `game/world/weather_settings.tres`. How the rain looks: the constants in `city_rain.gd`. Puddles and rings: `road.gdshader`. Mirrored streets: `CityNight.set_reflections`; how many signs glow: `ARR_LAMPS` in `city_sign_lights.gd`.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.

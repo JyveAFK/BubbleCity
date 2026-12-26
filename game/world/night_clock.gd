@@ -68,6 +68,13 @@ func dawn() -> float:
 	return 0.0
 
 
+## How much of the night has gone: 0 as it starts, 1 at sunrise. Only for nights that end.
+func share() -> float:
+	if intTime == CityNight.TimeOfNight.CLOCK:
+		return resSettings.hours_into_night(CityNight.clock_hour()) / resSettings.night_hours()
+	return fltElapsed / maxf(resSettings.fltNightMinutes * 60.0, 1.0)
+
+
 ## True while the look is changing quickly enough to be brought up to date several times a second.
 func is_changing() -> bool:
 	var fltDawn: float = dawn()

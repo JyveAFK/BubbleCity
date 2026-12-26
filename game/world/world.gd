@@ -23,6 +23,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resCitySettings: CitySettings
 ## How long the night lasts. Left empty: res://game/world/night_settings.tres.
 @export var resNight: NightSettings
+## What the weather does. Left empty: res://game/world/weather_settings.tres.
+@export var resWeather: WeatherSettings
 ## The scene's sun (or moon) and its WorldEnvironment.
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
@@ -48,6 +50,9 @@ var nodTrains: CityTrains
 var nodPlayer: CityPlayer
 ## The night: when it ends, and its signals for the delivery game (night_over).
 var nodNightClock: NightClock
+## How hard it rains and how wet the roads are (CityWeather.rain(), wet()).
+var nodWeather: CityWeather
+var nodRain: CityRain
 var nodMap: CityMapView
 ## The test delivery (null unless bolDebugTools is on).
 var nodDelivery: CityDelivery
@@ -61,6 +66,10 @@ var dicHudCell: Dictionary = {}
 var fltHudWait: float = 0.0
 ## Seconds until the look is next brought up to date with the night.
 var fltLookWait: float = 0.0
+## The fog as the time of night has it, before the rain's.
+var fltClearFog: float = 0.0
+## The road reflections shown now (GameSettings.intReflections; -1 before the first).
+var intShownReflections: int = -1
 var fltLampWait: float = 0.0
 ## A lamp that comes on when the camera is below the ground.
 var nodHeadlamp: OmniLight3D
@@ -97,6 +106,12 @@ func _ready() -> void:
 	nodNightClock.name = "NightClock"
 	nodNightClock.setup(resNight, GameSettings.intTimeOfNight)
 	add_child(nodNightClock)
+	if resWeather == null:
+		resWeather = WeatherSettings.load_shared()
+	nodWeather = CityWeather.new()
+	nodWeather.name = "Weather"
+	nodWeather.setup(resWeather, nodNightClock, GameSettings.intWeather)
+	add_child(nodWeather)
 	_setup_look()
 	nodCamera = _find_existing("FlyCamera") as FlyCamera
 	if nodCamera == null:
@@ -128,6 +143,15 @@ func _ready() -> void:
 	add_child(nodStreamer)
 	CityTrees.setup(resCitySettings, get_tree().root)
 	nodStreamer.setup(objLayout, nodOrigin, nodCamera)
+	nodRain = CityRain.new()
+	nodRain.name = "Rain"
+	add_child(nodRain)
+	nodRain.setup(nodCamera, nodOrigin, nodWeather)
+	nodRain.set_look(nodNightClock.values())
+	var nodSignLights: CitySignLights = CitySignLights.new()
+	nodSignLights.name = "SignLights"
+	add_child(nodSignLights)
+	nodSignLights.setup(nodCamera, nodStreamer)
 	nodTrains = CityTrains.new()
 	nodTrains.name = "Trains"
 	add_child(nodTrains)
@@ -189,8 +213,23 @@ func _apply_time() -> void:
 	var dicTime: Dictionary = nodNightClock.values()
 	# The windows follow the time even when the scene's own sky and light are kept.
 	CityNight.set_windows(dicTime)
+	if nodRain != null:
+		nodRain.set_look(dicTime)
 	if bolTimeSetsLook:
 		CityNight.apply_time(dicTime, nodSun, resEnv)
+	fltClearFog = resEnv.fog_density if resEnv != null else 0.0
+	_update_weather_look()
+
+
+## The haze the rain adds, and the reflections picked on the options card. Every frame: setting the fog is
+## cheap, and does not make the sky's reflections anew.
+func _update_weather_look() -> void:
+	if resEnv == null:
+		return
+	resEnv.fog_density = fltClearFog * nodWeather.haze()
+	if intShownReflections != GameSettings.intReflections:
+		intShownReflections = GameSettings.intReflections
+		CityNight.set_reflections(resEnv, intShownReflections)
 
 
 func _make_ui() -> void:
@@ -259,6 +298,7 @@ func _make_ui() -> void:
 func _process(fltDelta: float) -> void:
 	_update_headlamp(fltDelta)
 	_update_time(fltDelta)
+	_update_weather_look()
 	if nodHud == null or nodCamera == null:
 		return
 	fltHudWait -= fltDelta
@@ -305,7 +345,7 @@ func _hud_text() -> String:
 	# The fly camera's speed only means something while flying.
 	var strFlySpeed: String = "" if nodPlayer.bolPlaying else "   ·   " + _speed_text(nodCamera.fltSpeed)
 	var arrLines: Array[String] = [
-		"Seed %d   ·   %s   ·   %s%s" % [resCitySettings.intMasterSeed, nodNightClock.text(),
+		"Seed %d   ·   %s   ·   %s   ·   %s%s" % [resCitySettings.intMasterSeed, nodNightClock.text(), nodWeather.text(),
 			objLayout.objRegion.resPreset.strName, strFlySpeed],
 		"World x %s  z %s m   ·   height %.0f m   ·   %s km from the start" % [_big(fltX), _big(fltZ),
 			vc3At.y - CityGen.ground_height(fltX, fltZ), _big(sqrt(fltX * fltX + fltZ * fltZ) / 1000.0, 1)],

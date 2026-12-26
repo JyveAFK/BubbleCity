@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeatherSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/world/weather_settings.gd" id="1_weather"]
+
+[resource]
+script = ExtResource("1_weather")
+fltDry = 0.15
+fltDrizzle = 0.65
+fltDownpour = 0.2
+fltLastsMin = 0.4
+fltLastsMax = 0.8
+fltSecondChance = 0.12
+fltSecondFrom = 0.65
+fltSecondLasts = 0.2
+fltFadeMinutes = 1.0
+fltDrizzleStrength = 0.3
+fltDownpourStrength = 1.0
+fltHaze = 1.5
+fltPuddlesDry = 0.2
+fltPuddlesDrizzle = 0.38
+fltPuddlesDownpour = 0.56
+fltFillMinutes = 3.0
+fltDrainMinutes = 8.0

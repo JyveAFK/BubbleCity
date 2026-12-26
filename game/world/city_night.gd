@@ -198,6 +198,16 @@ static func apply_time(dicTime: Dictionary, nodLight: DirectionalLight3D, resEnv
 			matSky.sky_cover_modulate = dicTime["east"]
 
 
+## What the wet roads mirror, by GameSettings.Reflections: nothing but the sky, or the streets round them
+## as seen on the screen, at half size (LOW) or full.
+static func set_reflections(resEnv: Environment, intQuality: int) -> void:
+	if resEnv == null:
+		return
+	resEnv.ssr_enabled = intQuality != GameSettings.Reflections.OFF
+	resEnv.ssr_max_steps = 96 if intQuality == GameSettings.Reflections.HIGH else 48
+	RenderingServer.environment_set_ssr_half_size(intQuality != GameSettings.Reflections.HIGH)
+
+
 ## A panorama of the sky with a thin line of light on the horizon in the east (+x), under a
 ## fainter, taller glow.
 static func _east_texture() -> ImageTexture:

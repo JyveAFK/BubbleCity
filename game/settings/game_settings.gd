@@ -8,8 +8,12 @@ extends RefCounted
 ## Adapted from SolarPunkGlider's GameSettings (desktop only: no touch controls).
 
 enum Detail { LOW, MEDIUM, HIGH }
+## What the wet roads show: OFF only the sky and the shine; LOW and HIGH the streets round them as well, and the
+## glow of the signs nearby (CityNight.set_reflections, CitySignLights).
+enum Reflections { OFF, LOW, HIGH }
 
 const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Medium", "High: far view, full detail"]
+const STR_REFLECTION_NAMES: Array[String] = ["Off: fastest", "Low", "High: sharper, more signs"]
 ## Actions the player can rebind, with their names on the options screen.
 const DIC_ACTIONS: Dictionary[String, String] = {
 	"fly_forward": "Fly forward", "fly_back": "Fly back", "fly_left": "Fly left", "fly_right": "Fly right",
@@ -35,6 +39,7 @@ static var intDetail: int = Detail.MEDIUM
 static var bolFullscreen: bool = false
 ## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
 static var bolPuddles: bool = true
+static var intReflections: int = Reflections.LOW
 ## Mouse look speed, as a multiple of the default.
 static var fltMouseSensitivity: float = 1.0
 static var bolInvertY: bool = false
@@ -51,6 +56,8 @@ static var intPreviousSeed: int = -1
 ## The time of night (CityNight.TimeOfNight), set on the title screen: a full night,
 ## the machine's own time (CLOCK), or frozen.
 static var intTimeOfNight: int = CityNight.TimeOfNight.FULL_NIGHT
+## The weather (CityWeather.Choice), set on the title screen: as it comes, or one kind all night.
+static var intWeather: int = CityWeather.Choice.ANY
 ## The region preset picked on the title screen (CityRegionPreset.STR_PRESET_PATHS): 0 keeps
 ## the one in the city settings.
 static var intRegionPreset: int = 0
@@ -126,12 +133,14 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "detail", intDetail)
 	objConfig.set_value("view", "fullscreen", bolFullscreen)
 	objConfig.set_value("view", "puddles", bolPuddles)
+	objConfig.set_value("view", "reflections", intReflections)
 	objConfig.set_value("fly", "mouse_sensitivity", fltMouseSensitivity)
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
 	objConfig.set_value("city", "seed", intCitySeed)
 	objConfig.set_value("city", "previous_seed", intPreviousSeed)
 	objConfig.set_value("city", "time_of_night", intTimeOfNight)
+	objConfig.set_value("city", "weather", intWeather)
 	objConfig.set_value("city", "region_preset", intRegionPreset)
 	objConfig.set_value("city", "route_kind", intRouteKind)
 	objConfig.set_value("city", "subway", bolSubway)
@@ -151,12 +160,14 @@ static func load_settings() -> void:
 	intDetail = clampi(int(objConfig.get_value("view", "detail", intDetail)), 0, STR_DETAIL_NAMES.size() - 1)
 	bolFullscreen = bool(objConfig.get_value("view", "fullscreen", bolFullscreen))
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
+	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
 	intCitySeed = clampi(int(objConfig.get_value("city", "seed", intCitySeed)), 0, INT_MAX_SEED)
 	intPreviousSeed = clampi(int(objConfig.get_value("city", "previous_seed", intPreviousSeed)), -1, INT_MAX_SEED)
 	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
+	intWeather = clampi(int(objConfig.get_value("city", "weather", intWeather)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)
 	intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", intRegionPreset)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
 	intRouteKind = clampi(int(objConfig.get_value("city", "route_kind", intRouteKind)), 0, CitySettings.RouteKind.WALL)
 	if int(objConfig.get_value("meta", "version", 1)) >= 2:

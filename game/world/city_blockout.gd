@@ -62,11 +62,13 @@ static func build(objData: CityCellData) -> Dictionary:
 	var dicHeights: Dictionary[Vector2i, Vector4] = {}
 	var dicCorners: Dictionary[Vector2i, float] = {}
 	var objInstances: CityInstances = CityInstances.new()
+	var objGlows: CityGlows = CityGlows.new()
 	for strName: String in STR_SURFACES:
 		dicBuilders[strName] = CityMeshBuilder.new()
 		dicBuilders[strName].objInstances = objInstances
 		if DIC_BUILDING.has(strName):
 			dicBuilders[strName].use_surface_uv(DIC_BUILDING[strName])
+			dicBuilders[strName].objGlows = objGlows
 		# The water sits at its own level, not on the hills (M4); everything else follows the ground.
 		if strName != "water" and strName != "subway":
 			dicBuilders[strName].use_terrain(vc2World.x, vc2World.y, dicHeights, dicCorners)
@@ -104,6 +106,7 @@ static func build(objData: CityCellData) -> Dictionary:
 					dicOut[strName + CityChunk.ARR_MATERIAL_SUFFIX[intI]] = arrBuilders[intI].arrays_building()
 		else:
 			dicOut[strName] = dicBuilders[strName].arrays()
+	objData.pckGlows = objGlows.to_array(dicBuilders["details"])
 	if not objInstances.is_empty():
 		dicOut["instances"] = objInstances.dicBuffers
 	return dicOut
