@@ -9,9 +9,9 @@ in Godot 4.8 with GDScript. This project covers the city generation only. The de
 **M1, infinite explorable city (flat blockout)** (this branch), on top of M0 (title,
 options, pause, loading cover, fly camera, city settings).
 
-Press Play. The title comes up over the empty ground. The seed starts at the time of this
-launch as HHMMSS (05:30:12 is 53012) and is saved straight away; **Now** sets it to the time
-again, **Previous** brings back the last launch's seed, **Random** rolls one. Pick a time of
+Press Play. The title comes up over the empty ground. The seed starts at 1 and stays
+as you last set it, from launch to launch; **Now** sets it to the time as HHMMSS (05:30:12 is
+53012), **Previous** brings back the seed before the last change, **Random** rolls one. Pick a time of
 night, or **the machine's clock** to follow the real time of day (it keeps following it while
 you play), and a region preset (or keep the city settings' own, Endless). Then Start.
 

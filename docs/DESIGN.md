@@ -40,9 +40,9 @@ Decided (Jyve, 2026-12-18):
 - Style: cyberpunk with a hint of fantasy (Shadowrun-like in spirit).
 - Code: VehicleControllers' type prefixes plus explicit types, e.g.
   `var intHealth: int = 100`, never `:=`.
-- Seed and time (Jyve, 2026-12-19, with M1): each new launch starts the seed at the time
-  on the machine's clock as HHMMSS, saved at once (the previous launch's seed can be brought
-  back). The time-of-night picker also offers a full night and machine time ("Night and dawn (as built)").
+- Seed and time: the seed starts at 1 and stays the same from launch to launch until the player
+  changes it on the title screen (Jyve, 2026-12-26; before that it was the time of the launch). The
+  seed before the last change can be brought back. The time-of-night picker also offers a full night and machine time ("Night and dawn (as built)").
   A "Middle of the day" choice (overcast daylight) was added after M2 for looking at the
   city in daylight; the title row is now "Time of day".
 - The Sun and WorldEnvironment are nodes in the scenes (with a shared environment

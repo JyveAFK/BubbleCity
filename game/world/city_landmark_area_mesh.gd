@@ -281,8 +281,15 @@ static func _slum_tower(objSite: CityLandmarkMesh.Site, fltJoin: float) -> void:
 		var vc2In: Vector2 = Vector2(objSite.roll(14 + intT), objSite.roll(18 + intT)) * 3.0 - Vector2.ONE * 1.0
 		if intT == 0:
 			vc2In = Vector2.ZERO
-		CityLandmarkMesh._mass(objSite, CityLandmarkMesh._rect(objSite, (objSite.roll(22 + intT) - 0.5) * vc2In.x, (objSite.roll(26 + intT) - 0.5) * vc2In.y, fltW - vc2In.x, fltD - vc2In.y),
-			fltY, fltTop, _pick(objSite, COL_SLUM, 30 + intT), CityBuildings.WindowStyle.OFFICE)
+		var pckTier: PackedVector2Array = CityLandmarkMesh._rect(objSite, (objSite.roll(22 + intT) - 0.5) * vc2In.x, (objSite.roll(26 + intT) - 0.5) * vc2In.y, fltW - vc2In.x, fltD - vc2In.y)
+		var colTier: Color = _pick(objSite, COL_SLUM, 30 + intT)
+		CityLandmarkMesh._mass(objSite, pckTier, fltY, fltTop, colTier, CityBuildings.WindowStyle.OFFICE)
+		if intT > 0:
+			# It can stand out over the one below: closed underneath, or you see into it.
+			var intWas: int = objSite.objBig.intPart
+			objSite.objBig.intPart = CityMeshBuilder.Part.ROOF
+			CityPeopleMeshOthers._underside(objSite.objBig, pckTier, CityLandmarkMesh.Y_SLAB + fltY, colTier.darkened(0.2))
+			objSite.objBig.intPart = intWas
 		fltY = fltTop
 	# Balcony cages, sheds and patches of tin on all four sides: some of them run up several floors.
 	var intStuck: int = clampi(roundi((fltW + fltD) * fltH / 75.0), 6, 15)

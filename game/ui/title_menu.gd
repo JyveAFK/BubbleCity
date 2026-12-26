@@ -1,7 +1,7 @@
 class_name TitleMenu
 extends Control
-## The title screen card, over the empty city ground at night: pick the city's seed (it starts
-## at the time of this launch, HHMMSS; Previous brings back the last launch's), the time of
+## The title screen card, over the empty city ground at night: pick the city's seed (it stays
+## as it was last set, 1 to begin with; Previous brings back the one before), the time of
 ## night (CityNight.ARR_TITLE_ORDER; the view behind eases to it), the weather and the region preset, then Start. Options opens the settings card. Adapted from SolarPunkGlider's title menu
 ## (desktop only).
 
@@ -36,7 +36,7 @@ func _ready() -> void:
 	nodSeedRow.add_child(Ui.button("Now", func() -> void: nodSeedBox.value = GameSettings.time_seed()))
 	if GameSettings.intPreviousSeed >= 0:
 		var nodPrevious: Button = Ui.button("Previous", func() -> void: nodSeedBox.value = GameSettings.intPreviousSeed)
-		nodPrevious.tooltip_text = "The seed the last launch used: %d" % GameSettings.intPreviousSeed
+		nodPrevious.tooltip_text = "The seed before this one: %d" % GameSettings.intPreviousSeed
 		nodSeedRow.add_child(nodPrevious)
 	nodSeedRow.add_child(Ui.button("Random", func() -> void: nodSeedBox.value = randi() % 100000))
 	nodColumn.add_child(Ui.row("City seed", nodSeedRow, 160.0))
