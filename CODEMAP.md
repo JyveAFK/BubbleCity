@@ -36,7 +36,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
-- `city_highways.gd`: the big loops, as highways or giant walls: regions, whole routes (curve, height, ramps, crossings), interchanges and their one-way links, steeper and winding round the sides in the mountains; where walls stand, their gates and corners, and where downtown highways end at one; `near()` gives what reaches a district (docs/DESIGN.md "Highways and walls").
+- `city_highways.gd`: the big loops, as highways or giant walls: regions, whole routes (curve, height, ramps, crossings), interchanges and their one-way links, steeper and winding round the sides in the mountains; where walls stand, their gates and corners, and where downtown highways end at one; `near()` gives what reaches a district, `road_below()` the lane under a spot (docs/DESIGN.md "Highways and walls").
 - `city_highway_streets.gd`: fits a district's streets round the highways and giant walls: frontage roads, junctions where streets end, roads under the deck, ramp feet, cleared lots.
 - `city_sea_wall.gd`: the optional giant sea wall (walled cities): tells sea from lakes, the pieces of wall in a district, and the openings bridges need.
 - `city_sewer.gd`: the storm drains of one cell (M7): tunnels under every arterial, diagonal and street, trench entrances in low lots, where tunnel walls open into each other, `carve` (holes in the road sheet and slabs). Stored in `CityCellData.objSewer`; made at the end of `make_cell`.
@@ -53,7 +53,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/player/ (getting around, M5)
 
-- `city_player.gd`: the hub. F to the street or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera, being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
+- `city_player.gd`: the hub. F to the street (or the highway below the camera) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera, being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
 - `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball with a smaller ball and other values.
 - `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains). `walk_controller.gd`: walking, jumping, stepping up kerbs.
 - `player_models.gd`: placeholder person, bicycle, hoverbike and car, built in code.

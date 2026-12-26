@@ -1,8 +1,8 @@
 class_name CityPlayer
 extends Node3D
 ## Getting around the city (M5): on foot, by bicycle, hoverbike or car. The world starts with
-## the fly camera; F steps down to the nearest street (or, below the ground, to the floor under
-## the camera) with the vehicles parked alongside, and F again flies off.
+## the fly camera; F steps down to the nearest street (or, over a highway, onto it; below the
+## ground, to the floor under the camera) with the vehicles parked alongside, and F again flies off.
 ##
 ## This node owns the person and the three vehicles, passes them the keys and pad, gets on and
 ## off, and carries the world's FlyCamera behind whichever is in use. The camera stays the one
@@ -86,6 +86,8 @@ var fltPlaceZ: float = 0.0
 ## Look for a floor below this height; NAN: at the street.
 var fltPlaceY: float = NAN
 var fltPlaceHeading: float = 0.0
+## A highway under the spot and below this height comes before the streets; NAN: streets only.
+var fltPlaceOver: float = NAN
 var bolPlaceRoad: bool = false
 var bolPlaceVehicles: bool = false
 var fltWaited: float = 0.0
@@ -174,18 +176,20 @@ func toggle_play() -> void:
 	fltCamYaw = nodCamera.fltYaw
 	fltCamPitch = FLT_CAM_PITCH
 	var vc3Cam: Vector3 = nodCamera.global_position
-	if arrPlaced[intMode] and _body(intMode).global_position.distance_to(vc3Cam) < 30.0:
-		_set_live(intMode, true) # Still right here: carry on.
-		return
 	var fltX: float = nodOrigin.world_x(vc3Cam.x)
 	var fltZ: float = nodOrigin.world_z(vc3Cam.z)
+	if arrPlaced[intMode] and _body(intMode).global_position.distance_to(vc3Cam) < 30.0:
+		var arrDeck: Array[float] = _highway_below(fltX, fltZ, vc3Cam.y)
+		if arrDeck.is_empty() or _body(intMode).global_position.y > arrDeck[2] - 2.5:
+			_set_live(intMode, true) # Still right here (not under the highway the camera is over): carry on.
+			return
 	if arrPlaced[intMode] and intMode != Mode.FOOT:
 		_set_live(intMode, false)
 	_use(Mode.FOOT)
 	if vc3Cam.y < CityGen.ground_height(fltX, fltZ) - FLT_UNDERGROUND:
 		place_at(fltX, fltZ, vc3Cam.y, false, true)
 	else:
-		place_at(fltX, fltZ, NAN, true, true)
+		place_at(fltX, fltZ, NAN, true, true, vc3Cam.y)
 
 
 func stop_playing() -> void:
@@ -211,12 +215,14 @@ func capture_mouse() -> void:
 
 ## Puts whoever is playing at world x, z as soon as the city there is solid. fltY NAN: on the
 ## street; otherwise on the first floor below that height. bolRoad: on the nearest road to it.
-## bolVehicles: the vehicles come too.
-func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles: bool) -> void:
+## bolVehicles: the vehicles come too. fltOver (with bolRoad): on a highway instead, if there is
+## one there below this height.
+func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles: bool, fltOver: float = NAN) -> void:
 	_set_live(intMode, false)
 	fltPlaceX = fltX
 	fltPlaceZ = fltZ
 	fltPlaceY = fltY
+	fltPlaceOver = fltOver
 	fltPlaceHeading = fltCamYaw
 	bolPlaceRoad = bolRoad
 	bolPlaceVehicles = bolVehicles
@@ -501,7 +507,7 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 func _respawn(strWhy: String) -> void:
 	say(strWhy)
 	var vc3At: Vector3 = _body(intMode).global_position
-	place_at(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z), NAN, true, false)
+	place_at(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z), NAN, true, false, vc3At.y + 1.0)
 
 
 ## The water's height at a scene position, or NAN: none, or far overhead (the subway).
@@ -523,12 +529,24 @@ func _try_place(fltDelta: float) -> void:
 		return
 	if bolPlaceRoad:
 		bolPlaceRoad = false
+		var arrDeck: Array[float] = _highway_below(fltPlaceX, fltPlaceZ, fltPlaceOver)
+		fltPlaceOver = NAN # Once only: if there is no floor there after all, the street.
+		if not arrDeck.is_empty():
+			fltPlaceX = arrDeck[0]
+			fltPlaceZ = arrDeck[1]
+			fltPlaceY = arrDeck[2] + 2.0
+			fltPlaceHeading = arrDeck[3]
+			intSettle = 0
+			return # The lane may be in the next district.
 		var arrRoad: Array[float] = _nearest_road(fltPlaceX, fltPlaceZ)
 		if not arrRoad.is_empty():
 			fltPlaceX = arrRoad[0]
 			fltPlaceZ = arrRoad[1]
 			fltPlaceHeading = arrRoad[2]
-		elif bolHasSafe:
+		elif bolHasSafe and _ground_ready(fltSafeX, fltSafeZ):
+			# Only if it is near: a district far from the camera is never built, so waiting for it
+			# would hold the camera here until the wait runs out. Once only, like the highway.
+			bolHasSafe = false
 			fltPlaceX = fltSafeX
 			fltPlaceY = fltSafeY
 			fltPlaceZ = fltSafeZ
@@ -573,6 +591,20 @@ func _ray(vc3From: Vector3, vc3To: Vector3) -> Dictionary:
 
 func _own_rids() -> Array[RID]:
 	return [nodWalker.get_rid(), nodHoverbike.get_rid(), nodBicycle.nodBall.get_rid(), nodCar.nodBall.get_rid()]
+
+
+## The highway road under world x, z and below height fltY (NAN: none wanted), if its district is
+## built: [world x, world z, surface height, heading] in a lane there; empty if there is none.
+func _highway_below(fltX: float, fltZ: float, fltY: float) -> Array[float]:
+	var nodChunk: CityChunk = _chunk(objLayout.cell_at(fltX, fltZ))
+	if nodChunk == null or is_nan(fltY):
+		return []
+	var objData: CityCellData = nodChunk.objData
+	var arrOut: Array[float] = CityHighways.road_below(objData, Vector2(fltX - objData.fltOriginX, fltZ - objData.fltOriginZ), fltY)
+	if not arrOut.is_empty():
+		arrOut[0] += objData.fltOriginX
+		arrOut[1] += objData.fltOriginZ
+	return arrOut
 
 
 ## The nearest spot on a road to world x, z, in the lane you drive in, from the districts round

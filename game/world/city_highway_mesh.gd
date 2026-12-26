@@ -284,7 +284,7 @@ static func _ramp(objRoute: CityHighways.Route, objA: Cut, objB: Cut, intK: int,
 	var fltHalf: float = objRoute.fltHalf
 	var fltMidA: float = objRoute.ramp_side(fltU0)
 	var fltMidB: float = objRoute.ramp_side(fltU1)
-	var fltMeets: float = _ramp_top(objRoute, intK, objA.vc2N.dot(CityHighways.right_of(objRoute.pckT[intK])) > 0.0)
+	var fltMeets: float = objRoute.ramp_top((objRoute.pckS[intK] + objRoute.pckS[intK + 1]) * 0.5, objA.vc2N.dot(CityHighways.right_of(objRoute.pckT[intK])) > 0.0)
 	var objRa: Cut = _ramp_cut(objRoute, objA, fltU0, fltMidA, fltMeets, objOut)
 	var objRb: Cut = _ramp_cut(objRoute, objB, fltU1, fltMidB, fltMeets, objOut)
 	var fltPar: float = CityHighways.FLT_PARAPET
@@ -311,22 +311,6 @@ static func _ramp(objRoute: CityHighways.Route, objA: Cut, objB: Cut, intK: int,
 		_barrier(objRa, objRb, fltInA + 0.2, fltInB + 0.2, 0.4, objOut)
 	if intK % INT_PILLAR_EVERY == 1 and fltMid < CityHighways.FLT_RAMP_CLEAR:
 		_pillar(objRa, objRb, fltHalf + fltWide, CityHighways.FLT_RAMP_WIDTH, CityHighways.FLT_LINK_THICKNESS, objOut)
-
-
-## The height of the carriageway (right or left) where the ramp that stretch intK is on leaves
-## it, so the ramp climbs evenly to there whatever the deck does on the way.
-static func _ramp_top(objRoute: CityHighways.Route, intK: int, bolRight: bool) -> float:
-	var fltS: float = (objRoute.pckS[intK] + objRoute.pckS[intK + 1]) * 0.5
-	var intRamp: int = 0
-	for intI: int in range(1, objRoute.pckRamps.size()):
-		if absf(fltS - objRoute.pckRamps[intI]) < absf(fltS - objRoute.pckRamps[intRamp]):
-			intRamp = intI
-	var fltX: float = objRoute.pckRamps[intRamp]
-	var fltAt: float = fltX + objRoute.ramp_reach(intRamp, CityHighways.FLT_RAMP_CLEAR) * signf(fltS - fltX)
-	var fltK: float = clampf((fltAt - objRoute.pckS[0]) / (objRoute.pckS[1] - objRoute.pckS[0]), 0.0, float(objRoute.pckS.size() - 1))
-	var intAt: int = mini(floori(fltK), objRoute.pckS.size() - 2)
-	var pckTop: PackedFloat32Array = objRoute.pckTopR if bolRight else objRoute.pckTopL
-	return lerpf(pckTop[intAt], pckTop[intAt + 1], fltK - float(intAt))
 
 
 ## fltMeets: the deck's height where the ramp leaves it.
