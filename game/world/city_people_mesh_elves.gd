@@ -66,6 +66,11 @@ static func _bell(objOut: CityMeshBuilder, vc3Foot: Vector3, fltR: float, fltHig
 	for vc2P: Vector2 in [Vector2(1.0, 0.0), Vector2(1.06, 0.1), Vector2(0.92, 0.26), Vector2(0.55, 0.42), Vector2(0.24, 0.55), Vector2(0.09, 0.72), Vector2(0.0, 1.0)]:
 		pckProfile.append(Vector2(vc2P.x * fltR, vc2P.y * fltHigh))
 	_lathe(objOut, vc3Foot, pckProfile, intSides, colIn)
+	# Closed underneath, where it is wider than what it stands on.
+	for intI: int in range(intSides):
+		var fltA: float = TAU * float(intI) / float(intSides)
+		var fltB: float = TAU * float(intI + 1) / float(intSides)
+		objOut.tri_out(vc3Foot, vc3Foot + Vector3(cos(fltA), 0.0, sin(fltA)) * fltR, vc3Foot + Vector3(cos(fltB), 0.0, sin(fltB)) * fltR, Vector3.DOWN, colIn)
 
 
 ## The same bend with intCuts pieces between each two points in place of one straight one.
@@ -325,16 +330,20 @@ static func high_elf(objSite: CityPeopleMesh.Site) -> void:
 	var fltAt: float = lerpf(0.22, 0.34, objSite.roll(1)) if objSite.roll(2) < 0.5 else lerpf(0.66, 0.78, objSite.roll(1))
 	var fltHalf: float = clampf(2.2 / maxf(objSite.fltFront, 1.0), 0.06, 0.14)
 	var pckCore: PackedVector2Array = PMesh._between(objSite.pckLot, objSite.vc2Along, fltAt - fltHalf, fltAt + fltHalf)
-	pckCore = PMesh._between(pckCore, objSite.vc2Out, 0.12, 1.0) if pckCore.size() >= 3 else pckCore
+	var fltBack: float = clampf(objSite.fltDeep * 0.22, 0.8, 2.6)
+	# How far the trays draw in by the top.
+	var fltSlim: float = (0.5 if bolTower else 0.2) * objSite.fltDeep * 0.6
+	# Its back ends inside the glass of even the top storey: level with any of them, the two flicker.
+	var fltCoreIn: float = (0.05 + fltSlim + fltBack + 0.3) / maxf(objSite.fltDeep, 1.0)
+	pckCore = PMesh._between(pckCore, objSite.vc2Out, fltCoreIn, 1.0) if pckCore.size() >= 3 else pckCore
 	var fltRoof: float = objSite.fltTop - clampf(fltH * 0.12, 0.6, 5.0)
 	var intTrays: int = maxi(0, roundi((fltRoof - fltFoot) / (3.6 if not bolTower else 10.5)))
 	var fltEach: float = (fltRoof - fltFoot) / float(maxi(intTrays, 1))
-	var fltBack: float = clampf(objSite.fltDeep * 0.22, 0.8, 2.6)
 	var pckRoof: PackedVector2Array = objSite.pckLot
 	for intI: int in range(intTrays):
 		var fltY0: float = fltFoot + fltEach * float(intI)
 		# Every other tray stops short of one end, turn and turn about; towers slim down as they rise.
-		var fltThin: float = float(intI) / float(intTrays) * (0.5 if bolTower else 0.2) * objSite.fltDeep * 0.6
+		var fltThin: float = float(intI) / float(intTrays) * fltSlim
 		var pckTray: PackedVector2Array = PMesh._inset(objSite.pckLot, 0.05 + fltThin)
 		if pckTray.size() < 3:
 			pckTray = pckRoof

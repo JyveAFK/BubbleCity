@@ -20,6 +20,9 @@ const COL_METAL: Color = Color(0.4, 0.38, 0.36, 0.0)
 ## How far a bridge's ends run into the houses, and how far its arch comes down their walls.
 const FLT_INTO: float = 0.3
 const FLT_ARCH: float = 2.4
+## How far a bridge's sides stand in from its houses' (they are as wide as CityCrossings has the
+## bridge), metres: level with them, the two walls flicker where it runs into them.
+const FLT_BRIDGE_IN: float = 0.65
 
 
 static func build(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityMeshBuilder, objFine: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
@@ -97,11 +100,12 @@ static func _solid_floor(objCol: CityMeshBuilder, pckPoly: PackedVector2Array, f
 
 static func _bridge(objData: CityCellData, objCrossing: CityCellData.Crossing, objBig: CityMeshBuilder, objFine: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var bolTerrain: bool = objBig.bolTerrain
+	var fltWide: float = objCrossing.fltWide - 2.0 * FLT_BRIDGE_IN
 	var pckOver: PackedVector2Array = objCrossing.outline(objCrossing.fltHalf, objCrossing.fltWide)
 	var fltLift: float = _ground(objBig, pckOver).y + objCrossing.fltUnder - Y_SLAB
 	var fltShare: float = WMesh.ARR_WALL_SHARE[objCrossing.intPeople]
 	var fltEave: float = Y_SLAB + CityCrossings.FLT_BRIDGE_WALLS
-	var pckBody: PackedVector2Array = objCrossing.outline(objCrossing.fltHalf + FLT_INTO, objCrossing.fltWide)
+	var pckBody: PackedVector2Array = objCrossing.outline(objCrossing.fltHalf + FLT_INTO, fltWide)
 	var objSite: CityPeopleMesh.Site = _site(objCrossing, pckBody, fltLift, CityCrossings.FLT_BRIDGE_WALLS / fltShare, objBig, objFine, objCol,
 		CityBuildings.lot_colour(objData, objCrossing.objLotA), 1)
 	if objBig.bolSurfaceUv and objCrossing.objLotA.fltHeight >= CityBlockout.FLT_TALL:
@@ -111,11 +115,11 @@ static func _bridge(objData: CityCellData, objCrossing: CityCellData.Crossing, o
 	WMesh._roof(objSite, fltEave, objCrossing.objLotA)
 	# What it stands on.
 	PMesh._stone(objSite, objBig)
-	PMesh._slab(objBig, objCrossing.outline(objCrossing.fltHalf + FLT_INTO, objCrossing.fltWide + 0.4), Y_SLAB - 0.35, Y_SLAB + 0.4, colStone)
+	PMesh._slab(objBig, objCrossing.outline(objCrossing.fltHalf + FLT_INTO, fltWide + 0.4), Y_SLAB - 0.35, Y_SLAB + 0.4, colStone)
 	_solid_floor(objCol, pckBody, Y_SLAB - 0.35)
 	var fltRise: float = FLT_ARCH if objSite.intPeople != CityPeople.Kind.DARK_ORDER else FLT_ARCH * 0.6
-	WMesh._arch(objSite, FLT_INTO, objSite.fltFront - FLT_INTO, objCrossing.fltWide, Y_SLAB - 0.3, colStone, Y_SLAB - 0.3 - fltRise, false)
-	_lanterns(objSite, objCrossing.fltWide)
+	WMesh._arch(objSite, FLT_INTO, objSite.fltFront - FLT_INTO, fltWide, Y_SLAB - 0.3, colStone, Y_SLAB - 0.3 - fltRise, false)
+	_lanterns(objSite, fltWide)
 	_lower([objBig, objFine, objCol], bolTerrain)
 
 

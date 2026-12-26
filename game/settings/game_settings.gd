@@ -29,7 +29,10 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 const STR_BUSES: Array[String] = ["Music", "Effects"]
 const STR_PATH: String = "user://settings.cfg"
 ## 2: the subway starts off, so a choice saved by an older version is not read.
-const INT_SETTINGS_VERSION: int = 2
+## 3: the seed starts at INT_FIRST_SEED and stays; older versions saved the clock's.
+const INT_SETTINGS_VERSION: int = 3
+## The seed until the player picks another.
+const INT_FIRST_SEED: int = 1
 ## The seed's range on the title screen.
 const INT_MAX_SEED: int = 99999999
 
@@ -47,12 +50,13 @@ static var bolInvertY: bool = false
 static var fltFlySpeed: float = 20.0
 
 # --- The next session ---
-## The city's master seed (CitySettings.intMasterSeed), set on the title screen. Each new
-## launch starts it at the time on the machine's clock as HHMMSS (05:30:12 is 53012), and
-## saves it straight away (new_launch_seed()).
-static var intCitySeed: int = 2026
-## The seed the previous launch ended with, so the title can bring it back (-1: none yet).
+## The city's master seed (CitySettings.intMasterSeed), set on the title screen. It is saved,
+## and stays the same from launch to launch until the player changes it.
+static var intCitySeed: int = INT_FIRST_SEED
+## The seed saved before the last change, so the title can bring it back (-1: none yet).
 static var intPreviousSeed: int = -1
+## The seed in user://settings.cfg (-1: none yet).
+static var intSavedSeed: int = -1
 ## The time of night (CityNight.TimeOfNight), set on the title screen: a full night,
 ## the machine's own time (CLOCK), or frozen.
 static var intTimeOfNight: int = CityNight.TimeOfNight.FULL_NIGHT
@@ -71,8 +75,6 @@ static var bolSewers: bool = false
 
 static var dicDefaultEvents: Dictionary[String, Array] = {}
 static var bolSetUp: bool = false
-## True once settings were read from user://settings.cfg (false on the very first launch).
-static var bolLoaded: bool = false
 
 
 ## Loads saved settings and sets up input actions and audio buses, the first time only.
@@ -85,18 +87,7 @@ static func setup() -> void:
 		dicDefaultEvents[strAction] = InputMap.action_get_events(strAction).duplicate()
 	_make_buses()
 	load_settings()
-	new_launch_seed()
 	apply()
-
-
-## A new launch: the seed becomes the time now as HHMMSS, and is saved at once. The seed the
-## last launch ended with is kept in intPreviousSeed.
-static func new_launch_seed() -> void:
-	var intNow: int = time_seed()
-	if bolLoaded and intCitySeed != intNow:
-		intPreviousSeed = intCitySeed
-	intCitySeed = intNow
-	save_settings()
 
 
 ## The machine's time now as a seed: HHMMSS read as a number (05:30:12 is 53012).
@@ -126,6 +117,9 @@ static func view_distance() -> float:
 
 
 static func save_settings() -> void:
+	if intSavedSeed >= 0 and intCitySeed != intSavedSeed:
+		intPreviousSeed = intSavedSeed
+	intSavedSeed = intCitySeed
 	var objConfig: ConfigFile = ConfigFile.new()
 	objConfig.set_value("meta", "version", INT_SETTINGS_VERSION)
 	for strBus: String in dicVolume:
@@ -154,7 +148,6 @@ static func load_settings() -> void:
 	var objConfig: ConfigFile = ConfigFile.new()
 	if objConfig.load(STR_PATH) != OK:
 		return
-	bolLoaded = true
 	for strBus: String in dicVolume:
 		dicVolume[strBus] = float(objConfig.get_value("volume", strBus, dicVolume[strBus]))
 	intDetail = clampi(int(objConfig.get_value("view", "detail", intDetail)), 0, STR_DETAIL_NAMES.size() - 1)
@@ -164,8 +157,13 @@ static func load_settings() -> void:
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
-	intCitySeed = clampi(int(objConfig.get_value("city", "seed", intCitySeed)), 0, INT_MAX_SEED)
-	intPreviousSeed = clampi(int(objConfig.get_value("city", "previous_seed", intPreviousSeed)), -1, INT_MAX_SEED)
+	if int(objConfig.get_value("meta", "version", 1)) >= 3:
+		intCitySeed = clampi(int(objConfig.get_value("city", "seed", intCitySeed)), 0, INT_MAX_SEED)
+		intSavedSeed = intCitySeed
+		intPreviousSeed = clampi(int(objConfig.get_value("city", "previous_seed", intPreviousSeed)), -1, INT_MAX_SEED)
+	else:
+		# The clock's, from an older version: only Previous brings it back.
+		intPreviousSeed = clampi(int(objConfig.get_value("city", "seed", intPreviousSeed)), -1, INT_MAX_SEED)
 	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
 	intWeather = clampi(int(objConfig.get_value("city", "weather", intWeather)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)
 	intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", intRegionPreset)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)

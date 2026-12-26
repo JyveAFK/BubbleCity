@@ -40,9 +40,9 @@ Decided (Jyve, 2026-12-18):
 - Style: cyberpunk with a hint of fantasy (Shadowrun-like in spirit).
 - Code: VehicleControllers' type prefixes plus explicit types, e.g.
   `var intHealth: int = 100`, never `:=`.
-- Seed and time (Jyve, 2026-12-19, with M1): each new launch starts the seed at the time
-  on the machine's clock as HHMMSS, saved at once (the previous launch's seed can be brought
-  back). The time-of-night picker also offers a full night and machine time ("Night and dawn (as built)").
+- Seed and time: the seed starts at 1 and stays the same from launch to launch until the player
+  changes it on the title screen (Jyve, 2026-12-26; before that it was the time of the launch). The
+  seed before the last change can be brought back. The time-of-night picker also offers a full night and machine time ("Night and dawn (as built)").
   A "Middle of the day" choice (overcast daylight) was added after M2 for looking at the
   city in daylight; the title row is now "Time of day".
 - The Sun and WorldEnvironment are nodes in the scenes (with a shared environment
@@ -1280,6 +1280,7 @@ the people's own towers stands on the floors between them.
 - **Mesh** (`CityCrossingMesh`): built once a crossing, not by lot, from the walled block's gatehouse and arches
   (`CityWalledMesh`) and the people's own building shapes on a raised pad. UV1 in metres and the stone, metal and
   struts materials apply. Hanging cables keep 5 m clear.
+  A bridge's sides stand 0.65 m in from its houses' (`FLT_BRIDGE_IN`), so the two walls don't flicker at the joins.
 - **Cost**: 2.4% more triangles on average in a district that has one (141 measured, from 1.4% fewer to 14.9% more). Not timed on a real graphics card.
 - **With both settings at 0** the city is exactly as it was before (64 districts compared).
 - **Finding them**: "Bridged blocks" and "Gate tower" in "Find nearest", and both are named on the map.

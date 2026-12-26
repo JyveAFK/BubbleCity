@@ -38,6 +38,8 @@ const COL_BONE: Color = Color(0.72, 0.66, 0.52, 0.02)
 const COL_TIMBER: Color = Color(0.13, 0.08, 0.05, 0.0)
 const COL_SHINGLE: Color = Color(0.09, 0.075, 0.07, 0.0)
 const COL_CONCRETE: Color = Color(0.3, 0.29, 0.27, 0.0)
+## How far under the top of an orc slab's brow its walls stop, metres.
+const FLT_UNDER_BROW: float = 0.15
 const COL_ORC_RED: Color = Color(0.72, 0.05, 0.03, 0.0)
 const COL_ORC_PALE: Color = Color(0.82, 0.78, 0.68, 0.0)
 const COL_CORPORATE: Color = Color(0.25, 0.75, 1.0, 3.0)
@@ -562,7 +564,9 @@ static func _orc(objSite: Site) -> void:
 		var pckSlab: PackedVector2Array = _inset(pckBody, 0.7 if intI % 2 == 0 else minf(1.9, objSite.fltDeep * 0.35))
 		if pckSlab.size() < 3:
 			continue
-		_mass(objSite, pckSlab, fltY0 + fltGap, fltY1, colBody if intI % 2 == 0 else colBody.lerp(colOdd, 0.6), CityBuildings.WindowStyle.SLOT)
+		# Its walls stop a little short of the brow's top, or its roof and the brow's flicker. Solid all the way up.
+		_mass(objSite, pckSlab, fltY0 + fltGap, fltY1 - FLT_UNDER_BROW, colBody if intI % 2 == 0 else colBody.lerp(colOdd, 0.6), CityBuildings.WindowStyle.SLOT, false)
+		objSite.objCol.prism(pckSlab, fltY0 + fltGap, fltY1, Color.WHITE, Color.WHITE, false, 0.0)
 		# Its floor and its brow run out to the edge of the lot.
 		_stone(objSite, objSite.objBig)
 		_slab(objSite.objBig, pckBody, fltY0 + fltGap, fltY0 + fltGap + 0.5, colBody.lightened(0.08))
@@ -678,6 +682,10 @@ static func _goblin(objSite: Site, bolShop: bool) -> void:
 				if pckRoof.size() < 3:
 					pckRoof = _inset(objSite.pckLot, objSite.fltDeep * 0.2)
 			_mass(objSite, pckRoof, fltY, fltTo, objSite.colWall.lightened(0.06 * float(intI % 3)), CityBuildings.WindowStyle.WORKS)
+			if intI > 0:
+				# It can stand out over the one below.
+				_stone(objSite, objSite.objBig)
+				CityPeopleMeshOthers._underside(objSite.objBig, pckRoof, fltY, objSite.colWall)
 			_metal(objSite, objSite.objBig)
 			_slab(objSite.objBig, _inset(pckRoof, -0.15), fltTo - 0.35, fltTo + 0.2, COL_METAL)
 			if intI > 0:

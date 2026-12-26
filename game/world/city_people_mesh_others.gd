@@ -48,6 +48,13 @@ static func _skirt(objOut: CityMeshBuilder, pckLow: PackedVector2Array, fltY0: f
 	return true
 
 
+## The underside of a roof that stands out past its walls: without it you see up through the gap.
+static func _underside(objOut: CityMeshBuilder, pckEaves: PackedVector2Array, fltY: float, colIn: Color) -> void:
+	for intI: int in range(1, pckEaves.size() - 1):
+		objOut.tri_out(Vector3(pckEaves[0].x, fltY, pckEaves[0].y), Vector3(pckEaves[intI].x, fltY, pckEaves[intI].y),
+			Vector3(pckEaves[intI + 1].x, fltY, pckEaves[intI + 1].y), Vector3.DOWN, colIn)
+
+
 ## A pointed roof: every edge of an outline up to one spot.
 static func _peak(objOut: CityMeshBuilder, pckLow: PackedVector2Array, fltY0: float, vc3Tip: Vector3, colIn: Color) -> void:
 	for intI: int in range(pckLow.size()):
@@ -106,6 +113,7 @@ static func troll(objSite: CityPeopleMesh.Site) -> void:
 			_troll_top(objSite, pckEaves, fltWall - 0.3, objSite.fltTop + (fltPeak * 0.35 if objSite.fltOver > 0.0 else 0.0), vc2C, colRoof)
 			break
 		_skirt(objBig, pckEaves, fltWall - 0.35, pckNext, fltTo + fltRoof * 0.3, colRoof)
+		_underside(objBig, pckEaves, fltWall - 0.35, colRoof)
 		PMesh._light(objSite, objBig, intI)
 		PMesh._slab(objBig, PMesh._inset(pckTier, -0.05), fltWall - 0.75, fltWall - 0.6, objSite.colLight * Color(1.0, 1.0, 1.0, 0.5), false)
 		pckTier = pckNext
@@ -142,11 +150,13 @@ static func _troll_top(objSite: CityPeopleMesh.Site, pckEaves: PackedVector2Arra
 	for vc2P: Vector2 in pckEaves:
 		pckNeck.append(vc2C + (vc2P - vc2C) * 0.26)
 	_skirt(objBig, pckEaves, fltY, pckNeck, fltY + fltRise * 0.46, colRoof)
+	_underside(objBig, pckEaves, fltY, colRoof)
 	PMesh._slab(objBig, pckNeck, fltY + fltRise * 0.44, fltY + fltRise * 0.58, PMesh.COL_TIMBER, false)
 	var pckCap: PackedVector2Array = PackedVector2Array()
 	for vc2P: Vector2 in pckEaves:
 		pckCap.append(vc2C + (vc2P - vc2C) * 0.36)
 	_peak(objBig, pckCap, fltY + fltRise * 0.55, Vector3(vc2C.x, fltTop, vc2C.y), colRoof)
+	_underside(objBig, pckCap, fltY + fltRise * 0.55, colRoof)
 	PMesh._light(objSite, objBig, 9)
 	PMesh._slab(objBig, PMesh._inset(pckNeck, -0.04), fltY + fltRise * 0.49, fltY + fltRise * 0.53, objSite.colLight, false)
 	PMesh._struts(objSite, objSite.objTrim)
@@ -368,7 +378,8 @@ static func _mindflayer_hump(objSite: CityPeopleMesh.Site, pckBody: PackedVector
 	var objBig: CityMeshBuilder = objSite.objBig
 	var fltRise: float = objSite.fltTop - fltY
 	PMesh._metal(objSite, objBig)
-	var pckLow: PackedVector2Array = PMesh._inset(pckBody, -0.4)
+	# From the wall's own top edge, so there is no gap to see up into from the street.
+	var pckLow: PackedVector2Array = CityGeom.positive(pckBody)
 	var vc2C: Vector2 = CityGeom.centroid(pckBody)
 	var arrShape: Array[Vector2] = [Vector2(1.0, 0.0), Vector2(0.84, 0.55), Vector2(0.45, 0.9)]
 	var pckWas: PackedVector2Array = pckLow
@@ -376,7 +387,7 @@ static func _mindflayer_hump(objSite: CityPeopleMesh.Site, pckBody: PackedVector
 		var pckNow: PackedVector2Array = PackedVector2Array()
 		for vc2P: Vector2 in pckLow:
 			pckNow.append(vc2C + (vc2P - vc2C) * arrShape[intI].x)
-		_skirt(objBig, pckWas, fltY + 0.3 + fltRise * arrShape[intI - 1].y, pckNow, fltY + 0.3 + fltRise * arrShape[intI].y, COL_METAL)
+		_skirt(objBig, pckWas, fltY if intI == 1 else fltY + 0.3 + fltRise * arrShape[intI - 1].y, pckNow, fltY + 0.3 + fltRise * arrShape[intI].y, COL_METAL)
 		pckWas = pckNow
 	_peak(objBig, pckWas, fltY + 0.3 + fltRise * 0.9, Vector3(vc2C.x, fltY + 0.3 + fltRise, vc2C.y), COL_METAL)
 	_tentacles(objSite, objSite.objTrim, pckBody, fltY + fltRise * 0.4, clampf(fltRise * 1.4 + 1.5, 2.5, 7.0) if objSite.fltOver > 0.0 else fltRise * 0.6, 4 if objSite.fltTop >= CityBlockout.FLT_TALL else 2)
