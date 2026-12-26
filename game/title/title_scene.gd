@@ -8,7 +8,8 @@ extends Node3D
 ##
 ## The Sun (DirectionalLight3D) and WorldEnvironment are nodes in game/title.tscn, so they can be
 ## edited there; the time of night only sets their colours and angle (CityNight.apply_time).
-## On the machine's clock (CityNight.TimeOfNight.CLOCK) the view keeps following the time.
+## On machine time (CityNight.TimeOfNight.CLOCK) the view keeps following the time, and Start by day
+## shows TooBrightScreen instead of the city.
 ## A Camera3D already in the scene is used as it is.
 
 const STR_WORLD_SCENE: String = "res://game/world.tscn"
@@ -26,6 +27,8 @@ const STR_WORLD_SCENE: String = "res://game/world.tscn"
 
 var nodCamera: Camera3D
 var nodTitle: TitleMenu
+var nodTooBright: TooBrightScreen
+var resNight: NightSettings
 var resEnv: Environment
 var fltTime: float = 0.0
 ## Seconds until the clock's look is next brought up to date.
@@ -39,6 +42,7 @@ var objTween: Tween
 
 func _ready() -> void:
 	GameSettings.setup()
+	resNight = NightSettings.load_shared()
 	var fltView: float = GameSettings.view_distance()
 	if nodEnvironment == null:
 		nodEnvironment = _find_existing("WorldEnvironment") as WorldEnvironment
@@ -67,6 +71,12 @@ func _ready() -> void:
 	nodTitle.name = "Title"
 	nodLayer.add_child(nodTitle)
 	nodTitle.start_pressed.connect(_on_start)
+	nodTooBright = TooBrightScreen.new()
+	nodTooBright.name = "TooBright"
+	nodLayer.add_child(nodTooBright)
+	nodTooBright.closed.connect(func() -> void:
+		nodTooBright.hide()
+		nodTitle.show())
 	fltTime = randf() * fltCircleTime # Start somewhere round the circle.
 	_place()
 
@@ -79,14 +89,14 @@ func _process(fltDelta: float) -> void:
 		fltClockWait -= fltDelta
 		if fltClockWait <= 0.0:
 			fltClockWait = 1.0
-			_show_time(CityNight.time_values(CityNight.TimeOfNight.CLOCK))
+			_show_time(CityNight.time_values(CityNight.TimeOfNight.CLOCK, resNight))
 	_place()
 
 
 ## Sky, light and haze for the chosen time of night; eases there when it changes on the menu.
 func _apply_time_of_night(bolAtOnce: bool) -> void:
 	intShownTime = GameSettings.intTimeOfNight
-	var dicTarget: Dictionary = CityNight.time_values(intShownTime)
+	var dicTarget: Dictionary = CityNight.time_values(intShownTime, resNight)
 	if bolAtOnce or dicShown.is_empty():
 		_show_time(dicTarget)
 		return
@@ -105,9 +115,13 @@ func _show_time(dicTime: Dictionary) -> void:
 
 
 ## Start: the loading cover comes up at once (the same one the world shows while it builds),
-## and the world scene loads once it has been drawn, so the button answers straight away.
+## and the world scene loads once it has been drawn, so the button answers straight away. On
+## machine time the city only opens at night.
 func _on_start() -> void:
 	nodTitle.hide()
+	if GameSettings.intTimeOfNight == CityNight.TimeOfNight.CLOCK and not resNight.is_night(CityNight.clock_hour()):
+		nodTooBright.open(resNight)
+		return
 	var nodCoverLayer: CanvasLayer = CanvasLayer.new()
 	nodCoverLayer.layer = 10
 	add_child(nodCoverLayer)

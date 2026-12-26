@@ -2,7 +2,7 @@ class_name TitleMenu
 extends Control
 ## The title screen card, over the empty city ground at night: pick the city's seed (it starts
 ## at the time of this launch, HHMMSS; Previous brings back the last launch's), the time of
-## night or the machine's clock (the view behind eases to it) and the region preset, then Start. Options opens the settings card. Adapted from SolarPunkGlider's title menu
+## night (CityNight.ARR_TITLE_ORDER; the view behind eases to it) and the region preset, then Start. Options opens the settings card. Adapted from SolarPunkGlider's title menu
 ## (desktop only).
 
 signal start_pressed
@@ -40,8 +40,11 @@ func _ready() -> void:
 		nodSeedRow.add_child(nodPrevious)
 	nodSeedRow.add_child(Ui.button("Random", func() -> void: nodSeedBox.value = randi() % 100000))
 	nodColumn.add_child(Ui.row("City seed", nodSeedRow, 160.0))
-	nodColumn.add_child(Ui.row("Time of day", Ui.options(CityNight.STR_TIME_NAMES, GameSettings.intTimeOfNight,
-		func(intIndex: int) -> void: GameSettings.intTimeOfNight = intIndex), 160.0))
+	var arrTimes: Array[String] = []
+	for intTime: int in CityNight.ARR_TITLE_ORDER:
+		arrTimes.append(CityNight.STR_TIME_NAMES[intTime])
+	nodColumn.add_child(Ui.row("Time", Ui.options(arrTimes, CityNight.ARR_TITLE_ORDER.find(GameSettings.intTimeOfNight),
+		func(intIndex: int) -> void: GameSettings.intTimeOfNight = CityNight.ARR_TITLE_ORDER[intIndex]), 160.0))
 	nodColumn.add_child(Ui.row("Region", Ui.options(CityRegionPreset.STR_PRESET_NAMES, GameSettings.intRegionPreset,
 		func(intIndex: int) -> void: GameSettings.intRegionPreset = intIndex), 160.0))
 	nodColumn.add_child(Ui.row("Big loops", Ui.options(["Off", "Highways", "Walls"], GameSettings.intRouteKind,

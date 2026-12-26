@@ -39,11 +39,14 @@ var bolSurfaceUv: bool = false
 ## What the parts built from now on are made of, and what set_people() goes back to.
 var intPart: int = Part.PLAIN
 var intBasePart: int = Part.PLAIN
+## Which street the parts built from now on are on (street_turn(), 0 to 15): at dawn each street's
+## neon goes off in its turn.
+var intStreet: int = 0
 ## Which way is up for the texture on the faces built from now on, and how far it is moved along
 ## (metres). Up by default; along the axis on pipes, along an edge on flat roofs.
 var vc3TexUp: Vector3 = Vector3.UP
 var vc2TexShift: Vector2 = Vector2.ZERO
-## One of each a triangle (only with bolSurfaceUv).
+## One of each a triangle (only with bolSurfaceUv): the part (low four bits) and the street, up, shift.
 ## The metal and strut parts have materials of their own, so they are kept apart from the rest, in
 ## builders of their own (only with bolSurfaceUv; null in those two).
 var objMetal: CityMeshBuilder = null
@@ -166,14 +169,21 @@ func _home() -> CityMeshBuilder:
 		return self
 	var objTo: CityMeshBuilder = objMetal if intPart == Part.METAL else objStruts
 	objTo.intPart = intPart
+	objTo.intStreet = intStreet
 	objTo.vc3TexUp = vc3TexUp
 	objTo.vc2TexShift = vc2TexShift
 	objTo.vc2PlainUv = vc2PlainUv
 	return objTo
 
 
+## A street's turn to switch its neon off at dawn, 0 to 15, from its name: the same in every
+## district it runs through.
+static func street_turn(strStreet: String) -> int:
+	return CitySettings.hash_ints([CitySettings._string_id(strStreet), 811]) & 15
+
+
 func _mark_tri(intPartIn: int) -> void:
-	pckTriParts.append(intPartIn)
+	pckTriParts.append(intPartIn | intStreet << 4)
 	pckTriUps.append(vc3TexUp)
 	pckTriShifts.append(vc2TexShift)
 
@@ -674,10 +684,10 @@ func arrays_building(bolGlowIsLight: bool = true) -> Array:
 			intF += 4
 		var vc2Uv: Vector2 = pckUvs[intV]
 		var intStyle: int = maxi(floori(vc2Uv.x + 0.001), 0)
-		var intIs: int = Part.LIGHT if bolGlowIsLight and pckColours[intV].a >= 0.5 else pckTriParts[intT]
-		# A byte each: the style's low half and whose, the seed, the lit share, the part and the style's top bit.
+		var intIs: int = Part.LIGHT if bolGlowIsLight and pckColours[intV].a >= 0.5 else pckTriParts[intT] & 15
+		# A byte each: the style's low half and whose, the seed, the lit share, then the part (3 bits), the style's top bit and the street's turn (4 bits).
 		var intInfo: int = (intStyle & 15) | (intStyle / CityBuildings.INT_PEOPLE_STEP) << 4 | (int(clampf(fposmod(vc2Uv.x + 0.001, 1.0), 0.0, 1.0) * 255.0) << 8) \
-			| (roundi(clampf(vc2Uv.y, 0.0, 1.0) * 255.0) << 16) | (intIs << 24) | ((intStyle >> 4 & 1) << 28)
+			| (roundi(clampf(vc2Uv.y, 0.0, 1.0) * 255.0) << 16) | (intIs << 24) | ((intStyle >> 4 & 1) << 27) | ((pckTriParts[intT] >> 4) << 28)
 		pckInfo[intV] = intInfo
 		pckInfo[intV + 1] = intInfo
 		pckInfo[intV + 2] = intInfo

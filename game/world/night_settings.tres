@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="NightSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/world/night_settings.gd" id="1_night"]
+
+[resource]
+script = ExtResource("1_night")
+fltNightMinutes = 30.0
+fltDawnMinutes = 5.0
+fltNightFrom = 20.0
+fltNightTo = 6.0

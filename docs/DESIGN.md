@@ -42,7 +42,7 @@ Decided (Jyve, 2026-12-18):
   `var intHealth: int = 100`, never `:=`.
 - Seed and time (Jyve, 2026-12-19, with M1): each new launch starts the seed at the time
   on the machine's clock as HHMMSS, saved at once (the previous launch's seed can be brought
-  back). The time-of-night picker also offers the machine's own time of day, followed live.
+  back). The time-of-night picker also offers a full night and machine time ("Night and dawn (as built)").
   A "Middle of the day" choice (overcast daylight) was added after M2 for looking at the
   city in daylight; the title row is now "Time of day".
 - The Sun and WorldEnvironment are nodes in the scenes (with a shared environment
@@ -1283,6 +1283,26 @@ the people's own towers stands on the floors between them.
 - **Cost**: 2.4% more triangles on average in a district that has one (141 measured, from 1.4% fewer to 14.9% more). Not timed on a real graphics card.
 - **With both settings at 0** the city is exactly as it was before (64 districts compared).
 - **Finding them**: "Bridged blocks" and "Gate tower" in "Find nearest", and both are named on the map.
+
+### Night and dawn (as built)
+
+Jyve's go 2026-12-26. Values in `game/world/night_settings.tres`.
+
+- **Full night**: `fltNightMinutes` (30) of real play, the last `fltDawnMinutes` (5) of them dawn. It starts when the
+  loading cover clears and stops while the game is paused. For testing the dawn, set the night as short as the dawn.
+- **Machine time**: night from `fltNightFrom` to `fltNightTo` (20 to 6) on the machine's clock, with the same dawn just
+  before the end. By day, Start shows `TooBrightScreen` instead of the city.
+- **Frozen**: midnight, dusk, just before dawn, and midday for testing. They never end.
+- **Dawn** (`CityNight.dawn_values`, 0 to 1): black, deep blue, a thin orange line in the east, the sun. The haze thins
+  to under half. The moon fades out before the sun takes over the one DirectionalLight3D. After sunrise the city goes
+  on into the morning. The look is set four times a second then, as each change remakes the sky's reflections.
+- **End of the session**: `NightClock.night_over` (World's `nodNightClock`), once, as the sun breaks the horizon.
+  Nothing here acts on it: that is the delivery game's (M11).
+- **Neon off street by street**: each street has one of 16 turns from its name (`CityMeshBuilder.street_turn`), so it goes
+  off as one through every district it crosses. The turn is in four spare bits of the building vertices' CUSTOM0, so
+  it costs no memory and one shader value (`neon_on`) runs it all. Neon is signs, lanterns, lamps on buildings and
+  the peoples' lit trim; windows only dim, and street lamps and signals stay on. By day the neon is off.
+- The low sun's shadows are the dear part: in the views tried, triangles drawn about doubled at sunrise.
 
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 

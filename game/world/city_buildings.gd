@@ -546,6 +546,7 @@ static func cables(objData: CityCellData, objOut: CityMeshBuilder) -> void:
 		var fltLen: float = objRoad.length()
 		if fltLen < 20.0:
 			continue
+		objOut.intStreet = CityMeshBuilder.street_turn(objRoad.strName)
 		var fltSpacing: float = FLT_CABLE_ARTERIAL
 		var fltLow: float = FLT_CABLE_LOW
 		match objRoad.intClass:
