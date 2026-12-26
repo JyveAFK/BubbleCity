@@ -66,8 +66,8 @@ var dicHudCell: Dictionary = {}
 var fltHudWait: float = 0.0
 ## Seconds until the look is next brought up to date with the night.
 var fltLookWait: float = 0.0
-## The fog as the time of night has it, before the rain's.
-var fltClearFog: float = 0.0
+## The haze of the time of night, before the rain's.
+var fltTimeHaze: float = 1.0
 ## The road reflections shown now (GameSettings.intReflections; -1 before the first).
 var intShownReflections: int = -1
 var fltLampWait: float = 0.0
@@ -217,16 +217,20 @@ func _apply_time() -> void:
 		nodRain.set_look(dicTime)
 	if bolTimeSetsLook:
 		CityNight.apply_time(dicTime, nodSun, resEnv)
-	fltClearFog = resEnv.fog_density if resEnv != null else 0.0
+		fltTimeHaze = float(dicTime["haze"])
 	_update_weather_look()
 
 
-## The haze the rain adds, and the reflections picked on the options card. Every frame: setting the fog is
-## cheap, and does not make the sky's reflections anew.
+## The fog, with the haze the rain adds and reaching as far as the built ring does, and the reflections
+## picked on the options card. Every frame: setting the fog is cheap, and does not make the sky's
+## reflections anew.
 func _update_weather_look() -> void:
 	if resEnv == null:
 		return
-	resEnv.fog_density = fltClearFog * nodWeather.haze()
+	var fltReach: float = 1.0
+	if nodStreamer != null and nodStreamer.fltRing > 0.0:
+		fltReach = nodStreamer.fltRing / resCitySettings.fltRingRadius
+	CityNight.set_fog(resEnv, fltTimeHaze * nodWeather.haze(), fltReach)
 	if intShownReflections != GameSettings.intReflections:
 		intShownReflections = GameSettings.intReflections
 		CityNight.set_reflections(resEnv, intShownReflections)

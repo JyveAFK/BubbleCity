@@ -10,7 +10,9 @@ extends RefCounted
 ## (game/world.tscn, game/title.tscn), with the shared environment in
 ## game/world/night_environment.tres, so they can be edited in the editor. apply_time() only
 ## sets what changes with the time (listed below); everything else (glow, tonemap, shadows, the
-## sky's curves...) is as edited. The haze is a share of the edited fog density.
+## sky's curves...) is as edited. The fog hides the city's far edge: it is depth fog, from
+## fog_depth_begin to fog_depth_end metres and fog_density at its thickest, and set_fog() moves
+## the two distances with the haze and the built ring.
 ## Adapted from SolarPunkGlider's time of day.
 
 ## New ones go last so saved choices keep their numbers.
@@ -25,11 +27,12 @@ const ARR_TITLE_ORDER: Array[int] = [TimeOfNight.FULL_NIGHT, TimeOfNight.MIDNIGH
 	TimeOfNight.BEFORE_DAWN, TimeOfNight.MIDDAY]
 
 ## The looks: first the fixed times (DUSK, MIDNIGHT, BEFORE_DAWN), then the ones the dawn and the
-## machine's day pass through (INT_SUNRISE...). Each has the sky's top and horizon colours, fog
-## colour, ambient colour and energy, and the light: its angle (pitch, yaw degrees), colour and
-## energy. "windows" is how much the lit building windows glow (1 at night, 0 in daylight), "neon"
-## the share of streets whose neon is on (set_windows()), "haze" the fog as a share of the
-## edited density, and "east" the light along the horizon in the east.
+## machine's day pass through (INT_SUNRISE...). Each has the sky's top and horizon colours (the
+## fog takes the horizon's), "fog" the tint of the air in the rain (CityRain), ambient colour and
+## energy, and the light: its angle (pitch, yaw degrees), colour and energy. "windows" is how much
+## the lit building windows glow (1 at night, 0 in daylight), "neon" the share of streets whose
+## neon is on (set_windows()), "haze" how thick the fog is (1: as edited, less: it starts further
+## out; set_fog()), and "east" the light along the horizon in the east.
 const DIC_TIME_ARRAY: Array[Dictionary] = [
 	{"top": Color(0.05, 0.06, 0.16), "horizon": Color(0.55, 0.22, 0.3), "fog": Color(0.25, 0.13, 0.2),
 		"ambient": Color(0.42, 0.33, 0.5), "ambient_energy": 0.5,
@@ -77,6 +80,8 @@ const ARR_DAWN_KEYS: Array[Vector2] = [Vector2(0.0, TimeOfNight.MIDNIGHT), Vecto
 ## The rest of the machine's day, as shares of the time from sunrise until night.
 const ARR_DAY_KEYS: Array[Vector2] = [Vector2(0.0, INT_SUNRISE), Vector2(0.18, INT_DAY), Vector2(0.75, INT_DAY),
 	Vector2(0.93, TimeOfNight.DUSK), Vector2(1.0, TimeOfNight.MIDNIGHT)]
+## The fog starts no further out than this share of the way to its end, so it is never a wall.
+const FLT_FOG_BEGIN_MAX: float = 0.6
 ## The light fades in over the sun's first this many degrees above the horizon.
 const FLT_SUN_FADE: float = 0.4
 
@@ -180,10 +185,10 @@ static func apply_time(dicTime: Dictionary, nodLight: DirectionalLight3D, resEnv
 		return
 	resEnv.ambient_light_color = dicTime["ambient"]
 	resEnv.ambient_light_energy = dicTime["ambient_energy"]
-	resEnv.fog_light_color = dicTime["fog"]
-	if not resEnv.has_meta("edited_fog"):
-		resEnv.set_meta("edited_fog", resEnv.fog_density)
-	resEnv.fog_density = float(resEnv.get_meta("edited_fog")) * float(dicTime["haze"])
+	# The horizon's own colour, so the far city melts into the sky behind it. (Not Godot's aerial
+	# perspective: it reads the sky's reflections, which lag behind the dawn and show seams.)
+	resEnv.fog_light_color = dicTime["horizon"]
+	set_fog(resEnv, float(dicTime["haze"]), 1.0)
 	var matSky: ProceduralSkyMaterial = null
 	if resEnv.sky != null:
 		matSky = resEnv.sky.sky_material as ProceduralSkyMaterial
@@ -191,11 +196,26 @@ static func apply_time(dicTime: Dictionary, nodLight: DirectionalLight3D, resEnv
 		matSky.sky_top_color = dicTime["top"]
 		matSky.sky_horizon_color = dicTime["horizon"]
 		matSky.ground_horizon_color = dicTime["horizon"]
+		# The same all the way down, so the fogged ground's far edge does not show.
+		matSky.ground_bottom_color = dicTime["horizon"]
 		# From the start, so the sky's shader never changes in play. A sky cover of your own is left alone.
 		if matSky.sky_cover == null:
 			matSky.sky_cover = _east_texture()
 		if matSky.sky_cover == texEast:
 			matSky.sky_cover_modulate = dicTime["east"]
+
+
+## Where the fog starts and ends, from the distances edited in the environment. fltHaze over 1
+## brings both nearer; under 1 only the start moves out, as the end must keep hiding where the city
+## stops. fltReach stretches both with the built ring (1: the ring at street level).
+static func set_fog(resEnv: Environment, fltHaze: float, fltReach: float) -> void:
+	if not resEnv.has_meta("edited_fog"):
+		resEnv.set_meta("edited_fog", Vector2(resEnv.fog_depth_begin, resEnv.fog_depth_end))
+	var vc2Edited: Vector2 = resEnv.get_meta("edited_fog")
+	var fltEnd: float = vc2Edited.y * fltReach / sqrt(maxf(fltHaze, 1.0))
+	var fltBegin: float = vc2Edited.x * fltReach / maxf(fltHaze, 0.01)
+	resEnv.fog_depth_end = fltEnd
+	resEnv.fog_depth_begin = minf(fltBegin, fltEnd * FLT_FOG_BEGIN_MAX)
 
 
 ## What the wet roads mirror, by GameSettings.Reflections: nothing but the sky, or the streets round them
