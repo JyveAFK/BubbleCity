@@ -10,7 +10,8 @@
 //   CUSTOM0  four bytes: the window style (low half, CityBuildings.WindowStyle) and whose
 //            building it is (high half, CityPeople.Kind); the building's own number, so each
 //            building gets its own lit windows; the share of its windows lit at night; and
-//            what the part is made of (CityMeshBuilder.Part), plus 16 for styles from 16 up;
+//            what the part is made of (CityMeshBuilder.Part), plus 8 for styles from 16 up,
+//            plus 16 times the street's turn to switch its neon off at dawn;
 //   UV2      on walls: metres along the wall and metres above the building's foot. The length
 //            along the wall is stretched so a whole number of window columns fits, so windows
 //            line up with the corners.
@@ -31,6 +32,9 @@ uniform float glow = 1.0;
 uniform float window_glow = 1.5;
 // 1 at night, 0 in the day (CityChunk.set_windows): scales only the windows' glow.
 uniform float window_on = 1.0;
+// The share of streets whose neon is on (CityChunk.set_neon): 1 at night, falling to 0 over dawn.
+// Neon is what glows by itself (signs, lamps) and the peoples' lit trim, not the windows.
+uniform float neon_on = 1.0;
 uniform vec3 warm_color : source_color = vec3(1.0, 0.76, 0.46);
 uniform vec3 cool_color : source_color = vec3(0.78, 0.88, 1.0);
 uniform vec3 office_color : source_color = vec3(0.82, 1.0, 0.9);
@@ -95,6 +99,7 @@ varying flat vec4 their_glow;
 varying flat vec4 their_struts;
 varying flat float is_people;
 varying flat float part;
+varying flat float neon;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -161,8 +166,11 @@ void vertex() {
 	their_struts = people_struts[row];
 	float style_in = info.x - people * PEOPLE_STEP;
 	// The part, and the style's top bit.
-	part = mod(info.w, 16.0);
-	style_in += floor(info.w / 16.0) * 16.0;
+	part = mod(info.w, 8.0);
+	style_in += mod(floor(info.w / 8.0), 2.0) * 16.0;
+	// Each street fades out in its turn, quickly.
+	float turn = floor(info.w / 16.0);
+	neon = smoothstep(0.0, 0.012, neon_on - (turn + 0.3) / 16.0);
 	building_info = vec3(style_in, info.y / 256.0, info.z / 255.0);
 }
 
@@ -171,7 +179,8 @@ void fragment() {
 	// Wet, shiny roofs and flat parts; duller walls.
 	ROUGHNESS = abs(local_normal.y) > 0.5 ? 0.22 : 0.6;
 	SPECULAR = 0.5;
-	vec3 emit = COLOR.rgb * COLOR.a * glow;
+	// Below half it is only a wall or roof kept from going quite black, not a light.
+	vec3 emit = COLOR.rgb * COLOR.a * glow * (COLOR.a > 0.49 ? neon : 1.0);
 	float style = building_info.x;
 	float seed = building_info.y;
 	float lit_share = building_info.z;
@@ -457,7 +466,7 @@ void fragment() {
 			ROUGHNESS = mix(ROUGHNESS, mix(their_metal.a, 0.9, grime), trim);
 			// The lit line, and what it throws on the wall and metal round it: at night the walls
 			// are nearly black, so this is what shows their colours from the street.
-			float here = their_finish.w * window_on * waver(seed, their_finish.z);
+			float here = their_finish.w * window_on * neon * waver(seed, their_finish.z);
 			float wash = exp(-abs(w.y - over_door) * 0.4) * wall_wash * (1.0 - in_glass);
 			emit += their_light.rgb * glow_line * here + ALBEDO * (their_light.rgb + 0.35) * wash * here;
 			emit += metal * trim * (1.0 - grime) * metal_sheen * window_on;
@@ -470,7 +479,7 @@ void fragment() {
 	if (peoples && style < 0.5 && COLOR.a < 0.5) {
 		// Blind walls, lit from the line over the ground floor like the walls with windows, and
 		// stone trim, a little of the same light all over.
-		float here = their_finish.w * window_on * waver(seed, their_finish.z);
+		float here = their_finish.w * window_on * neon * waver(seed, their_finish.z);
 		float wash = 0.0;
 		if (part > 0.5 && part < 1.5) {
 			wash = exp(-abs(UV2.y - 3.95) * 0.4) * wall_wash;
@@ -505,7 +514,7 @@ void fragment() {
 		float amount = their_glow.z;
 #endif
 		vec3 light = peoples ? their_light.rgb * waver(seed, their_finish.z) : warm_color;
-		emit += textureGrad(glow_texture, own_uv, own_dx, own_dy).rgb * light * (peoples ? amount : 1.0) * glow_strength * window_on * own_left;
+		emit += textureGrad(glow_texture, own_uv, own_dx, own_dy).rgb * light * (peoples ? amount : 1.0) * glow_strength * window_on * neon * own_left;
 	}
 	EMISSION = emit;
 }

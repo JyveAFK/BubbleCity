@@ -187,6 +187,8 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			if objLot.bolTrench:
 				continue
+			for objB: CityMeshBuilder in [objLow, objTall, objDetails]:
+				objB.intStreet = CityMeshBuilder.street_turn(objLot.strStreet)
 			if objLot.intPart >= 0:
 				CityLandmarkAreaMesh.build(objData, objLot, objSlabs, objTall if objLot.fltHeight >= FLT_TALL else objLow, objDetails, objCol)
 				continue

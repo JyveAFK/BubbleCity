@@ -48,9 +48,9 @@ static var fltFlySpeed: float = 20.0
 static var intCitySeed: int = 2026
 ## The seed the previous launch ended with, so the title can bring it back (-1: none yet).
 static var intPreviousSeed: int = -1
-## The time of night (CityNight.TimeOfNight), set on the title screen. CLOCK follows the
-## machine's own time of day.
-static var intTimeOfNight: int = CityNight.TimeOfNight.MIDNIGHT
+## The time of night (CityNight.TimeOfNight), set on the title screen: a full night,
+## the machine's own time (CLOCK), or frozen.
+static var intTimeOfNight: int = CityNight.TimeOfNight.FULL_NIGHT
 ## The region preset picked on the title screen (CityRegionPreset.STR_PRESET_PATHS): 0 keeps
 ## the one in the city settings.
 static var intRegionPreset: int = 0

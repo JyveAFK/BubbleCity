@@ -6,6 +6,7 @@ extends Node3D
 ## preset, if one was picked) from the title screen. The Sun and WorldEnvironment are nodes in
 ## game/world.tscn, so they can be edited there; the time of night (or the machine's clock)
 ## only sets their colours and angle (CityNight.apply_time), unless bolTimeSetsLook is off.
+## NightClock runs the night; its night_over signal says the sun is up and the session has ended.
 ##
 ## Keys (CityControls): Esc pauses (PauseMenu), B shows district borders and cell ids, T
 ## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 shows or hides the overlay
@@ -20,6 +21,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 ## The city's settings. Left empty: res://game/city/city_settings.tres. The world works on a
 ## copy, with the seed from the title screen.
 @export var resCitySettings: CitySettings
+## How long the night lasts. Left empty: res://game/world/night_settings.tres.
+@export var resNight: NightSettings
 ## The scene's sun (or moon) and its WorldEnvironment.
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
@@ -43,6 +46,8 @@ var nodOrigin: CityOrigin
 var nodStreamer: CityStreamer
 var nodTrains: CityTrains
 var nodPlayer: CityPlayer
+## The night: when it ends, and its signals for the delivery game (night_over).
+var nodNightClock: NightClock
 var nodMap: CityMapView
 ## The test delivery (null unless bolDebugTools is on).
 var nodDelivery: CityDelivery
@@ -54,7 +59,8 @@ var bolBorders: bool = false
 var vc2iHudCell: Vector2i = Vector2i(2147483647, 0)
 var dicHudCell: Dictionary = {}
 var fltHudWait: float = 0.0
-var fltClockWait: float = 0.0
+## Seconds until the look is next brought up to date with the night.
+var fltLookWait: float = 0.0
 var fltLampWait: float = 0.0
 ## A lamp that comes on when the camera is below the ground.
 var nodHeadlamp: OmniLight3D
@@ -85,6 +91,12 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	if resNight == null:
+		resNight = NightSettings.load_shared()
+	nodNightClock = NightClock.new()
+	nodNightClock.name = "NightClock"
+	nodNightClock.setup(resNight, GameSettings.intTimeOfNight)
+	add_child(nodNightClock)
 	_setup_look()
 	nodCamera = _find_existing("FlyCamera") as FlyCamera
 	if nodCamera == null:
@@ -174,7 +186,7 @@ func _setup_look() -> void:
 
 
 func _apply_time() -> void:
-	var dicTime: Dictionary = CityNight.time_values(GameSettings.intTimeOfNight)
+	var dicTime: Dictionary = nodNightClock.values()
 	# The windows follow the time even when the scene's own sky and light are kept.
 	CityNight.set_windows(dicTime)
 	if bolTimeSetsLook:
@@ -234,7 +246,10 @@ func _make_ui() -> void:
 	nodCover = LoadingCover.new()
 	nodCover.name = "LoadingCover"
 	nodCover.cbIsReady = nodStreamer.first_ring_ready
+	nodCover.cleared.connect(nodNightClock.start)
 	nodCoverLayer.add_child(nodCover)
+	if nodCover.bolIsCleared:
+		nodNightClock.start()
 	nodCover.set_stage("Laying out the districts...", 0.05)
 	nodStreamer.chunk_added.connect(func(_vc2iCell: Vector2i) -> void:
 		if nodCover != null and not nodCover.bolIsCleared:
@@ -243,11 +258,7 @@ func _make_ui() -> void:
 
 func _process(fltDelta: float) -> void:
 	_update_headlamp(fltDelta)
-	if GameSettings.intTimeOfNight == CityNight.TimeOfNight.CLOCK:
-		fltClockWait -= fltDelta
-		if fltClockWait <= 0.0:
-			fltClockWait = 5.0
-			_apply_time()
+	_update_time(fltDelta)
 	if nodHud == null or nodCamera == null:
 		return
 	fltHudWait -= fltDelta
@@ -257,6 +268,17 @@ func _process(fltDelta: float) -> void:
 	nodHud.visible = bolHud
 	if bolHud:
 		nodHud.text = _hud_text()
+
+
+## Keeps the look with the night. In steps, as each change makes the sky's reflections anew: small
+## ones while dawn comes, and seldom otherwise.
+func _update_time(fltDelta: float) -> void:
+	if not nodNightClock.ends():
+		return
+	fltLookWait -= fltDelta
+	if fltLookWait <= 0.0:
+		fltLookWait = 0.25 if nodNightClock.is_changing() else 5.0
+		_apply_time()
 
 
 ## A lamp on the camera while it is underground (in the drains or a trench), where the city's
@@ -283,7 +305,7 @@ func _hud_text() -> String:
 	# The fly camera's speed only means something while flying.
 	var strFlySpeed: String = "" if nodPlayer.bolPlaying else "   ·   " + _speed_text(nodCamera.fltSpeed)
 	var arrLines: Array[String] = [
-		"Seed %d   ·   %s   ·   %s%s" % [resCitySettings.intMasterSeed, CityNight.short_name(GameSettings.intTimeOfNight),
+		"Seed %d   ·   %s   ·   %s%s" % [resCitySettings.intMasterSeed, nodNightClock.text(),
 			objLayout.objRegion.resPreset.strName, strFlySpeed],
 		"World x %s  z %s m   ·   height %.0f m   ·   %s km from the start" % [_big(fltX), _big(fltZ),
 			vc3At.y - CityGen.ground_height(fltX, fltZ), _big(sqrt(fltX * fltX + fltZ * fltZ) / 1000.0, 1)],

@@ -24,6 +24,8 @@ const FLT_ARCH: float = 2.4
 
 static func build(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityMeshBuilder, objFine: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	for objCrossing: CityCellData.Crossing in objData.arrCrossings:
+		for objB: CityMeshBuilder in [objLow, objTall, objFine]:
+			objB.intStreet = CityMeshBuilder.street_turn(objCrossing.objLotA.strStreet)
 		if objCrossing.intKind == CityCrossings.Kind.GATE_TOWER:
 			_gate_tower(objData, objCrossing, objTall, objFine, objCol)
 		else:
