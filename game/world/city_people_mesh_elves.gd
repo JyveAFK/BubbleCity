@@ -66,6 +66,11 @@ static func _bell(objOut: CityMeshBuilder, vc3Foot: Vector3, fltR: float, fltHig
 	for vc2P: Vector2 in [Vector2(1.0, 0.0), Vector2(1.06, 0.1), Vector2(0.92, 0.26), Vector2(0.55, 0.42), Vector2(0.24, 0.55), Vector2(0.09, 0.72), Vector2(0.0, 1.0)]:
 		pckProfile.append(Vector2(vc2P.x * fltR, vc2P.y * fltHigh))
 	_lathe(objOut, vc3Foot, pckProfile, intSides, colIn)
+	# Closed underneath, where it is wider than what it stands on.
+	for intI: int in range(intSides):
+		var fltA: float = TAU * float(intI) / float(intSides)
+		var fltB: float = TAU * float(intI + 1) / float(intSides)
+		objOut.tri_out(vc3Foot, vc3Foot + Vector3(cos(fltA), 0.0, sin(fltA)) * fltR, vc3Foot + Vector3(cos(fltB), 0.0, sin(fltB)) * fltR, Vector3.DOWN, colIn)
 
 
 ## The same bend with intCuts pieces between each two points in place of one straight one.

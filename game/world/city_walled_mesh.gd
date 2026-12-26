@@ -359,7 +359,8 @@ static func _roof(objSite: CityPeopleMesh.Site, fltEave: float, objLot: CityCell
 				# A neighbour's trays run into these: never at quite the same height.
 				var fltY: float = Y_SLAB + FLT_GROUND + 3.6 * float(intI) + (0.08 if bolGrand else 0.0)
 				if fltY + 1.0 < fltEave:
-					PMesh._slab(objBig, _rect(objSite, 0.0, objSite.fltFront, -0.5, 0.75), fltY - 0.25, fltY + 0.75, colStone)
+					# From the wall out, not inside it: their ends would be level with the house's sides.
+					PMesh._slab(objBig, _rect(objSite, 0.0, objSite.fltFront, 0.0, 0.75), fltY - 0.25, fltY + 0.75, colStone)
 			EMesh._high_elf_roof(objSite, pckLot, fltEave, colStone)
 		CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD:
 			var bolRuin: bool = objSite.intPeople == CityPeople.Kind.UNDEAD
@@ -677,13 +678,16 @@ static func _gate_tops(objSite: CityPeopleMesh.Site, arrTowers: Array[PackedVect
 				PMesh._timber(objBig)
 				var pckNeck: PackedVector2Array = PMesh._inset(pckTower, fltHalf * 0.4)
 				var pckEaves: PackedVector2Array = PMesh._inset(pckTower, -0.7)
-				if not OMesh._skirt(objBig, pckEaves, fltShaft - 0.5, pckNeck, fltShaft + fltLeft * 0.5, COL_ROOF_TROLL):
+				if OMesh._skirt(objBig, pckEaves, fltShaft - 0.5, pckNeck, fltShaft + fltLeft * 0.5, COL_ROOF_TROLL):
+					OMesh._underside(objBig, pckEaves, fltShaft - 0.5, COL_ROOF_TROLL)
+				else:
 					pckNeck = pckTower
 				PMesh._slab(objBig, pckNeck, fltShaft, fltShaft + fltLeft * 0.95, PMesh.COL_TIMBER, false)
 				PMesh._light(objSite, objBig, 5)
 				PMesh._slab(objBig, PMesh._inset(pckNeck, -0.04), fltShaft + fltLeft * 0.62, fltShaft + fltLeft * 0.76, objSite.colLight, false)
 				PMesh._timber(objBig)
 				OMesh._peak(objBig, PMesh._inset(pckNeck, -0.6), fltShaft + fltLeft * 0.9, Vector3(vc2C.x, fltTop + fltLeft * 1.1, vc2C.y), COL_ROOF_TROLL)
+				OMesh._underside(objBig, PMesh._inset(pckNeck, -0.6), fltShaft + fltLeft * 0.9, COL_ROOF_TROLL)
 				OMesh._troll_posts(objTower, pckTower, Y_SLAB, fltShaft, 1)
 			CityPeople.Kind.GNOME:
 				PMesh._slab(objBig, PMesh._inset(pckTower, -0.35), fltShaft - 0.6, fltShaft + 0.3, colStone)

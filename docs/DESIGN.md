@@ -1280,6 +1280,7 @@ the people's own towers stands on the floors between them.
 - **Mesh** (`CityCrossingMesh`): built once a crossing, not by lot, from the walled block's gatehouse and arches
   (`CityWalledMesh`) and the people's own building shapes on a raised pad. UV1 in metres and the stone, metal and
   struts materials apply. Hanging cables keep 5 m clear.
+  A bridge's sides stand 0.65 m in from its houses' (`FLT_BRIDGE_IN`), so the two walls don't flicker at the joins.
 - **Cost**: 2.4% more triangles on average in a district that has one (141 measured, from 1.4% fewer to 14.9% more). Not timed on a real graphics card.
 - **With both settings at 0** the city is exactly as it was before (64 districts compared).
 - **Finding them**: "Bridged blocks" and "Gate tower" in "Find nearest", and both are named on the map.
