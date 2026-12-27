@@ -41,17 +41,25 @@ extends VehicleHandling
 ## The hardest the spring can push, so a heavy landing doesn't fling it up again.
 @export_range(10.0, 500.0, 5.0, "or_greater") var fltMaxLift: float = 140.0
 
+@export_group("Walls")
+## Hitting a wall always takes off the speed going into it. This is how much it also slows along the
+## wall, as a share of that. 0: slides along freely. Higher: scrapes to a stop sooner.
+@export_range(0.0, 1.0, 0.01, "or_greater") var fltWallScrape: float = 0.3
+
 @export_group("Jumps and thruster")
 ## How hard it is pulled down, metres a second each second.
 @export_range(1.0, 80.0, 0.5, "or_greater") var fltGravity: float = 25.0
 ## The same on the way down, as a multiple. Lower: floatier.
 @export_range(0.1, 5.0, 0.05, "or_greater") var fltAirGravityMultiplier: float = 1.5
-## How fast Space lifts it, metres a second.
+## How fast the thruster lifts it, metres a second.
 @export_range(0.0, 60.0, 0.5, "or_greater") var fltThrustSpeed: float = 18.0
-## How long Space works on a full tank, seconds.
-@export_range(0.0, 20.0, 0.1, "or_greater") var fltMaxFuel: float = 2.0
-## Seconds of fuel that come back each second.
-@export_range(0.0, 10.0, 0.05, "or_greater") var fltFuelRecharge: float = 0.8
+## What Space does. -1: nothing, no jump at all. 0: an ordinary jump. Above 0: the thruster, and this
+## is how long it can be held on a full charge, seconds.
+@export_range(-1.0, 300.0, 1.0, "or_greater") var fltAllowThrust: float = 100.0
+## How long an empty charge takes to fill up again while Space is let go, seconds.
+@export_range(0.1, 60.0, 0.1, "or_greater") var fltThrustRefill: float = 3.0
+## How fast a jump leaves the ground, metres a second (when Allow Thrust is 0).
+@export_range(0.0, 40.0, 0.5, "or_greater") var fltJumpSpeed: float = 12.0
 
 @export_group("Looks")
 ## How far it leans in a turn, degrees.

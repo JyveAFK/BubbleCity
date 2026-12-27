@@ -1030,7 +1030,10 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 - **Car**: VehicleControllers' `CarController`, unchanged. **Bicycle**: the same class with a 0.45 m ball, about
   29 km/h (43 sprinting) and a deep lean. **Hoverbike**: VehicleControllers' script in the coding rules, with a
   spring that follows slopes (so it can float at 1.1 m and fit the drains), water as a surface, brakes, and
-  the bank on the model only. **Walking**: a capsule with step-up for kerbs.
+  the bank on the model only. Space is set by `fltAllowThrust` in `handling/hoverbike.tres` (Jyve 2026-12-27): -1
+  nothing, 0 a jump, above 0 the seconds the thruster can be held (100 for now, to reach the skyscraper roofs),
+  full again in 3 seconds once let go (`fltThrustRefill`). Hitting a wall takes off the speed going into it, and
+  some of the speed along it (`fltWallScrape`). **Walking**: a capsule with step-up for kerbs.
 - **Solid city**: buildings, container stacks, cranes, village buildings, trench railings and the ground of
   districts with no city are now in the collision (trees are not). The flat plane at height 0 is no longer
   solid in the world, as it would have cut through the drains. The physics engine is Jolt, as in VehicleControllers.
@@ -1043,6 +1046,10 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 - **Out of the water**: walk up a beach, or swim against an edge up to 1.95 m over the water
   (`WalkController.fltClimbReach`): piers, quays, low country banks, and where the parapet opens for a bridge.
   The city's parapet (2.6 m over the water) and the giant sea wall are barriers, with no ladders (Jyve).
+- **Not through the world** (Jyve 2026-12-27; tested in Godot in the cloud): open water has no solid bed, so a
+  falling hoverbike is stopped at the surface however fast it comes down. Anyone below the ground or the
+  water with nothing solid under them is put back within about a quarter of a second (`CityPlayer._catch_fall`): the
+  hoverbike up onto the water if that is above it, otherwise onto the nearest road.
 - **Ways out along the waterfront** (`CityShoreWays`, Jyve 2026-12-27; tested in Godot in the cloud): each 100 m of
   a built district's shoreline (`fltShoreWayEvery`) has a 30% chance (`fltShoreWays`) of an opening in the parapet:
   a boat ramp, stairs into the water or a sloped beach, each rolled equally. A boat ramp needs clear ground behind it to a
