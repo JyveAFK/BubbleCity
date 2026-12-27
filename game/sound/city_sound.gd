@@ -28,6 +28,8 @@ const FLT_SUBWAY: float = 14.0
 const FLT_SILENT: float = 0.002
 ## Muffled no more than this, Hz: as good as no filter.
 const FLT_OPEN_HZ: float = 20000.0
+## The project setting's number for unpacking sounds whole, which is Godot's choice in a browser.
+const INT_SAMPLES: int = 1
 
 var resSettings: SoundSettings
 var nodCamera: Camera3D
@@ -53,6 +55,9 @@ var arrPoints: Array[String] = []
 var intPoint: int = 0
 var fltPointWait: float = 0.0
 var fxMuffle: AudioEffectLowPassFilter
+## The sounds prepare_next() still has to unpack, and whether it has listed them.
+var arrPrepare: Array[AudioStream] = []
+var bolPrepared: bool = false
 
 
 func setup(resNewSettings: SoundSettings, nodNewCamera: Camera3D, nodNewOrigin: CityOrigin, nodNewStreamer: CityStreamer,
@@ -82,9 +87,31 @@ func setup(resNewSettings: SoundSettings, nodNewCamera: Camera3D, nodNewOrigin: 
 		var nodPlayer: AudioStreamPlayer = AudioStreamPlayer.new()
 		nodPlayer.name = strBed.to_pascal_case()
 		nodPlayer.stream = SoundSettings.loop(sndBed)
+		# Also in a browser, where the default would unpack each bed whole (some 12 MB) as it first plays,
+		# and leave out the filter that muffles the rain.
+		nodPlayer.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		nodPlayer.bus = STR_RAIN_BUS if strBed.begins_with("rain") else STR_BUS
 		add_child(nodPlayer)
 		dicPlayers[strBed] = nodPlayer
+
+
+## In a browser a sound is unpacked whole the first time it plays, which holds everything up (some 100 ms
+## for a bed). Beds are streamed there instead (setup()); this unpacks the close-up sounds, which are
+## short, behind the loading cover: call it once a frame until it returns true.
+func prepare_next() -> bool:
+	if int(ProjectSettings.get_setting_with_override("audio/general/default_playback_type")) != INT_SAMPLES:
+		return true
+	if not bolPrepared:
+		bolPrepared = true
+		arrPrepare.append_array(resSettings.dicLoops.values())
+		arrPrepare.append_array(resSettings.arrShop)
+		arrPrepare.append_array(resSettings.arrSirens)
+	while not arrPrepare.is_empty():
+		var sndNext: AudioStream = arrPrepare.pop_front()
+		if sndNext != null and sndNext.can_be_sampled() and not AudioServer.is_stream_registered_as_sample(sndNext):
+			AudioServer.register_stream_as_sample(sndNext)
+			break
+	return arrPrepare.is_empty()
 
 
 func _process(fltDelta: float) -> void:

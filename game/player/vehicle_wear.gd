@@ -255,6 +255,13 @@ func _process(fltDelta: float) -> void:
 		nodPuff.global_position = nodBody.global_transform * ARR_ENGINE[intMode]
 
 
+## Makes the first smoke before it is needed (CityWarmup).
+func make_ready() -> void:
+	if not dicPuffs.has(CityPlayer.Mode.CAR):
+		dicPuffs[CityPlayer.Mode.CAR] = _make_puff()
+		dicPuffs[CityPlayer.Mode.CAR].emitting = false
+
+
 func _make_puff() -> GPUParticles3D:
 	var matPuff: StandardMaterial3D = StandardMaterial3D.new()
 	matPuff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

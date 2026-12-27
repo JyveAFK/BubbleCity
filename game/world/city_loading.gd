@@ -1,8 +1,9 @@
 class_name CityLoading
 extends Node
-## Starts the city behind the loading cover, and tells the cover how far it has got. Three steps:
+## Starts the city behind the loading cover, and tells the cover how far it has got. The steps:
 ## surveying the land (where the airports and skyports round the start are, which every height on
-## the ground depends on), preparing the trees (CityTrees) and building the first ring of
+## the ground depends on), preparing the trees (CityTrees), on the web and phones getting every material
+## and the sounds ready (CityWarmup, CitySound.prepare_next), and building the first ring of
 ## districts (CityStreamer).
 ##
 ## The survey takes seconds, so it is done on a worker thread, and the world is held still until
@@ -13,13 +14,20 @@ extends Node
 
 ## How much of the bar each step fills.
 const FLT_SURVEY: float = 0.45
-const FLT_TREES: float = 0.15
-const FLT_DISTRICTS: float = 0.4
+const FLT_TREES: float = 0.1
+const FLT_SHADERS: float = 0.1
+const FLT_DISTRICTS: float = 0.35
+## In a browser and on phones: seconds of steady frames before the cover goes.
+const FLT_SETTLE: float = 1.5
 
 var nodWorld: Node
 var nodCover: LoadingCover
 var nodStreamer: CityStreamer
 var objAirports: CityAirports
+var nodSound: CitySound
+## Null where nothing has to be got ready (CityWarmup.is_needed).
+var nodWarmup: CityWarmup
+var bolSoundsReady: bool = false
 ## The searches to do: [CityAirports.Kind, square].
 var arrSearches: Array[Array] = []
 ## Searches finished (written by the survey's task).
@@ -31,11 +39,15 @@ var bolHiding: bool = false
 
 
 ## Call before adding it. fltX, fltZ: where the camera starts, world metres.
-func setup(nodWorldIn: Node, nodCoverIn: LoadingCover, nodStreamerIn: CityStreamer, objLayout: CityLayout, fltX: float, fltZ: float) -> void:
+func setup(nodWorldIn: Node, nodCoverIn: LoadingCover, nodStreamerIn: CityStreamer, objLayout: CityLayout, fltX: float, fltZ: float, nodSoundIn: CitySound, nodWarmupIn: CityWarmup) -> void:
 	nodWorld = nodWorldIn
 	nodCover = nodCoverIn
 	nodStreamer = nodStreamerIn
 	objAirports = objLayout.objAirports
+	nodSound = nodSoundIn
+	nodWarmup = nodWarmupIn
+	if nodWarmup != null:
+		nodCover.fltSettle = FLT_SETTLE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_add_searches(0.0, 0.0) # CityStreamer measures the camera's height from here.
 	_add_searches(fltX, fltZ)
@@ -81,16 +93,28 @@ func _process(_fltDelta: float) -> void:
 		nodWorld.process_mode = Node.PROCESS_MODE_INHERIT
 	# Drawn while the districts come in, so what the graphics card must get ready for them is done
 	# behind the cover. Also if the cover has given up waiting.
-	if bolHiding and (nodCover.bolIsCleared or (intTask < 0 and CityTrees.is_ready())):
+	# The warm-up can start as soon as the trees are in: until it is done, it is all the camera sees.
+	if bolHiding and (nodCover.bolIsCleared or ((intTask < 0 or nodWarmup != null) and CityTrees.is_ready())):
 		_show_3d()
+		if nodWarmup != null and not nodCover.bolIsCleared:
+			nodWarmup.start()
+	if not bolSoundsReady and intTask < 0 and nodStreamer.first_ring_ready():
+		bolSoundsReady = nodSound.prepare_next()
 	_show()
 	if nodCover.bolIsCleared and intTask < 0:
+		_end_warmup()
 		queue_free()
 
 
 func _show_3d() -> void:
 	bolHiding = false
 	get_viewport().disable_3d = false
+
+
+func _end_warmup() -> void:
+	if nodWarmup != null:
+		nodWarmup.queue_free()
+		nodWarmup = null
 
 
 func _exit_tree() -> void:
@@ -104,7 +128,7 @@ func _exit_tree() -> void:
 
 ## For the cover's cbIsReady: everything it waits for is in.
 func is_ready() -> bool:
-	return intTask < 0 and not bolHiding and CityTrees.is_ready() and nodStreamer.first_ring_ready()
+	return intTask < 0 and not bolHiding and CityTrees.is_ready() and (nodWarmup == null or nodWarmup.bolDone) and nodStreamer.first_ring_ready() and bolSoundsReady
 
 
 func _show() -> void:
@@ -118,5 +142,7 @@ func _show() -> void:
 	var strDistricts: String = "waiting"
 	if vc2iRing.y > 0:
 		strDistricts = "done" if vc2iRing.x >= vc2iRing.y else "%d of %d" % [vc2iRing.x, vc2iRing.y]
-	nodCover.set_stage("Surveying the land: %s\nPreparing trees: %s\nBuilding districts: %s" % [strSurvey, CityTrees.progress_text(), strDistricts],
-		FLT_SURVEY * fltSurvey + FLT_TREES * CityTrees.progress() + FLT_DISTRICTS * nodStreamer.first_ring_progress())
+	var strShaders: String = "" if nodWarmup == null else "Preparing materials: %s\n" % nodWarmup.progress_text()
+	var fltShaders: float = 1.0 if nodWarmup == null else nodWarmup.progress()
+	nodCover.set_stage("Surveying the land: %s\nPreparing trees: %s\n%sBuilding districts: %s" % [strSurvey, CityTrees.progress_text(), strShaders, strDistricts],
+		FLT_SURVEY * fltSurvey + FLT_TREES * CityTrees.progress() + FLT_SHADERS * fltShaders + FLT_DISTRICTS * nodStreamer.first_ring_progress())

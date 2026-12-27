@@ -225,7 +225,7 @@ func toggle_play() -> void:
 	if bolPlaying:
 		stop_playing()
 		return
-	_make_bodies()
+	make_bodies()
 	bolPlaying = true
 	fltMessage = 0.0 # The hint to press F, if it is still up.
 	nodCamera.bolFrozen = true
@@ -315,7 +315,8 @@ func on_teleport(fltX: float, fltZ: float) -> void:
 
 # ---------------------------------------------------------------- the bodies
 
-func _make_bodies() -> void:
+## Makes them, out of sight, if they are not there yet.
+func make_bodies() -> void:
 	if nodWalker != null:
 		return
 	nodWalker = WalkController.new()
