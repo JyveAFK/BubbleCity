@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/models/model_showroom.gd" id="1_room"]
+[ext_resource type="Script" path="res://addons/model_override/model_slot.gd" id="2_slot"]
+
+[sub_resource type="Environment" id="Environment_room"]
+background_mode = 1
+background_color = Color(0.13, 0.14, 0.17, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.8, 0.9, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="Material_floor"]
+albedo_color = Color(0.25, 0.26, 0.28, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="Mesh_floor"]
+material = SubResource("Material_floor")
+size = Vector2(60, 60)
+
+[node name="ModelShowroom" type="Node3D"]
+script = ExtResource("1_room")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_room")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 8, 0)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_floor")
+
+[node name="Stand" type="Node3D" parent="."]
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+fov = 50.0
+
+[node name="Text" type="Label" parent="."]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 900.0
+offset_bottom = 220.0
+theme_override_font_sizes/font_size = 22
+
+[node name="Slots" type="Node3D" parent="."]
+
+[node name="Person" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/person"
+bolAllowOverride = false
+
+[node name="Bicycle" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/bicycle"
+bolAllowOverride = false
+
+[node name="Hoverbike" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/hoverbike"
+bolAllowOverride = false
+
+[node name="Car" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/car"
+bolAllowOverride = false
+
+[node name="Jetski" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/jetski"
+bolAllowOverride = false
+
+[node name="Microlight" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/microlight"
+bolAllowOverride = false
+
+[node name="Saloon" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/saloon"
+bolAllowOverride = false
+
+[node name="Hatchback" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/hatchback"
+bolAllowOverride = false
+
+[node name="SportsCar" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/sports_car"
+bolAllowOverride = false
+
+[node name="Van" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/van"
+bolAllowOverride = false
+
+[node name="Truck" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/truck"
+bolAllowOverride = false
+
+[node name="PoliceCar" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/police_car"
+bolAllowOverride = false
+
+[node name="Motorbike" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/motorbike"
+bolAllowOverride = false

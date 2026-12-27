@@ -1468,7 +1468,7 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
   dead. What it does to your vehicle: "Crashes, garages and factions (as built)". In all but the car and bicycle, cars are as tall as they look, so they pass under the
   microlight's wing; a truck doesn't fit. Tuned by the constants at the top of `city_traffic.gd`.
 - **Drawing**: one MultiMesh a kind (seven kinds, two surfaces each), a faked pool of light on the road for all and real headlights for
-  the nearest four. Your own models: `arrMeshes`. Options card, "Traffic": off, fewer, normal.
+  the nearest four. Your own models: [OWN_MODELS.md](OWN_MODELS.md). Options card, "Traffic": off, fewer, normal.
 - **Cost**: in the cloud, about 1.3 ms a frame with 60 cars. Not timed on a real graphics card.
 - **Known**: now and then two cars brush each other in a tight junction, and a queue at a busy one can last a light or two.
   No engine or siren sounds yet.

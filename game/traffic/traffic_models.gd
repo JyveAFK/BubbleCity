@@ -1,7 +1,7 @@
 class_name TrafficModels
 extends RefCounted
 ## Placeholder models, made in code, for the traffic: one mesh a kind, all facing -Z with the origin
-## on the ground, drawn many at a time (TrafficDraw). Swap in your own in TrafficSettings.arrMeshes.
+## on the ground, drawn many at a time (TrafficDraw). Swap in your own with the Models dock (OwnModels).
 ##
 ## Vertex colours, and UV.x says what a part is (Part), so traffic.gdshader can paint each car its own
 ## colour and work its lights. The second surface is the pool of light its headlights throw on the road.
@@ -90,7 +90,14 @@ static func make(intKind: int) -> ArrayMesh:
 			_box(objTool, Vector3(0.0, 0.86, 1.02), Vector3(0.22, 0.09, 0.05), COL_TAIL, Part.TAIL)
 	objTool.generate_normals()
 	var mshOut: ArrayMesh = objTool.commit()
-	# The light on the road: a fan ahead, bright by the car and gone at the far end.
+	add_pool(mshOut, intKind)
+	return mshOut
+
+
+## Adds the surface with the light on the road: a fan ahead, bright by the car and gone at the far end.
+static func add_pool(mshOut: ArrayMesh, intKind: int) -> void:
+	var fltW: float = ARR_SIZES[intKind].x
+	var fltEnd: float = ARR_SIZES[intKind].z * 0.5
 	var objPool: SurfaceTool = SurfaceTool.new()
 	objPool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fltNear: float = fltW * 0.4
@@ -111,7 +118,6 @@ static func make(intKind: int) -> ArrayMesh:
 				objPool.set_color(Color(fltBright, fltBright, fltBright))
 				objPool.add_vertex(Vector3(arrAcross[arrCorner[0]] * (fltX1 if bolFar else fltX0), 0.1, fltZ1 if bolFar else fltZ0))
 	objPool.commit(mshOut)
-	return mshOut
 
 
 ## A car: a body up to fltWaist, and a glass cabin with a painted roof from fltFront to fltBack along
