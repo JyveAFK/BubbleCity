@@ -44,7 +44,7 @@ Getting around (M5):
 | Get on / off a vehicle | E | Y |
 | Walk or swim, or throttle, brake and steer | W A S D, arrow keys | left stick (triggers drive too) |
 | Run, sprint, boost | Shift | RB |
-| Jump, hoverbike thruster | Space | A |
+| Jump, hoverbike thruster (hold) | Space | A |
 | Hoverbike slide | Ctrl | B |
 | Microlight: engine and take-off / nose up, brake / nose down / turn | Shift / S / W / A D | RB / left stick |
 | Look round | mouse | right stick |
