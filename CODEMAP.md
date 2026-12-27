@@ -131,6 +131,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/ui/break_screen.gd`: the break between shifts. `ui/shift_label.gd`: the time and what is left of the shift, under the compass. `ui/orders_label.gd`: the orders you carry, under that.
 - `game/ui/touch_controls.gd`: the stick and buttons on a touch screen, for flying, walking and each vehicle; they press the same input actions as the keys. Their names in prompts: `GameSettings.prompt_text`.
 - `game/settings/quality_settings.gd` with `light_quality.tres`: the lighter picture for web and phones (ring, fog, memory, lights). `GameSettings.is_light()` says when it is used.
+- `game/world/load_timings.gd`: prints how long each loading step took, and on the web and phones the long frames in play, as lines starting with `[Timing]` (the browser's developer console).
 - `game/world/city_warmup.gd`: on the web and phones, draws every material once with each mix of lights behind the loading cover, so no shader is prepared in play. A material that is not in the world's nodes at the start must be added there.
 - `game/world/colour.gdshaderinc`: makes the shaders' colours come out the same in the web's renderer (Compatibility) as on desktop. Every shader of ours that sets ALBEDO or EMISSION from a linear colour goes through it.
 - `game/settings/saved_game.gd`: the one saved game (written at the break, carried on by the title's Continue).

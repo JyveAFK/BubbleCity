@@ -1523,6 +1523,8 @@ Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The d
   - The background sounds are streamed; a browser would otherwise unpack each one whole (some 12 MB, 100 to 200 ms) the first time it is heard. The short close-up ones are unpacked behind the cover.
   - The title loads the world's scripts and scene in small pieces behind the menu. Loading them on another thread hangs in a browser.
   - The cover then stays until no frame has stood out for 1.5 seconds, for at most 8 (`LoadingCover.fltSettle`). Desktop does not wait.
+- **Timings** (Jyve, 2026-12-27; `LoadTimings`): lines starting with `[Timing]` in the output, which in a browser is the developer tools' console. Seconds since Start for each loading step, the slowest materials, and the total; then on the web and phones every frame over 100 ms that is also twice the usual one, and a summary of the first minute of play. The steps overlap, so they do not add up to the total.
+- **Kept between launches**: the baked trees are saved in `user://`. Prepared shaders are not saved by Godot on the web; whether the browser keeps them is up to it, so the materials step runs every time.
 - **Exporting**: Thread Support must be on for the web, and the page served with the cross-origin isolation headers. Export presets are not in the repository.
 
 ### Sound (as built)

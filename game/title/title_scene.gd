@@ -143,11 +143,13 @@ func _on_start() -> void:
 	nodCoverLayer.add_child(nodCover)
 	bolStarting = true
 	print("[Title] Start: loading the world scene (seed %d)" % GameSettings.intCitySeed)
+	LoadTimings.start_pressed(arrToLoad.size())
 	# Two frames, so the cover is drawn before the world is put together.
 	await get_tree().process_frame
 	await get_tree().process_frame
 	while not _load_some(INT_LOAD_MS_STARTING):
 		await get_tree().process_frame
+	LoadTimings.files_loaded()
 	get_tree().change_scene_to_packed(arrLoaded.back() as PackedScene)
 
 
