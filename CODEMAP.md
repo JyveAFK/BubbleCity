@@ -67,7 +67,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/models/ (your own models, ModelOverride)
 
-- `own_models.gd`: gives the person, the vehicles (`player`) and the traffic (`traffic`) your model if there is one, else the placeholder. Their ids; turning parts, a borrowed rider and headlight; joining any id's model into one mesh for a MultiMesh (`mesh`), with paint and lights by material name for the traffic.
+- `own_models.gd`: gives the person, the vehicles (`player`), the traffic (`traffic`) and the things on the streets (through `StreetThings.own_mesh`) your model if there is one, else the placeholder. Their ids; turning parts, a borrowed rider and headlight; joining any id's model into one mesh for a MultiMesh (`mesh`), with paint and lights by material name for the traffic.
 - `model_showroom.tscn` (+ `model_showroom.gd`): look over all of them without the city (F6). Its ModelSlots put the ids in the Models dock.
 - `addons/model_override/`: Jyve's ModelOverride, an untouched copy (own repo). How to use it here: [docs/OWN_MODELS.md](docs/OWN_MODELS.md).
 
@@ -113,6 +113,16 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_rain.gd` (+ `rain.gdshader`): the rain round the camera, and the map of what is under cover (rays down onto the city's collision), which the road's rings read too.
 - `city_sign_lights.gd`: the glow of nearby signs on the road, a few lamps handed round. `city_glows.gd`: where a cell's signs are, gathered while meshing (`CityCellData.pckGlows`).
 - Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
+
+## game/world/street/ (what stands on the streets and hangs on the walls)
+
+- `street_kinds.gd`: every kind of thing: its name, how far off it is drawn, what is solid about it, what a vehicle knocks over, and its id for your own model (`street/...`). How to add one is at its top.
+- `city_clutter.gd`: where things go in a district, on a worker (`build`, from `city_blockout.gd`): the kerb, gaps and alleys, walls, parked cars, roadworks, steam, benches. `ARR_SHARES`: how much of each a district style gets.
+- `city_road_signs.gd`: which sign each approach to a junction gets, from what can really be driven there (`ways_on`), and signs along the road.
+- `street_plot.gd`: one district while those two fill it: what must stay clear (`is_free`), and putting things down (`put`). Stored in `CityCellData.dicStreet`, by 40 m square.
+- `street_things.gd`: draws the ones near the camera (one MultiMesh per kind, refilled as you move), and lets vehicles knock the loose ones over.
+- `street_models.gd`: the placeholders. `sign_face.gd`: flat shapes, arrows and letters for signs. `steam.gdshader`: the steam.
+- `street_settings.gd` (+ `street_settings.tres`): how much of everything, how far it is drawn, on phones too, and the knocking over.
 
 ## game/traffic/ (the other cars, M10)
 
@@ -169,6 +179,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the distance fog: `game/world/night_environment.tres`, "Fog" (where it starts and ends, how thick, its curve). How it follows the time, the rain and the height: `CityNight.set_fog`.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its file in `game/player/handling/`, tried out in `game/player/test/vehicle_test.tscn`.
+- Change what is on the streets: how much, `game/world/street/street_settings.tres`; which districts get what, `ARR_SHARES` in `city_clutter.gd`; a new kind, the top of `street_kinds.gd`.
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
 - Swap in your own models, or give a new kind of thing an id: [docs/OWN_MODELS.md](docs/OWN_MODELS.md); `OwnModels` and a ModelSlot in `model_showroom.tscn`.
 - Add a screen to the phone: extend `PhoneApp` (`ui/phone/phone_app.gd`) and add it with `nodPhone.add_app` in `World._make_ui`.

@@ -1482,6 +1482,34 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
 - **Known**: now and then two cars brush each other in a tight junction, and a queue at a busy one can last a light or two.
   No engine or siren sounds yet.
 
+### Things on the streets (as built)
+
+Jyve's go 2026-12-27: clutter, benches by parks, wall boxes, glowing machines and stalls, and "signs that mean something",
+all of them swappable for Jyve's own models. In `game/world/street/`; how much of each is in `street_settings.tres`.
+
+- **On the pavement**: bins, hydrants, bollards in rows, newspaper boxes, phone booths, junction cabinets, benches round parks and
+  squares and along the water, parked cars half on the kerb, and roadworks with cones, barriers and a sign. **In the road**:
+  manhole covers. **In gaps and alleys**: dumpsters, bags, boxes, pallets. **Against walls**: vending machines and food stalls.
+  **On walls**: power and phone boxes, pipes, air conditioners, fire escapes, posters. Each district style has its own shares
+  (`CityClutter.ARR_SHARES`): the old quarters have the most on the walls, industrial areas the most rubbish, the open districts the least of all. Doors, the pizza place, garages, stairs, ramps and crossings stay clear.
+- **Steam** rises where it is heard (`CitySoundSpots`), from a grate or a wall vent, and takes the colour of the lights near it.
+- **Signs are worked out from the junction**, never picked at random, except the plain warnings: all-way stop, give way and
+  roundabout as the junction is; left only, right only, left or right, no left or right turn, do not enter and one way from
+  which roads leave it and may be driven into (`CityRoadSigns.ways_on`); dead end where no road goes on; no passing on some long stretches with
+  a double yellow line. Where a district can't know (a corner of three districts, a curved road, a border the
+  neighbour draws) there is no turn sign. Where a corner is cut off, the sign stands back until it is on the pavement.
+  There is no plain stop sign: the only stops are all-way ones.
+- **Checked** against `TrafficGraph`, which is what the traffic drives by: about 1,140 signs in 36 districts, all but 12 agree. Eight of those are give-ways that match
+  the painted line, four are left-or-right boards at junctions the graph joins into one.
+- **Drawing**: a district's things are lists by 40 m square (`CityCellData.dicStreet`), not nodes. `StreetThings` fills one MultiMesh per kind with those
+  near the camera (100 to 220 m by kind), a few kinds a frame, every 12 m you move. They glow without real lights. On the web and phones
+  there are half as many, and they are drawn less far (`CityChunk.fltRangeShare`).
+- **Solid**: dumpsters, benches, hydrants, bollards, booths, cabinets, machines, stalls and parked cars. Bins, bags, boxes, pallets, newspaper boxes, cones, barriers
+  and signs are not: a vehicle sends them flying as rigid bodies, 16 at most at once, and they stay lying where they end up until the district is made again.
+- **Cost**, in the cloud: a district takes 13 to 35% longer to make, on the workers. Refilling is 2 to 6 ms spread over about 8 frames.
+  In four street views they add 1 to 31 draw calls (on top of about 435 to 560) and 13 to 22% more triangles. Fire escapes are the most of it: up to 1,000 storeys in view, 190 triangles each.
+- **Not tested**: frame rate on a real graphics card, and an exported web build (the web's renderer was tried on the desktop, one view).
+
 ### Rain, wet roads and reflections (as built)
 
 Jyve's go 2026-12-26. Values in `game/world/weather_settings.tres`.
@@ -1549,8 +1577,8 @@ no sounds of their own for the peoples (Jyve, 2026-12-25).
 - **Underground**: more than 2.5 m under the ground the drains' sound, and from about 14 m the subway's, and nothing from above.
 - **Close up** (`CitySoundSpots`): at most 3 neon signs, 2 steam vents and 1 nightclub at a time, the nearest ones; a cash
   register, doorbell or door from one of the 4 nearest shops every 4 to 14 s; a siren 300 to 700 m off every 50 to
-  170 s. Neon stops when its street's signs go dark at dawn. Steam is by alleys, industrial plots and a few kerbs: heard only, as
-  no steam is drawn yet.
+  170 s. Neon stops when its street's signs go dark at dawn. Steam is by alleys, industrial plots and a few kerbs, where it is seen too
+  ("Things on the streets").
 - **Volume**: kept low (Jyve, 2026-12-27): `fltCityDb`, -12 dB, turns all of it down at once. Everything goes through the "Effects" slider. Nothing plays behind the loading cover.
 - **The placeholders** are made by `tools/sounds/make_sounds.py`. The industrial, corporate and nightclub ones are
   stretched with JyveStretch beforehand and saved as loops, so the game does no stretching while it runs and has no copy of it.

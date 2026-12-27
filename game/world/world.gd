@@ -37,6 +37,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resGarage: GarageSettings
 ## The city's sounds. Left empty: res://game/sound/sound_settings.tres.
 @export var resSound: SoundSettings
+## What stands on the streets and walls. Left empty: res://game/world/street/street_settings.tres.
+@export var resStreet: StreetSettings
 ## The scene's sun (or moon) and its WorldEnvironment.
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
@@ -68,6 +70,8 @@ var nodRain: CityRain
 ## The background sound, and the sounds close up.
 var nodSound: CitySound
 var nodSoundSpots: CitySoundSpots
+## The bins, benches, signs, parked cars and so on, near the camera.
+var nodStreetThings: StreetThings
 ## The other cars on the road, and the traffic lights' clock.
 var nodTraffic: CityTraffic
 var nodMap: CityMapView
@@ -140,6 +144,8 @@ func _enter_tree() -> void:
 ## layout. Unless a new world has put its own there already, it is let go here.
 func _exit_tree() -> void:
 	get_tree().physics_interpolation = false
+	if CityClutter.resSettings == resStreet:
+		CityClutter.resSettings = null
 	if objLayout != null:
 		objLayout.objAirports.finish()
 		if CityGen.objLayout == objLayout:
@@ -202,6 +208,11 @@ func _ready() -> void:
 	CityGen.objLayout = objLayout
 	CityGen.setup_terrain(objLayout, resCitySettings.intMasterSeed)
 	CityChunk.set_peoples(objLayout.objCommunities.arrPeoples)
+	if resStreet == null:
+		resStreet = StreetSettings.load_shared()
+	if bolLight:
+		resStreet = resStreet.lighter()
+	CityClutter.resSettings = resStreet
 	nodStreamer = CityStreamer.new()
 	nodStreamer.name = "City"
 	add_child(nodStreamer)
@@ -236,6 +247,10 @@ func _ready() -> void:
 		nodPlayer.name = "CityPlayer"
 		add_child(nodPlayer)
 	nodPlayer.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodTrains)
+	nodStreetThings = StreetThings.new()
+	nodStreetThings.name = "StreetThings"
+	add_child(nodStreetThings)
+	nodStreetThings.setup(resStreet, nodCamera, nodOrigin, nodStreamer, nodPlayer)
 	if resTraffic == null:
 		resTraffic = TrafficSettings.load_shared()
 	nodTraffic = CityTraffic.new()
@@ -469,7 +484,7 @@ func _make_warmup() -> CityWarmup:
 		return null
 	var nodWarmup: CityWarmup = CityWarmup.new()
 	nodWarmup.setup(self, nodCamera, nodSun)
-	nodWarmup.arrFirst = [nodPlayer.make_bodies, nodWear.make_ready]
+	nodWarmup.arrFirst = [nodPlayer.make_bodies, nodWear.make_ready, nodStreetThings.make_ready]
 	nodCamera.add_child(nodWarmup)
 	return nodWarmup
 

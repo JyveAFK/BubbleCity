@@ -29,6 +29,10 @@ const COL_LEAF: Color = Color(0.13, 0.33, 0.15, 0.06)
 const COL_NEEDLE: Color = Color(0.08, 0.24, 0.17, 0.06)
 const COL_SHRUB: Color = Color(0.17, 0.3, 0.12, 0.05)
 
+## A bench: its middle on the ground at the origin, lying along x, whoever sits on it looking towards -z.
+## The one kind here that StreetThings draws, with the rest of the street (StreetKinds has it too).
+const BENCH: String = "bench"
+
 ## Kind -> [how far it is drawn (m), fade margin (m)], as the surfaces they came from had.
 const RANGES: Dictionary[String, Vector2] = {
 	"highway_lamp": Vector2(1400.0, 100.0),
@@ -36,6 +40,7 @@ const RANGES: Dictionary[String, Vector2] = {
 	"tree_broadleaf": Vector2(1400.0, 150.0),
 	"tree_pine": Vector2(1400.0, 150.0),
 	"bush": Vector2(500.0, 60.0),
+	"bench": Vector2(170.0, 0.0),
 }
 ## Kinds that use the buildings' material (the others use the blockout one).
 const BUILDING: Array[String] = ["container"]
