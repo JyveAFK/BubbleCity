@@ -133,10 +133,12 @@ static func is_pizza_cell(objLayout: CityLayout, vc2iCell: Vector2i) -> bool:
 
 
 ## Turns one building on a street into the pizza shop: a shop if there is one, otherwise the
-## ground floor of a low building; the nearest to the district's middle.
+## ground floor of a low building; the nearest to the district's garage, so the two are close by, or
+## to its middle without one.
 static func _mark_pizza_shop(objData: CityCellData, objLayout: CityLayout) -> void:
 	if not is_pizza_cell(objLayout, objData.vc2iCell):
 		return
+	var vc2By: Vector2 = objData.arrGarages[0].vc2Mid if not objData.arrGarages.is_empty() else objData.vc2Site
 	var objBest: CityCellData.Lot = null
 	var fltBest: float = INF
 	for objBlock: CityCellData.Block in objData.arrBlocks:
@@ -144,9 +146,10 @@ static func _mark_pizza_shop(objData: CityCellData, objLayout: CityLayout) -> vo
 			if not has_building(objLot) or not objLot.bolOnStreet or objLot.intType == CityCellData.LotType.KIOSK \
 					or objLot.intType == CityCellData.LotType.LANDMARK:
 				continue
-			var fltScore: float = objLot.vc2Door.distance_to(objData.vc2Site)
+			var fltScore: float = objLot.vc2Door.distance_to(vc2By)
 			if objLot.intType != CityCellData.LotType.SHOP:
-				fltScore += 1000.0 + objLot.fltHeight * 10.0
+				# By a garage, being near it comes before being a shop.
+				fltScore += 1000.0 + objLot.fltHeight * 10.0 if objData.arrGarages.is_empty() else 40.0 + objLot.fltHeight
 			if fltScore < fltBest:
 				fltBest = fltScore
 				objBest = objLot

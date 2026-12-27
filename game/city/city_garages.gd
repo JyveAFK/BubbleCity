@@ -4,8 +4,8 @@ extends RefCounted
 ## and a bay for repairs. This is the data: which districts have one and where it stands (plan, near
 ## the end of CityLayout.make_cell). CityGarageMesh builds them; GarageService serves you there.
 ##
-## Every district with a pizza shop has one, as near its middle as it fits, which is where the shop
-## is too: so there is always one by your pizza place. Others have one here and there
+## Every district with a pizza shop has one, as near its middle as it fits, and the shop is the one
+## nearest to it: so there is nearly always one by your pizza place. Others have one here and there
 ## (CitySettings.fltGarages).
 ##
 ## It takes a rectangle on the edge of one block, facing its street, like a landmark, and only where
