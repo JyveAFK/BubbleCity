@@ -9,6 +9,8 @@ shader_type spatial;
 // camera, but not under cover (rain_cover, from CityRain). How wet it is comes from CityWeather.
 // Grass is any vertex colour whose green clearly beats its red and blue.
 
+#include "res://game/world/colour.gdshaderinc"
+
 uniform float glow = 1.0;
 // How much of the road is under puddles (0 to 1).
 uniform float puddle_amount = 0.35;
@@ -96,8 +98,8 @@ void fragment() {
 			NORMAL = normalize((VIEW_MATRIX * vec4(normalize(world_normal + vec3(-slope.x, 0.0, -slope.y)), 0.0)).xyz);
 		}
 	}
-	ALBEDO = albedo;
+	ALBEDO = scene_colour(albedo);
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
-	EMISSION = COLOR.rgb * COLOR.a * glow;
+	EMISSION = scene_colour(COLOR.rgb * COLOR.a * glow);
 }

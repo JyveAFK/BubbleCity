@@ -5,13 +5,21 @@ extends RefCounted
 ## screen sets and the world reads as it loads.
 ## All static, so scripts and headless tools reach it without an autoload; setup() runs once,
 ## from the title or the world, whichever loads first.
-## Adapted from SolarPunkGlider's GameSettings (desktop only: no touch controls).
+## Adapted from SolarPunkGlider's GameSettings.
 
 enum Detail { LOW, MEDIUM, HIGH }
 ## What the wet roads show: OFF only the sky and the shine; LOW and HIGH the streets round them as well, and the
 ## glow of the signs nearby (CityNight.set_reflections, CitySignLights).
 enum Reflections { OFF, LOW, HIGH }
 
+## The picture as a whole: AUTO is LIGHT on the web and on phones and FULL on a desktop. LIGHT is a far
+## smaller city in fog, for browsers and phones (QualitySettings).
+enum Quality { AUTO, FULL, LIGHT }
+## The buttons on the screen: AUTO shows them once the screen is touched (TouchControls).
+enum Touch { AUTO, ON, OFF }
+
+const STR_QUALITY_NAMES: Array[String] = ["Automatic", "Full: the desktop's", "Light: for web and phones"]
+const STR_TOUCH_NAMES: Array[String] = ["When the screen is touched", "Always shown", "Off"]
 const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Medium", "High: far view, full detail"]
 const STR_TRAFFIC_NAMES: Array[String] = ["Off", "Fewer cars", "Normal"]
 const STR_REFLECTION_NAMES: Array[String] = ["Off: fastest", "Low", "High: sharper, more signs"]
@@ -28,6 +36,11 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 	"city_view_lock": "Lock the view (driving)",
 	"city_unstick": "Back to the road", "city_map": "Map",
 }
+## What to call them on a touch screen (the names on TouchControls' buttons).
+const DIC_TOUCH_PROMPTS: Dictionary[String, String] = {
+	"city_play": "Street", "city_phone": "Phone", "city_view_lock": "Lock view", "city_ride": "Train", "move_use": "Get on",
+	"move_fast": "Engine", "move_back": "Stick down", "move_forward": "Stick up", "move_left": "Stick left", "move_right": "Stick right",
+}
 const STR_BUSES: Array[String] = ["Music", "Effects"]
 const STR_PATH: String = "user://settings.cfg"
 ## 2: the subway starts off, so a choice saved by an older version is not read.
@@ -41,6 +54,13 @@ const INT_MAX_SEED: int = 99999999
 
 # --- Kept between sessions ---
 static var dicVolume: Dictionary[String, float] = {"Master": 0.9, "Music": 0.6, "Effects": 0.8}
+## Read as the world loads (is_light), so a change shows from the next Start.
+static var intQuality: int = Quality.AUTO
+static var intTouch: int = Touch.AUTO
+## True once the screen has been touched, false again once a key or the real mouse is used (TouchControls).
+static var bolTouched: bool = false
+## The light picture's values, once asked for.
+static var resLight: QualitySettings
 static var intDetail: int = Detail.MEDIUM
 static var bolFullscreen: bool = false
 ## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
@@ -94,6 +114,8 @@ static func setup() -> void:
 		dicDefaultEvents[strAction] = InputMap.action_get_events(strAction).duplicate()
 	_make_buses()
 	load_settings()
+	# A phone or tablet, also in its browser: the buttons are there from the start.
+	bolTouched = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 	apply()
 
 
@@ -119,8 +141,36 @@ static func apply() -> void:
 
 ## How far the world draws, metres, for the detail setting (the camera's far plane and fog).
 static func view_distance() -> float:
+	if is_light():
+		return light().fltViewDistance
 	var arrDistances: Array[float] = [3000.0, 6000.0, 12000.0]
 	return arrDistances[clampi(intDetail, 0, arrDistances.size() - 1)]
+
+
+## Whether the city is drawn the light way.
+static func is_light() -> bool:
+	if intQuality == Quality.AUTO:
+		return OS.has_feature("web") or OS.has_feature("mobile")
+	return intQuality == Quality.LIGHT
+
+
+static func light() -> QualitySettings:
+	if resLight == null:
+		resLight = QualitySettings.load_shared()
+	return resLight
+
+
+## Whether the player is using the screen's own buttons.
+static func uses_touch() -> bool:
+	return intTouch == Touch.ON or (intTouch == Touch.AUTO and bolTouched)
+
+
+## Takes the mouse for looking round. Not while touching, when there is none; nor, in a browser, while
+## the page is not the one being used: it would refuse, and the next click on the game asks again.
+static func capture_mouse() -> void:
+	if uses_touch() or (OS.has_feature("web") and not DisplayServer.window_is_focused()):
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 static func save_settings() -> void:
@@ -131,6 +181,8 @@ static func save_settings() -> void:
 	objConfig.set_value("meta", "version", INT_SETTINGS_VERSION)
 	for strBus: String in dicVolume:
 		objConfig.set_value("volume", strBus, dicVolume[strBus])
+	objConfig.set_value("view", "quality", intQuality)
+	objConfig.set_value("view", "touch", intTouch)
 	objConfig.set_value("view", "detail", intDetail)
 	objConfig.set_value("view", "fullscreen", bolFullscreen)
 	objConfig.set_value("view", "puddles", bolPuddles)
@@ -159,6 +211,8 @@ static func load_settings() -> void:
 		return
 	for strBus: String in dicVolume:
 		dicVolume[strBus] = float(objConfig.get_value("volume", strBus, dicVolume[strBus]))
+	intQuality = clampi(int(objConfig.get_value("view", "quality", intQuality)), 0, STR_QUALITY_NAMES.size() - 1)
+	intTouch = clampi(int(objConfig.get_value("view", "touch", intTouch)), 0, STR_TOUCH_NAMES.size() - 1)
 	intDetail = clampi(int(objConfig.get_value("view", "detail", intDetail)), 0, STR_DETAIL_NAMES.size() - 1)
 	bolFullscreen = bool(objConfig.get_value("view", "fullscreen", bolFullscreen))
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
@@ -240,6 +294,11 @@ static func binding_text(strAction: String) -> String:
 		elif evBinding is InputEventJoypadMotion:
 			arrParts.append("Pad trigger" if (evBinding as InputEventJoypadMotion).axis >= 4 else "Pad stick")
 	return ", ".join(arrParts)
+
+
+## The same for telling the player what to press: the name of the button on the screen while they use that.
+static func prompt_text(strAction: String) -> String:
+	return DIC_TOUCH_PROMPTS.get(strAction, binding_text(strAction)) if uses_touch() else binding_text(strAction)
 
 
 static func _make_buses() -> void:

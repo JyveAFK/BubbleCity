@@ -7,7 +7,7 @@ The design lives in [docs/DESIGN.md](docs/DESIGN.md); this file is the short ver
 
 BubbleCity is the city generator for a night-shift pizza courier game, built in Godot 4.8 with GDScript.
 The city is endless, generated per cell on demand, with a floating origin so it stays exact however far you go.
-It is desktop only. Dawn ends a session. This project covers city generation only; the courier game hooks in at M11.
+It is made for desktop first; web and phones get a lighter picture and touch controls. Dawn ends a session. This project covers city generation only; the courier game hooks in at M11.
 
 Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night most of the time and the roads are always wet.
 
@@ -92,6 +92,7 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
 - **Loading screen** (Jyve's go 2026-12-27, tested in Godot in the cloud): `game/world/city_loading.gd` shows how far the land survey, the trees and the first districts are, with a turning pizza. The freeze at the start was the airport search running on the main thread; it now runs on a worker first. Baked trees are saved in `user://baked_tree_*.res`. Flying or jumping far into a new area can still do that search on the main thread.
 - **Hoverbike: falls, thrust and walls** (Jyve's go 2026-12-27, tested in Godot in the cloud): nothing falls through the world, Space follows `fltAllowThrust` (-1 nothing, 0 jump, above 0 seconds of thrust; 100 for now), and a wall takes its speed; DESIGN.md "M5 getting around". Only here, not in VehicleControllers. The car and bicycle no longer climb walls and the jetski loses its speed at them: in both repos.
 - **Vehicle handling files and test scene** (Jyve's go 2026-12-27, tested in Godot in the cloud): `game/player/handling/*.tres`, tried out in `game/player/test/vehicle_test.tscn` (F6); DESIGN.md "Setting up the handling".
+- **Web, phones and touch** (Jyve's go 2026-12-27, tested in Godot and in a web build in the cloud, not on a real phone): a light quality setting that comes on by itself there (`game/settings/light_quality.tres`), the desktop's colours in the web's renderer (`colour.gdshaderinc`), touch controls (`game/ui/touch_controls.gd`); DESIGN.md "Web, phones and touch (as built)". A web export must keep Thread Support on.
 - **Title options**: "Subway" and "Sewers" are both off by default (Jyve, 2026-12-24); turn them on there to work on either.
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 

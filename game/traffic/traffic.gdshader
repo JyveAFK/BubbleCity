@@ -4,6 +4,8 @@ shader_type spatial;
 // The instance's custom data: which paint; the brake lights (1) plus the indicators (2 left, 4 right)
 // plus the police lights (8); how much of the car is there (it fades in and out in dots); unused.
 
+#include "res://game/world/colour.gdshaderinc"
+
 uniform vec3 paints[16] : source_color;
 uniform float headlight_glow = 5.0;
 uniform float tail_glow = 1.3;
@@ -30,7 +32,8 @@ void vertex() {
 
 void fragment() {
 	int part = int(UV.x + 0.5);
-	ALBEDO = part == 1 || part == 8 ? paint : to_linear(COLOR.rgb);
+	vec3 body = part == 1 || part == 8 ? source_light(paint) : to_linear(COLOR.rgb);
+	ALBEDO = scene_colour(body);
 	ROUGHNESS = 0.35;
 	METALLIC = part == 1 ? 0.3 : 0.0;
 	bool blink = fract(TIME * 1.4) < 0.5;
@@ -53,7 +56,7 @@ void fragment() {
 	} else if (part == 8) {
 		lit = underglow;
 	}
-	EMISSION = ALBEDO * lit;
+	EMISSION = scene_colour(body * lit);
 	if (there < 0.99) {
 		vec2 at = floor(FRAGCOORD.xy);
 		if (fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))) > there) {

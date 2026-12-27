@@ -2,9 +2,9 @@ class_name CityStreamer
 extends Node3D
 ## Streams the endless city round the camera (DESIGN.md 5): every district cell whose centre
 ## is within the ring is made on a worker thread (CityLayout.make_cell, then
-## CityBlockout.build), in priority order (cells near the camera first, then ahead of its
-## heading, then the sides, then behind; see CitySettings.fltNearFirst), and added to the scene a few per frame within a time
-## budget, so flying fast never stalls a frame. Cells far behind are freed. The ring grows
+## CityBlockout.build and CityChunk.make_meshes), in priority order (cells near the camera first, then ahead of its
+## heading, then the sides, then behind; see CitySettings.fltNearFirst), and added to the scene piece by piece within a time
+## budget a frame, so flying fast never stalls a frame. Cells far behind are freed. The ring grows
 ## with the camera's height so the view from high up is filled too.
 ##
 ## The chunks are the district cells themselves (about 400 m), so nothing has to be clipped
@@ -13,6 +13,9 @@ extends Node3D
 
 ## Emitted when a cell's chunk is added (for the loading cover's progress).
 signal chunk_added(vc2iCell: Vector2i)
+
+## Milliseconds a frame may spend adding cells while the first ones come in, behind the loading cover.
+const FLT_LOADING_BUDGET_MS: float = 12.0
 
 var objLayout: CityLayout
 var objOrigin: CityOrigin
@@ -55,6 +58,14 @@ var bolWasBuilding: bool = false
 var bolSettled: bool = false
 ## Frames to wait before the next round of adding finished cells (the pacer slows it down).
 var intRoundWait: int = 0
+## The finished cell being put in the scene, a piece at a time (CityChunk.step), and its generation,
+## its worker's timing, the milliseconds it has taken so far, the longest of any frame, and how many frames.
+var nodHalf: CityChunk = null
+var intHalfGeneration: int = 0
+var strHalfTiming: String = ""
+var fltHalfMs: float = 0.0
+var fltHalfWorst: float = 0.0
+var intHalfFrames: int = 0
 var bolDebug: bool = false
 var bolStopping: bool = false
 
@@ -112,7 +123,7 @@ func _pace() -> void:
 
 
 func _is_building() -> bool:
-	if not dicTasks.is_empty():
+	if not dicTasks.is_empty() or nodHalf != null:
 		return true
 	objMutex.lock()
 	var bolWaiting: bool = not dicResults.is_empty()
@@ -184,14 +195,16 @@ func _sort_wanted() -> void:
 
 
 ## The cells within the ring, in build order. Worked out again once the camera has moved half
-## a cell or the ring has changed; returns true when it was.
+## a cell (less for a small ring) or the ring has changed; returns true when it was.
 func _update_wanted() -> bool:
 	var arrAt: Array[float] = _camera_world_xz()
 	var fltHeight: float = maxf(nodCamera.global_position.y - CityGen.ground_height(0.0, 0.0), 0.0)
 	fltRing = minf(resSettings.fltRingRadius + fltHeight * resSettings.fltRingPerHeight, resSettings.fltRingMax)
 	var vc2Centre: Vector2 = Vector2(arrAt[0], arrAt[1])
 	var fltCell: float = objLayout.fltCell
-	if vc2Centre.distance_to(vc2LastCentre) < fltCell * 0.5 and absf(fltRing - fltLastRing) < fltCell * 0.5:
+	# A small ring is looked at again sooner, or its missing districts would come near.
+	var fltStep: float = minf(fltCell * 0.5, fltRing * 0.1)
+	if vc2Centre.distance_to(vc2LastCentre) < fltStep and absf(fltRing - fltLastRing) < fltStep:
 		return false
 	vc2LastCentre = vc2Centre
 	fltLastRing = fltRing
@@ -328,6 +341,8 @@ func _start_tasks() -> void:
 			return
 		if dicChunks.has(vc2iCell) or dicCache.has(vc2iCell) or dicTasks.has(vc2iCell) or dicFailed.has(vc2iCell):
 			continue
+		if nodHalf != null and nodHalf.vc2iCell == vc2iCell and intHalfGeneration == int(dicGeneration.get(vc2iCell, 0)):
+			continue
 		objMutex.lock()
 		var bolWaiting: bool = dicResults.has(vc2iCell)
 		objMutex.unlock()
@@ -361,26 +376,43 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 		for strKind: String in dicSurfaces["instances"]:
 			@warning_ignore("integer_division")
 			intInstances += (dicSurfaces["instances"][strKind] as PackedFloat32Array).size() / CityInstances.INT_FLOATS
-	var strTiming: String = "layout %d ms, meshes %d ms, %d triangles, %d instances" % [intT1 - intT0, intT2 - intT1, intTriangles, intInstances]
+	CityChunk.make_meshes(dicSurfaces)
+	var strTiming: String = "layout %d ms, meshes %d + %d ms, %d triangles, %d instances" % [intT1 - intT0, intT2 - intT1,
+		Time.get_ticks_msec() - intT2, intTriangles, intInstances]
 	objMutex.lock()
 	dicResults[vc2iCell] = [objData, dicSurfaces, intGeneration, strTiming]
 	objMutex.unlock()
 
 
-## Adds finished cells to the scene, nearest first, within the frame's time budget.
+## Adds finished cells to the scene, nearest first and a piece at a time, within the frame's time
+## budget: a big one takes several frames. Behind the loading cover there is no frame to protect.
 func _add_ready() -> void:
+	var intStart: int = Time.get_ticks_usec()
+	var intBudget: int = int((resSettings.fltAddBudgetMs if bolSettled else maxf(resSettings.fltAddBudgetMs, FLT_LOADING_BUDGET_MS)) * 1000.0)
+	while Time.get_ticks_usec() - intStart <= intBudget:
+		if nodHalf == null and not _next_half():
+			return
+		var intBefore: int = Time.get_ticks_usec()
+		intHalfFrames += 1
+		var bolWhole: bool = false
+		while not bolWhole and Time.get_ticks_usec() - intStart <= intBudget:
+			bolWhole = nodHalf.step()
+		var fltMs: float = float(Time.get_ticks_usec() - intBefore) / 1000.0
+		fltHalfMs += fltMs
+		fltHalfWorst = maxf(fltHalfWorst, fltMs)
+		if bolWhole:
+			_finish_half()
+
+
+## Takes the nearest finished cell to put in the scene. False if there is none.
+func _next_half() -> bool:
 	objMutex.lock()
 	var arrReady: Array[Vector2i] = []
 	arrReady.assign(dicResults.keys())
 	objMutex.unlock()
-	if arrReady.is_empty():
-		return
 	arrReady.sort_custom(func(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
 		return float(dicPriority.get(vc2iA, INF)) < float(dicPriority.get(vc2iB, INF)))
-	var intStart: int = Time.get_ticks_usec()
 	for vc2iCell: Vector2i in arrReady:
-		if Time.get_ticks_usec() - intStart > int(resSettings.fltAddBudgetMs * 1000.0):
-			return
 		objMutex.lock()
 		var arrResult: Array = dicResults[vc2iCell]
 		dicResults.erase(vc2iCell)
@@ -388,17 +420,33 @@ func _add_ready() -> void:
 		objMutex.unlock()
 		if int(arrResult[2]) != int(dicGeneration.get(vc2iCell, 0)) or not dicWanted.has(vc2iCell):
 			continue # Out of date, or no longer wanted.
-		if dicChunks.has(vc2iCell):
-			dicChunks[vc2iCell].queue_free()
-		var intBefore: int = Time.get_ticks_msec()
-		var nodChunk: CityChunk = CityChunk.new()
-		nodChunk.setup(arrResult[0], arrResult[1], bolDebug)
-		add_child(nodChunk)
-		print("[CityStreamer] Cell %s: %s, added in %d ms (%d still being made)" % [vc2iCell, arrResult[3],
-			Time.get_ticks_msec() - intBefore, dicTasks.size()])
-		_place(nodChunk)
-		dicChunks[vc2iCell] = nodChunk
-		chunk_added.emit(vc2iCell)
+		nodHalf = CityChunk.new()
+		nodHalf.setup(arrResult[0], arrResult[1])
+		intHalfGeneration = int(arrResult[2])
+		strHalfTiming = arrResult[3]
+		fltHalfMs = 0.0
+		fltHalfWorst = 0.0
+		intHalfFrames = 0
+		add_child(nodHalf)
+		return true
+	return false
+
+
+func _finish_half() -> void:
+	var nodChunk: CityChunk = nodHalf
+	var vc2iCell: Vector2i = nodChunk.vc2iCell
+	nodHalf = null
+	if intHalfGeneration != int(dicGeneration.get(vc2iCell, 0)):
+		nodChunk.queue_free() # Its overrides changed meanwhile: it is being made again.
+		return
+	if dicChunks.has(vc2iCell):
+		dicChunks[vc2iCell].queue_free()
+	nodChunk.set_debug(bolDebug)
+	print("[CityStreamer] Cell %s: %s, added in %.1f ms over %d frames, at most %.1f ms in one (%d still being made)" % [vc2iCell,
+		strHalfTiming, fltHalfMs, intHalfFrames, fltHalfWorst, dicTasks.size()])
+	_place(nodChunk)
+	dicChunks[vc2iCell] = nodChunk
+	chunk_added.emit(vc2iCell)
 
 
 ## Gives the nearest chunk without collision inside fltCollisionRadius its collision (one a
@@ -498,6 +546,9 @@ func clear_all() -> void:
 	for vc2iCell: Vector2i in dicChunks:
 		dicChunks[vc2iCell].queue_free()
 	dicChunks.clear()
+	if nodHalf != null:
+		nodHalf.queue_free()
+		nodHalf = null
 	_free_all_cached()
 	vc2LastCentre = Vector2(INF, INF)
 
@@ -525,7 +576,7 @@ func pending_count() -> int:
 	objMutex.lock()
 	var intWaiting: int = dicResults.size()
 	objMutex.unlock()
-	return dicTasks.size() + intWaiting
+	return dicTasks.size() + intWaiting + (1 if nodHalf != null else 0)
 
 
 ## Waits for the workers before the scene goes, so none is left touching freed data.

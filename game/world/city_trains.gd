@@ -256,8 +256,8 @@ func ride_text() -> String:
 	var objHere: CitySubway.Station = objLoop.arrStations[int(dicState["station"])]
 	var objNext: CitySubway.Station = objLoop.arrStations[int(dicState["next"])]
 	if bool(dicState["stopped"]):
-		return "%s  ·  at %s  ·  doors open, leaves in %.0f s  ·  %s  ·  R to step out" % [objLoop.strName, objHere.strName, float(dicState["seconds"]), _changes(objSubway, objHere, objLoop)]
-	return "%s  ·  next %s in %.0f s  ·  %s  ·  R to leave" % [objLoop.strName, objNext.strName, float(dicState["seconds"]), _changes(objSubway, objNext, objLoop)]
+		return "%s  ·  at %s  ·  doors open, leaves in %.0f s  ·  %s  ·  %s to step out" % [objLoop.strName, objHere.strName, float(dicState["seconds"]), _changes(objSubway, objHere, objLoop), GameSettings.prompt_text("city_ride")]
+	return "%s  ·  next %s in %.0f s  ·  %s  ·  %s to leave" % [objLoop.strName, objNext.strName, float(dicState["seconds"]), _changes(objSubway, objNext, objLoop), GameSettings.prompt_text("city_ride")]
 
 
 func _changes(objSubway: CitySubway, objStation: CitySubway.Station, objThis: CitySubway.Loop) -> String:

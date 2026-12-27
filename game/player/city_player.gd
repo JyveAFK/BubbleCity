@@ -189,7 +189,7 @@ func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: FlyCam
 func make_ui(nodLayer: CanvasLayer) -> void:
 	nodSpeed = _bottom_label(nodLayer, 30, 84.0)
 	nodPrompt = _bottom_label(nodLayer, 18, 44.0)
-	say("%s: get down to the street" % GameSettings.binding_text("city_play"), 15.0)
+	say("%s: get down to the street" % GameSettings.prompt_text("city_play"), 15.0)
 
 
 static func _bottom_label(nodLayer: CanvasLayer, intSize: int, fltUp: float) -> Label:
@@ -271,7 +271,7 @@ func stop_playing() -> void:
 ## Takes the mouse for looking round (after a menu, too).
 func capture_mouse() -> void:
 	if bolPlaying and not bolMouseFree:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		GameSettings.capture_mouse()
 
 
 ## Puts whoever is playing at world x, z as soon as the city there is solid. fltY NAN: on the
@@ -777,8 +777,8 @@ func _try_place(fltDelta: float) -> void:
 	_put(intMode, varFloor, fltPlaceHeading)
 	_set_live(intMode, true)
 	_set_view(fltPlaceHeading)
-	if bolPlaceHint and _nearest_vehicle() == Mode.FOOT:
-		say("%s: call a vehicle with your phone" % GameSettings.binding_text("city_phone"), 6.0)
+	if bolPlaceHint and nearest_vehicle() == Mode.FOOT:
+		say("%s: call a vehicle with your phone" % GameSettings.prompt_text("city_phone"), 6.0)
 
 
 ## True if world x, z is water with nothing solid over it (up to height fltOver, or NAN: high up).
@@ -916,7 +916,7 @@ func bring_vehicle(intWhich: int) -> bool:
 ## Why a vehicle can't come to you now, in a few words for the phone; "" if it can.
 func why_not(intWhich: int) -> String:
 	if not bolPlaying:
-		return "Get down to the street first (%s)" % GameSettings.binding_text("city_play")
+		return "Get down to the street first (%s)" % GameSettings.prompt_text("city_play")
 	if bolRiding:
 		return "Not on the train"
 	if bolWaiting or bolHeld:
@@ -1099,7 +1099,7 @@ func use() -> void:
 	if intMode != Mode.FOOT:
 		_get_off()
 		return
-	var intNear: int = _nearest_vehicle()
+	var intNear: int = nearest_vehicle()
 	if intNear == Mode.FOOT or nodWalker.bolClimbing:
 		return
 	_set_live(Mode.FOOT, false)
@@ -1111,7 +1111,7 @@ func use() -> void:
 
 
 ## The vehicle close enough to get on, or Mode.FOOT for none.
-func _nearest_vehicle() -> int:
+func nearest_vehicle() -> int:
 	var intBest: int = Mode.FOOT
 	var fltBest: float = INF
 	var vc3Here: Vector3 = nodWalker.global_position
@@ -1289,7 +1289,7 @@ func toggle_view_lock() -> void:
 	bolViewLocked = not bolViewLocked
 	fltLookHold = 0.0
 	fltDrift = 0.0
-	say("View locked. %s: let it go" % GameSettings.binding_text("city_view_lock") if bolViewLocked else "View unlocked")
+	say("View locked. %s: let it go" % GameSettings.prompt_text("city_view_lock") if bolViewLocked else "View unlocked")
 
 
 ## Turns the view with the vehicle, and lets what you looked round drift back.
@@ -1372,7 +1372,7 @@ func _update_ui(fltDelta: float) -> void:
 
 ## The first of an action's keys.
 static func _key(strAction: String) -> String:
-	return GameSettings.binding_text(strAction).get_slice(",", 0)
+	return GameSettings.prompt_text(strAction).get_slice(",", 0)
 
 
 ## How high the microlight is over the street or the water, and how long its fuel lasts.
@@ -1397,19 +1397,19 @@ func _prompt() -> String:
 		return "Building the city here..."
 	if intMode != Mode.FOOT:
 		return ""
-	var intNear: int = _nearest_vehicle()
+	var intNear: int = nearest_vehicle()
 	if nodWalker.bolClimbing:
 		return ""
 	if nodWalker.bolSwimming:
 		if intNear == Mode.JETSKI:
-			return "%s: climb on the jetski, or swim" % GameSettings.binding_text("move_use")
+			return "%s: climb on the jetski, or swim" % GameSettings.prompt_text("move_use")
 		if nodWalker.bolBankTooHigh:
 			return "Too high to climb: find steps, a boat ramp, a beach or a pier"
 		if intNear == Mode.FOOT:
-			return "%s: call your jetski with your phone" % GameSettings.binding_text("city_phone")
+			return "%s: call your jetski with your phone" % GameSettings.prompt_text("city_phone")
 	if intNear != Mode.FOOT:
-		return "%s: get on the %s" % [GameSettings.binding_text("move_use"), STR_NAMES[intNear]] if intNear != Mode.CAR \
-			else "%s: get in the car" % GameSettings.binding_text("move_use")
+		return "%s: get on the %s" % [GameSettings.prompt_text("move_use"), STR_NAMES[intNear]] if intNear != Mode.CAR \
+			else "%s: get in the car" % GameSettings.prompt_text("move_use")
 	if nodTrains.can_board():
-		return "%s: board the train" % GameSettings.binding_text("city_ride")
+		return "%s: board the train" % GameSettings.prompt_text("city_ride")
 	return ""

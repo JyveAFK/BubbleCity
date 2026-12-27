@@ -3,6 +3,7 @@ shader_type spatial;
 // walls), dissolving into the card version further out.
 
 #include "city_tree_fade.gdshaderinc"
+#include "res://game/world/colour.gdshaderinc"
 
 varying flat float share;
 
@@ -17,8 +18,8 @@ void fragment() {
 	if (tree_dither(FRAGCOORD.xy) >= share) {
 		discard;
 	}
-	ALBEDO = COLOR.rgb;
+	ALBEDO = scene_colour(COLOR.rgb);
 	ROUGHNESS = 0.22;
 	SPECULAR = 0.5;
-	EMISSION = COLOR.rgb * COLOR.a;
+	EMISSION = scene_colour(COLOR.rgb * COLOR.a);
 }

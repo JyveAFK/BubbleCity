@@ -202,7 +202,8 @@ func _place_frame() -> void:
 		size = nodSlot.size
 	else:
 		size = Vector2(FLT_MINI_SIZE, FLT_MINI_SIZE)
-		position = vc2Screen - size - Vector2(FLT_MARGIN, FLT_MARGIN)
+		# The bottom corners are for the thumbs on a touch screen (TouchControls).
+		position = Vector2(FLT_MARGIN, FLT_MARGIN) if GameSettings.uses_touch() else vc2Screen - size - Vector2(FLT_MARGIN, FLT_MARGIN)
 	nodFrame.size = size
 	nodMarks.size = size
 

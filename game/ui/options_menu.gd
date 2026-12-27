@@ -1,8 +1,8 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: volumes, view (detail, fullscreen, road puddles and reflections, traffic), the fly camera's mouse look, and
+## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic), the fly camera's mouse look, and
 ## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
-## Adapted from SolarPunkGlider's options card (desktop only: no touch rows).
+## Adapted from SolarPunkGlider's options card..
 
 signal closed
 
@@ -42,6 +42,11 @@ func _ready() -> void:
 				_changed())))
 
 	nodLeft.add_child(Ui.text("View", 26))
+	nodLeft.add_child(Ui.row("Picture", Ui.options(GameSettings.STR_QUALITY_NAMES, GameSettings.intQuality,
+		func(intIndex: int) -> void:
+			GameSettings.intQuality = intIndex
+			_changed())))
+	nodLeft.add_child(Ui.text("From the next Start. Automatic is light in a browser and on\nphones: about 600 m of city, in fog.", 15))
 	nodLeft.add_child(Ui.row("Detail", Ui.options(GameSettings.STR_DETAIL_NAMES, GameSettings.intDetail,
 		func(intIndex: int) -> void:
 			GameSettings.intDetail = intIndex
@@ -68,26 +73,16 @@ func _ready() -> void:
 		func(intIndex: int) -> void:
 			GameSettings.intTraffic = intIndex
 			_changed())))
-
-	nodLeft.add_child(Ui.text("Fly camera", 26))
-	nodLeft.add_child(Ui.row("Mouse look", Ui.slider(GameSettings.fltMouseSensitivity, 0.2, 3.0, 0.05,
-		func(fltValue: float) -> void:
-			GameSettings.fltMouseSensitivity = fltValue
+	nodLeft.add_child(Ui.row("Touch buttons", Ui.options(GameSettings.STR_TOUCH_NAMES, GameSettings.intTouch,
+		func(intIndex: int) -> void:
+			GameSettings.intTouch = intIndex
 			_changed())))
-	var nodInvert: CheckBox = CheckBox.new()
-	nodInvert.text = "Invert up / down"
-	nodInvert.button_pressed = GameSettings.bolInvertY
-	nodInvert.toggled.connect(func(bolOn: bool) -> void:
-		GameSettings.bolInvertY = bolOn
-		_changed())
-	nodLeft.add_child(nodInvert)
-	nodLeft.add_child(Ui.text("The mouse wheel changes the flying speed, from walking\npace up to about a kilometre a second. Detail sets how\nfar you see.", 15))
 
 	nodRight.add_child(Ui.text("Controls", 26))
 	nodRight.add_child(Ui.text("Click one, then press the new key or pad button.", 15))
 	# The list is taller than the screen, so it scrolls.
 	var nodScroll: ScrollContainer = ScrollContainer.new()
-	nodScroll.custom_minimum_size = Vector2(460, 520)
+	nodScroll.custom_minimum_size = Vector2(460, 340)
 	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	nodScroll.follow_focus = true
 	nodRight.add_child(nodScroll)
@@ -105,6 +100,19 @@ func _ready() -> void:
 	nodRight.add_child(Ui.button("Reset controls", func() -> void:
 		GameSettings.reset_controls()
 		_changed()))
+	nodRight.add_child(Ui.text("Fly camera", 26))
+	nodRight.add_child(Ui.row("Mouse look", Ui.slider(GameSettings.fltMouseSensitivity, 0.2, 3.0, 0.05,
+		func(fltValue: float) -> void:
+			GameSettings.fltMouseSensitivity = fltValue
+			_changed())))
+	var nodInvert: CheckBox = CheckBox.new()
+	nodInvert.text = "Invert up / down"
+	nodInvert.button_pressed = GameSettings.bolInvertY
+	nodInvert.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolInvertY = bolOn
+		_changed())
+	nodRight.add_child(nodInvert)
+	nodRight.add_child(Ui.text("The mouse wheel changes the flying speed, from walking\npace up to about a kilometre a second. Detail sets how\nfar you see.", 15))
 	_refresh_bindings()
 
 	var nodBack: Button = Ui.button("Back", func() -> void:

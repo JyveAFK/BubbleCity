@@ -148,6 +148,10 @@ var arrSquare: Array[int] = [0, 0]
 var objMutex: Mutex = Mutex.new()
 ## Held while a square is searched, so the threads that need it wait instead of all searching it.
 var objSearchMutex: Mutex = Mutex.new()
+## Set by the world: the main thread never waits for a search (site()). Off for tools.
+var bolNeverWait: bool = false
+## The searches it has started instead: which -> WorkerThreadPool task id. Main thread only.
+var dicSearches: Dictionary[String, int] = {}
 ## How far the search going on has got, 0 to 1 (for the loading cover).
 var fltSearch: float = 0.0
 ## Square -> Site (null: it has none), by Kind.
@@ -183,7 +187,27 @@ func square_at(intKind: int, fltX: float, fltZ: float) -> Vector2i:
 	return Vector2i(floori(fltX / square_size(intKind)), floori(fltZ / square_size(intKind)))
 
 
-## A square's airport or skyport, or null. The first to ask has it searched for.
+## On the main thread with bolNeverWait on: starts the search for a square's site on a worker, unless it
+## is going already. Its district can't be built before it is found, so nothing is there yet to be wrong.
+func _search_apart(intKind: int, vc2iSquare: Vector2i) -> void:
+	for strDone: String in dicSearches.keys():
+		if WorkerThreadPool.is_task_completed(dicSearches[strDone]):
+			WorkerThreadPool.wait_for_task_completion(dicSearches[strDone])
+			dicSearches.erase(strDone)
+	var strKey: String = "%d %d,%d" % [intKind, vc2iSquare.x, vc2iSquare.y]
+	if not dicSearches.has(strKey):
+		dicSearches[strKey] = WorkerThreadPool.add_task(site.bind(intKind, vc2iSquare), true, "Find an airport")
+
+
+## Waits for those searches. Call before letting go of the city.
+func finish() -> void:
+	for strKey: String in dicSearches:
+		WorkerThreadPool.wait_for_task_completion(dicSearches[strKey])
+	dicSearches.clear()
+
+
+## A square's airport or skyport, or null. The first to ask has it searched for, which takes seconds;
+## with bolNeverWait the main thread is told null until it has been found.
 func site(intKind: int, vc2iSquare: Vector2i) -> Site:
 	if arrSquare[intKind] <= 0:
 		return null
@@ -193,6 +217,9 @@ func site(intKind: int, vc2iSquare: Vector2i) -> Site:
 	objMutex.unlock()
 	if bolKnown:
 		return objKnown
+	if bolNeverWait and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_search_apart(intKind, vc2iSquare)
+		return null
 	objSearchMutex.lock()
 	objMutex.lock()
 	bolKnown = arrSites[intKind].has(vc2iSquare)
