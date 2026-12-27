@@ -5,6 +5,7 @@ render_mode cull_disabled;
 // fails). After NoisyTerrain's tree_billboard.gdshader.
 
 #include "city_tree_fade.gdshaderinc"
+#include "res://game/world/colour.gdshaderinc"
 
 uniform sampler2D card_texture : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool use_card_texture = false;
@@ -33,7 +34,7 @@ void fragment() {
 	if (tree_dither(FRAGCOORD.xy) < share) {
 		discard;
 	}
-	vec3 base = foliage_color;
+	vec3 base = source_light(foliage_color);
 	if (use_card_texture) {
 		vec4 t = texture(card_texture, UV);
 		float a = (t.a - 0.5) / max(fwidth(t.a), 0.0001) + 0.5;
@@ -49,8 +50,8 @@ void fragment() {
 			discard;
 		}
 	}
-	ALBEDO = base * COLOR.rgb;
+	ALBEDO = scene_colour(base * COLOR.rgb);
 	ROUGHNESS = 0.22;
 	SPECULAR = 0.5;
-	EMISSION = ALBEDO * leaf_glow;
+	EMISSION = scene_colour(base * COLOR.rgb * leaf_glow);
 }

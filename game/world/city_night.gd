@@ -219,9 +219,10 @@ static func set_fog(resEnv: Environment, fltHaze: float, fltReach: float) -> voi
 
 
 ## What the wet roads mirror, by GameSettings.Reflections: nothing but the sky, or the streets round them
-## as seen on the screen, at half size (LOW) or full.
+## as seen on the screen, at half size (LOW) or full. Only Forward+ can do that: elsewhere (web, phones) they
+## keep to the sky and the shine.
 static func set_reflections(resEnv: Environment, intQuality: int) -> void:
-	if resEnv == null:
+	if resEnv == null or RenderingServer.get_current_rendering_method() != "forward_plus":
 		return
 	resEnv.ssr_enabled = intQuality != GameSettings.Reflections.OFF
 	resEnv.ssr_max_steps = 96 if intQuality == GameSettings.Reflections.HIGH else 48

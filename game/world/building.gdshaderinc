@@ -28,6 +28,8 @@
 // (CityChunk.set_peoples), so the same stone reads as dwarven or orcish. The look-ups below:
 // their_light, their_metal, their_struts, their_glow.
 
+#include "res://game/world/colour.gdshaderinc"
+
 uniform float glow = 1.0;
 uniform float window_glow = 1.5;
 // 1 at night, 0 in the day (CityChunk.set_windows): scales only the windows' glow.
@@ -132,18 +134,18 @@ float line(float x, float period, float line_w, float px) {
 // now and then neon.
 vec3 light_color(float h, float style) {
 	if (style > 2.5 && style < 3.5 && h > 0.8) {
-		return stained_color;
+		return source_light(stained_color);
 	}
 	if (h > 0.96) {
-		return neon_a;
+		return source_light(neon_a);
 	}
 	if (h > 0.92) {
-		return neon_b;
+		return source_light(neon_b);
 	}
 	if (style > 1.5 && style < 2.5) {
-		return h > 0.45 ? office_color : cool_color;
+		return h > 0.45 ? source_light(office_color) : source_light(cool_color);
 	}
-	return h > 0.35 ? warm_color : cool_color;
+	return h > 0.35 ? source_light(warm_color) : source_light(cool_color);
 }
 
 float own_px(vec2 dx, vec2 dy) {
@@ -202,9 +204,9 @@ void fragment() {
 	// How much of the texture is left once glass and painted metal have covered it.
 	float own_left = own ? 1.0 : 0.0;
 	if (own && texture_on.x > 0.5) {
-		own_color = textureGrad(albedo_texture, own_uv, own_dx, own_dy).rgb;
+		own_color = source_light(textureGrad(albedo_texture, own_uv, own_dx, own_dy).rgb);
 		// Against its own average colour (its smallest mipmap), so it adds detail and no darkness.
-		own_detail = own_color / max(textureLod(albedo_texture, vec2(0.5), 20.0).rgb, vec3(0.02));
+		own_detail = own_color / max(source_light(textureLod(albedo_texture, vec2(0.5), 20.0).rgb), vec3(0.02));
 	}
 	bool peoples = is_people > 0.5;
 	vec2 wall_px = fwidth(UV2);
@@ -219,7 +221,7 @@ void fragment() {
 #else
 		vec3 tint = their_metal.rgb;
 #endif
-		ALBEDO = mix(tint, rust_color, their_finish.y * 0.5);
+		ALBEDO = mix(tint, source_light(rust_color), their_finish.y * 0.5);
 		METALLIC = their_finish.x;
 		ROUGHNESS = their_metal.a;
 		// A little of its own light, or brass is as black as iron at night.
@@ -238,7 +240,7 @@ void fragment() {
 		float lit = step(seed, lit_share);
 		ALBEDO = mix(COLOR.rgb * 0.4, vec3(0.05, 0.06, 0.08), 0.5);
 		ROUGHNESS = 0.08;
-		emit += warm_color * lit * window_glow * window_on;
+		emit += source_light(warm_color) * lit * window_glow * window_on;
 	} else if (wall) {
 		vec2 w = UV2;
 		float storey_h = 3.5;
@@ -425,7 +427,7 @@ void fragment() {
 			float shop_glass = step(0.25, w.y) * step(w.y, ground_floor - 0.5) * step(0.06, f.x) * step(f.x, 0.94);
 			in_glass = shop_glass;
 			lit = step(0.15, hash12(vec2(column, 7.0) + seed * 13.0));
-			lamp = hash12(vec2(column, 3.0) + seed * 5.0) > 0.6 ? neon_a * 0.6 + warm_color * 0.4 : warm_color;
+			lamp = hash12(vec2(column, 3.0) + seed * 5.0) > 0.6 ? source_light(neon_a) * 0.6 + source_light(warm_color) * 0.4 : source_light(warm_color);
 		}
 		if (peoples) {
 			// Their colour in most of the lit windows, the usual mix in the rest.
@@ -461,7 +463,7 @@ void fragment() {
 				metal = mix(metal * 0.5, metal * mod(square.x + square.y, 2.0), clamp(1.5 - max(wall_px.x, wall_px.y) * 2.0, 0.0, 1.0));
 			}
 			own_left *= 1.0 - trim;
-			ALBEDO = mix(mix(ALBEDO, rust_color * 0.5, grime * 0.55), mix(metal, rust_color, grime * 0.8), trim);
+			ALBEDO = mix(mix(ALBEDO, source_light(rust_color) * 0.5, grime * 0.55), mix(metal, source_light(rust_color), grime * 0.8), trim);
 			METALLIC = their_finish.x * trim * (1.0 - grime);
 			ROUGHNESS = mix(ROUGHNESS, mix(their_metal.a, 0.9, grime), trim);
 			// The lit line, and what it throws on the wall and metal round it: at night the walls
@@ -513,8 +515,9 @@ void fragment() {
 #else
 		float amount = their_glow.z;
 #endif
-		vec3 light = peoples ? their_light.rgb * waver(seed, their_finish.z) : warm_color;
-		emit += textureGrad(glow_texture, own_uv, own_dx, own_dy).rgb * light * (peoples ? amount : 1.0) * glow_strength * window_on * neon * own_left;
+		vec3 light = peoples ? their_light.rgb * waver(seed, their_finish.z) : source_light(warm_color);
+		emit += source_light(textureGrad(glow_texture, own_uv, own_dx, own_dy).rgb) * light * (peoples ? amount : 1.0) * glow_strength * window_on * neon * own_left;
 	}
-	EMISSION = emit;
+	ALBEDO = scene_colour(ALBEDO);
+	EMISSION = scene_colour(emit);
 }

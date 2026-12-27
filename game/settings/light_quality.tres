@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="QualitySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/settings/quality_settings.gd" id="1_quality"]
+
+[resource]
+script = ExtResource("1_quality")
+fltRingRadius = 800.0
+fltRingPerHeight = 0.4
+fltRingMax = 1000.0
+fltFirstRing = 450.0
+fltFogBegin = 180.0
+fltFogEnd = 600.0
+fltViewDistance = 2000.0
+fltDetailRange = 0.6
+fltTreeModelDistance = 80.0
+fltCacheMemoryMb = 60.0
+intWorkers = 2
+fltAddBudgetMs = 2.0
+fltCollisionRadius = 500.0
+intTreeTileSize = 64
+intMostLines = 800
+bolShadows = false
+fltUnshadowedLight = 0.4
+fltAmbient = 1.25
+intSignLamps = 6
+fltRain = 0.5
+fltTraffic = 0.5

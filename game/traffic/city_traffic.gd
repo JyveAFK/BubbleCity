@@ -38,6 +38,7 @@ var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
 var nodClock: NightClock
 var nodDraw: TrafficDraw
+var fltLightShare: float = GameSettings.light().fltTraffic if GameSettings.is_light() else 1.0
 
 var objGraph: TrafficGraph = null
 var arrCars: Array[TrafficCar] = []
@@ -205,9 +206,9 @@ func _check_hit(objCar: TrafficCar) -> void:
 
 # ---------------------------------------------------------------- how many
 
-## How much of the traffic the options card leaves.
+## How much of the traffic the options card leaves, and the light picture for web and phones.
 func amount() -> float:
-	return ARR_AMOUNTS[clampi(GameSettings.intTraffic, 0, ARR_AMOUNTS.size() - 1)]
+	return ARR_AMOUNTS[clampi(GameSettings.intTraffic, 0, ARR_AMOUNTS.size() - 1)] * fltLightShare
 
 
 ## How many ordinary cars there should be now, and of each band.
