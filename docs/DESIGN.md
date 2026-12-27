@@ -1036,7 +1036,16 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   solid in the world, as it would have cut through the drains. The physics engine is Jolt, as in VehicleControllers.
 - **No cars in the drains**: three posts across each trench's ramp (2.25 m gaps; the car's ball is 3 m) and
   solid railings. A car that gets below the ground anyway is put back on the road.
-- **Water**: the hoverbike crosses it. Everyone else sinks for a moment and is put back on the nearest road.
+- **Water** (swimming and the jetski, Jyve 2026-12-27; tested in Godot in the cloud): the hoverbike crosses it.
+  The car and bicycle sink for a moment and are put back on the nearest road. On foot you swim (Shift: faster),
+  mountain lakes included. F over open water starts you in it with the jetski alongside; V brings the jetski to
+  a swimmer, E gets on and off. Backspace with no road near leaves you swimming there.
+- **Out of the water**: walk up a beach, or swim against an edge up to 1.95 m over the water
+  (`WalkController.fltClimbReach`): piers, quays, low country banks, and where the parapet opens for a bridge.
+  The city's parapet (2.6 m over the water) and the giant sea wall are barriers, with no ladders (Jyve). From a
+  parapet the nearest way out is about 50 m off in most places, but over 1 km in the odd one.
+- **Jetski**: about 94 km/h, 136 with Shift. Only on water; it grounds on a beach and can back off. The wake is
+  a mesh made from where it went, moved with the floating origin.
 - **Streaming**: a body is held still, keeping its speed, while the district under it has no collision yet.
 - **Subway**: R boards on foot or with the bicycle or hoverbike.
 - **Maps**: a minimap (bottom right, turns with the camera; N hides it) and a full map (M; drag, wheel, pad)
