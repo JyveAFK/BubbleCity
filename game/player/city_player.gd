@@ -1,15 +1,17 @@
 class_name CityPlayer
 extends Node3D
-## Getting around the city (M5): on foot, by bicycle, hoverbike or car. The world starts with
+## Getting around the city (M5): on foot (and swimming), by bicycle, hoverbike, car or jetski. The world starts with
 ## the fly camera; F steps down to the nearest street (or, over a highway, onto it; below the
 ## ground, to the floor under the camera) with the vehicles parked alongside, and F again flies off.
+## Over open water, F starts you in the water beside the jetski instead.
 ##
-## This node owns the person and the three vehicles, passes them the keys and pad, gets on and
+## This node owns the person and the four vehicles, passes them the keys and pad, gets on and
 ## off, and carries the world's FlyCamera behind whichever is in use. The camera stays the one
 ## everything else follows (streaming, floating origin, trains, compass).
 ##
 ## - Bodies only move where the city under them has its collision; until then they are held.
-## - Water: the hoverbike floats over it. Anyone else sinks and is put back on the nearest road.
+## - Water: on foot you swim, the hoverbike floats over it and the jetski only goes there. The
+##   bicycle and car sink, and you are put back on the nearest road.
 ## - The car stays out of the drains: posts and railings keep it out of the trenches, and if it
 ##   gets below the ground some other way it is put back on the road.
 ## - Positions that must last (where to be put, the last safe spot) are world metres; the rest
@@ -18,24 +20,24 @@ extends Node3D
 ## Your own models: add a CityPlayer to world.tscn and fill its slots (see PlayerModels for
 ## where the origins are and which node names matter).
 
-enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR }
+enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI }
 
-const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car"]
-const ARR_VEHICLES: Array[int] = [Mode.BICYCLE, Mode.HOVERBIKE, Mode.CAR]
+const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car", "jetski"]
+const ARR_VEHICLES: Array[int] = [Mode.BICYCLE, Mode.HOVERBIKE, Mode.CAR, Mode.JETSKI]
 ## By Mode: the camera's distance, the extra distance at speed, and how high over the body's
 ## origin it looks, metres.
-const ARR_CAM_DISTANCE: Array[float] = [3.6, 4.8, 6.0, 8.0]
-const ARR_CAM_FAST: Array[float] = [0.6, 1.5, 4.0, 4.0]
-const ARR_CAM_HEIGHT: Array[float] = [1.55, 1.5, 0.9, 1.7]
+const ARR_CAM_DISTANCE: Array[float] = [3.6, 4.8, 6.0, 8.0, 6.2]
+const ARR_CAM_FAST: Array[float] = [0.6, 1.5, 4.0, 4.0, 4.0]
+const ARR_CAM_HEIGHT: Array[float] = [1.55, 1.5, 0.9, 1.7, 1.3]
 ## How close to a vehicle's middle you must be to get on, and how far to its side and its ends
 ## you get off, metres.
-const ARR_REACH: Array[float] = [0.0, 2.2, 2.6, 3.6]
-const ARR_SIDE: Array[float] = [0.0, 0.95, 1.1, 1.95]
-const ARR_END: Array[float] = [0.0, 1.4, 1.8, 2.9]
+const ARR_REACH: Array[float] = [0.0, 2.2, 2.6, 3.6, 2.8]
+const ARR_SIDE: Array[float] = [0.0, 0.95, 1.1, 1.95, 1.3]
+const ARR_END: Array[float] = [0.0, 1.4, 1.8, 2.9, 2.0]
 ## Where each is parked when they are brought to you, metres ahead (negative: behind). On foot
-## or a bike, and in the car.
-const ARR_PARK: Array[float] = [0.0, 3.5, -4.0, 9.0]
-const ARR_PARK_CAR: Array[float] = [0.0, -5.0, -8.5, 0.0]
+## or a bike, and in the car. (The jetski comes to your side in the water: _bring_jetski.)
+const ARR_PARK: Array[float] = [0.0, 3.5, -4.0, 9.0, 0.0]
+const ARR_PARK_CAR: Array[float] = [0.0, -5.0, -8.5, 0.0, 0.0]
 ## Faster than this (m/s) you can't get off.
 const FLT_GET_OFF_SPEED: float = 4.0
 ## This far below the ground counts as underground, metres.
@@ -52,11 +54,18 @@ const FLT_SINK_TIME: float = 1.2
 const FLT_WAIT_MAX: float = 60.0
 ## Falling this long means there is nothing below, seconds.
 const FLT_FALL_MAX: float = 8.0
+## In the water the camera stays this far over the surface, and looks this far over it, metres.
+const FLT_CAM_OVER_WATER: float = 0.35
+const FLT_CAM_SWIM_HEIGHT: float = 0.55
+## Near the water's edge, water within this distance still counts: the walls stand up to a metre or
+## two off the exact line, metres.
+const FLT_WATER_EDGE: float = 3.0
 
 @export var scnPerson: PackedScene
 @export var scnBicycle: PackedScene
 @export var scnHoverbike: PackedScene
 @export var scnCar: PackedScene
+@export var scnJetski: PackedScene
 
 var objLayout: CityLayout
 var nodOrigin: CityOrigin
@@ -68,10 +77,11 @@ var nodWalker: WalkController
 var nodBicycle: BicycleController
 var nodHoverbike: HoverBikeController
 var nodCar: CarController
+var nodJetski: JetskiController
 ## By Mode: the model (its "Rider" and "Headlight" are switched), and whether it stands
 ## somewhere in the world yet.
 var arrModels: Array[Node3D] = []
-var arrPlaced: Array[bool] = [false, false, false, false]
+var arrPlaced: Array[bool] = [false, false, false, false, false]
 var intMode: int = Mode.FOOT
 ## Off while a popup or the full map has the keys.
 var bolInputEnabled: bool = true
@@ -90,6 +100,8 @@ var fltPlaceHeading: float = 0.0
 var fltPlaceOver: float = NAN
 var bolPlaceRoad: bool = false
 var bolPlaceVehicles: bool = false
+## Open water at the spot comes before the streets: start swimming there (F, teleport).
+var bolPlaceWater: bool = false
 var fltWaited: float = 0.0
 var intSettle: int = 0
 
@@ -168,6 +180,7 @@ func toggle_play() -> void:
 		return
 	_make_bodies()
 	bolPlaying = true
+	fltMessage = 0.0 # The hint to press F, if it is still up.
 	nodCamera.bolFrozen = true
 	nodCamera.vc3Velocity = Vector3.ZERO
 	nodCamera.bolLooking = false
@@ -178,7 +191,9 @@ func toggle_play() -> void:
 	var vc3Cam: Vector3 = nodCamera.global_position
 	var fltX: float = nodOrigin.world_x(vc3Cam.x)
 	var fltZ: float = nodOrigin.world_z(vc3Cam.z)
-	if arrPlaced[intMode] and _body(intMode).global_position.distance_to(vc3Cam) < 30.0:
+	# Over water, being put in it comes before going back to someone further off on land.
+	var fltNear: float = 30.0 if in_water() or is_nan(CityGen.water_height(fltX, fltZ)) else 12.0
+	if arrPlaced[intMode] and _body(intMode).global_position.distance_to(vc3Cam) < fltNear:
 		var arrDeck: Array[float] = _highway_below(fltX, fltZ, vc3Cam.y)
 		if arrDeck.is_empty() or _body(intMode).global_position.y > arrDeck[2] - 2.5:
 			_set_live(intMode, true) # Still right here (not under the highway the camera is over): carry on.
@@ -189,7 +204,7 @@ func toggle_play() -> void:
 	if vc3Cam.y < CityGen.ground_height(fltX, fltZ) - FLT_UNDERGROUND:
 		place_at(fltX, fltZ, vc3Cam.y, false, true)
 	else:
-		place_at(fltX, fltZ, NAN, true, true, vc3Cam.y)
+		place_at(fltX, fltZ, NAN, true, true, vc3Cam.y, true)
 
 
 func stop_playing() -> void:
@@ -200,7 +215,7 @@ func stop_playing() -> void:
 	bolHeld = false
 	_set_live(intMode, false)
 	var vc3Cam: Vector3 = nodCamera.global_position
-	if vc3Cam.y < CityGen.ground_height(nodOrigin.world_x(vc3Cam.x), nodOrigin.world_z(vc3Cam.z)) + nodCamera.fltMinClearance:
+	if not in_water() and vc3Cam.y < CityGen.ground_height(nodOrigin.world_x(vc3Cam.x), nodOrigin.world_z(vc3Cam.z)) + nodCamera.fltMinClearance:
 		nodCamera.bolUnderground = true
 	nodCamera.bolFrozen = false
 	nodCamera.set_process_unhandled_input(true)
@@ -216,8 +231,8 @@ func capture_mouse() -> void:
 ## Puts whoever is playing at world x, z as soon as the city there is solid. fltY NAN: on the
 ## street; otherwise on the first floor below that height. bolRoad: on the nearest road to it.
 ## bolVehicles: the vehicles come too. fltOver (with bolRoad): on a highway instead, if there is
-## one there below this height.
-func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles: bool, fltOver: float = NAN) -> void:
+## one there below this height. bolWater (with bolRoad): in the water instead, if it is open there.
+func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles: bool, fltOver: float = NAN, bolWater: bool = false) -> void:
 	_set_live(intMode, false)
 	fltPlaceX = fltX
 	fltPlaceZ = fltZ
@@ -226,6 +241,7 @@ func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles:
 	fltPlaceHeading = fltCamYaw
 	bolPlaceRoad = bolRoad
 	bolPlaceVehicles = bolVehicles
+	bolPlaceWater = bolWater
 	bolWaiting = true
 	bolHeld = false
 	fltWaited = 0.0
@@ -238,7 +254,8 @@ func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles:
 func on_teleport(fltX: float, fltZ: float) -> void:
 	bolHasSafe = false
 	if bolPlaying and not bolRiding:
-		place_at(fltX, fltZ, NAN, true, true)
+		_leave_jetski()
+		place_at(fltX, fltZ, NAN, true, true, NAN, true)
 
 
 # ---------------------------------------------------------------- the bodies
@@ -256,12 +273,16 @@ func _make_bodies() -> void:
 	nodCar = CarController.new()
 	nodCar.name = "Car"
 	nodCar.bolMakeCamera = false
+	nodJetski = JetskiController.new()
+	nodJetski.name = "Jetski"
+	nodJetski.cbWaterHeight = _water_near
+	nodWalker.cbWaterHeight = _water_near
 	for nodRolling: CarController in [nodBicycle, nodCar]:
 		nodRolling.bolPlayerControlled = false
 		nodRolling.bolUseOverride = true
 	arrModels.clear()
-	for intI: int in range(4):
-		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar][intI]
+	for intI: int in range(Mode.size()):
+		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar, scnJetski][intI]
 		var nodModel: Node3D = null
 		if scnOwn != null:
 			nodModel = scnOwn.instantiate() as Node3D
@@ -273,6 +294,8 @@ func _make_bodies() -> void:
 					nodModel = PlayerModels.bicycle()
 				Mode.HOVERBIKE:
 					nodModel = PlayerModels.hoverbike()
+				Mode.JETSKI:
+					nodModel = PlayerModels.jetski()
 				_:
 					nodModel = PlayerModels.car()
 		arrModels.append(nodModel)
@@ -294,6 +317,8 @@ func _body(intWhich: int) -> Node3D:
 			return nodHoverbike
 		Mode.CAR:
 			return nodCar
+		Mode.JETSKI:
+			return nodJetski
 	return nodWalker
 
 
@@ -306,6 +331,10 @@ func _rolling(intWhich: int) -> CarController:
 func _set_live(intWhich: int, bolLive: bool) -> void:
 	var nodBody: Node3D = _body(intWhich)
 	if nodBody == null:
+		return
+	if intWhich == Mode.JETSKI:
+		# Left alone it still bobs.
+		nodJetski.set_live(bolLive)
 		return
 	var nodRolling: CarController = _rolling(intWhich)
 	if nodRolling != null:
@@ -349,6 +378,8 @@ func _put(intWhich: int, vc3Ground: Vector3, fltHeading: float) -> void:
 			nodWalker.teleport(trnTo)
 		Mode.HOVERBIKE:
 			nodHoverbike.teleport(trnTo)
+		Mode.JETSKI:
+			nodJetski.teleport(trnTo)
 		_:
 			_rolling(intWhich).teleport(trnTo)
 	arrPlaced[intWhich] = true
@@ -362,15 +393,19 @@ func _speed(intWhich: int) -> float:
 			return nodWalker.fltSpeed
 		Mode.HOVERBIKE:
 			return nodHoverbike.velocity.length()
+		Mode.JETSKI:
+			return nodJetski.velocity.length()
 	return _rolling(intWhich).nodBall.linear_velocity.length()
 
 
 func _grounded(intWhich: int) -> bool:
 	match intWhich:
 		Mode.FOOT:
-			return nodWalker.is_on_floor()
+			return nodWalker.is_on_floor() or nodWalker.bolSwimming or nodWalker.bolClimbing
 		Mode.HOVERBIKE:
 			return nodHoverbike.bolGrounded
+		Mode.JETSKI:
+			return nodJetski.bolAfloat
 	return _rolling(intWhich).bolGrounded
 
 
@@ -380,7 +415,9 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	# Until the next frame Godot still gives the bodies' interpolated positions from before the
 	# shift. Following those would carry the camera back out, and set off shift after shift.
 	bolShifted = true
-	for intI: int in range(4):
+	nodWalker.shift(vc3Offset)
+	nodJetski.shift(vc3Offset)
+	for intI: int in range(Mode.size()):
 		var nodBody: Node3D = _body(intI)
 		var nodRolling: CarController = _rolling(intI)
 		nodBody.global_position -= vc3Offset
@@ -430,6 +467,10 @@ func _drive() -> void:
 			nodHoverbike.bolBoost = bolFast
 			nodHoverbike.bolThrust = bolJump
 			nodHoverbike.bolClutch = bolSlide
+		Mode.JETSKI:
+			nodJetski.fltThrottle = fltThrottle
+			nodJetski.fltSteer = fltSteer
+			nodJetski.bolBoost = bolFast
 		_:
 			var nodRolling: CarController = _rolling(intMode)
 			nodRolling.fltThrottleOverride = fltThrottle
@@ -474,15 +515,12 @@ func _hold_for_ground(bolReady: bool) -> bool:
 func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 	var fltGround: float = CityGen.ground_height(fltX, fltZ)
 	var fltWater: float = _water_under(vc3At)
-	if intMode != Mode.HOVERBIKE and not is_nan(fltWater) and vc3At.y < fltWater - 0.7 and vc3At.y > fltWater - 8.0 \
+	if (intMode == Mode.BICYCLE or intMode == Mode.CAR) and not is_nan(fltWater) and vc3At.y < fltWater - 0.7 and vc3At.y > fltWater - 8.0 \
 			and not _grounded(intMode):
 		fltSink += fltDelta
 		# Sinking slowly, not falling.
 		var nodRolling: CarController = _rolling(intMode)
-		if nodRolling != null:
-			nodRolling.nodBall.linear_velocity = nodRolling.nodBall.linear_velocity.limit_length(1.5)
-		else:
-			nodWalker.velocity = nodWalker.velocity.limit_length(1.5)
+		nodRolling.nodBall.linear_velocity = nodRolling.nodBall.linear_velocity.limit_length(1.5)
 		if fltSink > FLT_SINK_TIME:
 			_respawn("Out of the water, back on the road")
 		return
@@ -496,7 +534,7 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 		_respawn("You fell out of the city")
 		return
 	fltSafeWait -= fltDelta
-	if bolGrounded and fltSafeWait <= 0.0 and is_nan(fltWater):
+	if bolGrounded and fltSafeWait <= 0.0 and is_nan(fltWater) and not in_water():
 		fltSafeWait = 0.5
 		bolHasSafe = true
 		fltSafeX = fltX
@@ -507,6 +545,7 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 func _respawn(strWhy: String) -> void:
 	say(strWhy)
 	var vc3At: Vector3 = _body(intMode).global_position
+	_leave_jetski()
 	place_at(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z), NAN, true, false, vc3At.y + 1.0)
 
 
@@ -514,6 +553,32 @@ func _respawn(strWhy: String) -> void:
 func _water_under(vc3At: Vector3) -> float:
 	var fltWater: float = CityGen.water_height(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z))
 	return NAN if is_nan(fltWater) or vc3At.y < fltWater - 8.0 else fltWater
+
+
+## The same, or if the spot is below the banks with no water at it, that of the water close by: right
+## against a quay's wall the exact line of the water can be a little way off.
+func _water_near(vc3At: Vector3) -> float:
+	var fltWater: float = _water_under(vc3At)
+	if not is_nan(fltWater) or vc3At.y > objLayout.objRegion.resPreset.fltWaterLevel + 0.4:
+		return fltWater
+	for intI: int in range(8):
+		var vc2Off: Vector2 = Vector2.from_angle(TAU * float(intI) / 8.0) * FLT_WATER_EDGE
+		fltWater = _water_under(vc3At + Vector3(vc2Off.x, 0.0, vc2Off.y))
+		if not is_nan(fltWater):
+			return fltWater
+	return NAN
+
+
+## True while swimming or on the jetski.
+func in_water() -> bool:
+	return nodWalker != null and (intMode == Mode.JETSKI or (intMode == Mode.FOOT and nodWalker.bolSwimming))
+
+
+## Off the jetski, which stays where it is, to be put somewhere else on foot.
+func _leave_jetski() -> void:
+	if intMode == Mode.JETSKI:
+		_set_live(Mode.JETSKI, false)
+		_use(Mode.FOOT)
 
 
 # ---------------------------------------------------------------- being put somewhere
@@ -530,7 +595,10 @@ func _try_place(fltDelta: float) -> void:
 	if bolPlaceRoad:
 		bolPlaceRoad = false
 		var arrDeck: Array[float] = _highway_below(fltPlaceX, fltPlaceZ, fltPlaceOver)
-		fltPlaceOver = NAN # Once only: if there is no floor there after all, the street.
+		var fltOver: float = fltPlaceOver
+		bolPlaceWater = bolPlaceWater and not is_nan(CityGen.water_height(fltPlaceX, fltPlaceZ))
+		if not bolPlaceWater:
+			fltPlaceOver = NAN # Once only: if there is no floor there after all, the street.
 		if not arrDeck.is_empty():
 			fltPlaceX = arrDeck[0]
 			fltPlaceZ = arrDeck[1]
@@ -538,6 +606,16 @@ func _try_place(fltDelta: float) -> void:
 			fltPlaceHeading = arrDeck[3]
 			intSettle = 0
 			return # The lane may be in the next district.
+		if bolPlaceWater:
+			bolPlaceRoad = true
+			intSettle += 1
+			if intSettle < 4:
+				return # The physics server needs a few ticks to take in the piers and bridges.
+			bolPlaceWater = false
+			intSettle = 0
+			if _open_water(fltPlaceX, fltPlaceZ, fltOver):
+				_place_in_water()
+			return
 		var arrRoad: Array[float] = _nearest_road(fltPlaceX, fltPlaceZ)
 		if not arrRoad.is_empty():
 			fltPlaceX = arrRoad[0]
@@ -550,6 +628,10 @@ func _try_place(fltDelta: float) -> void:
 			fltPlaceX = fltSafeX
 			fltPlaceY = fltSafeY
 			fltPlaceZ = fltSafeZ
+		elif _open_water(fltPlaceX, fltPlaceZ, NAN):
+			_place_in_water() # Far out: no road to go back to, so swim.
+			say("No road near here")
+			return
 		intSettle = 0
 		return # The road may be in the next district: that has to be ready too.
 	# A few ticks for the physics server to take in the collision.
@@ -578,6 +660,57 @@ func _try_place(fltDelta: float) -> void:
 		bring_vehicles()
 
 
+## True if world x, z is water with nothing solid over it (up to height fltOver, or NAN: high up).
+func _open_water(fltX: float, fltZ: float, fltOver: float) -> bool:
+	var fltWater: float = CityGen.water_height(fltX, fltZ)
+	if is_nan(fltWater):
+		return false
+	var vc3Low: Vector3 = Vector3(nodOrigin.scene_x(fltX), fltWater - 0.5, nodOrigin.scene_z(fltZ))
+	var fltTop: float = fltWater + 300.0 if is_nan(fltOver) else maxf(fltOver, fltWater + 1.0)
+	return _ray(Vector3(vc3Low.x, fltTop, vc3Low.z), vc3Low).is_empty()
+
+
+## Into the water at the spot, on foot, with the jetski alongside.
+func _place_in_water() -> void:
+	bolPlaceRoad = false
+	bolWaiting = false
+	if intMode != Mode.FOOT:
+		_set_live(intMode, false)
+		_use(Mode.FOOT)
+	var fltWater: float = CityGen.water_height(fltPlaceX, fltPlaceZ)
+	_put(Mode.FOOT, _float_at(Vector3(nodOrigin.scene_x(fltPlaceX), fltWater, nodOrigin.scene_z(fltPlaceZ))), fltPlaceHeading)
+	_set_live(Mode.FOOT, true)
+	fltCamYaw = fltPlaceHeading
+	fltCamPitch = FLT_CAM_PITCH
+	fltLookHold = 0.0
+	_bring_jetski(fltWater)
+
+
+## Where a swimmer's feet are at a spot on the surface: hanging down, or on the bed if it is shallow.
+func _float_at(vc3Surface: Vector3) -> Vector3:
+	var varBed: Variant = _floor(vc3Surface, vc3Surface.y - nodWalker.fltSwimDepth)
+	return varBed if varBed != null else vc3Surface + Vector3.DOWN * nodWalker.fltSwimDepth
+
+
+## The jetski to the swimmer's side (or ahead or behind, if there is no room there).
+func _bring_jetski(fltWater: float) -> void:
+	var vc3Here: Vector3 = Vector3(nodWalker.global_position.x, fltWater, nodWalker.global_position.z)
+	var fltHeading: float = nodWalker.fltHeading
+	var basHeading: Basis = Basis(Vector3.UP, fltHeading)
+	var resBox: BoxShape3D = BoxShape3D.new()
+	resBox.size = nodJetski.vc3Size + Vector3(0.2, 0.0, 0.2)
+	for vc3Way: Vector3 in [basHeading.x * 1.7, -basHeading.x * 1.7, -basHeading.z * 2.6, basHeading.z * 2.6]:
+		var vc3Spot: Vector3 = vc3Here + vc3Way
+		if is_nan(_water_under(vc3Spot)) or not _ray(vc3Here + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 0.3).is_empty():
+			continue
+		if not _is_clear(resBox, Transform3D(basHeading, vc3Spot + Vector3.UP * (nodJetski.vc3Size.y * 0.5 - nodJetski.fltDraught + 0.05))):
+			continue
+		_set_live(Mode.JETSKI, false)
+		_put(Mode.JETSKI, vc3Spot, fltHeading)
+		return
+	say("No room for the jetski here")
+
+
 ## Where the first solid thing below vc3From is (down to height fltTo), or null.
 func _floor(vc3From: Vector3, fltTo: float) -> Variant:
 	var dicHit: Dictionary = _ray(vc3From, Vector3(vc3From.x, fltTo, vc3From.z))
@@ -590,7 +723,7 @@ func _ray(vc3From: Vector3, vc3To: Vector3) -> Dictionary:
 
 
 func _own_rids() -> Array[RID]:
-	return [nodWalker.get_rid(), nodHoverbike.get_rid(), nodBicycle.nodBall.get_rid(), nodCar.nodBall.get_rid()]
+	return [nodWalker.get_rid(), nodHoverbike.get_rid(), nodBicycle.nodBall.get_rid(), nodCar.nodBall.get_rid(), nodJetski.get_rid()]
 
 
 ## The highway road under world x, z and below height fltY (NAN: none wanted), if its district is
@@ -639,9 +772,13 @@ func _nearest_road(fltX: float, fltZ: float) -> Array[float]:
 
 
 ## V: parks the vehicles you aren't on near you, in line with the way you face. Below the
-## ground the car stays behind.
+## ground the car stays behind. In the water it is the jetski that comes, and only then.
 func bring_vehicles() -> void:
 	if not bolPlaying or bolWaiting or bolRiding:
+		return
+	if in_water():
+		if intMode == Mode.FOOT and not nodWalker.bolClimbing:
+			_bring_jetski(nodWalker.fltWaterY)
 		return
 	var vc3Here: Vector3 = _body(intMode).global_position
 	var bolBelow: bool = vc3Here.y < CityGen.ground_height(nodOrigin.world_x(vc3Here.x), nodOrigin.world_z(vc3Here.z)) - FLT_UNDERGROUND
@@ -649,7 +786,7 @@ func bring_vehicles() -> void:
 	var vc3Ahead: Vector3 = -Basis(Vector3.UP, fltHeading).z
 	var vc3Eye: Vector3 = vc3Here + Vector3.UP
 	for intI: int in ARR_VEHICLES:
-		if intI == intMode or (bolBelow and intI == Mode.CAR):
+		if intI == intMode or intI == Mode.JETSKI or (bolBelow and intI == Mode.CAR):
 			continue
 		var fltOffset: float = ARR_PARK_CAR[intI] if intMode == Mode.CAR else ARR_PARK[intI]
 		var fltRoom: float = ARR_END[intI] + 0.2
@@ -677,7 +814,7 @@ func use() -> void:
 		_get_off()
 		return
 	var intNear: int = _nearest_vehicle()
-	if intNear == Mode.FOOT:
+	if intNear == Mode.FOOT or nodWalker.bolClimbing:
 		return
 	_set_live(Mode.FOOT, false)
 	_use(intNear)
@@ -704,7 +841,11 @@ func _get_off() -> void:
 	if _speed(intMode) > FLT_GET_OFF_SPEED:
 		say("Slow down to get off")
 		return
-	if not _grounded(intMode) or fltSink > 0.0:
+	if intMode == Mode.JETSKI and nodJetski.bolAfloat:
+		_get_off_in_water()
+		return
+	# (A jetski run up a beach is got off like the rest.)
+	if (not _grounded(intMode) and intMode != Mode.JETSKI) or fltSink > 0.0:
 		say("You can't get off here")
 		return
 	var nodBody: Node3D = _body(intMode)
@@ -724,6 +865,27 @@ func _get_off() -> void:
 	say("No room to get off here")
 
 
+## Off the jetski, into the water beside it.
+func _get_off_in_water() -> void:
+	var vc3Here: Vector3 = nodJetski.global_position
+	var fltHeading: float = nodJetski.global_rotation.y
+	var basHeading: Basis = Basis(Vector3.UP, fltHeading)
+	for vc3Way: Vector3 in [-basHeading.x * ARR_SIDE[intMode], basHeading.x * ARR_SIDE[intMode],
+			basHeading.z * ARR_END[intMode], -basHeading.z * ARR_END[intMode]]:
+		var vc3Spot: Vector3 = vc3Here + vc3Way
+		if is_nan(_water_under(vc3Spot)) or not _ray(vc3Here + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 0.3).is_empty():
+			continue
+		var vc3Feet: Vector3 = _float_at(vc3Spot)
+		if not _fits(vc3Feet):
+			continue
+		_set_live(Mode.JETSKI, false)
+		_use(Mode.FOOT)
+		_put(Mode.FOOT, vc3Feet, fltHeading)
+		_set_live(Mode.FOOT, true)
+		return
+	say("No room to get off here")
+
+
 ## The floor at vc3To if a person fits there and can get to it from vc3From, else null.
 func _standing_room(vc3From: Vector3, vc3To: Vector3) -> Variant:
 	var vc3Up: Vector3 = Vector3.UP * 0.9
@@ -732,16 +894,26 @@ func _standing_room(vc3From: Vector3, vc3To: Vector3) -> Variant:
 	var varFloor: Variant = _floor(vc3To + vc3Up, vc3To.y - 2.5)
 	if varFloor == null:
 		return null
+	return varFloor if _fits(varFloor) else null
+
+
+## True if a person fits standing at vc3Feet.
+func _fits(vc3Feet: Vector3) -> bool:
 	var resCapsule: CapsuleShape3D = CapsuleShape3D.new()
 	resCapsule.radius = nodWalker.fltRadius
 	resCapsule.height = nodWalker.fltHeight
+	# A little off the floor, so a slope or kerb isn't in the way.
+	return _is_clear(resCapsule, Transform3D(Basis.IDENTITY, vc3Feet + Vector3.UP * (nodWalker.fltHeight * 0.5 + 0.2)))
+
+
+## True if nothing of the city is in a shape's way at a spot.
+func _is_clear(resShape: Shape3D, trnAt: Transform3D) -> bool:
 	var prmRoom: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
-	prmRoom.shape = resCapsule
+	prmRoom.shape = resShape
 	prmRoom.collision_mask = 1
 	prmRoom.exclude = _own_rids()
-	# A little off the floor, so a slope or kerb isn't in the way.
-	prmRoom.transform = Transform3D(Basis.IDENTITY, (varFloor as Vector3) + Vector3.UP * (nodWalker.fltHeight * 0.5 + 0.2))
-	return varFloor if get_world_3d().direct_space_state.intersect_shape(prmRoom, 1).is_empty() else null
+	prmRoom.transform = trnAt
+	return get_world_3d().direct_space_state.intersect_shape(prmRoom, 1).is_empty()
 
 
 ## Backspace: back on the nearest road, if stuck.
@@ -759,8 +931,8 @@ func toggle_ride() -> void:
 		return
 	if bolWaiting or bolHeld:
 		return
-	if intMode == Mode.CAR:
-		say("Not with the car")
+	if intMode == Mode.CAR or intMode == Mode.JETSKI:
+		say("Not with the %s" % STR_NAMES[intMode])
 		return
 	nodTrains.toggle_ride()
 	if not nodTrains.riding():
@@ -827,13 +999,22 @@ func _follow(fltDelta: float) -> void:
 	var fltShare: float = 0.0
 	fltLookHold = maxf(fltLookHold - fltDelta, 0.0)
 	if intMode != Mode.FOOT:
-		var fltFast: float = nodHoverbike.fltMaxSpeed if intMode == Mode.HOVERBIKE else _rolling(intMode).fltMaxSpeed
+		var fltFast: float = 1.0
+		match intMode:
+			Mode.HOVERBIKE:
+				fltFast = nodHoverbike.fltMaxSpeed
+			Mode.JETSKI:
+				fltFast = nodJetski.fltMaxSpeed
+			_:
+				fltFast = _rolling(intMode).fltMaxSpeed
 		fltShare = clampf(_speed(intMode) / fltFast, 0.0, 1.0)
 		if fltLookHold <= 0.0 and _speed(intMode) > 0.5:
 			var fltEase: float = 1.0 - exp(-4.0 * fltDelta)
 			fltCamYaw = lerp_angle(fltCamYaw, atan2(trnBody.basis.z.x, trnBody.basis.z.z), fltEase)
 			fltCamPitch = lerpf(fltCamPitch, FLT_CAM_PITCH, fltEase * 0.5)
 	var vc3Target: Vector3 = trnBody.origin + Vector3.UP * ARR_CAM_HEIGHT[intMode]
+	if intMode == Mode.FOOT and nodWalker.bolSwimming and not nodWalker.bolClimbing:
+		vc3Target.y = nodWalker.fltWaterY + FLT_CAM_SWIM_HEIGHT
 	var vc3Back: Vector3 = Basis.from_euler(Vector3(fltCamPitch, fltCamYaw, 0.0)).z
 	var fltWant: float = ARR_CAM_DISTANCE[intMode] + ARR_CAM_FAST[intMode] * fltShare
 	fltCamDistance = lerpf(fltCamDistance, fltWant, 1.0 - exp(-3.0 * fltDelta))
@@ -841,6 +1022,9 @@ func _follow(fltDelta: float) -> void:
 	if not dicWall.is_empty():
 		fltCamDistance = maxf(vc3Target.distance_to(dicWall["position"]) - 0.3, 0.15)
 	nodCamera.global_position = vc3Target + vc3Back * fltCamDistance
+	if in_water():
+		var fltSurface: float = nodJetski.global_position.y if intMode == Mode.JETSKI else nodWalker.fltWaterY
+		nodCamera.global_position.y = maxf(nodCamera.global_position.y, fltSurface + FLT_CAM_OVER_WATER)
 	nodCamera.fltYaw = fltCamYaw
 	nodCamera.fltPitch = fltCamPitch
 	nodCamera._apply_rotation()
@@ -873,6 +1057,15 @@ func _prompt() -> String:
 	if intMode != Mode.FOOT:
 		return ""
 	var intNear: int = _nearest_vehicle()
+	if nodWalker.bolClimbing:
+		return ""
+	if nodWalker.bolSwimming:
+		if intNear == Mode.JETSKI:
+			return "%s: climb on the jetski, or swim" % GameSettings.binding_text("move_use")
+		if nodWalker.bolBankTooHigh:
+			return "Too high to climb: find a pier, a low bank or a beach"
+		if intNear == Mode.FOOT:
+			return "%s: bring your jetski" % GameSettings.binding_text("city_call")
 	if intNear != Mode.FOOT:
 		return "%s: get on the %s" % [GameSettings.binding_text("move_use"), STR_NAMES[intNear]] if intNear != Mode.CAR \
 			else "%s: get in the car" % GameSettings.binding_text("move_use")

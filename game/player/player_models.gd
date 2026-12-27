@@ -1,7 +1,8 @@
 class_name PlayerModels
 extends RefCounted
 ## Placeholder models, made in code, for the player and the vehicles (M5). All face -Z. The
-## car's, bicycle's and person's origins are on the ground; the hoverbike's is its middle.
+## car's, bicycle's and person's origins are on the ground; the hoverbike's is its middle, and the
+## jetski's its middle at the waterline.
 ## The names matter: CarController spins and steers nodes with "wheel" in their names,
 ## WalkController swings the limbs, and CityPlayer shows "Rider" only while someone is on.
 ## Each vehicle carries a "Headlight" (SpotLight3D). Swap in your own by CityPlayer's slots.
@@ -15,6 +16,7 @@ const COL_METAL: Color = Color(0.5, 0.52, 0.56)
 const COL_CAR: Color = Color(0.75, 0.12, 0.1)
 const COL_BIKE: Color = Color(0.1, 0.55, 0.6)
 const COL_HOVER: Color = Color(0.22, 0.2, 0.32)
+const COL_JETSKI: Color = Color(0.92, 0.9, 0.84)
 const COL_GLASS: Color = Color(0.05, 0.08, 0.11)
 const COL_HEADLIGHT: Color = Color(1.0, 0.95, 0.82)
 const COL_TAIL: Color = Color(1.0, 0.08, 0.05)
@@ -68,6 +70,31 @@ static func hoverbike() -> Node3D:
 	_rider(nodRoot, Vector3(0.0, 0.32, 0.3), Vector3(0.3, 0.52, -0.46), -0.18)
 	_headlight(nodRoot, Vector3(0.0, 0.14, -1.2), 70.0, 6.0, 32.0)
 	_box(nodRoot, "Tail", Vector3(0.0, 0.08, 1.06), Vector3(0.34, 0.06, 0.03), COL_TAIL, 3.0)
+	return nodRoot
+
+
+static func jetski() -> Node3D:
+	var nodRoot: Node3D = Node3D.new()
+	nodRoot.name = "Jetski"
+	_box(nodRoot, "Hull", Vector3(0.0, 0.02, 0.2), Vector3(0.96, 0.34, 2.3), COL_DARK)
+	_box(nodRoot, "Deck", Vector3(0.0, 0.26, 0.2), Vector3(0.86, 0.18, 2.24), COL_JETSKI)
+	# The bow: narrower and tipped up.
+	for fltSide: float in [-1.0, 1.0]:
+		var nodCheek: MeshInstance3D = _box(nodRoot, "Bow", Vector3(fltSide * 0.2, 0.2, -1.12), Vector3(0.42, 0.34, 0.95), COL_JETSKI)
+		nodCheek.rotation = Vector3(0.2, fltSide * 0.3, 0.0)
+	var nodHood: MeshInstance3D = _box(nodRoot, "Hood", Vector3(0.0, 0.5, -0.62), Vector3(0.52, 0.34, 0.9), COL_JACKET)
+	nodHood.rotation = Vector3(-0.35, 0.0, 0.0)
+	_box(nodRoot, "Seat", Vector3(0.0, 0.5, 0.45), Vector3(0.36, 0.34, 1.25), COL_DARK)
+	_box(nodRoot, "Bars", Vector3(0.0, 0.86, -0.38), Vector3(0.72, 0.05, 0.05), COL_METAL)
+	_bar(nodRoot, Vector3(0.0, 0.6, -0.55), Vector3(0.0, 0.86, -0.38), 0.08, COL_METAL)
+	# The pizza box behind the seat.
+	_box(nodRoot, "Delivery", Vector3(0.0, 0.54, 1.18), Vector3(0.46, 0.36, 0.42), COL_JACKET)
+	for fltX: float in [-0.485, 0.485]:
+		_box(nodRoot, "Glow", Vector3(fltX, 0.17, 0.2), Vector3(0.02, 0.05, 2.1), COL_GLOW, 3.0)
+	_rider(nodRoot, Vector3(0.0, 0.74, 0.35), Vector3(0.31, 0.88, -0.36), 0.36)
+	_headlight(nodRoot, Vector3(0.0, 0.5, -1.35), 60.0, 6.0, 34.0)
+	_box(nodRoot, "Lamp", Vector3(0.0, 0.46, -1.1), Vector3(0.3, 0.08, 0.1), COL_HEADLIGHT, 4.0)
+	_box(nodRoot, "Tail", Vector3(0.0, 0.27, 1.33), Vector3(0.4, 0.06, 0.03), COL_TAIL, 3.0)
 	return nodRoot
 
 

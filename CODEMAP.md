@@ -53,10 +53,11 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/player/ (getting around, M5)
 
-- `city_player.gd`: the hub. F to the street (or the highway below the camera) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera, being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
+- `city_player.gd`: the hub. F to the street (or the highway below the camera, or into open water beside the jetski) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera, being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
 - `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball with a smaller ball and other values.
-- `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains). `walk_controller.gd`: walking, jumping, stepping up kerbs.
-- `player_models.gd`: placeholder person, bicycle, hoverbike and car, built in code.
+- `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains). `walk_controller.gd`: walking, jumping, stepping up kerbs, swimming and climbing out of the water (`fltClimbReach`: how high).
+- `jetski_controller.gd`: the jetski, on water only. `jetski_wake.gd` (+ `wake.gdshader`): its foam and spray.
+- `player_models.gd`: placeholder person, bicycle, hoverbike, car and jetski, built in code.
 
 ## game/world/ (turning the city into 3D)
 

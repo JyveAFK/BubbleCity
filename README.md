@@ -40,15 +40,15 @@ Getting around (M5):
 
 | Control | Keyboard / mouse | Pad |
 | --- | --- | --- |
-| Down to the street / fly again | F | D-pad down |
+| Down to the street (over water: into it, beside the jetski) / fly again | F | D-pad down |
 | Get on / off a vehicle | E | Y |
-| Walk, or throttle, brake and steer | W A S D, arrow keys | left stick (triggers drive too) |
+| Walk or swim, or throttle, brake and steer | W A S D, arrow keys | left stick (triggers drive too) |
 | Run, sprint, boost | Shift | RB |
 | Jump, hoverbike thruster | Space | A |
 | Hoverbike slide | Ctrl | B |
 | Look round | mouse | right stick |
 | Board / leave a subway train | R | X |
-| Bring your vehicles to you | V | D-pad up |
+| Bring your vehicles to you (in the water: the jetski) | V | D-pad up |
 | Back on the nearest road, if stuck | Backspace | |
 | Full map / minimap on or off | M / N | Back / |
 

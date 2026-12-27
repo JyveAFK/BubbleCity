@@ -20,13 +20,13 @@ extends RefCounted
 ##   R            board the nearest subway train, or leave the one you ride (M8)
 ##
 ## Getting around (M5, CityPlayer), with the pad in brackets:
-##   F            down to the street, or fly again (D-pad down)
+##   F            down to the street (over water: into it, beside the jetski), or fly again (D-pad down)
 ##   E            get on or off (Y)
-##   W A S D      walk, or throttle, brake and steer (left stick; the triggers drive too)
+##   W A S D      walk or swim, or throttle, brake and steer (left stick; the triggers drive too)
 ##   Shift        run, sprint or boost (RB)     Space  jump, or the hoverbike's thruster (A)
 ##   Ctrl         the hoverbike's clutch: slide (B)
 ##   Mouse        look round (right stick)
-##   V            bring your vehicles to you (D-pad up)
+##   V            bring your vehicles to you; in the water, the jetski (D-pad up)
 ##   Backspace    back on the nearest road, if stuck
 ##   M            the full map (Back)           N      minimap on / off
 
