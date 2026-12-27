@@ -18,6 +18,7 @@ const COL_LINK: Color = Color(0.25, 0.6, 0.35)
 const COL_WALL: Color = Color(0.62, 0.16, 0.16)
 const COL_PARK: Color = Color(0.12, 0.27, 0.15)
 const COL_PIER: Color = Color(0.45, 0.45, 0.46)
+const COL_BEACH: Color = Color(0.62, 0.55, 0.38)
 const COL_AIRPORT: Color = Color(0.1, 0.2, 0.13)
 const COL_RUNWAY: Color = Color(0.72, 0.74, 0.78)
 const COL_APRON: Color = Color(0.36, 0.37, 0.4)
@@ -102,6 +103,8 @@ func _city(objData: CityCellData) -> void:
 		_fan(objData.pckPolygon, COL_LAND)
 	for objPier: CityCellData.Pier in objData.arrPiers:
 		_fan(objPier.pckPolygon, COL_PIER)
+	for objWay: CityShoreWays.WayOut in objData.arrWaysOut:
+		_fan(objWay.pckPolygon, COL_BEACH if objWay.intKind == CityShoreWays.Kind.BEACH else COL_PIER)
 	var colBlock: Color = COL_LAND.lerp(Color(objData.colTint, 1.0), 0.55)
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		if objBlock.bolWet:

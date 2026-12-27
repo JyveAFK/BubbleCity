@@ -182,6 +182,10 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## The shoreline is traced on a grid of squares this size, each split 4 x 4 where the shore
 ## crosses it, metres (smaller: a smoother coast, slower shore cells).
 @export var fltShoreStep: float = 24.0
+## Along the city's waterfront, each stretch of fltShoreWayEvery metres has this chance of a way out
+## of the water: a boat ramp, stairs or a small beach (CityShoreWays). 0: none.
+@export_range(0.0, 1.0, 0.01) var fltShoreWays: float = 0.3
+@export var fltShoreWayEvery: float = 100.0
 ## A bridge's middle rises at most this high over the land (its grade stays under 5%), metres.
 @export var fltBridgeRise: float = 6.0
 ## Crossings of a lake longer than this are low floating bridges (like I-90); shorter ones,

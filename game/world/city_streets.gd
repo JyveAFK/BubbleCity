@@ -721,7 +721,8 @@ static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, fltSi
 # ---------------------------------------------------------------- shore
 
 ## Along the shoreline: the seawall's face down into the water, and (except where bridges
-## land) a footpath on top of the shore park with a stone parapet at the edge.
+## land) a footpath on top of the shore park with a stone parapet at the edge, open where there is a
+## way out of the water (CityShoreWays).
 static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltLow: float = objData.fltWaterLevel - 2.5
 	var fltWalk: float = minf(FLT_FOOTPATH, objData.fltShoreParkWidth)
@@ -768,10 +769,12 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 		if bolHighway and CityHighwayStreets.covers(objData.arrLowRamps, vc2P, vc2Q):
 			# And where a ramp comes down across the shore.
 			continue
-		var vc2WallA: Vector2 = vc2P - vc2Dir * 0.05 + vc2In * 0.25
-		var vc2WallB: Vector2 = vc2Q + vc2Dir * 0.05 + vc2In * 0.25
-		objStreet.wall(vc2WallA, vc2WallB, fltTop, fltTop, 0.9, 0.4, COL_STONE)
-		objCol.wall(vc2WallA, vc2WallB, fltTop, fltTop, 0.9, 0.4, COL_STONE)
+		# And at boat ramps, stairs and beaches.
+		for vc2Span: Vector2 in CityShoreWays.kept_spans(objData, vc2P, vc2Q):
+			var vc2WallA: Vector2 = vc2P + vc2D * vc2Span.x - vc2Dir * (0.05 if vc2Span.x <= 0.0 else 0.0) + vc2In * 0.25
+			var vc2WallB: Vector2 = vc2P + vc2D * vc2Span.y + vc2Dir * (0.05 if vc2Span.y >= 1.0 else 0.0) + vc2In * 0.25
+			objStreet.wall(vc2WallA, vc2WallB, fltTop, fltTop, 0.9, 0.4, COL_STONE)
+			objCol.wall(vc2WallA, vc2WallB, fltTop, fltTop, 0.9, 0.4, COL_STONE)
 
 
 ## The index (into pckShore, even) of the segment that starts where segment intI ends, or -1.

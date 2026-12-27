@@ -77,6 +77,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		CityStreets.build(objData, dicBuilders)
 		_build_blocks(objData, dicBuilders["slabs"], dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"],
 			dicBuilders["collision"])
+		CityShoreWaysMesh.build(objData, dicBuilders)
 		CityAirportMesh.build(objData, dicBuilders)
 		CityBuildings.cables(objData, dicBuilders["cables"])
 		CityBuildings.piers(objData, dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"], dicBuilders["collision"])

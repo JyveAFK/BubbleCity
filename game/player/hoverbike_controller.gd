@@ -10,6 +10,7 @@ extends CharacterBody3D
 ## Drop it in: set scnModel or add the model as a child (facing -Z, origin where the bike's
 ## middle is). It makes its own collision shape. Move it with teleport().
 
+# In the game, handling/hoverbike.tres wins over the driving values below: change them there.
 @export_group("Movement")
 @export var fltMaxSpeed: float = 45.0
 @export var fltBoostMultiplier: float = 1.6

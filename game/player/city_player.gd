@@ -79,6 +79,13 @@ const FLT_WATER_EDGE: float = 3.0
 @export var scnCar: PackedScene
 @export var scnJetski: PackedScene
 
+## How each vehicle drives. Edit and save these files in the Inspector (try them out in
+## game/player/test/vehicle_test.tscn).
+@export var resBicycle: CarHandling = preload("res://game/player/handling/bicycle.tres")
+@export var resHoverbike: HoverbikeHandling = preload("res://game/player/handling/hoverbike.tres")
+@export var resCar: CarHandling = preload("res://game/player/handling/car.tres")
+@export var resJetski: JetskiHandling = preload("res://game/player/handling/jetski.tres")
+
 var objLayout: CityLayout
 var nodOrigin: CityOrigin
 var nodCamera: FlyCamera
@@ -303,6 +310,10 @@ func _make_bodies() -> void:
 		nodRolling.bolUseOverride = true
 		# The traffic (TrafficDraw) is on a layer of its own: solid to all of these, but not ground.
 		nodRolling.intBallMask |= TrafficDraw.INT_LAYER
+	resBicycle.apply_to(nodBicycle)
+	resHoverbike.apply_to(nodHoverbike)
+	resCar.apply_to(nodCar)
+	resJetski.apply_to(nodJetski)
 	arrModels.clear()
 	for intI: int in range(Mode.size()):
 		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar, scnJetski][intI]
@@ -1212,7 +1223,7 @@ func _prompt() -> String:
 		if intNear == Mode.JETSKI:
 			return "%s: climb on the jetski, or swim" % GameSettings.binding_text("move_use")
 		if nodWalker.bolBankTooHigh:
-			return "Too high to climb: find a pier, a low bank or a beach"
+			return "Too high to climb: find steps, a boat ramp, a beach or a pier"
 		if intNear == Mode.FOOT:
 			return "%s: call your jetski with your phone" % GameSettings.binding_text("city_phone")
 	if intNear != Mode.FOOT:

@@ -10,6 +10,7 @@ extends CharacterBody3D
 ## Run aground, it can push itself off towards water no further away than this, metres.
 const FLT_BACK_OFF: float = 8.0
 
+# In the game, handling/jetski.tres wins over the driving values below: change them there.
 @export_group("Movement")
 @export var fltMaxSpeed: float = 26.0
 @export var fltBoostMultiplier: float = 1.45
@@ -65,6 +66,7 @@ var _fltTime: float = 0.0
 
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0 # Or, resting on a gentle beach, it sticks there and can't back off.
 	fltHeading = rotation.y
 	if scnModel != null:
 		nodModel = scnModel.instantiate() as Node3D

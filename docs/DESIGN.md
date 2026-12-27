@@ -1044,10 +1044,19 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   a swimmer, E gets on and off. Backspace with no road near leaves you swimming there.
 - **Out of the water**: walk up a beach, or swim against an edge up to 1.95 m over the water
   (`WalkController.fltClimbReach`): piers, quays, low country banks, and where the parapet opens for a bridge.
-  The city's parapet (2.6 m over the water) and the giant sea wall are barriers, with no ladders (Jyve). From a
-  parapet the nearest way out is about 50 m off in most places, but over 1 km in the odd one.
+  The city's parapet (2.6 m over the water) and the giant sea wall are barriers, with no ladders (Jyve).
+- **Ways out along the waterfront** (`CityShoreWays`, Jyve 2026-12-27; tested in Godot in the cloud): each 100 m of
+  a built district's shoreline (`fltShoreWayEvery`) has a 30% chance (`fltShoreWays`) of an opening in the parapet:
+  a boat ramp, stairs into the water or a sloped beach, each rolled equally. A boat ramp needs clear ground behind it to a
+  road or car park, and is paved up to it; where the rolled kind doesn't fit the others are tried. That comes to
+  about one every 330 m. They keep clear of bridges, piers, highways and stair holes, have a lamp each side, and
+  show on the maps. The jetski runs up them and can back off; a car can drive down a ramp and up again.
+  Where the giant sea wall stands there are none on the sea; lakes keep theirs.
 - **Jetski**: about 94 km/h, 136 with Shift. Only on water; it grounds on a beach and can back off. The wake is
   a mesh made from where it went, moved with the floating origin.
+- **Setting up the handling** (Jyve 2026-12-27; tested in Godot in the cloud): each vehicle has a file in
+  `game/player/handling/`, read by the game and by `game/player/test/vehicle_test.tscn`. Open that scene, click
+  its top node, run it with F6, change a value and save: the running scene reads the file again at once.
 - **Streaming**: a body is held still, keeping its speed, while the district under it has no collision yet.
 - **Subway**: R boards on foot or with the bicycle or hoverbike.
 - **Maps**: a minimap (bottom right, turns with the camera; N hides it) and a full map (M; drag, wheel, pad)
