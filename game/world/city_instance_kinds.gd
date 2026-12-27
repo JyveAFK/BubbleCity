@@ -12,8 +12,7 @@ extends RefCounted
 ##
 ## To add a kind: a name constant, a mesh in _make(), a line in RANGES (and BUILDING if it
 ## wants the building material), then CityMeshBuilder.instance(NAME, ...) where it is meshed.
-## ModelOverride later: replace dicMeshes[kind] with the model's mesh for that id; every
-## instance in every cell follows (CityChunk would rebuild loaded cells' nodes).
+## To let yours take its place, add it to OWN_IDS, and a ModelSlot to game/models/model_showroom.tscn.
 
 ## A highway lamp on the parapet: pole up from the origin, head leaning out towards +x.
 const HIGHWAY_LAMP: String = "highway_lamp"
@@ -43,23 +42,37 @@ const RANGES: Dictionary[String, Vector2] = {
 }
 ## Kinds that use the buildings' material (the others use the blockout one).
 const BUILDING: Array[String] = ["container"]
+## Kinds you can swap for a model of your own, and their ids in the Models dock (OwnModels).
+const OWN_IDS: Dictionary[String, String] = {"bus_shelter": "street/bus_shelter"}
 
 static var dicMeshes: Dictionary[String, ArrayMesh] = {}
+## The kinds drawn with your model, which keeps its own materials.
+static var dicOwn: Dictionary[String, bool] = {}
 
 
 ## The shared mesh of a kind (made on first use; main thread).
 static func mesh_for(strKind: String) -> ArrayMesh:
+	if not dicMeshes.has(strKind) and OWN_IDS.has(strKind):
+		var mshOwn: ArrayMesh = OwnModels.mesh(OWN_IDS[strKind])
+		if mshOwn != null:
+			dicMeshes[strKind] = mshOwn
+			dicOwn[strKind] = true
 	if not dicMeshes.has(strKind):
-		var objB: CityMeshBuilder = CityMeshBuilder.new()
-		if BUILDING.has(strKind):
-			# All metal, so all of it in the one builder.
-			objB.bolSurfaceUv = true
-			objB.intPart = CityMeshBuilder.Part.METAL
-		_make(strKind, objB)
-		var mshOut: ArrayMesh = ArrayMesh.new()
-		mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, objB.arrays_building(false) if BUILDING.has(strKind) else objB.arrays())
-		dicMeshes[strKind] = mshOut
+		dicMeshes[strKind] = placeholder(strKind)
 	return dicMeshes[strKind]
+
+
+## The mesh a kind has without a model of yours.
+static func placeholder(strKind: String) -> ArrayMesh:
+	var objB: CityMeshBuilder = CityMeshBuilder.new()
+	if BUILDING.has(strKind):
+		# All metal, so all of it in the one builder.
+		objB.bolSurfaceUv = true
+		objB.intPart = CityMeshBuilder.Part.METAL
+	_make(strKind, objB)
+	var mshOut: ArrayMesh = ArrayMesh.new()
+	mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, objB.arrays_building(false) if BUILDING.has(strKind) else objB.arrays())
+	return mshOut
 
 
 static func _make(strKind: String, objB: CityMeshBuilder) -> void:
