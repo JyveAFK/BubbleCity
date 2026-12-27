@@ -24,6 +24,8 @@ var arrLamps: Array[OmniLight3D] = []
 var arrKeys: Array[String] = []
 var arrPower: Array[float] = []
 var fltWait: float = 0.0
+## The light picture (QualitySettings) has fewer lamps.
+var bolLight: bool = GameSettings.is_light()
 
 
 func setup(nodNewCamera: Camera3D, nodNewStreamer: CityStreamer) -> void:
@@ -35,6 +37,8 @@ func _process(fltDelta: float) -> void:
 	if nodCamera == null:
 		return
 	var intWant: int = ARR_LAMPS[clampi(GameSettings.intReflections, 0, ARR_LAMPS.size() - 1)]
+	if bolLight:
+		intWant = mini(intWant, GameSettings.light().intSignLamps)
 	if arrLamps.size() != intWant:
 		_make_lamps(intWant)
 	if intWant == 0:

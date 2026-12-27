@@ -44,12 +44,19 @@ static var fltWindows: float = 1.0
 static var fltNeon: float = 1.0
 ## Whether the roads show puddles (GameSettings.bolPuddles, the options card).
 static var bolPuddles: bool = true
+## Small things are drawn out to this share of the distances above (QualitySettings.fltDetailRange).
+static var fltRangeShare: float = 1.0
 ## The wet road's parameters by name (set_wet, set_rain_cover), for the material once it is made.
 static var dicWet: Dictionary[String, Variant] = {}
 
 var vc2iCell: Vector2i
 var objData: CityCellData
 var nodDebug: Node3D
+var bolShowDebug: bool = false
+## What is still to be put in the scene (step()), and what from.
+var arrSteps: Array[String] = []
+var dicSurfaces: Dictionary = {}
+var dicMeshes: Dictionary[String, ArrayMesh] = {}
 ## The collision triangles' corners, kept until the collision is made.
 var pckCollision: PackedVector3Array = PackedVector3Array()
 var nodBody: StaticBody3D
@@ -57,11 +64,37 @@ var nodBody: StaticBody3D
 var intBytes: int = 0
 
 
-## Fills the chunk from a worker's result: the cell's layout and its surfaces' arrays.
-func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> void:
+## On a worker thread, the slow half of making a chunk: turns a cell's surface arrays into meshes,
+## which are taken out of dicSurfaces as they are done ("meshes" holds them instead, by name; "bytes"
+## is their rough size). What is left for the main thread is to put them in the scene.
+static func make_meshes(dicSurfaces: Dictionary) -> void:
+	dicSurfaces["bytes"] = _estimate_bytes(dicSurfaces)
+	var dicMade: Dictionary[String, ArrayMesh] = {}
+	for strSurface: String in CityBlockout.STR_SURFACES:
+		if strSurface == "collision":
+			continue
+		var mshOut: ArrayMesh = ArrayMesh.new()
+		# Which material each of a building surface's parts has, by Mat.
+		var pckMats: PackedInt32Array = PackedInt32Array()
+		for intMat: int in range(ARR_MATERIAL_SUFFIX.size() if CityBlockout.DIC_BUILDING.has(strSurface) else 1):
+			var strArrays: String = strSurface + ARR_MATERIAL_SUFFIX[intMat]
+			if dicSurfaces.has(strArrays):
+				mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dicSurfaces[strArrays])
+				dicSurfaces.erase(strArrays)
+				pckMats.append(intMat)
+		if not pckMats.is_empty():
+			mshOut.set_meta("mats", pckMats)
+			dicMade[strSurface] = mshOut
+	dicSurfaces["meshes"] = dicMade
+
+
+## Starts the chunk from a worker's result: the cell's layout and what make_meshes() left. Then call
+## step() until it returns true, over as many frames as it takes; it is not drawn until then.
+func setup(objDataIn: CityCellData, dicSurfacesIn: Dictionary) -> void:
 	objData = objDataIn
 	vc2iCell = objData.vc2iCell
 	name = "Cell_%d_%d" % [vc2iCell.x, vc2iCell.y]
+	visible = false
 	if matBlockout == null:
 		matBlockout = ShaderMaterial.new()
 		matBlockout.shader = SHD_BLOCKOUT
@@ -74,78 +107,102 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 		matRoad.set_shader_parameter("puddles_on", 1.0 if bolPuddles else 0.0)
 		for strName: String in dicWet:
 			matRoad.set_shader_parameter(strName, dicWet[strName])
-	if dicSurfaces.has("collision"):
-		pckCollision = dicSurfaces["collision"]
-	intBytes = _estimate_bytes(dicSurfaces)
-	for strSurface: String in CityBlockout.STR_SURFACES:
-		if strSurface == "debug" or strSurface == "collision":
-			continue
-		var nodMesh: MeshInstance3D = null
-		if CityBlockout.DIC_BUILDING.has(strSurface):
-			nodMesh = _building_mesh(strSurface, dicSurfaces)
-		elif dicSurfaces.has(strSurface):
-			nodMesh = _mesh(strSurface, dicSurfaces[strSurface])
-		if nodMesh == null:
-			continue
-		match strSurface:
-			"ground", "water", "roads", "markings", "slabs":
-				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			"low":
-				nodMesh.visibility_range_end = FLT_LOW_RANGE
-				nodMesh.visibility_range_end_margin = 150.0
-				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		match strSurface:
-			"roads", "markings", "slabs":
-				nodMesh.material_override = matRoad
-		if strSurface == "roads" and matRoadOwn != null:
-			nodMesh.material_override = matRoadOwn
-		match strSurface:
-			"slabs":
-				nodMesh.visibility_range_end = FLT_LOW_RANGE * 1.5
-			"markings":
-				nodMesh.visibility_range_end = FLT_MARKINGS_RANGE
-				nodMesh.visibility_range_end_margin = 100.0
-				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			"street":
-				nodMesh.visibility_range_end = FLT_STREET_RANGE
-				nodMesh.visibility_range_end_margin = 100.0
-				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			"details":
-				nodMesh.visibility_range_end = FLT_DETAILS_RANGE
-				nodMesh.visibility_range_end_margin = 80.0
-				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			"cables":
-				nodMesh.visibility_range_end = FLT_CABLES_RANGE
-				nodMesh.visibility_range_end_margin = 100.0
-				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			"subway":
-				# Like the drains: on render layer 2, which the Sun does not light.
-				nodMesh.layers = 2
-				nodMesh.visibility_range_end = FLT_SUBWAY_RANGE
-				nodMesh.visibility_range_end_margin = 100.0
-				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			"sewer":
-				# The drains: on their own render layer, which the Sun does not light (World), so
-				# the daylight does not shine through the ground into them.
-				nodMesh.layers = 2
-				nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				nodMesh.visibility_range_end = FLT_SEWER_RANGE
-				nodMesh.visibility_range_end_margin = 60.0
-				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			"village":
-				nodMesh.visibility_range_end = FLT_VILLAGE_RANGE
-				nodMesh.visibility_range_end_margin = 200.0
-				nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		add_child(nodMesh)
-	if dicSurfaces.has("instances"):
-		_instances(dicSurfaces["instances"])
+	if dicSurfacesIn.has("collision"):
+		pckCollision = dicSurfacesIn["collision"]
+	intBytes = dicSurfacesIn["bytes"]
+	dicSurfaces = dicSurfacesIn
+	dicMeshes = dicSurfaces["meshes"]
+	arrSteps.assign(dicMeshes.keys())
+	arrSteps.erase("debug")
+	arrSteps.append_array(["instances", "debug"])
+
+
+## Puts the next piece in the scene. True once the chunk is whole.
+func step() -> bool:
+	if arrSteps.is_empty():
+		return true
+	var strStep: String = arrSteps.pop_front()
+	match strStep:
+		"instances":
+			if dicSurfaces.has("instances"):
+				_instances(dicSurfaces["instances"])
+		"debug":
+			_add_debug()
+		_:
+			_add_surface(strStep, dicMeshes[strStep])
+	if not arrSteps.is_empty():
+		return false
+	dicSurfaces = {}
+	dicMeshes = {}
+	visible = true
+	return true
+
+
+## One of the cell's meshes, with its materials and how far off it is drawn.
+func _add_surface(strSurface: String, mshSurface: ArrayMesh) -> void:
+	var nodMesh: MeshInstance3D = _building_mesh(strSurface, mshSurface) if CityBlockout.DIC_BUILDING.has(strSurface) else _mesh(strSurface, mshSurface)
+	match strSurface:
+		"ground", "water", "roads", "markings", "slabs":
+			nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"low":
+			nodMesh.visibility_range_end = FLT_LOW_RANGE
+			nodMesh.visibility_range_end_margin = 150.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	match strSurface:
+		"roads", "markings", "slabs":
+			nodMesh.material_override = matRoad
+	if strSurface == "roads" and matRoadOwn != null:
+		nodMesh.material_override = matRoadOwn
+	match strSurface:
+		"slabs":
+			nodMesh.visibility_range_end = FLT_LOW_RANGE * 1.5
+		"markings":
+			nodMesh.visibility_range_end = FLT_MARKINGS_RANGE
+			nodMesh.visibility_range_end_margin = 100.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		"street":
+			nodMesh.visibility_range_end = FLT_STREET_RANGE
+			nodMesh.visibility_range_end_margin = 100.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		"details":
+			nodMesh.visibility_range_end = FLT_DETAILS_RANGE
+			nodMesh.visibility_range_end_margin = 80.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"cables":
+			nodMesh.visibility_range_end = FLT_CABLES_RANGE
+			nodMesh.visibility_range_end_margin = 100.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"subway":
+			# Like the drains: on render layer 2, which the Sun does not light.
+			nodMesh.layers = 2
+			nodMesh.visibility_range_end = FLT_SUBWAY_RANGE
+			nodMesh.visibility_range_end_margin = 100.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"sewer":
+			# The drains: on their own render layer, which the Sun does not light (World), so
+			# the daylight does not shine through the ground into them.
+			nodMesh.layers = 2
+			nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nodMesh.visibility_range_end = FLT_SEWER_RANGE
+			nodMesh.visibility_range_end_margin = 60.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		"village":
+			nodMesh.visibility_range_end = FLT_VILLAGE_RANGE
+			nodMesh.visibility_range_end_margin = 200.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	nodMesh.visibility_range_end *= fltRangeShare
+	add_child(nodMesh)
+
+
+## The borders and the cell's label (B shows them).
+func _add_debug() -> void:
 	nodDebug = Node3D.new()
 	nodDebug.name = "Debug"
-	if dicSurfaces.has("debug"):
-		var nodBorders: MeshInstance3D = _mesh("Borders", dicSurfaces["debug"])
+	if dicMeshes.has("debug"):
+		var nodBorders: MeshInstance3D = _mesh("Borders", dicMeshes["debug"])
 		nodBorders.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		nodDebug.add_child(nodBorders)
 	var nodLabel: Label3D = Label3D.new()
@@ -163,7 +220,7 @@ func setup(objDataIn: CityCellData, dicSurfaces: Dictionary, bolDebug: bool) -> 
 	nodLabel.visibility_range_end = 2500.0
 	nodDebug.add_child(nodLabel)
 	add_child(nodDebug)
-	set_debug(bolDebug)
+	set_debug(bolShowDebug)
 
 
 ## True once the collision is made (or if the cell has none).
@@ -218,6 +275,7 @@ static func _estimate_bytes(dicSurfaces: Dictionary) -> int:
 
 
 func set_debug(bolOn: bool) -> void:
+	bolShowDebug = bolOn
 	if nodDebug != null:
 		nodDebug.visible = bolOn
 
@@ -254,30 +312,24 @@ func _instances(dicBuffers: Dictionary) -> void:
 		if CityInstanceKinds.BUILDING.has(strKind):
 			nodKind.material_override = arrMatBuildings[Mat.METAL]
 		var vc2Range: Vector2 = CityInstanceKinds.RANGES[strKind]
-		nodKind.visibility_range_end = vc2Range.x
+		nodKind.visibility_range_end = vc2Range.x * fltRangeShare
 		nodKind.visibility_range_end_margin = vc2Range.y
 		nodKind.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(nodKind)
 
 
-## A buildings' surface: one mesh with a surface for each material it has (null: nothing in it).
-func _building_mesh(strName: String, dicSurfaces: Dictionary) -> MeshInstance3D:
-	var mshOut: ArrayMesh = ArrayMesh.new()
-	for intMat: int in range(ARR_MATERIAL_SUFFIX.size()):
-		if dicSurfaces.has(strName + ARR_MATERIAL_SUFFIX[intMat]):
-			mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dicSurfaces[strName + ARR_MATERIAL_SUFFIX[intMat]])
-			mshOut.surface_set_material(mshOut.get_surface_count() - 1, arrMatBuildings[intMat])
-	if mshOut.get_surface_count() == 0:
-		return null
+## A buildings' surface: one mesh with a surface for each material it has.
+func _building_mesh(strName: String, mshOut: ArrayMesh) -> MeshInstance3D:
+	var pckMats: PackedInt32Array = mshOut.get_meta("mats")
+	for intI: int in range(pckMats.size()):
+		mshOut.surface_set_material(intI, arrMatBuildings[pckMats[intI]])
 	var nodMesh: MeshInstance3D = MeshInstance3D.new()
 	nodMesh.name = strName.capitalize()
 	nodMesh.mesh = mshOut
 	return nodMesh
 
 
-func _mesh(strName: String, arrArrays: Array) -> MeshInstance3D:
-	var mshOut: ArrayMesh = ArrayMesh.new()
-	mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrArrays)
+func _mesh(strName: String, mshOut: ArrayMesh) -> MeshInstance3D:
 	var nodMesh: MeshInstance3D = MeshInstance3D.new()
 	nodMesh.name = strName.capitalize()
 	nodMesh.mesh = mshOut

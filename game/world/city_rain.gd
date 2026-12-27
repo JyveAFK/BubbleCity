@@ -38,6 +38,8 @@ const ARR_DETAIL: Array[float] = [0.45, 0.75, 1.0]
 var nodCamera: Camera3D
 var nodOrigin: CityOrigin
 var nodWeather: CityWeather
+## The light picture (QualitySettings) has fewer streaks.
+var fltShare: float = GameSettings.light().fltRain if GameSettings.is_light() else 1.0
 var matRain: ShaderMaterial
 var arrFallen: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 ## The camera's world position last frame, to know its speed whatever the floating origin does.
@@ -124,7 +126,7 @@ func _process(fltDelta: float) -> void:
 	matRain.set_shader_parameter("fallen", pckFallen)
 	matRain.set_shader_parameter("speed", pckSpeed)
 	matRain.set_shader_parameter("camera_velocity", vc3Speed)
-	matRain.set_shader_parameter("amount", fltRain * ARR_DETAIL[clampi(GameSettings.intDetail, 0, ARR_DETAIL.size() - 1)])
+	matRain.set_shader_parameter("amount", fltRain * fltShare * ARR_DETAIL[clampi(GameSettings.intDetail, 0, ARR_DETAIL.size() - 1)])
 	matRain.set_shader_parameter("exposure", lerpf(FLT_EXPOSURE.x, FLT_EXPOSURE.y, fltRain))
 	matRain.set_shader_parameter("width", lerpf(FLT_WIDTH.x, FLT_WIDTH.y, fltRain))
 	matRain.set_shader_parameter("solid", lerpf(FLT_SOLID.x, FLT_SOLID.y, fltRain))

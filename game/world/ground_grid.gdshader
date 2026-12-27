@@ -4,6 +4,8 @@ shader_type spatial;
 // read while flying over empty ground. Lines fade out with distance (fwidth) so they never
 // shimmer.
 
+#include "res://game/world/colour.gdshaderinc"
+
 uniform vec3 ground_color : source_color = vec3(0.035, 0.035, 0.05);
 uniform vec3 minor_color : source_color = vec3(0.15, 0.55, 0.7);
 uniform vec3 major_color : source_color = vec3(0.95, 0.2, 0.7);
@@ -39,5 +41,5 @@ void fragment() {
 	ROUGHNESS = 0.18; // Wet.
 	METALLIC = 0.0;
 	SPECULAR = 0.6;
-	EMISSION = minor_color * minor * 0.35 * glow + major_color * major * glow;
+	EMISSION = scene_colour(source_light(minor_color) * minor * 0.35 * glow + source_light(major_color) * major * glow);
 }

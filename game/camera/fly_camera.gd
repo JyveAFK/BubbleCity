@@ -56,27 +56,36 @@ func look_toward(vc3Target: Vector3) -> void:
 	_apply_rotation()
 
 
+## Turns the view by this much, radians (left and up are positive).
+func turn(fltLeft: float, fltUp: float) -> void:
+	fltYaw += fltLeft
+	fltPitch = clampf(fltPitch + fltUp * (-1.0 if GameSettings.bolInvertY else 1.0), deg_to_rad(-89.0), deg_to_rad(89.0))
+	_apply_rotation()
+
+
 func _unhandled_input(evInput: InputEvent) -> void:
 	if evInput is InputEventMouseButton:
 		var evButton: InputEventMouseButton = evInput as InputEventMouseButton
 		if evButton.button_index == MOUSE_BUTTON_RIGHT:
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or bolLooking:
 				bolLooking = evButton.pressed
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if evButton.pressed else Input.MOUSE_MODE_VISIBLE
+				if evButton.pressed:
+					GameSettings.capture_mouse()
+				else:
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		elif evButton.pressed and evButton.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_set_speed(fltSpeed * fltWheelStep)
 		elif evButton.pressed and evButton.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_set_speed(fltSpeed / fltWheelStep)
 	elif evInput is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var vc2Relative: Vector2 = (evInput as InputEventMouseMotion).relative
-		var fltTurn: float = fltMouseTurn * GameSettings.fltMouseSensitivity
-		var fltInvert: float = -1.0 if GameSettings.bolInvertY else 1.0
-		fltYaw -= vc2Relative.x * fltTurn
-		fltPitch = clampf(fltPitch - vc2Relative.y * fltTurn * fltInvert, deg_to_rad(-89.0), deg_to_rad(89.0))
-		_apply_rotation()
+		var vc2Turn: Vector2 = (evInput as InputEventMouseMotion).relative * fltMouseTurn * GameSettings.fltMouseSensitivity
+		turn(-vc2Turn.x, -vc2Turn.y)
 	elif evInput.is_action_pressed("fly_capture_mouse") and not bolMouseFree:
 		bolLooking = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		else:
+			GameSettings.capture_mouse()
 
 
 func _process(fltDelta: float) -> void:

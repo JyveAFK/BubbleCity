@@ -5,6 +5,7 @@ render_mode cull_disabled;
 // it from above as well as from the side. After NoisyTerrain's tree_impostor.gdshader.
 
 #include "city_tree_fade.gdshaderinc"
+#include "res://game/world/colour.gdshaderinc"
 #include "tree_impostor.gdshaderinc"
 
 uniform float leaf_glow = 0.06; // The model's vertex-colour glow, so cards match at night.
@@ -45,11 +46,13 @@ void fragment() {
 	if (a < 0.5) {
 		discard;
 	}
-	ALBEDO = t.rgb / max(t.a, 0.001) * COLOR.rgb;
+	// The atlas holds the vertex colours, which are light already, in every renderer.
+	vec3 leaf = t.rgb / max(t.a, 0.001) * COLOR.rgb;
+	ALBEDO = scene_colour(leaf);
 	if (impostor_normals) {
 		NORMAL = imp_view_normal(imp_normal(local, cells, cell2, weights), MODEL_MATRIX, VIEW_MATRIX);
 	}
 	ROUGHNESS = 0.22;
 	SPECULAR = 0.5;
-	EMISSION = ALBEDO * leaf_glow;
+	EMISSION = scene_colour(leaf * leaf_glow);
 }

@@ -2,8 +2,7 @@ class_name TitleMenu
 extends Control
 ## The title screen card, over the empty city ground at night: pick the city's seed (it stays
 ## as it was last set, 1 to begin with; Previous brings back the one before), the time of
-## night (CityNight.ARR_TITLE_ORDER; the view behind eases to it), the weather and the region preset, then Start. Continue is there once a game has been saved (SavedGame). Options opens the settings card. Adapted from SolarPunkGlider's title menu
-## (desktop only).
+## night (CityNight.ARR_TITLE_ORDER; the view behind eases to it), the weather and the region preset, then Start. Continue is there once a game has been saved (SavedGame). Options opens the settings card. Adapted from SolarPunkGlider's title menu.
 
 signal start_pressed
 
