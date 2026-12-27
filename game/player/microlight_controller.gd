@@ -36,6 +36,9 @@ const FLT_SLIP: float = 3.0
 ## Off its wheels and hardly moved in this long (seconds), the wing stops being solid for at least as
 ## long again, and until it is clear.
 const FLT_WEDGED: float = 1.0
+## Knocked (knock()): how fast its spin and its slide die away, radians and metres a second squared.
+const FLT_SPIN_SLOWS: float = 5.0
+const FLT_SLIDE_SLOWS: float = 8.0
 
 # In the game, handling/microlight.tres wins over the values below: change them there.
 @export_group("Speeds and glide")
@@ -114,6 +117,9 @@ var _bolBarHeld: bool = false
 var _fltPropeller: float = 0.0
 var _fltWedged: float = 0.0
 var _vc3WedgedAt: Vector3 = Vector3.ZERO
+var _bolKnocked: bool = false
+var _fltKnockSpin: float = 0.0
+var _vc3KnockSlide: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -181,6 +187,7 @@ func stop() -> void:
 	_fltEnergyRate = 0.0
 	_bolBarHeld = false
 	_fltWedged = 0.0
+	_bolKnocked = false
 	if nodWingShape != null:
 		nodWingShape.disabled = false
 	_pose()
@@ -190,6 +197,20 @@ func is_flying() -> bool:
 	return enmPhase == Phase.FLYING
 
 
+## Hit by something: changes its speed by vc3Change (m/s) and sets it spinning (radians a second, left
+## is positive). It slides and spins with nobody steering until both have died away.
+func knock(vc3Change: Vector3, fltSpin: float) -> void:
+	if enmPhase == Phase.IN_WATER:
+		return
+	_bolKnocked = true
+	_fltKnockSpin = fltSpin
+	_vc3KnockSlide = forward() * fltAirspeed + Vector3(vc3Change.x, 0.0, vc3Change.z)
+
+
+func is_knocked() -> bool:
+	return _bolKnocked
+
+
 func _physics_process(fltDelta: float) -> void:
 	bolEngineOn = bolEngine and fltFuel > 0.0 and enmPhase != Phase.IN_WATER
 	if bolEngineOn:
@@ -197,10 +218,12 @@ func _physics_process(fltDelta: float) -> void:
 	if absf(fltBar) < 0.05:
 		_bolBarHeld = false
 	match enmPhase:
-		Phase.ROLLING:
+		Phase.ROLLING when not _bolKnocked:
 			_roll(fltDelta)
-		Phase.FLYING:
+		Phase.FLYING when not _bolKnocked:
 			_fly(fltDelta)
+		Phase.ROLLING, Phase.FLYING:
+			_spin_out(fltDelta)
 		Phase.IN_WATER:
 			_float(fltDelta)
 	if enmPhase != Phase.IN_WATER:
@@ -220,6 +243,28 @@ func _process(fltDelta: float) -> void:
 
 
 # ---------------------------------------------------------------- on the ground
+
+## Knocked, on the ground or low in the air.
+func _spin_out(fltDelta: float) -> void:
+	_turn(_fltKnockSpin * fltDelta)
+	_fltKnockSpin = move_toward(_fltKnockSpin, 0.0, FLT_SPIN_SLOWS * fltDelta)
+	fltBank = lerpf(fltBank, 0.0, _ease(3.0, fltDelta))
+	fltPitch = lerpf(fltPitch, _slope() if is_on_floor() else 0.0, _ease(6.0, fltDelta))
+	if is_on_floor():
+		_vc3KnockSlide = _vc3KnockSlide.move_toward(Vector3.ZERO, FLT_SLIDE_SLOWS * fltDelta)
+	floor_snap_length = 0.35
+	velocity = Vector3(_vc3KnockSlide.x, velocity.y - 2.0 * FLT_G * fltDelta if not is_on_floor() else -0.5, _vc3KnockSlide.z)
+	move_and_slide()
+	# What a wall or a barrier stops is gone.
+	var vc3Real: Vector3 = get_real_velocity()
+	_vc3KnockSlide = Vector3(vc3Real.x, 0.0, vc3Real.z).limit_length(_vc3KnockSlide.length())
+	if not is_zero_approx(_fltKnockSpin) or (is_on_floor() and _vc3KnockSlide.length() > 0.5):
+		return
+	_bolKnocked = false
+	fltAirspeed = maxf(_vc3KnockSlide.dot(forward()), 0.0)
+	if is_on_floor():
+		enmPhase = Phase.ROLLING
+
 
 ## Pushed along the ground: by the engine, or by the bar or the run key, which need no fuel.
 func _wants_to_roll() -> bool:

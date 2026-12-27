@@ -30,7 +30,7 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 				_paving(objWay, objStreet, objCol)
 			CityShoreWays.Kind.STAIRS:
 				_landing(objWay, objStreet, objCol, fltFoot, COL_STEP, Vector2.ZERO)
-				_stairs(objWay, objStreet, objCol, fltFoot)
+				_stairs(objWay, objStreet, objCol, fltFoot, CityShoreWays.step_rise(objWay.fltTop, objData.fltWaterLevel))
 			CityShoreWays.Kind.BEACH:
 				_landing(objWay, objStreet, objCol, fltFoot, COL_SAND, CityBlockout.VC2_UV_DRY)
 				_beach(objData, objWay, objStreet, objCol)
@@ -136,11 +136,10 @@ static func _paving(objWay: CityShoreWays.WayOut, objOut: CityMeshBuilder, objCo
 			vc2From = vc2To
 
 
-static func _stairs(objWay: CityShoreWays.WayOut, objOut: CityMeshBuilder, objCol: CityMeshBuilder, fltFoot: float) -> void:
+static func _stairs(objWay: CityShoreWays.WayOut, objOut: CityMeshBuilder, objCol: CityMeshBuilder, fltFoot: float, fltRise: float) -> void:
 	var fltH: float = objWay.fltHalf
 	var fltIn: float = fltH - CityShoreWays.FLT_CHEEK
 	var fltRun: float = CityShoreWays.FLT_STEP_RUN
-	var fltRise: float = CityShoreWays.FLT_STEP_RISE
 	var intSteps: int = roundi(objWay.fltLength / fltRun)
 	var vc3Out: Vector3 = Vector3(objWay.vc2Out.x, 0.0, objWay.vc2Out.y)
 	for intI: int in range(intSteps):

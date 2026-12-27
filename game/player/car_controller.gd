@@ -57,6 +57,14 @@ const FLT_HOLD_SPEED: float = 3.0
 const FLT_BALL_INERTIA: float = 0.4
 ## Pushing against a wall, the engine asks for no more than this over the speed it really goes (m/s).
 const FLT_WALL_PUSH: float = 2.0
+## A kerb is met this much into the ball's way at least, as a share of its speed: less is the ball
+## leaving the top of a ramp, which may throw it.
+const FLT_KERB_MEET: float = 0.05
+## Knocked (knock()): how fast its spin and its slide die away, radians and metres a second squared.
+const FLT_SPIN_SLOWS: float = 5.0
+const FLT_SLIDE_SLOWS: float = 8.0
+## It is up on the kerb within this long, seconds.
+const FLT_KERB_TIME: float = 0.2
 
 @export_group("Model")
 ## The car's model (left empty: the first Node3D child that isn't a camera or collision is used).
@@ -94,6 +102,7 @@ const FLT_WALL_PUSH: float = 2.0
 @export var fltGravityScale: float = 1.5
 @export var fltAirDrag: float = 0.2
 @export var fltGroundReach: float = 1.0         # still counts as on the ground this far up (m)
+@export var fltKerbHeight: float = 0.35         # rolls up onto steps this high without being thrown up (m)
 @export_flags_3d_physics var intGroundMask: int = 1
 @export_flags_3d_physics var intBallLayer: int = 1 | 2
 @export_flags_3d_physics var intBallMask: int = 1
@@ -139,6 +148,12 @@ var fltSteerOverride: float = 0.0
 var bolBoostOverride: bool = false
 
 var _vc3Wall: Vector3 = Vector3.ZERO            # see _find_wall()
+var _vc3LastGround: Vector3 = Vector3.ZERO      # below the ball, last tick
+var _bolKnocked: bool = false                   # see knock()
+var _fltKnockSpin: float = 0.0
+var _vc3KerbTop: Vector3 = Vector3.ZERO         # see _stop_kerb_hop()
+var _vc3KerbNormal: Vector3 = Vector3.UP
+var _fltKerbLeft: float = 0.0
 var _arrWheels: Array[CarWheel] = []
 var _arrSmoke: Array[GPUParticles3D] = []
 var _nodEngineSound: AudioStreamPlayer3D
@@ -211,6 +226,8 @@ func teleport(trnTo: Transform3D) -> void:
 	fltSpeed = 0.0
 	fltSideSpeed = 0.0
 	_vc3LastVelocity = Vector3.ZERO
+	_fltKerbLeft = 0.0
+	_bolKnocked = false
 	global_transform = Transform3D(_basis_for(fltHeading, vc3Up), trnTo.origin)
 	nodBall.global_position = trnTo.origin + Vector3.UP * fltBallRadius
 	nodBall.linear_velocity = Vector3.ZERO
@@ -221,6 +238,18 @@ func teleport(trnTo: Transform3D) -> void:
 		_fltCamHeading = fltHeading
 		_place_camera(0.0)
 		nodCamera.reset_physics_interpolation()
+
+
+## Hit by something: changes its speed by vc3Change (m/s) and sets it spinning (radians a second, left
+## is positive). It slides and spins with nobody steering until both have died away.
+func knock(vc3Change: Vector3, fltSpin: float) -> void:
+	_bolKnocked = true
+	_fltKnockSpin = fltSpin
+	nodBall.linear_velocity += Vector3(vc3Change.x, 0.0, vc3Change.z)
+
+
+func is_knocked() -> bool:
+	return _bolKnocked
 
 
 # ---------------------------------------------------------------- setup
@@ -429,6 +458,7 @@ func _make_camera() -> void:
 func _physics_process(fltDelta: float) -> void:
 	_find_wall()
 	_stop_wall_climb()
+	_stop_kerb_hop(fltDelta)
 	var vc3Velocity: Vector3 = nodBall.linear_velocity
 	fltSpeed = -vc3Velocity.dot(global_basis.z)
 	fltSideSpeed = vc3Velocity.dot(global_basis.x)
@@ -481,6 +511,50 @@ func _stop_wall_climb() -> void:
 		nodBall.angular_velocity += Vector3.UP.cross(_vc3Wall) * fltInto
 
 
+## To the ball a kerb's edge is a steep little ramp, and at speed that throws the car metres up. This
+## lets it rise just as far as the top of the kerb.
+func _stop_kerb_hop(fltDelta: float) -> void:
+	_fltKerbLeft = maxf(_fltKerbLeft - fltDelta, 0.0)
+	if bolGrounded:
+		_find_kerb()
+	if _fltKerbLeft <= 0.0:
+		return
+	# Where the ball rests on the top, and how fast it rises along it.
+	var vc3Ball: Vector3 = nodBall.global_position - _vc3KerbTop
+	var fltRest: float = (fltBallRadius - _vc3KerbNormal.x * vc3Ball.x - _vc3KerbNormal.z * vc3Ball.z) / _vc3KerbNormal.y
+	var vc3Velocity: Vector3 = nodBall.linear_velocity
+	var fltAlong: float = -(_vc3KerbNormal.x * vc3Velocity.x + _vc3KerbNormal.z * vc3Velocity.z) / _vc3KerbNormal.y
+	vc3Velocity.y = minf(vc3Velocity.y, fltAlong + maxf(fltRest - vc3Ball.y, 0.0) / fltDelta)
+	nodBall.linear_velocity = vc3Velocity
+
+
+## Whether the ball has just run into a kerb, and what its top is like.
+func _find_kerb() -> void:
+	var objState: PhysicsDirectBodyState3D = PhysicsServer3D.body_get_direct_state(nodBall.get_rid())
+	if objState == null:
+		return
+	for intI: int in range(objState.get_contact_count()):
+		# The normal as it hit: by now the ball has moved on, at speed right over the edge.
+		var vc3Out: Vector3 = objState.get_contact_local_normal(intI)
+		if vc3Out.y < 0.3 or vc3Out.dot(_vc3LastVelocity) > -FLT_KERB_MEET * _vc3LastVelocity.length():
+			continue
+		# What lies on top, just past the edge.
+		var vc3Past: Vector3 = objState.get_contact_collider_position(intI) - Vector3(vc3Out.x, 0.0, vc3Out.z).normalized() * 0.1
+		_prmGroundRay.from = vc3Past + Vector3.UP * fltKerbHeight
+		_prmGroundRay.to = vc3Past + Vector3.DOWN * fltKerbHeight
+		var dicTop: Dictionary = get_world_3d().direct_space_state.intersect_ray(_prmGroundRay)
+		if dicTop.is_empty():
+			continue
+		var vc3Normal: Vector3 = dicTop["normal"]
+		# Not if it touches a face, a ramp's or a slope's, rather than an edge; or if the top leans
+		# another way than the road.
+		if vc3Normal.dot(vc3Out) > 0.995 or vc3Normal.dot(vc3Up) < 0.9 or ((dicTop["position"] as Vector3) - _vc3LastGround).dot(vc3Up) > fltKerbHeight:
+			continue
+		_vc3KerbTop = dicTop["position"]
+		_vc3KerbNormal = vc3Normal
+		_fltKerbLeft = FLT_KERB_TIME
+
+
 func _read_controls() -> void:
 	var bolBoost: bool = false
 	if bolUseOverride:
@@ -514,12 +588,18 @@ func _update_ground(fltDelta: float, vc3Velocity: Vector3) -> void:
 		if fltFall > FLT_STOPPED_SPEED:         # not for being set down on the ground
 			_fltDip = -minf(fltFall * 0.02, fltLandingDip)
 			landed.emit(fltFall)
+	_vc3LastGround = dicHit["position"]
 	var vc3Normal: Vector3 = dicHit["normal"]
 	if vc3Normal.y > 0.3:                       # don't stand the car up against a cliff
 		vc3Up = vc3Up.lerp(vc3Normal, _ease(fltTiltSmoothing, fltDelta)).normalized()
 
 
 func _turn(fltDelta: float) -> void:
+	if _bolKnocked:
+		fltYawSpeed = _fltKnockSpin
+		_fltKnockSpin = move_toward(_fltKnockSpin, 0.0, FLT_SPIN_SLOWS * fltDelta)
+		fltHeading = wrapf(fltHeading + fltYawSpeed * fltDelta, -PI, PI)
+		return
 	# reversing swaps which way the nose goes; when stopped, the pedal decides
 	var fltWay: float = 1.0
 	if fltSpeed < -FLT_STOPPED_SPEED or (fltSpeed < FLT_STOPPED_SPEED and fltThrottle < -0.1):
@@ -533,6 +613,9 @@ func _turn(fltDelta: float) -> void:
 
 
 func _drive(fltDelta: float) -> void:
+	if _bolKnocked:
+		_slide(fltDelta)
+		return
 	bolBraking = bolGrounded and absf(fltSpeed) > FLT_STOPPED_SPEED and absf(fltThrottle) > 0.1 and signf(fltThrottle) != signf(fltSpeed)
 	if bolBraking:
 		fltDrive = lerpf(fltDrive, 0.0, _ease(8.0, fltDelta))
@@ -564,6 +647,19 @@ func _drive(fltDelta: float) -> void:
 	if bolIntoWall:
 		vc3Spin = Vector3.UP.cross((-global_basis.z * fltSpin).slide(_vc3Wall)) # Only along the wall.
 	nodBall.angular_velocity = nodBall.angular_velocity.lerp(vc3Spin, _ease(fltGrip, fltDelta))
+
+
+## Knocked: the tyres scrub its speed off, whichever way it points.
+func _slide(fltDelta: float) -> void:
+	bolBraking = false
+	var vc3Velocity: Vector3 = nodBall.linear_velocity
+	var vc3Flat: Vector3 = Vector3(vc3Velocity.x, 0.0, vc3Velocity.z)
+	if bolGrounded:
+		vc3Flat = vc3Flat.move_toward(Vector3.ZERO, FLT_SLIDE_SLOWS * fltDelta)
+	nodBall.linear_velocity = Vector3(vc3Flat.x, vc3Velocity.y, vc3Flat.z)
+	nodBall.angular_velocity = Vector3.UP.cross(vc3Flat) / fltBallRadius # Rolling along with it.
+	fltDrive = -vc3Flat.dot(global_basis.z)
+	_bolKnocked = not is_zero_approx(_fltKnockSpin) or (bolGrounded and vc3Flat.length() > FLT_STOPPED_SPEED)
 
 
 ## A sudden change of speed is a hit, whatever it was against: no contact reports needed.

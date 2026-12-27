@@ -67,7 +67,7 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## District borders that aren't arterials are ordinary two-lane streets this wide.
 @export var fltBorderStreetWidth: float = 11.0
 ## Pavement round each block, metres.
-@export var fltPavementWidth: float = 3.0
+@export var fltPavementWidth: float = 4.2
 ## Diagonal avenues: one coarse jittered grid of "avenue regions" this size, each seeding 0 to
 ## fltAvenuesMax long straight avenues, fltAvenueLengthMin to Max long, metres.
 @export var fltAvenueRegionSize: float = 3000.0

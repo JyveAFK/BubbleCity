@@ -8,6 +8,13 @@ extends RefCounted
 ## How quickly it moves over sideways, metres a second, and at most this share of its speed.
 const FLT_SIDEWAYS: float = 2.4
 const FLT_SIDEWAYS_SHARE: float = 0.22
+## Knocked (knock()): how fast its spin and its slide die away, radians and metres a second squared.
+const FLT_SPIN_SLOWS: float = 5.0
+const FLT_SLIDE_SLOWS: float = 8.0
+## It ends up at most this far off the way it was going, radians, so it can drive on from there.
+const FLT_YAW_LEFT: float = 0.95
+## Driving on it straightens out over about this many metres for each radian.
+const FLT_STRAIGHTENS: float = 3.0
 
 var intKind: int = 0
 var intPaint: int = 0
@@ -74,6 +81,14 @@ var bolPassing: bool = false
 var fltPassing: float = 0.0
 ## Seconds it still stands with its hazard lights on after being hit.
 var fltHurt: float = 0.0
+## After knock(): sliding (fltSpeed may be below 0: backwards) and spinning, until both have died away.
+var bolKnocked: bool = false
+var fltSlide: float = 0.0
+var fltSpin: float = 0.0
+## How far its nose is turned off its way, radians, left is positive.
+var fltYaw: float = 0.0
+## Seconds before the same car can be hit again.
+var fltHitWait: float = 0.0
 ## The one it chases (cops), and the roads it has taken lately, newest last.
 var objChased: TrafficCar = null
 var pckTrail: PackedInt32Array = PackedInt32Array()
@@ -139,11 +154,58 @@ func placed(fltSideways: float) -> Transform3D:
 	vc3Front = (vc3Front + Vector3(0.0, fltRise, 0.0) + vc3Right * clampf(fltSideways / maxf(fltSpeed, 4.0), -0.35, 0.35)).normalized()
 	var vc3Up: Vector3 = vc3Right.cross(vc3Front).normalized()
 	vc3Right = vc3Front.cross(vc3Up)
-	return Transform3D(Basis(vc3Right, vc3Up, -vc3Front), Vector3(vc2At.x, fltHeight, vc2At.y))
+	return Transform3D(Basis(vc3Right, vc3Up, -vc3Front) * Basis(Vector3.UP, fltYaw), Vector3(vc2At.x, fltHeight, vc2At.y))
+
+
+## Which way its nose points: vc2Way, unless it has been spun round.
+func nose() -> Vector2:
+	return vc2Way.rotated(-fltYaw)
+
+
+## Hit by something: changes its speed (m/s) and sets it spinning (radians a second, left is positive).
+## It keeps to the width of its road.
+func knock(vc2Change: Vector2, fltSpinIn: float) -> void:
+	bolKnocked = true
+	bolPassing = false
+	fltSpeed += vc2Change.dot(vc2Way)
+	fltSlide = vc2Change.dot(Vector2(-vc2Way.y, vc2Way.x))
+	# Spun just hard enough to come to rest pointing roughly along the road.
+	var fltTurn: float = fltYaw + signf(fltSpinIn) * fltSpinIn * fltSpinIn / (2.0 * FLT_SPIN_SLOWS)
+	var fltRest: float = wrapf(fltTurn, -PI, PI)
+	fltTurn += clampf(fltRest, -FLT_YAW_LEFT, FLT_YAW_LEFT) - fltRest - fltYaw
+	fltSpin = signf(fltTurn) * sqrt(2.0 * FLT_SPIN_SLOWS * absf(fltTurn))
+
+
+func _slide_on(fltDelta: float) -> void:
+	fltAccel = 0.0
+	fltSpeed = move_toward(fltSpeed, 0.0, FLT_SLIDE_SLOWS * fltDelta)
+	fltSlide = move_toward(fltSlide, 0.0, FLT_SLIDE_SLOWS * fltDelta)
+	fltS = maxf(fltS + fltSpeed * fltDelta, minf(fltS, objPath.fltStart))
+	fltSide = clampf(fltSide + fltSlide * fltDelta, minf(objPath.fltLeast, fltSide), maxf(objPath.fltMost, fltSide))
+	fltSideTo = fltSide
+	fltYaw += fltSpin * fltDelta
+	fltSpin = move_toward(fltSpin, 0.0, FLT_SPIN_SLOWS * fltDelta)
+	bolKnocked = fltSpeed != 0.0 or fltSlide != 0.0 or fltSpin != 0.0
+	if not bolKnocked:
+		fltYaw = wrapf(fltYaw, -PI, PI)
+
+
+## Half the width of road it takes up as it stands, turned across it or not: what the others keep clear of.
+func half_across() -> float:
+	if fltYaw == 0.0:
+		return fltHalfWide
+	return fltHalfWide * absf(cos(fltYaw)) + fltHalf * absf(sin(fltYaw))
 
 
 ## Drives on for a frame. Returns how fast it moved sideways.
 func move(objGraph: TrafficGraph, fltDelta: float) -> float:
+	fltHitWait = maxf(fltHitWait - fltDelta, 0.0)
+	if bolKnocked:
+		_slide_on(fltDelta)
+		_pass_on(objGraph)
+		return 0.0
+	if fltYaw != 0.0:
+		fltYaw = move_toward(fltYaw, 0.0, fltSpeed / FLT_STRAIGHTENS * fltDelta)
 	fltSpeed = maxf(fltSpeed + fltAccel * fltDelta, 0.0)
 	fltS += fltSpeed * fltDelta
 	var fltMost: float = minf(FLT_SIDEWAYS * (1.0 + 2.0 * float(fltTwitchLeft > 0.0)) * (1.6 if bolOvertakes else 1.0), fltSpeed * FLT_SIDEWAYS_SHARE)
@@ -151,6 +213,12 @@ func move(objGraph: TrafficGraph, fltDelta: float) -> float:
 	# Eased, so it doesn't swing over like a gate.
 	fltSide += clampf((fltSideTo - fltSide) * 1.8, -fltMost, fltMost) * fltDelta
 	var fltSideways: float = (fltSide - fltWas) / maxf(fltDelta, 0.0001)
+	_pass_on(objGraph)
+	return fltSideways
+
+
+## From its road into its turn, or out of that onto the next road, once it is there.
+func _pass_on(objGraph: TrafficGraph) -> void:
 	if objBehind != null and fltS > objPath.fltStart + fltHalf + 0.5:
 		objBehind = null
 	if bolTurning:
@@ -159,7 +227,6 @@ func move(objGraph: TrafficGraph, fltDelta: float) -> float:
 	elif fltS >= objPath.fltLeave:
 		_enter_turn(objGraph)
 	pose()
-	return fltSideways
 
 
 func _enter_turn(objGraph: TrafficGraph) -> void:

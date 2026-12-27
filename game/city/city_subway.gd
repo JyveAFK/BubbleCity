@@ -436,7 +436,7 @@ func _build_station(vc2iId: Vector2i, vc2iCell: Vector2i, pckPoly: PackedVector2
 		var vc2Dir: Vector2 = objOut.arrDirs[intRoad]
 		var vc2Perp: Vector2 = Vector2(-vc2Dir.y, vc2Dir.x) * fltSide
 		var fltAlong: float = FLT_ENTRANCE_ALONG + CitySettings.rand01([intSeed, 4, vc2iId.x, vc2iId.y, intK]) * 10.0
-		var fltOffset: float = maxf(objOut.arrWidths[intRoad] * 0.5 + 3.0 + 1.5, FLT_STAIR_MIN_OFFSET)
+		var fltOffset: float = maxf(objOut.arrWidths[intRoad] * 0.5 + resSettings.fltPavementWidth + 1.5, FLT_STAIR_MIN_OFFSET)
 		var vc2Way: Vector2 = _corridor_way(vc2Dir, vc2Perp, fltOffset)
 		if _crowds(vc2Way, arrWays):
 			continue

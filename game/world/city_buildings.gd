@@ -36,8 +36,6 @@ const Y_SLAB: float = 0.15
 const FLT_TERRACE_RISE: float = 1.2
 const FLT_TERRACE_DEPTH: float = 6.0
 const COL_PLINTH: Color = Color(0.2, 0.19, 0.2, 0.0)
-## Where lots start back from a road's edge: the pavement, and the lots' own gap.
-const FLT_PAVEMENT: float = 3.0
 ## Piers' decks: a few centimetres under the shore park's top (CityStreets.Y_PARK, 0.17), so
 ## where a deck runs in under the park the two never fight (Jyve, 2026-12-19).
 const Y_DECK: float = 0.13
@@ -560,7 +558,7 @@ static func cables(objData: CityCellData, objOut: CityMeshBuilder) -> void:
 					fltLow = FLT_CABLE_LOW_GOTHIC
 		var vc2D: Vector2 = objRoad.direction()
 		var vc2N: Vector2 = Vector2(-vc2D.y, vc2D.x)
-		var fltReach: float = objRoad.fltWidth * 0.5 + (0.6 if objRoad.intClass == CityCellData.RoadClass.ALLEY else FLT_PAVEMENT) + 1.2
+		var fltReach: float = objRoad.fltWidth * 0.5 + (0.6 if objRoad.intClass == CityCellData.RoadClass.ALLEY else CityGen.objLayout.resSettings.fltPavementWidth) + 1.2
 		var intStation: int = 0
 		var fltS: float = 10.0 + fltSpacing * 0.5 * CitySettings.rand01([objData.intSeed, intRoad, 700])
 		while fltS < fltLen - 10.0:
