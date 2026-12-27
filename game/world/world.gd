@@ -13,7 +13,7 @@ extends Node3D
 ## (hidden when the world starts; its list of keys is part of it).
 ## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
 ## car. M opens the full map (CityMapView). Tab holds up the phone (CityPhone), which also hides the minimap:
-## your orders, the map, and calling your vehicles; the game runs on behind it.
+## your orders, the map, your vehicles (and garages) and the factions; the game runs on behind it.
 ## The loading cover waits for the first ring of cells round the camera and the trees (CityLoading).
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
@@ -30,6 +30,11 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resTraffic: TrafficSettings
 ## The deliveries: distances, times, pay. Left empty: res://game/world/delivery_settings.tres.
 @export var resDelivery: DeliverySettings
+## The factions, what crashes and driving cost, and what garages charge. Left empty: the .tres files of
+## the same names in game/world and game/player.
+@export var resFactions: FactionSettings
+@export var resWear: WearSettings
+@export var resGarage: GarageSettings
 ## The city's sounds. Left empty: res://game/sound/sound_settings.tres.
 @export var resSound: SoundSettings
 ## The scene's sun (or moon) and its WorldEnvironment.
@@ -69,11 +74,16 @@ var nodMap: CityMapView
 ## Where you are heading, and the orders.
 var nodWaypoint: CityWaypoint
 var nodDelivery: CityDelivery
+## How you stand with the factions, your vehicles' damage and fuel, and the garages.
+var objFactions: CityFactions
+var nodWear: VehicleWear
+var nodGarages: GarageService
 ## Your pizza place, where the breaks between shifts are, and the break's screen.
 var nodHome: CityHome
 var nodBreak: BreakScreen
 var nodPhone: CityPhone
 var nodOrdersApp: PhoneOrdersApp
+var nodVehiclesApp: PhoneVehiclesApp
 var nodTouch: TouchControls
 var objLayout: CityLayout
 var resEnv: Environment
@@ -246,10 +256,27 @@ func _ready() -> void:
 	nodDelivery = CityDelivery.new()
 	nodDelivery.name = "Delivery"
 	add_child(nodDelivery)
-	nodDelivery.setup(resDelivery, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodHome, nodNightClock)
+	if resFactions == null:
+		resFactions = FactionSettings.load_shared()
+	objFactions = CityFactions.new(resFactions)
+	nodDelivery.setup(resDelivery, objFactions, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodHome, nodNightClock)
+	if resWear == null:
+		resWear = WearSettings.load_shared()
+	nodWear = VehicleWear.new()
+	nodWear.name = "Wear"
+	add_child(nodWear)
+	nodWear.setup(resWear, nodPlayer, nodDelivery, nodOrigin)
+	if resGarage == null:
+		resGarage = GarageSettings.load_shared()
+	nodGarages = GarageService.new()
+	nodGarages.name = "Garages"
+	add_child(nodGarages)
+	nodGarages.setup(resGarage, nodOrigin, nodStreamer, nodPlayer, nodDelivery, nodWear)
 	if not dicSaved.is_empty():
 		_teleport(float(dicSaved["x"]), float(dicSaved["z"]))
 		nodDelivery.restore(int(dicSaved["credits"]), dicSaved["orders"])
+		objFactions.restore(dicSaved["standing"])
+		nodWear.restore(dicSaved["wear"])
 	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
 		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
 
@@ -345,6 +372,10 @@ func _make_ui() -> void:
 	nodShift.name = "Shift"
 	nodShift.setup(nodNightClock)
 	nodLayer.add_child(nodShift)
+	var nodDials: Dials = Dials.new()
+	nodDials.name = "Dials"
+	nodDials.setup(nodPlayer, nodWear)
+	nodLayer.add_child(nodDials)
 	nodTouch = TouchControls.new()
 	nodTouch.name = "TouchControls"
 	nodLayer.add_child(nodTouch)
@@ -373,9 +404,12 @@ func _make_ui() -> void:
 	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
 	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery, nodHome)
 	nodPhone.add_app(nodMapApp)
-	var nodVehiclesApp: PhoneVehiclesApp = PhoneVehiclesApp.new()
-	nodVehiclesApp.setup(nodPlayer)
+	nodVehiclesApp = PhoneVehiclesApp.new()
+	nodVehiclesApp.setup(nodPlayer, nodWear, nodGarages, nodWaypoint, nodHome)
 	nodPhone.add_app(nodVehiclesApp)
+	var nodFactionsApp: PhoneFactionsApp = PhoneFactionsApp.new()
+	nodFactionsApp.setup(objFactions, nodPlayer, nodOrigin)
+	nodPhone.add_app(nodFactionsApp)
 	nodPlayer.make_ui(nodLayer)
 	nodTouch.setup(nodPlayer, nodCamera, nodTrains, nodPhone, _is_covered)
 	nodPause = PauseMenu.new()
@@ -531,8 +565,10 @@ func _unhandled_input(evInput: InputEvent) -> void:
 			nodMap.close_full()
 		return
 	if evInput.is_action_pressed("city_phone"):
-		# Where you can take orders, it comes up at them.
-		if not nodPhone.bolUp and nodDelivery.why_not() == "":
+		# At a garage it comes up at your vehicles, and where you can take orders, at them.
+		if not nodPhone.bolUp and nodGarages.vehicle() != CityPlayer.Mode.FOOT:
+			nodPhone.intApp = nodPhone.arrApps.find(nodVehiclesApp)
+		elif not nodPhone.bolUp and nodDelivery.why_not() == "":
 			nodPhone.intApp = nodPhone.arrApps.find(nodOrdersApp)
 		nodPhone.toggle()
 	elif evInput.is_action_pressed("city_pause") and nodPhone.bolUp:
@@ -660,7 +696,7 @@ func _open_break() -> void:
 	var bolHome: bool = nodHome.objHome != null
 	var bolSaved: bool = SavedGame.save(int(dicNext["night"]), int(dicNext["shift"]), int(dicNext["seed"]),
 		nodHome.objHome.fltX if bolHome else nodOrigin.world_x(vc3At.x), nodHome.objHome.fltZ if bolHome else nodOrigin.world_z(vc3At.z),
-		nodDelivery.intCredits, nodDelivery.to_save())
+		nodDelivery.intCredits, nodDelivery.to_save(), objFactions.arrStanding, nodWear.to_save())
 	get_tree().paused = true
 	nodBreak.open(nodNightClock, nodDelivery, bolSaved)
 

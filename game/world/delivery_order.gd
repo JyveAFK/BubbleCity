@@ -42,7 +42,7 @@ static func time_text(fltSeconds: float) -> String:
 
 func to_save() -> Dictionary:
 	return {"cell": objAddress.vc2iCell, "block": objAddress.vc2iBlock, "piece": objAddress.intPiece, "lot": objAddress.intLot,
-		"address": objAddress.strAddress, "district": objAddress.strDistrict, "x": objAddress.fltX, "z": objAddress.fltZ, "out": objAddress.vc2Out,
+		"address": objAddress.strAddress, "district": objAddress.strDistrict, "x": objAddress.fltX, "z": objAddress.fltZ, "out": objAddress.vc2Out, "people": objAddress.intPeople,
 		"road": fltRoad, "pay": intPay, "limit": fltLimit, "taken": fltTaken, "quality": fltQuality}
 
 
@@ -58,6 +58,7 @@ static func from_save(dicSaved: Dictionary) -> DeliveryOrder:
 	objOut.objAddress.fltX = float(dicSaved.get("x", 0.0))
 	objOut.objAddress.fltZ = float(dicSaved.get("z", 0.0))
 	objOut.objAddress.vc2Out = dicSaved.get("out", Vector2.RIGHT)
+	objOut.objAddress.intPeople = int(dicSaved.get("people", 0))
 	objOut.fltRoad = float(dicSaved.get("road", 0.0))
 	objOut.intPay = int(dicSaved.get("pay", 0))
 	objOut.fltLimit = float(dicSaved.get("limit", 0.0))

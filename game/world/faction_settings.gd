@@ -1,0 +1,53 @@
+class_name FactionSettings
+extends Resource
+## The factions' numbers: what a delivery does to your standing, what the standings are called, and
+## what they do to a garage's prices. The values in use are in game/world/faction_settings.tres: open
+## it in the inspector to change them.
+
+const STR_PATH: String = "res://game/world/faction_settings.tres"
+
+@export_group("Standing")
+## A standing goes from minus this to plus this; everyone starts at 0.
+@export var intMost: int = 50
+## What a delivery to a faction adds to your standing with it, and takes from that with its rival.
+@export var intDelivery: int = 2
+@export var intRivalLoses: int = 1
+## From this up they like you, and from this trust you; the same below 0 for disliked and hated.
+@export var intLiked: int = 10
+@export var intTrusted: int = 30
+
+@export_group("Garages")
+## What a garage charges, as a multiple of the ordinary price, at the worst and the best standing
+## (1 at 0, in between in between).
+@export_range(1.0, 5.0, 0.05) var fltPriceWorst: float = 1.6
+@export_range(0.1, 1.0, 0.05) var fltPriceBest: float = 0.6
+## The same for how long it takes.
+@export_range(1.0, 5.0, 0.05) var fltTimeWorst: float = 1.75
+@export_range(0.1, 1.0, 0.05) var fltTimeBest: float = 0.5
+
+
+static func load_shared() -> FactionSettings:
+	var resOut: FactionSettings = load(STR_PATH) as FactionSettings
+	return resOut if resOut != null else FactionSettings.new()
+
+
+## A standing in a word.
+func word(intStanding: int) -> String:
+	if absi(intStanding) < intLiked:
+		return "Neutral"
+	if intStanding > 0:
+		return "Trusted" if intStanding >= intTrusted else "Liked"
+	return "Hated" if intStanding <= -intTrusted else "Disliked"
+
+
+func price_times(intStanding: int) -> float:
+	return _between(intStanding, fltPriceWorst, fltPriceBest)
+
+
+func time_times(intStanding: int) -> float:
+	return _between(intStanding, fltTimeWorst, fltTimeBest)
+
+
+func _between(intStanding: int, fltWorst: float, fltBest: float) -> float:
+	var fltShare: float = clampf(float(intStanding) / float(maxi(intMost, 1)), -1.0, 1.0)
+	return lerpf(1.0, fltBest if fltShare > 0.0 else fltWorst, absf(fltShare))

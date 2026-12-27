@@ -56,7 +56,7 @@ const FLT_SLIDE_SLOWS: float = 8.0
 @export var fltEngineClimb: float = 6.0
 @export var fltEngineSpeed: float = 2.0
 @export var fltFuelSeconds: float = 300.0
-@export var fltRefuelSeconds: float = 10.0
+@export var fltRefuelSeconds: float = 10.0      # standing on the ground; 0: only when something fills it
 
 @export_group("Handling")
 @export var fltMaxBankDeg: float = 40.0
@@ -165,7 +165,8 @@ func _add_shape(resShape: Shape3D, fltUp: float) -> CollisionShape3D:
 func teleport(trnTo: Transform3D) -> void:
 	fltHeading = atan2(trnTo.basis.z.x, trnTo.basis.z.z)
 	global_transform = Transform3D(Basis(Vector3.UP, fltHeading), trnTo.origin + Vector3.UP * 0.05)
-	fltFuel = fltFuelSeconds
+	if fltRefuelSeconds > 0.0:
+		fltFuel = fltFuelSeconds
 	stop()
 	reset_physics_interpolation()
 
@@ -310,7 +311,7 @@ func _roll(fltDelta: float) -> void:
 		# Off the edge of a roof or a quay: it glides away.
 		_leave_ground(false)
 		_fltAirborne = fltLaunchGrace
-	elif is_on_floor() and absf(fltAirspeed) < 0.5 and not bolEngineOn:
+	elif is_on_floor() and absf(fltAirspeed) < 0.5 and not bolEngineOn and fltRefuelSeconds > 0.0:
 		fltFuel = minf(fltFuel + fltFuelSeconds / maxf(fltRefuelSeconds, 0.1) * fltDelta, fltFuelSeconds)
 
 

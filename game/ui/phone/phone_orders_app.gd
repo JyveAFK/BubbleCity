@@ -97,7 +97,8 @@ func refresh() -> void:
 		if bolThere:
 			var objOffer: DeliveryOrder = nodDelivery.arrOffers[intI]
 			arrWaiting[intI][1].text = objOffer.objAddress.strAddress
-			arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s to get there" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay, DeliveryOrder.time_text(objOffer.fltLimit)]
+			arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s  ·  %s" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay,
+				DeliveryOrder.time_text(objOffer.fltLimit), CityFactions.STR_NAMES[CityFactions.of_people(objOffer.objAddress.intPeople)]]
 	nodNote.visible = strWhy != ""
 	nodNote.text = strWhy
 	var bolHome: bool = nodHome.objHome != null

@@ -88,9 +88,9 @@ func go_to(objAddress: CityAddresses.Address) -> void:
 
 
 ## Heads for a spot, world metres.
-func go_to_spot(fltX: float, fltZ: float) -> void:
+func go_to_spot(fltX: float, fltZ: float, strCalled: String = STR_SPOT) -> void:
 	var objSpot: CityAddresses.Address = CityAddresses.Address.new()
-	objSpot.strAddress = STR_SPOT
+	objSpot.strAddress = strCalled
 	objSpot.vc2iCell = objLayout.cell_at(fltX, fltZ)
 	objSpot.fltX = fltX
 	objSpot.fltZ = fltZ

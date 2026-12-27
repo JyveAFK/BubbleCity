@@ -35,6 +35,8 @@ class Address:
 	var vc2Out: Vector2 = Vector2.RIGHT
 	var intLotType: int = 0
 	var bolPizza: bool = false
+	## Whose building it is (CityPeople.Kind).
+	var intPeople: int = 0
 
 	## The same text for the same building, always.
 	func id() -> String:
@@ -131,10 +133,12 @@ static func is_pizza_cell(objLayout: CityLayout, vc2iCell: Vector2i) -> bool:
 
 
 ## Turns one building on a street into the pizza shop: a shop if there is one, otherwise the
-## ground floor of a low building; the nearest to the district's middle.
+## ground floor of a low building; the nearest to the district's garage, so the two are close by, or
+## to its middle without one.
 static func _mark_pizza_shop(objData: CityCellData, objLayout: CityLayout) -> void:
 	if not is_pizza_cell(objLayout, objData.vc2iCell):
 		return
+	var vc2By: Vector2 = objData.arrGarages[0].vc2Mid if not objData.arrGarages.is_empty() else objData.vc2Site
 	var objBest: CityCellData.Lot = null
 	var fltBest: float = INF
 	for objBlock: CityCellData.Block in objData.arrBlocks:
@@ -142,9 +146,10 @@ static func _mark_pizza_shop(objData: CityCellData, objLayout: CityLayout) -> vo
 			if not has_building(objLot) or not objLot.bolOnStreet or objLot.intType == CityCellData.LotType.KIOSK \
 					or objLot.intType == CityCellData.LotType.LANDMARK:
 				continue
-			var fltScore: float = objLot.vc2Door.distance_to(objData.vc2Site)
+			var fltScore: float = objLot.vc2Door.distance_to(vc2By)
 			if objLot.intType != CityCellData.LotType.SHOP:
-				fltScore += 1000.0 + objLot.fltHeight * 10.0
+				# By a garage, being near it comes before being a shop.
+				fltScore += 1000.0 + objLot.fltHeight * 10.0 if objData.arrGarages.is_empty() else 40.0 + objLot.fltHeight
 			if fltScore < fltBest:
 				fltBest = fltScore
 				objBest = objLot
@@ -196,4 +201,6 @@ static func _make(objData: CityCellData, objBlock: CityCellData.Block, objLot: C
 	objOut.vc2Out = vc2Out.normalized() if vc2Out.length_squared() > 0.0001 else Vector2.RIGHT
 	objOut.intLotType = objLot.intType
 	objOut.bolPizza = objLot.bolPizza
+	# A landmark is nobody's in particular: whoever lives round it.
+	objOut.intPeople = objBlock.intPeople if objLot.intLandmark >= 0 or objLot.intPart >= 0 else objLot.intPeople
 	return objOut
