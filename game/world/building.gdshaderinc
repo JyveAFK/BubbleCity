@@ -20,6 +20,7 @@
 // Style 7 (WindowStyle.METAL) is a plain part in its people's metal, 8 (CHECKS) one painted in
 // checks, 9 to 11 are orc, dwarf and goblin windows, 12 to 15 elf, high elf, dark elf and undead ones,
 // 16 to 20 troll, gnome, mindflayer, Dark order and other dimension.
+// Style 21 (WindowStyle.CLOCK) is a clock's dial: UV2 is the place on it, -1 to 1, and the hands are drawn here.
 // Style 6 (WindowStyle.PANE) is a pane of glass on its own (the village houses' windows):
 // the whole face is one window, lit or not.
 //
@@ -37,6 +38,8 @@ uniform float window_on = 1.0;
 // The share of streets whose neon is on (CityChunk.set_neon): 1 at night, falling to 0 over dawn.
 // Neon is what glows by itself (signs, lamps) and the peoples' lit trim, not the windows.
 uniform float neon_on = 1.0;
+// The time the clocks show, hours (CityChunk.set_clock).
+uniform float clock_hour = 0.0;
 uniform vec3 warm_color : source_color = vec3(1.0, 0.76, 0.46);
 uniform vec3 cool_color : source_color = vec3(0.78, 0.88, 1.0);
 uniform vec3 office_color : source_color = vec3(0.82, 1.0, 0.9);
@@ -130,6 +133,15 @@ float line(float x, float period, float line_w, float px) {
 	return clamp((line_w * 0.5 - d) / max(px, 0.0001) + 0.5, 0.0, 1.0) * min(1.0, line_w / max(px, 0.0001));
 }
 
+// How much of a pixel a clock's hand covers: p on the dial, turn how far round the hand is (0 to 1,
+// clockwise from the top), its length and half its width, px how much of the dial a pixel spans.
+float clock_hand(vec2 p, float turn, float len, float half_w, float px) {
+	vec2 way = vec2(sin(turn * TAU), cos(turn * TAU));
+	float across = abs(p.x * way.y - p.y * way.x) - half_w;
+	float along = abs(dot(p, way) - len * 0.5) - len * 0.5 - half_w;
+	return clamp(0.5 - max(across, along) / px, 0.0, 1.0) * min(1.0, 2.0 * half_w / px);
+}
+
 // A window's light colour, picked from its own hash: mostly warm homes and cool offices,
 // now and then neon.
 vec3 light_color(float h, float style) {
@@ -186,7 +198,7 @@ void fragment() {
 	float style = building_info.x;
 	float seed = building_info.y;
 	float lit_share = building_info.z;
-	bool wall = (style > 0.5 && style < 5.5 || style > 8.5) && abs(local_normal.y) < 0.5;
+	bool wall = (style > 0.5 && style < 5.5 || style > 8.5 && style < 20.5) && abs(local_normal.y) < 0.5;
 #ifdef BUILDING_STONE
 	// Walls, trim and roofs; not the glass, lights and painted odds and ends.
 	bool own = part > 0.5 && part < 1.5 || part > 2.5 && part < 3.5 || part > 4.5 && part < 5.5;
@@ -241,6 +253,11 @@ void fragment() {
 		ALBEDO = mix(COLOR.rgb * 0.4, vec3(0.05, 0.06, 0.08), 0.5);
 		ROUGHNESS = 0.08;
 		emit += source_light(warm_color) * lit * window_glow * window_on;
+	} else if (style > 20.5) {
+		float px = max(max(wall_px.x, wall_px.y), 0.0001);
+		float hands = max(clock_hand(UV2, fract(clock_hour), 0.82, 0.045, px), clock_hand(UV2, fract(clock_hour / 12.0), 0.55, 0.045, px));
+		ALBEDO *= 1.0 - 0.95 * hands;
+		emit *= 1.0 - hands;
 	} else if (wall) {
 		vec2 w = UV2;
 		float storey_h = 3.5;

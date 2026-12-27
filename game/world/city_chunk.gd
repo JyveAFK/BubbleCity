@@ -42,6 +42,7 @@ static var dicPeopleTables: Dictionary[String, PackedVector4Array] = {}
 static var fltWindows: float = 1.0
 ## The share of streets whose neon is on (CityNight.set_windows): 1 at night, 0 in the day.
 static var fltNeon: float = 1.0
+static var fltClockHour: float = 0.0
 ## Whether the roads show puddles (GameSettings.bolPuddles, the options card).
 static var bolPuddles: bool = true
 ## Small things are drawn out to this share of the distances above (QualitySettings.fltDetailRange).
@@ -359,6 +360,12 @@ static func set_neon(fltOn: float) -> void:
 	_building_parameter("neon_on", fltNeon)
 
 
+## The time every clock on the buildings shows, hours (0 to 24). Kept like the windows.
+static func set_clock(fltHour: float) -> void:
+	fltClockHour = fltHour
+	_building_parameter("clock_hour", fltClockHour)
+
+
 ## Hands the peoples' metal, trim and lights (CityPeople, by Kind) to the buildings' one
 ## material. Main thread, before the city shows. Kept for the material if no chunk has made it
 ## yet. Colours go in linear, as the shader works.
@@ -419,6 +426,7 @@ static func set_building_materials(arrOwn: Array[Material]) -> void:
 	_apply_people_tables()
 	_building_parameter("window_on", fltWindows)
 	_building_parameter("neon_on", fltNeon)
+	_building_parameter("clock_hour", fltClockHour)
 
 
 ## Turns the puddles on the roads on or off everywhere. Kept for the material if no chunk has

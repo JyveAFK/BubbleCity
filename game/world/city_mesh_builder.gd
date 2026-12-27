@@ -549,6 +549,25 @@ func tube(vc3A: Vector3, vc3B: Vector3, fltR0: float, fltR1: float, intSides: in
 	vc3TexUp = vc3WasUp
 
 
+## A clock's dial, upright and facing vc3Out (level): the end of a tube() of as many sides. UV2 is the place
+## on it, -1 to 1 (x right, y up, seen from the front), where building.gdshaderinc draws the hands.
+func dial(vc3Mid: Vector3, vc3Out: Vector3, fltR: float, intSides: int, colIn: Color) -> void:
+	var vc3Right: Vector3 = Vector3.UP.cross(vc3Out)
+	var vc3At: Vector3 = _lift(vc3Mid)
+	var objTo: CityMeshBuilder = _home() if bolSurfaceUv else self
+	for intI: int in range(1, intSides - 1):
+		var arrOn: Array[Vector2] = []
+		for intK: int in [0, intI + 1, intI]:
+			arrOn.append(Vector2.from_angle(TAU * float(intK) / float(intSides)))
+		var arrP: Array[Vector3] = []
+		for vc2On: Vector2 in arrOn:
+			arrP.append(vc3At + (vc3Right * vc2On.x + Vector3.UP * vc2On.y) * fltR)
+		_tri_raw(arrP[0], arrP[1], arrP[2], vc3Out, colIn, vc2PlainUv)
+		var intAt: int = objTo.pckUv2s.size() - 3
+		for intK: int in range(3):
+			objTo.pckUv2s[intAt + intK] = arrOn[intK]
+
+
 ## A triangle as given (already lifted, clockwise from its front), with a normal at each corner.
 func _tri_smooth(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3Na: Vector3, vc3Nb: Vector3, vc3Nc: Vector3, colIn: Color, vc2Uv: Vector2) -> void:
 	_tri_raw(vc3A, vc3B, vc3C, vc3Na, colIn, vc2Uv)

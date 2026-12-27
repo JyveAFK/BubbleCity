@@ -84,6 +84,8 @@ var fltHudWait: float = 0.0
 var fltLookWait: float = 0.0
 ## The haze of the time of night, before the rain's.
 var fltTimeHaze: float = 1.0
+## The game minute the clocks on the buildings show.
+var intClockMinute: int = -1
 ## The road reflections shown now (GameSettings.intReflections; -1 before the first).
 var intShownReflections: int = -1
 ## The light picture, for web and phones (QualitySettings): settled as the world loads.
@@ -418,6 +420,7 @@ func _is_covered() -> bool:
 func _process(fltDelta: float) -> void:
 	_update_headlamp(fltDelta)
 	_update_time(fltDelta)
+	_update_clocks()
 	_update_weather_look()
 	if nodHud == null or nodCamera == null:
 		return
@@ -439,6 +442,14 @@ func _update_time(fltDelta: float) -> void:
 	if fltLookWait <= 0.0:
 		fltLookWait = 0.25 if nodNightClock.is_changing() else 5.0
 		_apply_time()
+
+
+## The clocks on the buildings, once a game minute.
+func _update_clocks() -> void:
+	var intMinute: int = NightSettings.minutes_of(nodNightClock.hour())
+	if intMinute != intClockMinute:
+		intClockMinute = intMinute
+		CityChunk.set_clock(float(intMinute) / 60.0)
 
 
 ## A lamp on the camera while it is underground (in the drains or a trench), where the city's

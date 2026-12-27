@@ -245,17 +245,16 @@ static func _gnome_bays(objSite: CityPeopleMesh.Site, fltTop: float, colStone: C
 		_peak(objSite.objTrim, PMesh._inset(pckBay, -0.12), fltY1, vc3Tip, COL_METAL)
 
 
-## A clock's face on the front of something: dial, hands and a rim.
+## A clock's face on the front of something: a rim and a lit dial. The shader draws the hands, all at the
+## game's time (CityChunk.set_clock).
 static func _clock(objSite: CityPeopleMesh.Site, objOut: CityMeshBuilder, vc3Mid: Vector3, vc3Out: Vector3, fltR: float) -> void:
 	PMesh._metal(objSite, objOut)
 	objOut.tube(vc3Mid, vc3Mid + vc3Out * 0.2, fltR * 1.15, fltR * 1.15, 12, COL_METAL)
 	PMesh._light(objSite, objOut, 8)
-	objOut.tube(vc3Mid, vc3Mid + vc3Out * 0.25, fltR, fltR, 12, Color(1.0, 0.86, 0.55, 0.9))
-	PMesh._struts(objSite, objOut)
-	var vc3Side: Vector3 = Vector3.UP.cross(vc3Out)
-	for vc2Hand: Vector2 in [Vector2(objSite.roll(80) * TAU, 0.82), Vector2(objSite.roll(81) * TAU, 0.55)]:
-		var vc3Way: Vector3 = vc3Side * sin(vc2Hand.x) + Vector3.UP * cos(vc2Hand.x)
-		CityBuildings._segment(objOut, vc3Mid + vc3Out * 0.3, vc3Mid + vc3Out * 0.3 + vc3Way * fltR * vc2Hand.y, fltR * 0.09, COL_DARK)
+	var colDial: Color = Color(1.0, 0.86, 0.55, 0.9)
+	objOut.tube(vc3Mid, vc3Mid + vc3Out * 0.25, fltR, fltR, 12, colDial, false)
+	objOut.vc2PlainUv.x += float(CityBuildings.WindowStyle.CLOCK)
+	objOut.dial(vc3Mid + vc3Out * 0.25, vc3Out, fltR, 12, colDial)
 
 
 ## A stepped gable with a clock or a gear in it.
