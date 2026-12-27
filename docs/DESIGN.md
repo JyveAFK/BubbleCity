@@ -1471,7 +1471,11 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
   along the dashed line between them. First exits and about straight on (`TrafficGraph.FLT_RING_FAR`): the outer lane. Further round:
   the inner lane, moving out just before the exit. They pick the matching lane on the way in, and leave into it. Whoever joins gives way to
   both lanes, from further back the longer it takes to get there. The paint and the paths share `CityStreets.FLT_ISLAND` and `FLT_RING_LINE`.
-  Known: where two districts each record a roundabout a few metres apart, both are painted, over each other; cars go round one of them.
+- **One roundabout per spot** (Jyve 2026-12-27; tested in Godot in the cloud): corners of four districts can be a few metres apart, or an
+  avenue can cross close to one, and each used to get its own roundabout, over the other. `CityLayout.rings_near` lists every roundabout
+  the roads ask for near a district and keeps one where several would cross (`FLT_RING_APART`): one at a district corner first, then the
+  bigger. Every district round it gets the same answer, so blocks keep clear of it too. Whatever else meets on its ring is part of it
+  and gets no lights; one left out that is further off gets lights.
 - **The traffic lights** now change: 26 seconds for a cycle, from one clock shared by lamps and drivers (`TrafficLights`).
 - **Hits** (Jyve 2026-12-27; tested in Godot in the cloud): the nearest 12 are solid. If you and a car meet at more than 2.5 m/s
   (`FLT_HIT`), whoever ran into whom, both slide and spin, the lighter one more (`ARR_WEIGHTS`). You can't steer until your
