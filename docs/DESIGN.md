@@ -187,6 +187,10 @@ data.
   mid-rise, gothic, low shop, courtyard, plaza, empty.
 - A lot with no tall building, set back from an arterial and close to an alley, is a
   **sewer access candidate** (see 7).
+- **Gaps between buildings** (as built, Jyve 2026-12-27): `CityDistrictStyle.fltBuildingGap`, wall to wall, for each style: 3 m, wide
+  enough to walk or ride through, but 1.3 m in the Eixample and gothic quarter, whose lots are narrow. Buildings give up the room at
+  their sides and back, never on the street, and only once everything else has its place (`CityLayout._widen_gaps`), so changing it
+  moves no building, landmark, garage or drain. Whole landmark districts and walled blocks keep their own spacing.
 
 ### 3.5 Overrides
 
@@ -1460,6 +1464,11 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
 - **Driving** (`TrafficDriver`): cars follow a path, not physics. Each looks ahead ten times a second for what is in its way, bends,
   its lane, and the junction: lights, give way, all-way stops, roundabouts. A car only drives into a junction once its turn
   crosses nobody else's. They brake for you, and go round you if you stand in the road.
+- **Roundabouts** (Jyve 2026-12-27; tested in Godot in the cloud): cars drive down the middle of one of the ring's two lanes, not
+  along the dashed line between them. First exits and about straight on (`TrafficGraph.FLT_RING_FAR`): the outer lane. Further round:
+  the inner lane, moving out just before the exit. They pick the matching lane on the way in, and leave into it. Whoever joins gives way to
+  both lanes, from further back the longer it takes to get there. The paint and the paths share `CityStreets.FLT_ISLAND` and `FLT_RING_LINE`.
+  Known: where two districts each record a roundabout a few metres apart, both are painted, over each other; cars go round one of them.
 - **The traffic lights** now change: 26 seconds for a cycle, from one clock shared by lamps and drivers (`TrafficLights`).
 - **Hits** (Jyve 2026-12-27; tested in Godot in the cloud): the nearest 12 are solid. If you and a car meet at more than 2.5 m/s
   (`FLT_HIT`), whoever ran into whom, both slide and spin, the lighter one more (`ARR_WEIGHTS`). You can't steer until your

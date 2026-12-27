@@ -33,6 +33,14 @@ const FLT_HIGHWAY_REACH: float = 1100.0
 ## they take the tightest.
 const FLT_SIDE_PULL: float = 3.2
 const FLT_CRAWL: float = 3.0
+## Roundabouts: the middles of the outer and inner lane, as shares of the ring's radius.
+const FLT_RING_OUTER: float = (1.0 + CityStreets.FLT_RING_LINE) * 0.5
+const FLT_RING_INNER: float = (CityStreets.FLT_RING_LINE + CityStreets.FLT_ISLAND) * 0.5
+## Whoever goes further round than this takes the inner lane, radians (straight on is PI).
+const FLT_RING_FAR: float = 3.3
+## How far round it takes to swing into the outer and the inner lane, and out again, radians.
+const FLT_RING_SWING_OUTER: float = 0.5
+const FLT_RING_SWING_INNER: float = 0.75
 
 
 class Edge:
@@ -49,6 +57,8 @@ class Edge:
 	var fltTilt: float = 5.0
 	## The fastest an ordinary driver takes the bend at each point, metres a second.
 	var pckBend: PackedFloat32Array = PackedFloat32Array()
+	## On a way round a roundabout: how far round each point is, radians. Empty on all else.
+	var pckRound: PackedFloat32Array = PackedFloat32Array()
 	var fltLength: float = 0.0
 	## The lanes' middles, the inside one (nearest the middle of the road) first.
 	var pckLanes: PackedFloat32Array = PackedFloat32Array()
@@ -92,6 +102,14 @@ class Edge:
 		var intK: int = stretch(fltS)
 		var fltF: float = clampf((fltS - pckS[intK]) / maxf(pckS[intK + 1] - pckS[intK], 0.001), 0.0, 1.0)
 		return lerpf(lerpf(pckL[intK], pckL[intK + 1], fltF), lerpf(pckR[intK], pckR[intK + 1], fltF), (fltSide / fltTilt + 1.0) * 0.5)
+
+	## How much further round the roundabout it goes from fltS on, radians.
+	func round_left(fltS: float) -> float:
+		if pckRound.is_empty():
+			return 0.0
+		var intK: int = stretch(fltS)
+		var fltF: float = clampf((fltS - pckS[intK]) / maxf(pckS[intK + 1] - pckS[intK], 0.001), 0.0, 1.0)
+		return pckRound[pckRound.size() - 1] - lerpf(pckRound[intK], pckRound[intK + 1], fltF)
 
 	func finish() -> void:
 		pckS = PackedFloat32Array([0.0])
@@ -648,6 +666,63 @@ func _add_links(objX: CityHighways.Interchange, vc2Shift: Vector2, resSettings: 
 
 # ---------------------------------------------------------------- through a junction
 
+## How far round a roundabout it is from one Edge to another, radians, between their outside lanes.
+func ring_sweep(intIn: int, intOut: int) -> float:
+	var objIn: Edge = arrEdges[intIn]
+	var objOut: Edge = arrEdges[intOut]
+	var vc2C: Vector2 = arrJunctions[objIn.intTo].vc2At
+	var fltFrom: float = (objIn.point(objIn.fltLeave, objIn.pckLanes[-1]) - vc2C).angle()
+	var fltTo: float = (objOut.point(objOut.fltStart, objOut.pckLanes[-1]) - vc2C).angle()
+	# Anticlockwise from above where traffic keeps right. The next road along may be too close to turn
+	# straight into: once round first.
+	var fltSweep: float = fposmod((fltTo - fltFrom) * -fltKeep, TAU)
+	return fltSweep if fltSweep >= 0.5 else fltSweep + TAU
+
+
+## Whether the way round from one Edge to another is by the inner lane.
+func ring_inside(intIn: int, intOut: int) -> bool:
+	return ring_sweep(intIn, intOut) > FLT_RING_FAR
+
+
+## The way round a roundabout from vc2A, going vc2In, to vc2B and off along vc2Out: into the middle of a
+## lane, along it, and out across the outer one just before the exit.
+func _go_round(objTurn: Edge, objHere: Junction, vc2A: Vector2, vc2In: Vector2, vc2B: Vector2, vc2Out: Vector2, fltAbout: float) -> void:
+	var vc2C: Vector2 = objHere.vc2At
+	var bolInside: bool = fltAbout > FLT_RING_FAR
+	var fltR: float = objHere.fltRing * (FLT_RING_INNER if bolInside else FLT_RING_OUTER)
+	var fltSwing: float = FLT_RING_SWING_INNER if bolInside else FLT_RING_SWING_OUTER
+	var fltFrom: float = (vc2A - vc2C).angle()
+	# These lanes' own sweep, as many times round as fltAbout.
+	var fltSweep: float = fltAbout + wrapf(((vc2B - vc2C).angle() - fltFrom) * -fltKeep - fltAbout, -PI, PI)
+	if fltSweep < fltSwing * 2.0 + 0.1:
+		# Off again at once: one curve.
+		_curve(objTurn.pckP, vc2A, vc2In, vc2B, vc2Out, 10)
+	else:
+		var intSteps: int = maxi(1, ceili((fltSweep - fltSwing * 2.0) / 0.2))
+		for intK: int in range(intSteps + 1):
+			var fltAngle: float = fltFrom - fltKeep * lerpf(fltSwing, fltSweep - fltSwing, float(intK) / float(intSteps))
+			var vc2Spoke: Vector2 = Vector2.from_angle(fltAngle)
+			var vc2On: Vector2 = vc2C + vc2Spoke * fltR
+			var vc2Along: Vector2 = Vector2(vc2Spoke.y, -vc2Spoke.x) * fltKeep
+			if intK == 0:
+				_curve(objTurn.pckP, vc2A, vc2In, vc2On, vc2Along, 6)
+			else:
+				objTurn.pckP.append(vc2On)
+			if intK == intSteps:
+				objTurn.pckP.remove_at(objTurn.pckP.size() - 1) # The curve starts with it.
+				_curve(objTurn.pckP, vc2On, vc2Along, vc2B, vc2Out, 6)
+	objTurn.pckRound = PackedFloat32Array([0.0])
+	for intK: int in range(1, objTurn.pckP.size()):
+		objTurn.pckRound.append(objTurn.pckRound[intK - 1] - (objTurn.pckP[intK - 1] - vc2C).angle_to(objTurn.pckP[intK] - vc2C) * fltKeep)
+
+
+## Adds a smooth curve from vc2A, going vc2In, to vc2B, going vc2Out.
+static func _curve(pckP: PackedVector2Array, vc2A: Vector2, vc2In: Vector2, vc2B: Vector2, vc2Out: Vector2, intSteps: int) -> void:
+	var fltHandle: float = vc2A.distance_to(vc2B) * 0.4
+	for intK: int in range(intSteps + 1):
+		pckP.append(vc2A.bezier_interpolate(vc2A + vc2In * fltHandle, vc2B - vc2Out * fltHandle, vc2B, float(intK) / float(intSteps)))
+
+
 ## The way through a junction, from one Edge's lane to another's: an Edge too, with its one lane at 0.
 func turn(intIn: int, fltLaneIn: float, intOut: int, fltLaneOut: float) -> Edge:
 	var objIn: Edge = arrEdges[intIn]
@@ -666,18 +741,7 @@ func turn(intIn: int, fltLaneIn: float, intOut: int, fltLaneOut: float) -> Edge:
 	objTurn.fltSpeed = minf(objIn.fltSpeed, objOut.fltSpeed)
 	objTurn.bolHighway = objHere.bolHighway
 	if objHere.fltRing > 0.0:
-		# Round the ring: anticlockwise from above where traffic keeps right.
-		var fltFrom: float = (vc2A - objHere.vc2At).angle()
-		var fltSweep: float = fposmod(((vc2B - objHere.vc2At).angle() - fltFrom) * -fltKeep, TAU)
-		if fltSweep < 0.5:
-			fltSweep += TAU
-		var fltR: float = objHere.fltRing * 0.71
-		var intSteps: int = maxi(2, ceili((fltSweep - 0.6) / 0.25))
-		objTurn.pckP.append(vc2A)
-		for intK: int in range(intSteps + 1):
-			var fltAngle: float = fltFrom - fltKeep * lerpf(0.4, maxf(fltSweep - 0.4, 0.5), float(intK) / float(intSteps))
-			objTurn.pckP.append(objHere.vc2At + Vector2.from_angle(fltAngle) * fltR)
-		objTurn.pckP.append(vc2B)
+		_go_round(objTurn, objHere, vc2A, vc2In, vc2B, vc2Out, ring_sweep(intIn, intOut))
 	else:
 		var fltHandle: float = vc2A.distance_to(vc2B) * (0.36 if vc2In.dot(vc2Out) > 0.8 else 0.5)
 		if vc2In.dot(vc2Out) < -0.8:

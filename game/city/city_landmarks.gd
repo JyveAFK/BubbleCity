@@ -244,8 +244,9 @@ static func _take(objData: CityCellData, objBlock: CityCellData.Block, pckSite: 
 	objBlock.arrLots.append(objNew)
 
 
-## Cuts a lot back to the biggest part of it beside the site; false if too little is left.
-static func _trim(objLot: CityCellData.Lot, pckSite: PackedVector2Array) -> bool:
+## Cuts a lot back to the biggest part of it beside the site, fltClear metres from it; false if too
+## little is left.
+static func _trim(objLot: CityCellData.Lot, pckSite: PackedVector2Array, fltClear: float = FLT_GAP) -> bool:
 	var fltWas: float = CityGeom.area(objLot.pckPolygon)
 	var pckBest: PackedVector2Array = PackedVector2Array()
 	var fltBest: float = 0.0
@@ -253,7 +254,7 @@ static func _trim(objLot: CityCellData.Lot, pckSite: PackedVector2Array) -> bool
 		var vc2A: Vector2 = pckSite[intI]
 		var vc2D: Vector2 = (pckSite[(intI + 1) % pckSite.size()] - vc2A).normalized()
 		var vc2Out: Vector2 = Vector2(vc2D.y, -vc2D.x)
-		var pckPart: PackedVector2Array = CityGeom.clip_half_plane(objLot.pckPolygon, -vc2Out, -(vc2Out.dot(vc2A) + FLT_GAP))
+		var pckPart: PackedVector2Array = CityGeom.clip_half_plane(objLot.pckPolygon, -vc2Out, -(vc2Out.dot(vc2A) + fltClear))
 		var fltArea: float = CityGeom.area(pckPart) if pckPart.size() >= 3 else 0.0
 		if fltArea > fltBest:
 			fltBest = fltArea
