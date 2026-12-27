@@ -55,6 +55,8 @@ const FLT_STOPPED_SPEED: float = 0.5
 const FLT_HOLD_SPEED: float = 3.0
 ## A solid ball's moment of inertia is this times mass times radius squared.
 const FLT_BALL_INERTIA: float = 0.4
+## Pushing against a wall, the engine asks for no more than this over the speed it really goes (m/s).
+const FLT_WALL_PUSH: float = 2.0
 
 @export_group("Model")
 ## The car's model (left empty: the first Node3D child that isn't a camera or collision is used).
@@ -136,6 +138,7 @@ var fltThrottleOverride: float = 0.0
 var fltSteerOverride: float = 0.0
 var bolBoostOverride: bool = false
 
+var _vc3Wall: Vector3 = Vector3.ZERO            # see _find_wall()
 var _arrWheels: Array[CarWheel] = []
 var _arrSmoke: Array[GPUParticles3D] = []
 var _nodEngineSound: AudioStreamPlayer3D
@@ -298,6 +301,7 @@ func _make_ball() -> void:
 	nodBall.gravity_scale = fltGravityScale
 	nodBall.continuous_cd = true
 	nodBall.can_sleep = false
+	nodBall.max_contacts_reported = 8           # _find_wall() reads them
 	nodBall.collision_layer = intBallLayer
 	nodBall.collision_mask = intBallMask
 	nodBall.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
@@ -423,6 +427,8 @@ func _make_camera() -> void:
 # ---------------------------------------------------------------- per tick
 
 func _physics_process(fltDelta: float) -> void:
+	_find_wall()
+	_stop_wall_climb()
 	var vc3Velocity: Vector3 = nodBall.linear_velocity
 	fltSpeed = -vc3Velocity.dot(global_basis.z)
 	fltSideSpeed = vc3Velocity.dot(global_basis.x)
@@ -439,6 +445,40 @@ func _physics_process(fltDelta: float) -> void:
 	_update_engine_sound(fltDelta)
 	if nodCamera != null:
 		_place_camera(fltDelta)
+
+
+## Which way the wall the ball touches faces, level, or ZERO: of several, the one most in the way.
+func _find_wall() -> void:
+	_vc3Wall = Vector3.ZERO
+	var objState: PhysicsDirectBodyState3D = PhysicsServer3D.body_get_direct_state(nodBall.get_rid())
+	if objState == null:
+		return
+	var fltMost: float = INF
+	for intI: int in range(objState.get_contact_count()):
+		# A ball touches things straight out from its middle.
+		var vc3Out: Vector3 = (nodBall.global_position - objState.get_contact_collider_position(intI)).normalized()
+		if absf(vc3Out.y) > 0.5:
+			continue
+		vc3Out = Vector3(vc3Out.x, 0.0, vc3Out.z).normalized()
+		var fltAway: float = vc3Out.dot(_vc3LastVelocity - global_basis.z * fltDrive)
+		if fltAway < fltMost:
+			fltMost = fltAway
+			_vc3Wall = vc3Out
+
+
+## The ball's spin grips a wall as well as it does the road, and would roll the car up it. This takes
+## off the climb, and the spin that goes into the wall.
+func _stop_wall_climb() -> void:
+	if _vc3Wall == Vector3.ZERO:
+		return
+	var vc3Velocity: Vector3 = nodBall.linear_velocity
+	# What the ground's own slope lifts it by is no climb.
+	var fltSlope: float = -(vc3Up.x * vc3Velocity.x + vc3Up.z * vc3Velocity.z) / maxf(vc3Up.y, 0.3) if bolGrounded else 0.0
+	vc3Velocity.y = minf(vc3Velocity.y, maxf(_vc3LastVelocity.y, fltSlope))
+	nodBall.linear_velocity = vc3Velocity
+	var fltInto: float = -nodBall.angular_velocity.cross(Vector3.UP).dot(_vc3Wall)
+	if fltInto > 0.0:
+		nodBall.angular_velocity += Vector3.UP.cross(_vc3Wall) * fltInto
 
 
 func _read_controls() -> void:
@@ -504,6 +544,13 @@ func _drive(fltDelta: float) -> void:
 		if bolBoosting:
 			fltTop *= maxf(fltBoostMultiplier, 0.0)
 		fltDrive = lerpf(fltDrive, fltThrottle * fltTop, _ease(fltThrottleResponse, fltDelta))
+	var vc3Way: Vector3 = -global_basis.z * signf(fltDrive)
+	var bolIntoWall: bool = _vc3Wall != Vector3.ZERO and vc3Way.dot(_vc3Wall) < 0.0
+	if bolIntoWall:
+		# Or it would push on at full power, and take as long to stop pushing when you reverse. The
+		# more it runs along the wall, the more of its power it keeps.
+		var fltMost: float = absf(fltSpeed) + FLT_WALL_PUSH + vc3Way.slide(_vc3Wall).length_squared() * absf(fltDrive)
+		fltDrive = clampf(fltDrive, -fltMost, fltMost)
 	if bolGrounded and absf(fltThrottle) < 0.05 and nodBall.linear_velocity.length() < FLT_HOLD_SPEED:
 		# cancel the part of gravity that pulls it downhill
 		nodBall.apply_central_force(-nodBall.get_gravity().slide(vc3Up) * fltBallMass)
@@ -513,7 +560,10 @@ func _drive(fltDelta: float) -> void:
 	# Spin the ball toward the speed asked for, plus what air drag takes, so fltMaxSpeed is the speed
 	# you get. In the air too: a ball that stopped spinning would act as a brake on landing.
 	var fltSpin: float = fltDrive * (1.0 + fltAirDrag / (FLT_BALL_INERTIA * fltGrip)) / fltBallRadius
-	nodBall.angular_velocity = nodBall.angular_velocity.lerp(-global_basis.x * fltSpin, _ease(fltGrip, fltDelta))
+	var vc3Spin: Vector3 = -global_basis.x * fltSpin
+	if bolIntoWall:
+		vc3Spin = Vector3.UP.cross((-global_basis.z * fltSpin).slide(_vc3Wall)) # Only along the wall.
+	nodBall.angular_velocity = nodBall.angular_velocity.lerp(vc3Spin, _ease(fltGrip, fltDelta))
 
 
 ## A sudden change of speed is a hit, whatever it was against: no contact reports needed.
