@@ -13,7 +13,7 @@ extends Node3D
 ## (hidden when the world starts; its list of keys is part of it).
 ## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
 ## car. M opens the full map (CityMapView). Tab holds up the phone (CityPhone), which also hides the minimap:
-## the map with the deliveries, and calling your vehicles; the game runs on behind it.
+## your orders, the map, and calling your vehicles; the game runs on behind it.
 ## The loading cover waits for the first ring of cells round the camera and the trees (CityLoading).
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
@@ -28,6 +28,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resWeather: WeatherSettings
 ## The traffic. Left empty: res://game/traffic/traffic_settings.tres.
 @export var resTraffic: TrafficSettings
+## The deliveries: distances, times, pay. Left empty: res://game/world/delivery_settings.tres.
+@export var resDelivery: DeliverySettings
 ## The city's sounds. Left empty: res://game/sound/sound_settings.tres.
 @export var resSound: SoundSettings
 ## The scene's sun (or moon) and its WorldEnvironment.
@@ -39,8 +41,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var vc3StartPosition: Vector3 = Vector3(0.0, 60.0, 120.0)
 @export var vc3StartLookAt: Vector3 = Vector3(0.0, 0.0, 0.0)
 @export_group("Debug")
-## Tools for trying things out, not for the game itself. G: a new delivery near you, with the
-## way to it on the map (CityDelivery).
+## Tools for trying things out, not for the game itself. G: an order near you in your bag, with
+## the way to it on the map (CityDelivery).
 @export var bolDebugTools: bool = false
 
 var nodCamera: FlyCamera
@@ -64,13 +66,14 @@ var nodSoundSpots: CitySoundSpots
 ## The other cars on the road, and the traffic lights' clock.
 var nodTraffic: CityTraffic
 var nodMap: CityMapView
-## Where you are heading, and the test deliveries.
+## Where you are heading, and the orders.
 var nodWaypoint: CityWaypoint
 var nodDelivery: CityDelivery
 ## Your pizza place, where the breaks between shifts are, and the break's screen.
 var nodHome: CityHome
 var nodBreak: BreakScreen
 var nodPhone: CityPhone
+var nodOrdersApp: PhoneOrdersApp
 var nodTouch: TouchControls
 var objLayout: CityLayout
 var resEnv: Environment
@@ -233,18 +236,20 @@ func _ready() -> void:
 	nodWaypoint.name = "Waypoint"
 	add_child(nodWaypoint)
 	nodWaypoint.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer)
-	nodDelivery = CityDelivery.new()
-	nodDelivery.name = "Delivery"
-	add_child(nodDelivery)
-	nodDelivery.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint)
-	nodDelivery.nodClock = nodNightClock
 	nodHome = CityHome.new()
 	nodHome.name = "Home"
 	add_child(nodHome)
 	nodHome.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodNightClock, vc3StartPosition)
 	nodHome.break_ready.connect(_open_break)
+	if resDelivery == null:
+		resDelivery = DeliverySettings.load_shared()
+	nodDelivery = CityDelivery.new()
+	nodDelivery.name = "Delivery"
+	add_child(nodDelivery)
+	nodDelivery.setup(resDelivery, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodHome, nodNightClock)
 	if not dicSaved.is_empty():
 		_teleport(float(dicSaved["x"]), float(dicSaved["z"]))
+		nodDelivery.restore(int(dicSaved["credits"]), dicSaved["orders"])
 	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
 		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
 
@@ -346,6 +351,10 @@ func _make_ui() -> void:
 	nodPhone = CityPhone.new()
 	nodPhone.name = "Phone"
 	nodPhone.setup(nodPlayer, nodNightClock)
+	var nodOrders: OrdersLabel = OrdersLabel.new()
+	nodOrders.name = "Orders"
+	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone)
+	nodLayer.add_child(nodOrders)
 	nodLayer.add_child(nodPhone)
 	nodMap = CityMapView.new()
 	nodMap.name = "Map"
@@ -358,6 +367,9 @@ func _make_ui() -> void:
 	nodPhone.raised.connect(func(bolRaised: bool) -> void:
 		nodMap.bolPhoneUp = bolRaised
 		nodCamera.bolLooking = false)
+	nodOrdersApp = PhoneOrdersApp.new()
+	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome)
+	nodPhone.add_app(nodOrdersApp)
 	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
 	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery, nodHome)
 	nodPhone.add_app(nodMapApp)
@@ -493,7 +505,7 @@ func _hud_text() -> String:
 		"B borders  ·  T teleport  ·  U underground %s  ·  R ride  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide" % ("ON" if nodCamera.bolUnderground else "off"),
 	]
 	if bolDebugTools:
-		arrLines.append("Debug: G new delivery and the way there")
+		arrLines.append("Debug: G an order near you and the way there")
 	if nodTrains != null and nodTrains.riding():
 		arrLines.append(nodTrains.ride_text())
 	return "\n".join(arrLines)
@@ -519,6 +531,9 @@ func _unhandled_input(evInput: InputEvent) -> void:
 			nodMap.close_full()
 		return
 	if evInput.is_action_pressed("city_phone"):
+		# Where you can take orders, it comes up at them.
+		if not nodPhone.bolUp and nodDelivery.why_not() == "":
+			nodPhone.intApp = nodPhone.arrApps.find(nodOrdersApp)
 		nodPhone.toggle()
 	elif evInput.is_action_pressed("city_pause") and nodPhone.bolUp:
 		get_viewport().set_input_as_handled()
@@ -644,9 +659,10 @@ func _open_break() -> void:
 	var vc3At: Vector3 = nodPlayer.body().global_position
 	var bolHome: bool = nodHome.objHome != null
 	var bolSaved: bool = SavedGame.save(int(dicNext["night"]), int(dicNext["shift"]), int(dicNext["seed"]),
-		nodHome.objHome.fltX if bolHome else nodOrigin.world_x(vc3At.x), nodHome.objHome.fltZ if bolHome else nodOrigin.world_z(vc3At.z))
+		nodHome.objHome.fltX if bolHome else nodOrigin.world_x(vc3At.x), nodHome.objHome.fltZ if bolHome else nodOrigin.world_z(vc3At.z),
+		nodDelivery.intCredits, nodDelivery.to_save())
 	get_tree().paused = true
-	nodBreak.open(nodNightClock, bolSaved)
+	nodBreak.open(nodNightClock, nodDelivery, bolSaved)
 
 
 func _close_break() -> void:

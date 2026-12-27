@@ -1,64 +1,140 @@
 class_name CityDelivery
 extends Node
-## Test deliveries (M6): a few random real addresses near you, numbered on the maps, so there is
-## something to look up on the phone before there is a game. Click one on a map to be shown the
-## way (CityWaypoint). Getting to its door delivers it, and another takes its place.
+## The deliveries. A few orders wait at your pizza place (CityHome); you take up to three of them there
+## with the phone (PhoneOrdersApp), each with its own time to be there and a pizza that cools. Stop
+## at the door and it is delivered: in time for the full pay and a tip, late for less. It adds up your
+## credits, which the break saves (SavedGame).
 ##
-## With World.bolDebugTools on, G also picks a new one and sets the way to it.
-## The delivery game's own missions go here later: the maps only read arrJobs.
+## The orders you carry are numbered on the maps (doors()). The first you take is set as your waypoint,
+## then the one with the least time left, then home for more. All the numbers are in
+## DeliverySettings.
+##
+## With World.bolDebugTools on, G hands you an order near you, wherever you are.
 
-## How many there are at a time (0: none).
-const INT_JOBS: int = 3
-## How far away an address may be, metres.
-const FLT_NEAR: float = 250.0
-const FLT_FAR: float = 1500.0
-## This close to the door you have arrived, metres (along the ground, and up or down).
-const FLT_ARRIVE: float = 4.0
+## This close to the door you can hand it over, metres (along the ground, and up or down): from the
+## road beside the pavement will do. In a vehicle you have to stop, or nearly, metres a second.
+const FLT_ARRIVE: float = 9.0
 const FLT_ARRIVE_UP: float = 6.0
-## Further away than this (a teleport, or a long flight) one is dropped, metres.
-const FLT_GIVE_UP: float = 4000.0
-## Seconds before looking for the next, and where there were none (out in the country).
+const FLT_STOPPED: float = 4.0
+## Seconds before looking for more orders, and where there were none (out in the country).
 const FLT_NEXT: float = 1.0
 const FLT_NONE: float = 15.0
+## This many random spots are tried for each order.
+const INT_TRIES: int = 24
 
+var resSettings: DeliverySettings
 var objLayout: CityLayout
 var nodOrigin: CityOrigin
 var nodCamera: Node3D
 var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
 var nodWaypoint: CityWaypoint
-## While it waits at the end of a shift there are no new orders. Null: always open.
+var nodHome: CityHome
+## While it waits at the end of a shift there are no new orders.
 var nodClock: NightClock
 
-## The deliveries by number (the first is 1 on the maps); null where one is still being found.
-var arrJobs: Array[CityAddresses.Address] = []
+## The orders you carry, by number (the first is 1 on the maps); null where there is room.
+var arrOrders: Array[DeliveryOrder] = []
+## The orders waiting at the pizza place.
+var arrOffers: Array[DeliveryOrder] = []
+var intCredits: int = 0
+## This shift's: credits, deliveries, and how many of those were late.
+var intShiftCredits: int = 0
+var intShiftDone: int = 0
+var intShiftLate: int = 0
+
 var fltWait: float = FLT_NEXT
+var bolWasAtCounter: bool = false
+## You have been shown the way to your first orders.
+var bolGuided: bool = false
 var intTask: int = -1
-## Which number the worker is finding an address for, and whether to set the way to it (G).
-var intFor: int = 0
+## The worker is finding the order G asked for, not ones for the pizza place.
 var bolGo: bool = false
-var objMutex: Mutex = Mutex.new()
-var objFound: CityAddresses.Address = null
+## What the worker found.
+var arrFound: Array[DeliveryOrder] = []
 
 
-func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D, nodStreamerIn: CityStreamer, nodPlayerIn: CityPlayer, nodWaypointIn: CityWaypoint) -> void:
+func setup(resNewSettings: DeliverySettings, objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D, nodStreamerIn: CityStreamer,
+		nodPlayerIn: CityPlayer, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodClockIn: NightClock) -> void:
+	resSettings = resNewSettings
 	objLayout = objLayoutIn
 	nodOrigin = nodOriginIn
 	nodCamera = nodCameraIn
 	nodStreamer = nodStreamerIn
 	nodPlayer = nodPlayerIn
 	nodWaypoint = nodWaypointIn
-	arrJobs.resize(INT_JOBS)
+	nodHome = nodHomeIn
+	nodClock = nodClockIn
+	arrOrders.resize(resSettings.intCarry)
+	nodClock.shift_started.connect(_on_shift_started)
 
 
-## G: a new random address near you in place of number 1, and the way to it.
-func pick() -> void:
-	if intTask >= 0 or arrJobs.is_empty():
-		return
-	_drop(0)
-	nodPlayer.say("Finding an address...", 10.0)
-	_start(0, true)
+# ---------------------------------------------------------------- for the phone, the maps and the save
 
+## The doors of the orders you carry, by number; null where there is room for another.
+func doors() -> Array[CityAddresses.Address]:
+	var arrOut: Array[CityAddresses.Address] = []
+	for objOrder: DeliveryOrder in arrOrders:
+		arrOut.append(objOrder.objAddress if objOrder != null else null)
+	return arrOut
+
+
+func carried() -> int:
+	return arrOrders.size() - arrOrders.count(null)
+
+
+func has_room() -> bool:
+	return arrOrders.has(null)
+
+
+## True at the pizza place's door, where orders are picked up. With no pizza place, anywhere will do.
+func at_counter() -> bool:
+	return nodPlayer.bolPlaying and not nodPlayer.bolWaiting and not nodPlayer.bolRiding and nodHome.bolSearched and nodHome.distance() < CityHome.FLT_THERE
+
+
+## Why you can't take an order now, or "".
+func why_not() -> String:
+	if nodClock.bolWaiting:
+		return "Shift over: no new orders"
+	if not has_room():
+		return "You can't carry any more"
+	return "" if at_counter() else "Pick up at your pizza place"
+
+
+## Takes one of arrOffers; false if you can't now.
+func take(objOrder: DeliveryOrder) -> bool:
+	if why_not() != "" or not arrOffers.has(objOrder):
+		return false
+	arrOffers.erase(objOrder)
+	_carry(objOrder)
+	return true
+
+
+func to_save() -> Array:
+	var arrOut: Array = []
+	for objOrder: DeliveryOrder in arrOrders:
+		if objOrder != null:
+			arrOut.append(objOrder.to_save())
+	return arrOut
+
+
+## Goes on from a saved game.
+func restore(intSavedCredits: int, arrSaved: Array) -> void:
+	intCredits = maxi(intSavedCredits, 0)
+	for intI: int in range(mini(arrSaved.size(), arrOrders.size())):
+		arrOrders[intI] = DeliveryOrder.from_save(arrSaved[intI])
+	_head_on()
+
+
+## This shift in words, for the break: "This shift: 142 credits from 6 deliveries (1 late)".
+func shift_text() -> String:
+	if intShiftDone == 0:
+		return "This shift: no deliveries"
+	var strLate: String = "all in time" if intShiftLate == 0 else "%d late" % intShiftLate
+	return "This shift: %d credits from %d %s (%s)" % [intShiftCredits, intShiftDone, "delivery" if intShiftDone == 1 else "deliveries", strLate]
+
+
+# ---------------------------------------------------------------- the running of it
 
 func _process(fltDelta: float) -> void:
 	if objLayout == null:
@@ -67,92 +143,207 @@ func _process(fltDelta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(intTask)
 		intTask = -1
 		_finish()
-	_check_doors()
+	if nodClock.bolRunning:
+		_carry_on(fltDelta)
+		_look_for_you()
+	_drop_stale(fltDelta)
 	fltWait -= fltDelta
 	# Not while the first ring is being built: that has the workers busy enough.
-	if intTask >= 0 or fltWait > 0.0 or not nodStreamer.first_ring_ready():
+	if intTask >= 0 or fltWait > 0.0 or not nodStreamer.first_ring_ready() or not nodHome.bolSearched:
 		return
 	fltWait = FLT_NEXT
-	if nodClock != null and nodClock.bolWaiting:
-		return
-	var intFree: int = arrJobs.find(null)
-	if intFree >= 0:
-		_start(intFree, false)
+	if not nodClock.bolWaiting and arrOffers.size() < resSettings.intOffers:
+		_start(resSettings.intOffers - arrOffers.size(), false)
 
 
-## Delivers at a door you have got to, and drops the ones left far behind.
-func _check_doors() -> void:
-	var fltX: float = nodOrigin.world_x(nodCamera.global_position.x)
-	var fltZ: float = nodOrigin.world_z(nodCamera.global_position.z)
-	for intI: int in range(arrJobs.size()):
-		var objJob: CityAddresses.Address = arrJobs[intI]
-		if objJob == null:
+## The orders you carry get older, and are delivered at their doors.
+func _carry_on(fltDelta: float) -> void:
+	for intI: int in range(arrOrders.size()):
+		var objOrder: DeliveryOrder = arrOrders[intI]
+		if objOrder == null:
 			continue
-		var fltAway: float = Vector2(objJob.fltX - fltX, objJob.fltZ - fltZ).length()
-		if fltAway > FLT_GIVE_UP:
-			_drop(intI)
-		# The camera trails a few metres behind you.
-		elif nodPlayer.bolPlaying and not nodPlayer.bolWaiting and fltAway < FLT_ARRIVE + 4.0 \
-				and absf(nodCamera.global_position.y - CityGen.ground_height(objJob.fltX, objJob.fltZ)) < FLT_ARRIVE_UP:
-			nodPlayer.say("Delivered: %s" % objJob.strAddress, 6.0)
-			_drop(intI)
+		var fltBefore: float = objOrder.left()
+		resSettings.age(objOrder, fltDelta)
+		if _is_at_door(objOrder.objAddress):
+			if nodPlayer.intMode == CityPlayer.Mode.FOOT or absf(nodPlayer._speed(nodPlayer.intMode)) < FLT_STOPPED:
+				_deliver(intI)
+				continue
+		if fltBefore >= resSettings.fltWarning and objOrder.left() < resSettings.fltWarning:
+			nodPlayer.say("Hurry: %s left for %s" % [DeliveryOrder.time_text(resSettings.fltWarning), objOrder.objAddress.strAddress], 5.0)
+		elif fltBefore >= 0.0 and objOrder.is_late():
+			nodPlayer.say("Late for %s: it pays less now, and no tip" % objOrder.objAddress.strAddress, 5.0)
 
 
-func _drop(intWhich: int) -> void:
-	if arrJobs[intWhich] != null and nodWaypoint.target() == arrJobs[intWhich]:
+func _is_at_door(objDoor: CityAddresses.Address) -> bool:
+	if not nodPlayer.bolPlaying or nodPlayer.bolWaiting or nodPlayer.bolRiding:
+		return false
+	var vc3At: Vector3 = nodPlayer.body().global_position
+	var fltAway: float = Vector2(nodOrigin.world_x(vc3At.x) - objDoor.fltX, nodOrigin.world_z(vc3At.z) - objDoor.fltZ).length()
+	return fltAway < FLT_ARRIVE and absf(vc3At.y - CityGen.ground_height(objDoor.fltX, objDoor.fltZ)) < FLT_ARRIVE_UP
+
+
+func _deliver(intWhich: int) -> void:
+	var objOrder: DeliveryOrder = arrOrders[intWhich]
+	var vc2iPay: Vector2i = resSettings.pay_now(objOrder)
+	arrOrders[intWhich] = null
+	intCredits += vc2iPay.x + vc2iPay.y
+	intShiftCredits += vc2iPay.x + vc2iPay.y
+	intShiftDone += 1
+	if objOrder.is_late():
+		intShiftLate += 1
+		nodPlayer.say("Delivered %s: %d credits" % [objOrder.left_text(), vc2iPay.x], 7.0)
+	else:
+		nodPlayer.say("Delivered in time, pizza %.0f%%: %d credits + %d tip" % [objOrder.fltQuality, vc2iPay.x, vc2iPay.y], 7.0)
+	print("[CityDelivery] %s: %s, pizza %.0f%%, %d + %d credits" % [objOrder.objAddress.strAddress, objOrder.left_text(), objOrder.fltQuality, vc2iPay.x, vc2iPay.y])
+	if nodWaypoint.target() == objOrder.objAddress:
 		nodWaypoint.clear()
-	arrJobs[intWhich] = null
+	_head_on()
 
 
-func _start(intWhich: int, bolGoThere: bool) -> void:
-	intFor = intWhich
-	bolGo = bolGoThere
-	objFound = null
+## Heads for the order with the least time left, or home with none; not if you have a waypoint of
+## your own.
+func _head_on() -> void:
+	if nodWaypoint.target() != null and nodWaypoint.target() != nodHome.objHome:
+		return
+	var objNext: DeliveryOrder = null
+	for objOrder: DeliveryOrder in arrOrders:
+		if objOrder != null and (objNext == null or objOrder.left() < objNext.left()):
+			objNext = objOrder
+	if objNext != null:
+		nodWaypoint.go_to(objNext.objAddress)
+	else:
+		nodHome.go_home()
+
+
+func _carry(objOrder: DeliveryOrder) -> void:
+	objOrder.fltTaken = 0.0
+	arrOrders[arrOrders.find(null)] = objOrder
+	# The first one taken is where you go first.
+	if nodWaypoint.target() == null or nodWaypoint.target() == nodHome.objHome:
+		nodWaypoint.go_to(objOrder.objAddress)
+
+
+## Shows you the way to your first orders, and says so when you are where they are.
+func _look_for_you() -> void:
+	if not nodPlayer.bolPlaying or nodPlayer.bolWaiting or not nodHome.bolSearched or nodClock.bolWaiting:
+		return
+	var bolAt: bool = at_counter()
+	if bolAt and not bolWasAtCounter and has_room():
+		if arrOffers.is_empty():
+			return # In a moment, then.
+		bolGuided = true
+		nodPlayer.say("%s: choose your orders" % GameSettings.prompt_text("city_phone"), 6.0)
+	bolWasAtCounter = bolAt
+	if not bolGuided:
+		bolGuided = true
+		if carried() == 0:
+			_head_on()
+			nodPlayer.say("Pick up your first orders at your pizza place", 8.0)
+
+
+## Orders nobody took are swapped for others, but not while you are choosing.
+func _drop_stale(fltDelta: float) -> void:
+	for objOrder: DeliveryOrder in arrOffers.duplicate():
+		objOrder.fltTaken += fltDelta
+		if objOrder.fltTaken > resSettings.fltStaleMinutes * 60.0 and not at_counter():
+			arrOffers.erase(objOrder)
+
+
+func _on_shift_started(_intShift: int) -> void:
+	intShiftCredits = 0
+	intShiftDone = 0
+	intShiftLate = 0
+	bolWasAtCounter = false
+	# The clock's signal reaches CityHome as well, which clears the way home.
+	_head_on.call_deferred()
+
+
+# ---------------------------------------------------------------- finding orders
+
+## G: an order near you, straight into your bag, and the way to it.
+func pick() -> void:
+	if intTask >= 0 or not has_room():
+		return
+	nodPlayer.say("Finding an address...", 10.0)
+	_start(1, true)
+
+
+func _start(intCount: int, bolForYou: bool) -> void:
+	bolGo = bolForYou
+	arrFound = []
 	var fltX: float = nodOrigin.world_x(nodCamera.global_position.x)
 	var fltZ: float = nodOrigin.world_z(nodCamera.global_position.z)
-	intTask = WorkerThreadPool.add_task(_work.bind(CityWaypoint.ready_layouts(nodStreamer), fltX, fltZ, randi()), false, "Delivery address")
+	if not bolForYou and nodHome.objHome != null:
+		fltX = nodHome.objHome.fltX
+		fltZ = nodHome.objHome.fltZ
+	var dicTaken: Dictionary[String, bool] = {}
+	for objOrder: DeliveryOrder in arrOffers + arrOrders:
+		if objOrder != null:
+			dicTaken[objOrder.objAddress.id()] = true
+	intTask = WorkerThreadPool.add_task(_work.bind(CityWaypoint.ready_layouts(nodStreamer), fltX, fltZ, intCount, randi(), dicTaken), false, "Delivery orders")
 
 
-## On a worker thread.
-func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intRoll: int) -> void:
-	var objAddress: CityAddresses.Address = _random_address(dicReady, fltX, fltZ, intRoll)
-	objMutex.lock()
-	objFound = objAddress
-	objMutex.unlock()
+## On a worker thread: arrFound is only read once the task is done.
+func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intCount: int, intRoll: int, dicTaken: Dictionary[String, bool]) -> void:
+	var arrOut: Array[DeliveryOrder] = []
+	for intI: int in range(intCount):
+		var objOrder: DeliveryOrder = _random_order(dicReady, fltX, fltZ, CitySettings.hash_ints([intRoll, intI]), dicTaken)
+		if objOrder == null:
+			break
+		dicTaken[objOrder.objAddress.id()] = true
+		arrOut.append(objOrder)
+	arrFound = arrOut
 
 
-## An address FLT_NEAR to FLT_FAR away, from a few tries at random spots; null if there is no
-## city round here.
-func _random_address(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intRoll: int) -> CityAddresses.Address:
-	for intTry: int in range(24):
+## An order for an address you can get to by road, from a few tries at random spots; null if there is
+## none round here.
+func _random_order(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intRoll: int, dicTaken: Dictionary[String, bool]) -> DeliveryOrder:
+	for intTry: int in range(INT_TRIES):
 		var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
-		var fltFar: float = lerpf(FLT_NEAR, FLT_FAR, CitySettings.rand01([intRoll, intTry, 2]))
-		var vc2iCell: Vector2i = objLayout.cell_at(fltX + cos(fltAngle) * fltFar, fltZ + sin(fltAngle) * fltFar)
+		var fltOut: float = lerpf(resSettings.fltNear, resSettings.fltFar, CitySettings.rand01([intRoll, intTry, 2]))
+		var vc2iCell: Vector2i = objLayout.cell_at(fltX + cos(fltAngle) * fltOut, fltZ + sin(fltAngle) * fltOut)
 		if not objLayout.cell_builds(vc2iCell):
 			continue
 		if not dicReady.has(vc2iCell):
 			dicReady[vc2iCell] = objLayout.make_cell(vc2iCell)
 		var objAddress: CityAddresses.Address = CityAddresses.pick(dicReady[vc2iCell], CitySettings.hash_ints([intRoll, intTry, 3]))
-		if objAddress != null and Vector2(objAddress.fltX - fltX, objAddress.fltZ - fltZ).length() > FLT_NEAR * 0.5:
-			return objAddress
+		if objAddress == null or dicTaken.has(objAddress.id()) or Vector2(objAddress.fltX - fltX, objAddress.fltZ - fltZ).length() < resSettings.fltNear * 0.5:
+			continue
+		var fltRoad: float = _road_metres(CityWaypoint.route_between(objLayout, dicReady, fltX, fltZ, objAddress))
+		if fltRoad <= 0.0:
+			continue
+		var objOrder: DeliveryOrder = DeliveryOrder.new()
+		objOrder.objAddress = objAddress
+		objOrder.fltRoad = fltRoad
+		objOrder.intPay = resSettings.pay_for(fltRoad)
+		objOrder.fltLimit = resSettings.time_for(fltRoad)
+		return objOrder
 	return null
 
 
+static func _road_metres(pckRoute: PackedVector2Array) -> float:
+	var fltOut: float = 0.0
+	for intI: int in range(pckRoute.size() - 1):
+		fltOut += pckRoute[intI].distance_to(pckRoute[intI + 1])
+	return fltOut
+
+
 func _finish() -> void:
-	objMutex.lock()
-	var objNew: CityAddresses.Address = objFound
-	objFound = null
-	objMutex.unlock()
-	if objNew == null:
+	if arrFound.is_empty():
 		fltWait = FLT_NONE
 		if bolGo:
 			nodPlayer.say("No addresses near here", 4.0)
 		return
-	arrJobs[intFor] = objNew
-	if bolGo:
-		nodWaypoint.go_to(objNew)
-		nodPlayer.say("Deliver to %s, %s" % [objNew.strAddress, objNew.strDistrict], 12.0)
-	print("[CityDelivery] %d: %s (%s) at %.1f, %.1f" % [intFor + 1, objNew.strAddress, objNew.id(), objNew.fltX, objNew.fltZ])
+	for objOrder: DeliveryOrder in arrFound:
+		print("[CityDelivery] Order: %s (%s) at %.1f, %.1f, %.0f m, %d credits, %s" % [objOrder.objAddress.strAddress, objOrder.objAddress.id(),
+			objOrder.objAddress.fltX, objOrder.objAddress.fltZ, objOrder.fltRoad, objOrder.intPay, DeliveryOrder.time_text(objOrder.fltLimit)])
+		if not bolGo:
+			arrOffers.append(objOrder)
+		elif has_room():
+			_carry(objOrder)
+			nodWaypoint.go_to(objOrder.objAddress)
+			nodPlayer.say("Deliver to %s, %s" % [objOrder.objAddress.strAddress, objOrder.objAddress.strDistrict], 12.0)
+	arrFound = []
 
 
 func _exit_tree() -> void:

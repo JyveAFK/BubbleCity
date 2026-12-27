@@ -82,7 +82,7 @@ func refresh() -> void:
 		nodWhere.text = "No waypoint"
 		nodFar.text = "Click a number (a delivery) or any spot"
 		return
-	var intJob: int = nodDelivery.arrJobs.find(objTarget)
+	var intJob: int = nodDelivery.doors().find(objTarget)
 	if objTarget == nodHome.objHome:
 		nodWhere.text = "Home: %s" % objTarget.strAddress
 		nodFar.text = nodWaypoint.distance_text()
@@ -93,13 +93,14 @@ func refresh() -> void:
 		nodFar.text += "  ·  " + objTarget.strDistrict
 
 
-## The delivery after the one you are heading for, by its place in arrJobs; -1 if there is no other.
+## The delivery after the one you are heading for, by its number; -1 if there is no other.
 func _next_index() -> int:
-	var intCount: int = nodDelivery.arrJobs.size()
-	var intNow: int = nodDelivery.arrJobs.find(nodWaypoint.target()) if nodWaypoint.target() != null else -1
+	var arrDoors: Array[CityAddresses.Address] = nodDelivery.doors()
+	var intCount: int = arrDoors.size()
+	var intNow: int = arrDoors.find(nodWaypoint.target()) if nodWaypoint.target() != null else -1
 	for intStep: int in range(1, intCount + 1):
 		var intI: int = (intNow + intStep) % intCount
-		if intI != intNow and nodDelivery.arrJobs[intI] != null:
+		if intI != intNow and arrDoors[intI] != null:
 			return intI
 	return -1
 
@@ -107,5 +108,5 @@ func _next_index() -> int:
 func _next_delivery() -> void:
 	var intI: int = _next_index()
 	if intI >= 0:
-		nodWaypoint.go_to(nodDelivery.arrJobs[intI])
+		nodWaypoint.go_to(nodDelivery.doors()[intI])
 		refresh()

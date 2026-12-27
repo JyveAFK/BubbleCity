@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DeliverySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/world/delivery_settings.gd" id="1_delivery"]
+
+[resource]
+script = ExtResource("1_delivery")
+intOffers = 4
+intCarry = 3
+fltNear = 250.0
+fltFar = 1500.0
+fltStaleMinutes = 4.0
+fltTimeBase = 90.0
+fltTimeSpeed = 6.0
+fltWarning = 60.0
+fltCooling = 8.0
+fltColdest = 10.0
+fltPayBase = 10.0
+fltPayPer100 = 1.5
+fltTip = 0.5
+fltLatePay = 0.7
+fltLatestPay = 0.3

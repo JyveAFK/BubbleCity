@@ -37,12 +37,15 @@ func _ready() -> void:
 
 
 ## Shows it for the shift that is over. bolSaved: whether the game could be saved.
-func open(nodClock: NightClock, bolSaved: bool) -> void:
+func open(nodClock: NightClock, nodDelivery: CityDelivery, bolSaved: bool) -> void:
 	var resNight: NightSettings = nodClock.resSettings
 	var bolLast: bool = nodClock.is_last_shift()
 	var intNext: int = 0 if bolLast else nodClock.intShift + 1
 	nodTitle.text = "Night %d is done" % (nodClock.intNight + 1) if bolLast else "Shift %d of %d is done" % [nodClock.intShift + 1, resNight.intShifts]
-	nodText.text = "It's %s. Put your feet up: time stands still\nuntil you're ready to go again.\n\n%s" % [NightSettings.watch_text(nodClock.hour()),
+	var strEarned: String = "%s\nYou have %d credits" % [nodDelivery.shift_text(), nodDelivery.intCredits]
+	if nodDelivery.carried() > 0:
+		strEarned += "\nStill to deliver: %d. The time for it stands still too." % nodDelivery.carried()
+	nodText.text = "%s\n\nIt's %s. Put your feet up: time stands still\nuntil you're ready to go again.\n\n%s" % [strEarned, NightSettings.watch_text(nodClock.hour()),
 		"Your game is saved." if bolSaved else "Your game could NOT be saved."]
 	nodNext.text = "%s: %s to %s" % ["Start night %d" % (nodClock.intNight + 2) if bolLast else "Start shift %d" % (intNext + 1),
 		NightSettings.watch_text(resNight.hour_at(float(intNext) / float(resNight.intShifts))),
