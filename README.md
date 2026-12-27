@@ -44,7 +44,7 @@ Getting around (M5):
 | Get on / off a vehicle | E | Y |
 | Walk or swim, or throttle, brake and steer | W A S D, arrow keys | left stick (triggers drive too) |
 | Run, sprint, boost | Shift | RB |
-| Jump, hoverbike thruster | Space | A |
+| Jump, hoverbike thruster (hold) | Space | A |
 | Hoverbike slide | Ctrl | B |
 | Look round | mouse | right stick |
 | Board / leave a subway train | R | X |

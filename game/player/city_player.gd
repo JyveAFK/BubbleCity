@@ -64,8 +64,10 @@ const FLT_PARK_FURTHER: float = 5.0
 const FLT_SINK_TIME: float = 1.2
 ## Seconds to wait for the city at a new spot before giving up.
 const FLT_WAIT_MAX: float = 60.0
-## Falling this long means there is nothing below, seconds.
-const FLT_FALL_MAX: float = 8.0
+## Falling below the ground (or the water) with nothing solid this far down means it has gone through
+## the world, metres; after this long it is put back, seconds.
+const FLT_NOTHING_BELOW: float = 150.0
+const FLT_FALL_MAX: float = 0.25
 ## In the water the camera stays this far over the surface, and looks this far over it, metres.
 const FLT_CAM_OVER_WATER: float = 0.35
 const FLT_CAM_SWIM_HEIGHT: float = 0.55
@@ -566,9 +568,9 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 		_respawn("Cars don't fit down there")
 		return
 	var bolGrounded: bool = _grounded(intMode)
-	fltFalling = 0.0 if bolGrounded else fltFalling + fltDelta
-	if fltFalling > FLT_FALL_MAX and vc3At.y < fltGround - 20.0:
-		_respawn("You fell out of the city")
+	fltFalling = fltFalling + fltDelta if not bolGrounded and _is_under_the_world(vc3At, fltX, fltZ, fltGround) else 0.0
+	if fltFalling > FLT_FALL_MAX:
+		_catch_fall(vc3At, fltX, fltZ)
 		return
 	fltSafeWait -= fltDelta
 	if bolGrounded and fltSafeWait <= 0.0 and is_nan(fltWater) and not in_water():
@@ -577,6 +579,24 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 		fltSafeX = fltX
 		fltSafeY = vc3At.y + 1.0
 		fltSafeZ = fltZ
+
+
+## True below the ground or the water's surface with nothing solid underneath. (In the drains and the
+## subway there is always a floor.)
+func _is_under_the_world(vc3At: Vector3, fltX: float, fltZ: float, fltGround: float) -> bool:
+	var fltWater: float = CityGen.water_height(fltX, fltZ)
+	var fltTop: float = fltGround if is_nan(fltWater) else fltWater
+	return vc3At.y < fltTop - FLT_UNDERGROUND and _floor(vc3At, vc3At.y - FLT_NOTHING_BELOW) == null
+
+
+## Fallen through the world: the hoverbike goes back up onto the water if that is what is above it,
+## anything else onto the nearest road.
+func _catch_fall(vc3At: Vector3, fltX: float, fltZ: float) -> void:
+	fltFalling = 0.0
+	if intMode == Mode.HOVERBIKE and _open_water(fltX, fltZ, NAN):
+		_put(Mode.HOVERBIKE, Vector3(vc3At.x, CityGen.water_height(fltX, fltZ), vc3At.z), nodHoverbike.fltHeading)
+		return
+	_respawn("You fell out of the city, back on the road")
 
 
 func _respawn(strWhy: String) -> void:

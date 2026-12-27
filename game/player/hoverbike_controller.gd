@@ -1,11 +1,12 @@
 class_name HoverBikeController
 extends CharacterBody3D
 ## The hoverbike (M5): a body floating on a spring over whatever is below it. Drifts with the
-## clutch held, and has an upward thruster with a little fuel. From VehicleControllers'
+## clutch held, and has an upward thruster that runs for a set time (fltAllowThrust). From VehicleControllers'
 ## hoverbike.gd, in this project's coding rules, with these changes for the city: it is driven
 ## through its inputs (CityPlayer sets them), it finds the ground itself (no RayCast3D child),
 ## the spring follows slopes so it can float low enough for the drains, it floats over water,
-## and only the model banks, so its shape never digs into a tunnel wall.
+## and only the model banks, so its shape never digs into a tunnel wall. However fast it comes down
+## on water it stops at the surface, as there may be nothing solid below that.
 ##
 ## Drop it in: set scnModel or add the model as a child (facing -Z, origin where the bike's
 ## middle is). It makes its own collision shape. Move it with teleport().
@@ -36,10 +37,15 @@ extends CharacterBody3D
 @export var fltBankDeg: float = 25.0
 @export var fltClutchBlend: float = 4.0         # how fast the slide turns into the new heading
 
+@export_group("Walls")
+@export_range(0.0, 1.0) var fltWallScrape: float = 0.3  # of the speed it hits with, also lost along the wall
+
 @export_group("Thruster")
 @export var fltThrustSpeed: float = 18.0
-@export var fltMaxFuel: float = 2.0             # seconds
-@export var fltFuelRecharge: float = 0.8
+## -1: Space does nothing. 0: Space jumps. Above 0: how long the thruster can be held, seconds.
+@export var fltAllowThrust: float = 100.0
+@export var fltThrustRefill: float = 3.0        # seconds from empty to full, not thrusting
+@export var fltJumpSpeed: float = 12.0          # m/s, when fltAllowThrust is 0
 
 @export_group("Setup")
 @export var scnModel: PackedScene
@@ -47,6 +53,9 @@ extends CharacterBody3D
 @export_flags_3d_physics var intGroundMask: int = 1
 ## func(vc3At: Vector3) -> float: the water's height under a spot, or NAN. Unset: no water.
 var cbWaterHeight: Callable = Callable()
+
+## Falling onto water it goes no lower than this over the surface, metres.
+const FLT_OVER_WATER: float = 0.3
 
 # --- inputs ---
 var fltThrottle: float = 0.0                    # -1 .. 1
@@ -61,7 +70,10 @@ var nodModel: Node3D
 var bolGrounded: bool = false
 var fltSpeed: float = 0.0                       # along the bike, m/s
 var fltHeading: float = 0.0                     # radians about Y
-var fltFuel: float = 2.0
+var fltThrustLeft: float = 0.0                  # seconds
+var _bolJumping: bool = false                   # on the way up from a jump
+var _bolThrustHeld: bool = false                # Space was down last tick, so it is no new jump
+var _fltWaterY: float = NAN                     # NAN: none here, or it is in a tunnel under it
 var _fltSteerSmooth: float = 0.0
 var _fltBank: float = 0.0
 var _fltPitch: float = 0.0
@@ -74,7 +86,7 @@ var _vc3Normal: Vector3 = Vector3.UP
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	fltHeading = rotation.y
-	fltFuel = fltMaxFuel
+	fltThrustLeft = maxf(fltAllowThrust, 0.0)
 	if scnModel != null:
 		nodModel = scnModel.instantiate() as Node3D
 		add_child(nodModel)
@@ -98,15 +110,19 @@ func teleport(trnTo: Transform3D) -> void:
 	fltSpeed = 0.0
 	_fltSteerSmooth = 0.0
 	_bolSliding = false
+	_bolJumping = false
 	reset_physics_interpolation()
 
 
 func _physics_process(fltDelta: float) -> void:
 	_find_ground()
+	_thrust(fltDelta)
 	_turn(fltDelta)
 	_move(fltDelta)
 	_hover(fltDelta)
+	_stop_at_water(fltDelta)
 	move_and_slide()
+	_lose_speed_into_walls()
 	fltSpeed = -velocity.dot(global_basis.z)
 	_pose(fltDelta)
 
@@ -122,12 +138,69 @@ func _find_ground() -> void:
 		bolGrounded = true
 		_fltGroundY = (dicHit["position"] as Vector3).y
 		_vc3Normal = dicHit["normal"]
-	if cbWaterHeight.is_valid():
-		var fltWater: float = cbWaterHeight.call(vc3From)
-		if not is_nan(fltWater) and vc3From.y - fltWater < fltHoverReach and (not bolGrounded or fltWater > _fltGroundY):
-			bolGrounded = true
-			_fltGroundY = fltWater
-			_vc3Normal = Vector3.UP
+	_fltWaterY = cbWaterHeight.call(vc3From) if cbWaterHeight.is_valid() else NAN
+	if not is_nan(_fltWaterY) and vc3From.y < _fltWaterY and not _open_above(_fltWaterY):
+		_fltWaterY = NAN
+	if not is_nan(_fltWaterY) and vc3From.y - _fltWaterY < fltHoverReach and (not bolGrounded or _fltWaterY > _fltGroundY):
+		bolGrounded = true
+		_fltGroundY = _fltWaterY
+		_vc3Normal = Vector3.UP
+
+
+## False in a tunnel under the water: something solid between the bike and the surface.
+func _open_above(fltSurface: float) -> bool:
+	var vc3From: Vector3 = global_position
+	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3From, Vector3(vc3From.x, fltSurface + 0.1, vc3From.z),
+		intGroundMask, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(prmRay).is_empty()
+
+
+## The spring alone can't stop a long fall before the bike is deep under water, where there may be no
+## bed to land on. This does, at the surface.
+func _stop_at_water(fltDelta: float) -> void:
+	if is_nan(_fltWaterY):
+		return
+	if global_position.y < _fltWaterY:
+		# It came in over the bank, from beside the water to under its surface in one tick.
+		global_position.y = _fltWaterY + FLT_OVER_WATER
+		velocity.y = maxf(velocity.y, 0.0)
+		return
+	var fltOver: float = global_position.y - _fltWaterY
+	velocity.y = maxf(velocity.y, (minf(fltOver, FLT_OVER_WATER) - fltOver) / fltDelta)
+
+
+## move_and_slide leaves a floating body's velocity as it was, so against a wall the bike would keep
+## its whole speed and stay pinned there until that ran down. This takes off the part going into
+## whatever it hit, and by fltWallScrape some of the rest.
+func _lose_speed_into_walls() -> void:
+	var bolHit: bool = false
+	for intI: int in range(get_slide_collision_count()):
+		var vc3Normal: Vector3 = get_slide_collision(intI).get_normal()
+		var fltInto: float = -velocity.dot(vc3Normal)
+		if fltInto <= 0.0:
+			continue
+		bolHit = true
+		velocity += vc3Normal * fltInto
+		if absf(vc3Normal.y) < 0.7: # A wall, not the ground.
+			velocity = velocity.move_toward(Vector3.ZERO, fltInto * fltWallScrape)
+	if bolHit and _bolSliding:
+		_vc3Slide = Vector3(velocity.x, 0.0, velocity.z)
+
+
+## Space: nothing, a jump, or the thruster and the time it has left (fltAllowThrust).
+func _thrust(fltDelta: float) -> void:
+	if bolThrust and fltThrustLeft > 0.0:
+		fltThrustLeft = maxf(0.0, fltThrustLeft - fltDelta)
+	elif not bolThrust:
+		fltThrustLeft += fltAllowThrust * fltDelta / maxf(fltThrustRefill, 0.01)
+	fltThrustLeft = clampf(fltThrustLeft, 0.0, maxf(fltAllowThrust, 0.0))
+	if is_zero_approx(fltAllowThrust) and bolThrust and not _bolThrustHeld and bolGrounded:
+		_bolJumping = true
+		velocity.y = maxf(velocity.y, 0.0) + fltJumpSpeed
+	_bolThrustHeld = bolThrust
+	_bolJumping = _bolJumping and velocity.y > 0.0
+	if _bolJumping:
+		bolGrounded = false # Or the spring would hold it down.
 
 
 func _turn(fltDelta: float) -> void:
@@ -143,10 +216,6 @@ func _turn(fltDelta: float) -> void:
 
 
 func _move(fltDelta: float) -> void:
-	if bolThrust and fltFuel > 0.0:
-		fltFuel = maxf(0.0, fltFuel - fltDelta)
-	elif not bolThrust:
-		fltFuel = minf(fltMaxFuel, fltFuel + fltFuelRecharge * fltDelta)
 	var vc3Forward: Vector3 = -global_basis.z
 	var fltBoosted: float = fltBoostMultiplier if bolBoost else 1.0
 	var fltTop: float = fltMaxSpeed * (fltBoosted if fltThrottle >= 0.0 else fltReverseShare)
@@ -182,7 +251,7 @@ func _move(fltDelta: float) -> void:
 
 
 func is_thrusting() -> bool:
-	return bolThrust and fltFuel > 0.0
+	return bolThrust and fltThrustLeft > 0.0
 
 
 func _hover(fltDelta: float) -> void:
