@@ -526,6 +526,8 @@ behind a seawall. The base height, hills and mountains switch on with M4.
 
 ## 6. Traffic (later milestone)
 
+The first part is built: see "Traffic (as built, part 1)". What follows is the plan it came from.
+
 Moved after the city generation work (M10). The road graph keeps lanes and junction types
 from M1, so traffic can be added without changing the generator. Cars can be crashed into
 and cause damage; the damage model is designed with it.
@@ -1334,8 +1336,9 @@ the people's own towers stands on the floors between them.
 
 Jyve's go 2026-12-26. Values in `game/world/night_settings.tres`.
 
-- **Full night**: `fltNightMinutes` (30) of real play, the last `fltDawnMinutes` (5) of them dawn. It starts when the
-  loading cover clears and stops while the game is paused. For testing the dawn, set the night as short as the dawn.
+- **Full night**: 9 pm to 6 am in three shifts of 20 minutes of real play (`intShifts`, `fltShiftMinutes`), the last `fltDawnMinutes`
+  (5) of them dawn. It starts when the loading cover clears and stops while the game is paused. See "Shifts and the
+  pizza place". For testing the dawn, set one shift as short as the dawn.
 - **Machine time**: night from `fltNightFrom` to `fltNightTo` (20 to 6) on the machine's clock, with the same dawn just
   before the end. By day, Start shows `TooBrightScreen` instead of the city.
 - **Frozen**: midnight, dusk, just before dawn, and midday for testing. They never end.
@@ -1349,6 +1352,47 @@ Jyve's go 2026-12-26. Values in `game/world/night_settings.tres`.
   it costs no memory and one shader value (`neon_on`) runs it all. Neon is signs, lanterns, lamps on buildings and
   the peoples' lit trim; windows only dim, and street lamps and signals stay on. By day the neon is off.
 - The low sun's shadows are the dear part: in the views tried, triangles drawn about doubled at sunrise.
+
+### Shifts and the pizza place (as built)
+
+Jyve's go 2026-12-27. Only on a full night: machine time can't wait, and the frozen times never move.
+
+- **A shift** is 20 minutes, three game hours (9 pm to midnight, to 3 am, to 6 am). The time and what is left are under the
+  compass. Three minutes before the end you are told.
+- **When it runs out** the clock waits (`NightClock.bolWaiting`) and `CityDelivery` finds no new orders. You can finish
+  what you have and stay out as long as you like; traffic, rain and light stay as they are.
+- **The pizza place** (`CityHome`) is the pizza shop nearest the start, with a placeholder sign, awning and bay. The maps show
+  it as a house with an H, "Home (pizza place)"; the phone's map has a Home button. After a shift, with no waypoint
+  set, the way there is set for you.
+- **The break** (`BreakScreen`): stop within 14 m of the door. The game pauses and saves (`SavedGame`, one slot,
+  `user://night.cfg`). Then the next shift, or stay out, or back to the title, where Continue carries on from there. After the
+  third shift comes the next night, with its own weather and bands.
+- **Not saved**: where your vehicles are, and the test deliveries.
+
+### Traffic (as built, part 1)
+
+Jyve's go 2026-12-27, for ordinary traffic and the time bands. Crashes with damage, news events and nights with blocked roads
+are not built. Values in `game/traffic/traffic_settings.tres`.
+
+- **How much**: at most `intCars` (60) near you, less where there are few roads, thinning out over the night by `pckVolume`: all
+  at 9 pm, about a third at 1 am, under a tenth from 4 am. Vehicles of all kinds are everywhere, whatever the district.
+- **Bands** (`TrafficBand`, a list to add to): street racers and cops 11 pm to 1 am, drunks 2 to 3 am, criminals 3 to 4 am.
+  Each has its count, speed, control, twitch and vehicles. Every night each band moves up to 20 game minutes either way.
+  Racers overtake, on the wrong side if it is clear, and may run lights. A cop only turns up behind a racer and
+  follows its trail with lights flashing; cops never chase you. Drunks weave over the road and brake late. Criminals
+  crawl, and jerk about.
+- **The roads** (`TrafficGraph`): the streets, avenues and bridges of the nine nearest districts and the highways through them,
+  made again on a worker as you cross into another district. Alleys, and the on and off ramps, have no traffic.
+- **Driving** (`TrafficDriver`): cars follow a path, not physics. Each looks ahead ten times a second for what is in its way, bends,
+  its lane, and the junction: lights, give way, all-way stops, roundabouts. A car only drives into a junction once its turn
+  crosses nobody else's. They brake for you, and go round you if you stand in the road.
+- **The traffic lights** now change: 26 seconds for a cycle, from one clock shared by lamps and drivers (`TrafficLights`).
+- **Hitting one**: the nearest 12 are solid. A car you hit stops with its hazard lights on for a few seconds, then drives on.
+- **Drawing**: one MultiMesh a kind (seven kinds, two surfaces each), a faked pool of light on the road for all and real headlights for
+  the nearest four. Your own models: `arrMeshes`. Options card, "Traffic": off, fewer, normal.
+- **Cost**: in the cloud, about 1.3 ms a frame with 60 cars. Not timed on a real graphics card.
+- **Known**: now and then two cars brush each other in a tight junction, and a queue at a busy one can last a light or two.
+  No engine or siren sounds yet.
 
 ### Rain, wet roads and reflections (as built)
 

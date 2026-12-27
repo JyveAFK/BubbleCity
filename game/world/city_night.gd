@@ -20,7 +20,7 @@ enum TimeOfNight { DUSK, MIDNIGHT, BEFORE_DAWN, CLOCK, MIDDAY, FULL_NIGHT }
 
 ## By TimeOfNight.
 const STR_TIME_NAMES: Array[String] = ["Frozen at dusk", "Frozen at midnight", "Frozen just before dawn",
-	"Machine time: your own clock, nights only", "Middle of the day, for testing", "Full night, ending at sunrise"]
+	"Machine time: your own clock, nights only", "Middle of the day, for testing", "Full night: 9 pm to 6 am, in shifts"]
 const STR_TIME_SHORT: Array[String] = ["Dusk", "Midnight", "Before dawn", "Machine time", "Midday", "Full night"]
 ## The order they are listed in on the title screen.
 const ARR_TITLE_ORDER: Array[int] = [TimeOfNight.FULL_NIGHT, TimeOfNight.MIDNIGHT, TimeOfNight.CLOCK, TimeOfNight.DUSK,

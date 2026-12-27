@@ -15,9 +15,12 @@ const FLT_BUCKET: float = 60.0
 ## Alleys count as this many times their length.
 const FLT_ALLEY_COST: float = 3.0
 
+## Off: the alleys are left out (for traffic, TrafficGraph).
+var bolAlleys: bool = true
 var fltBaseX: float = 0.0
 var fltBaseZ: float = 0.0
-## Each road piece: [Vector2 start, Vector2 end, cost per metre].
+## Each road piece: [Vector2 start, Vector2 end, cost per metre, its CityCellData.Road, the district's
+## CityCellData].
 var arrPieces: Array = []
 var dicBuckets: Dictionary[Vector2i, PackedInt32Array] = {}
 ## Distances along each piece where something meets it.
@@ -56,10 +59,12 @@ func _add_cell(objData: CityCellData) -> void:
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		if objRoad.bolOneWay or objRoad.length() < 0.5:
 			continue
+		if not bolAlleys and objRoad.intClass == CityCellData.RoadClass.ALLEY:
+			continue
 		var intIndex: int = arrPieces.size()
 		var vc2A: Vector2 = objRoad.vc2A + vc2Shift
 		var vc2B: Vector2 = objRoad.vc2B + vc2Shift
-		arrPieces.append([vc2A, vc2B, FLT_ALLEY_COST if objRoad.intClass == CityCellData.RoadClass.ALLEY else 1.0])
+		arrPieces.append([vc2A, vc2B, FLT_ALLEY_COST if objRoad.intClass == CityCellData.RoadClass.ALLEY else 1.0, objRoad, objData])
 		arrCuts.append(PackedFloat32Array([0.0, vc2A.distance_to(vc2B)]))
 		# Every square the piece passes: stepped along finely enough to miss none by much, and
 		# looked up with the squares round it.
