@@ -454,13 +454,24 @@ func _make_ui() -> void:
 	nodLoading.name = "Loading"
 	# From where the camera is: a saved game starts at the pizza place.
 	var vc3Start: Vector3 = nodCamera.global_position
-	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z))
+	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, _make_warmup())
 	nodCover.cbIsReady = nodLoading.is_ready
 	nodCover.cleared.connect(_begin)
 	nodCoverLayer.add_child(nodCover)
 	if nodCover.bolIsCleared:
 		_begin()
 	add_child(nodLoading)
+
+
+## What gets the materials ready behind the cover, or null where nothing needs that.
+func _make_warmup() -> CityWarmup:
+	if not CityWarmup.is_needed():
+		return null
+	var nodWarmup: CityWarmup = CityWarmup.new()
+	nodWarmup.setup(self, nodCamera, nodSun)
+	nodWarmup.arrFirst = [nodPlayer.make_bodies, nodWear.make_ready]
+	nodCamera.add_child(nodWarmup)
+	return nodWarmup
 
 
 ## True while a menu, the full map or the loading cover is over the game.

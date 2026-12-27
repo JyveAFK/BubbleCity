@@ -13,6 +13,10 @@ extends Node3D
 ## A Camera3D already in the scene is used as it is.
 
 const STR_WORLD_SCENE: String = "res://game/world.tscn"
+## Milliseconds of each frame for loading the world behind the menu, and once Start is pressed.
+const INT_LOAD_MS: int = 4
+const INT_LOAD_MS_STARTING: int = 30
+const STR_PLAYER_SCRIPT: String = "res://game/player/city_player.gd"
 
 ## Height of the camera's circle and its radius, metres.
 @export var fltCameraHeight: float = 45.0
@@ -38,6 +42,10 @@ var fltClockWait: float = 0.0
 var intShownTime: int = -1
 var dicShown: Dictionary = {}
 var objTween: Tween
+## What is still to be loaded behind the menu, and what has been.
+var arrToLoad: Array[String] = []
+var arrLoaded: Array[Resource] = []
+var bolStarting: bool = false
 
 
 func _ready() -> void:
@@ -79,10 +87,15 @@ func _ready() -> void:
 		nodTitle.show())
 	fltTime = randf() * fltCircleTime # Start somewhere round the circle.
 	_place()
+	# The biggest piece, before the title is first seen: the player's script needs most of the others.
+	arrLoaded.append(load(STR_PLAYER_SCRIPT))
+	_list_to_load()
 
 
 func _process(fltDelta: float) -> void:
 	fltTime += fltDelta
+	if not bolStarting:
+		_load_some(INT_LOAD_MS)
 	if intShownTime != GameSettings.intTimeOfNight:
 		_apply_time_of_night(intShownTime < 0)
 	elif intShownTime == CityNight.TimeOfNight.CLOCK and (objTween == null or not objTween.is_running()):
@@ -115,7 +128,7 @@ func _show_time(dicTime: Dictionary) -> void:
 
 
 ## Start: the loading cover comes up at once (the same one the world shows while it builds),
-## and the world scene loads once it has been drawn, so the button answers straight away. On
+## and the world scene, loaded behind the menu meanwhile, takes over once it has been drawn. On
 ## machine time the city only opens at night.
 func _on_start() -> void:
 	nodTitle.hide()
@@ -128,11 +141,32 @@ func _on_start() -> void:
 	var nodCover: LoadingCover = LoadingCover.new()
 	nodCover.bolHold = true
 	nodCoverLayer.add_child(nodCover)
+	bolStarting = true
 	print("[Title] Start: loading the world scene (seed %d)" % GameSettings.intCitySeed)
-	# Two frames, so the cover is drawn before the (blocking) scene load.
+	# Two frames, so the cover is drawn before the world is put together.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	get_tree().change_scene_to_file(STR_WORLD_SCENE)
+	while not _load_some(INT_LOAD_MS_STARTING):
+		await get_tree().process_frame
+	get_tree().change_scene_to_packed(arrLoaded.back() as PackedScene)
+
+
+## Loads the next pieces of the game, for about intMs, so that Start does not freeze the page on all
+## of it. True once the world's scene, the last piece, is in. (Loading it on another thread hangs in a
+## browser.)
+func _load_some(intMs: int) -> bool:
+	var intUntil: int = Time.get_ticks_msec() + intMs
+	while not arrToLoad.is_empty() and Time.get_ticks_msec() < intUntil:
+		arrLoaded.append(load(arrToLoad.pop_front()))
+	return arrToLoad.is_empty()
+
+
+## The game's scripts and then the world's scene.
+func _list_to_load() -> void:
+	for dicClass: Dictionary in ProjectSettings.get_global_class_list():
+		if not String(dicClass["path"]).contains("/test/"):
+			arrToLoad.append(dicClass["path"])
+	arrToLoad.append(STR_WORLD_SCENE)
 
 
 ## The camera round its circle, looking ahead and a little in, so the ground sweeps past on the

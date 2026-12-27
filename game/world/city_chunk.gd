@@ -96,6 +96,19 @@ func setup(objDataIn: CityCellData, dicSurfacesIn: Dictionary) -> void:
 	vc2iCell = objData.vc2iCell
 	name = "Cell_%d_%d" % [vc2iCell.x, vc2iCell.y]
 	visible = false
+	make_materials()
+	if dicSurfacesIn.has("collision"):
+		pckCollision = dicSurfacesIn["collision"]
+	intBytes = dicSurfacesIn["bytes"]
+	dicSurfaces = dicSurfacesIn
+	dicMeshes = dicSurfaces["meshes"]
+	arrSteps.assign(dicMeshes.keys())
+	arrSteps.erase("debug")
+	arrSteps.append_array(["instances", "debug"])
+
+
+## The materials every chunk shares, if they are not there yet.
+static func make_materials() -> void:
 	if matBlockout == null:
 		matBlockout = ShaderMaterial.new()
 		matBlockout.shader = SHD_BLOCKOUT
@@ -108,14 +121,6 @@ func setup(objDataIn: CityCellData, dicSurfacesIn: Dictionary) -> void:
 		matRoad.set_shader_parameter("puddles_on", 1.0 if bolPuddles else 0.0)
 		for strName: String in dicWet:
 			matRoad.set_shader_parameter(strName, dicWet[strName])
-	if dicSurfacesIn.has("collision"):
-		pckCollision = dicSurfacesIn["collision"]
-	intBytes = dicSurfacesIn["bytes"]
-	dicSurfaces = dicSurfacesIn
-	dicMeshes = dicSurfaces["meshes"]
-	arrSteps.assign(dicMeshes.keys())
-	arrSteps.erase("debug")
-	arrSteps.append_array(["instances", "debug"])
 
 
 ## Puts the next piece in the scene. True once the chunk is whole.

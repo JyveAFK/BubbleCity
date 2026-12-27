@@ -18,6 +18,9 @@ const FLT_WIDTH: float = 420.0
 var cbIsReady: Callable
 ## Never cover the screen longer than this, whatever cbIsReady says.
 @export var fltMaxWait: float = 90.0
+## Seconds without a long frame before it clears (0: at once), and the most it waits for that.
+@export var fltSettle: float = 0.0
+@export var fltSettleMax: float = 8.0
 ## Seconds the cover takes to fade away once everything is ready.
 @export var fltFadeTime: float = 0.8
 ## The picture shown, the same one as the start-up splash (application/boot_splash/image).
@@ -34,6 +37,10 @@ static var bolSkip: bool = false
 var bolIsCleared: bool = false
 var fltWaited: float = 0.0
 var intSteady: int = 0
+## Seconds since everything was ready, seconds without a long frame, and a usual frame's seconds.
+var fltReadyFor: float = 0.0
+var fltSteadyFor: float = 0.0
+var fltUsual: float = 0.0
 var bolFading: bool = false
 var nodBar: ProgressBar
 var nodNote: Label
@@ -71,8 +78,8 @@ func _ready() -> void:
 	var nodLines: CenterContainer = CenterContainer.new()
 	nodColumn.add_child(nodLines)
 	nodNote = Ui.text(strFirstStage, 22)
-	# Room for three lines, so nothing jumps when the world's cover takes over from the title's.
-	nodNote.custom_minimum_size = Vector2(FLT_WIDTH, 100)
+	# Room for four lines, so nothing jumps when the world's cover takes over from the title's.
+	nodNote.custom_minimum_size = Vector2(FLT_WIDTH, 128)
 	nodLines.add_child(nodNote)
 	var nodCentre: CenterContainer = CenterContainer.new()
 	nodColumn.add_child(nodCentre)
@@ -115,10 +122,26 @@ func _process(fltDelta: float) -> void:
 		bolBuilt = bool(cbIsReady.call())
 	# A few frames in a row, so what was built has been drawn at least once.
 	intSteady = intSteady + 1 if bolBuilt else 0
-	if intSteady >= 4 or fltWaited > fltMaxWait:
+	if (intSteady >= 4 and _has_settled(fltDelta)) or fltWaited > fltMaxWait:
 		if fltWaited > fltMaxWait:
 			print("[Loading] Gave up waiting after %.0f s (world not ready)" % fltWaited)
 		_clear()
+
+
+## Once everything is ready: true when no frame has stood out for fltSettle seconds, or the wait for that
+## gets too long. Against the usual frame, not a fixed time, so a slow machine is not kept waiting.
+func _has_settled(fltDelta: float) -> bool:
+	if fltSettle <= 0.0:
+		return true
+	fltReadyFor += fltDelta
+	if fltUsual <= 0.0:
+		fltUsual = fltDelta
+	if fltDelta > fltUsual * 2.0 + 0.02:
+		fltSteadyFor = 0.0
+	else:
+		fltSteadyFor += fltDelta
+	fltUsual = lerpf(fltUsual, fltDelta, 0.1)
+	return fltSteadyFor >= fltSettle or fltReadyFor >= fltSettleMax
 
 
 func _clear() -> void:
