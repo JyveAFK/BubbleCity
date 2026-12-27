@@ -1432,16 +1432,19 @@ and `faction_settings.tres` (`game/world/`).
 - **Garages** (`CityGarages`): a forecourt with pumps under a canopy on the street, and behind it a shop and an open repair bay. In a quarter of
   the city's districts (`fltGarages`) and in every one with a pizza shop where one fits, with the shop near it, so there is nearly always one by your
   pizza place. The maps show a round badge with a G. The models are placeholders made in code (`city_garage_mesh.gd`).
-- **Using one**: stop at the pumps for fuel, in the bay for repairs. The phone opens at Vehicles, where you pay. Credits go as it
-  fills, so you can drive off halfway or run out of credits and keep what you paid for. A full tank is 15 credits and 10 seconds, a repair from
-  100% damage 60 credits and 24 seconds; the bicycle a quarter. The jetski can't come, so its button switches the garage to it. The service stations by
-  the highways sell fuel only.
+- **Water garages** (Jyve, 2026-12-27) are for the jetski: the ferry terminal's hall made over, at the end of a pier. Pumps along both sides of the
+  pier, under canopies, and a dock in the pier's end that you ride into for repairs. In two shore districts out of five (`fltWaterGarages`)
+  where one fits with open water round it, so about one in three; `CityPort` puts it between the other piers, or in place of a plain one. The maps show a W.
+- **Using one**: stop at the pumps for fuel, in the bay (or the dock) for repairs. It looks after the vehicle you are on; on foot, the nearest one you
+  left standing there. The phone opens at Vehicles, where you pay. Credits go as it fills, so you can drive off halfway or run out of credits and
+  keep what you paid for. A full tank is 15 credits and 10 seconds, a repair from 100% damage 60 credits and 24 seconds; the bicycle a quarter.
+  The service stations by the highways sell fuel only.
 - **Factions** (`CityFactions`): Humans; Shorts (dwarves, gnomes); Elves (elves, high elves, dark elves); Greenskins (orcs, goblins, trolls);
   Undead (undead, Dark order); Others (mindflayers, otherworlders). Rivals: Humans and Undead, Shorts and Others, Elves and Greenskins. A
   delivery is +2 with whoever lives there and -1 with their rival, from -50 to 50. Buildings keep their own people, so the factions can be
   split later. The Factions app shows a bar each, solid to the right, striped to the left, with the word and the number.
 - **What standing does**: a garage belongs to whoever lives in its block. Hated it is 60% dearer and 75% slower, trusted at 50 it is 40% cheaper
-  and twice as quick, evenly between. The phone gives the nearest garage and the cheapest one.
+  and twice as quick, evenly between. The phone gives the nearest garage and the cheapest one: water garages when you are on the jetski or swimming, the others otherwise.
 - **Dials** (`Dials`), bottom centre: speed for the bicycle; speed and fuel for the car and jetski; height as well for the hoverbike and
   microlight. The height dial's long hand is metres to 100, the short one hundreds.
 - **Saved** at the break: standing, damage and fuel. Not the smoke.

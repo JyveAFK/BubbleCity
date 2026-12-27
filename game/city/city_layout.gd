@@ -594,7 +594,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objAirports.apply(objData)
 	if objData.bolShore:
 		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, maxf(resSettings.fltShoreParkWidth, 0.0))
-		CityPort.plan(objData, objRegion)
+		CityPort.plan(objData, objRegion, resSettings.fltWaterGarages)
 		CityAirports.clear_piers(objData)
 		CityHighwayStreets.clear_piers(objData, objHighways)
 		if objHighways.objSeaWall.enabled():
@@ -612,6 +612,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	CityShoreWays.plan(objData, self)
 	CityAddresses.assign(objData, self)
 	objCommunities.assign(objData, cell_override(vc2iCell))
+	CityGarages.add_water_garages(objData)
 	return objData
 
 

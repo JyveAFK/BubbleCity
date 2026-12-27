@@ -120,7 +120,7 @@ func open_full() -> void:
 	fltCentreX = nodOrigin.world_x(nodCamera.global_position.x)
 	fltCentreZ = nodOrigin.world_z(nodCamera.global_position.z)
 	fltLookWait = 0.0
-	var strKey: String = "numbers: deliveries  ·  G: garages  ·  red slice: pizza shops  ·  gold: landmarks"
+	var strKey: String = "numbers: deliveries  ·  G: garages  ·  W: water garages  ·  red slice: pizza shops  ·  gold: landmarks"
 	if GameSettings.bolSewers:
 		strKey = "orange: ways into the drains  ·  " + strKey
 	if GameSettings.bolSubway:
@@ -346,7 +346,7 @@ func _draw_label(vc2At: Vector2, strText: String, intSize: int, colText: Color) 
 	nodMarks.draw_string(fntName, vc2At, strText, HORIZONTAL_ALIGNMENT_LEFT, -1, intSize, colText)
 
 
-## Garages: a round badge with a G, and whose it is once there is room.
+## Garages: a round badge with a G, or a W for one on the water, and whose it is once there is room.
 func _draw_garages(trnMap: Transform2D, rctSeen: Rect2, nodCell: CityMapCell) -> void:
 	for arrGarage: Array in nodCell.arrGarages:
 		var vc2P: Vector2 = trnMap * (nodCell.position + (arrGarage[1] as Vector2))
@@ -354,7 +354,7 @@ func _draw_garages(trnMap: Transform2D, rctSeen: Rect2, nodCell: CityMapCell) ->
 			continue
 		nodMarks.draw_circle(vc2P, 11.0, Color.WHITE)
 		nodMarks.draw_circle(vc2P, 9.0, Ui.COL_CARD)
-		nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 5.5), "G", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
+		nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 5.5), "W" if arrGarage[2] else "G", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
 		if _is_big() and fltZoom >= FLT_NAMES_BIG:
 			# Above it: the pizza place, often next to one, has its name beside it.
 			var fltWide: float = get_theme_default_font().get_string_size(arrGarage[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE).x

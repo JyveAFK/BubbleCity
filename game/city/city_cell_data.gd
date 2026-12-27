@@ -10,8 +10,8 @@ enum JunctionType { GIVE_WAY, ALL_WAY_STOP, LIGHTS, ROUNDABOUT }
 enum BlockType { BUILDINGS, PLAZA, PARK, LANDMARK, COURTYARD_BLOCK }
 enum Deck { GROUND, BRIDGE, FLOATING }
 enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK, PARKING, CONTAINERS }
-## Piers on the waterfront (M3): a plain pier, a container quay with cranes, a ferry terminal.
-enum PierKind { PIER, CRANES, FERRY }
+## Piers on the waterfront (M3): a plain pier, a container quay with cranes, a ferry terminal, a water garage.
+enum PierKind { PIER, CRANES, FERRY, GARAGE }
 ## Buildings out past the city (M3), the SolarPunkGlider placeholders: houses round a
 ## village's crossroads and the farmsteads in the fields.
 enum RuralKind { COTTAGE, FARMHOUSE, BARN, SHED, SILO, CHAPEL, FUEL_CANOPY, DINER, STATION_SIGN, RADIO_MAST, OBSERVATORY }
@@ -171,8 +171,10 @@ class Garage:
 	var vc2Mid: Vector2
 	var vc2Front: Vector2 = Vector2.RIGHT
 	var vc2Size: Vector2 = Vector2(32.0, 26.0)
-	## The block it is on: whose community that is says whose garage it is.
+	## The block it is on (a water garage: the nearest): whose community that is says whose garage it is.
 	var objBlock: Block
+	## Out at the end of a pier, for the jetski: the middle and the size are its hall's, the front faces the open water.
+	var bolWater: bool = false
 
 	## A spot in the cell for one in its own frame: x along the street, y out of its front.
 	func spot(vc2Local: Vector2) -> Vector2:
