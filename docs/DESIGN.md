@@ -1052,6 +1052,12 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   Where the giant sea wall stands there are none on the sea; lakes keep theirs.
 - **Jetski**: about 94 km/h, 136 with Shift. Only on water; it grounds on a beach and can back off. The wake is
   a mesh made from where it went, moved with the floating origin.
+- **Microlight** (Jyve 2026-12-27; tested in Godot in the cloud): VehicleControllers' microlight, flying by the same
+  numbers except the engine's climb (6 m/s instead of 2.5, so it clears the towers: about 4.5 m/s net). Shift runs the engine and
+  takes off in about 13 m; S nose up (brakes on the ground, then backs up), W nose down, A / D bank. 5 minutes of
+  fuel, refilled in 10 seconds standing on the ground. The phone brings it to a spot with room for its 10 m wings and
+  30 m of clear way ahead: by you, or on the nearest road. It lands on streets and roofs, turns away along walls it
+  runs into, and in the water it is lost and put back on the nearest road. No damage yet (M10), no wind or thermals.
 - **Setting up the handling** (Jyve 2026-12-27; tested in Godot in the cloud): each vehicle has a file in
   `game/player/handling/`, read by the game and by `game/player/test/vehicle_test.tscn`. Open that scene, click
   its top node, run it with F6, change a value and save: the running scene reads the file again at once.

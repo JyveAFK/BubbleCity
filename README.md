@@ -46,6 +46,7 @@ Getting around (M5):
 | Run, sprint, boost | Shift | RB |
 | Jump, hoverbike thruster | Space | A |
 | Hoverbike slide | Ctrl | B |
+| Microlight: engine and take-off / nose up, brake / nose down / turn | Shift / S / W / A D | RB / left stick |
 | Look round | mouse | right stick |
 | Board / leave a subway train | R | X |
 | Bring your vehicles to you (in the water: the jetski) | V | D-pad up |
