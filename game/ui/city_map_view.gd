@@ -1,13 +1,15 @@
 class_name CityMapView
 extends Control
-## The map (M5): a minimap in the bottom right corner that turns with the camera, and a full
-## map (M) that fills the screen, north up, to drag and zoom. Both are the same districts
-## (CityMapCell), drawn from the same layouts the city is built from. The minimap shows the
-## districts built round you; the full map also lays out the ones past them, a couple at a time
-## on worker threads.
+## The map (M5): a minimap in the bottom right corner that turns with the camera, a full map (M)
+## that fills the screen, and the phone's map (CityPhone). The last two are north up, to drag and
+## zoom, and a click on them sets your waypoint: on a delivery's number, to its door; on the
+## waypoint's own pin, none. All are the same districts (CityMapCell), drawn from the same layouts
+## the city is built from. The minimap shows the districts built round you; the others also lay
+## out the ones past them, a couple at a time on worker threads.
 ##
-## Drop it in: call setup(), then add it to a CanvasLayer. open_full() opens the full map;
-## closed is emitted when it goes back to the minimap.
+## Drop it in: call setup(), then add it to a CanvasLayer (after the phone, to be drawn on it).
+## open_full() opens the full map; closed is emitted when it goes back to the minimap.
+## open_on() draws it over a control instead (the phone's screen), close_on() ends that.
 
 signal closed
 
@@ -29,6 +31,11 @@ const INT_NAME_SIZE: int = 13
 const COL_LANDMARK: Color = Color(1.0, 0.8, 0.3)
 const COL_PIZZA: Color = Color(1.0, 0.3, 0.15)
 const COL_ROUTE: Color = Color(0.25, 0.9, 1.0)
+const COL_JOB: Color = Color(1.0, 0.95, 0.85)
+## Moved less than this between press and release, it is a click, not a drag; and a click this
+## near a pin is on it, pixels.
+const FLT_CLICK: float = 6.0
+const FLT_PIN: float = 15.0
 ## Metres a second across the full map with the pad or keys, at one pixel a metre.
 const FLT_PAN_SPEED: float = 700.0
 ## Districts being laid out at once for the full map, and how many the map keeps.
@@ -40,11 +47,19 @@ var nodOrigin: CityOrigin
 var nodCamera: FlyCamera
 var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
-## The test delivery, whose route and door are drawn (M6), or null.
+## The test deliveries, whose numbers are drawn (M6), or null.
 var nodDelivery: CityDelivery
+## Where you are heading: its route and pin.
+var nodWaypoint: CityWaypoint
 
 var bolFull: bool = false
 var bolMini: bool = true
+## The control it is drawn over (the phone's screen), or null; and whether that map keeps you in
+## the middle (until it is dragged).
+var nodSlot: Control = null
+var bolCentred: bool = true
+## The phone is up: no minimap behind it.
+var bolPhoneUp: bool = false
 ## The full map's middle, world metres, and its scale, pixels a metre.
 var fltCentreX: float = 0.0
 var fltCentreZ: float = 0.0
@@ -63,6 +78,8 @@ var objMutex: Mutex = Mutex.new()
 var intGeneration: int = 0
 var fltLookWait: float = 0.0
 var bolDragging: bool = false
+## How far the mouse has moved since it was pressed, pixels.
+var fltDragged: float = 0.0
 
 
 func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: FlyCamera, nodStreamerIn: CityStreamer, nodPlayerIn: CityPlayer) -> void:
@@ -102,12 +119,12 @@ func open_full() -> void:
 	fltCentreX = nodOrigin.world_x(nodCamera.global_position.x)
 	fltCentreZ = nodOrigin.world_z(nodCamera.global_position.z)
 	fltLookWait = 0.0
-	var strKey: String = "red slice: pizza shops  ·  gold: landmarks"
+	var strKey: String = "numbers: deliveries  ·  red slice: pizza shops  ·  gold: landmarks"
 	if GameSettings.bolSewers:
 		strKey = "orange: ways into the drains  ·  " + strKey
 	if GameSettings.bolSubway:
 		strKey = "white: subway stations  ·  " + strKey
-	nodHelp.text = "Drag to move  ·  wheel to zoom  ·  %s to close\n%s" % [GameSettings.binding_text("city_map"), strKey]
+	nodHelp.text = "Drag to move  ·  wheel to zoom  ·  click to set a waypoint  ·  %s to close\n%s" % [GameSettings.binding_text("city_map"), strKey]
 
 
 func close_full() -> void:
@@ -117,13 +134,49 @@ func close_full() -> void:
 	closed.emit()
 
 
+## Draws the map over nodOn (the phone's screen), with you in the middle.
+func open_on(nodOn: Control) -> void:
+	nodSlot = nodOn
+	bolDragging = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	centre_on_you()
+
+
+func close_on() -> void:
+	nodSlot = null
+	bolDragging = false
+	if not bolFull:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## Keeps you in the middle of the phone's map again.
+func centre_on_you() -> void:
+	bolCentred = true
+	fltCentreX = nodOrigin.world_x(nodCamera.global_position.x)
+	fltCentreZ = nodOrigin.world_z(nodCamera.global_position.z)
+	fltLookWait = 0.0
+
+
+## Zooms round the middle, fltTimes closer.
+func zoom_by(fltTimes: float) -> void:
+	_zoom(fltTimes, size * 0.5)
+
+
+## The full map or the phone's: north up, to drag and zoom.
+func _is_big() -> bool:
+	return bolFull or nodSlot != null
+
+
 func _process(fltDelta: float) -> void:
 	if objLayout == null:
 		return
-	visible = bolFull or bolMini
+	visible = _is_big() or (bolMini and not bolPhoneUp)
 	_place_frame()
 	if bolFull:
 		_pan(fltDelta)
+	elif nodSlot != null and bolCentred:
+		fltCentreX = nodOrigin.world_x(nodCamera.global_position.x)
+		fltCentreZ = nodOrigin.world_z(nodCamera.global_position.z)
 	fltLookWait -= fltDelta
 	if fltLookWait <= 0.0:
 		fltLookWait = 0.3
@@ -143,6 +196,9 @@ func _place_frame() -> void:
 	if bolFull:
 		position = Vector2(FLT_FULL_MARGIN, FLT_FULL_MARGIN)
 		size = vc2Screen - Vector2(FLT_FULL_MARGIN, FLT_FULL_MARGIN) * 2.0
+	elif nodSlot != null:
+		position = nodSlot.global_position
+		size = nodSlot.size
 	else:
 		size = Vector2(FLT_MINI_SIZE, FLT_MINI_SIZE)
 		position = vc2Screen - size - Vector2(FLT_MARGIN, FLT_MARGIN)
@@ -157,16 +213,16 @@ func _heading() -> float:
 
 
 func _scale() -> float:
-	return fltZoom if bolFull else FLT_MINI_SIZE / FLT_MINI_METRES
+	return fltZoom if _is_big() else FLT_MINI_SIZE / FLT_MINI_METRES
 
 
 ## Scene metres (x, z) to the frame's pixels. The minimap has you a little below its middle,
 ## facing up.
 func _to_frame() -> Transform2D:
-	var fltTurn: float = 0.0 if bolFull else -_heading()
+	var fltTurn: float = 0.0 if _is_big() else -_heading()
 	var vc2Middle: Vector2 = Vector2(nodCamera.global_position.x, nodCamera.global_position.z)
 	var vc2At: Vector2 = size * Vector2(0.5, 0.62)
-	if bolFull:
+	if _is_big():
 		vc2Middle = Vector2(nodOrigin.scene_x(fltCentreX), nodOrigin.scene_z(fltCentreZ))
 		vc2At = size * 0.5
 	var trnOut: Transform2D = Transform2D(fltTurn, Vector2(_scale(), _scale()), 0.0, Vector2.ZERO)
@@ -182,8 +238,9 @@ func _place_districts() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(Ui.COL_CARD, 0.92 if bolFull else 0.75))
-	draw_rect(Rect2(Vector2(-1.0, -1.0), size + Vector2(2.0, 2.0)), Color(Ui.COL_EDGE, 0.85), false, 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Ui.COL_CARD, 0.92 if _is_big() else 0.75))
+	if nodSlot == null or bolFull:
+		draw_rect(Rect2(Vector2(-1.0, -1.0), size + Vector2(2.0, 2.0)), Color(Ui.COL_EDGE, 0.85), false, 2.0)
 
 
 ## Stations, drain entrances, your parked vehicles, and you, at the same size at any scale.
@@ -208,7 +265,7 @@ func _draw_marks() -> void:
 			if rctSeen.has_point(vc2P):
 				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(0.0, -9.0), vc2P + Vector2(9.0, 0.0), vc2P + Vector2(0.0, 9.0), vc2P + Vector2(-9.0, 0.0)]), Ui.COL_CARD)
 				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(0.0, -7.0), vc2P + Vector2(7.0, 0.0), vc2P + Vector2(0.0, 7.0), vc2P + Vector2(-7.0, 0.0)]), COL_LANDMARK)
-				if bolFull and fltZoom >= FLT_NAMES_BIG:
+				if _is_big() and fltZoom >= FLT_NAMES_BIG:
 					var fntName: Font = get_theme_default_font()
 					var vc2At: Vector2 = vc2P + Vector2(12.0, 5.0)
 					nodMarks.draw_string_outline(fntName, vc2At, arrLandmark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE, 5, Color(Ui.COL_CARD, 0.9))
@@ -218,17 +275,12 @@ func _draw_marks() -> void:
 			if rctSeen.has_point(vc2P):
 				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(-8.0, -8.0), vc2P + Vector2(8.0, -8.0), vc2P + Vector2(0.0, 9.0)]), Ui.COL_CARD)
 				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(-6.0, -7.0), vc2P + Vector2(6.0, -7.0), vc2P + Vector2(0.0, 6.0)]), COL_PIZZA)
+	_draw_jobs(trnMap, rctSeen)
 	_draw_target(trnMap)
-	if nodPlayer.bolPlaying:
-		for intI: int in CityPlayer.ARR_VEHICLES:
-			if nodPlayer.arrPlaced[intI] and intI != nodPlayer.intMode:
-				var vc3At: Vector3 = nodPlayer._body(intI).global_position
-				var vc2P: Vector2 = trnMap * Vector2(vc3At.x, vc3At.z)
-				if rctSeen.has_point(vc2P):
-					nodMarks.draw_circle(vc2P, 4.5, Ui.COL_CARD)
-					nodMarks.draw_circle(vc2P, 3.5, Ui.COL_ACCENT)
 	var vc2You: Vector2 = trnMap * Vector2(nodCamera.global_position.x, nodCamera.global_position.z)
-	var fltFacing: float = _heading() if bolFull else 0.0
+	if nodPlayer.bolPlaying:
+		_draw_vehicles(trnMap, rctSeen, vc2You)
+	var fltFacing: float = _heading() if _is_big() else 0.0
 	var pckArrow: PackedVector2Array = PackedVector2Array()
 	for vc2Corner: Vector2 in [Vector2(0.0, -11.0), Vector2(7.0, 8.0), Vector2(0.0, 4.0), Vector2(-7.0, 8.0)]:
 		pckArrow.append(vc2You + vc2Corner.rotated(fltFacing))
@@ -239,7 +291,7 @@ func _draw_marks() -> void:
 
 ## Street names along the streets, on the full map once there is room for them.
 func _draw_names(trnMap: Transform2D, rctSeen: Rect2) -> void:
-	if not bolFull or fltZoom < FLT_NAMES_BIG:
+	if not _is_big() or fltZoom < FLT_NAMES_BIG:
 		return
 	var fntName: Font = get_theme_default_font()
 	for vc2iCell: Vector2i in dicCells:
@@ -260,41 +312,98 @@ func _draw_names(trnMap: Transform2D, rctSeen: Rect2) -> void:
 	nodMarks.draw_set_transform(Vector2.ZERO)
 
 
-## The way to the test delivery's door.
+## Your parked vehicles, with their names on the big maps: not on top of you, and one under the
+## other where they stand together.
+func _draw_vehicles(trnMap: Transform2D, rctSeen: Rect2, vc2You: Vector2) -> void:
+	var arrNamed: Array[Vector2] = []
+	for intI: int in CityPlayer.ARR_VEHICLES:
+		if not nodPlayer.arrPlaced[intI] or intI == nodPlayer.intMode:
+			continue
+		var vc3At: Vector3 = nodPlayer._body(intI).global_position
+		var vc2P: Vector2 = trnMap * Vector2(vc3At.x, vc3At.z)
+		if not rctSeen.has_point(vc2P):
+			continue
+		nodMarks.draw_circle(vc2P, 4.5, Ui.COL_CARD)
+		nodMarks.draw_circle(vc2P, 3.5, Ui.COL_ACCENT)
+		if not _is_big() or vc2P.distance_to(vc2You) < 24.0:
+			continue
+		var vc2Name: Vector2 = vc2P + Vector2(9.0, 5.0)
+		for vc2Other: Vector2 in arrNamed:
+			if absf(vc2Other.x - vc2Name.x) < 80.0 and absf(vc2Other.y - vc2Name.y) < 16.0:
+				vc2Name.y = vc2Other.y + 16.0
+		arrNamed.append(vc2Name)
+		_draw_label(vc2Name, CityPlayer.STR_NAMES[intI].capitalize(), 14, Ui.COL_ACCENT)
+
+
+## Text with a dark edge, to be read over the streets.
+func _draw_label(vc2At: Vector2, strText: String, intSize: int, colText: Color) -> void:
+	var fntName: Font = get_theme_default_font()
+	nodMarks.draw_string_outline(fntName, vc2At, strText, HORIZONTAL_ALIGNMENT_LEFT, -1, intSize, 6, Ui.COL_CARD)
+	nodMarks.draw_string(fntName, vc2At, strText, HORIZONTAL_ALIGNMENT_LEFT, -1, intSize, colText)
+
+
+## The way to your waypoint.
 func _draw_route(trnMap: Transform2D) -> void:
-	if nodDelivery == null:
+	if nodWaypoint == null:
 		return
-	var pckLine: PackedVector2Array = trnMap * nodDelivery.route_points()
+	var pckLine: PackedVector2Array = trnMap * nodWaypoint.route_points()
 	if pckLine.size() >= 2:
 		nodMarks.draw_polyline(pckLine, Color(Ui.COL_CARD, 0.8), 7.0)
 		nodMarks.draw_polyline(pckLine, COL_ROUTE, 4.0)
 
 
-## Its door: a pin, held at the edge of the map when it is further out, with the address on the
-## full map.
-func _draw_target(trnMap: Transform2D) -> void:
-	if nodDelivery == null or nodDelivery.target() == null:
+## The deliveries: a numbered square at each door.
+func _draw_jobs(trnMap: Transform2D, rctSeen: Rect2) -> void:
+	if nodDelivery == null:
 		return
-	var objTarget: CityAddresses.Address = nodDelivery.target()
-	var vc2P: Vector2 = trnMap * Vector2(nodOrigin.scene_x(objTarget.fltX), nodOrigin.scene_z(objTarget.fltZ))
-	vc2P = vc2P.clamp(Vector2(10.0, 10.0), size - Vector2(10.0, 10.0))
-	nodMarks.draw_circle(vc2P, 8.0, Ui.COL_CARD)
-	nodMarks.draw_circle(vc2P, 6.0, COL_ROUTE)
-	nodMarks.draw_circle(vc2P, 2.5, Color.WHITE)
-	if bolFull:
-		var fntName: Font = get_theme_default_font()
-		nodMarks.draw_string_outline(fntName, vc2P + Vector2(14.0, 6.0), objTarget.strAddress, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Ui.COL_CARD)
-		nodMarks.draw_string(fntName, vc2P + Vector2(14.0, 6.0), objTarget.strAddress, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
+	var fntName: Font = get_theme_default_font()
+	for intI: int in range(nodDelivery.arrJobs.size()):
+		var objJob: CityAddresses.Address = nodDelivery.arrJobs[intI]
+		if objJob == null:
+			continue
+		var vc2P: Vector2 = _pin(trnMap, objJob)
+		if not rctSeen.has_point(vc2P):
+			continue
+		nodMarks.draw_rect(Rect2(vc2P - Vector2(11.0, 11.0), Vector2(22.0, 22.0)), Ui.COL_CARD)
+		nodMarks.draw_rect(Rect2(vc2P - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), COL_JOB)
+		nodMarks.draw_string(fntName, vc2P + Vector2(-9.0, 6.0), str(intI + 1), HORIZONTAL_ALIGNMENT_CENTER, 18.0, 16, Ui.COL_CARD)
 
 
-# ---------------------------------------------------------------- the full map's controls
+## Your waypoint: a ringed pin, held at the edge of the map when it is further out, with its name
+## on the big maps.
+func _draw_target(trnMap: Transform2D) -> void:
+	if nodWaypoint == null or nodWaypoint.target() == null:
+		return
+	var objTarget: CityAddresses.Address = nodWaypoint.target()
+	var vc2P: Vector2 = _pin(trnMap, objTarget).clamp(Vector2(16.0, 16.0), size - Vector2(16.0, 16.0))
+	nodMarks.draw_arc(vc2P, 15.0, 0.0, TAU, 32, Ui.COL_CARD, 6.0, true)
+	nodMarks.draw_arc(vc2P, 15.0, 0.0, TAU, 32, COL_ROUTE, 3.0, true)
+	if nodWaypoint.bolSpot:
+		nodMarks.draw_circle(vc2P, 5.0, Color.WHITE)
+	if _is_big():
+		var fltWide: float = get_theme_default_font().get_string_size(objTarget.strAddress, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		# On its left if there is no room on the right.
+		var fltLeft: float = 21.0 if vc2P.x + 21.0 + fltWide < size.x else -21.0 - fltWide
+		_draw_label(vc2P + Vector2(fltLeft, 6.0), objTarget.strAddress, 17, Color.WHITE)
+
+
+## Where an address is in the frame.
+func _pin(trnMap: Transform2D, objAt: CityAddresses.Address) -> Vector2:
+	return trnMap * Vector2(nodOrigin.scene_x(objAt.fltX), nodOrigin.scene_z(objAt.fltZ))
+
+
+# ---------------------------------------------------------------- the big maps' controls
 
 func _gui_input(evInput: InputEvent) -> void:
-	if not bolFull:
+	if not _is_big():
 		return
 	if evInput is InputEventMouseButton:
 		var evButton: InputEventMouseButton = evInput as InputEventMouseButton
 		if evButton.button_index == MOUSE_BUTTON_LEFT:
+			if evButton.pressed:
+				fltDragged = 0.0
+			elif bolDragging and fltDragged < FLT_CLICK:
+				click(evButton.position)
 			bolDragging = evButton.pressed
 		elif evButton.pressed and evButton.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom(FLT_ZOOM_STEP, evButton.position)
@@ -302,16 +411,38 @@ func _gui_input(evInput: InputEvent) -> void:
 			_zoom(1.0 / FLT_ZOOM_STEP, evButton.position)
 		accept_event()
 	elif evInput is InputEventMouseMotion and bolDragging:
-		var vc2Moved: Vector2 = (evInput as InputEventMouseMotion).relative / fltZoom
-		fltCentreX -= vc2Moved.x
-		fltCentreZ -= vc2Moved.y
+		var vc2Moved: Vector2 = (evInput as InputEventMouseMotion).relative
+		fltDragged += vc2Moved.length()
+		if fltDragged >= FLT_CLICK:
+			bolCentred = false
+			fltCentreX -= vc2Moved.x / fltZoom
+			fltCentreZ -= vc2Moved.y / fltZoom
 		accept_event()
+
+
+## A click on a big map at vc2At (in the frame): takes your waypoint away, or sets it to a
+## delivery's door or to the spot.
+func click(vc2At: Vector2) -> void:
+	if nodWaypoint == null:
+		return
+	var trnMap: Transform2D = _to_frame()
+	if nodWaypoint.target() != null and _pin(trnMap, nodWaypoint.target()).distance_to(vc2At) < FLT_PIN:
+		nodWaypoint.clear()
+		return
+	if nodDelivery != null:
+		for objJob: CityAddresses.Address in nodDelivery.arrJobs:
+			if objJob != null and _pin(trnMap, objJob).distance_to(vc2At) < FLT_PIN:
+				nodWaypoint.go_to(objJob)
+				return
+	var vc2Scene: Vector2 = trnMap.affine_inverse() * vc2At
+	nodWaypoint.go_to_spot(nodOrigin.world_x(vc2Scene.x), nodOrigin.world_z(vc2Scene.y))
 
 
 ## Zooms by fltTimes, keeping what is under vc2At (in the frame) where it is.
 func _zoom(fltTimes: float, vc2At: Vector2) -> void:
 	var fltNew: float = clampf(fltZoom * fltTimes, FLT_ZOOM_MIN, FLT_ZOOM_MAX)
-	var vc2Off: Vector2 = (vc2At - size * 0.5) * (1.0 / fltZoom - 1.0 / fltNew)
+	# With you kept in the middle, that is what stays put.
+	var vc2Off: Vector2 = Vector2.ZERO if nodSlot != null and bolCentred else (vc2At - size * 0.5) * (1.0 / fltZoom - 1.0 / fltNew)
 	fltCentreX += vc2Off.x
 	fltCentreZ += vc2Off.y
 	fltZoom = fltNew
@@ -360,9 +491,9 @@ func _add(objData: CityCellData) -> void:
 	dicCells[objData.vc2iCell] = nodCell
 
 
-## The full map: lays out the missing districts in view, nearest the middle first.
+## The big maps: lays out the missing districts in view, nearest the middle first.
 func _start_tasks() -> void:
-	if not bolFull or dicTasks.size() >= INT_TASKS:
+	if not _is_big() or dicTasks.size() >= INT_TASKS:
 		return
 	var fltCell: float = objLayout.fltCell
 	var vc2Half: Vector2 = size * 0.5 / fltZoom
@@ -391,8 +522,8 @@ func _lay_out(vc2iCell: Vector2i, intFor: int) -> void:
 
 ## Squared distance (in cells) from the middle of what the map shows.
 func _from_centre(vc2iCell: Vector2i) -> float:
-	var fltX: float = fltCentreX if bolFull else nodOrigin.world_x(nodCamera.global_position.x)
-	var fltZ: float = fltCentreZ if bolFull else nodOrigin.world_z(nodCamera.global_position.z)
+	var fltX: float = fltCentreX if _is_big() else nodOrigin.world_x(nodCamera.global_position.x)
+	var fltZ: float = fltCentreZ if _is_big() else nodOrigin.world_z(nodCamera.global_position.z)
 	var fltDx: float = float(vc2iCell.x) + 0.5 - fltX / objLayout.fltCell
 	var fltDz: float = float(vc2iCell.y) + 0.5 - fltZ / objLayout.fltCell
 	return fltDx * fltDx + fltDz * fltDz

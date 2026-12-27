@@ -12,7 +12,8 @@ extends Node3D
 ## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 shows or hides the overlay
 ## (hidden when the world starts; its list of keys is part of it).
 ## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
-## car. M opens the full map and N hides the minimap (CityMapView).
+## car. M opens the full map and N hides the minimap (CityMapView). P holds up the phone (CityPhone):
+## the map with the deliveries, and calling your vehicles; the game runs on behind it.
 ## The loading cover waits for the first ring of cells round the camera.
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
@@ -36,7 +37,7 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var vc3StartPosition: Vector3 = Vector3(0.0, 60.0, 120.0)
 @export var vc3StartLookAt: Vector3 = Vector3(0.0, 0.0, 0.0)
 @export_group("Debug")
-## Tools for trying things out, not for the game itself. G: a random address near you, with the
+## Tools for trying things out, not for the game itself. G: a new delivery near you, with the
 ## way to it on the map (CityDelivery).
 @export var bolDebugTools: bool = false
 
@@ -59,8 +60,10 @@ var nodRain: CityRain
 var nodSound: CitySound
 var nodSoundSpots: CitySoundSpots
 var nodMap: CityMapView
-## The test delivery (null unless bolDebugTools is on).
+## Where you are heading, and the test deliveries.
+var nodWaypoint: CityWaypoint
 var nodDelivery: CityDelivery
+var nodPhone: CityPhone
 var objLayout: CityLayout
 var resEnv: Environment
 var bolHud: bool = false
@@ -177,11 +180,14 @@ func _ready() -> void:
 		nodPlayer.name = "CityPlayer"
 		add_child(nodPlayer)
 	nodPlayer.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodTrains)
-	if bolDebugTools:
-		nodDelivery = CityDelivery.new()
-		nodDelivery.name = "Delivery"
-		add_child(nodDelivery)
-		nodDelivery.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer)
+	nodWaypoint = CityWaypoint.new()
+	nodWaypoint.name = "Waypoint"
+	add_child(nodWaypoint)
+	nodWaypoint.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer)
+	nodDelivery = CityDelivery.new()
+	nodDelivery.name = "Delivery"
+	add_child(nodDelivery)
+	nodDelivery.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint)
 	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
 		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
 
@@ -266,12 +272,27 @@ func _make_ui() -> void:
 	nodCompass.name = "Compass"
 	nodCompass.setup(nodCamera, nodOrigin)
 	nodLayer.add_child(nodCompass)
+	nodPhone = CityPhone.new()
+	nodPhone.name = "Phone"
+	nodPhone.setup(nodPlayer, nodNightClock)
+	nodLayer.add_child(nodPhone)
 	nodMap = CityMapView.new()
 	nodMap.name = "Map"
 	nodMap.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer)
 	nodMap.nodDelivery = nodDelivery
-	nodLayer.add_child(nodMap)
+	nodMap.nodWaypoint = nodWaypoint
+	nodLayer.add_child(nodMap) # After the phone: it draws the phone's map over it.
 	nodMap.closed.connect(_on_map_closed)
+	nodPhone.raised.connect(func(bolRaised: bool) -> void:
+		nodMap.bolPhoneUp = bolRaised
+		nodCamera.bolMouseFree = bolRaised
+		nodCamera.bolLooking = false)
+	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
+	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery)
+	nodPhone.add_app(nodMapApp)
+	var nodVehiclesApp: PhoneVehiclesApp = PhoneVehiclesApp.new()
+	nodVehiclesApp.setup(nodPlayer)
+	nodPhone.add_app(nodVehiclesApp)
 	nodPlayer.make_ui(nodLayer)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
@@ -372,11 +393,11 @@ func _hud_text() -> String:
 			float(dicHudCell.get("density", 0.0)), strLand, _people_text(vc2iCell, fltX, fltZ)],
 		"Cells %d built, %d being made, %d kept (%.0f MB) (ring %.1f km)   ·   origin shifts %d, origin at %s, %s" % [nodStreamer.loaded_count(),
 			nodStreamer.pending_count(), nodStreamer.cached_count(), nodStreamer.cache_mb(), nodStreamer.fltRing / 1000.0, nodOrigin.intShifts, _big(float(nodOrigin.intOriginX)), _big(float(nodOrigin.intOriginZ))],
-		"F street / fly  ·  E on / off  ·  V vehicles  ·  M map  ·  N minimap",
+		"F street / fly  ·  E on / off  ·  P phone  ·  V lock the view (driving)  ·  M map  ·  N minimap",
 		"B borders  ·  T teleport  ·  U underground %s  ·  R ride  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide" % ("ON" if nodCamera.bolUnderground else "off"),
 	]
 	if bolDebugTools:
-		arrLines.append("Debug: G random address and the way there")
+		arrLines.append("Debug: G new delivery and the way there")
 	if nodTrains != null and nodTrains.riding():
 		arrLines.append(nodTrains.ride_text())
 	return "\n".join(arrLines)
@@ -401,7 +422,12 @@ func _unhandled_input(evInput: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			nodMap.close_full()
 		return
-	if evInput.is_action_pressed("city_pause"):
+	if evInput.is_action_pressed("city_phone"):
+		nodPhone.toggle()
+	elif evInput.is_action_pressed("city_pause") and nodPhone.bolUp:
+		get_viewport().set_input_as_handled()
+		nodPhone.put_away()
+	elif evInput.is_action_pressed("city_pause"):
 		get_viewport().set_input_as_handled()
 		_pause()
 	elif evInput.is_action_pressed("city_map"):
@@ -410,7 +436,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodMap.bolMini = not nodMap.bolMini
 	elif evInput.is_action_pressed("city_play"):
 		nodPlayer.toggle_play()
-	elif evInput.is_action_pressed("city_address") and nodDelivery != null:
+	elif evInput.is_action_pressed("city_address") and bolDebugTools:
 		nodDelivery.pick()
 	elif evInput.is_action_pressed("city_borders"):
 		bolBorders = not bolBorders
@@ -440,6 +466,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 
 
 func _open_map() -> void:
+	nodPhone.put_away()
 	nodCamera.set_process(false)
 	nodCamera.vc3Velocity = Vector3.ZERO
 	nodCamera.bolLooking = false
@@ -455,6 +482,7 @@ func _on_map_closed() -> void:
 
 
 func _open_teleport() -> void:
+	nodPhone.put_away()
 	nodCamera.set_process(false)
 	nodPlayer.bolInputEnabled = false
 	nodCamera.vc3Velocity = Vector3.ZERO

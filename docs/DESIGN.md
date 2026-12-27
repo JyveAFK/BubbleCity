@@ -1038,7 +1038,7 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   solid railings. A car that gets below the ground anyway is put back on the road.
 - **Water** (swimming and the jetski, Jyve 2026-12-27; tested in Godot in the cloud): the hoverbike crosses it.
   The car and bicycle sink for a moment and are put back on the nearest road. On foot you swim (Shift: faster),
-  mountain lakes included. F over open water starts you in it with the jetski alongside; V brings the jetski to
+  mountain lakes included. F over open water starts you in it with the jetski alongside; the phone brings the jetski to
   a swimmer, E gets on and off. Backspace with no road near leaves you swimming there.
 - **Out of the water**: walk up a beach, or swim against an edge up to 1.95 m over the water
   (`WalkController.fltClimbReach`): piers, quays, low country banks, and where the parapet opens for a bridge.
@@ -1053,6 +1053,23 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   map lays out districts past the built ring on worker threads.
 - **Not yet**: street names and addresses on the map (M6), sounds for the vehicles, collision for trees,
   traffic and damage (M10).
+
+### Phone, waypoint and view lock (as built)
+
+Jyve, 2026-12-27; tested in Godot in the cloud. In `game/ui/phone/`, `city_waypoint.gd` and `city_player.gd`.
+
+- **Phone**: P (D-pad up) holds it up on the right; P or Esc puts it away. The game runs on and the keys still
+  drive; only the mouse is the phone's. Tab was taken (it frees the mouse). Each screen is a `PhoneApp`.
+- **Map app**: the city's own map, with you kept in the middle until you drag it. Click a delivery's number or
+  any spot to set the waypoint; click its pin to clear it. The full map (M) takes clicks too. There is no route
+  to a waypoint over 4 km off until you get nearer, only its pin.
+- **Vehicles app**: a button each, greyed out with the reason if one can't come ("Needs water", "Slow down
+  first", "No room here"). They no longer come all at once, except when F or a teleport puts you down.
+- **Pad**: the D-pad steps through the phone's buttons, X presses, Start puts it away. It can't click a spot on
+  the map; "Next delivery" steps through the deliveries instead.
+- **View**: in a vehicle, what you look round turns with the vehicle, holds for 1.5 seconds and drifts back over
+  about 4 (`FLT_LOOK_HOLD`, `FLT_DRIFT`, `FLT_DRIFT_MAX` in `city_player.gd`). V (R3) locks it where it is; you can
+  still move it with the mouse. V again, or getting off, lets it go.
 
 ### M6 points of interest (as built)
 
@@ -1069,8 +1086,9 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - **Pizza shops**: one in every 3 by 3 districts (`CitySettings.intPizzaSpacing`), a shop or a low
   building's ground floor, with an awning and a glowing slice over the door.
 - **Maps**: pizza shops on both, street names on the full map once zoomed in.
-- **Test delivery** (`city_delivery.gd`, `city_route.gd`): tick `bolDebugTools` on the World node, then G picks
-  a random address 250 m to 1.5 km away, with a beam at the door and the route on both maps.
+- **Test deliveries** (`city_delivery.gd`, `city_waypoint.gd`, `city_route.gd`): three random addresses 250 m to
+  1.5 km away, numbered on the maps. Pick one there for a beam at the door and the route. With `bolDebugTools`
+  ticked on the World node, G picks a new one.
 - **Open**: parking at pizza shops, several doors to a tower, one-way streets in routes.
 
 **Single landmark buildings** (`city_landmarks.gd`, `city_landmark_mesh.gd`; not run in Godot when written):

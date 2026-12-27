@@ -14,6 +14,10 @@ extends Node3D
 ##   bicycle and car sink, and you are put back on the nearest road.
 ## - The car stays out of the drains: posts and railings keep it out of the trenches, and if it
 ##   gets below the ground some other way it is put back on the road.
+## - In a vehicle the view swings back behind it slowly once you stop looking round; V locks it
+##   where you have put it, turning with the vehicle, until V again or you get off.
+## - The vehicles come when asked for on the phone (CityPhone): why_not() says if one can't,
+##   bring_vehicle() brings it.
 ## - Positions that must last (where to be put, the last safe spot) are world metres; the rest
 ##   are scene positions, moved with the floating origin.
 ##
@@ -42,12 +46,20 @@ const ARR_PARK_CAR: Array[float] = [0.0, -5.0, -8.5, 0.0, 0.0]
 const FLT_GET_OFF_SPEED: float = 4.0
 ## This far below the ground counts as underground, metres.
 const FLT_UNDERGROUND: float = 2.5
-## The camera swings back behind a vehicle this long after you last looked round, seconds.
+## In a vehicle the view stays where you turned it this long after you last looked round, seconds.
 const FLT_LOOK_HOLD: float = 1.5
+## Then it drifts back behind: the share of the way it goes a second, its fastest (radians a
+## second), and how long it takes to get going, seconds. Smaller, smaller and longer: gentler.
+const FLT_DRIFT: float = 0.9
+const FLT_DRIFT_MAX: float = 0.6
+const FLT_DRIFT_START: float = 1.0
 const FLT_CAM_PITCH: float = -0.2
 const FLT_MOUSE_TURN: float = 0.0025
 ## Radians a second with the pad's right stick.
 const FLT_STICK_TURN: float = 2.6
+## The other places a vehicle called on its own may stand, if its usual one (ARR_PARK) is taken:
+## this much further out, metres.
+const FLT_PARK_FURTHER: float = 5.0
 ## Seconds in the water before being put back on the road.
 const FLT_SINK_TIME: float = 1.2
 ## Seconds to wait for the city at a new spot before giving up.
@@ -85,6 +97,8 @@ var arrPlaced: Array[bool] = [false, false, false, false, false]
 var intMode: int = Mode.FOOT
 ## Off while a popup or the full map has the keys.
 var bolInputEnabled: bool = true
+## On while the phone is up: the mouse is its, so it doesn't turn the view. The keys still drive.
+var bolMouseFree: bool = false
 ## True on the ground (F), false with the fly camera.
 var bolPlaying: bool = false
 var bolRiding: bool = false
@@ -122,6 +136,14 @@ var fltCamYaw: float = 0.0
 var fltCamPitch: float = FLT_CAM_PITCH
 var fltCamDistance: float = 4.0
 var fltLookHold: float = 0.0
+## In a vehicle the view is these two together: the way it goes by itself, following the vehicle
+## (radians, world), and how far you have looked round from that.
+var fltCamBehind: float = 0.0
+var fltLookYaw: float = 0.0
+## V: the view stays as far round as you put it.
+var bolViewLocked: bool = false
+## How far the drift back has got going, 0 to 1.
+var fltDrift: float = 0.0
 ## The floating origin has just moved everything, the camera too (see _on_origin_shifted).
 var bolShifted: bool = false
 
@@ -186,8 +208,7 @@ func toggle_play() -> void:
 	nodCamera.bolLooking = false
 	nodCamera.set_process_unhandled_input(false)
 	capture_mouse()
-	fltCamYaw = nodCamera.fltYaw
-	fltCamPitch = FLT_CAM_PITCH
+	_set_view(nodCamera.fltYaw)
 	var vc3Cam: Vector3 = nodCamera.global_position
 	var fltX: float = nodOrigin.world_x(vc3Cam.x)
 	var fltZ: float = nodOrigin.world_z(vc3Cam.z)
@@ -224,7 +245,7 @@ func stop_playing() -> void:
 
 ## Takes the mouse for looking round (after a menu, too).
 func capture_mouse() -> void:
-	if bolPlaying:
+	if bolPlaying and not bolMouseFree:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -369,6 +390,11 @@ func _use(intNew: int) -> void:
 	fltSink = 0.0
 	fltFalling = 0.0
 	fltCamDistance = minf(fltCamDistance, ARR_CAM_DISTANCE[intMode])
+	# From the way you were looking it swings behind at once: only looking round holds it.
+	fltCamBehind = fltCamYaw
+	fltLookYaw = 0.0
+	fltLookHold = 0.0
+	bolViewLocked = false
 
 
 func _put(intWhich: int, vc3Ground: Vector3, fltHeading: float) -> void:
@@ -653,9 +679,7 @@ func _try_place(fltDelta: float) -> void:
 	bolWaiting = false
 	_put(intMode, varFloor, fltPlaceHeading)
 	_set_live(intMode, true)
-	fltCamYaw = fltPlaceHeading
-	fltCamPitch = FLT_CAM_PITCH
-	fltLookHold = 0.0
+	_set_view(fltPlaceHeading)
 	if bolPlaceVehicles:
 		bring_vehicles()
 
@@ -680,9 +704,7 @@ func _place_in_water() -> void:
 	var fltWater: float = CityGen.water_height(fltPlaceX, fltPlaceZ)
 	_put(Mode.FOOT, _float_at(Vector3(nodOrigin.scene_x(fltPlaceX), fltWater, nodOrigin.scene_z(fltPlaceZ))), fltPlaceHeading)
 	_set_live(Mode.FOOT, true)
-	fltCamYaw = fltPlaceHeading
-	fltCamPitch = FLT_CAM_PITCH
-	fltLookHold = 0.0
+	_set_view(fltPlaceHeading)
 	_bring_jetski(fltWater)
 
 
@@ -693,7 +715,8 @@ func _float_at(vc3Surface: Vector3) -> Vector3:
 
 
 ## The jetski to the swimmer's side (or ahead or behind, if there is no room there).
-func _bring_jetski(fltWater: float) -> void:
+## False if there is no room at all.
+func _bring_jetski(fltWater: float) -> bool:
 	var vc3Here: Vector3 = Vector3(nodWalker.global_position.x, fltWater, nodWalker.global_position.z)
 	var fltHeading: float = nodWalker.fltHeading
 	var basHeading: Basis = Basis(Vector3.UP, fltHeading)
@@ -707,8 +730,9 @@ func _bring_jetski(fltWater: float) -> void:
 			continue
 		_set_live(Mode.JETSKI, false)
 		_put(Mode.JETSKI, vc3Spot, fltHeading)
-		return
+		return true
 	say("No room for the jetski here")
+	return false
 
 
 ## Where the first solid thing below vc3From is (down to height fltTo), or null.
@@ -771,37 +795,120 @@ func _nearest_road(fltX: float, fltZ: float) -> Array[float]:
 	return arrOut
 
 
-## V: parks the vehicles you aren't on near you, in line with the way you face. Below the
-## ground the car stays behind. In the water it is the jetski that comes, and only then.
+## Parks the vehicles you aren't on near you (F, teleport), in line with the way you face. Below
+## the ground the car stays behind. In the water it is the jetski that comes, and only then.
 func bring_vehicles() -> void:
-	if not bolPlaying or bolWaiting or bolRiding:
-		return
 	if in_water():
 		if intMode == Mode.FOOT and not nodWalker.bolClimbing:
 			_bring_jetski(nodWalker.fltWaterY)
 		return
-	var vc3Here: Vector3 = _body(intMode).global_position
-	var bolBelow: bool = vc3Here.y < CityGen.ground_height(nodOrigin.world_x(vc3Here.x), nodOrigin.world_z(vc3Here.z)) - FLT_UNDERGROUND
-	var fltHeading: float = _body(intMode).global_rotation.y
-	var vc3Ahead: Vector3 = -Basis(Vector3.UP, fltHeading).z
-	var vc3Eye: Vector3 = vc3Here + Vector3.UP
 	for intI: int in ARR_VEHICLES:
-		if intI == intMode or intI == Mode.JETSKI or (bolBelow and intI == Mode.CAR):
+		if _cannot_come(intI) != "":
 			continue
-		var fltOffset: float = ARR_PARK_CAR[intI] if intMode == Mode.CAR else ARR_PARK[intI]
-		var fltRoom: float = ARR_END[intI] + 0.2
-		var vc3Way: Vector3 = vc3Ahead * signf(fltOffset)
-		var fltFar: float = absf(fltOffset)
-		var dicWall: Dictionary = _ray(vc3Eye, vc3Eye + vc3Way * (fltFar + fltRoom))
-		if not dicWall.is_empty():
-			fltFar = vc3Eye.distance_to(dicWall["position"]) - fltRoom
-			if fltFar < ARR_END[intI] + ARR_END[intMode] + 0.3:
-				continue # No room that way.
-		var varFloor: Variant = _floor(vc3Eye + vc3Way * fltFar + Vector3.UP, vc3Here.y - 8.0)
-		if varFloor == null:
+		var varSpot: Variant = _parking_spot(intI, _park_offset(intI))
+		if varSpot != null:
+			_park(intI, varSpot)
+
+
+## The phone's button: brings one vehicle to you. True if it came.
+func bring_vehicle(intWhich: int) -> bool:
+	if why_not(intWhich) != "":
+		return false
+	if intWhich == Mode.JETSKI:
+		return _bring_jetski(nodWalker.fltWaterY)
+	var varSpot: Variant = _free_spot(intWhich)
+	if varSpot == null:
+		return false
+	_park(intWhich, varSpot)
+	return true
+
+
+## Why a vehicle can't come to you now, in a few words for the phone; "" if it can.
+func why_not(intWhich: int) -> String:
+	if not bolPlaying:
+		return "Get down to the street first (%s)" % GameSettings.binding_text("city_play")
+	if bolRiding:
+		return "Not on the train"
+	if bolWaiting or bolHeld:
+		return "Building the city here..."
+	var strWhy: String = _cannot_come(intWhich)
+	if strWhy != "":
+		return strWhy
+	if intMode != Mode.FOOT and _speed(intMode) > FLT_GET_OFF_SPEED:
+		return "Slow down first"
+	if intMode == Mode.FOOT and nodWalker.bolClimbing:
+		return "Not while climbing"
+	if intWhich != Mode.JETSKI and _free_spot(intWhich) == null:
+		return "No room here"
+	return ""
+
+
+## How far away a vehicle stands, metres, or NAN if it isn't anywhere yet.
+func vehicle_distance(intWhich: int) -> float:
+	if nodWalker == null or not arrPlaced[intWhich]:
+		return NAN
+	return _body(intWhich).global_position.distance_to(_body(intMode).global_position)
+
+
+## Why the place you are in keeps a vehicle away, or "".
+func _cannot_come(intWhich: int) -> String:
+	if intWhich == intMode:
+		return "You're on it"
+	if intWhich == Mode.JETSKI:
+		return "" if in_water() else "Needs water"
+	if in_water():
+		return "Needs dry land"
+	var vc3Here: Vector3 = _body(intMode).global_position
+	if intWhich == Mode.CAR and vc3Here.y < CityGen.ground_height(nodOrigin.world_x(vc3Here.x), nodOrigin.world_z(vc3Here.z)) - FLT_UNDERGROUND:
+		return "Doesn't fit down here"
+	return ""
+
+
+## Where a vehicle usually stands, metres ahead of you (negative: behind).
+func _park_offset(intWhich: int) -> float:
+	return ARR_PARK_CAR[intWhich] if intMode == Mode.CAR else ARR_PARK[intWhich]
+
+
+## The first spot ahead of or behind you with room for a vehicle and none of the others on it, or null.
+func _free_spot(intWhich: int) -> Variant:
+	var fltUsual: float = _park_offset(intWhich)
+	var fltFurther: float = fltUsual + signf(fltUsual) * FLT_PARK_FURTHER
+	for fltOffset: float in [fltUsual, -fltUsual, fltFurther, -fltFurther]:
+		var varSpot: Variant = _parking_spot(intWhich, fltOffset)
+		if varSpot != null and _is_free_of_vehicles(intWhich, varSpot):
+			return varSpot
+	return null
+
+
+## The ground fltOffset metres ahead of you, or nearer if something is in the way; null if there
+## is no room or no ground.
+func _parking_spot(intWhich: int, fltOffset: float) -> Variant:
+	var vc3Here: Vector3 = _body(intMode).global_position
+	var vc3Eye: Vector3 = vc3Here + Vector3.UP
+	var vc3Way: Vector3 = -Basis(Vector3.UP, _body(intMode).global_rotation.y).z * signf(fltOffset)
+	var fltRoom: float = ARR_END[intWhich] + 0.2
+	var fltFar: float = absf(fltOffset)
+	var dicWall: Dictionary = _ray(vc3Eye, vc3Eye + vc3Way * (fltFar + fltRoom))
+	if not dicWall.is_empty():
+		fltFar = vc3Eye.distance_to(dicWall["position"]) - fltRoom
+		if fltFar < ARR_END[intWhich] + ARR_END[intMode] + 0.3:
+			return null # No room that way.
+	return _floor(vc3Eye + vc3Way * fltFar + Vector3.UP, vc3Here.y - 8.0)
+
+
+## True if no other vehicle stands where this one would.
+func _is_free_of_vehicles(intWhich: int, vc3Spot: Vector3) -> bool:
+	for intI: int in ARR_VEHICLES:
+		if intI == intWhich or not arrPlaced[intI]:
 			continue
-		_set_live(intI, false)
-		_put(intI, varFloor, fltHeading)
+		if _body(intI).global_position.distance_to(vc3Spot) < ARR_END[intI] + ARR_END[intWhich] + 0.2:
+			return false
+	return true
+
+
+func _park(intWhich: int, vc3Spot: Vector3) -> void:
+	_set_live(intWhich, false)
+	_put(intWhich, vc3Spot, _body(intMode).global_rotation.y)
 
 
 # ---------------------------------------------------------------- getting on and off
@@ -949,7 +1056,7 @@ func _end_ride() -> void:
 	nodCamera.bolFrozen = true
 	nodCamera.set_process_unhandled_input(false)
 	var vc3Cam: Vector3 = nodCamera.global_position
-	fltCamYaw = nodCamera.fltYaw
+	_set_view(nodCamera.fltYaw)
 	place_at(nodOrigin.world_x(vc3Cam.x), nodOrigin.world_z(vc3Cam.z), vc3Cam.y, false, false)
 
 
@@ -961,22 +1068,57 @@ func _unhandled_input(evInput: InputEvent) -> void:
 	if evInput is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var vc2Moved: Vector2 = (evInput as InputEventMouseMotion).relative * FLT_MOUSE_TURN * GameSettings.fltMouseSensitivity
 		_look(-vc2Moved.x, -vc2Moved.y)
+	elif bolMouseFree and (evInput is InputEventMouseButton or evInput.is_action_pressed("fly_capture_mouse")):
+		pass # The phone is up.
 	elif evInput is InputEventMouseButton and evInput.is_pressed() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		capture_mouse()
 	elif evInput.is_action_pressed("fly_capture_mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 	elif evInput.is_action_pressed("move_use"):
 		use()
-	elif evInput.is_action_pressed("city_call"):
-		bring_vehicles()
+	elif evInput.is_action_pressed("city_view_lock"):
+		toggle_view_lock()
 	elif evInput.is_action_pressed("city_unstick"):
 		back_to_road()
 
 
 func _look(fltYaw: float, fltPitch: float) -> void:
 	fltCamYaw = wrapf(fltCamYaw + fltYaw, -PI, PI)
+	fltLookYaw = wrapf(fltLookYaw + fltYaw, -PI, PI)
 	fltCamPitch = clampf(fltCamPitch + fltPitch * (-1.0 if GameSettings.bolInvertY else 1.0), -1.35, 0.9)
 	fltLookHold = FLT_LOOK_HOLD
+	fltDrift = 0.0
+
+
+## The view straight behind something facing fltHeading.
+func _set_view(fltHeading: float) -> void:
+	fltCamYaw = fltHeading
+	fltCamBehind = fltHeading
+	fltLookYaw = 0.0
+	fltCamPitch = FLT_CAM_PITCH
+	fltLookHold = 0.0
+	fltDrift = 0.0
+
+
+## V: in a vehicle, keeps the view where you have turned it, or lets it drift back again.
+func toggle_view_lock() -> void:
+	if intMode == Mode.FOOT or bolWaiting:
+		return
+	bolViewLocked = not bolViewLocked
+	fltLookHold = 0.0
+	fltDrift = 0.0
+	say("View locked. %s: let it go" % GameSettings.binding_text("city_view_lock") if bolViewLocked else "View unlocked")
+
+
+## Turns the view with the vehicle, and lets what you looked round drift back.
+func _follow_heading(fltDelta: float, fltHeading: float) -> void:
+	fltCamBehind = lerp_angle(fltCamBehind, fltHeading, 1.0 - exp(-4.0 * fltDelta))
+	if not bolViewLocked and fltLookHold <= 0.0:
+		fltDrift = minf(fltDrift + fltDelta / FLT_DRIFT_START, 1.0)
+		fltLookYaw = move_toward(fltLookYaw, 0.0, minf(absf(fltLookYaw) * FLT_DRIFT, FLT_DRIFT_MAX) * fltDrift * fltDelta)
+		var fltUp: float = fltCamPitch - FLT_CAM_PITCH
+		fltCamPitch -= signf(fltUp) * minf(absf(fltUp) * FLT_DRIFT, FLT_DRIFT_MAX) * fltDrift * fltDelta
+	fltCamYaw = wrapf(fltCamBehind + fltLookYaw, -PI, PI)
 
 
 func _process(fltDelta: float) -> void:
@@ -1008,10 +1150,8 @@ func _follow(fltDelta: float) -> void:
 			_:
 				fltFast = _rolling(intMode).fltMaxSpeed
 		fltShare = clampf(_speed(intMode) / fltFast, 0.0, 1.0)
-		if fltLookHold <= 0.0 and _speed(intMode) > 0.5:
-			var fltEase: float = 1.0 - exp(-4.0 * fltDelta)
-			fltCamYaw = lerp_angle(fltCamYaw, atan2(trnBody.basis.z.x, trnBody.basis.z.z), fltEase)
-			fltCamPitch = lerpf(fltCamPitch, FLT_CAM_PITCH, fltEase * 0.5)
+		if _speed(intMode) > 0.5: # Standing still, look round as long as you like.
+			_follow_heading(fltDelta, atan2(trnBody.basis.z.x, trnBody.basis.z.z))
 	var vc3Target: Vector3 = trnBody.origin + Vector3.UP * ARR_CAM_HEIGHT[intMode]
 	if intMode == Mode.FOOT and nodWalker.bolSwimming and not nodWalker.bolClimbing:
 		vc3Target.y = nodWalker.fltWaterY + FLT_CAM_SWIM_HEIGHT
@@ -1041,7 +1181,7 @@ func _update_ui(fltDelta: float) -> void:
 	fltUiWait = 0.1
 	nodSpeed.text = ""
 	if bolPlaying and not bolRiding and not bolWaiting and intMode != Mode.FOOT:
-		nodSpeed.text = "%.0f km/h" % (_speed(intMode) * 3.6)
+		nodSpeed.text = "%.0f km/h%s" % [_speed(intMode) * 3.6, "  ·  view locked" if bolViewLocked else ""]
 	nodPrompt.text = _prompt()
 
 
@@ -1065,7 +1205,7 @@ func _prompt() -> String:
 		if nodWalker.bolBankTooHigh:
 			return "Too high to climb: find a pier, a low bank or a beach"
 		if intNear == Mode.FOOT:
-			return "%s: bring your jetski" % GameSettings.binding_text("city_call")
+			return "%s: call your jetski with your phone" % GameSettings.binding_text("city_phone")
 	if intNear != Mode.FOOT:
 		return "%s: get on the %s" % [GameSettings.binding_text("move_use"), STR_NAMES[intNear]] if intNear != Mode.CAR \
 			else "%s: get in the car" % GameSettings.binding_text("move_use")

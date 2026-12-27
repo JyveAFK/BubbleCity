@@ -23,7 +23,8 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 	"city_hud": "Show / hide the debug overlay", "city_underground": "Fly underground (drains)", "city_ride": "Board / leave a subway train",
 	"city_play": "Down to the street / fly", "move_forward": "Walk, drive forward", "move_back": "Back, brake",
 	"move_left": "Left", "move_right": "Right", "move_fast": "Run, boost", "move_jump": "Jump, thruster",
-	"move_slide": "Hoverbike slide", "move_use": "Get on / off", "city_call": "Bring your vehicles",
+	"move_slide": "Hoverbike slide", "move_use": "Get on / off", "city_phone": "Phone (map, vehicles)",
+	"city_view_lock": "Lock the view (driving)",
 	"city_unstick": "Back to the road", "city_map": "Map", "city_minimap": "Minimap on / off",
 }
 const STR_BUSES: Array[String] = ["Music", "Effects"]
