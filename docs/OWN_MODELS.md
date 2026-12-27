@@ -6,7 +6,8 @@ ignores, so they never go to GitHub. Anything you haven't swapped stays a placeh
 
 ## Swapping one
 
-1. In the editor, open the **Models** dock (beside the Inspector). It lists the 13 ids below.
+1. In the editor, open the **Models** dock. Its tab is beside the Inspector, Signals and Groups; if you can't see it, press the small arrow at
+   the end of those tabs. It lists the 13 ids below.
 2. Pick an id, then your `.glb`, `.tscn` or mesh next to **Model**. Or skip the dock: a file named after its id, such as
    `user_models/scenes/player/car.glb`, is found by itself.
 3. Open `game/models/model_showroom.tscn` and press **F6**. Left and Right go through all 13 as the game will show them, with
