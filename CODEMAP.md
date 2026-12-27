@@ -35,6 +35,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_route.gd`: the way along the streets between two spots, over the districts it is given (M6).
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
+- `city_shore_ways.gd`: ways out of the water along the waterfront: boat ramps, stairs and beaches where the parapet opens (`plan`, near the end of `make_cell`; `kept_spans` tells `CityStreets` where the parapet stays). Stored in `CityCellData.arrWaysOut`.
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
 - `city_highways.gd`: the big loops, as highways or giant walls: regions, whole routes (curve, height, ramps, crossings), interchanges and their one-way links, steeper and winding round the sides in the mountains; where walls stand, their gates and corners, and where downtown highways end at one; `near()` gives what reaches a district, `road_below()` the lane under a spot (docs/DESIGN.md "Highways and walls").
 - `city_highway_streets.gd`: fits a district's streets round the highways and giant walls: frontage roads, junctions where streets end, roads under the deck, ramp feet, cleared lots.
@@ -54,9 +55,11 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/player/ (getting around, M5)
 
 - `city_player.gd`: the hub. F to the street (or the highway below the camera, or into open water beside the jetski) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera (its slow drift back and V's lock: `_follow_heading`), bringing vehicles (`bring_vehicle`, `why_not`), being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
-- `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball with a smaller ball and other values.
+- `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball, with `handling/bicycle.tres`'s values.
 - `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains). `walk_controller.gd`: walking, jumping, stepping up kerbs, swimming and climbing out of the water (`fltClimbReach`: how high).
 - `jetski_controller.gd`: the jetski, on water only. `jetski_wake.gd` (+ `wake.gdshader`): its foam and spray.
+- `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `bicycle.tres`, `hoverbike.tres`, `jetski.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (car and bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`: which values there are.
+- `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all four without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6; it reads a handling file again when you save it.
 - `player_models.gd`: placeholder person, bicycle, hoverbike, car and jetski, built in code.
 
 ## game/world/ (turning the city into 3D)
@@ -72,6 +75,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_flora.gd`: where the placeholder trees and bushes go (M4b): a mix per green area in the city, `CityForest`'s rules out past it.
 - `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
 - `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
+- `city_shore_ways_mesh.gd`: meshes the ramps, stairs and beaches of `city_shore_ways.gd`, and their lamps, with collision.
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
 - `city_highway_mesh.gd`: meshes the highways in a district (decks, barriers, lines, lamps, pillars, ramps, interchange links) into the roads, markings, "highway" and collision surfaces.
 - `city_wall_mesh.gd`: meshes the giant walls (sides, walkway, buttresses, towers, gates) and the sea wall into the "highway" and collision surfaces; called by `city_highway_mesh.gd`.
@@ -124,10 +128,11 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Add building shapes for a people: a function in `city_people_mesh.gd` (or `_elves`, `_others`) and a line in its `OWN` and `build()`. Small parts on low buildings go in `Site.objTrim`, which is not drawn from afar. How often dragon towers turn up: `city_settings.tres`, "Peoples".
 - Change the walled blocks: how often, `fltWalledBlocks` in `city_settings.tres`, "Peoples"; sizes, heights and layout, `city_walled_blocks.gd`; a people's house tops, arch and gate towers, `_roof`, `_arch_line` and `_gate_tops` in `city_walled_mesh.gd`.
 - Change the bridges and gate towers: how often, `fltBridgedBlocks` and `fltGateTowers` in `city_settings.tres`, "Peoples"; where, sizes and room over the road (`FLT_CLEAR`), `city_crossings.gd`; looks, `city_crossing_mesh.gd`.
+- Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.
 - Change the weather: `game/world/weather_settings.tres`. How the rain looks: the constants in `city_rain.gd`. Puddles and rings: `road.gdshader`. Mirrored streets: `CityNight.set_reflections`; how many signs glow: `ARR_LAMPS` in `city_sign_lights.gd`.
 - Change the distance fog: `game/world/night_environment.tres`, "Fog" (where it starts and ends, how thick, its curve). How it follows the time, the rain and the height: `CityNight.set_fog`.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
-- Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
+- Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its file in `game/player/handling/`, tried out in `game/player/test/vehicle_test.tscn`.
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
 - Add a screen to the phone: extend `PhoneApp` (`ui/phone/phone_app.gd`) and add it with `nodPhone.add_app` in `World._make_ui`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.

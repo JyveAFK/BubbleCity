@@ -413,6 +413,7 @@ static func _tentacles(objSite: CityPeopleMesh.Site, objOut: CityMeshBuilder, pc
 	var vc2C: Vector2 = CityGeom.centroid(pckRoof)
 	PMesh._struts(objSite, objOut)
 	for intI: int in range(intCount):
+		@warning_ignore("integer_division")
 		var vc2P: Vector2 = pckRoof[(intI * pckRoof.size() / intCount + 1) % pckRoof.size()].lerp(vc2C, 0.3)
 		var vc2Away: Vector2 = (vc2P - vc2C).normalized()
 		var vc3A: Vector3 = Vector3(vc2Away.x, 0.0, vc2Away.y)

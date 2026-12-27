@@ -221,6 +221,8 @@ func _draw_roads(objData: CityCellData) -> void:
 func _draw_m3(objData: CityCellData) -> void:
 	for objPier: CityCellData.Pier in objData.arrPiers:
 		_fill(objData, objPier.pckPolygon, Color(0.7, 0.7, 0.68) if objPier.intKind != CityCellData.PierKind.FERRY else Color(0.2, 0.85, 1.0))
+	for objWay: CityShoreWays.WayOut in objData.arrWaysOut:
+		_fill(objData, objWay.pckPolygon, Color(0.9, 0.8, 0.5) if objWay.intKind == CityShoreWays.Kind.BEACH else Color(0.7, 0.7, 0.68))
 	for objRoad: CityCellData.Road in objData.arrVillageRoads:
 		_line(_pixel(objData, objRoad.vc2A), _pixel(objData, objRoad.vc2B), maxf(objRoad.fltWidth / fltMpp, 1.0), COL_ROADS[CityCellData.RoadClass.STREET])
 	for objB: CityCellData.RuralBuilding in objData.arrRural:

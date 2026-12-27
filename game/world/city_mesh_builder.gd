@@ -690,6 +690,7 @@ func arrays_building(bolGlowIsLight: bool = true) -> Array:
 		var intStyle: int = maxi(floori(vc2Uv.x + 0.001), 0)
 		var intIs: int = Part.LIGHT if bolGlowIsLight and pckColours[intV].a >= 0.5 else pckTriParts[intT] & 15
 		# A byte each: the style's low half and whose, the seed, the lit share, then the part (3 bits), the style's top bit and the street's turn (4 bits).
+		@warning_ignore("integer_division")
 		var intInfo: int = (intStyle & 15) | (intStyle / CityBuildings.INT_PEOPLE_STEP) << 4 | (int(clampf(fposmod(vc2Uv.x + 0.001, 1.0), 0.0, 1.0) * 255.0) << 8) \
 			| (roundi(clampf(vc2Uv.y, 0.0, 1.0) * 255.0) << 16) | (intIs << 24) | ((intStyle >> 4 & 1) << 27) | ((pckTriParts[intT] >> 4) << 28)
 		pckInfo[intV] = intInfo
