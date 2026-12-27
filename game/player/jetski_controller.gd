@@ -65,6 +65,8 @@ var _fltTime: float = 0.0
 
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	# Or, held down on level ground, it would not slide back towards the water at all.
+	wall_min_slide_angle = 0.0
 	fltHeading = rotation.y
 	if scnModel != null:
 		nodModel = scnModel.instantiate() as Node3D

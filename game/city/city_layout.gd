@@ -600,6 +600,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	if resSettings.bolSewers:
 		CitySewer.plan(objData)
 	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
+	CityShoreWays.plan(objData, self)
 	CityAddresses.assign(objData, self)
 	objCommunities.assign(objData, cell_override(vc2iCell))
 	return objData
