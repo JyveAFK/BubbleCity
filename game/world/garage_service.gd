@@ -207,8 +207,9 @@ func _process(fltDelta: float) -> void:
 
 
 func _work(fltDelta: float) -> void:
-	if why_not(intJob) != "" or not _is_stopped():
-		nodPlayer.say("Stopped: %s" % ("you moved off" if _amount(intJob) > 0.0 and nodDelivery.intCredits > 0 else why_not(intJob).to_lower()), 4.0)
+	var bolThere: bool = objHere != null and (bolAtPumps if intJob == Job.FUEL else bolAtBay) and _is_stopped()
+	if not bolThere or nodDelivery.intCredits <= 0:
+		nodPlayer.say("Stopped: %s" % ("out of credits" if bolThere else "you moved off"), 4.0)
 		stop_job()
 		return
 	var fltDone: float = minf(_rate(intJob) * fltDelta, fltJobLeft)
@@ -219,6 +220,8 @@ func _work(fltDelta: float) -> void:
 	else:
 		nodWear.mend(vehicle(), fltDone)
 	var bolFinished: bool = fltJobLeft <= 0.00001
+	if bolFinished and intJob == Job.FUEL:
+		nodWear.fill(vehicle(), 1.0) # To the brim, past any rounding.
 	var intPay: int = mini(ceili(fltOwed - 0.001) if bolFinished else floori(fltOwed), nodDelivery.intCredits)
 	nodDelivery.intCredits -= intPay
 	fltOwed -= float(intPay)
