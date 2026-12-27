@@ -44,7 +44,7 @@ extends CharacterBody3D
 @export var fltThrustSpeed: float = 18.0
 ## -1: Space does nothing. 0: Space jumps. Above 0: how long the thruster can be held, seconds.
 @export var fltAllowThrust: float = 100.0
-@export var fltThrustRefill: float = 3.0        # seconds from empty to full, not thrusting
+@export var fltThrustRefill: float = 3.0        # seconds from empty to full, once landed
 @export var fltJumpSpeed: float = 12.0          # m/s, when fltAllowThrust is 0
 
 @export_group("Setup")
@@ -191,7 +191,7 @@ func _lose_speed_into_walls() -> void:
 func _thrust(fltDelta: float) -> void:
 	if bolThrust and fltThrustLeft > 0.0:
 		fltThrustLeft = maxf(0.0, fltThrustLeft - fltDelta)
-	elif not bolThrust:
+	elif not bolThrust and bolGrounded: # Only once landed, or tapping Space would keep it up for good.
 		fltThrustLeft += fltAllowThrust * fltDelta / maxf(fltThrustRefill, 0.01)
 	fltThrustLeft = clampf(fltThrustLeft, 0.0, maxf(fltAllowThrust, 0.0))
 	if is_zero_approx(fltAllowThrust) and bolThrust and not _bolThrustHeld and bolGrounded:

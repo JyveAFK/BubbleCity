@@ -1034,7 +1034,7 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   spring that follows slopes (so it can float at 1.1 m and fit the drains), water as a surface, brakes, and
   the bank on the model only. Space is set by `fltAllowThrust` in `handling/hoverbike.tres` (Jyve 2026-12-27): -1
   nothing, 0 a jump, above 0 the seconds the thruster can be held (100 for now, to reach the skyscraper roofs),
-  full again in 3 seconds once let go (`fltThrustRefill`). Hitting a wall takes off the speed going into it, and
+  full again in 3 seconds (`fltThrustRefill`), but only once landed on a street, a roof or water, so nobody flies for good. Hitting a wall takes off the speed going into it, and
   some of the speed along it (`fltWallScrape`). **Walking**: a capsule with step-up for kerbs.
 - **Solid city**: buildings, container stacks, cranes, village buildings, trench railings and the ground of
   districts with no city are now in the collision (trees are not). The flat plane at height 0 is no longer
@@ -1048,6 +1048,10 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 - **Out of the water**: walk up a beach, or swim against an edge up to 1.95 m over the water
   (`WalkController.fltClimbReach`): piers, quays, low country banks, and where the parapet opens for a bridge.
   The city's parapet (2.6 m over the water) and the giant sea wall are barriers, with no ladders (Jyve).
+- **Hitting walls** (Jyve 2026-12-27; tested in Godot in the cloud): every vehicle loses the speed that goes into a
+  wall and can back off at once. The hoverbike and jetski do it in `_lose_speed_into_walls` (`fltWallScrape`: how
+  much they also slow along it). The car and bicycle's ball loses its speed by itself, but its spin gripped the
+  wall and rolled them up it: `CarController._stop_wall_climb`.
 - **Not through the world** (Jyve 2026-12-27; tested in Godot in the cloud): open water has no solid bed, so a
   falling hoverbike is stopped at the surface however fast it comes down. Anyone below the ground or the
   water with nothing solid under them is put back within about a quarter of a second (`CityPlayer._catch_fall`): the

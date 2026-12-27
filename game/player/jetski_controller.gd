@@ -21,6 +21,7 @@ const FLT_BACK_OFF: float = 8.0
 @export var fltAgroundDrag: float = 40.0        # slowing on a beach
 @export var fltGrip: float = 2.2                # how fast a slide turns into the new heading
 @export var fltGravity: float = 14.0
+@export_range(0.0, 1.0) var fltWallScrape: float = 0.3  # of the speed it hits a wall with, also lost along it
 
 @export_group("Steering")
 @export var fltTurnSpeed: float = 1.7           # rad/s
@@ -175,10 +176,19 @@ func _move(fltDelta: float) -> void:
 		fltUp -= fltGravity * fltDelta
 	velocity = Vector3(vc3Flat.x, fltUp, vc3Flat.z)
 	move_and_slide()
-	if is_on_wall():
-		# Head on into something Godot keeps the speed it had: keep only what it really moved.
-		velocity = velocity.limit_length(get_real_velocity().length())
+	_lose_speed_into_walls()
 	fltSpeed = -velocity.dot(global_basis.z)
+
+
+## move_and_slide leaves a floating body's velocity as it was, so along a wall the jetski would keep
+## its whole speed. This takes off the part going into the wall, and by fltWallScrape some of the
+## rest. Beaches and ramps are no walls: it runs up those.
+func _lose_speed_into_walls() -> void:
+	for intI: int in range(get_slide_collision_count()):
+		var vc3Normal: Vector3 = get_slide_collision(intI).get_normal()
+		var fltInto: float = -velocity.dot(vc3Normal)
+		if fltInto > 0.0 and absf(vc3Normal.y) < 0.7:
+			velocity = (velocity + vc3Normal * fltInto).move_toward(Vector3.ZERO, fltInto * fltWallScrape)
 
 
 ## Bobs, leans and tips the model (the shape stays level).

@@ -56,7 +56,8 @@ extends VehicleHandling
 ## What Space does. -1: nothing, no jump at all. 0: an ordinary jump. Above 0: the thruster, and this
 ## is how long it can be held on a full charge, seconds.
 @export_range(-1.0, 300.0, 1.0, "or_greater") var fltAllowThrust: float = 100.0
-## How long an empty charge takes to fill up again while Space is let go, seconds.
+## How long an empty charge takes to fill up again, seconds. It only fills once the bike has landed
+## (hovering over a street, a roof or water) with Space let go.
 @export_range(0.1, 60.0, 0.1, "or_greater") var fltThrustRefill: float = 3.0
 ## How fast a jump leaves the ground, metres a second (when Allow Thrust is 0).
 @export_range(0.0, 40.0, 0.5, "or_greater") var fltJumpSpeed: float = 12.0
