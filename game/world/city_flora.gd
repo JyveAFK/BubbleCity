@@ -194,6 +194,9 @@ static func _on_band(objPlot: Plot, vc2At: Vector2) -> bool:
 	for objPier: CityCellData.Pier in objData.arrPiers:
 		if objPier.vc2Root.distance_to(vc2At) < objPier.fltWidth * 0.5 + 5.0:
 			return true
+	for objWay: CityShoreWays.WayOut in objData.arrWaysOut:
+		if objWay.keeps_clear(vc2At):
+			return true
 	return _on_hole(objPlot, vc2At)
 
 

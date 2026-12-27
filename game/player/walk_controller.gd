@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## CityPlayer sets the inputs. The body's origin is at the feet, and it faces -Z.
 ##
 ## In deep water (cbWaterHeight) it swims, head out, the same way: vc3Move and bolRun. Out again by
-## walking up a beach, or by swimming against a pier or bank no higher than fltClimbReach; anything
+## walking up a beach, boat ramp or stairs, or by swimming against a pier or bank no higher than fltClimbReach; anything
 ## higher (a parapet, the giant sea wall) keeps it in.
 ##
 ## Drop it in: add the model as a child (nodes named "LegL", "LegR", "ArmL" and "ArmR", if there

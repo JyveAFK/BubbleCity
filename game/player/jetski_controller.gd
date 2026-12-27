@@ -65,6 +65,7 @@ var _fltTime: float = 0.0
 
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0 # Or, resting on a gentle beach, it sticks there and can't back off.
 	fltHeading = rotation.y
 	if scnModel != null:
 		nodModel = scnModel.instantiate() as Node3D

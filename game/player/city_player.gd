@@ -1203,7 +1203,7 @@ func _prompt() -> String:
 		if intNear == Mode.JETSKI:
 			return "%s: climb on the jetski, or swim" % GameSettings.binding_text("move_use")
 		if nodWalker.bolBankTooHigh:
-			return "Too high to climb: find a pier, a low bank or a beach"
+			return "Too high to climb: find steps, a boat ramp, a beach or a pier"
 		if intNear == Mode.FOOT:
 			return "%s: call your jetski with your phone" % GameSettings.binding_text("city_phone")
 	if intNear != Mode.FOOT:
