@@ -88,6 +88,10 @@ const FLT_MEDIAN: float = 2.0
 ## An avenue's median stops this much further back from a highway's frontage road, so cars can
 ## turn in and out across its end, metres.
 const FLT_MEDIAN_CLEAR: float = 14.0
+## Roundabouts: the island's edge and the dashed line between the ring's two lanes, as shares of the ring's
+## radius. The traffic drives down the middles of the lanes these leave (TrafficGraph).
+const FLT_ISLAND: float = 0.42
+const FLT_RING_LINE: float = 0.71
 
 
 ## A stretch of a road where its markings stop (another road crosses, or a roundabout), and
@@ -357,10 +361,10 @@ static func _islands(objData: CityCellData, objSlabs: CityMeshBuilder, objMarks:
 	for objJunction: CityCellData.Junction in objData.arrJunctions:
 		if objJunction.intType != CityCellData.JunctionType.ROUNDABOUT or objJunction.fltRadius <= 0.0:
 			continue
-		var pckIsland: PackedVector2Array = CityGeom.circle(objJunction.vc2Position, objJunction.fltRadius * 0.42, 24)
+		var pckIsland: PackedVector2Array = CityGeom.circle(objJunction.vc2Position, objJunction.fltRadius * FLT_ISLAND, 24)
 		objSlabs.prism(pckIsland, 0.0, 0.25, COL_KERB, COL_GRASS, false, 0.0)
 		objCol.prism(pckIsland, 0.0, 0.25, COL_KERB, COL_KERB, false, 0.0)
-		_dashed_ring(objMarks, objJunction.vc2Position, objJunction.fltRadius * 0.71, COL_WHITE)
+		_dashed_ring(objMarks, objJunction.vc2Position, objJunction.fltRadius * FLT_RING_LINE, COL_WHITE)
 
 
 static func _dashed_ring(objMarks: CityMeshBuilder, vc2C: Vector2, fltR: float, colIn: Color) -> void:

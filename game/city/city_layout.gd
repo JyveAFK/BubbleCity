@@ -49,6 +49,13 @@ const FLT_BRIDGE_RAMP: float = 60.0
 const FLT_BRIDGE_GRADE: float = 0.08
 ## How far the ends of a floating bridge climb above the middle, metres.
 const FLT_FLOATING_RISE: float = 2.5
+## Every lot keeps this far in from its share of the block, metres, and every building's walls another
+## FLT_WALL_LEAST to FLT_WALL_LEAST + FLT_WALL_SPREAD (_separate_walls).
+const FLT_LOT_INSET: float = 0.6
+const FLT_WALL_LEAST: float = 0.04
+const FLT_WALL_SPREAD: float = 0.3
+## The gap those leave between two buildings at the least: a style asking for no more is left at it.
+const FLT_GAP_THIN: float = 1.3
 
 var resSettings: CitySettings
 var objRegion: CityRegion
@@ -600,6 +607,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	CityGarages.plan(objData, self)
 	if resSettings.bolSewers:
 		CitySewer.plan(objData)
+	_widen_gaps(objData, resStyle)
 	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
 	CityShoreWays.plan(objData, self)
 	CityAddresses.assign(objData, self)
@@ -714,9 +722,32 @@ func _separate_walls(objData: CityCellData) -> void:
 			if objLot.fltHeight <= 0.0:
 				continue
 			var fltRoll: float = CitySettings.rand01([objData.intSeed, objBlock.vc2iBlock.x, objBlock.vc2iBlock.y, objBlock.intPiece, objLot.intIndex, 91])
-			var pckIn: PackedVector2Array = CityGeom.inset_convex(objLot.pckPolygon, 0.04 + 0.3 * fltRoll)
+			var pckIn: PackedVector2Array = CityGeom.inset_convex(objLot.pckPolygon, FLT_WALL_LEAST + FLT_WALL_SPREAD * fltRoll)
 			if pckIn.size() >= 3:
 				objLot.pckPolygon = pckIn
+			if objLot.pckRoom.size() >= 3:
+				objLot.pckRoom = CityGeom.inset_convex(objLot.pckRoom, FLT_WALL_LEAST + FLT_WALL_SPREAD * fltRoll)
+
+
+## Cuts the buildings back to leave their style's gap between them (CityDistrictStyle.fltBuildingGap).
+## Called once the landmarks, garages, crossings and drains have their places, so a wider gap never
+## moves any of those. A corner that would nearly vanish stays as it is.
+func _widen_gaps(objData: CityCellData, resStyle: CityDistrictStyle) -> void:
+	if resStyle.fltBuildingGap <= FLT_GAP_THIN:
+		return
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		var arrPlaced: Array[PackedVector2Array] = []
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.fltHeight > 0.0 and (objLot.intLandmark >= 0 or objLot.intWalled >= 0):
+				arrPlaced.append(objLot.pckPolygon)
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.pckRoom.size() < 3 or (objLot.fltHeight <= 0.0 and objLot.intType != CityCellData.LotType.CONTAINERS):
+				continue
+			var pckCut: PackedVector2Array = CityGeom.clip_convex(objLot.pckPolygon, objLot.pckRoom)
+			if pckCut.size() >= 3 and CityGeom.area(pckCut) > CityGeom.area(objLot.pckPolygon) * 0.4:
+				objLot.pckPolygon = pckCut
+			for pckSite: PackedVector2Array in arrPlaced:
+				CityLandmarks._trim(objLot, pckSite, resStyle.fltBuildingGap)
 
 
 ## A copy of the style with a cell override's values on top.
@@ -1447,7 +1478,9 @@ func _make_lots(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: Dic
 	var intNv: int = maxi(1, roundi(rctInner.size.y / fltLotSize))
 	var fltDepth: float = resStyle.fltLotDepth
 	var intIndex: int = intFirst
-	var fltGap: float = 0.6
+	var fltGap: float = FLT_LOT_INSET
+	# Cut back this much further on the sides with a neighbour, for the style's gap.
+	var fltBack: float = (resStyle.fltBuildingGap - FLT_WALL_LEAST * 2.0) * 0.5 - fltGap
 	for intA: int in range(intNu):
 		for intB: int in range(intNv):
 			var fltU0: float = rctInner.position.x + rctInner.size.x * float(intA) / float(intNu)
@@ -1476,6 +1509,9 @@ func _make_lots(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: Dic
 			var objLot: CityCellData.Lot = CityCellData.Lot.new()
 			objLot.intIndex = intIndex
 			objLot.pckPolygon = pckLot
+			if resStyle.fltBuildingGap > FLT_GAP_THIN:
+				objLot.pckRoom = _grid_rect(dicGrid, fltU0 + fltGap + (fltBack if intA > 0 else 0.0), fltU1 - fltGap - (fltBack if intA < intNu - 1 else 0.0),
+					fltV0 + fltGap + (fltBack if intB > 0 else 0.0), fltV1 - fltGap - (fltBack if intB < intNv - 1 else 0.0), 0.0)
 			objLot.fltLit = CitySettings.rand01([intBlockSeed, intIndex, 81])
 			var fltFull: float = (fltU1 - fltU0 - fltGap * 2.0) * (fltV1 - fltV0 - fltGap * 2.0)
 			if bolPartWet:

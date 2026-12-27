@@ -101,6 +101,9 @@ class Lot:
 	extends RefCounted
 	var intIndex: int = 0
 	var pckPolygon: PackedVector2Array
+	## What a building may cover of it, leaving its style's gap to the neighbours (empty: all of it).
+	## CityLayout cuts pckPolygon back to it once everything is placed.
+	var pckRoom: PackedVector2Array = PackedVector2Array()
 	var intType: int = 0 # LotType.EMPTY
 	## The building's height, metres (0: nothing standing).
 	var fltHeight: float = 0.0
