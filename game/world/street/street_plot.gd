@@ -95,6 +95,17 @@ func is_free(vc2At: Vector2, fltR: float) -> bool:
 	return true
 
 
+## True on a pavement or lot of this district. Past its border, and by the shore, where the ground beside a road can be
+## park, it is taken to be.
+func is_paved(vc2At: Vector2) -> bool:
+	if objData.bolShore or not CityGeom.contains_convex(objData.pckPolygon, vc2At):
+		return true
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		if Geometry2D.is_point_in_polygon(vc2At, objBlock.pckPolygon):
+			return true
+	return false
+
+
 ## True with this chance, which fltAmount (StreetSettings) scales.
 func roll(fltChance: float, fltAmount: float = 1.0) -> bool:
 	return rngRoll.randf() < fltChance * fltAmount

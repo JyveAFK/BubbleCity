@@ -8,7 +8,8 @@ extends RefCounted
 ## facing -Z. Things on a wall have their origin on the wall, and the front faces away from it.
 ##
 ## To place one from any mesher: CityMeshBuilder.instance(StreetKinds.BIN, ...), as for CityInstanceKinds.
-## To add one: a name, a line in DIC_KINDS and a mesh in StreetModels._make().
+## To add one: a name, a line in DIC_KINDS, a mesh in StreetModels._make(), and for your own models a
+## ModelSlot in game/models/model_showroom.tscn and a line in docs/OWN_MODELS.md.
 
 const BIN: String = "bin"
 const DUMPSTER: String = "dumpster"
@@ -58,9 +59,9 @@ const SIGN_NO_PASSING: String = "sign_no_passing"
 const SIGN_ROADWORKS: String = "sign_road_work"
 
 ## How far off a kind is drawn, metres: small things, larger ones, and the ones that show over the rest.
-const FLT_NEAR: float = 120.0
+const FLT_NEAR: float = 100.0
 const FLT_MIDDLE: float = 170.0
-const FLT_FAR: float = 260.0
+const FLT_FAR: float = 220.0
 
 ## Kind -> [how far off it is drawn, the box that is solid (width, height, depth; zero: none), whether a
 ## vehicle knocks it aside, its mass then in kilograms, whether it throws a shadow].
@@ -88,7 +89,7 @@ const DIC_KINDS: Dictionary[String, Array] = {
 	"power_box": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
 	"phone_box": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
 	"air_conditioner": [FLT_MIDDLE, Vector3.ZERO, false, 0.0, false],
-	"fire_escape": [FLT_FAR, Vector3.ZERO, false, 0.0, true],
+	"fire_escape": [FLT_FAR, Vector3.ZERO, false, 0.0, false],
 	"wall_pipe": [FLT_MIDDLE, Vector3.ZERO, false, 0.0, false],
 	"poster_gig": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
 	"poster_noodles": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
@@ -140,3 +141,10 @@ static func has_shadow(strKind: String) -> bool:
 ## Its ModelOverride id, for swapping in your own model.
 static func model_id(strKind: String) -> String:
 	return "street/" + strKind
+
+
+## The kinds you can swap for a model of your own: all but the steam, which is not a solid thing.
+static func own_kinds() -> Array[String]:
+	var arrOut: Array[String] = DIC_KINDS.keys()
+	arrOut.erase(STEAM)
+	return arrOut

@@ -177,7 +177,7 @@ static func _make(strKind: String, objB: CityMeshBuilder) -> void:
 			_box(objB, Vector3(0.36, 1.45, -0.364), Vector3(0.13, 0.09, 0.012), Color(0.3, 1.0, 0.5, 2.5))
 			_box(objB, Vector3(0.36, 1.2, -0.364), Vector3(0.12, 0.2, 0.012), COL_STEEL)
 			_box(objB, Vector3(0.0, 0.42, -0.35), Vector3(0.66, 0.2, 0.02), COL_BLACK)
-			SignFace.text(objB, "COLD DRINKS", Vector2(0.0, 1.81), 0.085, -0.369, COL_BLACK)
+			SignFace.text(objB, "COLD DRINKS", Vector2(0.0, 1.81), 0.078, -0.369, COL_BLACK)
 		StreetKinds.STALL:
 			_stall(objB)
 		StreetKinds.MANHOLE:
@@ -295,26 +295,40 @@ static func _stall(objB: CityMeshBuilder) -> void:
 		objB.cone(Vector3(fltX, 0.5, -0.95), 0.17, 0.17, 0.05, 8, Color(0.4, 0.05, 0.04, 0.0), Color(0.4, 0.05, 0.04, 0.0))
 
 
-## One storey: a landing with railings, and the steps up from it to the next one.
+## One storey: a landing with railings, and the steps up from it to the next one. There can be a thousand of these
+## in view, so its bars have three sides and its slats and steps no thickness.
 static func _fire_escape(objB: CityMeshBuilder) -> void:
 	var colIron: Color = Color(0.08, 0.08, 0.085, 0.0)
-	for intI: int in range(6):
-		_box(objB, Vector3(0.0, 0.0, -0.08 - 0.19 * float(intI)), Vector3(4.2, 0.04, 0.1), colIron)
+	for intI: int in range(5):
+		_plate(objB, Vector3(0.0, 0.0, -0.1 - 0.23 * float(intI)), Vector2(4.2, 0.14), colIron)
 	for fltX: float in [-2.1, 0.0, 2.1]:
-		_box(objB, Vector3(fltX, -0.04, -0.55), Vector3(0.06, 0.06, 1.1), colIron)
-		objB.tube(Vector3(fltX, -0.8, 0.0), Vector3(fltX, -0.06, -1.0), 0.025, 0.025, 4, colIron, false)
+		_bar(objB, Vector3(fltX, -0.04, 0.0), Vector3(fltX, -0.04, -1.1), 0.035, colIron)
+		_bar(objB, Vector3(fltX, -0.8, 0.0), Vector3(fltX, -0.06, -1.0), 0.025, colIron)
 	for fltY: float in [0.5, 1.0]:
-		_box(objB, Vector3(0.0, fltY, -1.08), Vector3(4.2, 0.04, 0.04), colIron)
+		_bar(objB, Vector3(-2.1, fltY, -1.08), Vector3(2.1, fltY, -1.08), 0.025, colIron)
 		for fltX: float in [-2.1, 2.1]:
-			_box(objB, Vector3(fltX, fltY, -0.54), Vector3(0.04, 0.04, 1.08), colIron)
-	for intI: int in range(8):
-		_box(objB, Vector3(-2.1 + 0.6 * float(intI), 0.5, -1.08), Vector3(0.03, 1.0, 0.03), colIron)
+			_bar(objB, Vector3(fltX, fltY, 0.0), Vector3(fltX, fltY, -1.08), 0.025, colIron)
+	for intI: int in range(7):
+		_bar(objB, Vector3(-2.1 + 0.7 * float(intI), 0.0, -1.08), Vector3(-2.1 + 0.7 * float(intI), 1.0, -1.08), 0.02, colIron)
 	# The steps.
 	for fltZ: float in [-0.25, -0.85]:
-		objB.tube(Vector3(-1.5, 0.0, fltZ), Vector3(1.3, FLT_STOREY, fltZ), 0.035, 0.035, 4, colIron, false)
+		_bar(objB, Vector3(-1.5, 0.0, fltZ), Vector3(1.3, FLT_STOREY, fltZ), 0.04, colIron)
 	for intI: int in range(1, 12):
 		var fltT: float = float(intI) / 12.0
-		_box(objB, Vector3(lerpf(-1.5, 1.3, fltT), FLT_STOREY * fltT, -0.55), Vector3(0.22, 0.03, 0.6), colIron)
+		_plate(objB, Vector3(lerpf(-1.5, 1.3, fltT), FLT_STOREY * fltT, -0.55), Vector2(0.22, 0.6), colIron)
+
+
+static func _bar(objB: CityMeshBuilder, vc3A: Vector3, vc3B: Vector3, fltR: float, colIn: Color) -> void:
+	objB.tube(vc3A, vc3B, fltR, fltR, 3, colIn, false)
+
+
+## A level plate without thickness, seen from above and below.
+static func _plate(objB: CityMeshBuilder, vc3Mid: Vector3, vc2Size: Vector2, colIn: Color) -> void:
+	var vc3X: Vector3 = Vector3(vc2Size.x * 0.5, 0.0, 0.0)
+	var vc3Z: Vector3 = Vector3(0.0, 0.0, vc2Size.y * 0.5)
+	for vc3Out: Vector3 in [Vector3.UP, Vector3.DOWN]:
+		objB.tri_out(vc3Mid - vc3X - vc3Z, vc3Mid + vc3X - vc3Z, vc3Mid + vc3X + vc3Z, vc3Out, colIn)
+		objB.tri_out(vc3Mid - vc3X - vc3Z, vc3Mid + vc3X + vc3Z, vc3Mid - vc3X + vc3Z, vc3Out, colIn)
 
 
 static func _poster(strKind: String, objB: CityMeshBuilder) -> void:
@@ -353,9 +367,9 @@ static func _sign(strKind: String, objB: CityMeshBuilder) -> void:
 	match strKind:
 		StreetKinds.SIGN_ALL_WAY:
 			SignFace.plate(objB, SignFace.round_shape(vc2Mid, 0.41, 8, PI / 8.0), 0.03, COL_SIGN_RED, COL_SIGN_WHITE, fltZ)
-			SignFace.text(objB, "STOP", vc2Mid, 0.2, fltIn, COL_SIGN_WHITE)
+			SignFace.text(objB, "STOP", vc2Mid, 0.17, fltIn, COL_SIGN_WHITE)
 			SignFace.plate(objB, SignFace.rect(vc2Mid - Vector2(0.0, 0.5), Vector2(0.5, 0.16)), 0.012, COL_SIGN_RED, COL_SIGN_WHITE, fltZ)
-			SignFace.text(objB, "ALL WAY", vc2Mid - Vector2(0.0, 0.5), 0.08, fltIn, COL_SIGN_WHITE)
+			SignFace.text(objB, "ALL WAY", vc2Mid - Vector2(0.0, 0.5), 0.065, fltIn, COL_SIGN_WHITE)
 		StreetKinds.SIGN_GIVE_WAY:
 			SignFace.plate(objB, SignFace.round_shape(vc2Mid + Vector2(0.0, 0.06), 0.52, 3, -PI * 0.5), 0.1, COL_SIGN_WHITE, COL_SIGN_RED, fltZ)
 		StreetKinds.SIGN_ROUNDABOUT:

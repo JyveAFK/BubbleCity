@@ -13,6 +13,8 @@ extends RefCounted
 const FLT_BACK: float = 4.8
 const FLT_NEXT: float = 2.4
 const FLT_WARN: float = 13.0
+## How many metres a sign may move back from a corner that is cut off (the Eixample's) to stand on the pavement.
+const INT_STEPS: int = 11
 ## From the kerb to the pole, metres.
 const FLT_KERB: float = 0.55
 ## A road must go on at least this far past the junction to count as a way out of it, metres.
@@ -61,12 +63,17 @@ static func roads(objData: CityCellData) -> Array[CityCellData.Road]:
 
 
 ## One sign beside objRoad, fltS metres along it, on the kerb to the right (fltSide 1) or left (-1) of its
-## way, read by traffic going the road's way (intSign 1) or back (-1). False if there is no room for it.
+## way, read by traffic going the road's way (intSign 1) or back (-1). Where a corner is cut off it moves along the
+## road, the way fltAway points (0: it stays), until it is a metre onto the pavement. False if there is no room for it.
 static func _stand(objPlot: StreetPlot, strKind: String, objRoad: CityCellData.Road, fltS: float, intSign: int, fltSide: float,
-		arrRoads: Array[CityCellData.Road]) -> bool:
+		arrRoads: Array[CityCellData.Road], fltAway: float = 0.0) -> bool:
 	var vc2D: Vector2 = objRoad.direction()
-	var vc2At: Vector2 = objRoad.vc2A + vc2D * fltS + Vector2(-vc2D.y, vc2D.x) * (fltSide * (objRoad.fltWidth * 0.5 + FLT_KERB))
-	return _stand_at(objPlot, strKind, vc2At, vc2D * float(intSign), arrRoads)
+	var vc2From: Vector2 = objRoad.vc2A + vc2D * fltS + Vector2(-vc2D.y, vc2D.x) * (fltSide * (objRoad.fltWidth * 0.5 + FLT_KERB))
+	for intStep: int in range(INT_STEPS if fltAway != 0.0 else 1):
+		var vc2At: Vector2 = vc2From + vc2D * (fltAway * float(intStep))
+		if objPlot.is_paved(vc2At) and objPlot.is_paved(vc2At - vc2D * fltAway) and _stand_at(objPlot, strKind, vc2At, vc2D * float(intSign), arrRoads):
+			return true
+	return false
 
 
 static func _stand_at(objPlot: StreetPlot, strKind: String, vc2At: Vector2, vc2Way: Vector2, arrRoads: Array[CityCellData.Road]) -> bool:
@@ -85,13 +92,13 @@ static func _approach(objPlot: StreetPlot, objApproach: CityCellData.Approach, a
 	var fltSign: float = float(objApproach.intSign)
 	if objRoad.bolOneWay and objApproach.intSign < 0:
 		# Nobody comes this way, so this is where they would have to turn in from: the road starts here.
-		_stand(objPlot, StreetKinds.SIGN_ONE_WAY, objRoad, objApproach.fltS + 3.0, 1, 1.0, arrRoads)
+		_stand(objPlot, StreetKinds.SIGN_ONE_WAY, objRoad, objApproach.fltS + 3.0, 1, 1.0, arrRoads, 1.0)
 		return
 	var fltSide: float = fltSign * (-1.0 if objData.bolDriveOnLeft else 1.0)
 	var fltAt: float = objApproach.fltS - fltSign * FLT_BACK
 	if objRoad.bolOneWay:
 		# And here it ends: seen by whoever would turn into it.
-		_stand(objPlot, StreetKinds.SIGN_NO_ENTRY, objRoad, objApproach.fltS - 3.0, -1, -fltSide, arrRoads)
+		_stand(objPlot, StreetKinds.SIGN_NO_ENTRY, objRoad, objApproach.fltS - 3.0, -1, -fltSide, arrRoads, -1.0)
 	if objApproach.intType == CityCellData.JunctionType.LIGHTS:
 		fltAt -= fltSign * FLT_NEXT # Past the traffic light's pole.
 	var arrWays: Array[int] = ways_on(objData, objApproach, arrRoads)
@@ -102,12 +109,12 @@ static func _approach(objPlot: StreetPlot, objApproach: CityCellData.Approach, a
 		CityCellData.JunctionType.ROUNDABOUT:
 			strFirst = StreetKinds.SIGN_GIVE_WAY
 			if not objData.bolDriveOnLeft and objApproach.fltRoom > FLT_WARN + 8.0:
-				_stand(objPlot, StreetKinds.SIGN_ROUNDABOUT, objRoad, objApproach.fltS - fltSign * FLT_WARN, objApproach.intSign, fltSide, arrRoads)
+				_stand(objPlot, StreetKinds.SIGN_ROUNDABOUT, objRoad, objApproach.fltS - fltSign * FLT_WARN, objApproach.intSign, fltSide, arrRoads, -fltSign)
 		CityCellData.JunctionType.GIVE_WAY:
 			# Not where the road only bends into the next one.
 			if objApproach.bolMinor and arrWays.count(Way.NONE) != 2:
 				strFirst = StreetKinds.SIGN_GIVE_WAY
-	if strFirst != "" and _stand(objPlot, strFirst, objRoad, fltAt, objApproach.intSign, fltSide, arrRoads):
+	if strFirst != "" and _stand(objPlot, strFirst, objRoad, fltAt, objApproach.intSign, fltSide, arrRoads, -fltSign):
 		fltAt -= fltSign * FLT_NEXT
 	if objApproach.intType == CityCellData.JunctionType.ROUNDABOUT:
 		return
@@ -125,7 +132,7 @@ static func _approach(objPlot: StreetPlot, objApproach: CityCellData.Approach, a
 	elif arrWays[2] == Way.SHUT:
 		strTurn = StreetKinds.SIGN_NO_RIGHT
 	if strTurn != "":
-		_stand(objPlot, strTurn, objRoad, fltAt, objApproach.intSign, fltSide, arrRoads)
+		_stand(objPlot, strTurn, objRoad, fltAt, objApproach.intSign, fltSide, arrRoads, -fltSign)
 
 
 ## Whether there is a road to one side of a junction, and whether it can be driven into.

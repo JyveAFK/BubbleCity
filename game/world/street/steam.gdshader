@@ -7,7 +7,9 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specul
 #include "res://game/world/colour.gdshaderinc"
 
 uniform vec3 steam_color : source_color = vec3(0.62, 0.65, 0.7);
-uniform float thickness : hint_range(0.0, 1.0) = 0.3;
+uniform float thickness : hint_range(0.0, 1.0) = 0.9;
+// How much it shows without any light on it.
+uniform float glow : hint_range(0.0, 1.0) = 0.25;
 uniform float rise = 3.2;
 uniform float seconds = 4.5;
 uniform vec2 wind = vec2(0.5, 0.25);
@@ -49,6 +51,7 @@ void fragment() {
 	float puff = smoothstep(1.0, 0.1, length(p) + (noise(UV * 3.5 + seed * 40.0) - 0.5) * 0.7);
 	puff *= 0.55 + 0.45 * noise(UV * 7.0 + seed * 20.0 - vec2(0.0, age * 2.0));
 	ALBEDO = scene_colour(source_light(steam_color));
+	EMISSION = scene_colour(source_light(steam_color)) * glow;
 	ALPHA = puff * thickness * smoothstep(0.0, 0.12, age) * smoothstep(1.0, 0.35, age);
 	ROUGHNESS = 1.0;
 }

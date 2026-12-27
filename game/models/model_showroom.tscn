@@ -112,3 +112,223 @@ bolAllowOverride = false
 script = ExtResource("2_slot")
 strModelId = "traffic/motorbike"
 bolAllowOverride = false
+
+[node name="Bin" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/bin"
+bolAllowOverride = false
+
+[node name="Dumpster" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/dumpster"
+bolAllowOverride = false
+
+[node name="TrashBag" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/trash_bag"
+bolAllowOverride = false
+
+[node name="Crate" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/crate"
+bolAllowOverride = false
+
+[node name="Pallet" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/pallet"
+bolAllowOverride = false
+
+[node name="Bench" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/bench"
+bolAllowOverride = false
+
+[node name="Hydrant" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/hydrant"
+bolAllowOverride = false
+
+[node name="Bollard" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/bollard"
+bolAllowOverride = false
+
+[node name="NewspaperBox" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/newspaper_box"
+bolAllowOverride = false
+
+[node name="PhoneBooth" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/phone_booth"
+bolAllowOverride = false
+
+[node name="JunctionCabinet" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/junction_cabinet"
+bolAllowOverride = false
+
+[node name="VendingMachine" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/vending_machine"
+bolAllowOverride = false
+
+[node name="FoodStall" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/food_stall"
+bolAllowOverride = false
+
+[node name="Manhole" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/manhole"
+bolAllowOverride = false
+
+[node name="SteamVent" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/steam_vent"
+bolAllowOverride = false
+
+[node name="WallVent" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/wall_vent"
+bolAllowOverride = false
+
+[node name="Cone" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/cone"
+bolAllowOverride = false
+
+[node name="Barrier" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/barrier"
+bolAllowOverride = false
+
+[node name="RoadHole" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/road_hole"
+bolAllowOverride = false
+
+[node name="PowerBox" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/power_box"
+bolAllowOverride = false
+
+[node name="PhoneBox" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/phone_box"
+bolAllowOverride = false
+
+[node name="AirConditioner" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/air_conditioner"
+bolAllowOverride = false
+
+[node name="FireEscape" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/fire_escape"
+bolAllowOverride = false
+
+[node name="WallPipe" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/wall_pipe"
+bolAllowOverride = false
+
+[node name="PosterGig" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/poster_gig"
+bolAllowOverride = false
+
+[node name="PosterNoodles" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/poster_noodles"
+bolAllowOverride = false
+
+[node name="PosterWanted" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/poster_wanted"
+bolAllowOverride = false
+
+[node name="ParkedSaloon" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/parked_saloon"
+bolAllowOverride = false
+
+[node name="ParkedHatchback" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/parked_hatchback"
+bolAllowOverride = false
+
+[node name="ParkedSportsCar" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/parked_sports_car"
+bolAllowOverride = false
+
+[node name="ParkedVan" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/parked_van"
+bolAllowOverride = false
+
+[node name="SignStopAllWay" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_stop_all_way"
+bolAllowOverride = false
+
+[node name="SignGiveWay" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_give_way"
+bolAllowOverride = false
+
+[node name="SignRoundabout" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_roundabout"
+bolAllowOverride = false
+
+[node name="SignLeftOnly" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_left_only"
+bolAllowOverride = false
+
+[node name="SignRightOnly" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_right_only"
+bolAllowOverride = false
+
+[node name="SignLeftOrRight" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_left_or_right"
+bolAllowOverride = false
+
+[node name="SignNoLeftTurn" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_no_left_turn"
+bolAllowOverride = false
+
+[node name="SignNoRightTurn" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_no_right_turn"
+bolAllowOverride = false
+
+[node name="SignDoNotEnter" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_do_not_enter"
+bolAllowOverride = false
+
+[node name="SignOneWay" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_one_way"
+bolAllowOverride = false
+
+[node name="SignDeadEnd" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_dead_end"
+bolAllowOverride = false
+
+[node name="SignNoPassing" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_no_passing"
+bolAllowOverride = false
+
+[node name="SignRoadWork" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/sign_road_work"
+bolAllowOverride = false

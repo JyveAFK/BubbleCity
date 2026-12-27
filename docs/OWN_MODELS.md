@@ -1,16 +1,16 @@
 # Your own models
 
-Your character, the five vehicles and the seven kinds of traffic can each be swapped for a model of yours with
+Your character, the five vehicles, the seven kinds of traffic and the 44 kinds of things on the streets can each be swapped for a model of yours with
 [ModelOverride](https://github.com/JyveAFK/ModelOverride) (`addons/model_override/`). Your models live in `user_models/`, which git
 ignores, so they never go to GitHub. Anything you haven't swapped stays a placeholder.
 
 ## Swapping one
 
 1. In the editor, open the **Models** dock. Its tab is beside the Inspector, Signals and Groups; if you can't see it, press the small arrow at
-   the end of those tabs. It lists the 13 ids below.
+   the end of those tabs. It lists the ids below.
 2. Pick an id, then your `.glb`, `.tscn` or mesh next to **Model**. Or skip the dock: a file named after its id, such as
    `user_models/scenes/player/car.glb`, is found by itself.
-3. Open `game/models/model_showroom.tscn` and press **F6**. Left and Right go through all 13 as the game will show them, with
+3. Open `game/models/model_showroom.tscn` and press **F6**. Left and Right go through them all as the game will show them, with
    their size beside the placeholder's.
 4. Drive it in `game/player/test/vehicle_test.tscn` (F6), or start the game.
 
@@ -68,6 +68,47 @@ Materials keep their own look, except those with these names, which the game pai
 | `IndicatorLeft`, `IndicatorRight` | flash when it turns |
 | `PoliceBlue`, `PoliceRed` | flash in a chase |
 | `Underglow` | the neon under it, in the paint's colour |
+
+## The streets
+
+What stands on the pavements, in the gaps between buildings and on their walls, close to you. Width is along the thing, length from its
+front to its back; the front faces **-Z**. Origins are on the ground in the middle, except for things on a wall: theirs are on the wall.
+
+| Id | Placeholder's width x height x length | Where it goes |
+| --- | --- | --- |
+| `street/bin` | 0.6 x 1.1 x 0.6 | the pavement and parks |
+| `street/dumpster` | 2.1 x 1.4 x 1.1 | gaps and alleys, its back to the wall |
+| `street/trash_bag` | 0.7 x 0.6 x 0.7 | heaps by walls, bins and dumpsters |
+| `street/crate` | 0.6 x 0.5 x 0.5 | the same, some stacked 0.52 m up |
+| `street/pallet` | 1.2 x 0.15 x 1.0 | stacks, one every 0.145 m |
+| `street/bench` | 1.8 x 0.9 x 0.6 | round parks and squares, by the water, at bus stops; whoever sits on it looks the front's way |
+| `street/hydrant` | 0.4 x 0.8 x 0.4 | the kerb |
+| `street/bollard` | 0.2 x 1.0 x 0.2 | the kerb, in rows |
+| `street/newspaper_box` | 0.5 x 1.2 x 0.4 | the kerb, front to the pavement |
+| `street/phone_booth` | 1.0 x 2.3 x 1.0 | the kerb, front to the pavement |
+| `street/junction_cabinet` | 1.1 x 1.2 x 0.5 | the kerb, front to the pavement |
+| `street/vending_machine` | 1.0 x 1.9 x 0.8 | against a wall |
+| `street/food_stall` | 2.6 x 2.5 x 1.8 | near a wall, customers in front |
+| `street/manhole` | 0.8 x 0.04 x 0.8 | the middle of a lane |
+| `street/steam_vent` | 0.9 x 0.1 x 0.6 | the road by the kerb, under the steam |
+| `street/cone` | 0.4 x 0.6 x 0.4 | roadworks |
+| `street/barrier` | 1.8 x 1.2 x 0.7 | roadworks |
+| `street/road_hole` | 3.0 x 0.4 x 1.3 | roadworks on the pavement |
+| `street/wall_vent` | 0.7 x 0.6 x 0.6 | a wall, 3 m up |
+| `street/power_box` | 0.6 x 3.3 x 0.3 | a wall; origin at the box's middle, 1.6 m up |
+| `street/phone_box` | 0.5 x 3.0 x 0.1 | a wall; origin at the box's middle, 1.5 m up |
+| `street/air_conditioner` | 0.9 x 1.4 x 0.5 | a wall; origin at its middle |
+| `street/fire_escape` | 4.3 x 4.3 x 1.1 | a wall; one storey, stacked every 3.5 m; origin on the landing's floor |
+| `street/wall_pipe` | 0.2 x 3.0 x 0.2 | a wall; stacked every 3.0 m; origin at its foot |
+| `street/poster_gig`, `street/poster_noodles`, `street/poster_wanted` | about 0.8 x 1.1 x 0.03 | a wall; origin at its middle |
+| `street/parked_saloon`, `street/parked_hatchback`, `street/parked_sports_car`, `street/parked_van` | as the traffic's | half on the kerb. Without a model here they use yours for `traffic/saloon` and so on |
+| `street/sign_` with `stop_all_way`, `give_way`, `roundabout`, `left_only`, `right_only`, `left_or_right`, `no_left_turn`, `no_right_turn`, `do_not_enter`, `one_way`, `dead_end`, `no_passing`, `road_work` | about 0.9 x 2.9 x 0.1 m | the kerb, front to the traffic |
+
+Each is drawn many at a time as one still mesh, like the traffic. Keep near these sizes: the solid ones (dumpsters, benches, hydrants,
+bollards, booths, cabinets, vending machines, stalls, parked cars) keep the placeholder's shape to bump into, in
+`game/world/street/street_kinds.gd`. Bins, bags, boxes, pallets, newspaper boxes, cones, barriers and signs fly when a vehicle hits them, in the
+size of your model. The placeholders' colours vary (dumpsters, vending machines, stalls, cars); yours take that on too if their material
+uses vertex colours as albedo. The steam can't be swapped.
 
 ## Exporting the game
 
