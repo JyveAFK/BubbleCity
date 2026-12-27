@@ -10,6 +10,7 @@ extends CharacterBody3D
 ## Run aground, it can push itself off towards water no further away than this, metres.
 const FLT_BACK_OFF: float = 8.0
 
+# In the game, handling/jetski.tres wins over the driving values below: change them there.
 @export_group("Movement")
 @export var fltMaxSpeed: float = 26.0
 @export var fltBoostMultiplier: float = 1.45

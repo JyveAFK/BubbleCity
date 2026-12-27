@@ -1052,6 +1052,9 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   Where the giant sea wall stands there are none on the sea; lakes keep theirs.
 - **Jetski**: about 94 km/h, 136 with Shift. Only on water; it grounds on a beach and can back off. The wake is
   a mesh made from where it went, moved with the floating origin.
+- **Setting up the handling** (Jyve 2026-12-27; tested in Godot in the cloud): each vehicle has a file in
+  `game/player/handling/`, read by the game and by `game/player/test/vehicle_test.tscn`. Open that scene, click
+  its top node, run it with F6, change a value and save: the running scene reads the file again at once.
 - **Streaming**: a body is held still, keeping its speed, while the district under it has no collision yet.
 - **Subway**: R boards on foot or with the bicycle or hoverbike.
 - **Maps**: a minimap (bottom right, turns with the camera; N hides it) and a full map (M; drag, wheel, pad)
