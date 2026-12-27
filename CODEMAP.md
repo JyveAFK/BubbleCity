@@ -123,6 +123,9 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover (`ui/loading_cover.gd`, with the turning `ui/loading_pizza.gd`), the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap, the full map (M5) and the phone's map (`open_on`), with street names, pizza shops, landmarks, airports, service stations, the test deliveries and your waypoint (M6; click to set it); `ui/city_map_cell.gd`: one district drawn on it.
 - `game/ui/break_screen.gd`: the break between shifts. `ui/shift_label.gd`: the time and what is left of the shift, under the compass.
+- `game/ui/touch_controls.gd`: the stick and buttons on a touch screen, for flying, walking and each vehicle; they press the same input actions as the keys. Their names in prompts: `GameSettings.prompt_text`.
+- `game/settings/quality_settings.gd` with `light_quality.tres`: the lighter picture for web and phones (ring, fog, memory, lights). `GameSettings.is_light()` says when it is used.
+- `game/world/colour.gdshaderinc`: makes the shaders' colours come out the same in the web's renderer (Compatibility) as on desktop. Every shader of ours that sets ALBEDO or EMISSION from a linear colour goes through it.
 - `game/settings/saved_game.gd`: the one saved game (written at the break, carried on by the title's Continue).
 - `game/ui/phone/`: the phone (P), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_map_app.gd`, `phone_vehicles_app.gd`: the two there are.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.

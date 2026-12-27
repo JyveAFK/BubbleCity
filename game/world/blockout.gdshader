@@ -9,6 +9,8 @@ shader_type spatial;
 // multiples of 400 m, and the pattern repeats every 400 m along a wall, so windows never jump
 // when the world shifts.
 
+#include "res://game/world/colour.gdshaderinc"
+
 uniform float glow = 1.0;
 // Natural ground: the same as far_ground.gdshader, so the two meet without a change of shine.
 uniform float ground_roughness = 0.7;
@@ -64,8 +66,9 @@ void fragment() {
 		float in_column = step(0.25, fract(along / window_width));
 		// 400 m / 4 m = 100 columns: the pattern repeats with every origin shift.
 		float lit = step(hash12(vec2(mod(column, 100.0), storey) + UV.y * 17.0), UV.y);
-		emit += window_color * in_row * in_column * lit * window_glow * window_on;
+		emit += source_light(window_color) * in_row * in_column * lit * window_glow * window_on;
 		ALBEDO *= 1.0 - in_row * in_column * 0.5;
 	}
-	EMISSION = emit;
+	ALBEDO = scene_colour(ALBEDO);
+	EMISSION = scene_colour(emit);
 }

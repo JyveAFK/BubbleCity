@@ -127,7 +127,10 @@ func put_away() -> void:
 	if nodPlayer.bolPlaying:
 		nodPlayer.capture_mouse()
 	else:
-		Input.mouse_mode = enmMouseBefore
+		if enmMouseBefore == Input.MOUSE_MODE_CAPTURED:
+			GameSettings.capture_mouse()
+		else:
+			Input.mouse_mode = enmMouseBefore
 	raised.emit(false)
 
 

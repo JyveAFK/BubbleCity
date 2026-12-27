@@ -19,7 +19,7 @@ Decided (Jyve, 2026-12-18):
   alleys, stairs); cars do not.
 - Traffic can be crashed into for damage, but traffic and damage are a later milestone.
 - Night for most of the time; dawn marks the end of a session.
-- Desktop only (no touch controls).
+- Desktop first. Web and phones too since 2026-12-27 (Jyve), with a lighter picture and touch controls; see "Web, phones and touch (as built)".
 - Districts are never built by hand: every value (block size, height, type...) can be
   overridden in the inspector or from scripts, plus a height texture that raises building
   heights in some areas.
@@ -654,7 +654,7 @@ work.
   theme helpers, `GameSettings` (seed, options, saving to `user://settings.cfg`), music;
   the placeholder building helpers and the `FarmProps` slot pattern; the cell override
   pattern; the `tools/` scripts for screenshots and a top-down map (`valley_map.gd` becomes
-  `city_map.gd`). Touch controls are left out (desktop only).
+  `city_map.gd`). Its touch controls were left out; the city has its own (`touch_controls.gd`).
 - **VehicleControllers**:
   - `HoverBikeController`: used as it is (brought up to the coding rules).
   - **New `CarController`, rolling ball method**: a `RigidBody3D` sphere does all the
@@ -1438,6 +1438,18 @@ Jyve's go 2026-12-26. Values in `game/world/night_environment.tres`, "Fog" (Godo
 - **Haze**: rain brings both distances nearer (a full downpour: from about 320 to 1,260 m). At dawn the start moves out, to 1,200 m
   at most, and the end stays, as it hides where the city stops.
 - **Cost**: nothing less is drawn (the same draw calls with and without). Not timed on a real graphics card.
+
+### Web, phones and touch (as built)
+
+Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The desktop look stays as it was.
+
+- **Light quality** (`QualitySettings`, values in `game/settings/light_quality.tres`): on by itself in a browser and on phones; the options card's "Picture" row can force it on or off, from the next Start. Districts whose centre is within 800 m, fog from 180 to 600 m, 60 MB of kept districts, two workers, no shadows or screen-space reflections, half the rain and traffic, six sign lamps, and at most 800 lines of 3D picture stretched to the screen.
+- **Colours**: the web can only use Godot's Compatibility renderer, which takes a shader's ALBEDO and EMISSION as sRGB where Forward+ takes them as linear, so everything dark went nearly black. `colour.gdshaderinc` converts, and does nothing on desktop. A new shader that sets linear colours must use it too.
+- **Adding a district**: its meshes are now made on the worker, and its parts go into the scene over several frames, within `fltAddBudgetMs`. It shows once it is whole. This is on desktop too.
+- **Never waiting on the main thread**: a browser freezes when it does. The airport search was the long one (`CityAirports.bolNeverWait`: the main thread is told "not known yet" while a worker searches). The console may still show the "Blocking on the main thread" line once: Godot itself takes short locks each frame.
+- **Reflections and the mouse**: screen-space reflections are only asked for in Forward+, and the mouse is only captured while the page is in front and nobody is using touch.
+- **Touch** (`TouchControls`): comes up when the screen is touched, goes when a key, mouse or pad is used, or fixed on or off in the options. The stick lands wherever the left thumb does; a drag anywhere else looks round. Driving, the stick only steers, with Go, Brake and Boost as buttons; the hoverbike adds Thrust and Slide; in the microlight the stick is the bar, with Engine and Roll. The buttons send input actions, not keys, so rebinding does not matter. The minimap moves to the top left. The full map (M) has no button: the phone's map does its work.
+- **Exporting**: Thread Support must be on for the web, and the page served with the cross-origin isolation headers. Export presets are not in the repository.
 
 ### Sound (as built)
 

@@ -3,6 +3,8 @@ shader_type spatial;
 // its true height beyond them, and open close round the camera so the subway's stairs and the
 // drains are never cut through.
 
+#include "res://game/world/colour.gdshaderinc"
+
 uniform float ring_radius = 2200.0;
 uniform float hole_radius = 500.0;
 uniform float drop_inside = 8.0;
@@ -20,8 +22,8 @@ void fragment() {
 	if (away < hole_radius) {
 		discard;
 	}
-	ALBEDO = COLOR.rgb;
+	ALBEDO = scene_colour(COLOR.rgb);
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.2;
-	EMISSION = COLOR.rgb * COLOR.a;
+	EMISSION = scene_colour(COLOR.rgb * COLOR.a);
 }

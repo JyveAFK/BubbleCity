@@ -71,6 +71,7 @@ var nodDelivery: CityDelivery
 var nodHome: CityHome
 var nodBreak: BreakScreen
 var nodPhone: CityPhone
+var nodTouch: TouchControls
 var objLayout: CityLayout
 var resEnv: Environment
 var bolHud: bool = false
@@ -85,6 +86,10 @@ var fltLookWait: float = 0.0
 var fltTimeHaze: float = 1.0
 ## The road reflections shown now (GameSettings.intReflections; -1 before the first).
 var intShownReflections: int = -1
+## The light picture, for web and phones (QualitySettings): settled as the world loads.
+## enmFullMsaa: what is put back on leaving.
+var bolLight: bool = false
+var enmFullMsaa: Viewport.MSAA = Viewport.MSAA_DISABLED
 var fltLampWait: float = 0.0
 ## The saved game this world carries on from (SavedGame.night), or empty.
 var dicSaved: Dictionary = {}
@@ -98,6 +103,7 @@ func _enter_tree() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().physics_interpolation = true
 	GameSettings.setup()
+	bolLight = GameSettings.is_light()
 	if resCitySettings == null:
 		resCitySettings = load(STR_SETTINGS_PATH) as CitySettings
 	resCitySettings = resCitySettings.duplicate(true) as CitySettings
@@ -105,6 +111,9 @@ func _enter_tree() -> void:
 	resCitySettings.intRouteKind = GameSettings.intRouteKind
 	resCitySettings.bolSubway = GameSettings.bolSubway
 	resCitySettings.bolSewers = GameSettings.bolSewers
+	if bolLight:
+		GameSettings.light().apply_to_city(resCitySettings)
+	CityChunk.fltRangeShare = GameSettings.light().fltDetailRange if bolLight else 1.0
 	var intPreset: int = clampi(GameSettings.intRegionPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
 	if intPreset > 0:
 		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset
@@ -114,6 +123,17 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	get_tree().physics_interpolation = false
+	if objLayout != null:
+		objLayout.objAirports.finish()
+	if bolLight:
+		get_window().size_changed.disconnect(_fit_view)
+		get_window().msaa_3d = enmFullMsaa
+		get_window().scaling_3d_scale = 1.0
+
+
+## The light picture again for a new window size (a phone turned round, a browser window dragged).
+func _fit_view() -> void:
+	GameSettings.light().apply_to_view(get_window())
 
 
 func _ready() -> void:
@@ -158,6 +178,7 @@ func _ready() -> void:
 	nodOrigin.nodTarget = nodCamera
 	add_child(nodOrigin)
 	objLayout = CityLayout.new(resCitySettings)
+	objLayout.objAirports.bolNeverWait = true
 	CityGen.objLayout = objLayout
 	CityGen.setup_terrain(objLayout, resCitySettings.intMasterSeed)
 	CityChunk.set_peoples(objLayout.objCommunities.arrPeoples)
@@ -256,6 +277,11 @@ func _setup_look() -> void:
 		# A copy, so the time of night never changes the saved resource.
 		nodEnvironment.environment = nodEnvironment.environment.duplicate(true)
 		resEnv = nodEnvironment.environment
+	if bolLight:
+		GameSettings.light().apply_to_look(resEnv, nodSun)
+		enmFullMsaa = get_window().msaa_3d
+		_fit_view()
+		get_window().size_changed.connect(_fit_view)
 	_apply_time()
 
 
@@ -267,6 +293,8 @@ func _apply_time() -> void:
 		nodRain.set_look(dicTime)
 	if bolTimeSetsLook:
 		CityNight.apply_time(dicTime, nodSun, resEnv)
+		if bolLight:
+			GameSettings.light().dim(resEnv, nodSun)
 		fltTimeHaze = float(dicTime["haze"])
 	_update_weather_look()
 
@@ -305,6 +333,9 @@ func _make_ui() -> void:
 	nodShift.name = "Shift"
 	nodShift.setup(nodNightClock)
 	nodLayer.add_child(nodShift)
+	nodTouch = TouchControls.new()
+	nodTouch.name = "TouchControls"
+	nodLayer.add_child(nodTouch)
 	nodPhone = CityPhone.new()
 	nodPhone.name = "Phone"
 	nodPhone.setup(nodPlayer, nodNightClock)
@@ -328,6 +359,7 @@ func _make_ui() -> void:
 	nodVehiclesApp.setup(nodPlayer)
 	nodPhone.add_app(nodVehiclesApp)
 	nodPlayer.make_ui(nodLayer)
+	nodTouch.setup(nodPlayer, nodCamera, nodTrains, nodPhone, _is_covered)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
 	nodLayer.add_child(nodPause)
@@ -377,6 +409,11 @@ func _make_ui() -> void:
 	if nodCover.bolIsCleared:
 		_begin()
 	add_child(nodLoading)
+
+
+## True while a menu, the full map or the loading cover is over the game.
+func _is_covered() -> bool:
+	return get_tree().paused or nodMap.bolFull or nodTeleport.visible or nodConfirm.visible or not nodCover.bolIsCleared
 
 
 func _process(fltDelta: float) -> void:
