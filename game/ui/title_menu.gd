@@ -2,7 +2,7 @@ class_name TitleMenu
 extends Control
 ## The title screen card, over the empty city ground at night: pick the city's seed (it stays
 ## as it was last set, 1 to begin with; Previous brings back the one before), the time of
-## night (CityNight.ARR_TITLE_ORDER; the view behind eases to it), the weather and the region preset, then Start. Options opens the settings card. Adapted from SolarPunkGlider's title menu
+## night (CityNight.ARR_TITLE_ORDER; the view behind eases to it), the weather and the region preset, then Start. Continue is there once a game has been saved (SavedGame). Options opens the settings card. Adapted from SolarPunkGlider's title menu
 ## (desktop only).
 
 signal start_pressed
@@ -55,7 +55,15 @@ func _ready() -> void:
 		func(intIndex: int) -> void: GameSettings.bolSubway = intIndex == 1), 160.0))
 	nodColumn.add_child(Ui.row("Sewers", Ui.options(["Off", "On"], 1 if GameSettings.bolSewers else 0,
 		func(intIndex: int) -> void: GameSettings.bolSewers = intIndex == 1), 160.0))
-	nodStart = Ui.button("Start", func() -> void:
+	if SavedGame.exists():
+		var nodContinue: Button = Ui.button("Continue: %s" % SavedGame.text(NightSettings.load_shared()), func() -> void:
+			if SavedGame.apply():
+				SavedGame.bolContinue = true
+				start_pressed.emit(), 52.0)
+		nodContinue.add_theme_font_size_override("font_size", 18)
+		nodColumn.add_child(nodContinue)
+	nodStart = Ui.button("Start" if not SavedGame.exists() else "Start a new game", func() -> void:
+		SavedGame.bolContinue = false
 		GameSettings.save_settings()
 		start_pressed.emit(), 60.0)
 	nodColumn.add_child(nodStart)

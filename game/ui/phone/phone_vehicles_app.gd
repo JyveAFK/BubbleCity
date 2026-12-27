@@ -4,6 +4,8 @@ extends PhoneApp
 ## with the reason under its name (CityPlayer.why_not).
 
 const FLT_ROW: float = 78.0
+## Up to this far away a vehicle that has come is "here", metres.
+const FLT_NEARBY: float = 16.0
 
 var nodPlayer: CityPlayer
 ## By CityPlayer.Mode.
@@ -56,5 +58,9 @@ func refresh() -> void:
 
 func _bring(intWhich: int) -> void:
 	if nodPlayer.bring_vehicle(intWhich):
-		nodPlayer.say("Your %s is here" % CityPlayer.STR_NAMES[intWhich])
+		var fltFar: float = nodPlayer.vehicle_distance(intWhich)
+		if fltFar > FLT_NEARBY: # The microlight waits on a road.
+			nodPlayer.say("Your %s is %s away" % [CityPlayer.STR_NAMES[intWhich], CityWaypoint.metres_text(fltFar)])
+		else:
+			nodPlayer.say("Your %s is here" % CityPlayer.STR_NAMES[intWhich])
 	refresh()

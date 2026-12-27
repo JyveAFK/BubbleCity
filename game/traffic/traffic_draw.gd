@@ -1,0 +1,180 @@
+class_name TrafficDraw
+extends Node3D
+## Draws CityTraffic's cars, one MultiMesh for each kind (TrafficModels), gives the nearest few real
+## headlights, and puts something solid where the ones next to you are, so you can't drive through them.
+
+## At most this many of one kind are drawn.
+const INT_MOST: int = 96
+## The nearest cars, up to this far away, are solid, metres.
+const INT_BODIES: int = 12
+const FLT_SOLID: float = 45.0
+## They are solid up to this high, or your car, which is a rolling ball, would climb onto them, metres.
+const FLT_TALL: float = 4.0
+## The physics layer they are on (3): your vehicles run into it (CityPlayer), and nothing else does.
+const INT_LAYER: int = 4
+## Real headlights only this near, metres.
+const FLT_LIT: float = 90.0
+
+var nodTraffic: CityTraffic
+var arrMulti: Array[MultiMesh] = []
+var arrCounts: Array[int] = []
+var arrLights: Array[SpotLight3D] = []
+var arrBodies: Array[AnimatableBody3D] = []
+## The car each body stands for.
+var arrBodyOf: Array[TrafficCar] = []
+var bolShifted: bool = false
+
+var _arrPlaced: Dictionary[TrafficCar, Transform3D] = {}
+var _fltPick: float = 0.0
+var _arrLit: Array[TrafficCar] = []
+
+
+func setup(nodTrafficIn: CityTraffic) -> void:
+	nodTraffic = nodTrafficIn
+	var resSettings: TrafficSettings = nodTraffic.resSettings
+	var matCar: ShaderMaterial = ShaderMaterial.new()
+	matCar.shader = load("res://game/traffic/traffic.gdshader") as Shader
+	var arrPaints: Array[Color] = TrafficModels.ARR_PAINT + TrafficModels.ARR_LOUD
+	arrPaints.resize(16)
+	matCar.set_shader_parameter("paints", PackedColorArray(arrPaints))
+	var matPool: ShaderMaterial = ShaderMaterial.new()
+	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
+	for intKind: int in range(TrafficModels.ARR_SIZES.size()):
+		var mshKind: Mesh = resSettings.arrMeshes[intKind] if intKind < resSettings.arrMeshes.size() else null
+		if mshKind == null:
+			mshKind = TrafficModels.make(intKind)
+			mshKind.surface_set_material(0, matCar)
+			mshKind.surface_set_material(1, matPool)
+		var mmsKind: MultiMesh = MultiMesh.new()
+		mmsKind.transform_format = MultiMesh.TRANSFORM_3D
+		mmsKind.use_custom_data = true
+		mmsKind.mesh = mshKind
+		mmsKind.instance_count = INT_MOST
+		mmsKind.visible_instance_count = 0
+		mmsKind.custom_aabb = AABB(Vector3(-2400.0, -300.0, -2400.0), Vector3(4800.0, 1500.0, 4800.0))
+		var nodKind: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		nodKind.name = TrafficModels.STR_NAMES[intKind].to_pascal_case()
+		nodKind.multimesh = mmsKind
+		add_child(nodKind)
+		arrMulti.append(mmsKind)
+		arrCounts.append(0)
+	for intI: int in range(resSettings.intHeadlights):
+		var nodLight: SpotLight3D = SpotLight3D.new()
+		nodLight.name = "Headlights%d" % intI
+		nodLight.light_color = TrafficModels.COL_HEADLIGHT
+		nodLight.light_energy = 5.0
+		nodLight.spot_range = 32.0
+		nodLight.spot_angle = 34.0
+		nodLight.shadow_enabled = false
+		nodLight.light_volumetric_fog_energy = 0.0
+		nodLight.visible = false
+		add_child(nodLight)
+		arrLights.append(nodLight)
+	for intI: int in range(INT_BODIES):
+		var nodBody: AnimatableBody3D = AnimatableBody3D.new()
+		nodBody.name = "Solid%d" % intI
+		nodBody.collision_layer = INT_LAYER
+		nodBody.collision_mask = 0
+		nodBody.sync_to_physics = false
+		nodBody.physics_material_override = PhysicsMaterial.new()
+		nodBody.physics_material_override.friction = 0.0
+		var nodShape: CollisionShape3D = CollisionShape3D.new()
+		nodShape.name = "Shape"
+		nodShape.shape = BoxShape3D.new()
+		nodShape.disabled = true
+		nodBody.add_child(nodShape)
+		add_child(nodBody)
+		arrBodies.append(nodBody)
+		arrBodyOf.append(null)
+	nodTraffic.nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: bolShifted = true)
+
+
+## Draws a car this frame, moving sideways at fltSideways.
+func show_car(objCar: TrafficCar, fltSideways: float) -> void:
+	var intAt: int = arrCounts[objCar.intKind]
+	if intAt >= INT_MOST:
+		return
+	var trnAt: Transform3D = objCar.placed(fltSideways)
+	_arrPlaced[objCar] = trnAt
+	var intLamps: int = 1 if objCar.fltAccel < -0.8 or objCar.fltSpeed < 0.2 else 0
+	if objCar.fltHurt > 0.0:
+		intLamps += 6
+	elif objCar.bolTurning or objCar.objPath.fltLeave - objCar.fltS < 45.0:
+		intLamps += 2 if objCar.intTurns < 0 else (4 if objCar.intTurns > 0 else 0)
+	if objCar.objChased != null:
+		intLamps += 8
+	var mmsKind: MultiMesh = arrMulti[objCar.intKind]
+	mmsKind.set_instance_transform(intAt, trnAt)
+	mmsKind.set_instance_custom_data(intAt, Color(float(objCar.intPaint), float(intLamps), objCar.fltShown, 0.0))
+	arrCounts[objCar.intKind] = intAt + 1
+
+
+## After the last car of a frame.
+func finish(fltDelta: float) -> void:
+	position = Vector3(nodTraffic.nodOrigin.scene_x(nodTraffic.objGraph.fltBaseX), 0.0, nodTraffic.nodOrigin.scene_z(nodTraffic.objGraph.fltBaseZ))
+	for intKind: int in range(arrMulti.size()):
+		arrMulti[intKind].visible_instance_count = arrCounts[intKind]
+		arrCounts[intKind] = 0
+	_fltPick -= fltDelta
+	if _fltPick <= 0.0:
+		_fltPick = 0.25
+		_pick()
+	for intI: int in range(arrLights.size()):
+		var objCar: TrafficCar = _arrLit[intI] if intI < _arrLit.size() else null
+		arrLights[intI].visible = objCar != null and _arrPlaced.has(objCar)
+		if arrLights[intI].visible:
+			arrLights[intI].transform = _arrPlaced[objCar] * Transform3D(Basis.from_euler(Vector3(-0.09, 0.0, 0.0)), Vector3(0.0, 0.8, -objCar.fltHalf - 0.05))
+			arrLights[intI].light_energy = 5.0 * objCar.fltShown
+	_arrPlaced.clear()
+
+
+## Chooses who gets the real headlights and the solid bodies: the nearest.
+func _pick() -> void:
+	var vc2Camera: Vector2 = nodTraffic.camera_at()
+	var arrNear: Array[TrafficCar] = []
+	for objCar: TrafficCar in nodTraffic.arrCars:
+		if objCar.vc2At.distance_to(vc2Camera) < FLT_LIT and not objCar.bolLeaving:
+			arrNear.append(objCar)
+	arrNear.sort_custom(func(objA: TrafficCar, objB: TrafficCar) -> bool:
+		return objA.vc2At.distance_squared_to(vc2Camera) < objB.vc2At.distance_squared_to(vc2Camera))
+	_arrLit = arrNear.slice(0, arrLights.size())
+	var arrSolid: Array[TrafficCar] = []
+	if nodTraffic.bolYouThere:
+		for objCar: TrafficCar in arrNear:
+			if arrSolid.size() < INT_BODIES and objCar.vc2At.distance_to(nodTraffic.objYou.vc2At) < FLT_SOLID:
+				arrSolid.append(objCar)
+	for intI: int in range(INT_BODIES):
+		if arrBodyOf[intI] != null and not arrSolid.has(arrBodyOf[intI]):
+			arrBodyOf[intI] = null
+			_shape(intI).disabled = true
+	for objCar: TrafficCar in arrSolid:
+		if arrBodyOf.has(objCar):
+			continue
+		var intFree: int = arrBodyOf.find(null)
+		if intFree < 0:
+			break
+		arrBodyOf[intFree] = objCar
+		var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
+		(_shape(intFree).shape as BoxShape3D).size = Vector3(vc3Size.x, FLT_TALL, vc3Size.z)
+		_shape(intFree).position = Vector3(0.0, FLT_TALL * 0.5 + 0.12, 0.0)
+		_shape(intFree).disabled = true # Until it has been put in its place.
+
+
+func _shape(intBody: int) -> CollisionShape3D:
+	return arrBodies[intBody].get_child(0) as CollisionShape3D
+
+
+func _physics_process(_fltDelta: float) -> void:
+	for intI: int in range(arrBodies.size()):
+		var objCar: TrafficCar = arrBodyOf[intI]
+		if objCar == null:
+			continue
+		if objCar.bolGone or objCar.bolLeaving:
+			arrBodyOf[intI] = null
+			_shape(intI).disabled = true
+			continue
+		arrBodies[intI].transform = objCar.placed(0.0)
+		# A body moved across the map in one step would hit like a train: not solid for that one.
+		_shape(intI).disabled = bolShifted or not nodTraffic.bolYouThere or arrBodies[intI].get_meta("of", 0) != objCar.get_instance_id()
+		arrBodies[intI].set_meta("of", objCar.get_instance_id())
+	bolShifted = false

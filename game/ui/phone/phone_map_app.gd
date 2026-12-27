@@ -1,24 +1,27 @@
 class_name PhoneMapApp
 extends PhoneApp
 ## The phone's map: the city with you, your vehicles and the deliveries on it. Click a delivery's
-## number or any spot to be shown the way. The map itself is the world's CityMapView, drawn over
+## number or any spot to be shown the way, Next for the next delivery or Home for your pizza place. The map itself is the world's CityMapView, drawn over
 ## nodScreen while this app is open.
 
 var nodMap: CityMapView
 var nodWaypoint: CityWaypoint
 var nodDelivery: CityDelivery
+var nodHome: CityHome
 var nodScreen: Control
 var nodWhere: Label
 var nodFar: Label
 var nodClear: Button
 var nodNext: Button
+var nodGoHome: Button
 
 
-func setup(nodMapIn: CityMapView, nodWaypointIn: CityWaypoint, nodDeliveryIn: CityDelivery) -> void:
+func setup(nodMapIn: CityMapView, nodWaypointIn: CityWaypoint, nodDeliveryIn: CityDelivery, nodHomeIn: CityHome) -> void:
 	strName = "Map"
 	nodMap = nodMapIn
 	nodWaypoint = nodWaypointIn
 	nodDelivery = nodDeliveryIn
+	nodHome = nodHomeIn
 
 
 func _ready() -> void:
@@ -38,8 +41,12 @@ func _ready() -> void:
 	nodRow.add_child(CityPhone.button("−", func() -> void: nodMap.zoom_by(1.0 / 1.5)))
 	nodRow.add_child(CityPhone.button("+", func() -> void: nodMap.zoom_by(1.5)))
 	nodRow.add_child(CityPhone.button("Me", nodMap.centre_on_you))
-	nodNext = CityPhone.button("Next delivery", _next_delivery)
+	nodNext = CityPhone.button("Next", _next_delivery)
 	nodRow.add_child(nodNext)
+	nodGoHome = CityPhone.button("Home", func() -> void:
+		nodHome.go_home()
+		refresh())
+	nodRow.add_child(nodGoHome)
 	nodClear = CityPhone.button("Clear", func() -> void:
 		nodWaypoint.clear()
 		refresh())
@@ -57,12 +64,17 @@ func closed() -> void:
 func refresh() -> void:
 	var objTarget: CityAddresses.Address = nodWaypoint.target()
 	nodClear.disabled = objTarget == null
+	nodGoHome.disabled = nodHome.objHome == null or objTarget == nodHome.objHome
 	nodNext.disabled = _next_index() < 0
 	if objTarget == null:
 		nodWhere.text = "No waypoint"
 		nodFar.text = "Click a number (a delivery) or any spot"
 		return
 	var intJob: int = nodDelivery.arrJobs.find(objTarget)
+	if objTarget == nodHome.objHome:
+		nodWhere.text = "Home: %s" % objTarget.strAddress
+		nodFar.text = nodWaypoint.distance_text()
+		return
 	nodWhere.text = objTarget.strAddress if intJob < 0 else "%d: %s" % [intJob + 1, objTarget.strAddress]
 	nodFar.text = nodWaypoint.distance_text()
 	if objTarget.strDistrict != "":

@@ -27,6 +27,8 @@ var nodCamera: Node3D
 var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
 var nodWaypoint: CityWaypoint
+## While it waits at the end of a shift there are no new orders. Null: always open.
+var nodClock: NightClock
 
 ## The deliveries by number (the first is 1 on the maps); null where one is still being found.
 var arrJobs: Array[CityAddresses.Address] = []
@@ -71,6 +73,8 @@ func _process(fltDelta: float) -> void:
 	if intTask >= 0 or fltWait > 0.0 or not nodStreamer.first_ring_ready():
 		return
 	fltWait = FLT_NEXT
+	if nodClock != null and nodClock.bolWaiting:
+		return
 	var intFree: int = arrJobs.find(null)
 	if intFree >= 0:
 		_start(intFree, false)

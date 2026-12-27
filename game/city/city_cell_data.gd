@@ -331,6 +331,9 @@ var arrWaysOut: Array[CityShoreWays.WayOut] = []
 var pckGlows: PackedFloat32Array = PackedFloat32Array()
 ## Where shops, steam and nightclubs are heard (CitySoundSpots.gather). Filled while meshing too.
 var pckSounds: PackedFloat32Array = PackedFloat32Array()
+## The traffic lights on the roads this cell draws, for the traffic (TrafficLights.INT_FLOATS numbers
+## each). Filled while meshing too.
+var pckSignals: PackedFloat32Array = PackedFloat32Array()
 ## Out past the city (M3): village and farm buildings standing in this cell (each in the one
 ## cell its middle is in), and the village lanes that cross it (whole dry pieces; the mesher
 ## clips their ribbons to the outline, so they meet the next cell's exactly).

@@ -1,17 +1,19 @@
 class_name CityPlayer
 extends Node3D
-## Getting around the city (M5): on foot (and swimming), by bicycle, hoverbike, car or jetski. The world starts with
-## the fly camera; F steps down to the nearest street (or, over a highway, onto it; below the
+## Getting around the city (M5): on foot (and swimming), by bicycle, hoverbike, car, jetski or
+## microlight. The world starts with the fly camera; F steps down to the nearest street (or, over a highway, onto it; below the
 ## ground, to the floor under the camera) with the vehicles parked alongside, and F again flies off.
 ## Over open water, F starts you in the water beside the jetski instead.
 ##
-## This node owns the person and the four vehicles, passes them the keys and pad, gets on and
+## This node owns the person and the five vehicles, passes them the keys and pad, gets on and
 ## off, and carries the world's FlyCamera behind whichever is in use. The camera stays the one
 ## everything else follows (streaming, floating origin, trains, compass).
 ##
 ## - Bodies only move where the city under them has its collision; until then they are held.
 ## - Water: on foot you swim, the hoverbike floats over it and the jetski only goes there. The
 ##   bicycle and car sink, and you are put back on the nearest road.
+## - The microlight comes to the nearest road with room for its wings, or to a roof or open ground.
+##   In the water it is lost like the car.
 ## - The car stays out of the drains: posts and railings keep it out of the trenches, and if it
 ##   gets below the ground some other way it is put back on the road.
 ## - In a vehicle the view swings back behind it slowly once you stop looking round; V locks it
@@ -24,24 +26,25 @@ extends Node3D
 ## Your own models: add a CityPlayer to world.tscn and fill its slots (see PlayerModels for
 ## where the origins are and which node names matter).
 
-enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI }
+enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI, MICROLIGHT }
 
-const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car", "jetski"]
-const ARR_VEHICLES: Array[int] = [Mode.BICYCLE, Mode.HOVERBIKE, Mode.CAR, Mode.JETSKI]
+const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car", "jetski", "microlight"]
+const ARR_VEHICLES: Array[int] = [Mode.BICYCLE, Mode.HOVERBIKE, Mode.CAR, Mode.JETSKI, Mode.MICROLIGHT]
 ## By Mode: the camera's distance, the extra distance at speed, and how high over the body's
 ## origin it looks, metres.
-const ARR_CAM_DISTANCE: Array[float] = [3.6, 4.8, 6.0, 8.0, 6.2]
-const ARR_CAM_FAST: Array[float] = [0.6, 1.5, 4.0, 4.0, 4.0]
-const ARR_CAM_HEIGHT: Array[float] = [1.55, 1.5, 0.9, 1.7, 1.3]
+const ARR_CAM_DISTANCE: Array[float] = [3.6, 4.8, 6.0, 8.0, 6.2, 12.0]
+const ARR_CAM_FAST: Array[float] = [0.6, 1.5, 4.0, 4.0, 4.0, 4.0]
+const ARR_CAM_HEIGHT: Array[float] = [1.55, 1.5, 0.9, 1.7, 1.3, 2.0]
 ## How close to a vehicle's middle you must be to get on, and how far to its side and its ends
 ## you get off, metres.
-const ARR_REACH: Array[float] = [0.0, 2.2, 2.6, 3.6, 2.8]
-const ARR_SIDE: Array[float] = [0.0, 0.95, 1.1, 1.95, 1.3]
-const ARR_END: Array[float] = [0.0, 1.4, 1.8, 2.9, 2.0]
+const ARR_REACH: Array[float] = [0.0, 2.2, 2.6, 3.6, 2.8, 3.2]
+const ARR_SIDE: Array[float] = [0.0, 0.95, 1.1, 1.95, 1.3, 1.6]
+const ARR_END: Array[float] = [0.0, 1.4, 1.8, 2.9, 2.0, 2.6]
 ## Where each is parked when they are brought to you, metres ahead (negative: behind). On foot
-## or a bike, and in the car. (The jetski comes to your side in the water: _bring_jetski.)
-const ARR_PARK: Array[float] = [0.0, 3.5, -4.0, 9.0, 0.0]
-const ARR_PARK_CAR: Array[float] = [0.0, -5.0, -8.5, 0.0, 0.0]
+## or a bike, and in the car. (The jetski comes to your side in the water: _bring_jetski. The
+## microlight: _microlight_spot.)
+const ARR_PARK: Array[float] = [0.0, 3.5, -4.0, 9.0, 0.0, 9.0]
+const ARR_PARK_CAR: Array[float] = [0.0, -5.0, -8.5, 0.0, 0.0, 10.0]
 ## Faster than this (m/s) you can't get off.
 const FLT_GET_OFF_SPEED: float = 4.0
 ## This far below the ground counts as underground, metres.
@@ -60,6 +63,12 @@ const FLT_STICK_TURN: float = 2.6
 ## The other places a vehicle called on its own may stand, if its usual one (ARR_PARK) is taken:
 ## this much further out, metres.
 const FLT_PARK_FURTHER: float = 5.0
+## The microlight comes to a road up to this far away; and it likes this much clear road (or roof)
+## ahead of it to take off, metres.
+const FLT_RUNWAY_REACH: float = 60.0
+const FLT_RUNWAY: float = 30.0
+## The height over the ground that has to be clear there: the wing's, metres.
+const FLT_RUNWAY_OVER: float = 2.6
 ## Seconds in the water before being put back on the road.
 const FLT_SINK_TIME: float = 1.2
 ## Seconds to wait for the city at a new spot before giving up.
@@ -80,6 +89,7 @@ const FLT_WATER_EDGE: float = 3.0
 @export var scnHoverbike: PackedScene
 @export var scnCar: PackedScene
 @export var scnJetski: PackedScene
+@export var scnMicrolight: PackedScene
 
 ## How each vehicle drives. Edit and save these files in the Inspector (try them out in
 ## game/player/test/vehicle_test.tscn).
@@ -87,6 +97,7 @@ const FLT_WATER_EDGE: float = 3.0
 @export var resHoverbike: HoverbikeHandling = preload("res://game/player/handling/hoverbike.tres")
 @export var resCar: CarHandling = preload("res://game/player/handling/car.tres")
 @export var resJetski: JetskiHandling = preload("res://game/player/handling/jetski.tres")
+@export var resMicrolight: MicrolightHandling = preload("res://game/player/handling/microlight.tres")
 
 var objLayout: CityLayout
 var nodOrigin: CityOrigin
@@ -99,10 +110,11 @@ var nodBicycle: BicycleController
 var nodHoverbike: HoverBikeController
 var nodCar: CarController
 var nodJetski: JetskiController
+var nodMicrolight: MicrolightController
 ## By Mode: the model (its "Rider" and "Headlight" are switched), and whether it stands
 ## somewhere in the world yet.
 var arrModels: Array[Node3D] = []
-var arrPlaced: Array[bool] = [false, false, false, false, false]
+var arrPlaced: Array[bool] = [false, false, false, false, false, false]
 var intMode: int = Mode.FOOT
 ## Off while a popup or the full map has the keys.
 var bolInputEnabled: bool = true
@@ -230,6 +242,11 @@ func toggle_play() -> void:
 			return
 	if arrPlaced[intMode] and intMode != Mode.FOOT:
 		_set_live(intMode, false)
+		if intMode == Mode.MICROLIGHT and not nodMicrolight.is_on_floor():
+			# Left in the air: gone until the phone brings it.
+			arrPlaced[intMode] = false
+			nodMicrolight.visible = false
+			_solid(intMode, false)
 	_use(Mode.FOOT)
 	if vc3Cam.y < CityGen.ground_height(fltX, fltZ) - FLT_UNDERGROUND:
 		place_at(fltX, fltZ, vc3Cam.y, false, true)
@@ -306,17 +323,23 @@ func _make_bodies() -> void:
 	nodJetski = JetskiController.new()
 	nodJetski.name = "Jetski"
 	nodJetski.cbWaterHeight = _water_near
+	nodMicrolight = MicrolightController.new()
+	nodMicrolight.name = "Microlight"
+	nodMicrolight.cbWaterHeight = _water_under
 	nodWalker.cbWaterHeight = _water_near
 	for nodRolling: CarController in [nodBicycle, nodCar]:
 		nodRolling.bolPlayerControlled = false
 		nodRolling.bolUseOverride = true
+		# The traffic (TrafficDraw) is on a layer of its own: solid to all of these, but not ground.
+		nodRolling.intBallMask |= TrafficDraw.INT_LAYER
 	resBicycle.apply_to(nodBicycle)
 	resHoverbike.apply_to(nodHoverbike)
 	resCar.apply_to(nodCar)
 	resJetski.apply_to(nodJetski)
+	resMicrolight.apply_to(nodMicrolight)
 	arrModels.clear()
 	for intI: int in range(Mode.size()):
-		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar, scnJetski][intI]
+		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar, scnJetski, scnMicrolight][intI]
 		var nodModel: Node3D = null
 		if scnOwn != null:
 			nodModel = scnOwn.instantiate() as Node3D
@@ -330,6 +353,8 @@ func _make_bodies() -> void:
 					nodModel = PlayerModels.hoverbike()
 				Mode.JETSKI:
 					nodModel = PlayerModels.jetski()
+				Mode.MICROLIGHT:
+					nodModel = PlayerModels.microlight()
 				_:
 					nodModel = PlayerModels.car()
 		arrModels.append(nodModel)
@@ -338,9 +363,16 @@ func _make_bodies() -> void:
 		# The world leaves physics interpolation off; these move in physics ticks, so they want it.
 		nodBody.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 		add_child(nodBody)
+		if nodBody is CharacterBody3D:
+			(nodBody as CharacterBody3D).collision_mask |= TrafficDraw.INT_LAYER
 		_set_live(intI, false)
 		nodBody.visible = false
 		_solid(intI, false)
+
+
+## What you are now: the walker, or the vehicle you are on.
+func body() -> Node3D:
+	return _body(intMode)
 
 
 func _body(intWhich: int) -> Node3D:
@@ -353,6 +385,8 @@ func _body(intWhich: int) -> Node3D:
 			return nodCar
 		Mode.JETSKI:
 			return nodJetski
+		Mode.MICROLIGHT:
+			return nodMicrolight
 	return nodWalker
 
 
@@ -419,6 +453,8 @@ func _put(intWhich: int, vc3Ground: Vector3, fltHeading: float) -> void:
 			nodHoverbike.teleport(trnTo)
 		Mode.JETSKI:
 			nodJetski.teleport(trnTo)
+		Mode.MICROLIGHT:
+			nodMicrolight.teleport(trnTo)
 		_:
 			_rolling(intWhich).teleport(trnTo)
 	arrPlaced[intWhich] = true
@@ -434,6 +470,8 @@ func _speed(intWhich: int) -> float:
 			return nodHoverbike.velocity.length()
 		Mode.JETSKI:
 			return nodJetski.velocity.length()
+		Mode.MICROLIGHT:
+			return nodMicrolight.velocity.length()
 	return _rolling(intWhich).nodBall.linear_velocity.length()
 
 
@@ -445,6 +483,8 @@ func _grounded(intWhich: int) -> bool:
 			return nodHoverbike.bolGrounded
 		Mode.JETSKI:
 			return nodJetski.bolAfloat
+		Mode.MICROLIGHT:
+			return nodMicrolight.is_on_floor()
 	return _rolling(intWhich).bolGrounded
 
 
@@ -510,6 +550,11 @@ func _drive() -> void:
 			nodJetski.fltThrottle = fltThrottle
 			nodJetski.fltSteer = fltSteer
 			nodJetski.bolBoost = bolFast
+		Mode.MICROLIGHT:
+			nodMicrolight.fltBar = fltThrottle
+			nodMicrolight.fltSteer = fltSteer
+			nodMicrolight.bolEngine = bolFast
+			nodMicrolight.bolRun = bolJump
 		_:
 			var nodRolling: CarController = _rolling(intMode)
 			nodRolling.fltThrottleOverride = fltThrottle
@@ -563,7 +608,15 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 		if fltSink > FLT_SINK_TIME:
 			_respawn("Out of the water, back on the road")
 		return
+	if intMode == Mode.MICROLIGHT and nodMicrolight.enmPhase == MicrolightController.Phase.IN_WATER:
+		fltSink += fltDelta
+		if fltSink > FLT_SINK_TIME:
+			_respawn("Out of the water, back on the road")
+		return
 	fltSink = 0.0
+	if intMode == Mode.MICROLIGHT and is_nan(fltWater) and vc3At.y < fltGround - FLT_UNDERGROUND:
+		_respawn("The microlight doesn't fit down there")
+		return
 	if intMode == Mode.CAR and vc3At.y < fltGround - FLT_UNDERGROUND:
 		_respawn("Cars don't fit down there")
 		return
@@ -673,7 +726,7 @@ func _try_place(fltDelta: float) -> void:
 			if _open_water(fltPlaceX, fltPlaceZ, fltOver):
 				_place_in_water()
 			return
-		var arrRoad: Array[float] = _nearest_road(fltPlaceX, fltPlaceZ)
+		var arrRoad: Array[float] = _nearest_road(fltPlaceX, fltPlaceZ, intMode == Mode.MICROLIGHT)
 		if not arrRoad.is_empty():
 			fltPlaceX = arrRoad[0]
 			fltPlaceZ = arrRoad[1]
@@ -778,7 +831,8 @@ func _ray(vc3From: Vector3, vc3To: Vector3) -> Dictionary:
 
 
 func _own_rids() -> Array[RID]:
-	return [nodWalker.get_rid(), nodHoverbike.get_rid(), nodBicycle.nodBall.get_rid(), nodCar.nodBall.get_rid(), nodJetski.get_rid()]
+	return [nodWalker.get_rid(), nodHoverbike.get_rid(), nodBicycle.nodBall.get_rid(), nodCar.nodBall.get_rid(), nodJetski.get_rid(),
+		nodMicrolight.get_rid()]
 
 
 ## The highway road under world x, z and below height fltY (NAN: none wanted), if its district is
@@ -796,8 +850,8 @@ func _highway_below(fltX: float, fltZ: float, fltY: float) -> Array[float]:
 
 
 ## The nearest spot on a road to world x, z, in the lane you drive in, from the districts round
-## it: [world x, world z, heading]; empty if there is none.
-func _nearest_road(fltX: float, fltZ: float) -> Array[float]:
+## it: [world x, world z, heading]; empty if there is none. bolMiddle: in the middle of the road.
+func _nearest_road(fltX: float, fltZ: float, bolMiddle: bool = false) -> Array[float]:
 	var arrOut: Array[float] = []
 	var fltBest: float = INF
 	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
@@ -816,7 +870,7 @@ func _nearest_road(fltX: float, fltZ: float) -> Array[float]:
 				var fltAlong: float = clampf((vc2At - objRoad.vc2A).dot(vc2Way), 4.0, fltLength - 4.0)
 				# The right-hand side of the road going A to B (x east, z south), or the left.
 				var vc2Lane: Vector2 = Vector2(-vc2Way.y, vc2Way.x) * objRoad.fltWidth * (-0.25 if objData.bolDriveOnLeft else 0.25)
-				if objRoad.bolOneWay:
+				if objRoad.bolOneWay or bolMiddle:
 					vc2Lane = Vector2.ZERO
 				var vc2Spot: Vector2 = objRoad.vc2A + vc2Way * fltAlong + vc2Lane
 				var fltFar: float = vc2Spot.distance_squared_to(vc2At)
@@ -827,14 +881,15 @@ func _nearest_road(fltX: float, fltZ: float) -> Array[float]:
 
 
 ## Parks the vehicles you aren't on near you (F, teleport), in line with the way you face. Below
-## the ground the car stays behind. In the water it is the jetski that comes, and only then.
+## the ground the car stays behind. In the water it is the jetski that comes, and only then. The
+## microlight, with its wide wings, comes only when the phone asks for it.
 func bring_vehicles() -> void:
 	if in_water():
 		if intMode == Mode.FOOT and not nodWalker.bolClimbing:
 			_bring_jetski(nodWalker.fltWaterY)
 		return
 	for intI: int in ARR_VEHICLES:
-		if _cannot_come(intI) != "":
+		if intI == Mode.MICROLIGHT or _cannot_come(intI) != "":
 			continue
 		var varSpot: Variant = _parking_spot(intI, _park_offset(intI))
 		if varSpot != null:
@@ -847,6 +902,14 @@ func bring_vehicle(intWhich: int) -> bool:
 		return false
 	if intWhich == Mode.JETSKI:
 		return _bring_jetski(nodWalker.fltWaterY)
+	if intWhich == Mode.MICROLIGHT:
+		var varTo: Variant = _microlight_spot()
+		if varTo == null:
+			return false
+		var trnTo: Transform3D = varTo
+		_set_live(intWhich, false)
+		_put(intWhich, trnTo.origin, trnTo.basis.get_euler().y)
+		return true
 	var varSpot: Variant = _free_spot(intWhich)
 	if varSpot == null:
 		return false
@@ -869,6 +932,8 @@ func why_not(intWhich: int) -> String:
 		return "Slow down first"
 	if intMode == Mode.FOOT and nodWalker.bolClimbing:
 		return "Not while climbing"
+	if intWhich == Mode.MICROLIGHT:
+		return "" if _microlight_spot() != null else "No room for its wings"
 	if intWhich != Mode.JETSKI and _free_spot(intWhich) == null:
 		return "No room here"
 	return ""
@@ -890,7 +955,7 @@ func _cannot_come(intWhich: int) -> String:
 	if in_water():
 		return "Needs dry land"
 	var vc3Here: Vector3 = _body(intMode).global_position
-	if intWhich == Mode.CAR and vc3Here.y < CityGen.ground_height(nodOrigin.world_x(vc3Here.x), nodOrigin.world_z(vc3Here.z)) - FLT_UNDERGROUND:
+	if (intWhich == Mode.CAR or intWhich == Mode.MICROLIGHT) and vc3Here.y < CityGen.ground_height(nodOrigin.world_x(vc3Here.x), nodOrigin.world_z(vc3Here.z)) - FLT_UNDERGROUND:
 		return "Doesn't fit down here"
 	return ""
 
@@ -937,6 +1002,93 @@ func _is_free_of_vehicles(intWhich: int, vc3Spot: Vector3) -> bool:
 	return true
 
 
+## Where the microlight can come to and which way it faces, or null: by you if it can take off from
+## there, else the middle of the nearest road, else by you wherever its wings fit.
+func _microlight_spot() -> Variant:
+	var fltFacing: float = _body(intMode).global_rotation.y
+	var varCramped: Variant = null
+	for fltOffset: float in [9.0, -9.0, 14.0, -14.0]:
+		var varSpot: Variant = _parking_spot(Mode.MICROLIGHT, fltOffset)
+		if varSpot == null or not _is_free_of_vehicles(Mode.MICROLIGHT, varSpot):
+			continue
+		for fltTurn: float in [0.0, PI]:
+			var trnBy: Transform3D = Transform3D(Basis(Vector3.UP, fltFacing + fltTurn), varSpot)
+			if not _has_wing_room(trnBy):
+				break
+			if _has_runway(trnBy):
+				return trnBy
+			if varCramped == null:
+				varCramped = trnBy
+	var varRoad: Variant = _microlight_road(fltFacing)
+	return varRoad if varRoad != null else varCramped
+
+
+## The same on the nearest road, if you are at street level near one.
+func _microlight_road(fltFacing: float) -> Variant:
+	var vc3Here: Vector3 = _body(intMode).global_position
+	var fltX: float = nodOrigin.world_x(vc3Here.x)
+	var fltZ: float = nodOrigin.world_z(vc3Here.z)
+	if absf(vc3Here.y - CityGen.ground_height(fltX, fltZ)) > 6.0:
+		return null
+	var arrRoad: Array[float] = _nearest_road(fltX, fltZ, true)
+	if arrRoad.is_empty():
+		return null
+	# Of the road's two ways, first the one nearer to yours.
+	var fltHeading: float = arrRoad[2]
+	if cos(fltHeading - fltFacing) < 0.0:
+		fltHeading += PI
+	var vc3Way: Vector3 = -Basis(Vector3.UP, fltHeading).z
+	var varCramped: Variant = null
+	for fltAlong: float in [6.0, -6.0, 14.0, -14.0, 24.0, -24.0]:
+		var vc3Over: Vector3 = Vector3(nodOrigin.scene_x(arrRoad[0]), vc3Here.y + 8.0, nodOrigin.scene_z(arrRoad[1])) + vc3Way * fltAlong
+		if Vector2(vc3Over.x - vc3Here.x, vc3Over.z - vc3Here.z).length() > FLT_RUNWAY_REACH:
+			continue
+		if not _ground_ready(nodOrigin.world_x(vc3Over.x), nodOrigin.world_z(vc3Over.z)):
+			continue
+		var varSpot: Variant = _floor(vc3Over, vc3Here.y - 8.0)
+		if varSpot == null or not _is_free_of_vehicles(Mode.MICROLIGHT, varSpot) \
+				or vc3Here.distance_to(varSpot) < ARR_END[Mode.MICROLIGHT] + ARR_END[intMode] + 0.5:
+			continue
+		for fltTurn: float in [0.0, PI]:
+			var trnAt: Transform3D = Transform3D(Basis(Vector3.UP, fltHeading + fltTurn), varSpot)
+			if not _has_wing_room(trnAt):
+				break
+			if _has_runway(trnAt):
+				return trnAt
+			if varCramped == null:
+				varCramped = trnAt
+	return varCramped
+
+
+## True if the microlight fits standing there.
+func _has_wing_room(trnAt: Transform3D) -> bool:
+	var resPod: BoxShape3D = BoxShape3D.new()
+	resPod.size = Vector3(2.2, 1.4, 3.4)
+	var resWing: BoxShape3D = BoxShape3D.new()
+	resWing.size = MicrolightController.VC3_WING_SIZE + Vector3(0.4, 0.2, 0.4)
+	return _is_clear(resPod, trnAt.translated_local(Vector3.UP * 1.3)) \
+		and _is_clear(resWing, trnAt.translated_local(Vector3.UP * MicrolightController.FLT_WING_HEIGHT))
+
+
+## True if nothing is in its wings' way along the ground ahead (over an edge counts as clear), and
+## none of your other vehicles stands there.
+func _has_runway(trnAt: Transform3D) -> bool:
+	for intI: int in ARR_VEHICLES:
+		if intI == Mode.MICROLIGHT or not arrPlaced[intI]:
+			continue
+		var vc3Local: Vector3 = trnAt.affine_inverse() * _body(intI).global_position
+		if vc3Local.z < 0.0 and vc3Local.z > -FLT_RUNWAY - ARR_END[intI] and absf(vc3Local.y) < 4.0 \
+				and absf(vc3Local.x) < ARR_END[intI] + ARR_SIDE[Mode.MICROLIGHT]:
+			return false
+	var vc3Far: Vector3 = trnAt.origin - trnAt.basis.z * FLT_RUNWAY
+	var varFloor: Variant = _floor(vc3Far + Vector3.UP * 5.0, vc3Far.y - 5.0)
+	var vc3To: Vector3 = varFloor if varFloor != null else vc3Far
+	var resWay: BoxShape3D = BoxShape3D.new()
+	resWay.size = Vector3(MicrolightController.VC3_WING_SIZE.x, 1.0, trnAt.origin.distance_to(vc3To))
+	var basWay: Basis = Basis.looking_at(vc3To - trnAt.origin)
+	return _is_clear(resWay, Transform3D(basWay, (trnAt.origin + vc3To) * 0.5 + Vector3.UP * FLT_RUNWAY_OVER))
+
+
 func _park(intWhich: int, vc3Spot: Vector3) -> void:
 	_set_live(intWhich, false)
 	_put(intWhich, vc3Spot, _body(intMode).global_rotation.y)
@@ -957,6 +1109,9 @@ func use() -> void:
 	_set_live(Mode.FOOT, false)
 	_use(intNear)
 	_set_live(intNear, true)
+	if intNear == Mode.MICROLIGHT:
+		say("%s: engine, and take off   ·   %s / %s: nose up / down   ·   %s / %s: turn" % [_key("move_fast"),
+			_key("move_back"), _key("move_forward"), _key("move_left"), _key("move_right")], 8.0)
 
 
 ## The vehicle close enough to get on, or Mode.FOOT for none.
@@ -995,6 +1150,8 @@ func _get_off() -> void:
 		var varFloor: Variant = _standing_room(vc3Here, vc3Here + vc3Way)
 		if varFloor == null:
 			continue
+		if intMode == Mode.MICROLIGHT:
+			nodMicrolight.stop()
 		_set_live(intMode, false)
 		_use(Mode.FOOT)
 		_put(Mode.FOOT, varFloor, fltHeading)
@@ -1048,7 +1205,7 @@ func _fits(vc3Feet: Vector3) -> bool:
 func _is_clear(resShape: Shape3D, trnAt: Transform3D) -> bool:
 	var prmRoom: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	prmRoom.shape = resShape
-	prmRoom.collision_mask = 1
+	prmRoom.collision_mask = 1 | TrafficDraw.INT_LAYER
 	prmRoom.exclude = _own_rids()
 	prmRoom.transform = trnAt
 	return get_world_3d().direct_space_state.intersect_shape(prmRoom, 1).is_empty()
@@ -1069,7 +1226,7 @@ func toggle_ride() -> void:
 		return
 	if bolWaiting or bolHeld:
 		return
-	if intMode == Mode.CAR or intMode == Mode.JETSKI:
+	if intMode == Mode.CAR or intMode == Mode.JETSKI or intMode == Mode.MICROLIGHT:
 		say("Not with the %s" % STR_NAMES[intMode])
 		return
 	nodTrains.toggle_ride()
@@ -1178,6 +1335,8 @@ func _follow(fltDelta: float) -> void:
 				fltFast = nodHoverbike.fltMaxSpeed
 			Mode.JETSKI:
 				fltFast = nodJetski.fltMaxSpeed
+			Mode.MICROLIGHT:
+				fltFast = nodMicrolight.fltMaxSpeed
 			_:
 				fltFast = _rolling(intMode).fltMaxSpeed
 		fltShare = clampf(_speed(intMode) / fltFast, 0.0, 1.0)
@@ -1212,8 +1371,25 @@ func _update_ui(fltDelta: float) -> void:
 	fltUiWait = 0.1
 	nodSpeed.text = ""
 	if bolPlaying and not bolRiding and not bolWaiting and intMode != Mode.FOOT:
-		nodSpeed.text = "%.0f km/h%s" % [_speed(intMode) * 3.6, "  ·  view locked" if bolViewLocked else ""]
+		nodSpeed.text = "%.0f km/h%s%s" % [_speed(intMode) * 3.6, _microlight_text() if intMode == Mode.MICROLIGHT else "",
+			"  ·  view locked" if bolViewLocked else ""]
 	nodPrompt.text = _prompt()
+
+
+## The first of an action's keys.
+static func _key(strAction: String) -> String:
+	return GameSettings.binding_text(strAction).get_slice(",", 0)
+
+
+## How high the microlight is over the street or the water, and how long its fuel lasts.
+func _microlight_text() -> String:
+	var vc3At: Vector3 = nodMicrolight.global_position
+	var fltX: float = nodOrigin.world_x(vc3At.x)
+	var fltZ: float = nodOrigin.world_z(vc3At.z)
+	var fltWater: float = CityGen.water_height(fltX, fltZ)
+	var fltUp: float = vc3At.y - (CityGen.ground_height(fltX, fltZ) if is_nan(fltWater) else fltWater)
+	var intFuel: int = ceili(nodMicrolight.fltFuel)
+	return "  ·  %.0f m up  ·  fuel %d:%02d" % [maxf(fltUp, 0.0), floori(float(intFuel) / 60.0), intFuel % 60]
 
 
 func _prompt() -> String:

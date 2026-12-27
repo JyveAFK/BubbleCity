@@ -1,6 +1,6 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: volumes, view (detail, fullscreen, road puddles and reflections), the fly camera's mouse look, and
+## The options card: volumes, view (detail, fullscreen, road puddles and reflections, traffic), the fly camera's mouse look, and
 ## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
 ## Adapted from SolarPunkGlider's options card (desktop only: no touch rows).
 
@@ -63,6 +63,10 @@ func _ready() -> void:
 	nodLeft.add_child(Ui.row("Road reflections", Ui.options(GameSettings.STR_REFLECTION_NAMES, GameSettings.intReflections,
 		func(intIndex: int) -> void:
 			GameSettings.intReflections = intIndex
+			_changed())))
+	nodLeft.add_child(Ui.row("Traffic", Ui.options(GameSettings.STR_TRAFFIC_NAMES, GameSettings.intTraffic,
+		func(intIndex: int) -> void:
+			GameSettings.intTraffic = intIndex
 			_changed())))
 
 	nodLeft.add_child(Ui.text("Fly camera", 26))

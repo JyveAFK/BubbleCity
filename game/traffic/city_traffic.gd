@@ -1,0 +1,527 @@
+class_name CityTraffic
+extends Node3D
+## The other cars on the road (M10): ordinary traffic that thins out through the night, and the bands
+## of special drivers (street racers and cops, drunks, criminals) that come out at their hours. All of
+## it is tuned in game/traffic/traffic_settings.tres (TrafficSettings).
+##
+## Cars only exist round the camera: they are put on the road out of sight and taken off once they are
+## far away. How they drive: TrafficDriver. The roads they drive on: TrafficGraph, made on a worker
+## thread as you move from district to district. How they look, and what makes them solid: TrafficDraw.
+## It also runs the traffic lights' clock (TrafficLights), with or without cars.
+##
+## Drop it in: call setup() once the streamer and player are.
+
+## Every driver thinks this often, seconds; those far off half as often.
+const FLT_THINK: float = 0.1
+const FLT_FAR: float = 170.0
+## Cars are looked up in squares this size, metres; a driver never looks further.
+const FLT_BUCKET: float = 100.0
+## New cars come this far away at least, ahead of the camera and behind it, metres.
+const FLT_NEW_AHEAD: float = 210.0
+const FLT_NEW_BEHIND: float = 90.0
+## At the start, or after a jump, the roads are filled up from here on.
+const FLT_NEW_FIRST: float = 28.0
+## Seconds to look round for another car to put on or take off.
+const FLT_ROUND: float = 0.12
+const FLT_FADE: float = 0.7
+## A band's driver takes this many tries to find a road for.
+const INT_TRIES: int = 10
+## How much each of the options card's settings leaves of the traffic: off, fewer, normal.
+const ARR_AMOUNTS: Array[float] = [0.0, 0.5, 1.0]
+## You hit one if you touch it this much faster than it goes, metres a second.
+const FLT_HIT: float = 2.5
+
+var resSettings: TrafficSettings
+var nodOrigin: CityOrigin
+var nodCamera: Camera3D
+var nodStreamer: CityStreamer
+var nodPlayer: CityPlayer
+var nodClock: NightClock
+var nodDraw: TrafficDraw
+
+var objGraph: TrafficGraph = null
+var arrCars: Array[TrafficCar] = []
+## You, as the drivers see you. Only in the buckets while you are down on the ground.
+var objYou: TrafficCar = TrafficCar.new()
+var bolYouThere: bool = false
+## How far each band is moved tonight, hours, and which night that was for.
+var pckDrifts: PackedFloat32Array = PackedFloat32Array()
+var intDriftsFor: int = -1
+
+var _dicBuckets: Dictionary[Vector2i, Array] = {}
+var _dicNear: Dictionary[Vector2i, Array] = {}
+var _fltBuckets: float = 0.0
+var _fltRound: float = 0.0
+## The Edges near the camera and their weights added up, for finding somewhere for a new car.
+var _pckNear: PackedInt32Array = PackedInt32Array()
+var _pckWeights: PackedFloat32Array = PackedFloat32Array()
+var _fltKilometres: float = 0.0
+var _fltNearWait: float = 0.0
+## Fill the roads up at once.
+var _bolFirst: bool = true
+var _fltYouX: float = NAN
+var _fltYouZ: float = NAN
+var _vc2iCell: Vector2i = Vector2i(2147483647, 0)
+var _intCells: int = 0
+var _intTask: int = -1
+var _objNew: TrafficGraph = null
+
+
+func setup(resSettingsIn: TrafficSettings, nodOriginIn: CityOrigin, nodCameraIn: Camera3D, nodStreamerIn: CityStreamer, nodPlayerIn: CityPlayer, nodClockIn: NightClock) -> void:
+	resSettings = resSettingsIn
+	nodOrigin = nodOriginIn
+	nodCamera = nodCameraIn
+	nodStreamer = nodStreamerIn
+	nodPlayer = nodPlayerIn
+	nodClock = nodClockIn
+	process_priority = -5 # After the origin has shifted, before the camera follows the player.
+	nodDraw = TrafficDraw.new()
+	nodDraw.name = "Draw"
+	add_child(nodDraw)
+	nodDraw.setup(self)
+
+
+func _process(fltDelta: float) -> void:
+	TrafficLights.advance(fltDelta)
+	if resSettings == null or nodStreamer == null:
+		return
+	_update_graph()
+	if objGraph == null:
+		return
+	_watch_you(fltDelta)
+	_fltBuckets -= fltDelta
+	if _fltBuckets <= 0.0:
+		_fltBuckets = 0.1
+		_fill_buckets()
+	_populate(fltDelta)
+	var vc2Camera: Vector2 = camera_at()
+	for objCar: TrafficCar in arrCars:
+		objCar.fltThink -= fltDelta
+		if objCar.fltThink <= 0.0:
+			var fltEvery: float = FLT_THINK if objCar.vc2At.distance_to(vc2Camera) < FLT_FAR else FLT_THINK * 2.0
+			TrafficDriver.think(objCar, self, fltEvery - objCar.fltThink)
+			objCar.fltThink += fltEvery
+			if objCar.fltThink <= 0.0:
+				objCar.fltThink = fltEvery
+		var fltSideways: float = objCar.move(objGraph, fltDelta)
+		objCar.fltShown = move_toward(objCar.fltShown, 0.0 if objCar.bolLeaving else 1.0, fltDelta / FLT_FADE)
+		if bolYouThere:
+			_check_hit(objCar)
+		nodDraw.show_car(objCar, fltSideways)
+	nodDraw.finish(fltDelta)
+
+
+## The camera from the graph's corner.
+func camera_at() -> Vector2:
+	return Vector2(nodOrigin.world_x(nodCamera.global_position.x) - objGraph.fltBaseX, nodOrigin.world_z(nodCamera.global_position.z) - objGraph.fltBaseZ)
+
+
+## The game's hour, 0 to 24.
+func hour() -> float:
+	return nodClock.hour()
+
+
+## Everyone on the road within FLT_BUCKET of a spot, and some a bit further; you too.
+func near(vc2Spot: Vector2) -> Array:
+	var vc2iKey: Vector2i = Vector2i((vc2Spot / FLT_BUCKET).floor())
+	if _dicNear.has(vc2iKey):
+		return _dicNear[vc2iKey]
+	var arrOut: Array = []
+	for intZ: int in range(-1, 2):
+		for intX: int in range(-1, 2):
+			var vc2iAt: Vector2i = vc2iKey + Vector2i(intX, intZ)
+			if _dicBuckets.has(vc2iAt):
+				arrOut.append_array(_dicBuckets[vc2iAt])
+	_dicNear[vc2iKey] = arrOut
+	return arrOut
+
+
+func _fill_buckets() -> void:
+	_dicBuckets.clear()
+	_dicNear.clear()
+	for objEdge: TrafficGraph.Edge in objGraph.arrEdges:
+		objEdge.intCars = 0
+	for objCar: TrafficCar in arrCars:
+		if not objCar.bolLeaving:
+			_put_in_bucket(objCar)
+			objGraph.arrEdges[objCar.intNext if objCar.bolTurning and objCar.intNext >= 0 else objCar.intEdge].intCars += 1
+	if bolYouThere:
+		_put_in_bucket(objYou)
+
+
+func _put_in_bucket(objCar: TrafficCar) -> void:
+	var vc2iKey: Vector2i = Vector2i((objCar.vc2At / FLT_BUCKET).floor())
+	if not _dicBuckets.has(vc2iKey):
+		_dicBuckets[vc2iKey] = []
+	_dicBuckets[vc2iKey].append(objCar)
+
+
+# ---------------------------------------------------------------- you
+
+## Keeps objYou where you are.
+func _watch_you(fltDelta: float) -> void:
+	bolYouThere = nodPlayer.bolPlaying and not nodPlayer.bolRiding and not nodPlayer.bolWaiting
+	if not bolYouThere:
+		_fltYouX = NAN
+		return
+	var nodBody: Node3D = nodPlayer.body()
+	var fltX: float = nodOrigin.world_x(nodBody.global_position.x)
+	var fltZ: float = nodOrigin.world_z(nodBody.global_position.z)
+	if not is_nan(_fltYouX) and fltDelta > 0.0:
+		var vc2Step: Vector2 = Vector2(fltX - _fltYouX, fltZ - _fltYouZ) / fltDelta
+		var vc2Was: Vector2 = objYou.vc2Way * objYou.fltSpeed
+		if vc2Step.length() < 90.0:
+			vc2Was = vc2Was.lerp(vc2Step, 1.0 - exp(-10.0 * fltDelta))
+		objYou.fltSpeed = vc2Was.length()
+		if objYou.fltSpeed > 1.0:
+			objYou.vc2Way = vc2Was / objYou.fltSpeed
+	_fltYouX = fltX
+	_fltYouZ = fltZ
+	objYou.vc2At = Vector2(fltX - objGraph.fltBaseX, fltZ - objGraph.fltBaseZ)
+	# Bodies are measured from their middles or their feet; near enough for telling a bridge from
+	# the street under it.
+	objYou.fltHeight = nodBody.global_position.y - 0.5
+	var bolCar: bool = nodPlayer.intMode == CityPlayer.Mode.CAR
+	objYou.fltHalf = 2.1 if bolCar else (0.4 if nodPlayer.intMode == CityPlayer.Mode.FOOT else 1.1)
+	objYou.fltHalfWide = 1.0 if bolCar else 0.5
+
+
+## If you have driven into a car it stops, with its hazard lights on, for a while. And none drives over
+## you: it stops dead instead.
+func _check_hit(objCar: TrafficCar) -> void:
+	var vc2To: Vector2 = objYou.vc2At - objCar.vc2At
+	if vc2To.length_squared() > 64.0 or absf(objYou.fltHeight - objCar.fltHeight) > TrafficDriver.FLT_LEVEL:
+		return
+	var fltAlong: float = objCar.vc2Way.dot(vc2To)
+	var fltAcross: float = absf(objCar.vc2Way.cross(vc2To))
+	var fltRoom: float = 1.7 if nodPlayer.intMode == CityPlayer.Mode.CAR else 0.6
+	if fltAcross > objCar.fltHalfWide + fltRoom or absf(fltAlong) > objCar.fltHalf + fltRoom:
+		return
+	if fltAlong > 0.0:
+		objCar.fltSpeed = 0.0
+	if objCar.fltHurt <= 0.0 and (objYou.vc2Way * objYou.fltSpeed - objCar.vc2Way * objCar.fltSpeed).length() > FLT_HIT:
+		objCar.fltHurt = randf_range(4.0, 7.0)
+
+
+# ---------------------------------------------------------------- how many
+
+## How much of the traffic the options card leaves.
+func amount() -> float:
+	return ARR_AMOUNTS[clampi(GameSettings.intTraffic, 0, ARR_AMOUNTS.size() - 1)]
+
+
+## How many ordinary cars there should be now, and of each band.
+func wanted() -> Array[int]:
+	if intDriftsFor != nodClock.intNightSeed:
+		intDriftsFor = nodClock.intNightSeed
+		pckDrifts = resSettings.drifts(intDriftsFor)
+		for intI: int in range(resSettings.arrBands.size()):
+			var resBand: TrafficBand = resSettings.arrBands[intI]
+			print("[Traffic] Tonight: %s from %s to %s" % [resBand.strName.to_lower(), NightSettings.watch_text(fposmod(resBand.fltFrom + pckDrifts[intI], 24.0)),
+				NightSettings.watch_text(fposmod(resBand.fltTo + pckDrifts[intI], 24.0))])
+	var fltHour: float = hour()
+	var fltMost: float = minf(float(resSettings.intCars), _fltKilometres * resSettings.fltPerKilometre)
+	var arrOut: Array[int] = [roundi(fltMost * resSettings.volume(fltHour) * amount())]
+	for intI: int in range(resSettings.arrBands.size()):
+		var resBand: TrafficBand = resSettings.arrBands[intI]
+		var fltShare: float = resSettings.band_share(resBand, fltHour, pckDrifts[intI]) * minf(amount() * 1.5, 1.0)
+		arrOut.append(0 if _fltKilometres < 1.0 else roundi(float(resBand.intCount) * fltShare))
+	return arrOut
+
+
+func _populate(fltDelta: float) -> void:
+	_fltNearWait -= fltDelta
+	if _fltNearWait <= 0.0:
+		_fltNearWait = 1.0
+		_find_near()
+	_fltRound -= fltDelta
+	if _fltRound > 0.0 and not _bolFirst:
+		return
+	_fltRound = FLT_ROUND
+	var vc2Camera: Vector2 = camera_at()
+	var arrWanted: Array[int] = wanted()
+	var arrHave: Array[int] = []
+	arrHave.resize(arrWanted.size())
+	arrHave.fill(0)
+	var arrLeft: Array[TrafficCar] = []
+	for objCar: TrafficCar in arrCars:
+		var fltAway: float = objCar.vc2At.distance_to(vc2Camera)
+		if fltAway > (resSettings.fltReachHighway if objCar.objPath.bolHighway else resSettings.fltReach) + 40.0:
+			objCar.bolLeaving = true
+			if fltAway > resSettings.fltReachHighway + 200.0:
+				objCar.fltShown = 0.0
+		elif objCar.fltStood > 45.0 and fltAway > 40.0 and objCar.fltWaited <= 0.0:
+			objCar.bolLeaving = true # Stuck.
+		if objCar.bolLeaving and objCar.fltShown <= 0.0:
+			objCar.bolGone = true
+			continue
+		arrLeft.append(objCar)
+		if not objCar.bolLeaving:
+			arrHave[objCar.intBand + 1] += 1
+			if objCar.objChased != null and (objCar.objChased.bolGone or objCar.objChased.bolLeaving):
+				objCar.objChased = null
+				_set_off(objCar, 1.05)
+	arrCars = arrLeft
+	for intI: int in range(arrWanted.size()):
+		if arrHave[intI] > arrWanted[intI] and amount() <= 0.0:
+			_take_off(intI - 1, vc2Camera, 0.0)
+		elif arrHave[intI] > arrWanted[intI]:
+			_take_off(intI - 1, vc2Camera, 160.0)
+		else:
+			for intMore: int in range(arrWanted[intI] - arrHave[intI] if _bolFirst else mini(arrWanted[intI] - arrHave[intI], 1)):
+				_add_car(intI - 1, vc2Camera)
+	if _bolFirst and not _pckNear.is_empty():
+		_bolFirst = false
+		_fill_buckets()
+
+
+## Takes the furthest of a band's cars off the road, if it is at least fltFrom away.
+func _take_off(intBand: int, vc2Camera: Vector2, fltFrom: float) -> void:
+	var objFurthest: TrafficCar = null
+	var fltBest: float = fltFrom
+	for objCar: TrafficCar in arrCars:
+		var fltAway: float = objCar.vc2At.distance_to(vc2Camera)
+		if objCar.intBand == intBand and not objCar.bolLeaving and fltAway > fltBest:
+			fltBest = fltAway
+			objFurthest = objCar
+	if objFurthest != null:
+		objFurthest.bolLeaving = true
+
+
+## The roads within reach of the camera.
+func _find_near() -> void:
+	_pckNear.clear()
+	_pckWeights.clear()
+	_fltKilometres = 0.0
+	var vc2Camera: Vector2 = camera_at()
+	var fltTotal: float = 0.0
+	for intE: int in range(objGraph.arrEdges.size()):
+		var objEdge: TrafficGraph.Edge = objGraph.arrEdges[intE]
+		var fltReach: float = resSettings.fltReachHighway if objEdge.bolHighway else resSettings.fltReach
+		var fltIn: float = 0.0
+		for intK: int in range(objEdge.pckP.size() - 1):
+			if objEdge.pckP[intK].distance_to(vc2Camera) < fltReach:
+				fltIn += objEdge.pckS[intK + 1] - objEdge.pckS[intK]
+		if fltIn < 12.0:
+			continue
+		_fltKilometres += fltIn * 0.0005 # Both ways are one road.
+		fltTotal += fltIn * (float(objEdge.pckLanes.size()) if objEdge.fltSpeed > resSettings.fltStreetSpeed else 0.8)
+		_pckNear.append(intE)
+		_pckWeights.append(fltTotal)
+
+
+## Puts a new car on the road where you won't see it come.
+func _add_car(intBand: int, vc2Camera: Vector2) -> void:
+	if _pckNear.is_empty():
+		return
+	var resBand: TrafficBand = resSettings.arrBands[intBand] if intBand >= 0 else null
+	var objChased: TrafficCar = null
+	if resBand != null and resBand.strChases != "":
+		objChased = _to_chase(resBand.strChases)
+		if objChased == null:
+			return
+	var vc3Ahead: Vector3 = -nodCamera.global_transform.basis.z
+	var vc2Ahead: Vector2 = Vector2(vc3Ahead.x, vc3Ahead.z).normalized()
+	for intTry: int in range(INT_TRIES):
+		var intEdge: int = _pckNear[mini(_pckWeights.bsearch(randf() * _pckWeights[_pckWeights.size() - 1]), _pckNear.size() - 1)]
+		var fltS: float = 0.0
+		var objEdge: TrafficGraph.Edge = objGraph.arrEdges[intEdge]
+		if objChased != null:
+			# On the road behind the one it is after.
+			intEdge = objChased.intEdge
+			objEdge = objGraph.arrEdges[intEdge]
+			fltS = objChased.fltS - randf_range(25.0, 45.0)
+			if objChased.bolTurning or fltS < objEdge.fltStart:
+				return
+		else:
+			if objEdge.fltLeave - objEdge.fltStart < 14.0:
+				continue
+			fltS = randf_range(objEdge.fltStart + 3.0, objEdge.fltLeave - 8.0)
+		var intLane: int = randi() % objEdge.pckLanes.size()
+		var vc2Spot: Vector2 = objEdge.point(fltS, objEdge.pckLanes[intLane])
+		var vc2To: Vector2 = vc2Spot - vc2Camera
+		var fltAway: float = vc2To.length()
+		var fltLeast: float = FLT_NEW_FIRST if _bolFirst else (FLT_NEW_AHEAD if vc2To.normalized().dot(vc2Ahead) > 0.3 else FLT_NEW_BEHIND)
+		if fltAway < fltLeast or fltAway > (resSettings.fltReachHighway if objEdge.bolHighway else resSettings.fltReach) or not _is_free(vc2Spot, objEdge.height(fltS, 0.0)):
+			continue
+		var objCar: TrafficCar = _make_car(intBand, resBand)
+		objCar.objChased = objChased
+		objCar.intLane = intLane
+		objCar.put_on(objGraph, intEdge, fltS, objEdge.pckLanes[intLane])
+		objCar.fltSideTo = objCar.fltSide
+		objCar.fltSpeed = objEdge.fltSpeed * minf(objCar.fltPace, 1.3) * 0.8
+		objCar.fltShown = 0.0
+		objCar.fltThink = randf() * FLT_THINK
+		arrCars.append(objCar)
+		return
+
+
+## Whether no car is close by.
+func _is_free(vc2Spot: Vector2, fltHeight: float) -> bool:
+	for objCar: TrafficCar in arrCars:
+		if objCar.vc2At.distance_squared_to(vc2Spot) < 18.0 * 18.0 and absf(objCar.fltHeight - fltHeight) < TrafficDriver.FLT_LEVEL:
+			return false
+	return true
+
+
+## One of the named band that nobody chases yet, or null.
+func _to_chase(strBand: String) -> TrafficCar:
+	var dicTaken: Dictionary[TrafficCar, bool] = {}
+	for objCar: TrafficCar in arrCars:
+		if objCar.objChased != null:
+			dicTaken[objCar.objChased] = true
+	for objCar: TrafficCar in arrCars:
+		if objCar.resBand != null and objCar.resBand.strName == strBand and not objCar.bolLeaving and not dicTaken.has(objCar):
+			return objCar
+	return null
+
+
+func _make_car(intBand: int, resBand: TrafficBand) -> TrafficCar:
+	var objCar: TrafficCar = TrafficCar.new()
+	objCar.intBand = intBand
+	objCar.resBand = resBand
+	if resBand == null:
+		objCar.intKind = _common_kind()
+	elif not resBand.arrKinds.is_empty():
+		objCar.intKind = resBand.arrKinds[randi() % resBand.arrKinds.size()]
+	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
+	objCar.fltHalf = vc3Size.z * 0.5
+	objCar.fltHalfWide = vc3Size.x * 0.5
+	var intQuiet: int = TrafficModels.ARR_PAINT.size()
+	var intLoud: int = TrafficModels.ARR_LOUD.size()
+	objCar.intPaint = intQuiet + randi() % intLoud if objCar.intKind == TrafficModels.Kind.SPORTS else randi() % intQuiet
+	if objCar.intKind == TrafficModels.Kind.POLICE:
+		objCar.intPaint = 1
+	objCar.fltWander = randf() * 60.0
+	_set_off(objCar, randf_range(0.86, 1.14))
+	return objCar
+
+
+## Sets how a driver drives, from its band.
+func _set_off(objCar: TrafficCar, fltPace: float) -> void:
+	var resBand: TrafficBand = objCar.resBand
+	objCar.fltPace = fltPace * (0.88 if objCar.intKind == TrafficModels.Kind.TRUCK else 1.0)
+	objCar.bolOvertakes = false
+	objCar.fltDaring = 1.0
+	if resBand == null or (resBand.strChases != "" and objCar.objChased == null and objCar.intEdge >= 0):
+		return # A cop with nobody left to chase drives like anyone.
+	var fltFast: float = maxf(resBand.fltSpeed, 0.2)
+	objCar.fltPace = fltFast * (0.95 + 0.1 * randf())
+	objCar.fltPull = 1.9 * clampf(fltFast, 0.8, 2.6)
+	objCar.fltBrake = 3.0 * clampf(fltFast, 1.0, 2.0) * lerpf(0.6, 1.0, resBand.fltControl)
+	objCar.fltHeadway = 1.3 / clampf(fltFast, 0.8, 2.2)
+	objCar.fltDaring = clampf(sqrt(fltFast), 0.8, 1.5)
+	objCar.fltWeave = pow(1.0 - resBand.fltControl, 1.5)
+	objCar.fltTwitch = resBand.fltTwitch
+	objCar.bolOvertakes = resBand.bolOvertakes
+
+
+static func _common_kind() -> int:
+	var fltTotal: float = 0.0
+	for fltShare: float in TrafficModels.ARR_COMMON:
+		fltTotal += fltShare
+	var fltPick: float = randf() * fltTotal
+	for intKind: int in range(TrafficModels.ARR_COMMON.size()):
+		fltPick -= TrafficModels.ARR_COMMON[intKind]
+		if fltPick <= 0.0:
+			return intKind
+	return TrafficModels.Kind.SALOON
+
+
+# ---------------------------------------------------------------- the roads
+
+## Has the graph made anew when the camera comes to another district, or more of them are built.
+func _update_graph() -> void:
+	if _intTask >= 0:
+		if not WorkerThreadPool.is_task_completed(_intTask):
+			return
+		WorkerThreadPool.wait_for_task_completion(_intTask)
+		_intTask = -1
+		if _objNew != null and _objNew.vc2iCell == _vc2iCell:
+			_swap(_objNew)
+		_objNew = null
+	var fltX: float = nodOrigin.world_x(nodCamera.global_position.x)
+	var fltZ: float = nodOrigin.world_z(nodCamera.global_position.z)
+	var vc2iCell: Vector2i = nodStreamer.objLayout.cell_at(fltX, fltZ)
+	if not nodStreamer.dicChunks.has(vc2iCell):
+		return
+	var arrCells: Array[CityCellData] = [nodStreamer.dicChunks[vc2iCell].objData]
+	var intBuilt: int = 0
+	for intZ: int in range(-1, 2):
+		for intX: int in range(-1, 2):
+			var vc2iNear: Vector2i = vc2iCell + Vector2i(intX, intZ)
+			if vc2iNear != vc2iCell and nodStreamer.dicChunks.has(vc2iNear):
+				arrCells.append(nodStreamer.dicChunks[vc2iNear].objData)
+				intBuilt += 1
+	# Built up in one go at the start rather than once a district.
+	if (vc2iCell == _vc2iCell and intBuilt <= _intCells) or (intBuilt < 8 and not nodStreamer.first_ring_ready()):
+		return
+	_vc2iCell = vc2iCell
+	_intCells = intBuilt
+	_intTask = WorkerThreadPool.add_task(_build.bind(arrCells), false, "Traffic roads")
+
+
+## On a worker thread.
+func _build(arrCells: Array[CityCellData]) -> void:
+	var objBuilt: TrafficGraph = TrafficGraph.new()
+	objBuilt.build(arrCells, resSettings)
+	_objNew = objBuilt
+
+
+## Goes over to a new graph, each car to the same place on it.
+func _swap(objNew: TrafficGraph) -> void:
+	var objOld: TrafficGraph = objGraph
+	objGraph = objNew
+	_fltNearWait = 0.0
+	if objOld == null:
+		return
+	var vc2Shift: Vector2 = Vector2(objOld.fltBaseX - objNew.fltBaseX, objOld.fltBaseZ - objNew.fltBaseZ)
+	var arrLeft: Array[TrafficCar] = []
+	for objCar: TrafficCar in arrCars:
+		if _carry_over(objCar, objOld, vc2Shift):
+			arrLeft.append(objCar)
+		else:
+			objCar.bolGone = true
+	if arrLeft.size() < arrCars.size():
+		print("[Traffic] %d of %d cars lost their road" % [arrCars.size() - arrLeft.size(), arrCars.size()])
+	arrCars = arrLeft
+	_bolFirst = _bolFirst or vc2Shift.length() > 2000.0
+	_fill_buckets()
+
+
+func _carry_over(objCar: TrafficCar, objOld: TrafficGraph, vc2Shift: Vector2) -> bool:
+	var bolHighway: bool = objCar.objPath.bolHighway
+	objCar.pckTrail.clear()
+	if objCar.bolTurning:
+		# On through the junction it is in, and then onto the new graph's road.
+		var objWas: TrafficGraph.Edge = objOld.arrEdges[objCar.intNext]
+		var arrInto: Array = objGraph.place(objWas.point(objWas.fltStart, 0.0) + vc2Shift, objWas.way(objWas.fltStart), bolHighway, 4.0)
+		var objFrom: TrafficGraph.Edge = objOld.arrEdges[objCar.intEdge]
+		var arrFrom: Array = objGraph.place(objFrom.point(objFrom.fltLeave, 0.0) + vc2Shift, objFrom.way(objFrom.fltLeave), bolHighway, 4.0)
+		if arrInto.is_empty() or arrFrom.is_empty():
+			return false
+		objCar.intNext = arrInto[0]
+		objCar.intEdge = arrFrom[0]
+		objCar.intAfter = -1
+		objCar.intNextLane = mini(objCar.intNextLane, objGraph.arrEdges[objCar.intNext].pckLanes.size() - 1)
+		for intK: int in range(objCar.objPath.pckP.size()):
+			objCar.objPath.pckP[intK] += vc2Shift
+		objCar.pose()
+		return true
+	var arrOn: Array = objGraph.place(objCar.vc2At + vc2Shift, objCar.vc2Way, bolHighway, 2.5)
+	if arrOn.is_empty():
+		return false
+	objCar.put_on(objGraph, arrOn[0], arrOn[1], arrOn[2])
+	objCar.intLane = 0
+	for intI: int in range(objCar.objPath.pckLanes.size()):
+		if absf(objCar.objPath.pckLanes[intI] - objCar.fltSide) < absf(objCar.objPath.pckLanes[objCar.intLane] - objCar.fltSide):
+			objCar.intLane = intI
+	objCar.fltSideTo = objCar.objPath.pckLanes[objCar.intLane]
+	objCar.bolPassing = false
+	return true
+
+
+func _exit_tree() -> void:
+	if _intTask >= 0:
+		WorkerThreadPool.wait_for_task_completion(_intTask)
+		_intTask = -1

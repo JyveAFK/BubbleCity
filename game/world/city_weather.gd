@@ -49,7 +49,12 @@ func setup(resNewSettings: WeatherSettings, nodNewClock: NightClock, intNewChoic
 	resSettings = resNewSettings
 	nodClock = nodNewClock
 	intChoice = intNewChoice
-	objRandom.randomize()
+	new_night()
+
+
+## Rolls this night's weather and starts it. The same night (NightClock.intNightSeed) always gets the same.
+func new_night() -> void:
+	objRandom.seed = nodClock.intNightSeed
 	_plan()
 	intKindNow = _kind_at(_share())
 	# As if it had been like this for a while already.
@@ -64,7 +69,7 @@ func _process(fltDelta: float) -> void:
 		return
 	fltPlayed += fltDelta
 	if not nodClock.ends():
-		fltFrozenShare += fltDelta / maxf(nodClock.resSettings.fltNightMinutes * 60.0, 1.0)
+		fltFrozenShare += fltDelta / maxf(nodClock.resSettings.night_minutes() * 60.0, 1.0)
 		if fltFrozenShare >= 1.0:
 			fltFrozenShare = 0.0
 			_plan()
