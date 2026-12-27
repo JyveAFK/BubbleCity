@@ -1,13 +1,17 @@
 class_name LoadingCover
 extends Control
 ## Covers the screen while the world is first built, so you never see it half made: the
-## game's splash picture (as at start-up) on black, with a progress bar under it.
+## game's splash picture (as at start-up) on black, with a turning pizza
+## (LoadingPizza), what is being done and a progress bar under it.
 ## Adapted from SolarPunkGlider's loading cover. There it waits for NoiseTerrain; here it waits
 ## for cbIsReady (from M1: the first ring of city chunks around the camera), with set_stage()
 ## and set_progress() for the text and bar. With no cbIsReady (M0: there is nothing to build
 ## yet) it clears after a few drawn frames.
 
 signal cleared
+
+## The width of the bar and of the lines above it.
+const FLT_WIDTH: float = 420.0
 
 ## Returns true once the world around the camera is built. Left empty, the world counts as
 ## ready at once.
@@ -58,16 +62,22 @@ func _ready() -> void:
 	nodPicture.texture = texPicture
 	nodPicture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	nodPicture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	nodPicture.custom_minimum_size = Vector2(0, 420)
+	nodPicture.custom_minimum_size = Vector2(0, 360)
 	nodPicture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nodColumn.add_child(nodPicture)
+	var nodTurning: CenterContainer = CenterContainer.new()
+	nodTurning.add_child(LoadingPizza.new())
+	nodColumn.add_child(nodTurning)
+	var nodLines: CenterContainer = CenterContainer.new()
+	nodColumn.add_child(nodLines)
 	nodNote = Ui.text(strFirstStage, 22)
-	nodNote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nodColumn.add_child(nodNote)
+	# Room for three lines, so nothing jumps when the world's cover takes over from the title's.
+	nodNote.custom_minimum_size = Vector2(FLT_WIDTH, 100)
+	nodLines.add_child(nodNote)
 	var nodCentre: CenterContainer = CenterContainer.new()
 	nodColumn.add_child(nodCentre)
 	nodBar = ProgressBar.new()
-	nodBar.custom_minimum_size = Vector2(360, 10)
+	nodBar.custom_minimum_size = Vector2(FLT_WIDTH, 10)
 	nodBar.show_percentage = false
 	nodBar.max_value = 1.0
 	var resFill: StyleBoxFlat = StyleBoxFlat.new()

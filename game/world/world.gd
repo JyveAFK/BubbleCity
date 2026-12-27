@@ -14,7 +14,7 @@ extends Node3D
 ## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
 ## car. M opens the full map and N hides the minimap (CityMapView). P holds up the phone (CityPhone):
 ## the map with the deliveries, and calling your vehicles; the game runs on behind it.
-## The loading cover waits for the first ring of cells round the camera.
+## The loading cover waits for the first ring of cells round the camera and the trees (CityLoading).
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
 const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
@@ -366,15 +366,17 @@ func _make_ui() -> void:
 	add_child(nodCoverLayer)
 	nodCover = LoadingCover.new()
 	nodCover.name = "LoadingCover"
-	nodCover.cbIsReady = nodStreamer.first_ring_ready
+	var nodLoading: CityLoading = CityLoading.new()
+	nodLoading.name = "Loading"
+	# From where the camera is: a saved game starts at the pizza place.
+	var vc3Start: Vector3 = nodCamera.global_position
+	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z))
+	nodCover.cbIsReady = nodLoading.is_ready
 	nodCover.cleared.connect(_begin)
 	nodCoverLayer.add_child(nodCover)
 	if nodCover.bolIsCleared:
 		_begin()
-	nodCover.set_stage("Laying out the districts...", 0.05)
-	nodStreamer.chunk_added.connect(func(_vc2iCell: Vector2i) -> void:
-		if nodCover != null and not nodCover.bolIsCleared:
-			nodCover.set_stage("Building the city round you...", 0.1 + 0.9 * nodStreamer.first_ring_progress()))
+	add_child(nodLoading)
 
 
 func _process(fltDelta: float) -> void:

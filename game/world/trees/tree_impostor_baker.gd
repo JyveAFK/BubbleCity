@@ -11,7 +11,11 @@ extends RefCounted
 ## The fits are per view, because the silhouette changes as the tree turns. Needs a display
 ## (it renders); call with await from a node in the scene tree.
 
-signal progress(stage: String, done: int, total: int)
+## How far the bake has got, 0 to 1.
+signal progress(done: float)
+
+## How much of the progress is rendering; the rest is fitting the layouts.
+const RENDER_SHARE: float = 0.8
 
 ## Views along each side of the atlas: views x views directions over the hemisphere.
 var views: int = 8
@@ -35,6 +39,8 @@ var flat_light: bool = true
 var bake_normals: bool = true
 
 var _normal_image: Image
+## How many of the views have been fitted, 0 to 1 (written by the worker thread).
+var _fitted: float = 0.0
 
 
 func bake(mesh: Mesh, host: Node) -> TreeImpostor:
@@ -51,9 +57,15 @@ func bake(mesh: Mesh, host: Node) -> TreeImpostor:
 	var image: Image = await _render_atlas(mesh, host, imp)
 	if image == null:
 		return null
-	progress.emit("fitting layouts", 0, 1)
-	var rows: Dictionary = _silhouettes(image, imp)
-	_fit_layouts(rows, imp)
+	# Long sums, so not on the main thread: the loading cover keeps moving meanwhile.
+	var task: int = WorkerThreadPool.add_task(func() -> void: _fit_layouts(_silhouettes(image, imp), imp), true, "Fit impostor")
+	while not WorkerThreadPool.is_task_completed(task):
+		progress.emit(lerpf(RENDER_SHARE, 1.0, _fitted))
+		await host.get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	for layout: Dictionary in imp.layouts:
+		layout["texture"] = ImageTexture.create_from_image(layout["image"])
+		layout.erase("image")
 	image.generate_mipmaps()
 	imp.atlas = ImageTexture.create_from_image(image)
 	if _normal_image != null:
@@ -61,7 +73,7 @@ func bake(mesh: Mesh, host: Node) -> TreeImpostor:
 		imp.normal_atlas = ImageTexture.create_from_image(_normal_image)
 		_normal_image = null
 	imp.bake_seconds = float(Time.get_ticks_msec() - started) / 1000.0
-	progress.emit("done", 1, 1)
+	progress.emit(1.0)
 	return imp
 
 
@@ -128,21 +140,22 @@ func _render_atlas(mesh: Mesh, host: Node, imp: TreeImpostor) -> Image:
 		ports[0].add_child(sun)
 		env.ambient_light_energy = 0.5
 	ports[0].add_child(model)
-	var image: Image = await _render_views(ports, cameras, imp, "rendering views")
+	var image: Image = await _render_views(ports, cameras, imp, 0)
 	if image != null and bake_normals:
 		_set_normal_materials(model, mesh)
-		_normal_image = await _render_views(ports, cameras, imp, "rendering normals")
+		_normal_image = await _render_views(ports, cameras, imp, 1)
 	holder.queue_free()
 	return image
 
 
-## Every view into one atlas, a row of views at a time (one viewport per column).
-func _render_views(ports: Array[SubViewport], cameras: Array[Camera3D], imp: TreeImpostor, stage: String) -> Image:
+## Every view into one atlas, a row of views at a time (one viewport per column). Pass 0 is the
+## colours, 1 the normals.
+func _render_views(ports: Array[SubViewport], cameras: Array[Camera3D], imp: TreeImpostor, pass_index: int) -> Image:
 	var g: int = views
 	var t: int = tile_size
 	var image: Image = Image.create(g * t, g * t, false, Image.FORMAT_RGBA8)
 	for j: int in g:
-		progress.emit(stage, j * g, g * g)
+		progress.emit(RENDER_SHARE * (pass_index + float(j) / g) / (2.0 if bake_normals else 1.0))
 		for i: int in g:
 			var d: Vector3 = oct_decode(Vector2((i + 0.5) / g, (j + 0.5) / g))
 			cameras[i].look_at_from_position(imp.center + d * imp.radius * 2.0, imp.center, view_up(d))
@@ -220,6 +233,7 @@ func _silhouettes(image: Image, imp: TreeImpostor) -> Dictionary:
 	return {"a": a, "min": mins, "max": maxs}
 
 
+## Runs on a worker thread: makes the layout pictures, which bake() turns into textures.
 func _fit_layouts(rows: Dictionary, imp: TreeImpostor) -> void:
 	var g: int = views
 	var a: int = rows.a
@@ -229,7 +243,7 @@ func _fit_layouts(rows: Dictionary, imp: TreeImpostor) -> void:
 	var band_frames: Array = []
 	var tri_frames: Array = []
 	for j: int in g:
-		progress.emit("fitting layouts", j * g, g * g)
+		_fitted = float(j) / g
 		for i: int in g:
 			var mn: PackedInt32Array = PackedInt32Array()
 			var mx: PackedInt32Array = PackedInt32Array()
@@ -265,7 +279,7 @@ func _pack(label: String, slots: int, corners: int, frames: Array) -> Dictionary
 		for s: int in slots:
 			img.set_pixel(s * 2, f, Color(cs[s * 4].x, cs[s * 4].y, cs[s * 4 + 1].x, cs[s * 4 + 1].y))
 			img.set_pixel(s * 2 + 1, f, Color(cs[s * 4 + 2].x, cs[s * 4 + 2].y, cs[s * 4 + 3].x, cs[s * 4 + 3].y))
-	return {"name": label, "slots": slots, "corners": corners, "frames": frames, "texture": ImageTexture.create_from_image(img)}
+	return {"name": label, "slots": slots, "corners": corners, "frames": frames, "image": img}
 
 
 static func _row_range(mn: PackedInt32Array) -> Vector2i:
