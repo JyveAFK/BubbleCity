@@ -32,6 +32,8 @@ var pckStations: PackedVector2Array = PackedVector2Array()
 var pckDrains: PackedVector2Array = PackedVector2Array()
 ## The pizza shop's door, if the district has one (M6).
 var pckPizza: PackedVector2Array = PackedVector2Array()
+## Garages (CityGarages): [name, Vector2 middle].
+var arrGarages: Array = []
 ## Landmarks, airports, service stations and lone places in the mountains (M6): [name, Vector2 middle].
 var arrLandmarks: Array = []
 ## The streets' names (M6), each once, on its longest piece: [name, Vector2 middle, angle
@@ -62,6 +64,9 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			if objLot.bolPizza:
 				pckPizza.append(objLot.vc2Door)
+	for objGarage: CityCellData.Garage in objData.arrGarages:
+		var intFaction: int = CityFactions.of_people(objGarage.objBlock.intPeople)
+		arrGarages.append(["%s garage" % GarageService.STR_WHOSE[intFaction], objGarage.vc2Mid])
 	for objLot: CityCellData.Lot in CityLandmarks.landmarks_in(objData):
 		arrLandmarks.append([CityLandmarks.STR_NAMES[objLot.intLandmark], CityGeom.centroid(objLot.pckPolygon)])
 	var objGate: CityCellData.Lot = CityWalledBlocks.gate_in(objData)

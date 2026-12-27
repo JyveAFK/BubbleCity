@@ -172,6 +172,10 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## a lone farm, cabin, chapel, radio mast or observatory. 0: none.
 @export_range(0.0, 1.0, 0.01) var fltMountainRoads: float = 0.5
 
+## Share of districts with a garage (CityGarages: fuel pumps in front, a repair bay behind), besides the
+## one in every district with a pizza shop. Fewer do: it needs a block side with room. 0: only those.
+@export_range(0.0, 1.0, 0.01) var fltGarages: float = 0.25
+
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water (lots still partly in the water become
 ## parking, or a small park where no road reaches them), metres.

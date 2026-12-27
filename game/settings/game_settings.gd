@@ -70,6 +70,9 @@ static var intReflections: int = Reflections.LOW
 static var bolMinimap: bool = true
 ## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
 static var intTraffic: int = 2
+## What a crash costs besides time: the pizzas you carry, and the vehicle (VehicleWear).
+static var bolCrashPizzas: bool = true
+static var bolCrashDamage: bool = true
 ## Mouse look speed, as a multiple of the default.
 static var fltMouseSensitivity: float = 1.0
 static var bolInvertY: bool = false
@@ -189,6 +192,8 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "reflections", intReflections)
 	objConfig.set_value("view", "traffic", intTraffic)
 	objConfig.set_value("view", "minimap", bolMinimap)
+	objConfig.set_value("game", "crash_pizzas", bolCrashPizzas)
+	objConfig.set_value("game", "crash_damage", bolCrashDamage)
 	objConfig.set_value("fly", "mouse_sensitivity", fltMouseSensitivity)
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
@@ -219,6 +224,8 @@ static func load_settings() -> void:
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
 	bolMinimap = bool(objConfig.get_value("view", "minimap", bolMinimap))
+	bolCrashPizzas = bool(objConfig.get_value("game", "crash_pizzas", bolCrashPizzas))
+	bolCrashDamage = bool(objConfig.get_value("game", "crash_damage", bolCrashDamage))
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))

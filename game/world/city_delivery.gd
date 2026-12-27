@@ -38,6 +38,8 @@ var arrOrders: Array[DeliveryOrder] = []
 ## The orders waiting at the pizza place.
 var arrOffers: Array[DeliveryOrder] = []
 var intCredits: int = 0
+## How you stand with the peoples you deliver to.
+var objFactions: CityFactions
 ## This shift's: credits, deliveries, and how many of those were late.
 var intShiftCredits: int = 0
 var intShiftDone: int = 0
@@ -54,9 +56,10 @@ var bolGo: bool = false
 var arrFound: Array[DeliveryOrder] = []
 
 
-func setup(resNewSettings: DeliverySettings, objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D, nodStreamerIn: CityStreamer,
+func setup(resNewSettings: DeliverySettings, objNewFactions: CityFactions, objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D, nodStreamerIn: CityStreamer,
 		nodPlayerIn: CityPlayer, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodClockIn: NightClock) -> void:
 	resSettings = resNewSettings
+	objFactions = objNewFactions
 	objLayout = objLayoutIn
 	nodOrigin = nodOriginIn
 	nodCamera = nodCameraIn
@@ -108,6 +111,14 @@ func take(objOrder: DeliveryOrder) -> bool:
 	arrOffers.erase(objOrder)
 	_carry(objOrder)
 	return true
+
+
+## A crash: what you carry loses this much (percent). Returns how many pizzas that was.
+func spoil(fltPercent: float) -> int:
+	for objOrder: DeliveryOrder in arrOrders:
+		if objOrder != null:
+			objOrder.fltQuality = maxf(objOrder.fltQuality - fltPercent, 0.0)
+	return carried()
 
 
 func to_save() -> Array:
@@ -185,16 +196,18 @@ func _is_at_door(objDoor: CityAddresses.Address) -> bool:
 func _deliver(intWhich: int) -> void:
 	var objOrder: DeliveryOrder = arrOrders[intWhich]
 	var vc2iPay: Vector2i = resSettings.pay_now(objOrder)
+	var strStanding: String = objFactions.delivered_to(objOrder.objAddress.intPeople)
 	arrOrders[intWhich] = null
 	intCredits += vc2iPay.x + vc2iPay.y
 	intShiftCredits += vc2iPay.x + vc2iPay.y
 	intShiftDone += 1
 	if objOrder.is_late():
 		intShiftLate += 1
-		nodPlayer.say("Delivered %s: %d credits" % [objOrder.left_text(), vc2iPay.x], 7.0)
+		nodPlayer.say("Delivered %s: %d credits  ·  %s" % [objOrder.left_text(), vc2iPay.x, strStanding], 7.0)
 	else:
-		nodPlayer.say("Delivered in time, pizza %.0f%%: %d credits + %d tip" % [objOrder.fltQuality, vc2iPay.x, vc2iPay.y], 7.0)
-	print("[CityDelivery] %s: %s, pizza %.0f%%, %d + %d credits" % [objOrder.objAddress.strAddress, objOrder.left_text(), objOrder.fltQuality, vc2iPay.x, vc2iPay.y])
+		nodPlayer.say("Delivered in time, pizza %.0f%%: %d credits + %d tip  ·  %s" % [objOrder.fltQuality, vc2iPay.x, vc2iPay.y, strStanding], 7.0)
+	print("[CityDelivery] %s: %s, pizza %.0f%%, %d + %d credits, %s" % [objOrder.objAddress.strAddress, objOrder.left_text(), objOrder.fltQuality,
+		vc2iPay.x, vc2iPay.y, strStanding])
 	if nodWaypoint.target() == objOrder.objAddress:
 		nodWaypoint.clear()
 	_head_on()

@@ -26,6 +26,9 @@ extends Node3D
 ## Your own models: add a CityPlayer to world.tscn and fill its slots (see PlayerModels for
 ## where the origins are and which node names matter).
 
+## Something has knocked your vehicle (knock), changing its speed by this, metres a second.
+signal knocked(vc3Change: Vector3)
+
 enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI, MICROLIGHT }
 
 const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car", "jetski", "microlight"]
@@ -104,6 +107,8 @@ var nodOrigin: CityOrigin
 var nodCamera: FlyCamera
 var nodStreamer: CityStreamer
 var nodTrains: CityTrains
+## The vehicles' damage and fuel, or null: they never wear.
+var nodWear: VehicleWear = null
 
 var nodWalker: WalkController
 var nodBicycle: BicycleController
@@ -170,7 +175,6 @@ var fltDrift: float = 0.0
 var bolShifted: bool = false
 
 var nodPrompt: Label
-var nodSpeed: Label
 var strMessage: String = ""
 var fltMessage: float = 0.0
 var fltUiWait: float = 0.0
@@ -185,9 +189,8 @@ func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: FlyCam
 	nodOrigin.origin_shifted.connect(_on_origin_shifted)
 
 
-## The speed and the prompt line at the bottom of the screen.
+## The prompt line at the bottom of the screen (the speed and the rest are Dials').
 func make_ui(nodLayer: CanvasLayer) -> void:
-	nodSpeed = _bottom_label(nodLayer, 30, 84.0)
 	nodPrompt = _bottom_label(nodLayer, 18, 44.0)
 	say("%s: get down to the street" % GameSettings.prompt_text("city_play"), 15.0)
 
@@ -342,6 +345,7 @@ func _make_bodies() -> void:
 	resCar.apply_to(nodCar)
 	resJetski.apply_to(nodJetski)
 	resMicrolight.apply_to(nodMicrolight)
+	nodMicrolight.fltRefuelSeconds = 0.0 # Here a garage fills it up.
 	arrModels.clear()
 	for intI: int in range(Mode.size()):
 		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar, scnJetski, scnMicrolight][intI]
@@ -504,6 +508,12 @@ func is_on_ball() -> bool:
 func knock(vc3Change: Vector3, fltSpin: float) -> void:
 	if not bolHeld and not bolWaiting and _body(intMode).has_method("knock"):
 		_body(intMode).call("knock", vc3Change, fltSpin)
+		knocked.emit(vc3Change)
+
+
+## True while you are on a vehicle and it is moving by itself: not being put somewhere, nor held.
+func is_driving() -> bool:
+	return bolPlaying and not bolRiding and not bolWaiting and not bolHeld and intMode != Mode.FOOT
 
 
 ## Still sliding and spinning from that.
@@ -571,6 +581,10 @@ func _drive() -> void:
 		bolFast = Input.is_action_pressed("move_fast")
 		bolJump = Input.is_action_pressed("move_jump")
 		bolSlide = Input.is_action_pressed("move_slide")
+	if nodWear != null and intMode != Mode.FOOT:
+		fltThrottle = nodWear.drive(fltThrottle, bolFast, bolJump) if intMode != Mode.MICROLIGHT else fltThrottle
+		bolFast = bolFast and nodWear.can_boost(intMode)
+		bolJump = bolJump and (intMode == Mode.MICROLIGHT or nodWear.can_boost(intMode))
 	match intMode:
 		Mode.FOOT:
 			nodWalker.vc3Move = (Basis(Vector3.UP, fltCamYaw) * Vector3(fltSteer, 0.0, -fltThrottle)).limit_length(1.0)
@@ -1387,10 +1401,6 @@ func _update_ui(fltDelta: float) -> void:
 	if nodPrompt == null or fltUiWait > 0.0:
 		return
 	fltUiWait = 0.1
-	nodSpeed.text = ""
-	if bolPlaying and not bolRiding and not bolWaiting and intMode != Mode.FOOT:
-		nodSpeed.text = "%.0f km/h%s%s" % [_speed(intMode) * 3.6, _microlight_text() if intMode == Mode.MICROLIGHT else "",
-			"  ·  view locked" if bolViewLocked else ""]
 	nodPrompt.text = _prompt()
 
 
@@ -1399,15 +1409,13 @@ static func _key(strAction: String) -> String:
 	return GameSettings.prompt_text(strAction).get_slice(",", 0)
 
 
-## How high the microlight is over the street or the water, and how long its fuel lasts.
-func _microlight_text() -> String:
-	var vc3At: Vector3 = nodMicrolight.global_position
+## How high you are over the street or the water, metres.
+func height_over_ground() -> float:
+	var vc3At: Vector3 = _body(intMode).global_position
 	var fltX: float = nodOrigin.world_x(vc3At.x)
 	var fltZ: float = nodOrigin.world_z(vc3At.z)
 	var fltWater: float = CityGen.water_height(fltX, fltZ)
-	var fltUp: float = vc3At.y - (CityGen.ground_height(fltX, fltZ) if is_nan(fltWater) else fltWater)
-	var intFuel: int = ceili(nodMicrolight.fltFuel)
-	return "  ·  %.0f m up  ·  fuel %d:%02d" % [maxf(fltUp, 0.0), floori(float(intFuel) / 60.0), intFuel % 60]
+	return maxf(vc3At.y - (CityGen.ground_height(fltX, fltZ) if is_nan(fltWater) else fltWater), 0.0)
 
 
 func _prompt() -> String:

@@ -35,6 +35,8 @@ class Address:
 	var vc2Out: Vector2 = Vector2.RIGHT
 	var intLotType: int = 0
 	var bolPizza: bool = false
+	## Whose building it is (CityPeople.Kind).
+	var intPeople: int = 0
 
 	## The same text for the same building, always.
 	func id() -> String:
@@ -196,4 +198,6 @@ static func _make(objData: CityCellData, objBlock: CityCellData.Block, objLot: C
 	objOut.vc2Out = vc2Out.normalized() if vc2Out.length_squared() > 0.0001 else Vector2.RIGHT
 	objOut.intLotType = objLot.intType
 	objOut.bolPizza = objLot.bolPizza
+	# A landmark is nobody's in particular: whoever lives round it.
+	objOut.intPeople = objBlock.intPeople if objLot.intLandmark >= 0 or objLot.intPart >= 0 else objLot.intPeople
 	return objOut

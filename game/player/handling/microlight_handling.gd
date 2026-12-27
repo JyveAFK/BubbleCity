@@ -11,7 +11,8 @@ extends VehicleHandling
 @export_range(0.0, 20.0, 0.1, "or_greater") var fltEngineSpeed: float = 2.0
 ## How long a full tank lasts, seconds.
 @export_range(1.0, 1800.0, 1.0, "or_greater") var fltFuelSeconds: float = 300.0
-## How long an empty tank takes to fill again, standing on the ground, seconds.
+## How long an empty tank takes to fill again, standing on the ground, seconds. Only for the test scene:
+## in the city a garage fills it (GarageSettings).
 @export_range(0.1, 120.0, 0.1, "or_greater") var fltRefuelSeconds: float = 10.0
 
 @export_group("Speeds and glide")

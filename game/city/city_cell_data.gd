@@ -160,6 +160,22 @@ class Block:
 	var intPeople: int = 0
 
 
+## A garage on the edge of a block (CityGarages): a forecourt with pumps by the street, and behind it a
+## shop and a repair bay.
+class Garage:
+	extends RefCounted
+	## The middle of its ground, the way its front faces, and its ground along the street and back from it.
+	var vc2Mid: Vector2
+	var vc2Front: Vector2 = Vector2.RIGHT
+	var vc2Size: Vector2 = Vector2(32.0, 26.0)
+	## The block it is on: whose community that is says whose garage it is.
+	var objBlock: Block
+
+	## A spot in the cell for one in its own frame: x along the street, y out of its front.
+	func spot(vc2Local: Vector2) -> Vector2:
+		return vc2Mid + Vector2(vc2Front.y, -vc2Front.x) * vc2Local.x + vc2Front * vc2Local.y
+
+
 ## A building over a street, from a lot on one side to a lot on the other (CityCrossings).
 class Crossing:
 	extends RefCounted
@@ -339,6 +355,8 @@ var pckSignals: PackedFloat32Array = PackedFloat32Array()
 ## clips their ribbons to the outline, so they meet the next cell's exactly).
 var arrRural: Array[RuralBuilding] = []
 var arrVillageRoads: Array[Road] = []
+## Garages (CityGarages): fuel and repairs.
+var arrGarages: Array[Garage] = []
 ## Named places out there for the map (M6: service stations and what mountain roads lead to),
 ## each in the cell its middle is in: [name, Vector2 middle].
 var arrPlaces: Array = []

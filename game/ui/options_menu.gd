@@ -1,6 +1,6 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic), the fly camera's mouse look, and
+## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic), what crashes cost, the fly camera's mouse look, and
 ## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
 ## Adapted from SolarPunkGlider's options card..
 
@@ -82,7 +82,7 @@ func _ready() -> void:
 	nodRight.add_child(Ui.text("Click one, then press the new key or pad button.", 15))
 	# The list is taller than the screen, so it scrolls.
 	var nodScroll: ScrollContainer = ScrollContainer.new()
-	nodScroll.custom_minimum_size = Vector2(460, 340)
+	nodScroll.custom_minimum_size = Vector2(460, 260)
 	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	nodScroll.follow_focus = true
 	nodRight.add_child(nodScroll)
@@ -100,6 +100,24 @@ func _ready() -> void:
 	nodRight.add_child(Ui.button("Reset controls", func() -> void:
 		GameSettings.reset_controls()
 		_changed()))
+	nodRight.add_child(Ui.text("Crashes", 26))
+	var nodCrashes: HBoxContainer = HBoxContainer.new()
+	nodCrashes.add_theme_constant_override("separation", 24)
+	nodRight.add_child(nodCrashes)
+	var nodPizzas: CheckBox = CheckBox.new()
+	nodPizzas.text = "Spoil the pizzas"
+	nodPizzas.button_pressed = GameSettings.bolCrashPizzas
+	nodPizzas.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolCrashPizzas = bolOn
+		_changed())
+	nodCrashes.add_child(nodPizzas)
+	var nodDamage: CheckBox = CheckBox.new()
+	nodDamage.text = "Damage the vehicle"
+	nodDamage.button_pressed = GameSettings.bolCrashDamage
+	nodDamage.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolCrashDamage = bolOn
+		_changed())
+	nodCrashes.add_child(nodDamage)
 	nodRight.add_child(Ui.text("Fly camera", 26))
 	nodRight.add_child(Ui.row("Mouse look", Ui.slider(GameSettings.fltMouseSensitivity, 0.2, 3.0, 0.05,
 		func(fltValue: float) -> void:
