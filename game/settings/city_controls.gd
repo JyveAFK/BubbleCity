@@ -7,7 +7,7 @@ extends RefCounted
 ##   W / S        forward / back          A / D   left / right
 ##   E / Space    up                      Q / C   down
 ##   Shift        fast (x5)               Mouse wheel  slower / faster (walking pace to ~1 km/s)
-##   Right mouse  hold to look round (or Tab to capture the mouse)
+##   Right mouse  hold to look round
 ##   Esc          menu (pauses)
 ##
 ## Exploring (M1):
@@ -20,18 +20,18 @@ extends RefCounted
 ##   R            board the nearest subway train, or leave the one you ride (M8)
 ##
 ## Getting around (M5, CityPlayer), with the pad in brackets:
-##   F            down to the street (over water: into it, beside the jetski), or fly again (D-pad down)
+##   F            down to the street (over water: into it, swimming), or fly again (D-pad down)
 ##   E            get on or off (Y)
 ##   W A S D      walk or swim, or throttle, brake and steer (left stick; the triggers drive too)
 ##   Shift        run, sprint or boost (RB)     Space  jump, or the hoverbike's thruster (A)
 ##   Ctrl         the hoverbike's clutch: slide (B)
 ##   Microlight   Shift engine and take off, S nose up (brakes on the ground), W nose down
 ##   Mouse        look round (right stick)
-##   P            your phone: the map, and calling your vehicles (D-pad up). With it up, the D-pad
+##   Tab          your phone: the map, the minimap on / off, and calling your vehicles (D-pad up). With it up, the D-pad
 ##                picks a button, X presses it and Start puts the phone away.
 ##   V            in a vehicle, lock the view where you have turned it, or let it go (R3)
 ##   Backspace    back on the nearest road, if stuck
-##   M            the full map (Back)           N      minimap on / off
+##   M            the full map (Back)
 
 const DIC_KEYS: Dictionary[String, Array] = {
 	"fly_forward": [KEY_W, KEY_UP],
@@ -41,7 +41,6 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"fly_up": [KEY_E, KEY_SPACE],
 	"fly_down": [KEY_Q, KEY_C],
 	"fly_fast": [KEY_SHIFT],
-	"fly_capture_mouse": [KEY_TAB],
 	"city_pause": [KEY_ESCAPE],
 	"city_borders": [KEY_B],
 	"city_teleport": [KEY_T],
@@ -64,11 +63,10 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"look_right": [],
 	"look_up": [],
 	"look_down": [],
-	"city_phone": [KEY_P],
+	"city_phone": [KEY_TAB],
 	"city_view_lock": [KEY_V],
 	"city_unstick": [KEY_BACKSPACE],
 	"city_map": [KEY_M],
-	"city_minimap": [KEY_N],
 	"city_address": [KEY_G],
 }
 const DIC_BUTTONS: Dictionary[String, Array] = {

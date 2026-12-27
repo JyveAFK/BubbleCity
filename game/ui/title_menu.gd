@@ -76,7 +76,7 @@ func _ready() -> void:
 	nodQuit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodButtons.add_child(nodQuit)
 	nodColumn.add_child(nodButtons)
-	nodColumn.add_child(Ui.text("W A S D fly · E / Q up and down · Shift fast\nMouse wheel slower / faster · Right mouse (or Tab) to look · Esc menu\nB borders · T teleport · 1 / 2 / 3 jump 10 / 100 / 1000 km · F3 overlay", 15))
+	nodColumn.add_child(Ui.text("W A S D fly · E / Q up and down · Shift fast\nMouse wheel slower / faster · Right mouse to look · Esc menu\nB borders · T teleport · 1 / 2 / 3 jump 10 / 100 / 1000 km · F3 overlay", 15))
 	nodMenu.custom_minimum_size = Vector2(620, 0)
 	# On the left, leaving the right for the view.
 	nodMenu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 48)

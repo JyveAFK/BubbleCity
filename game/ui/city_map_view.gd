@@ -55,7 +55,6 @@ var nodWaypoint: CityWaypoint
 var nodHome: CityHome
 
 var bolFull: bool = false
-var bolMini: bool = true
 ## The control it is drawn over (the phone's screen), or null; and whether that map keeps you in
 ## the middle (until it is dragged).
 var nodSlot: Control = null
@@ -172,7 +171,7 @@ func _is_big() -> bool:
 func _process(fltDelta: float) -> void:
 	if objLayout == null:
 		return
-	visible = _is_big() or (bolMini and not bolPhoneUp)
+	visible = _is_big() or (GameSettings.bolMinimap and not bolPhoneUp)
 	_place_frame()
 	if bolFull:
 		_pan(fltDelta)

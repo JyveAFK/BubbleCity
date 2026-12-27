@@ -12,7 +12,7 @@ extends Node3D
 ## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 shows or hides the overlay
 ## (hidden when the world starts; its list of keys is part of it).
 ## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
-## car. M opens the full map and N hides the minimap (CityMapView). P holds up the phone (CityPhone):
+## car. M opens the full map (CityMapView). Tab holds up the phone (CityPhone), which also hides the minimap:
 ## the map with the deliveries, and calling your vehicles; the game runs on behind it.
 ## The loading cover waits for the first ring of cells round the camera and the trees (CityLoading).
 
@@ -319,7 +319,6 @@ func _make_ui() -> void:
 	nodMap.closed.connect(_on_map_closed)
 	nodPhone.raised.connect(func(bolRaised: bool) -> void:
 		nodMap.bolPhoneUp = bolRaised
-		nodCamera.bolMouseFree = bolRaised
 		nodCamera.bolLooking = false)
 	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
 	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery, nodHome)
@@ -437,7 +436,7 @@ func _hud_text() -> String:
 			float(dicHudCell.get("density", 0.0)), strLand, _people_text(vc2iCell, fltX, fltZ)],
 		"Cells %d built, %d being made, %d kept (%.0f MB) (ring %.1f km)   ·   origin shifts %d, origin at %s, %s" % [nodStreamer.loaded_count(),
 			nodStreamer.pending_count(), nodStreamer.cached_count(), nodStreamer.cache_mb(), nodStreamer.fltRing / 1000.0, nodOrigin.intShifts, _big(float(nodOrigin.intOriginX)), _big(float(nodOrigin.intOriginZ))],
-		"F street / fly  ·  E on / off  ·  P phone  ·  V lock the view (driving)  ·  M map  ·  N minimap",
+		"F street / fly  ·  E on / off  ·  Tab phone  ·  V lock the view (driving)  ·  M map",
 		"B borders  ·  T teleport  ·  U underground %s  ·  R ride  ·  1 / 2 / 3 jump 10 / 100 / 1000 km  ·  F3 hide" % ("ON" if nodCamera.bolUnderground else "off"),
 	]
 	if bolDebugTools:
@@ -476,8 +475,6 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		_pause()
 	elif evInput.is_action_pressed("city_map"):
 		_open_map()
-	elif evInput.is_action_pressed("city_minimap"):
-		nodMap.bolMini = not nodMap.bolMini
 	elif evInput.is_action_pressed("city_play"):
 		nodPlayer.toggle_play()
 	elif evInput.is_action_pressed("city_address") and bolDebugTools:

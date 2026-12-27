@@ -2,7 +2,7 @@ class_name PhoneMapApp
 extends PhoneApp
 ## The phone's map: the city with you, your vehicles and the deliveries on it. Click a delivery's
 ## number or any spot to be shown the way, Next for the next delivery or Home for your pizza place. The map itself is the world's CityMapView, drawn over
-## nodScreen while this app is open.
+## nodScreen while this app is open. The button at the top shows or hides the minimap.
 
 var nodMap: CityMapView
 var nodWaypoint: CityWaypoint
@@ -51,6 +51,18 @@ func _ready() -> void:
 		nodWaypoint.clear()
 		refresh())
 	nodRow.add_child(nodClear)
+	nodHeader = CityPhone.button("", _switch_minimap)
+	_name_minimap()
+
+
+func _switch_minimap() -> void:
+	GameSettings.bolMinimap = not GameSettings.bolMinimap
+	GameSettings.save_settings()
+	_name_minimap()
+
+
+func _name_minimap() -> void:
+	nodHeader.text = "Minimap: %s" % ("on" if GameSettings.bolMinimap else "off")
 
 
 func opened() -> void:

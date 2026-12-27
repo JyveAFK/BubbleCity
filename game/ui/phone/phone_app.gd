@@ -7,6 +7,8 @@ extends VBoxContainer
 
 ## Its name on the phone's button and at the top of the screen.
 var strName: String = "App"
+## A button at the top right, beside the name, made in _ready(); or null.
+var nodHeader: Button = null
 
 
 ## It has come on the screen, or gone off it (another app, or the phone put away).
@@ -26,6 +28,8 @@ func refresh() -> void:
 ## Its buttons in order, for the pad to step through.
 func buttons() -> Array[Button]:
 	var arrOut: Array[Button] = []
+	if nodHeader != null:
+		arrOut.append(nodHeader)
 	for nodButton: Node in find_children("*", "Button", true, false):
 		if (nodButton as Button).is_visible_in_tree():
 			arrOut.append(nodButton as Button)
