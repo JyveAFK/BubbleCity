@@ -1359,6 +1359,9 @@ Jyve's go 2026-12-26. Values in `game/world/night_settings.tres`.
   on into the morning. The look is set four times a second then, as each change remakes the sky's reflections.
 - **End of the session**: `NightClock.night_over` (World's `nodNightClock`), once, as the sun breaks the horizon.
   Nothing here acts on it: that is the delivery game's (M11).
+- **Clocks** on the gnomes' buildings all show the game's time (`NightClock.hour`; the frozen times stand still). The
+  dial is one flat face and `building.gdshaderinc` draws the hands on it from one value for the whole city,
+  `clock_hour`, set once a game minute (`World._update_clocks`), so no mesh is ever rebuilt for them.
 - **Neon off street by street**: each street has one of 16 turns from its name (`CityMeshBuilder.street_turn`), so it goes
   off as one through every district it crosses. The turn is in four spare bits of the building vertices' CUSTOM0, so
   it costs no memory and one shader value (`neon_on`) runs it all. Neon is signs, lanterns, lamps on buildings and

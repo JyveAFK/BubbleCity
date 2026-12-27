@@ -55,16 +55,21 @@ func is_night(fltHour: float) -> bool:
 	return hours_into_night(fltHour) < night_hours()
 
 
+## Whole minutes since midnight at an hour of the day.
+static func minutes_of(fltHour: float) -> int:
+	return posmod(floori(fltHour * 60.0 + 0.001), 24 * 60)
+
+
 ## An hour of the day as text: 20.5 is "20:30".
 static func hour_text(fltHour: float) -> String:
-	var intMinutes: int = posmod(floori(fltHour * 60.0 + 0.001), 24 * 60)
+	var intMinutes: int = minutes_of(fltHour)
 	@warning_ignore("integer_division")
 	return "%02d:%02d" % [intMinutes / 60, intMinutes % 60]
 
 
 ## The same the way a watch says it: 22.25 is "10:15 pm".
 static func watch_text(fltHour: float) -> String:
-	var intMinutes: int = posmod(floori(fltHour * 60.0 + 0.001), 24 * 60)
+	var intMinutes: int = minutes_of(fltHour)
 	@warning_ignore("integer_division")
 	var intHour: int = intMinutes / 60
 	return "%d:%02d %s" % [posmod(intHour - 1, 12) + 1, intMinutes % 60, "am" if intHour < 12 else "pm"]
