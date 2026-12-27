@@ -1032,7 +1032,7 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   spring that follows slopes (so it can float at 1.1 m and fit the drains), water as a surface, brakes, and
   the bank on the model only. Space is set by `fltAllowThrust` in `handling/hoverbike.tres` (Jyve 2026-12-27): -1
   nothing, 0 a jump, above 0 the seconds the thruster can be held (100 for now, to reach the skyscraper roofs),
-  full again in 3 seconds once let go (`fltThrustRefill`). Hitting a wall takes off the speed going into it, and
+  full again in 3 seconds (`fltThrustRefill`), but only once landed on a street, a roof or water, so nobody flies for good. Hitting a wall takes off the speed going into it, and
   some of the speed along it (`fltWallScrape`). **Walking**: a capsule with step-up for kerbs.
 - **Solid city**: buildings, container stacks, cranes, village buildings, trench railings and the ground of
   districts with no city are now in the collision (trees are not). The flat plane at height 0 is no longer
