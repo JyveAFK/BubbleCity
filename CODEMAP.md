@@ -54,9 +54,11 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/player/ (getting around, M5)
 
 - `city_player.gd`: the hub. F to the street (or the highway below the camera, or into open water beside the jetski) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera (its slow drift back and V's lock: `_follow_heading`), bringing vehicles (`bring_vehicle`, `why_not`), being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
-- `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball with a smaller ball and other values.
+- `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball, with `handling/bicycle.tres`'s values.
 - `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains). `walk_controller.gd`: walking, jumping, stepping up kerbs, swimming and climbing out of the water (`fltClimbReach`: how high).
 - `jetski_controller.gd`: the jetski, on water only. `jetski_wake.gd` (+ `wake.gdshader`): its foam and spray.
+- `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `bicycle.tres`, `hoverbike.tres`, `jetski.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (car and bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`: which values there are.
+- `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all four without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6; it reads a handling file again when you save it.
 - `player_models.gd`: placeholder person, bicycle, hoverbike, car and jetski, built in code.
 
 ## game/world/ (turning the city into 3D)
@@ -126,7 +128,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the weather: `game/world/weather_settings.tres`. How the rain looks: the constants in `city_rain.gd`. Puddles and rings: `road.gdshader`. Mirrored streets: `CityNight.set_reflections`; how many signs glow: `ARR_LAMPS` in `city_sign_lights.gd`.
 - Change the distance fog: `game/world/night_environment.tres`, "Fog" (where it starts and ends, how thick, its curve). How it follows the time, the rain and the height: `CityNight.set_fog`.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
-- Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
+- Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its file in `game/player/handling/`, tried out in `game/player/test/vehicle_test.tscn`.
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
 - Add a screen to the phone: extend `PhoneApp` (`ui/phone/phone_app.gd`) and add it with `nodPhone.add_app` in `World._make_ui`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.

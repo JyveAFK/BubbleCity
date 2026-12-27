@@ -79,6 +79,13 @@ const FLT_WATER_EDGE: float = 3.0
 @export var scnCar: PackedScene
 @export var scnJetski: PackedScene
 
+## How each vehicle drives. Edit and save these files in the Inspector (try them out in
+## game/player/test/vehicle_test.tscn).
+@export var resBicycle: CarHandling = preload("res://game/player/handling/bicycle.tres")
+@export var resHoverbike: HoverbikeHandling = preload("res://game/player/handling/hoverbike.tres")
+@export var resCar: CarHandling = preload("res://game/player/handling/car.tres")
+@export var resJetski: JetskiHandling = preload("res://game/player/handling/jetski.tres")
+
 var objLayout: CityLayout
 var nodOrigin: CityOrigin
 var nodCamera: FlyCamera
@@ -301,6 +308,10 @@ func _make_bodies() -> void:
 	for nodRolling: CarController in [nodBicycle, nodCar]:
 		nodRolling.bolPlayerControlled = false
 		nodRolling.bolUseOverride = true
+	resBicycle.apply_to(nodBicycle)
+	resHoverbike.apply_to(nodHoverbike)
+	resCar.apply_to(nodCar)
+	resJetski.apply_to(nodJetski)
 	arrModels.clear()
 	for intI: int in range(Mode.size()):
 		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar, scnJetski][intI]
