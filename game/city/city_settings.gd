@@ -175,6 +175,9 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## Share of districts with a garage (CityGarages: fuel pumps in front, a repair bay behind), besides the
 ## one in every district with a pizza shop. Fewer do: it needs a block side with room. 0: only those.
 @export_range(0.0, 1.0, 0.01) var fltGarages: float = 0.25
+## Share of the shore districts that get a water garage, for the jetski, at the end of a pier. Fewer do: it needs
+## open water round it.
+@export_range(0.0, 1.0, 0.01) var fltWaterGarages: float = 0.4
 
 @export_group("Shore and bridges (M2)")
 ## Blocks keep at least this far back from the water (lots still partly in the water become

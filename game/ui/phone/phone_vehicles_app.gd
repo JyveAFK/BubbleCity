@@ -3,8 +3,8 @@ extends PhoneApp
 ## The phone's vehicles: each with its fuel and damage, and a button to bring it to you. One that
 ## can't come is greyed out, with the reason under its name (CityPlayer.why_not).
 ##
-## At the top, the garage you are at, with what it charges and buttons to fill up and repair
-## (GarageService); anywhere else, the way to the nearest garage and to the cheapest.
+## At the top, the garage you are at, with what it charges and buttons to fill up and repair the vehicle you
+## are on (GarageService); anywhere else, the way to the nearest garage and to the cheapest.
 
 const FLT_ROW: float = 58.0
 ## Up to this far away a vehicle that has come is "here", metres.
@@ -21,7 +21,6 @@ var dicNames: Dictionary[int, Label] = {}
 var dicNotes: Dictionary[int, Label] = {}
 var nodPlace: Label
 var nodTerms: Label
-var nodFor: Button
 var nodFuel: Button
 var nodRepair: Button
 var nodBar: ProgressBar
@@ -81,10 +80,6 @@ func _make_garage_card() -> void:
 	nodColumn.add_child(nodPlace)
 	nodTerms = CityPhone.line("", 14)
 	nodColumn.add_child(nodTerms)
-	nodFor = _small("", func() -> void:
-		nodGarages.swap_vehicle()
-		refresh())
-	nodColumn.add_child(nodFor)
 	nodFuel = _small("", _press.bind(GarageService.Job.FUEL))
 	nodColumn.add_child(nodFuel)
 	nodRepair = _small("", _press.bind(GarageService.Job.REPAIR))
@@ -140,11 +135,9 @@ func _refresh_here() -> void:
 		objFactions.price_text(objHere.intFaction), objFactions.time_text(objHere.intFaction)]
 	nodTerms.visible = true
 	var intVehicle: int = nodGarages.vehicle()
-	nodFor.visible = true
-	nodFor.text = "For: %s  (press for the %s)" % ["no vehicle here" if intVehicle == CityPlayer.Mode.FOOT else CityPlayer.STR_NAMES[intVehicle],
-		"one here" if nodGarages.bolJetski else "jetski"]
-	_name_job(nodFuel, GarageService.Job.FUEL, "Fill up")
-	_name_job(nodRepair, GarageService.Job.REPAIR, "Repair")
+	var strWhich: String = "" if intVehicle == CityPlayer.Mode.FOOT else " " + CityPlayer.STR_NAMES[intVehicle]
+	_name_job(nodFuel, GarageService.Job.FUEL, "Fill up" + strWhich)
+	_name_job(nodRepair, GarageService.Job.REPAIR, "Repair" + strWhich)
 	nodBar.visible = nodGarages.intJob != GarageService.Job.NONE
 	nodBar.value = nodGarages.progress()
 	nodNear.visible = false
@@ -164,12 +157,17 @@ func _name_job(nodButton: Button, intWhich: int, strDo: String) -> void:
 
 
 func _refresh_away() -> void:
-	for nodPart: Control in [nodTerms, nodFor, nodFuel, nodRepair, nodBar]:
+	for nodPart: Control in [nodTerms, nodFuel, nodRepair, nodBar]:
 		nodPart.visible = false
 	nodPlace.text = "Fuel and repairs  ·  %d credits" % nodGarages.nodDelivery.intCredits
 	var arrNear: Array[GarageService.Stop] = nodGarages.nearest()
 	nodNear.visible = true
 	nodNear.disabled = false
+	if arrNear.is_empty() and nodGarages.wants_water():
+		nodNear.text = "No water garage near here"
+		nodNear.disabled = true
+		nodCheap.visible = false
+		return
 	if arrNear.is_empty():
 		# The home district always has one, or near enough.
 		nodNear.text = "Way to the garage by the pizza place"

@@ -5,6 +5,7 @@ extends RefCounted
 ## district's shoreline after CityShore has traced it. Runs on a worker thread from
 ## CityLayout.make_cell. Waterfront districts get the most (and the only cranes); the
 ## corporate core's shore gets the odd pier and a ferry terminal, like Seattle's Colman Dock.
+## Any of them may get a water garage for the jetski (_add_garage), after the rest, so those stay where they were.
 ##
 ## Spots are measured along the district's own shoreline (CityShore's segments, in order),
 ## so the same district always gets the same piers. A pier is kept only if all of its deck,
@@ -32,12 +33,15 @@ const FLT_BORDER_MARGIN: float = 4.0
 const FLT_CRANE_HALF_WIDTH: float = 10.0
 const FLT_CRANE_OUT: float = 48.5
 const FLT_CRANE_BACK: float = 23.5
+## Shoreline between the spots tried for a water garage, and the open water it needs beside it, metres.
+const FLT_GARAGE_STEP: float = 25.0
+const FLT_GARAGE_ROOM: float = 9.0
 ## Open air kept between the cranes of two different piers, metres.
 const FLT_CRANE_CLEAR: float = 8.0
 
 
 ## Fills objData.arrPiers (shore districts only; call after CityShore.build).
-static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
+static func plan(objData: CityCellData, objRegion: CityRegion, fltWaterGarages: float) -> void:
 	if objData.pckShore.size() < 2:
 		return
 	var bolWaterfront: bool = objData.intStyle == CityDistrictStyle.Style.WATERFRONT
@@ -65,24 +69,11 @@ static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
 		if CitySettings.rand01([intSeed, 1]) > fltChance and not bolFerry:
 			continue
 		var fltAt: float = (float(intK) + 0.5) * fltSpacing
-		# The spot on the shore, and the way out over the water there (averaged, as the
-		# traced shoreline is made of short segments).
-		var vc2Out: Vector2 = Vector2.ZERO
-		var vc2At: Vector2 = Vector2.ZERO
-		var fltBest: float = INF
-		for intS: int in range(arrSegs.size()):
-			var fltD: float = absf(pckMid[intS] - fltAt)
-			var vc4S: Vector4 = arrSegs[intS]
-			var vc2Dir: Vector2 = Vector2(vc4S.z - vc4S.x, vc4S.w - vc4S.y).normalized()
-			if fltD < FLT_SMOOTH:
-				# Land on the left going P -> Q, so the water is on the right.
-				vc2Out += Vector2(vc2Dir.y, -vc2Dir.x)
-			if fltD < fltBest:
-				fltBest = fltD
-				vc2At = Vector2((vc4S.x + vc4S.z) * 0.5, (vc4S.y + vc4S.w) * 0.5)
-		if vc2Out.length_squared() < 0.01:
+		var pckSpot: PackedVector2Array = _spot(arrSegs, pckMid, fltAt)
+		if pckSpot.is_empty():
 			continue
-		vc2Out = vc2Out.normalized()
+		var vc2At: Vector2 = pckSpot[0]
+		var vc2Out: Vector2 = pckSpot[1]
 		var objPier: CityCellData.Pier = CityCellData.Pier.new()
 		objPier.intSeed = intSeed
 		objPier.vc2Dir = vc2Out
@@ -101,9 +92,7 @@ static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
 			objPier.fltLength = lerpf(30.0, 60.0, CitySettings.rand01([intSeed, 3]))
 			objPier.fltWidth = lerpf(8.0, 14.0, CitySettings.rand01([intSeed, 4]))
 		objPier.fltLength += FLT_INLAND
-		var vc2Side: Vector2 = Vector2(-vc2Out.y, vc2Out.x) * (objPier.fltWidth * 0.5)
-		var vc2End: Vector2 = objPier.vc2Root + vc2Out * objPier.fltLength
-		objPier.pckPolygon = CityGeom.positive(PackedVector2Array([objPier.vc2Root - vc2Side, vc2End - vc2Side, vc2End + vc2Side, objPier.vc2Root + vc2Side]))
+		objPier.pckPolygon = _deck(objPier)
 		if not _fits(objData, objRegion, objPier):
 			continue
 		if objPier.intKind == CityCellData.PierKind.CRANES:
@@ -111,6 +100,93 @@ static func plan(objData: CityCellData, objRegion: CityRegion) -> void:
 		objData.arrPiers.append(objPier)
 		if objPier.intKind == CityCellData.PierKind.FERRY:
 			bolFerry = false
+	if CitySettings.rand01([objData.intSeed, 603]) < fltWaterGarages:
+		_add_garage(objData, objRegion, arrSegs, pckMid, fltTotal, arrCranes)
+
+
+## One pier with a water garage (CityGarages): between the others, or else in place of a plain one.
+static func _add_garage(objData: CityCellData, objRegion: CityRegion, arrSegs: Array[Vector4], pckMid: PackedFloat32Array, fltTotal: float,
+		arrCranes: Array[PackedVector2Array]) -> void:
+	var arrOld: Array[CityCellData.Pier] = objData.arrPiers
+	var intTries: int = floori(fltTotal / FLT_GARAGE_STEP)
+	var intFirst: int = CitySettings.hash_ints([objData.intSeed, 604])
+	for bolReplace: bool in [false, true]:
+		for intK: int in range(intTries):
+			var pckSpot: PackedVector2Array = _spot(arrSegs, pckMid, (float((intFirst + intK) % intTries) + 0.5) * FLT_GARAGE_STEP)
+			if pckSpot.is_empty():
+				continue
+			var objPier: CityCellData.Pier = CityCellData.Pier.new()
+			objPier.intKind = CityCellData.PierKind.GARAGE
+			objPier.intSeed = CitySettings.hash_ints([objData.intSeed, 604, intK])
+			objPier.vc2Dir = pckSpot[1]
+			objPier.vc2Root = pckSpot[0] - pckSpot[1] * FLT_INLAND
+			objPier.fltLength = CityGarages.FLT_PIER + FLT_INLAND
+			objPier.fltWidth = CityGarages.FLT_PIER_WIDE
+			objPier.pckPolygon = _deck(objPier)
+			objData.arrPiers = arrOld
+			if bolReplace:
+				objData.arrPiers = arrOld.filter(func(objOther: CityCellData.Pier) -> bool:
+					return objOther.intKind != CityCellData.PierKind.PIER or not _is_by(objPier, objOther))
+			if _fits(objData, objRegion, objPier) and _has_room(objData, objRegion, objPier, arrCranes):
+				objData.arrPiers.append(objPier)
+				return
+	objData.arrPiers = arrOld
+
+
+## The spot on the shore fltAt metres along it, and the way out over the water there (averaged, as the
+## traced shoreline is made of short segments). Empty if there is none.
+static func _spot(arrSegs: Array[Vector4], pckMid: PackedFloat32Array, fltAt: float) -> PackedVector2Array:
+	var vc2Out: Vector2 = Vector2.ZERO
+	var vc2At: Vector2 = Vector2.ZERO
+	var fltBest: float = INF
+	for intS: int in range(arrSegs.size()):
+		var fltD: float = absf(pckMid[intS] - fltAt)
+		var vc4S: Vector4 = arrSegs[intS]
+		var vc2Dir: Vector2 = Vector2(vc4S.z - vc4S.x, vc4S.w - vc4S.y).normalized()
+		if fltD < FLT_SMOOTH:
+			# Land on the left going P -> Q, so the water is on the right.
+			vc2Out += Vector2(vc2Dir.y, -vc2Dir.x)
+		if fltD < fltBest:
+			fltBest = fltD
+			vc2At = Vector2((vc4S.x + vc4S.z) * 0.5, (vc4S.y + vc4S.w) * 0.5)
+	return PackedVector2Array() if vc2Out.length_squared() < 0.01 else PackedVector2Array([vc2At, vc2Out.normalized()])
+
+
+static func _deck(objPier: CityCellData.Pier) -> PackedVector2Array:
+	var vc2Side: Vector2 = Vector2(-objPier.vc2Dir.y, objPier.vc2Dir.x) * (objPier.fltWidth * 0.5)
+	var vc2End: Vector2 = objPier.vc2Root + objPier.vc2Dir * objPier.fltLength
+	return CityGeom.positive(PackedVector2Array([objPier.vc2Root - vc2Side, vc2End - vc2Side, vc2End + vc2Side, objPier.vc2Root + vc2Side]))
+
+
+## The water a jetski needs round a water garage: beside its hall and off its end.
+static func _room(objPier: CityCellData.Pier) -> PackedVector2Array:
+	var vc2Side: Vector2 = Vector2(-objPier.vc2Dir.y, objPier.vc2Dir.x) * (objPier.fltWidth * 0.5 + FLT_GARAGE_ROOM)
+	var vc2From: Vector2 = objPier.vc2Root + objPier.vc2Dir * (objPier.fltLength - CityGarages.FLT_HALL)
+	var vc2To: Vector2 = objPier.vc2Root + objPier.vc2Dir * (objPier.fltLength + FLT_GARAGE_ROOM * 1.5)
+	return CityGeom.positive(PackedVector2Array([vc2From - vc2Side, vc2To - vc2Side, vc2To + vc2Side, vc2From + vc2Side]))
+
+
+static func _is_by(objPier: CityCellData.Pier, objOther: CityCellData.Pier) -> bool:
+	return objOther.vc2Root.distance_to(objPier.vc2Root) < (objOther.fltWidth + objPier.fltWidth) * 0.5 + 12.0 \
+		or CityGeom.clip_convex(_room(objPier), objOther.pckPolygon).size() >= 3 \
+		or CityGeom.clip_convex(objPier.pckPolygon, objOther.pckPolygon).size() >= 3
+
+
+## True if a water garage has open water round it: no land, no other pier, no crane over it.
+static func _has_room(objData: CityCellData, objRegion: CityRegion, objPier: CityCellData.Pier, arrCranes: Array[PackedVector2Array]) -> bool:
+	var pckRoom: PackedVector2Array = _room(objPier)
+	for objOther: CityCellData.Pier in objData.arrPiers:
+		if CityGeom.clip_convex(pckRoom, objOther.pckPolygon).size() >= 3:
+			return false
+	for pckCrane: PackedVector2Array in arrCranes:
+		if CityGeom.clip_convex(pckRoom, pckCrane).size() >= 3:
+			return false
+	for intI: int in range(4):
+		for fltShare: float in [0.0, 0.25, 0.5, 0.75]:
+			var vc2P: Vector2 = pckRoom[intI].lerp(pckRoom[(intI + 1) % 4], fltShare)
+			if not objRegion.is_water(objData.fltOriginX + vc2P.x, objData.fltOriginZ + vc2P.y):
+				return false
+	return true
 
 
 ## Picks which long side of a container quay its cranes work and where along it they stand,
