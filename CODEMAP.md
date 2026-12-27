@@ -37,6 +37,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront.
 - `city_shore_ways.gd`: ways out of the water along the waterfront: boat ramps, stairs and beaches where the parapet opens (`plan`, near the end of `make_cell`; `kept_spans` tells `CityStreets` where the parapet stays). Stored in `CityCellData.arrWaysOut`.
+- `city_bus_stops.gd`: bus stops along the main roads: where (`plan`, at the end of `make_cell`; `CityCellData.arrBusStops`), the shelter, painted bay, bench and collision (`build`, `make_shelter`). Anything put on the pavement keeps clear with `near()`.
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
 - `city_highways.gd`: the big loops, as highways or giant walls: regions, whole routes (curve, height, ramps, crossings), interchanges and their one-way links, steeper and winding round the sides in the mountains; where walls stand, their gates and corners, and where downtown highways end at one; `near()` gives what reaches a district, `road_below()` the lane under a spot (docs/DESIGN.md "Highways and walls").
 - `city_highway_streets.gd`: fits a district's streets round the highways and giant walls: frontage roads, junctions where streets end, roads under the deck, ramp feet, cleared lots.
@@ -79,7 +80,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_pacer.gd`: holds `CitySettings.intTargetFps` (off, 30, 60): from the frame times it says how many cells may be made at once and how often finished ones are added (from NoisyTerrain); used by the streamer.
 - `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels.
 - `city_mesh_builder.gd`: mesh-array helper (polygons, prisms) used by all meshing scripts; lifts vertices onto the ground (and pads for buildings). `instance()` hands a repeated object to the cell's `CityInstances` instead of baking it.
-- `city_instances.gd`: a cell's repeated objects as one float buffer per kind (worker side). `city_instance_kinds.gd`: each kind's shared mesh, draw range and material (main side); `city_chunk.gd` makes one MultiMeshInstance3D per kind from them. Kinds: containers, highway lamps, broadleaf and pine trees, bushes.
+- `city_instances.gd`: a cell's repeated objects as one float buffer per kind (worker side). `city_instance_kinds.gd`: each kind's shared mesh, draw range and material (main side); `city_chunk.gd` makes one MultiMeshInstance3D per kind from them. Kinds: containers, highway lamps, broadleaf and pine trees, bushes, bus shelters. `OWN_IDS` lists the kinds that can be your own model.
 - `trees/city_trees.gd`: trees as models up close and impostor cards far out (baked on the first start and saved in `user://`, baked again when their options or the trees change; raise `INT_BAKE_VERSION` when the baker or its shaders change; shared materials, the two MultiMeshInstance3D per tree kind per cell). `trees/tree_impostor*.gd` and shaders: the impostor baker from NoisyTerrain; `trees/city_tree_*.gdshader*`: model, impostor and flat-card shaders. Options: `city_settings.gd`, "Trees".
 - `city_flora.gd`: where the placeholder trees and bushes go (M4b): a mix per green area in the city, `CityForest`'s rules out past it.
 - `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
@@ -118,8 +119,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `city_traffic.gd`: the traffic itself: how many cars and which bands are out by the hour, putting them on the road out of sight and taking them off, keeping count of you (`objYou`), what happens when you and one of them hit each other (`_check_hit`, `_knock_both`; each vehicle's `knock()` does the spinning), and the lights' clock.
 - `traffic_graph.gd`: the roads near you as one-way edges with lanes and heights, and junctions, made on a worker from the loaded districts (via `CityRoute`) and the highways. `turn()` is the way through a junction.
-- `traffic_driver.gd`: what a driver decides: where to go, lanes, speed, keeping back, lights and giving way, overtaking, weaving and twitching. `traffic_car.gd`: one car's state, and moving it.
-- `traffic_draw.gd`: draws them (a MultiMesh per kind, `traffic.gdshader`, `traffic_pool.gdshader`), real headlights and solid bodies for the nearest. `traffic_models.gd`: the placeholder models.
+- `traffic_driver.gd`: what a driver decides: where to go, lanes, speed, keeping back, lights and giving way, overtaking, weaving and twitching, bus stops, and keeping buses and big trucks to wide roads. `traffic_car.gd`: one car's state, and moving it, with a big truck's trailer behind (`_pull`).
+- `traffic_draw.gd`: draws them (a MultiMesh per kind, `traffic.gdshader`, `traffic_pool.gdshader`), real headlights and solid bodies for the nearest. `traffic_models.gd`: the placeholder models and every kind's size.
 - `traffic_settings.gd` (+ `traffic_settings.tres`): how much traffic through the night, speeds, the bands (`traffic_band.gd`).
 - `traffic_lights.gd`: when each light is green, from one clock; the lamps' shader and the drivers do the same sums.
 
@@ -170,6 +171,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its file in `game/player/handling/`, tried out in `game/player/test/vehicle_test.tscn`.
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
+- Change the buses, big trucks and bus stops: how many (`intBuses`, `intLorries`) and how long a bus waits (`vc2StopSeconds`), `traffic_settings.tres`; how many stops and benches, `fltBusStops`, `fltBusStopEvery` and `fltBusStopBenches` in `city_settings.gd`, "Roads"; where they fit and how the shelter looks, `city_bus_stops.gd`.
 - Swap in your own models, or give a new kind of thing an id: [docs/OWN_MODELS.md](docs/OWN_MODELS.md); `OwnModels` and a ModelSlot in `model_showroom.tscn`.
 - Add a screen to the phone: extend `PhoneApp` (`ui/phone/phone_app.gd`) and add it with `nodPhone.add_app` in `World._make_ui`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.

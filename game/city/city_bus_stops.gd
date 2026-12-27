@@ -18,6 +18,8 @@ const FLT_SHELTER_IN: float = 1.35
 const FLT_BENCH_BACK: float = 4.6
 const FLT_BENCH_IN: float = 1.7
 const STR_BENCH: String = "bench"
+## How much of a bench is solid, metres.
+const VC3_BENCH: Vector3 = Vector3(1.8, 0.5, 0.55)
 ## Kept clear of where another road meets it, from that road's edge to the bay, and of roundabouts, metres.
 const FLT_JUNCTION: float = 18.0
 ## A piece of road shorter than this has none, metres.
@@ -210,7 +212,9 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 	for objStop: Stop in objData.arrBusStops:
 		dicB["street"].instance(CityInstanceKinds.BUS_SHELTER, objStop.frame(0.0, FLT_SHELTER_IN))
 		if objStop.bolBench and CityInstanceKinds.RANGES.has(STR_BENCH):
-			dicB["street"].instance(STR_BENCH, objStop.frame(-FLT_BENCH_BACK, FLT_BENCH_IN))
+			var trnBench: Transform3D = objStop.frame(-FLT_BENCH_BACK, FLT_BENCH_IN)
+			dicB["street"].instance(STR_BENCH, trnBench)
+			dicB["collision"].box_xf(trnBench.translated_local(Vector3(0.0, VC3_BENCH.y * 0.5, 0.0)), VC3_BENCH, Color.WHITE)
 		_paint(objStop, dicB["markings"])
 		_solid(objStop, dicB["collision"])
 

@@ -1,16 +1,16 @@
 # Your own models
 
-Your character, the five vehicles and the seven kinds of traffic can each be swapped for a model of yours with
+Your character, the five vehicles, the ten kinds of traffic and the bus shelters can each be swapped for a model of yours with
 [ModelOverride](https://github.com/JyveAFK/ModelOverride) (`addons/model_override/`). Your models live in `user_models/`, which git
 ignores, so they never go to GitHub. Anything you haven't swapped stays a placeholder.
 
 ## Swapping one
 
 1. In the editor, open the **Models** dock. Its tab is beside the Inspector, Signals and Groups; if you can't see it, press the small arrow at
-   the end of those tabs. It lists the 13 ids below.
+   the end of those tabs. It lists the 17 ids below.
 2. Pick an id, then your `.glb`, `.tscn` or mesh next to **Model**. Or skip the dock: a file named after its id, such as
    `user_models/scenes/player/car.glb`, is found by itself.
-3. Open `game/models/model_showroom.tscn` and press **F6**. Left and Right go through all 13 as the game will show them, with
+3. Open `game/models/model_showroom.tscn` and press **F6**. Left and Right go through all 17 as the game will show them, with
    their size beside the placeholder's.
 4. Drive it in `game/player/test/vehicle_test.tscn` (F6), or start the game.
 
@@ -54,8 +54,12 @@ A character with a skeleton is shown, but its walk cycle isn't played: only the 
 | `traffic/truck` | 2.3 x 3.1 x 7.6 m |
 | `traffic/police_car` | 1.85 x 1.5 x 4.7 m |
 | `traffic/motorbike` (with its rider) | 0.7 x 1.6 x 2.1 m |
+| `traffic/bus` | 2.55 x 3.15 x 12 m |
+| `traffic/big_truck` (the cab) | 2.5 x 3.6 x 6 m |
+| `traffic/big_truck_trailer` | 2.55 x 4.0 x 11.5 m |
 
 Origins are on the ground, in the middle. Keep near these sizes: the space cars leave each other, and what you crash into, stay the same.
+The trailer hangs on a pin 1.7 m behind the middle of the cab and 4.7 m in front of its own middle, so leave the cab's back low there.
 Each kind is drawn as one still mesh, many at a time, so wheels don't turn and animations and particles don't show. Every material is one
 more thing to draw for each kind, so a few are better than many.
 
@@ -68,6 +72,16 @@ Materials keep their own look, except those with these names, which the game pai
 | `IndicatorLeft`, `IndicatorRight` | flash when it turns |
 | `PoliceBlue`, `PoliceRed` | flash in a chase |
 | `Underglow` | the neon under it, in the paint's colour |
+| `Inside` | windows lit from inside, as on the bus |
+| `Blind` | the bus's lit destination board |
+
+## The street
+
+| Id | Placeholder's width x height x depth | Origin |
+| --- | --- | --- |
+| `street/bus_shelter` | 4.5 x 3.3 x 1.6 m | on the ground, in the middle; the open side faces the road, -Z |
+
+Every shelter is the same mesh, drawn many at a time, with your own materials. What you bump into stays the placeholder's back, end and roof.
 
 ## Exporting the game
 
