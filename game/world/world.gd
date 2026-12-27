@@ -123,10 +123,15 @@ func _enter_tree() -> void:
 			resCitySettings.resRegionPreset = resPreset
 
 
+## The nodes below have left before this, waiting for their worker tasks, so nothing still reads the
+## layout. Unless a new world has put its own there already, it is let go here.
 func _exit_tree() -> void:
 	get_tree().physics_interpolation = false
 	if objLayout != null:
 		objLayout.objAirports.finish()
+		if CityGen.objLayout == objLayout:
+			CityGen.objLayout = null
+			CityGen.objTerrain = null
 	if bolLight:
 		get_window().size_changed.disconnect(_fit_view)
 		get_window().msaa_3d = enmFullMsaa
@@ -669,8 +674,6 @@ func _back_to_title() -> void:
 func _leave_for_title() -> void:
 	get_tree().paused = false
 	GameSettings.save_settings()
-	CityGen.objLayout = null
-	CityGen.objTerrain = null
 	get_tree().change_scene_to_file(STR_TITLE_SCENE)
 
 
