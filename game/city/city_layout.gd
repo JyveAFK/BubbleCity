@@ -612,6 +612,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	CityShoreWays.plan(objData, self)
 	CityAddresses.assign(objData, self)
 	objCommunities.assign(objData, cell_override(vc2iCell))
+	CityBusStops.plan(objData, self)
 	return objData
 
 

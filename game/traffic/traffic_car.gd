@@ -20,6 +20,24 @@ var intKind: int = 0
 var intPaint: int = 0
 var fltHalf: float = 2.2
 var fltHalfWide: float = 0.9
+## How far behind its middle it reaches, its trailer and all. Only half its length without one.
+var fltTail: float = 2.2
+## Long ones only (0: none): their back wheels are this far behind their middle, and follow it round
+## bends instead of the whole of them turning at once.
+var fltTrail: float = 0.0
+## Where those are, from the graph's corner.
+var vc2Rear: Vector2 = Vector2.INF
+## A lorry's trailer: a TrafficCar of its own for whoever looks at it (the drivers, the hits, what is
+## solid), but it isn't in CityTraffic.arrCars and decides nothing: pull() moves it. And the lorry that pulls it.
+var objTrailer: TrafficCar = null
+var objPuller: TrafficCar = null
+## The road's height every metre or so behind it, for the trailer: (how far it had driven, height), oldest first.
+var pckTrack: PackedVector2Array = PackedVector2Array()
+var fltDriven: float = 0.0
+## Buses: seconds left at the stop it stands at.
+var fltAtStop: float = 0.0
+## Whether it is pulling in to a stop, or stands at one.
+var bolStopping: bool = false
 ## The band it belongs to (TrafficSettings.arrBands), or null and -1 for ordinary traffic.
 var resBand: TrafficBand = null
 var intBand: int = -1
@@ -140,11 +158,74 @@ func pose() -> void:
 		vc2D = (vc2D * (0.5 + 0.5 * fltLeft / fltBlend) + (objPath.pckP[intStretch + 2] - vc2B).normalized() * (0.5 - 0.5 * fltLeft / fltBlend)).normalized()
 	vc2Way = vc2D
 	fltHeight = objPath.height(fltS, fltSide)
+	if fltTrail > 0.0:
+		if not vc2Rear.is_finite():
+			vc2Rear = vc2At - vc2Way * fltTrail
+		vc2Way = (vc2At - vc2Rear).normalized()
+		vc2Rear = vc2At - vc2Way * fltTrail
+	if objTrailer != null:
+		_pull()
+
+
+## A bus, or a lorry or its trailer.
+func is_long() -> bool:
+	return fltTrail > 0.0
+
+
+## Whoever drives it: itself, or the lorry in front.
+func driver() -> TrafficCar:
+	return self if objPuller == null else objPuller
+
+
+## The graph's corner has moved: where it is and has been moves with it.
+func shift(vc2Shift: Vector2) -> void:
+	vc2Rear += vc2Shift
+	if objTrailer != null:
+		objTrailer.vc2Rear += vc2Shift
+		objTrailer.vc2At += vc2Shift
+
+
+## Takes its trailer along: the pin where they join pulls it, and its wheels follow.
+func _pull() -> void:
+	if pckTrack.is_empty() or fltDriven - pckTrack[-1].x > 1.0:
+		pckTrack.append(Vector2(fltDriven, fltHeight))
+		if pckTrack.size() > 40:
+			pckTrack = pckTrack.slice(20)
+	var vc2Pin: Vector2 = vc2At - vc2Way * TrafficModels.FLT_HITCH
+	if not objTrailer.vc2Rear.is_finite():
+		objTrailer.vc2Rear = vc2Pin - vc2Way * objTrailer.fltTrail
+	objTrailer.vc2Way = (vc2Pin - objTrailer.vc2Rear).normalized()
+	objTrailer.vc2Rear = vc2Pin - objTrailer.vc2Way * objTrailer.fltTrail
+	objTrailer.vc2At = vc2Pin - objTrailer.vc2Way * TrafficModels.FLT_PIN
+	objTrailer.fltHeight = height_behind(TrafficModels.FLT_HITCH + TrafficModels.FLT_PIN)
+	objTrailer.fltSpeed = fltSpeed
+	objTrailer.fltShown = fltShown
+	objTrailer.bolLeaving = bolLeaving
+	objTrailer.bolGone = bolGone
+	objTrailer.fltHurt = fltHurt
+	objTrailer.bolTurning = bolTurning or objBehind != null
+
+
+## How high the road was this far back.
+func height_behind(fltBack: float) -> float:
+	var fltAt: float = fltDriven - fltBack
+	for intK: int in range(pckTrack.size() - 1, -1, -1):
+		if pckTrack[intK].x <= fltAt:
+			var vc2Next: Vector2 = pckTrack[intK + 1] if intK + 1 < pckTrack.size() else Vector2(fltDriven, fltHeight)
+			return lerpf(pckTrack[intK].y, vc2Next.y, clampf((fltAt - pckTrack[intK].x) / maxf(vc2Next.x - pckTrack[intK].x, 0.01), 0.0, 1.0))
+	# It has not driven that far yet: the road behind it.
+	return objPath.height(maxf(fltS - fltBack, 0.0), fltSide)
 
 
 ## Its transform from the graph's corner: sat on the road, nose along its way, turned a little while
 ## it moves over.
 func placed(fltSideways: float) -> Transform3D:
+	if objPuller != null:
+		var fltFront: float = objPuller.height_behind(TrafficModels.FLT_HITCH)
+		var fltBack: float = objPuller.height_behind(TrafficModels.FLT_HITCH + fltTrail)
+		var vc3Along: Vector3 = Vector3(vc2Way.x, (fltFront - fltBack) / fltTrail, vc2Way.y).normalized()
+		var vc3Side: Vector3 = Vector3(-vc2Way.y, 0.0, vc2Way.x)
+		return Transform3D(Basis(vc3Side, vc3Side.cross(vc3Along), -vc3Along), Vector3(vc2At.x, lerpf(fltFront, fltBack, TrafficModels.FLT_PIN / fltTrail), vc2At.y))
 	var vc3Front: Vector3 = Vector3(vc2Way.x, 0.0, vc2Way.y)
 	var fltReach: float = fltHalf * 0.6
 	var fltRise: float = (objPath.height(minf(fltS + fltReach, objPath.fltLength), fltSide) - objPath.height(maxf(fltS - fltReach, 0.0), fltSide)) \
@@ -208,6 +289,7 @@ func move(objGraph: TrafficGraph, fltDelta: float) -> float:
 		fltYaw = move_toward(fltYaw, 0.0, fltSpeed / FLT_STRAIGHTENS * fltDelta)
 	fltSpeed = maxf(fltSpeed + fltAccel * fltDelta, 0.0)
 	fltS += fltSpeed * fltDelta
+	fltDriven += fltSpeed * fltDelta
 	var fltMost: float = minf(FLT_SIDEWAYS * (1.0 + 2.0 * float(fltTwitchLeft > 0.0)) * (1.6 if bolOvertakes else 1.0), fltSpeed * FLT_SIDEWAYS_SHARE)
 	var fltWas: float = fltSide
 	# Eased, so it doesn't swing over like a gate.
@@ -219,7 +301,7 @@ func move(objGraph: TrafficGraph, fltDelta: float) -> float:
 
 ## From its road into its turn, or out of that onto the next road, once it is there.
 func _pass_on(objGraph: TrafficGraph) -> void:
-	if objBehind != null and fltS > objPath.fltStart + fltHalf + 0.5:
+	if objBehind != null and fltS > objPath.fltStart + fltTail + 0.5:
 		objBehind = null
 	if bolTurning:
 		if fltS >= objPath.fltLength:

@@ -10,6 +10,10 @@ const STR_PATH: String = "res://game/traffic/traffic_settings.tres"
 @export_range(0, 120) var intCars: int = 60
 ## At most this many for each kilometre of road near you, so a few country roads don't fill up.
 @export var fltPerKilometre: float = 10.0
+## Of those, how many are city buses and articulated lorries at the busiest hour. They thin out with the rest, but
+## one night bus always runs. Buses keep to the arterials and avenues, lorries to those and the highways.
+@export_range(0, 20) var intBuses: int = 5
+@export_range(0, 20) var intLorries: int = 5
 ## How busy it is through the night: (hour on the game's clock, share of intCars), in order from the
 ## evening on, blended between.
 @export var pckVolume: PackedVector2Array = PackedVector2Array([Vector2(21.0, 1.0), Vector2(23.0, 0.8), Vector2(0.0, 0.62),
@@ -24,6 +28,9 @@ const STR_PATH: String = "res://game/traffic/traffic_settings.tres"
 @export var fltArterialSpeed: float = 14.0
 @export var fltAvenueSpeed: float = 15.0
 @export var fltHighwaySpeed: float = 23.0
+
+## A bus stands at a stop this long, from and to, seconds.
+@export var vc2StopSeconds: Vector2 = Vector2(6.0, 12.0)
 
 @export_group("Bands")
 ## Each night every band starts and ends up to this much earlier or later, minutes on the game's clock.

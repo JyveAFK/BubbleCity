@@ -43,9 +43,10 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 	for intKind: int in range(TrafficModels.ARR_SIZES.size()):
 		var mshKind: Mesh = resSettings.arrMeshes[intKind] if intKind < resSettings.arrMeshes.size() else null
 		if mshKind == null:
-			mshKind = TrafficModels.make(intKind)
+			mshKind = TrafficModels.make(intKind, nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
 			mshKind.surface_set_material(0, matCar)
-			mshKind.surface_set_material(1, matPool)
+			if mshKind.get_surface_count() > 1:
+				mshKind.surface_set_material(1, matPool)
 		var mmsKind: MultiMesh = MultiMesh.new()
 		mmsKind.transform_format = MultiMesh.TRANSFORM_3D
 		mmsKind.use_custom_data = true
@@ -90,20 +91,37 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 	nodTraffic.nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: bolShifted = true)
 
 
-## Draws a car this frame, moving sideways at fltSideways.
+## Draws a car this frame, moving sideways at fltSideways, and its trailer.
 func show_car(objCar: TrafficCar, fltSideways: float) -> void:
+	_show(objCar, fltSideways, _lamps(objCar))
+	if objCar.objTrailer != null:
+		_show(objCar.objTrailer, 0.0, _lamps(objCar))
+
+
+## Which of its lamps are lit, as traffic.gdshader has them.
+func _lamps(objCar: TrafficCar) -> int:
+	var intLamps: int = 1 if objCar.fltAccel < -0.8 or objCar.fltSpeed < 0.2 else 0
+	var intSide: int = 0
+	if objCar.fltHurt > 0.0:
+		intLamps += 6
+	elif objCar.bolStopping:
+		# Into a stop, and out again just before it leaves.
+		intSide = int(signf(objCar.objPath.pckLanes[-1])) * (-1 if objCar.fltAtStop > 0.0 and objCar.fltAtStop < 2.5 else 1)
+	elif objCar.bolTurning or objCar.objPath.fltLeave - objCar.fltS < 45.0:
+		intSide = objCar.intTurns
+	if intSide != 0:
+		intLamps += 2 if intSide < 0 else 4
+	if objCar.objChased != null:
+		intLamps += 8
+	return intLamps
+
+
+func _show(objCar: TrafficCar, fltSideways: float, intLamps: int) -> void:
 	var intAt: int = arrCounts[objCar.intKind]
 	if intAt >= INT_MOST:
 		return
 	var trnAt: Transform3D = objCar.placed(fltSideways)
 	_arrPlaced[objCar] = trnAt
-	var intLamps: int = 1 if objCar.fltAccel < -0.8 or objCar.fltSpeed < 0.2 else 0
-	if objCar.fltHurt > 0.0:
-		intLamps += 6
-	elif objCar.bolTurning or objCar.objPath.fltLeave - objCar.fltS < 45.0:
-		intLamps += 2 if objCar.intTurns < 0 else (4 if objCar.intTurns > 0 else 0)
-	if objCar.objChased != null:
-		intLamps += 8
 	var mmsKind: MultiMesh = arrMulti[objCar.intKind]
 	mmsKind.set_instance_transform(intAt, trnAt)
 	mmsKind.set_instance_custom_data(intAt, Color(float(objCar.intPaint), float(intLamps), objCar.fltShown, 0.0))
@@ -139,10 +157,13 @@ func _pick() -> void:
 	arrNear.sort_custom(func(objA: TrafficCar, objB: TrafficCar) -> bool:
 		return objA.vc2At.distance_squared_to(vc2Camera) < objB.vc2At.distance_squared_to(vc2Camera))
 	_arrLit = arrNear.slice(0, arrLights.size())
+	for objCar: TrafficCar in nodTraffic.arrCars:
+		if objCar.objTrailer != null and not objCar.bolLeaving:
+			arrNear.append(objCar.objTrailer)
 	var arrSolid: Array[TrafficCar] = []
 	if nodTraffic.bolYouThere:
 		for objCar: TrafficCar in arrNear:
-			if arrSolid.size() < INT_BODIES and objCar.vc2At.distance_to(nodTraffic.objYou.vc2At) < FLT_SOLID:
+			if arrSolid.size() < INT_BODIES and objCar.vc2At.distance_to(nodTraffic.objYou.vc2At) < FLT_SOLID + objCar.fltHalf:
 				arrSolid.append(objCar)
 	for intI: int in range(INT_BODIES):
 		if arrBodyOf[intI] != null and not arrSolid.has(arrBodyOf[intI]):
