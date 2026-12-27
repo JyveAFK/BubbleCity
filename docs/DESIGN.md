@@ -1023,7 +1023,9 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 
 - **Flying stays the start.** The world opens with the fly camera as before; F goes down to the nearest road
   (or, below the ground, to the floor under the camera) on foot, with the bicycle, hoverbike and car parked in
-  line. F again flies off. The fly camera is also the chase camera, so streaming, the floating origin, trains
+  line. Over a highway's deck, ramp or link it goes down onto that instead, in a lane, facing the way it runs
+  (`CityHighways.road_below`); Backspace on a highway does the same. With no road near (the mountains) it is the
+  last safe spot if that is close by, or else the ground right there. F again flies off. The fly camera is also the chase camera, so streaming, the floating origin, trains
   and the compass follow it without knowing about the player.
 - **Car**: VehicleControllers' `CarController`, unchanged. **Bicycle**: the same class with a 0.45 m ball, about
   29 km/h (43 sprinting) and a deep lean. **Hoverbike**: VehicleControllers' script in the coding rules, with a

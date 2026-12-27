@@ -306,6 +306,20 @@ class Route:
 			fltPart = fltEnd * fltEnd / (2.0 * FLT_EASE * (1.0 - FLT_EASE))
 		return fltPart if fltT < 0.5 else 1.0 - fltPart
 
+	## The height of the carriageway (right or left) where the ramp at fltS leaves it, so the ramp
+	## climbs evenly to there whatever the deck does on the way.
+	func ramp_top(fltS: float, bolRight: bool) -> float:
+		var intRamp: int = 0
+		for intI: int in range(1, pckRamps.size()):
+			if absf(fltS - pckRamps[intI]) < absf(fltS - pckRamps[intRamp]):
+				intRamp = intI
+		var fltX: float = pckRamps[intRamp]
+		var fltAt: float = fltX + ramp_reach(intRamp, CityHighways.FLT_RAMP_CLEAR) * signf(fltS - fltX)
+		var fltK: float = clampf((fltAt - pckS[0]) / (pckS[1] - pckS[0]), 0.0, float(pckS.size() - 1))
+		var intAt: int = mini(floori(fltK), pckS.size() - 2)
+		var pckTop: PackedFloat32Array = pckTopR if bolRight else pckTopL
+		return lerpf(pckTop[intAt], pckTop[intAt + 1], fltK - float(intAt))
+
 
 ## One one-way road through an interchange, in the interchange's frame. Sideways is towards
 ## the side traffic keeps to (right, or left where the city drives on the left).
@@ -2126,6 +2140,78 @@ func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 					if Rect2(objX.rctBox.position + vc2ShiftX, objX.rctBox.size).intersects(rctCell):
 						arrCross.append([objX, vc2ShiftX])
 	return dicOut
+
+
+## The highway road (deck, ramp or interchange link) a spot in a district is over, for putting
+## the player down on it: [local x, local z, surface height, heading], in a lane there and facing
+## the way its traffic goes. The highest one below fltY; empty if there is none (giant walls
+## don't count). objData must be the spot's own district.
+static func road_below(objData: CityCellData, vc2At: Vector2, fltY: float) -> Array[float]:
+	var arrOut: Array[float] = []
+	var fltBest: float = -INF
+	for arrNear: Array in objData.arrRoutes:
+		var objRoute: Route = arrNear[0]
+		if objRoute.bolWall:
+			continue
+		var vc2P: Vector2 = vc2At - (arrNear[1] as Vector2)
+		for intK: int in range(objRoute.pckC.size() - 1):
+			var fltF: float = _along(objRoute.pckC[intK], objRoute.pckC[intK + 1], vc2P)
+			if fltF < 0.0:
+				continue
+			var fltS: float = lerpf(objRoute.pckS[intK], objRoute.pckS[intK + 1], fltF)
+			if fltS < objRoute.fltDeck0 or fltS > objRoute.fltDeck1:
+				continue
+			var vc2T: Vector2 = objRoute.pckT[intK].lerp(objRoute.pckT[intK + 1], fltF).normalized()
+			var vc2C: Vector2 = objRoute.pckC[intK].lerp(objRoute.pckC[intK + 1], fltF)
+			var fltSide: float = (vc2P - vc2C).dot(right_of(vc2T))
+			var fltWay: float = 1.0 if fltSide >= 0.0 else -1.0
+			var pckTop: PackedFloat32Array = objRoute.pckTopR if fltWay > 0.0 else objRoute.pckTopL
+			var fltTop: float = lerpf(pckTop[intK], pckTop[intK + 1], fltF)
+			var fltLane: float = FLT_FIRST_LANE + FLT_LANE * 1.5
+			if absf(fltSide) > objRoute.fltHalf:
+				# Beside the deck: on a ramp, or not on the highway.
+				var fltU: float = objRoute.ramp_u(fltS)
+				fltLane = objRoute.ramp_side(fltU)
+				if fltU < FLT_RAMP_FOOT or fltU > FLT_RAMP_OUT or absf(absf(fltSide) - fltLane) > FLT_RAMP_WIDTH * 0.5:
+					continue
+				var vc2R: Vector2 = vc2C + right_of(vc2T) * fltLane * fltWay + (arrNear[1] as Vector2)
+				fltTop = lerpf(CityGen.ground_height(objData.fltOriginX + vc2R.x, objData.fltOriginZ + vc2R.y),
+					objRoute.ramp_top(fltS, fltWay > 0.0) if fltU < FLT_RAMP_CLEAR else fltTop, objRoute.ramp_rise(fltU))
+			if fltTop > fltY or fltTop <= fltBest:
+				continue
+			fltBest = fltTop
+			var vc2Spot: Vector2 = vc2C + right_of(vc2T) * fltLane * fltWay + (arrNear[1] as Vector2)
+			var vc2Go: Vector2 = vc2T * fltWay * (-1.0 if objData.bolDriveOnLeft else 1.0)
+			arrOut = [vc2Spot.x, vc2Spot.y, fltTop, atan2(-vc2Go.x, -vc2Go.y)]
+	for arrNear: Array in objData.arrInterchanges:
+		var objX: Interchange = arrNear[0]
+		if objX.bolWall:
+			continue
+		var vc2P: Vector2 = vc2At - (arrNear[1] as Vector2)
+		for objLink: Link in objX.arrLinks:
+			for intK: int in range(objLink.pckC.size() - 1):
+				var fltF: float = _along(objLink.pckC[intK], objLink.pckC[intK + 1], vc2P)
+				if fltF < 0.0:
+					continue
+				var vc2C: Vector2 = objLink.pckC[intK].lerp(objLink.pckC[intK + 1], fltF)
+				var vc2N: Vector2 = objLink.pckN[intK].lerp(objLink.pckN[intK + 1], fltF).normalized()
+				var fltTop: float = lerpf(objLink.pckTop[intK], objLink.pckTop[intK + 1], fltF)
+				if absf((vc2P - vc2C).dot(vc2N)) > objLink.fltWidth * 0.5 or fltTop > fltY or fltTop <= fltBest:
+					continue
+				fltBest = fltTop
+				# The two-lane links: the lane on the side traffic keeps to.
+				var vc2Spot: Vector2 = vc2C + vc2N * (objLink.fltWidth * 0.2 if objLink.bolInner else 0.0) + (arrNear[1] as Vector2)
+				var vc2Go: Vector2 = (objLink.pckC[intK + 1] - objLink.pckC[intK]).normalized()
+				arrOut = [vc2Spot.x, vc2Spot.y, fltTop, atan2(-vc2Go.x, -vc2Go.y)]
+	return arrOut
+
+
+## How far along A to B (0 to 1) the point beside vc2P is, or -1 if it is past either end (with a
+## little to spare, so no spot falls between two stretches of a bend).
+static func _along(vc2A: Vector2, vc2B: Vector2, vc2P: Vector2) -> float:
+	var vc2D: Vector2 = vc2B - vc2A
+	var fltF: float = (vc2P - vc2A).dot(vc2D) / maxf(vc2D.length_squared(), 0.0001)
+	return clampf(fltF, 0.0, 1.0) if fltF >= -0.1 and fltF <= 1.1 else -1.0
 
 
 ## Every route that may come into a box (world metres), and maybe some more: their plans, which
