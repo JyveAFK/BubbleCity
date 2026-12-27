@@ -1,0 +1,142 @@
+class_name StreetKinds
+extends RefCounted
+## The things on the streets and walls that are only drawn close by (StreetThings): what each kind is
+## called, how far off it is drawn, how solid it is, and whether a vehicle knocks it aside.
+## CityClutter and CityRoadSigns say where they go, StreetModels makes the placeholders.
+##
+## Every kind stands in its own frame: the origin on the ground at its middle, its length along x, its front
+## facing -Z. Things on a wall have their origin on the wall, and the front faces away from it.
+##
+## To place one from any mesher: CityMeshBuilder.instance(StreetKinds.BIN, ...), as for CityInstanceKinds.
+## To add one: a name, a line in DIC_KINDS and a mesh in StreetModels._make().
+
+const BIN: String = "bin"
+const DUMPSTER: String = "dumpster"
+const BAG: String = "trash_bag"
+const CRATE: String = "crate"
+const PALLET: String = "pallet"
+const BENCH: String = "bench"
+const HYDRANT: String = "hydrant"
+const BOLLARD: String = "bollard"
+const NEWSPAPER: String = "newspaper_box"
+const PHONE: String = "phone_booth"
+const CABINET: String = "junction_cabinet"
+const VENDING: String = "vending_machine"
+const STALL: String = "food_stall"
+const MANHOLE: String = "manhole"
+const VENT: String = "steam_vent"
+const WALL_VENT: String = "wall_vent"
+const STEAM: String = "steam"
+const CONE: String = "cone"
+const BARRIER: String = "barrier"
+const ROADWORK: String = "road_hole"
+const POWER_BOX: String = "power_box"
+const PHONE_BOX: String = "phone_box"
+const AIR_CON: String = "air_conditioner"
+const FIRE_ESCAPE: String = "fire_escape"
+const PIPE: String = "wall_pipe"
+const POSTERS: Array[String] = ["poster_gig", "poster_noodles", "poster_wanted"]
+## The parked cars, by the TrafficModels.Kind they look like.
+const PARKED: Dictionary[int, String] = {
+	TrafficModels.Kind.SALOON: "parked_saloon",
+	TrafficModels.Kind.HATCHBACK: "parked_hatchback",
+	TrafficModels.Kind.SPORTS: "parked_sports_car",
+	TrafficModels.Kind.VAN: "parked_van",
+}
+const SIGN_ALL_WAY: String = "sign_stop_all_way"
+const SIGN_GIVE_WAY: String = "sign_give_way"
+const SIGN_ROUNDABOUT: String = "sign_roundabout"
+const SIGN_LEFT_ONLY: String = "sign_left_only"
+const SIGN_RIGHT_ONLY: String = "sign_right_only"
+const SIGN_LEFT_OR_RIGHT: String = "sign_left_or_right"
+const SIGN_NO_LEFT: String = "sign_no_left_turn"
+const SIGN_NO_RIGHT: String = "sign_no_right_turn"
+const SIGN_NO_ENTRY: String = "sign_do_not_enter"
+const SIGN_ONE_WAY: String = "sign_one_way"
+const SIGN_DEAD_END: String = "sign_dead_end"
+const SIGN_NO_PASSING: String = "sign_no_passing"
+const SIGN_ROADWORKS: String = "sign_road_work"
+
+## How far off a kind is drawn, metres: small things, larger ones, and the ones that show over the rest.
+const FLT_NEAR: float = 120.0
+const FLT_MIDDLE: float = 170.0
+const FLT_FAR: float = 260.0
+
+## Kind -> [how far off it is drawn, the box that is solid (width, height, depth; zero: none), whether a
+## vehicle knocks it aside, its mass then in kilograms, whether it throws a shadow].
+const DIC_KINDS: Dictionary[String, Array] = {
+	"bin": [FLT_NEAR, Vector3.ZERO, true, 25.0, false],
+	"dumpster": [FLT_MIDDLE, Vector3(1.9, 1.3, 1.1), false, 0.0, true],
+	"trash_bag": [FLT_NEAR, Vector3.ZERO, true, 6.0, false],
+	"crate": [FLT_NEAR, Vector3.ZERO, true, 8.0, false],
+	"pallet": [FLT_NEAR, Vector3.ZERO, true, 18.0, false],
+	"bench": [FLT_MIDDLE, Vector3(1.8, 0.5, 0.55), false, 0.0, false],
+	"hydrant": [FLT_NEAR, Vector3(0.3, 0.8, 0.3), false, 0.0, false],
+	"bollard": [FLT_NEAR, Vector3(0.18, 0.95, 0.18), false, 0.0, false],
+	"newspaper_box": [FLT_NEAR, Vector3.ZERO, true, 30.0, false],
+	"phone_booth": [FLT_MIDDLE, Vector3(1.0, 2.3, 1.0), false, 0.0, true],
+	"junction_cabinet": [FLT_NEAR, Vector3(1.1, 1.25, 0.45), false, 0.0, false],
+	"vending_machine": [FLT_MIDDLE, Vector3(1.0, 1.95, 0.8), false, 0.0, true],
+	"food_stall": [FLT_MIDDLE, Vector3(2.2, 1.05, 1.0), false, 0.0, true],
+	"manhole": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"steam_vent": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"wall_vent": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"steam": [FLT_FAR, Vector3.ZERO, false, 0.0, false],
+	"cone": [FLT_NEAR, Vector3.ZERO, true, 4.0, false],
+	"barrier": [FLT_MIDDLE, Vector3.ZERO, true, 20.0, false],
+	"road_hole": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"power_box": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"phone_box": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"air_conditioner": [FLT_MIDDLE, Vector3.ZERO, false, 0.0, false],
+	"fire_escape": [FLT_FAR, Vector3.ZERO, false, 0.0, true],
+	"wall_pipe": [FLT_MIDDLE, Vector3.ZERO, false, 0.0, false],
+	"poster_gig": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"poster_noodles": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"poster_wanted": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"parked_saloon": [FLT_FAR, Vector3(1.8, 1.4, 4.5), false, 0.0, true],
+	"parked_hatchback": [FLT_FAR, Vector3(1.7, 1.45, 3.8), false, 0.0, true],
+	"parked_sports_car": [FLT_FAR, Vector3(1.85, 1.1, 4.4), false, 0.0, true],
+	"parked_van": [FLT_FAR, Vector3(1.95, 2.2, 5.2), false, 0.0, true],
+	"sign_stop_all_way": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_give_way": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_roundabout": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_left_only": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_right_only": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_left_or_right": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_no_left_turn": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_no_right_turn": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_do_not_enter": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_one_way": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_dead_end": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_no_passing": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+	"sign_road_work": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
+}
+
+
+static func has(strKind: String) -> bool:
+	return DIC_KINDS.has(strKind)
+
+
+static func reach(strKind: String) -> float:
+	return float(DIC_KINDS[strKind][0])
+
+
+static func solid(strKind: String) -> Vector3:
+	return DIC_KINDS[strKind][1]
+
+
+static func is_loose(strKind: String) -> bool:
+	return bool(DIC_KINDS[strKind][2])
+
+
+static func mass(strKind: String) -> float:
+	return float(DIC_KINDS[strKind][3])
+
+
+static func has_shadow(strKind: String) -> bool:
+	return bool(DIC_KINDS[strKind][4])
+
+
+## Its ModelOverride id, for swapping in your own model.
+static func model_id(strKind: String) -> String:
+	return "street/" + strKind

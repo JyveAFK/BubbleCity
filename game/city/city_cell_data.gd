@@ -160,6 +160,44 @@ class Block:
 	var intPeople: int = 0
 
 
+## Where a road this cell draws comes up to a junction, for the road signs (CityRoadSigns).
+class Approach:
+	extends RefCounted
+	var objRoad: Road
+	## Where the junction starts, metres along the road, and which way the traffic goes there: 1 the
+	## road's way (from vc2A), -1 back.
+	var fltS: float = 0.0
+	var intSign: int = 1
+	var intType: int = 0 # JunctionType.GIVE_WAY
+	## This road gives way there.
+	var bolMinor: bool = false
+	## How long the junction is along the road, and the painted stretch before it, metres.
+	var fltGap: float = 0.0
+	var fltRoom: float = 0.0
+
+	func _init(objRoadIn: Road, fltSIn: float, intSignIn: int, intTypeIn: int, bolMinorIn: bool, fltGapIn: float, fltRoomIn: float) -> void:
+		objRoad = objRoadIn
+		fltS = fltSIn
+		intSign = intSignIn
+		intType = intTypeIn
+		bolMinor = bolMinorIn
+		fltGap = fltGapIn
+		fltRoom = fltRoomIn
+
+
+## A painted stretch of a road, between two junctions or a junction and its end.
+class Stretch:
+	extends RefCounted
+	var objRoad: Road
+	var fltFrom: float = 0.0
+	var fltTo: float = 0.0
+
+	func _init(objRoadIn: Road, fltFromIn: float, fltToIn: float) -> void:
+		objRoad = objRoadIn
+		fltFrom = fltFromIn
+		fltTo = fltToIn
+
+
 ## A garage on the edge of a block (CityGarages): a forecourt with pumps by the street, and behind it a
 ## shop and a repair bay.
 class Garage:
@@ -347,6 +385,13 @@ var arrWaysOut: Array[CityShoreWays.WayOut] = []
 var pckGlows: PackedFloat32Array = PackedFloat32Array()
 ## Where shops, steam and nightclubs are heard (CitySoundSpots.gather). Filled while meshing too.
 var pckSounds: PackedFloat32Array = PackedFloat32Array()
+## The junctions its roads come up to and the stretches between them, for the road signs. Filled while
+## the markings are painted, and emptied once the signs are up.
+var arrApproaches: Array[Approach] = []
+var arrStretches: Array[Stretch] = []
+## What stands on its streets and walls (StreetKinds), by square of StreetThings.FLT_SQUARE metres and then by kind:
+## CityInstances buffers. Filled while meshing too; what a vehicle knocks over moves in it.
+var dicStreet: Dictionary[Vector2i, Dictionary] = {}
 ## The traffic lights on the roads this cell draws, for the traffic (TrafficLights.INT_FLOATS numbers
 ## each). Filled while meshing too.
 var pckSignals: PackedFloat32Array = PackedFloat32Array()

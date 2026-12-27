@@ -55,7 +55,8 @@ const COL_POI: Color = Color(0.2, 0.95, 1.0, 3.0)
 
 ## All of a cell's surfaces: surface name -> arrays (empty surfaces left out), except
 ## "collision", which is the collision triangles' corners (PackedVector3Array), and
-## "instances" (CityInstances.dicBuffers: kind -> buffer, for the chunk's MultiMeshes).
+## "instances" (CityInstances.dicBuffers: kind -> buffer, for the chunk's MultiMeshes). What stands on the
+## streets and walls goes into objData.dicStreet instead (CityClutter, drawn by StreetThings).
 static func build(objData: CityCellData) -> Dictionary:
 	var dicBuilders: Dictionary[String, CityMeshBuilder] = {}
 	var vc2World: Vector2 = Vector2(float(objData.vc2iCell.x), float(objData.vc2iCell.y)) * CityGen.cell_size()
@@ -90,6 +91,9 @@ static func build(objData: CityCellData) -> Dictionary:
 	CitySewerMesh.build(objData, dicBuilders)
 	CitySubwayMesh.build(objData, dicBuilders)
 	CityFlora.build(objData, dicBuilders["low"])
+	objData.pckSounds = CitySoundSpots.gather(objData, dicBuilders["details"])
+	CityClutter.build(objData, dicBuilders["details"], dicBuilders["collision"])
+	CityClutter.sort_out(objData, objInstances)
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
 		if dicBuilders[strName].is_empty():
@@ -108,7 +112,6 @@ static func build(objData: CityCellData) -> Dictionary:
 		else:
 			dicOut[strName] = dicBuilders[strName].arrays()
 	objData.pckGlows = objGlows.to_array(dicBuilders["details"])
-	objData.pckSounds = CitySoundSpots.gather(objData, dicBuilders["details"])
 	if not objInstances.is_empty():
 		dicOut["instances"] = objInstances.dicBuffers
 	return dicOut
