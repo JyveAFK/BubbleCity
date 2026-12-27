@@ -107,6 +107,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		else:
 			dicOut[strName] = dicBuilders[strName].arrays()
 	objData.pckGlows = objGlows.to_array(dicBuilders["details"])
+	objData.pckSounds = CitySoundSpots.gather(objData, dicBuilders["details"])
 	if not objInstances.is_empty():
 		dicOut["instances"] = objInstances.dicBuffers
 	return dicOut

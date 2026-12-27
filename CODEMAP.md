@@ -95,11 +95,19 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_sign_lights.gd`: the glow of nearby signs on the road, a few lamps handed round. `city_glows.gd`: where a cell's signs are, gathered while meshing (`CityCellData.pckGlows`).
 - Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
 
+## game/sound/ (what the city sounds like, M9)
+
+- `city_sound.gd`: the background: rain, city hum, a loop for each kind of area, wind, water, crickets, dawn birds, drains, subway, faded into each other by where the camera is. Makes the "City" and "Rain" buses (into "Effects").
+- `city_sound_spots.gd`: close up, only the nearest few: neon, steam, nightclubs, shop doors, far-off sirens. `gather()` finds a cell's places while meshing (`CityCellData.pckSounds`); the neon uses `pckGlows`.
+- `sound_settings.gd` (+ `sound_settings.tres`): every sound, how loud it is, how far it carries, how many play, how often.
+- `beds/`, `close/`: the placeholder sounds, made by `tools/sounds/`.
+
 ## Everything else
 
 - `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover, the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap and full map (M5), with street names, pizza shops, landmarks, airports, service stations and the test delivery's route (M6); `ui/city_map_cell.gd`: one district drawn on it.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
+- `tools/sounds/make_sounds.py`: makes the placeholder sounds from nothing; `stretch.gd` is its step inside JyveStretch, for the industrial, corporate and nightclub ones.
 - `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11); `--peoples` colours buildings by who lives there.
 - `tools/check_highways.gd`: builds the real districts near a spot and drives a car's shape along every highway link, ramp, frontage road and street mouth, listing anything in the way. `--routes=1`: a whole highway end to end. `--walls`: gates, corners and highway ends at walls too.
 
@@ -117,6 +125,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the distance fog: `game/world/night_environment.tres`, "Fog" (where it starts and ends, how thick, its curve). How it follows the time, the rain and the height: `CityNight.set_fog`.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
+- Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
 - Place something by kind of land past the city (e.g. only in the mountains): `CityGen.terrain_at` / `cell_terrain` (`region/city_terrain_type.gd`).
 - Terrain (M4a hills, M4b trees): everything asks `CityGen.ground_height`.

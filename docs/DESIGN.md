@@ -1351,6 +1351,27 @@ Jyve's go 2026-12-26. Values in `game/world/night_environment.tres`, "Fog" (Godo
   at most, and the end stays, as it hides where the city stops.
 - **Cost**: nothing less is drawn (the same draw calls with and without). Not timed on a real graphics card.
 
+### Sound (as built)
+
+Jyve's go 2026-12-27. Values and sounds in `game/sound/sound_settings.tres`; all sounds are placeholders. No music, and
+no sounds of their own for the peoples (Jyve, 2026-12-25).
+
+- **Backgrounds** (`CitySound`): loops that fade into each other: one for each district style, the city's hum, wind (high up,
+  mountains, desert), water, crickets out in the country, and birds as dawn comes. Nine spots round the camera decide
+  the mix, one looked at every 0.025 s, so a border between districts is a blend. Streets fade with height. Loops that can't be heard are stopped.
+- **Rain** follows `CityWeather.rain()`: a light and a heavy loop. Under cover (`CityRain.covered`, the rain's own map) it is
+  quieter and muffled; underground there is none.
+- **Underground**: more than 2.5 m under the ground the drains' sound, and from about 14 m the subway's, and nothing from above.
+- **Close up** (`CitySoundSpots`): at most 3 neon signs, 2 steam vents and 1 nightclub at a time, the nearest ones; a cash
+  register, doorbell or door from one of the 4 nearest shops every 4 to 14 s; a siren 300 to 700 m off every 50 to
+  170 s. Neon stops when its street's signs go dark at dawn. Steam is by alleys, industrial plots and a few kerbs: heard only, as
+  no steam is drawn yet.
+- **Volume**: everything goes through the "Effects" slider. Nothing plays behind the loading cover.
+- **The placeholders** are made by `tools/sounds/make_sounds.py`. The industrial, corporate and nightclub ones are
+  stretched with JyveStretch beforehand and saved as loops, so the game does no stretching while it runs and has no copy of it.
+- **Cost**, in the cloud with no graphics: about 0.2 ms for a spot, 0.3 ms four times a second for what is close up.
+- **Not yet**: vehicles, footsteps, trains, echo in tunnels.
+
 ### M8 subway (as built: lines, tunnels, stations, stairs, entrances, trains)
 
 Written in `game/city/city_subway.gd` (data) and `game/world/city_subway_mesh.gd` (3D), cloud-tested in
