@@ -1366,7 +1366,7 @@ no sounds of their own for the peoples (Jyve, 2026-12-25).
   register, doorbell or door from one of the 4 nearest shops every 4 to 14 s; a siren 300 to 700 m off every 50 to
   170 s. Neon stops when its street's signs go dark at dawn. Steam is by alleys, industrial plots and a few kerbs: heard only, as
   no steam is drawn yet.
-- **Volume**: everything goes through the "Effects" slider. Nothing plays behind the loading cover.
+- **Volume**: kept low (Jyve, 2026-12-27): `fltCityDb`, -12 dB, turns all of it down at once. Everything goes through the "Effects" slider. Nothing plays behind the loading cover.
 - **The placeholders** are made by `tools/sounds/make_sounds.py`. The industrial, corporate and nightclub ones are
   stretched with JyveStretch beforehand and saved as loops, so the game does no stretching while it runs and has no copy of it.
 - **Cost**, in the cloud with no graphics: about 0.2 ms for a spot, 0.3 ms four times a second for what is close up.

@@ -66,6 +66,7 @@ func setup(resNewSettings: SoundSettings, nodNewCamera: Camera3D, nodNewOrigin: 
 	nodClock = nodNewClock
 	_make_bus(STR_BUS, "Effects")
 	_make_bus(STR_RAIN_BUS, STR_BUS)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(STR_BUS), resSettings.fltCityDb)
 	var intBus: int = AudioServer.get_bus_index(STR_RAIN_BUS)
 	if AudioServer.get_bus_effect_count(intBus) == 0:
 		AudioServer.add_bus_effect(intBus, AudioEffectLowPassFilter.new())

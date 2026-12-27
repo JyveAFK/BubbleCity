@@ -7,6 +7,10 @@ extends Resource
 
 const STR_PATH: String = "res://game/sound/sound_settings.tres"
 
+## How loud all of the city's sound is, dB: kept low, well behind the game (Jyve, 2026-12-27). 0 is
+## as loud as the sounds were made, and every 6 dB less is half as strong.
+@export_range(-60.0, 6.0, 0.5) var fltCityDb: float = -12.0
+
 @export_group("Backgrounds")
 ## By name (CitySound.STR_BEDS): the loop, and how loud it is at its loudest, dB.
 @export var dicBeds: Dictionary[String, AudioStream] = {}
