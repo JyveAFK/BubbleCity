@@ -1360,7 +1360,7 @@ func _follow(fltDelta: float) -> void:
 		fltShare = clampf(_speed(intMode) / fltFast, 0.0, 1.0)
 		if _speed(intMode) > 0.5: # Standing still, look round as long as you like.
 			_follow_heading(fltDelta, atan2(trnBody.basis.z.x, trnBody.basis.z.z))
-	var vc3Target: Vector3 = trnBody.origin + Vector3.UP * ARR_CAM_HEIGHT[intMode]
+	var vc3Target: Vector3 = (nodWalker.feet_drawn() if intMode == Mode.FOOT else trnBody.origin) + Vector3.UP * ARR_CAM_HEIGHT[intMode]
 	if intMode == Mode.FOOT and nodWalker.bolSwimming and not nodWalker.bolClimbing:
 		vc3Target.y = nodWalker.fltWaterY + FLT_CAM_SWIM_HEIGHT
 	var vc3Back: Vector3 = Basis.from_euler(Vector3(fltCamPitch, fltCamYaw, 0.0)).z
