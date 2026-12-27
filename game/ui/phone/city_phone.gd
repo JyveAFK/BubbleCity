@@ -1,6 +1,6 @@
 class_name CityPhone
 extends Control
-## Your phone: held up on the right of the screen with P (D-pad up), and put away with P or Esc.
+## Your phone: held up on the right of the screen with Tab (D-pad up), and put away with Tab or Esc.
 ## The game runs on behind it and the keys still drive; only the mouse is the phone's.
 ## Each screen is an app (PhoneApp) with a button along the bottom: the map and your vehicles
 ## now, others added with add_app().
@@ -27,10 +27,10 @@ var bolUp: bool = false
 ## 0 put away, 1 held up.
 var fltRaised: float = 0.0
 var fltWait: float = 0.0
-## The mouse as it was before the phone came up, for flying.
-var enmMouseBefore: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 
 var nodBody: PanelContainer
+## The app's name, and its nodHeader.
+var nodHead: HBoxContainer
 var nodTitle: Label
 var nodTime: Label
 var nodPages: MarginContainer
@@ -64,7 +64,11 @@ func _ready() -> void:
 	nodTime.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nodColumn.add_child(nodTime)
 	nodTitle = line("", 24)
-	nodColumn.add_child(nodTitle)
+	nodTitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nodHead = HBoxContainer.new()
+	nodHead.custom_minimum_size = Vector2(0.0, 42.0)
+	nodHead.add_child(nodTitle)
+	nodColumn.add_child(nodHead)
 	nodPages = MarginContainer.new()
 	nodPages.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nodPages.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -86,6 +90,10 @@ func _ready() -> void:
 func add_app(nodApp: PhoneApp) -> void:
 	nodApp.visible = false
 	nodPages.add_child(nodApp)
+	if nodApp.nodHeader != null:
+		nodApp.nodHeader.visible = false
+		nodApp.nodHeader.size_flags_horizontal = Control.SIZE_SHRINK_END
+		nodHead.add_child(nodApp.nodHeader)
 	var intIndex: int = arrApps.size()
 	arrApps.append(nodApp)
 	var nodTab: Button = button(nodApp.strName, show_app.bind(intIndex))
@@ -109,7 +117,6 @@ func hold_up() -> void:
 		return
 	bolUp = true
 	visible = true
-	enmMouseBefore = Input.MOUSE_MODE_VISIBLE if nodPlayer.bolPlaying else Input.mouse_mode
 	nodPlayer.bolMouseFree = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	raised.emit(true)
@@ -123,14 +130,7 @@ func put_away() -> void:
 	_leave_app()
 	_pick(null)
 	nodPlayer.bolMouseFree = false
-	# In the street the mouse looks round again; flying, it goes back to what it was.
-	if nodPlayer.bolPlaying:
-		nodPlayer.capture_mouse()
-	else:
-		if enmMouseBefore == Input.MOUSE_MODE_CAPTURED:
-			GameSettings.capture_mouse()
-		else:
-			Input.mouse_mode = enmMouseBefore
+	nodPlayer.capture_mouse() # In the street the mouse looks round again; flying, it stays free.
 	raised.emit(false)
 
 
@@ -140,6 +140,8 @@ func show_app(intIndex: int) -> void:
 	var nodApp: PhoneApp = arrApps[intApp]
 	nodTitle.text = nodApp.strName
 	nodApp.visible = true
+	if nodApp.nodHeader != null:
+		nodApp.nodHeader.visible = true
 	nodApp.opened()
 	for intI: int in range(arrTabs.size()):
 		# The open one has a bar over it as well as a lighter face.
@@ -153,6 +155,8 @@ func _leave_app() -> void:
 	if arrApps[intApp].visible:
 		arrApps[intApp].closed()
 		arrApps[intApp].visible = false
+		if arrApps[intApp].nodHeader != null:
+			arrApps[intApp].nodHeader.visible = false
 
 
 func _process(fltDelta: float) -> void:

@@ -26,7 +26,7 @@ const STR_REFLECTION_NAMES: Array[String] = ["Off: fastest", "Low", "High: sharp
 ## Actions the player can rebind, with their names on the options screen.
 const DIC_ACTIONS: Dictionary[String, String] = {
 	"fly_forward": "Fly forward", "fly_back": "Fly back", "fly_left": "Fly left", "fly_right": "Fly right",
-	"fly_up": "Up", "fly_down": "Down", "fly_fast": "Fast", "fly_capture_mouse": "Capture the mouse",
+	"fly_up": "Up", "fly_down": "Down", "fly_fast": "Fast",
 	"city_pause": "Menu", "city_borders": "District borders and ids", "city_teleport": "Teleport to coordinates",
 	"city_jump_10": "Jump 10 km ahead", "city_jump_100": "Jump 100 km ahead", "city_jump_1000": "Jump 1000 km ahead",
 	"city_hud": "Show / hide the debug overlay", "city_underground": "Fly underground (drains)", "city_ride": "Board / leave a subway train",
@@ -34,7 +34,7 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 	"move_left": "Left", "move_right": "Right", "move_fast": "Run, boost", "move_jump": "Jump, thruster",
 	"move_slide": "Hoverbike slide", "move_use": "Get on / off", "city_phone": "Phone (map, vehicles)",
 	"city_view_lock": "Lock the view (driving)",
-	"city_unstick": "Back to the road", "city_map": "Map", "city_minimap": "Minimap on / off",
+	"city_unstick": "Back to the road", "city_map": "Map",
 }
 ## What to call them on a touch screen (the names on TouchControls' buttons).
 const DIC_TOUCH_PROMPTS: Dictionary[String, String] = {
@@ -45,7 +45,8 @@ const STR_BUSES: Array[String] = ["Music", "Effects"]
 const STR_PATH: String = "user://settings.cfg"
 ## 2: the subway starts off, so a choice saved by an older version is not read.
 ## 3: the seed starts at INT_FIRST_SEED and stays; older versions saved the clock's.
-const INT_SETTINGS_VERSION: int = 3
+## 4: the phone's key is Tab; older versions saved P.
+const INT_SETTINGS_VERSION: int = 4
 ## The seed until the player picks another.
 const INT_FIRST_SEED: int = 1
 ## The seed's range on the title screen.
@@ -65,6 +66,8 @@ static var bolFullscreen: bool = false
 ## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
 static var bolPuddles: bool = true
 static var intReflections: int = Reflections.LOW
+## The minimap, switched on the phone's map.
+static var bolMinimap: bool = true
 ## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
 static var intTraffic: int = 2
 ## Mouse look speed, as a multiple of the default.
@@ -185,6 +188,7 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "puddles", bolPuddles)
 	objConfig.set_value("view", "reflections", intReflections)
 	objConfig.set_value("view", "traffic", intTraffic)
+	objConfig.set_value("view", "minimap", bolMinimap)
 	objConfig.set_value("fly", "mouse_sensitivity", fltMouseSensitivity)
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
@@ -214,6 +218,7 @@ static func load_settings() -> void:
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
+	bolMinimap = bool(objConfig.get_value("view", "minimap", bolMinimap))
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
@@ -233,6 +238,8 @@ static func load_settings() -> void:
 	bolSewers = bool(objConfig.get_value("city", "sewers", bolSewers))
 	for strAction: String in DIC_ACTIONS:
 		if not objConfig.has_section_key("controls", strAction):
+			continue
+		if strAction == "city_phone" and int(objConfig.get_value("meta", "version", 1)) < 4:
 			continue
 		var varEvents: Variant = objConfig.get_value("controls", strAction, null)
 		if varEvents is Array and not (varEvents as Array).is_empty():

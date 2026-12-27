@@ -29,7 +29,7 @@ you go.
 | Up / down | E or Space / Q or C | RB / LB |
 | Fast (x5) | hold Shift | A |
 | Slower / faster (walking pace to ~1 km/s, kept between sessions) | mouse wheel | |
-| Look around | hold right mouse, or Tab to capture the mouse | |
+| Look around | hold right mouse | |
 | District borders and cell ids | B | |
 | Teleport to coordinates (`x, z` in metres, `1000km, 0`, or `cell 12, -3`) | T | |
 | Jump 10 / 100 / 1000 km ahead | 1 / 2 / 3 | |
@@ -40,7 +40,7 @@ Getting around (M5):
 
 | Control | Keyboard / mouse | Pad |
 | --- | --- | --- |
-| Down to the street (over water: into it, beside the jetski) / fly again | F | D-pad down |
+| Down to the street (over water: into it, swimming) / fly again | F | D-pad down |
 | Get on / off a vehicle | E | Y |
 | Walk or swim, or throttle, brake and steer | W A S D, arrow keys | left stick (triggers drive too) |
 | Run, sprint, boost | Shift | RB |
@@ -49,9 +49,10 @@ Getting around (M5):
 | Microlight: engine and take-off / nose up, brake / nose down / turn | Shift / S / W / A D | RB / left stick |
 | Look round | mouse | right stick |
 | Board / leave a subway train | R | X |
-| Bring your vehicles to you (in the water: the jetski) | V | D-pad up |
+| Phone: map, calling your vehicles, minimap on or off | Tab | D-pad up |
+| Lock the view while driving | V | R3 |
 | Back on the nearest road, if stuck | Backspace | |
-| Full map / minimap on or off | M / N | Back / |
+| Full map | M | Back |
 
 Every key can be changed in Options.
 

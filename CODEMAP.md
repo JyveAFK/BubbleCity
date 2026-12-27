@@ -54,7 +54,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/player/ (getting around, M5)
 
-- `city_player.gd`: the hub. F to the street (or the highway below the camera, or into open water beside the jetski) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera (its slow drift back and V's lock: `_follow_heading`), bringing vehicles (`bring_vehicle`, `why_not`), being put on a road (teleport, water, stuck), holding bodies until the city below is solid, catching anyone who falls through the world (`_catch_fall`), taking a bike on the subway.
+- `city_player.gd`: the hub. F to the street (or the highway below the camera, or into open water, swimming) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera (its slow drift back and V's lock: `_follow_heading`), bringing vehicles (`bring_vehicle`, `why_not`), being put on a road (teleport, water, stuck), holding bodies until the city below is solid, catching anyone who falls through the world (`_catch_fall`), taking a bike on the subway.
 - `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball, with `handling/bicycle.tres`'s values.
 - `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains; thruster or jump by `fltAllowThrust`, `_thrust`; `_stop_at_water`, `_lose_speed_into_walls`). `walk_controller.gd`: walking, jumping, stepping up kerbs, swimming and climbing out of the water (`fltClimbReach`: how high).
 - `microlight_controller.gd`: the microlight, from VehicleControllers' `glider_controller.gd` (its microlight only), reworked for the city: solid, bumps along walls (`_bump`), frees a jammed wing (`_free_wing`), lands and takes off anywhere. Where it comes to when called: `CityPlayer._microlight_spot`.
@@ -127,7 +127,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/settings/quality_settings.gd` with `light_quality.tres`: the lighter picture for web and phones (ring, fog, memory, lights). `GameSettings.is_light()` says when it is used.
 - `game/world/colour.gdshaderinc`: makes the shaders' colours come out the same in the web's renderer (Compatibility) as on desktop. Every shader of ours that sets ALBEDO or EMISSION from a linear colour goes through it.
 - `game/settings/saved_game.gd`: the one saved game (written at the break, carried on by the title's Continue).
-- `game/ui/phone/`: the phone (P), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_map_app.gd`, `phone_vehicles_app.gd`: the two there are.
+- `game/ui/phone/`: the phone (Tab), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_map_app.gd`, `phone_vehicles_app.gd`: the two there are.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/sounds/make_sounds.py`: makes the placeholder sounds from nothing; `stretch.gd` is its step inside JyveStretch, for the industrial, corporate and nightclub ones.

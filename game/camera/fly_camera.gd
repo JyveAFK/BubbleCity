@@ -5,7 +5,7 @@ extends Camera3D
 ## Keys (CityControls): W / S forward and back along the view, A / D sideways, E / Q straight up
 ## and down, Shift for x5. The mouse wheel changes the speed in steps, from walking pace up to
 ## about a kilometre a second, and the speed is kept between sessions. Hold the right mouse
-## button to look round, or press Tab to capture the mouse and look with it free.
+## button to look round.
 ## The camera never goes below fltMinClearance over CityGen.ground_height().
 
 signal speed_changed(fltSpeed: float)
@@ -29,8 +29,6 @@ var fltYaw: float = 0.0
 var fltPitch: float = 0.0
 var vc3Velocity: Vector3 = Vector3.ZERO
 var bolLooking: bool = false
-## On while the phone has the mouse (CityPhone): Tab does not capture it.
-var bolMouseFree: bool = false
 ## Set while riding a subway train (CityTrains): the camera is carried, not flown.
 var bolFrozen: bool = false
 ## Underground mode (U, M7): the ground is no floor, so the camera can fly down trench
@@ -80,12 +78,6 @@ func _unhandled_input(evInput: InputEvent) -> void:
 	elif evInput is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var vc2Turn: Vector2 = (evInput as InputEventMouseMotion).relative * fltMouseTurn * GameSettings.fltMouseSensitivity
 		turn(-vc2Turn.x, -vc2Turn.y)
-	elif evInput.is_action_pressed("fly_capture_mouse") and not bolMouseFree:
-		bolLooking = false
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			GameSettings.capture_mouse()
 
 
 func _process(fltDelta: float) -> void:

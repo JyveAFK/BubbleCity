@@ -1024,8 +1024,8 @@ None at the moment.
 Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot when written.
 
 - **Flying stays the start.** The world opens with the fly camera as before; F goes down to the nearest road
-  (or, below the ground, to the floor under the camera) on foot, with the bicycle, hoverbike and car parked in
-  line. Over a highway's deck, ramp or link it goes down onto that instead, in a lane, facing the way it runs
+  (or, below the ground, to the floor under the camera) on foot, with no vehicle there until the phone
+  brings one (Jyve, 2026-12-27). Over a highway's deck, ramp or link it goes down onto that instead, in a lane, facing the way it runs
   (`CityHighways.road_below`); Backspace on a highway does the same. With no road near (the mountains) it is the
   last safe spot if that is close by, or else the ground right there. F again flies off. The fly camera is also the chase camera, so streaming, the floating origin, trains
   and the compass follow it without knowing about the player.
@@ -1043,7 +1043,7 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   solid railings. A car that gets below the ground anyway is put back on the road.
 - **Water** (swimming and the jetski, Jyve 2026-12-27; tested in Godot in the cloud): the hoverbike crosses it.
   The car and bicycle sink for a moment and are put back on the nearest road. On foot you swim (Shift: faster),
-  mountain lakes included. F over open water starts you in it with the jetski alongside; the phone brings the jetski to
+  mountain lakes included. F over open water starts you swimming, with no jetski waiting (Jyve); the phone brings the jetski to
   a swimmer, E gets on and off. Backspace with no road near leaves you swimming there.
 - **Out of the water**: walk up a beach, or swim against an edge up to 1.95 m over the water
   (`WalkController.fltClimbReach`): piers, quays, low country banks, and where the parapet opens for a bridge.
@@ -1076,7 +1076,7 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   its top node, run it with F6, change a value and save: the running scene reads the file again at once.
 - **Streaming**: a body is held still, keeping its speed, while the district under it has no collision yet.
 - **Subway**: R boards on foot or with the bicycle or hoverbike.
-- **Maps**: a minimap (bottom right, turns with the camera; N hides it) and a full map (M; drag, wheel, pad)
+- **Maps**: a minimap (bottom right, turns with the camera; the phone hides it) and a full map (M; drag, wheel, pad)
   from the same layouts as the city. Stations are white, drain entrances orange, your vehicles blue. The full
   map lays out districts past the built ring on worker threads.
 - **Not yet**: street names and addresses on the map (M6), sounds for the vehicles, collision for trees,
@@ -1086,13 +1086,15 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 
 Jyve, 2026-12-27; tested in Godot in the cloud. In `game/ui/phone/`, `city_waypoint.gd` and `city_player.gd`.
 
-- **Phone**: P (D-pad up) holds it up on the right; P or Esc puts it away. The game runs on and the keys still
-  drive; only the mouse is the phone's. Tab was taken (it frees the mouse). Each screen is a `PhoneApp`.
+- **Phone**: Tab (D-pad up) holds it up on the right; Tab or Esc puts it away. The game runs on and the keys still
+  drive; only the mouse is the phone's. Flying, you look round with the right mouse button. Each screen is a `PhoneApp`.
 - **Map app**: the city's own map, with you kept in the middle until you drag it. Click a delivery's number or
   any spot to set the waypoint; click its pin to clear it. The full map (M) takes clicks too. There is no route
-  to a waypoint over 4 km off until you get nearer, only its pin.
+  to a waypoint over 4 km off until you get nearer, only its pin. The button at the top shows or hides the
+  minimap, and is remembered.
 - **Vehicles app**: a button each, greyed out with the reason if one can't come ("Needs water", "Slow down
-  first", "No room here"). They no longer come all at once, except when F or a teleport puts you down.
+  first", "No room here"). This is the only way they come. One stays where you leave it;
+  a teleport puts away all but the one you are on.
 - **Pad**: the D-pad steps through the phone's buttons, X presses, Start puts it away. It can't click a spot on
   the map; "Next delivery" steps through the deliveries instead.
 - **View**: in a vehicle, what you look round turns with the vehicle, holds for 1.5 seconds and drifts back over

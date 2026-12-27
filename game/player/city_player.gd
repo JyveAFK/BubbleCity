@@ -2,8 +2,8 @@ class_name CityPlayer
 extends Node3D
 ## Getting around the city (M5): on foot (and swimming), by bicycle, hoverbike, car, jetski or
 ## microlight. The world starts with the fly camera; F steps down to the nearest street (or, over a highway, onto it; below the
-## ground, to the floor under the camera) with the vehicles parked alongside, and F again flies off.
-## Over open water, F starts you in the water beside the jetski instead.
+## ground, to the floor under the camera) on foot, and F again flies off. Over open water, F starts you
+## swimming instead. No vehicle comes by itself: each is called with the phone.
 ##
 ## This node owns the person and the five vehicles, passes them the keys and pad, gets on and
 ## off, and carries the world's FlyCamera behind whichever is in use. The camera stays the one
@@ -18,8 +18,8 @@ extends Node3D
 ##   gets below the ground some other way it is put back on the road.
 ## - In a vehicle the view swings back behind it slowly once you stop looking round; V locks it
 ##   where you have put it, turning with the vehicle, until V again or you get off.
-## - The vehicles come when asked for on the phone (CityPhone): why_not() says if one can't,
-##   bring_vehicle() brings it.
+## - The vehicles only come when asked for on the phone (CityPhone): why_not() says if one can't,
+##   bring_vehicle() brings it. One then stays where you leave it, until a teleport.
 ## - Positions that must last (where to be put, the last safe spot) are world metres; the rest
 ##   are scene positions, moved with the floating origin.
 ##
@@ -134,7 +134,8 @@ var fltPlaceHeading: float = 0.0
 ## A highway under the spot and below this height comes before the streets; NAN: streets only.
 var fltPlaceOver: float = NAN
 var bolPlaceRoad: bool = false
-var bolPlaceVehicles: bool = false
+## Say how to call a vehicle once you stand there (F).
+var bolPlaceHint: bool = false
 ## Open water at the spot comes before the streets: start swimming there (F, teleport).
 var bolPlaceWater: bool = false
 var fltWaited: float = 0.0
@@ -243,15 +244,13 @@ func toggle_play() -> void:
 	if arrPlaced[intMode] and intMode != Mode.FOOT:
 		_set_live(intMode, false)
 		if intMode == Mode.MICROLIGHT and not nodMicrolight.is_on_floor():
-			# Left in the air: gone until the phone brings it.
-			arrPlaced[intMode] = false
-			nodMicrolight.visible = false
-			_solid(intMode, false)
+			_put_away(intMode) # Left in the air.
 	_use(Mode.FOOT)
 	if vc3Cam.y < CityGen.ground_height(fltX, fltZ) - FLT_UNDERGROUND:
-		place_at(fltX, fltZ, vc3Cam.y, false, true)
+		place_at(fltX, fltZ, vc3Cam.y, false)
 	else:
-		place_at(fltX, fltZ, NAN, true, true, vc3Cam.y, true)
+		place_at(fltX, fltZ, NAN, true, vc3Cam.y, true)
+	bolPlaceHint = true
 
 
 func stop_playing() -> void:
@@ -277,9 +276,9 @@ func capture_mouse() -> void:
 
 ## Puts whoever is playing at world x, z as soon as the city there is solid. fltY NAN: on the
 ## street; otherwise on the first floor below that height. bolRoad: on the nearest road to it.
-## bolVehicles: the vehicles come too. fltOver (with bolRoad): on a highway instead, if there is
+## fltOver (with bolRoad): on a highway instead, if there is
 ## one there below this height. bolWater (with bolRoad): in the water instead, if it is open there.
-func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles: bool, fltOver: float = NAN, bolWater: bool = false) -> void:
+func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, fltOver: float = NAN, bolWater: bool = false) -> void:
 	_set_live(intMode, false)
 	fltPlaceX = fltX
 	fltPlaceZ = fltZ
@@ -287,7 +286,7 @@ func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles:
 	fltPlaceOver = fltOver
 	fltPlaceHeading = fltCamYaw
 	bolPlaceRoad = bolRoad
-	bolPlaceVehicles = bolVehicles
+	bolPlaceHint = false
 	bolPlaceWater = bolWater
 	bolWaiting = true
 	bolHeld = false
@@ -300,9 +299,15 @@ func place_at(fltX: float, fltZ: float, fltY: float, bolRoad: bool, bolVehicles:
 ## The world moved the camera to world x, z (teleport, jump, restart).
 func on_teleport(fltX: float, fltZ: float) -> void:
 	bolHasSafe = false
+	if nodWalker == null:
+		return
 	if bolPlaying and not bolRiding:
 		_leave_jetski()
-		place_at(fltX, fltZ, NAN, true, true, NAN, true)
+		place_at(fltX, fltZ, NAN, true, NAN, true)
+	# The vehicles left behind are gone until the phone brings them; the one you are on comes along.
+	for intI: int in ARR_VEHICLES:
+		if not bolPlaying or intI != intMode:
+			_put_away(intI)
 
 
 # ---------------------------------------------------------------- the bodies
@@ -393,6 +398,14 @@ func _body(intWhich: int) -> Node3D:
 ## The bicycle or car as a CarController, or null.
 func _rolling(intWhich: int) -> CarController:
 	return _body(intWhich) as CarController
+
+
+## Takes a vehicle out of the world, until the phone brings it.
+func _put_away(intWhich: int) -> void:
+	_set_live(intWhich, false)
+	arrPlaced[intWhich] = false
+	_body(intWhich).visible = false
+	_solid(intWhich, false)
 
 
 ## Lets a body move, or stops it where it is.
@@ -656,7 +669,7 @@ func _respawn(strWhy: String) -> void:
 	say(strWhy)
 	var vc3At: Vector3 = _body(intMode).global_position
 	_leave_jetski()
-	place_at(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z), NAN, true, false, vc3At.y + 1.0)
+	place_at(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z), NAN, true, vc3At.y + 1.0)
 
 
 ## The water's height at a scene position, or NAN: none, or far overhead (the subway).
@@ -764,8 +777,8 @@ func _try_place(fltDelta: float) -> void:
 	_put(intMode, varFloor, fltPlaceHeading)
 	_set_live(intMode, true)
 	_set_view(fltPlaceHeading)
-	if bolPlaceVehicles:
-		bring_vehicles()
+	if bolPlaceHint and nearest_vehicle() == Mode.FOOT:
+		say("%s: call a vehicle with your phone" % GameSettings.prompt_text("city_phone"), 6.0)
 
 
 ## True if world x, z is water with nothing solid over it (up to height fltOver, or NAN: high up).
@@ -778,7 +791,7 @@ func _open_water(fltX: float, fltZ: float, fltOver: float) -> bool:
 	return _ray(Vector3(vc3Low.x, fltTop, vc3Low.z), vc3Low).is_empty()
 
 
-## Into the water at the spot, on foot, with the jetski alongside.
+## Into the water at the spot, swimming.
 func _place_in_water() -> void:
 	bolPlaceRoad = false
 	bolWaiting = false
@@ -789,7 +802,6 @@ func _place_in_water() -> void:
 	_put(Mode.FOOT, _float_at(Vector3(nodOrigin.scene_x(fltPlaceX), fltWater, nodOrigin.scene_z(fltPlaceZ))), fltPlaceHeading)
 	_set_live(Mode.FOOT, true)
 	_set_view(fltPlaceHeading)
-	_bring_jetski(fltWater)
 
 
 ## Where a swimmer's feet are at a spot on the surface: hanging down, or on the bed if it is shallow.
@@ -878,22 +890,6 @@ func _nearest_road(fltX: float, fltZ: float, bolMiddle: bool = false) -> Array[f
 					fltBest = fltFar
 					arrOut = [objData.fltOriginX + vc2Spot.x, objData.fltOriginZ + vc2Spot.y, atan2(-vc2Way.x, -vc2Way.y)]
 	return arrOut
-
-
-## Parks the vehicles you aren't on near you (F, teleport), in line with the way you face. Below
-## the ground the car stays behind. In the water it is the jetski that comes, and only then. The
-## microlight, with its wide wings, comes only when the phone asks for it.
-func bring_vehicles() -> void:
-	if in_water():
-		if intMode == Mode.FOOT and not nodWalker.bolClimbing:
-			_bring_jetski(nodWalker.fltWaterY)
-		return
-	for intI: int in ARR_VEHICLES:
-		if intI == Mode.MICROLIGHT or _cannot_come(intI) != "":
-			continue
-		var varSpot: Variant = _parking_spot(intI, _park_offset(intI))
-		if varSpot != null:
-			_park(intI, varSpot)
 
 
 ## The phone's button: brings one vehicle to you. True if it came.
@@ -1245,7 +1241,7 @@ func _end_ride() -> void:
 	nodCamera.set_process_unhandled_input(false)
 	var vc3Cam: Vector3 = nodCamera.global_position
 	_set_view(nodCamera.fltYaw)
-	place_at(nodOrigin.world_x(vc3Cam.x), nodOrigin.world_z(vc3Cam.z), vc3Cam.y, false, false)
+	place_at(nodOrigin.world_x(vc3Cam.x), nodOrigin.world_z(vc3Cam.z), vc3Cam.y, false)
 
 
 # ---------------------------------------------------------------- camera, looking and prompts
@@ -1256,15 +1252,10 @@ func _unhandled_input(evInput: InputEvent) -> void:
 	if evInput is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var vc2Moved: Vector2 = (evInput as InputEventMouseMotion).relative * FLT_MOUSE_TURN * GameSettings.fltMouseSensitivity
 		_look(-vc2Moved.x, -vc2Moved.y)
-	elif bolMouseFree and (evInput is InputEventMouseButton or evInput.is_action_pressed("fly_capture_mouse")):
+	elif bolMouseFree and evInput is InputEventMouseButton:
 		pass # The phone is up.
 	elif evInput is InputEventMouseButton and evInput.is_pressed() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		capture_mouse()
-	elif evInput.is_action_pressed("fly_capture_mouse"):
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			GameSettings.capture_mouse()
 	elif evInput.is_action_pressed("move_use"):
 		use()
 	elif evInput.is_action_pressed("city_view_lock"):
