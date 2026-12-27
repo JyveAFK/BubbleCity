@@ -53,7 +53,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/player/ (getting around, M5)
 
-- `city_player.gd`: the hub. F to the street (or the highway below the camera, or into open water beside the jetski) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera, being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
+- `city_player.gd`: the hub. F to the street (or the highway below the camera, or into open water beside the jetski) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera (its slow drift back and V's lock: `_follow_heading`), bringing vehicles (`bring_vehicle`, `why_not`), being put on a road (teleport, water, stuck), holding bodies until the city below is solid, taking a bike on the subway.
 - `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball with a smaller ball and other values.
 - `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains). `walk_controller.gd`: walking, jumping, stepping up kerbs, swimming and climbing out of the water (`fltClimbReach`: how high).
 - `jetski_controller.gd`: the jetski, on water only. `jetski_wake.gd` (+ `wake.gdshader`): its foam and spray.
@@ -85,7 +85,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_landmark_mesh.gd`: builds the 15 landmark buildings, one function each, in a frame facing the street (M6).
 - `city_landmark_area_mesh.gd`: builds the parts of the whole landmark districts (timber houses, slum towers, fairground rides, container homes, refinery plant), one function each (M6).
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.
-- `city_delivery.gd`: a test delivery (G, only with `bolDebugTools` on the World node): a random address, a beam at its door, and the route for the maps (M6).
+- `city_waypoint.gd`: where you are heading (a spot clicked on a map, or an address): the beam, and the route and pin for the maps.
+- `city_delivery.gd`: three test deliveries at random real addresses near you (`arrJobs`, numbered on the maps); the game's missions go here later. G, only with `bolDebugTools` on the World node, picks a new one.
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers, service station, radio mast, observatory); village-only buildings carry ModelOverride ids.
 - `city_far_ground.gd` (+ `far_ground.gdshader`): the coarse ground (hills, mountains, water) past the built ring.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: the looks (sky, sun, haze, windows, neon) by time of night, and the dawn between them.
@@ -104,7 +105,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## Everything else
 
-- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover, the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap and full map (M5), with street names, pizza shops, landmarks, airports, service stations and the test delivery's route (M6); `ui/city_map_cell.gd`: one district drawn on it.
+- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover, the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap, the full map (M5) and the phone's map (`open_on`), with street names, pizza shops, landmarks, airports, service stations, the test deliveries and your waypoint (M6; click to set it); `ui/city_map_cell.gd`: one district drawn on it.
+- `game/ui/phone/`: the phone (P), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_map_app.gd`, `phone_vehicles_app.gd`: the two there are.
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/sounds/make_sounds.py`: makes the placeholder sounds from nothing; `stretch.gd` is its step inside JyveStretch, for the industrial, corporate and nightclub ones.
@@ -126,6 +128,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its values in `game/player/`.
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
+- Add a screen to the phone: extend `PhoneApp` (`ui/phone/phone_app.gd`) and add it with `nodPhone.add_app` in `World._make_ui`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
 - Place something by kind of land past the city (e.g. only in the mountains): `CityGen.terrain_at` / `cell_terrain` (`region/city_terrain_type.gd`).
 - Terrain (M4a hills, M4b trees): everything asks `CityGen.ground_height`.

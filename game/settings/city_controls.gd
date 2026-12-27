@@ -26,7 +26,9 @@ extends RefCounted
 ##   Shift        run, sprint or boost (RB)     Space  jump, or the hoverbike's thruster (A)
 ##   Ctrl         the hoverbike's clutch: slide (B)
 ##   Mouse        look round (right stick)
-##   V            bring your vehicles to you; in the water, the jetski (D-pad up)
+##   P            your phone: the map, and calling your vehicles (D-pad up). With it up, the D-pad
+##                picks a button, X presses it and Start puts the phone away.
+##   V            in a vehicle, lock the view where you have turned it, or let it go (R3)
 ##   Backspace    back on the nearest road, if stuck
 ##   M            the full map (Back)           N      minimap on / off
 
@@ -61,7 +63,8 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"look_right": [],
 	"look_up": [],
 	"look_down": [],
-	"city_call": [KEY_V],
+	"city_phone": [KEY_P],
+	"city_view_lock": [KEY_V],
 	"city_unstick": [KEY_BACKSPACE],
 	"city_map": [KEY_M],
 	"city_minimap": [KEY_N],
@@ -74,7 +77,8 @@ const DIC_BUTTONS: Dictionary[String, Array] = {
 	"city_pause": [JOY_BUTTON_START],
 	"city_ride": [JOY_BUTTON_X],
 	"city_play": [JOY_BUTTON_DPAD_DOWN],
-	"city_call": [JOY_BUTTON_DPAD_UP],
+	"city_phone": [JOY_BUTTON_DPAD_UP],
+	"city_view_lock": [JOY_BUTTON_RIGHT_STICK],
 	"city_map": [JOY_BUTTON_BACK],
 	"move_fast": [JOY_BUTTON_RIGHT_SHOULDER],
 	"move_jump": [JOY_BUTTON_A],

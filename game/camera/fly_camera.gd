@@ -29,6 +29,8 @@ var fltYaw: float = 0.0
 var fltPitch: float = 0.0
 var vc3Velocity: Vector3 = Vector3.ZERO
 var bolLooking: bool = false
+## On while the phone has the mouse (CityPhone): Tab does not capture it.
+var bolMouseFree: bool = false
 ## Set while riding a subway train (CityTrains): the camera is carried, not flown.
 var bolFrozen: bool = false
 ## Underground mode (U, M7): the ground is no floor, so the camera can fly down trench
@@ -72,7 +74,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		fltYaw -= vc2Relative.x * fltTurn
 		fltPitch = clampf(fltPitch - vc2Relative.y * fltTurn * fltInvert, deg_to_rad(-89.0), deg_to_rad(89.0))
 		_apply_rotation()
-	elif evInput.is_action_pressed("fly_capture_mouse"):
+	elif evInput.is_action_pressed("fly_capture_mouse") and not bolMouseFree:
 		bolLooking = false
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 
