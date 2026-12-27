@@ -25,6 +25,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resNight: NightSettings
 ## What the weather does. Left empty: res://game/world/weather_settings.tres.
 @export var resWeather: WeatherSettings
+## The city's sounds. Left empty: res://game/sound/sound_settings.tres.
+@export var resSound: SoundSettings
 ## The scene's sun (or moon) and its WorldEnvironment.
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
@@ -53,6 +55,9 @@ var nodNightClock: NightClock
 ## How hard it rains and how wet the roads are (CityWeather.rain(), wet()).
 var nodWeather: CityWeather
 var nodRain: CityRain
+## The background sound, and the sounds close up.
+var nodSound: CitySound
+var nodSoundSpots: CitySoundSpots
 var nodMap: CityMapView
 ## The test delivery (null unless bolDebugTools is on).
 var nodDelivery: CityDelivery
@@ -152,6 +157,16 @@ func _ready() -> void:
 	nodSignLights.name = "SignLights"
 	add_child(nodSignLights)
 	nodSignLights.setup(nodCamera, nodStreamer)
+	if resSound == null:
+		resSound = SoundSettings.load_shared()
+	nodSound = CitySound.new()
+	nodSound.name = "Sound"
+	add_child(nodSound)
+	nodSound.setup(resSound, nodCamera, nodOrigin, nodStreamer, nodWeather, nodRain, nodNightClock)
+	nodSoundSpots = CitySoundSpots.new()
+	nodSoundSpots.name = "SoundSpots"
+	add_child(nodSoundSpots)
+	nodSoundSpots.setup(resSound, nodCamera, nodStreamer, nodSound, nodOrigin)
 	nodTrains = CityTrains.new()
 	nodTrains.name = "Trains"
 	add_child(nodTrains)

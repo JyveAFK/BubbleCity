@@ -88,6 +88,17 @@ func set_look(dicTime: Dictionary) -> void:
 	matRain.set_shader_parameter("tint", Color(minf(colAir.r + 0.2, 1.0), minf(colAir.g + 0.21, 1.0), minf(colAir.b + 0.22, 1.0), 1.0))
 
 
+## How much of what is right over vc3At (scene) keeps the rain off, 0 to 1. Only known while it rains.
+func covered(vc3At: Vector3) -> float:
+	var intCovered: int = 0
+	for vc2iOff: Vector2i in [Vector2i.ZERO, Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+		var intX: int = posmod(floori(vc3At.x) + vc2iOff.x, INT_SIDE)
+		var intZ: int = posmod(floori(vc3At.z) + vc2iOff.y, INT_SIDE)
+		if pckHeights[intZ * INT_SIDE + intX] > vc3At.y + 0.5:
+			intCovered += 1
+	return float(intCovered) / 5.0
+
+
 func _process(fltDelta: float) -> void:
 	if nodCamera == null or fltDelta <= 0.0:
 		return
