@@ -288,8 +288,9 @@ func _look_for_you() -> void:
 		if distance(objStop) < 60.0 and _part_of(objStop, _you()) != Job.NONE:
 			objHere = objStop
 			break
-	if objHere == null:
+	if objHere != objWas:
 		bolJetski = false
+	if objHere == null:
 		return
 	# The one you are on, or else one left standing here.
 	for intI: int in [nodPlayer.intMode] + CityPlayer.ARR_VEHICLES:
@@ -343,16 +344,17 @@ func _make_signs(objStop: Stop) -> Node3D:
 	var fltFront: float = -vc2H.y + CityGarages.FLT_BUILDING
 	var fltBay: float = vc2H.x - CityGarages.FLT_BAY * 0.5
 	_text(nodSigns, "FUEL", Vector3(0.0, 5.72, fltPumps + 5.65), 120, 0.0)
-	_text(nodSigns, "REPAIRS", Vector3(fltBay, 5.0, fltFront + 0.12), 120, 0.0)
+	_text(nodSigns, "REPAIRS", Vector3(fltBay, 4.72, fltFront + 0.12), 88, 0.0)
 	_text(nodSigns, objStop.title().to_upper(), Vector3(-CityGarages.FLT_BAY * 0.5, 4.2, fltFront + 0.12), 84, 0.0)
 	for fltSide: float in [-1.0, 1.0]:
 		_text(nodSigns, "FUEL\n+\nFIX", Vector3(-vc2H.x + 1.0 + fltSide * 0.27, 7.75, vc2H.y - 1.0), 104, fltSide * PI * 0.5)
-	for vc3At: Vector3 in [Vector3(0.0, 4.6, fltPumps), Vector3(fltBay, 4.4, fltFront - 3.5)]:
+	for vc3At: Vector3 in [Vector3(0.0, 3.3, fltPumps), Vector3(fltBay, 3.4, fltFront - 3.5)]:
 		var nodLight: OmniLight3D = OmniLight3D.new()
 		nodLight.position = vc3At
 		nodLight.light_color = Color(1.0, 0.94, 0.84)
 		nodLight.light_energy = 2.2
 		nodLight.omni_range = 13.0
+		nodLight.light_specular = 0.1 # No hot spots in the wet ground and the ceiling.
 		nodLight.shadow_enabled = false
 		nodLight.distance_fade_enabled = true
 		nodLight.distance_fade_begin = 120.0

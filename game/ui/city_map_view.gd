@@ -356,7 +356,9 @@ func _draw_garages(trnMap: Transform2D, rctSeen: Rect2, nodCell: CityMapCell) ->
 		nodMarks.draw_circle(vc2P, 9.0, Ui.COL_CARD)
 		nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 5.5), "G", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
 		if _is_big() and fltZoom >= FLT_NAMES_BIG:
-			_draw_label(vc2P + Vector2(14.0, 5.0), arrGarage[0], INT_NAME_SIZE, Color.WHITE)
+			# Above it: the pizza place, often next to one, has its name beside it.
+			var fltWide: float = get_theme_default_font().get_string_size(arrGarage[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE).x
+			_draw_label(vc2P + Vector2(fltWide * -0.5, -16.0), arrGarage[0], INT_NAME_SIZE, Color.WHITE)
 
 
 ## The way to your waypoint.

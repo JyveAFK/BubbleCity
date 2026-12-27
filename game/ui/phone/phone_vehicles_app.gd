@@ -17,6 +17,7 @@ var nodWaypoint: CityWaypoint
 var nodHome: CityHome
 ## By CityPlayer.Mode.
 var dicButtons: Dictionary[int, Button] = {}
+var dicNames: Dictionary[int, Label] = {}
 var dicNotes: Dictionary[int, Label] = {}
 var nodPlace: Label
 var nodTerms: Label
@@ -49,7 +50,9 @@ func _ready() -> void:
 		nodWords.alignment = BoxContainer.ALIGNMENT_CENTER
 		nodWords.add_theme_constant_override("separation", 0)
 		nodRow.add_child(nodWords)
-		nodWords.add_child(CityPhone.line(CityPlayer.STR_NAMES[intWhich].capitalize(), 18))
+		var nodName: Label = CityPhone.line("", 18)
+		nodWords.add_child(nodName)
+		dicNames[intWhich] = nodName
 		var nodNote: Label = CityPhone.line("", 14)
 		nodWords.add_child(nodNote)
 		dicNotes[intWhich] = nodNote
@@ -119,7 +122,8 @@ func refresh() -> void:
 		var strWhere: String = strWhy
 		if strWhy == "":
 			strWhere = "Ready" if is_nan(fltFar) else "%s away" % CityWaypoint.metres_text(fltFar)
-		dicNotes[intWhich].text = "%s  ·  %s" % [strWhere, _state_text(intWhich)]
+		dicNames[intWhich].text = "%s  ·  %s" % [CityPlayer.STR_NAMES[intWhich].capitalize(), strWhere]
+		dicNotes[intWhich].text = _state_text(intWhich)
 
 
 ## "fuel 62%, damage 12%".

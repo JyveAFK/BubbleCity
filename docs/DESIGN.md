@@ -1097,6 +1097,7 @@ Jyve, 2026-12-27; tested in Godot in the cloud. In `game/ui/phone/`, `city_waypo
   any spot to set the waypoint; click its pin to clear it. The full map (M) takes clicks too. There is no route
   to a waypoint over 4 km off until you get nearer, only its pin. The button at the top shows or hides the
   minimap, and is remembered.
+- **Factions app**, and paying at a garage in the Vehicles app: see "Crashes, garages and factions (as built)".
 - **Vehicles app**: a button each, greyed out with the reason if one can't come ("Needs water", "Slow down
   first", "No room here"). This is the only way they come. One stays where you leave it;
   a teleport puts away all but the one you are on.
@@ -1403,15 +1404,48 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `deliver
   the least time left, or home, unless you set a waypoint of your own.
 - **Pay**: 10 credits plus 1.5 for every 100 m by road. In time there is a tip on top: half the pay for a pizza at 100%, less
   as it cools. Late there is no tip and 70% of the pay, falling to 30% at twice the time. It never falls further.
-- **Pizza**: loses 8% a minute, down to 10%. For now it only changes the tip.
+- **Pizza**: cooling takes 8% a minute, down to 10%; a crash takes more, down to nothing. It only changes the tip.
 - **Shift over**: nothing new to take, but what you carry still counts, and its time still runs. At the break it stands still.
 - **Credits** and the orders you carry are saved at the break, so only on a full night. The break shows what the shift earned.
-  Nothing costs anything yet.
+  Garages take them: see the next part.
 - With `bolDebugTools` ticked on the World node, G hands you an order near you.
+
+### Crashes, garages and factions (as built)
+
+Jyve's go 2026-12-27; tested in Godot in the cloud. Numbers in `wear_settings.tres` (`game/player/`), `garage_settings.tres`
+and `faction_settings.tres` (`game/world/`).
+
+- **A crash** (`VehicleWear`) is losing more than 6 m/s at once against a wall, a car or a parked vehicle, or landing at more than
+  9 m/s (counts half). Kerbs, bumps and hard braking are not crashes. Each m/s past that is 1.6% damage and 1.5% off
+  every pizza you carry, at most 40% and 35%, and the engine is dead for 0.6 to 2.5 seconds.
+- **Damage** adds up to 100% and takes top speed away evenly, down to 40% (65% for the microlight, so it still flies). It never stops you.
+- **Smoke** comes from the engine after a crash, thins out and is gone after 3 minutes, or when it is repaired.
+- **Options card, "Crashes"**: "Spoil the pizzas" and "Damage the vehicle", each on or off. With damage off there is no stall,
+  no smoke, and old damage doesn't slow you.
+- **Fuel**: full throttle empties a car in 12 minutes, the hoverbike and jetski in 10; a boost burns double. The
+  microlight keeps its own tank. The bicycle needs none. At 20% the gauge says LOW. Empty, all but the microlight crawl on at 30%; the microlight has to
+  glide down.
+- **Garages** (`CityGarages`): a forecourt with pumps under a canopy on the street, and behind it a shop and an open repair bay. In a quarter of
+  the city's districts (`fltGarages`) and in every one with a pizza shop where one fits, with the shop near it, so there is nearly always one by your
+  pizza place. The maps show a round badge with a G. The models are placeholders made in code (`city_garage_mesh.gd`).
+- **Using one**: stop at the pumps for fuel, in the bay for repairs. The phone opens at Vehicles, where you pay. Credits go as it
+  fills, so you can drive off halfway or run out of credits and keep what you paid for. A full tank is 15 credits and 10 seconds, a repair from
+  100% damage 60 credits and 24 seconds; the bicycle a quarter. The jetski can't come, so its button switches the garage to it. The service stations by
+  the highways sell fuel only.
+- **Factions** (`CityFactions`): Humans; Shorts (dwarves, gnomes); Elves (elves, high elves, dark elves); Greenskins (orcs, goblins, trolls);
+  Undead (undead, Dark order); Others (mindflayers, otherworlders). Rivals: Humans and Undead, Shorts and Others, Elves and Greenskins. A
+  delivery is +2 with whoever lives there and -1 with their rival, from -50 to 50. Buildings keep their own people, so the factions can be
+  split later. The Factions app shows a bar each, solid to the right, striped to the left, with the word and the number.
+- **What standing does**: a garage belongs to whoever lives in its block. Hated it is 60% dearer and 75% slower, trusted at 50 it is 40% cheaper
+  and twice as quick, evenly between. The phone gives the nearest garage and the cheapest one.
+- **Dials** (`Dials`), bottom centre: speed for the bicycle; speed and fuel for the car and jetski; height as well for the hoverbike and
+  microlight. The height dial's long hand is metres to 100, the short one hundreds.
+- **Saved** at the break: standing, damage and fuel. Not the smoke.
+- **Known**: driving into your own parked vehicle is a crash too.
 
 ### Traffic (as built, part 1)
 
-Jyve's go 2026-12-27, for ordinary traffic and the time bands. Crashes with damage, news events and nights with blocked roads
+Jyve's go 2026-12-27, for ordinary traffic and the time bands. Crashes with damage came later (see the part before). News events and nights with blocked roads
 are not built. Values in `game/traffic/traffic_settings.tres`.
 
 - **How much**: at most `intCars` (60) near you, less where there are few roads, thinning out over the night by `pckVolume`: all
@@ -1431,7 +1465,7 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
   (`FLT_HIT`), whoever ran into whom, both slide and spin, the lighter one more (`ARR_WEIGHTS`). You can't steer until your
   spin dies away. The car keeps to the width of its road, comes to rest roughly along it, stands with its hazard lights on for
   4 to 7 seconds, then straightens out and drives on. A slower touch only stops the car. On foot you are not thrown: the car stops
-  dead. Nothing is damaged. In all but the car and bicycle, cars are as tall as they look, so they pass under the
+  dead. What it does to your vehicle: "Crashes, garages and factions (as built)". In all but the car and bicycle, cars are as tall as they look, so they pass under the
   microlight's wing; a truck doesn't fit. Tuned by the constants at the top of `city_traffic.gd`.
 - **Drawing**: one MultiMesh a kind (seven kinds, two surfaces each), a faked pool of light on the road for all and real headlights for
   the nearest four. Your own models: `arrMeshes`. Options card, "Traffic": off, fewer, normal.
