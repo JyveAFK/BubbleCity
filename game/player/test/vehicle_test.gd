@@ -77,26 +77,20 @@ func _ready() -> void:
 
 func _make_vehicle(intWhich: int) -> void:
 	var nodBody: Node3D = null
-	var nodModel: Node3D = null
 	match intWhich:
 		CityPlayer.Mode.BICYCLE:
 			nodBody = BicycleController.new()
-			nodModel = PlayerModels.bicycle()
 		CityPlayer.Mode.HOVERBIKE:
 			nodBody = HoverBikeController.new()
 			(nodBody as HoverBikeController).cbWaterHeight = water_height
-			nodModel = PlayerModels.hoverbike()
 		CityPlayer.Mode.CAR:
 			nodBody = CarController.new()
-			nodModel = PlayerModels.car()
 		CityPlayer.Mode.JETSKI:
 			nodBody = JetskiController.new()
 			(nodBody as JetskiController).cbWaterHeight = water_height
-			nodModel = PlayerModels.jetski()
 		CityPlayer.Mode.MICROLIGHT:
 			nodBody = MicrolightController.new()
 			(nodBody as MicrolightController).cbWaterHeight = water_height
-			nodModel = PlayerModels.microlight()
 	nodBody.name = STR_SLOTS[intWhich - 1].capitalize()
 	var nodRolling: CarController = nodBody as CarController
 	if nodRolling != null:
@@ -108,7 +102,7 @@ func _make_vehicle(intWhich: int) -> void:
 	else:
 		arrHandling[intWhich].apply_to(nodBody)
 		arrSaved[intWhich] = _saved_at(intWhich)
-	nodBody.add_child(nodModel)
+	nodBody.add_child(OwnModels.player(intWhich))
 	nodBody.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	arrBodies[intWhich] = nodBody
 	add_child(nodBody)

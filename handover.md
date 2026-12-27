@@ -19,7 +19,7 @@ Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night m
 | [SolarPunkGlider](https://github.com/JyveAFK/SolarPunkGlider) | Reference for the title and options screens, and the source of the placeholder buildings. Placeholders are for **villages only**; city buildings stay procedural blockout prisms. |
 | [VehicleControllers](https://github.com/JyveAFK/VehicleControllers) | Vehicle controllers (bicycle, hoverbike) and the source of the code-style type prefixes. Its rolling-ball `CarController` is copied into `game/player/` (M5). |
 | [NoisyTerrain](https://github.com/JyveAFK/NoisyTerrain) | Gentle hills and placeholder trees, arriving in M4. |
-| [ModelOverride](https://github.com/JyveAFK/ModelOverride) | Jyve's tool for swapping placeholder buildings for real models later. Village placeholders already carry ids such as `village/cottage`. |
+| [ModelOverride](https://github.com/JyveAFK/ModelOverride) | Jyve's tool for swapping placeholders for their own models. An untouched copy is in `addons/model_override/`, used for the person, vehicles and traffic (docs/OWN_MODELS.md). Village placeholders carry ids such as `village/cottage`, not hooked up yet. |
 
 ## 3. Working rules
 
@@ -97,6 +97,7 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
 - **Web, phones and touch** (Jyve's go 2026-12-27, tested in Godot and in a web build in the cloud, not on a real phone): a light quality setting that comes on by itself there (`game/settings/light_quality.tres`), the desktop's colours in the web's renderer (`colour.gdshaderinc`), touch controls (`game/ui/touch_controls.gd`); DESIGN.md "Web, phones and touch (as built)". A web export must keep Thread Support on.
 - **Crashes, garages, factions, fuel and dials** (Jyve's go 2026-12-27, tested in Godot in the cloud): `vehicle_wear.gd`, `city_garages.gd`, `garage_service.gd`, `city_factions.gd`, `ui/dials.gd`, the phone's Factions app; two options, "Spoil the pizzas" and "Damage the vehicle"; DESIGN.md "Crashes, garages and factions (as built)". Not tested: real frame rate, gamepad, a whole shift by hand, so prices and tank sizes are guesses.
 - **Web stutter** (Jyve's go 2026-12-27, tested in a web build in the cloud, without a graphics card): shaders and close-up sounds are got ready behind the loading cover (`city_warmup.gd`, `CitySound.prepare_next`), the world is loaded in pieces behind the title, and on the web and phones the cover waits for 1.5 s of steady frames; DESIGN.md "No stutter on the web". How long each step takes is printed as `[Timing]` lines (`game/world/load_timings.gd`), in a browser to the developer console.
+- **Your own models** (Jyve's go 2026-12-27, tested in Godot in the cloud with stand-in models): ModelOverride for the person, the five vehicles and the traffic; `game/models/`, docs/OWN_MODELS.md. No go yet for trees, containers, lamps, village and city buildings.
 - **Title options**: "Subway" and "Sewers" are both off by default (Jyve, 2026-12-24); turn them on there to work on either.
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 

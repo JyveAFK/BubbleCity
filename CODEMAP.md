@@ -63,7 +63,13 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `vehicle_wear.gd`: damage, fuel and smoke of every vehicle: feels crashes, slows the vehicle and stalls it, burns fuel (`power`, `fill`, `mend`). `wear_settings.gd` (+ `wear_settings.tres`): the numbers.
 - `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `bicycle.tres`, `hoverbike.tres`, `jetski.tres`, `microlight.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (car and bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`, `microlight_handling.gd`: which values there are.
 - `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all five without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6; it reads a handling file again when you save it.
-- `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code.
+- `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code (`make`). Yours instead: `game/models/own_models.gd`.
+
+## game/models/ (your own models, ModelOverride)
+
+- `own_models.gd`: gives the person, the vehicles (`player`) and the traffic (`traffic`) your model if there is one, else the placeholder. Their ids; turning parts, a borrowed rider and headlight; joining any id's model into one mesh for a MultiMesh (`mesh`), with paint and lights by material name for the traffic.
+- `model_showroom.tscn` (+ `model_showroom.gd`): look over all of them without the city (F6). Its ModelSlots put the ids in the Models dock.
+- `addons/model_override/`: Jyve's ModelOverride, an untouched copy (own repo). How to use it here: [docs/OWN_MODELS.md](docs/OWN_MODELS.md).
 
 ## game/world/ (turning the city into 3D)
 
@@ -114,7 +120,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `traffic_graph.gd`: the roads near you as one-way edges with lanes and heights, and junctions, made on a worker from the loaded districts (via `CityRoute`) and the highways. `turn()` is the way through a junction.
 - `traffic_driver.gd`: what a driver decides: where to go, lanes, speed, keeping back, lights and giving way, overtaking, weaving and twitching. `traffic_car.gd`: one car's state, and moving it.
 - `traffic_draw.gd`: draws them (a MultiMesh per kind, `traffic.gdshader`, `traffic_pool.gdshader`), real headlights and solid bodies for the nearest. `traffic_models.gd`: the placeholder models.
-- `traffic_settings.gd` (+ `traffic_settings.tres`): how much traffic through the night, speeds, the bands (`traffic_band.gd`), your own models.
+- `traffic_settings.gd` (+ `traffic_settings.tres`): how much traffic through the night, speeds, the bands (`traffic_band.gd`).
 - `traffic_lights.gd`: when each light is green, from one clock; the lamps' shader and the drivers do the same sums.
 
 ## game/sound/ (what the city sounds like, M9)
@@ -162,6 +168,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its file in `game/player/handling/`, tried out in `game/player/test/vehicle_test.tscn`.
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
+- Swap in your own models, or give a new kind of thing an id: [docs/OWN_MODELS.md](docs/OWN_MODELS.md); `OwnModels` and a ModelSlot in `model_showroom.tscn`.
 - Add a screen to the phone: extend `PhoneApp` (`ui/phone/phone_app.gd`) and add it with `nodPhone.add_app` in `World._make_ui`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
 - Place something by kind of land past the city (e.g. only in the mountains): `CityGen.terrain_at` / `cell_terrain` (`region/city_terrain_type.gd`).
