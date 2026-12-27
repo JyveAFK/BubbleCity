@@ -469,12 +469,17 @@ static func _mark_road(objData: CityCellData, objRoad: CityCellData.Road, arrCro
 		# the two junctions' lines and crossings never double up.
 		var bolInJunction: bool = bolClosed0 and bolClosed1 and fltP1 - fltP0 < FLT_MIN_STRETCH
 		if fltP1 - fltP0 > 1.0 and not bolInJunction:
+			objData.arrStretches.append(CityCellData.Stretch.new(objRoad, fltP0, fltP1))
 			var fltBack0: float = 0.0
 			var fltBack1: float = 0.0
 			if bolClosed0:
+				objData.arrApproaches.append(CityCellData.Approach.new(objRoad, fltP0, -1, objBefore.intTypeTo, objBefore.bolMinorTo,
+					objBefore.fltTo - objBefore.fltFrom, fltP1 - fltP0))
 				fltBack0 = _approach(objData, objRoad, fltP0, -1, objBefore.intTypeTo, objBefore.bolMinorTo, fltP1 - fltP0, arrCrossers,
 					objMarks, objStreet, objCol)
 			if bolClosed1:
+				objData.arrApproaches.append(CityCellData.Approach.new(objRoad, fltP1, 1, objAfter.intTypeFrom, objAfter.bolMinorFrom,
+					objAfter.fltTo - objAfter.fltFrom, fltP1 - fltP0))
 				fltBack1 = _approach(objData, objRoad, fltP1, 1, objAfter.intTypeFrom, objAfter.bolMinorFrom, fltP1 - fltP0, arrCrossers,
 					objMarks, objStreet, objCol)
 			_lane_lines(objRoad, fltP0 + fltBack0, fltP1 - fltBack1, objMarks, objSlabs, objCol)

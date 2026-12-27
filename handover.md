@@ -19,7 +19,7 @@ Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night m
 | [SolarPunkGlider](https://github.com/JyveAFK/SolarPunkGlider) | Reference for the title and options screens, and the source of the placeholder buildings. Placeholders are for **villages only**; city buildings stay procedural blockout prisms. |
 | [VehicleControllers](https://github.com/JyveAFK/VehicleControllers) | Vehicle controllers (bicycle, hoverbike) and the source of the code-style type prefixes. Its rolling-ball `CarController` is copied into `game/player/` (M5). |
 | [NoisyTerrain](https://github.com/JyveAFK/NoisyTerrain) | Gentle hills and placeholder trees, arriving in M4. |
-| [ModelOverride](https://github.com/JyveAFK/ModelOverride) | Jyve's tool for swapping placeholders for their own models. An untouched copy is in `addons/model_override/`, used for the person, vehicles and traffic (docs/OWN_MODELS.md). Village placeholders carry ids such as `village/cottage`, not hooked up yet. |
+| [ModelOverride](https://github.com/JyveAFK/ModelOverride) | Jyve's tool for swapping placeholders for their own models. An untouched copy is in `addons/model_override/`, used for the person, vehicles, traffic and the things on the streets (docs/OWN_MODELS.md). Village placeholders carry ids such as `village/cottage`, not hooked up yet. |
 
 ## 3. Working rules
 
@@ -100,6 +100,7 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
 - **Roundabout lanes and gaps between buildings** (Jyve's go 2026-12-27, tested in Godot in the cloud): traffic keeps to the ring's two lanes; `fltBuildingGap` for each district style, 3 m (1.3 m in the Eixample and gothic quarter); DESIGN.md "Traffic (as built, part 1)" and 3.4.
 - **Your own models** (Jyve's go 2026-12-27, tested in Godot in the cloud with stand-in models): ModelOverride for the person, the five vehicles and the traffic; `game/models/`, docs/OWN_MODELS.md. No go yet for trees, containers, lamps, village and city buildings.
 - **Buses, big trucks and bus stops** (Jyve's go 2026-12-27, tested in Godot in the cloud): lit shelters along the main roads (`city_bus_stops.gd`), buses that pull in, big trucks with trailers on wide roads and highways; all four can be your own models. DESIGN.md "Traffic (as built, part 1)". No go yet for extra buses from news events.
+- **Street clutter, benches and road signs** (Jyve's go 2026-12-27, tested in Godot in the cloud): `game/world/street/`, values in `street_settings.tres`; 44 kinds, each swappable (docs/OWN_MODELS.md, "The streets"); DESIGN.md "Things on the streets (as built)". Not tested: real frame rate, a web build with them in.
 - **Title options**: "Subway" and "Sewers" are both off by default (Jyve, 2026-12-24); turn them on there to work on either.
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 
