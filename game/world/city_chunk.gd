@@ -66,10 +66,10 @@ var intBytes: int = 0
 
 
 ## On a worker thread, the slow half of making a chunk: turns a cell's surface arrays into meshes,
-## which are taken out of dicSurfaces as they are done ("meshes" holds them instead, by name; "bytes"
+## which are taken out of dicArrays as they are done ("meshes" holds them instead, by name; "bytes"
 ## is their rough size). What is left for the main thread is to put them in the scene.
-static func make_meshes(dicSurfaces: Dictionary) -> void:
-	dicSurfaces["bytes"] = _estimate_bytes(dicSurfaces)
+static func make_meshes(dicArrays: Dictionary) -> void:
+	dicArrays["bytes"] = _estimate_bytes(dicArrays)
 	var dicMade: Dictionary[String, ArrayMesh] = {}
 	for strSurface: String in CityBlockout.STR_SURFACES:
 		if strSurface == "collision":
@@ -79,14 +79,14 @@ static func make_meshes(dicSurfaces: Dictionary) -> void:
 		var pckMats: PackedInt32Array = PackedInt32Array()
 		for intMat: int in range(ARR_MATERIAL_SUFFIX.size() if CityBlockout.DIC_BUILDING.has(strSurface) else 1):
 			var strArrays: String = strSurface + ARR_MATERIAL_SUFFIX[intMat]
-			if dicSurfaces.has(strArrays):
-				mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dicSurfaces[strArrays])
-				dicSurfaces.erase(strArrays)
+			if dicArrays.has(strArrays):
+				mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dicArrays[strArrays])
+				dicArrays.erase(strArrays)
 				pckMats.append(intMat)
 		if not pckMats.is_empty():
 			mshOut.set_meta("mats", pckMats)
 			dicMade[strSurface] = mshOut
-	dicSurfaces["meshes"] = dicMade
+	dicArrays["meshes"] = dicMade
 
 
 ## Starts the chunk from a worker's result: the cell's layout and what make_meshes() left. Then call
@@ -247,17 +247,17 @@ func make_collision() -> void:
 
 
 ## A rough size of the surface arrays (and the collision, which is built from them).
-static func _estimate_bytes(dicSurfaces: Dictionary) -> int:
+static func _estimate_bytes(dicArrays: Dictionary) -> int:
 	var intTotal: int = 0
-	for strSurface: String in dicSurfaces:
+	for strSurface: String in dicArrays:
 		if strSurface == "collision":
-			intTotal += (dicSurfaces[strSurface] as PackedVector3Array).size() * 24
+			intTotal += (dicArrays[strSurface] as PackedVector3Array).size() * 24
 			continue
 		if strSurface == "instances":
-			for strKind: String in dicSurfaces[strSurface]:
-				intTotal += (dicSurfaces[strSurface][strKind] as PackedFloat32Array).size() * 8 # CPU copy and the GPU buffer
+			for strKind: String in dicArrays[strSurface]:
+				intTotal += (dicArrays[strSurface][strKind] as PackedFloat32Array).size() * 8 # CPU copy and the GPU buffer
 			continue
-		var arrArrays: Array = dicSurfaces[strSurface]
+		var arrArrays: Array = dicArrays[strSurface]
 		for varArray: Variant in arrArrays:
 			match typeof(varArray):
 				TYPE_PACKED_VECTOR3_ARRAY:

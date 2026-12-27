@@ -55,7 +55,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/player/ (getting around, M5)
 
 - `city_player.gd`: the hub. F to the street (or the highway below the camera, or into open water, swimming) or back to flying, getting on and off, passing keys and pad to whoever is moving, chase camera (its slow drift back and V's lock: `_follow_heading`), bringing vehicles (`bring_vehicle`, `why_not`), being put on a road (teleport, water, stuck), holding bodies until the city below is solid, catching anyone who falls through the world (`_catch_fall`), taking a bike on the subway.
-- `car_controller.gd`: VehicleControllers' `CarController`, copied unchanged (make any fix there too). `bicycle_controller.gd`: the same rolling ball, with `handling/bicycle.tres`'s values.
+- `car_controller.gd`: VehicleControllers' `CarController` (make any fix there too; `_stop_kerb_hop` and `knock` are only here so far). `bicycle_controller.gd`: the same rolling ball, with `handling/bicycle.tres`'s values.
 - `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains; thruster or jump by `fltAllowThrust`, `_thrust`; `_stop_at_water`, `_lose_speed_into_walls`). `walk_controller.gd`: walking, jumping, stepping up kerbs, swimming and climbing out of the water (`fltClimbReach`: how high).
 - `microlight_controller.gd`: the microlight, from VehicleControllers' `glider_controller.gd` (its microlight only), reworked for the city: solid, bumps along walls (`_bump`), frees a jammed wing (`_free_wing`), lands and takes off anywhere. Where it comes to when called: `CityPlayer._microlight_spot`.
 - `jetski_controller.gd`: the jetski, on water only. `jetski_wake.gd` (+ `wake.gdshader`): its foam and spray.
@@ -105,7 +105,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/traffic/ (the other cars, M10)
 
-- `city_traffic.gd`: the traffic itself: how many cars and which bands are out by the hour, putting them on the road out of sight and taking them off, keeping count of you (`objYou`), what happens when you hit one, and the lights' clock.
+- `city_traffic.gd`: the traffic itself: how many cars and which bands are out by the hour, putting them on the road out of sight and taking them off, keeping count of you (`objYou`), what happens when you and one of them hit each other (`_check_hit`, `_knock_both`; each vehicle's `knock()` does the spinning), and the lights' clock.
 - `traffic_graph.gd`: the roads near you as one-way edges with lanes and heights, and junctions, made on a worker from the loaded districts (via `CityRoute`) and the highways. `turn()` is the way through a junction.
 - `traffic_driver.gd`: what a driver decides: where to go, lanes, speed, keeping back, lights and giving way, overtaking, weaving and twitching. `traffic_car.gd`: one car's state, and moving it.
 - `traffic_draw.gd`: draws them (a MultiMesh per kind, `traffic.gdshader`, `traffic_pool.gdshader`), real headlights and solid bodies for the nearest. `traffic_models.gd`: the placeholder models.

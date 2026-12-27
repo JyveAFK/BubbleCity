@@ -488,6 +488,29 @@ func _speed(intWhich: int) -> float:
 	return _rolling(intWhich).nodBall.linear_velocity.length()
 
 
+## How fast you are going and which way, metres a second.
+func velocity() -> Vector3:
+	var nodRolling: CarController = _rolling(intMode)
+	return nodRolling.nodBall.linear_velocity if nodRolling != null else (_body(intMode) as CharacterBody3D).velocity
+
+
+## In the car or on the bicycle, which are rolling balls to whatever they touch.
+func is_on_ball() -> bool:
+	return _rolling(intMode) != null
+
+
+## Something has hit your vehicle: its speed changes by vc3Change (m/s) and it spins (radians a second).
+## (On foot and on the jetski nothing does this.)
+func knock(vc3Change: Vector3, fltSpin: float) -> void:
+	if not bolHeld and not bolWaiting and _body(intMode).has_method("knock"):
+		_body(intMode).call("knock", vc3Change, fltSpin)
+
+
+## Still sliding and spinning from that.
+func is_knocked() -> bool:
+	return _body(intMode).has_method("is_knocked") and _body(intMode).call("is_knocked")
+
+
 func _grounded(intWhich: int) -> bool:
 	match intWhich:
 		Mode.FOOT:
@@ -1294,7 +1317,8 @@ func toggle_view_lock() -> void:
 
 ## Turns the view with the vehicle, and lets what you looked round drift back.
 func _follow_heading(fltDelta: float, fltHeading: float) -> void:
-	fltCamBehind = lerp_angle(fltCamBehind, fltHeading, 1.0 - exp(-4.0 * fltDelta))
+	if not is_knocked(): # Or it would whirl round with it.
+		fltCamBehind = lerp_angle(fltCamBehind, fltHeading, 1.0 - exp(-4.0 * fltDelta))
 	if not bolViewLocked and fltLookHold <= 0.0:
 		fltDrift = minf(fltDrift + fltDelta / FLT_DRIFT_START, 1.0)
 		fltLookYaw = move_toward(fltLookYaw, 0.0, minf(absf(fltLookYaw) * FLT_DRIFT, FLT_DRIFT_MAX) * fltDrift * fltDelta)

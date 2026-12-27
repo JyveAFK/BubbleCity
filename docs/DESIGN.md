@@ -179,7 +179,7 @@ data.
 ### 3.4 Blocks and lots
 
 - Blocks are the faces of the road graph inside a district, shrunk by half the road width
-  plus a pavement.
+  plus a pavement (`fltPavementWidth`, 4.2 m; 3 m until 2026-12-27).
 - Lots are cut **on the district grid**, not the block's outline: a block clipped by a
   diagonal still has square lots, and the leftover triangle at the cut becomes a small
   plaza, a kiosk, a car park, a sewer access or a tree.
@@ -1029,7 +1029,7 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   (`CityHighways.road_below`); Backspace on a highway does the same. With no road near (the mountains) it is the
   last safe spot if that is close by, or else the ground right there. F again flies off. The fly camera is also the chase camera, so streaming, the floating origin, trains
   and the compass follow it without knowing about the player.
-- **Car**: VehicleControllers' `CarController`, unchanged. **Bicycle**: the same class with a 0.45 m ball, about
+- **Car**: VehicleControllers' `CarController`. **Bicycle**: the same class with a 0.45 m ball, about
   29 km/h (43 sprinting) and a deep lean. **Hoverbike**: VehicleControllers' script in the coding rules, with a
   spring that follows slopes (so it can float at 1.1 m and fit the drains), water as a surface, brakes, and
   the bank on the model only. Space is set by `fltAllowThrust` in `handling/hoverbike.tres` (Jyve 2026-12-27): -1
@@ -1052,6 +1052,9 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   wall and can back off at once. The hoverbike and jetski do it in `_lose_speed_into_walls` (`fltWallScrape`: how
   much they also slow along it). The car and bicycle's ball loses its speed by itself, but its spin gripped the
   wall and rolled them up it: `CarController._stop_wall_climb`.
+- **Kerbs** (Jyve 2026-12-27; tested in Godot in the cloud): to the car's ball a kerb's edge is a steep little ramp, which
+  threw it up to 3.6 m high at 100 km/h. `CarController._stop_kerb_hop` lets it rise only to the kerb's top (steps up to
+  `fltKerbHeight`, 0.35 m). Ramps still throw it.
 - **Not through the world** (Jyve 2026-12-27; tested in Godot in the cloud): open water has no solid bed, so a
   falling hoverbike is stopped at the surface however fast it comes down. Anyone below the ground or the
   water with nothing solid under them is put back within about a quarter of a second (`CityPlayer._catch_fall`): the
@@ -1402,7 +1405,12 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
   its lane, and the junction: lights, give way, all-way stops, roundabouts. A car only drives into a junction once its turn
   crosses nobody else's. They brake for you, and go round you if you stand in the road.
 - **The traffic lights** now change: 26 seconds for a cycle, from one clock shared by lamps and drivers (`TrafficLights`).
-- **Hitting one**: the nearest 12 are solid. A car you hit stops with its hazard lights on for a few seconds, then drives on.
+- **Hits** (Jyve 2026-12-27; tested in Godot in the cloud): the nearest 12 are solid. If you and a car meet at more than 2.5 m/s
+  (`FLT_HIT`), whoever ran into whom, both slide and spin, the lighter one more (`ARR_WEIGHTS`). You can't steer until your
+  spin dies away. The car keeps to the width of its road, comes to rest roughly along it, stands with its hazard lights on for
+  4 to 7 seconds, then straightens out and drives on. A slower touch only stops the car. On foot you are not thrown: the car stops
+  dead. Nothing is damaged. In all but the car and bicycle, cars are as tall as they look, so they pass under the
+  microlight's wing; a truck doesn't fit. Tuned by the constants at the top of `city_traffic.gd`.
 - **Drawing**: one MultiMesh a kind (seven kinds, two surfaces each), a faked pool of light on the road for all and real headlights for
   the nearest four. Your own models: `arrMeshes`. Options card, "Traffic": off, fewer, normal.
 - **Cost**: in the cloud, about 1.3 ms a frame with 60 cars. Not timed on a real graphics card.

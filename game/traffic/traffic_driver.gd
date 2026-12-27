@@ -162,7 +162,7 @@ static func _room(objCar: TrafficCar, nodTraffic: CityTraffic, fltSide: float) -
 		if objOther == objCar or absf(objOther.fltHeight - objCar.fltHeight) > FLT_LEVEL:
 			continue
 		var vc2To: Vector2 = objOther.vc2At - objCar.vc2At
-		if absf(objCar.vc2Way.cross(vc2To) - fltOver) > objCar.fltHalfWide + objOther.fltHalfWide + 0.5:
+		if absf(objCar.vc2Way.cross(vc2To) - fltOver) > objCar.fltHalfWide + objOther.half_across() + 0.5:
 			continue
 		var fltAhead: float = objCar.vc2Way.dot(vc2To)
 		var fltFaster: float = objOther.fltSpeed * objCar.vc2Way.dot(objOther.vc2Way) - objCar.fltSpeed
@@ -293,7 +293,7 @@ static func _for_cars(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: flo
 		for vc2Spot: Vector2 in arrSpots:
 			for intK: int in range(INT_STRETCHES):
 				var vc2On: Vector2 = CityGeom.closest_on_segment(vc2Spot, pckWay[intK], pckWay[intK + 1])
-				if vc2On.distance_to(vc2Spot) < objCar.fltHalfWide + objOther.fltHalfWide + FLT_CLEARANCE:
+				if vc2On.distance_to(vc2Spot) < objCar.fltHalfWide + objOther.half_across() + FLT_CLEARANCE:
 					var fltAt: float = fltStep * float(intK) + pckWay[intK].distance_to(vc2On)
 					if fltAt < fltFound:
 						fltFound = fltAt

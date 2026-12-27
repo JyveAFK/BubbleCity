@@ -8,7 +8,8 @@ const INT_MOST: int = 96
 ## The nearest cars, up to this far away, are solid, metres.
 const INT_BODIES: int = 12
 const FLT_SOLID: float = 45.0
-## They are solid up to this high, or your car, which is a rolling ball, would climb onto them, metres.
+## In your car or on the bicycle, which are rolling balls, they are solid up to this high or you would
+## climb onto them, metres. To the rest they are as high as they look, so a microlight's wing passes over.
 const FLT_TALL: float = 4.0
 ## The physics layer they are on (3): your vehicles run into it (CityPlayer), and nothing else does.
 const INT_LAYER: int = 4
@@ -155,9 +156,13 @@ func _pick() -> void:
 			break
 		arrBodyOf[intFree] = objCar
 		var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
-		(_shape(intFree).shape as BoxShape3D).size = Vector3(vc3Size.x, FLT_TALL, vc3Size.z)
-		_shape(intFree).position = Vector3(0.0, FLT_TALL * 0.5 + 0.12, 0.0)
+		(_shape(intFree).shape as BoxShape3D).size = vc3Size
 		_shape(intFree).disabled = true # Until it has been put in its place.
+
+
+## How high a car is solid, over the road, metres.
+func solid_height(objCar: TrafficCar) -> float:
+	return FLT_TALL if nodTraffic.nodPlayer.is_on_ball() else TrafficModels.ARR_SIZES[objCar.intKind].y
 
 
 func _shape(intBody: int) -> CollisionShape3D:
@@ -174,6 +179,11 @@ func _physics_process(_fltDelta: float) -> void:
 			_shape(intI).disabled = true
 			continue
 		arrBodies[intI].transform = objCar.placed(0.0)
+		var resBox: BoxShape3D = _shape(intI).shape as BoxShape3D
+		var fltTall: float = solid_height(objCar) - 0.12
+		if not is_equal_approx(resBox.size.y, fltTall) or _shape(intI).position.y == 0.0:
+			resBox.size.y = fltTall
+			_shape(intI).position = Vector3(0.0, fltTall * 0.5 + 0.12, 0.0)
 		# A body moved across the map in one step would hit like a train: not solid for that one.
 		_shape(intI).disabled = bolShifted or not nodTraffic.bolYouThere or arrBodies[intI].get_meta("of", 0) != objCar.get_instance_id()
 		arrBodies[intI].set_meta("of", objCar.get_instance_id())

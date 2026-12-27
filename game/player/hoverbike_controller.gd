@@ -56,6 +56,9 @@ var cbWaterHeight: Callable = Callable()
 
 ## Falling onto water it goes no lower than this over the surface, metres.
 const FLT_OVER_WATER: float = 0.3
+## Knocked (knock()): how fast its spin and its slide die away, radians and metres a second squared.
+const FLT_SPIN_SLOWS: float = 5.0
+const FLT_SLIDE_SLOWS: float = 8.0
 
 # --- inputs ---
 var fltThrottle: float = 0.0                    # -1 .. 1
@@ -80,6 +83,8 @@ var _fltPitch: float = 0.0
 var _bolSliding: bool = false
 var _vc3Slide: Vector3 = Vector3.ZERO
 var _fltGroundY: float = 0.0
+var _bolKnocked: bool = false
+var _fltKnockSpin: float = 0.0
 var _vc3Normal: Vector3 = Vector3.UP
 
 
@@ -111,14 +116,31 @@ func teleport(trnTo: Transform3D) -> void:
 	_fltSteerSmooth = 0.0
 	_bolSliding = false
 	_bolJumping = false
+	_bolKnocked = false
 	reset_physics_interpolation()
+
+
+## Hit by something: changes its speed by vc3Change (m/s) and sets it spinning (radians a second, left
+## is positive). It slides and spins with nobody steering until both have died away.
+func knock(vc3Change: Vector3, fltSpin: float) -> void:
+	_bolKnocked = true
+	_fltKnockSpin = fltSpin
+	_bolSliding = false
+	velocity += Vector3(vc3Change.x, 0.0, vc3Change.z)
+
+
+func is_knocked() -> bool:
+	return _bolKnocked
 
 
 func _physics_process(fltDelta: float) -> void:
 	_find_ground()
-	_thrust(fltDelta)
-	_turn(fltDelta)
-	_move(fltDelta)
+	if _bolKnocked:
+		_spin_out(fltDelta)
+	else:
+		_thrust(fltDelta)
+		_turn(fltDelta)
+		_move(fltDelta)
 	_hover(fltDelta)
 	_stop_at_water(fltDelta)
 	move_and_slide()
@@ -248,6 +270,19 @@ func _move(fltDelta: float) -> void:
 			fltAlong = move_toward(fltAlong, 0.0, fltDeceleration * fltDelta)
 		vc3Flat = vc3Flat.lerp(vc3Forward * fltAlong, _ease(15.0, fltDelta))
 	velocity = Vector3(vc3Flat.x, velocity.y, vc3Flat.z)
+
+
+func _spin_out(fltDelta: float) -> void:
+	bolThrust = false
+	_fltSteerSmooth = 0.0
+	fltHeading = wrapf(fltHeading + _fltKnockSpin * fltDelta, -PI, PI)
+	rotation = Vector3(0.0, fltHeading, 0.0)
+	_fltKnockSpin = move_toward(_fltKnockSpin, 0.0, FLT_SPIN_SLOWS * fltDelta)
+	var vc3Flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
+	if bolGrounded:
+		vc3Flat = vc3Flat.move_toward(Vector3.ZERO, FLT_SLIDE_SLOWS * fltDelta)
+	velocity = Vector3(vc3Flat.x, velocity.y, vc3Flat.z)
+	_bolKnocked = not is_zero_approx(_fltKnockSpin) or (bolGrounded and vc3Flat.length() > 0.5)
 
 
 func is_thrusting() -> bool:

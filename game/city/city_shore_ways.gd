@@ -20,7 +20,7 @@ const FLT_DEEP: float = 2.0
 const FLT_RAMP_SLOPE: float = 0.15
 const FLT_BEACH_SLOPE: float = 0.155
 const FLT_STEP_RUN: float = 0.3
-const FLT_STEP_RISE: float = 0.17
+const FLT_STEP_RISE: float = 0.17 # About: step_rise().
 ## Half the opening in the parapet: ramps, stairs, and beaches from and to, metres.
 const FLT_RAMP_HALF: float = 3.0
 const FLT_STAIRS_HALF: float = 3.5
@@ -227,7 +227,7 @@ static func _make(objData: CityCellData, objChain: Chain, fltU: float, intKind: 
 		Kind.RAMP:
 			objWay.fltLength = fltDrop / FLT_RAMP_SLOPE
 		Kind.STAIRS:
-			objWay.fltLength = float(ceili(fltDrop / FLT_STEP_RISE)) * FLT_STEP_RUN
+			objWay.fltLength = float(ceili(fltDrop / step_rise(objWay.fltTop, objData.fltWaterLevel))) * FLT_STEP_RUN
 		Kind.BEACH:
 			objWay.fltLength = fltDrop / FLT_BEACH_SLOPE
 			fltWide += objWay.fltLength
@@ -237,6 +237,13 @@ static func _make(objData: CityCellData, objChain: Chain, fltU: float, intKind: 
 		objWay.to_cell(fltWide, objWay.fltLength - fltCut), objWay.to_cell(fltWide, 0.0)] if fltCut > 0.0 else
 		[objWay.to_cell(-fltWide, 0.0), objWay.to_cell(-fltWide, objWay.fltLength), objWay.to_cell(fltWide, objWay.fltLength), objWay.to_cell(fltWide, 0.0)]))
 	return objWay
+
+
+## How high each step of a stair is, metres: about FLT_STEP_RISE, but so that the water comes halfway
+## up one. A step level with the water would flicker.
+static func step_rise(fltTop: float, fltWaterLevel: float) -> float:
+	var fltOver: float = maxf(fltTop - fltWaterLevel, FLT_STEP_RISE * 0.5)
+	return fltOver / (roundf(fltOver / FLT_STEP_RISE - 0.5) + 0.5)
 
 
 static func _fits(objData: CityCellData, objLayout: CityLayout, objWay: WayOut, arrAreas: Array[PackedVector2Array]) -> bool:
