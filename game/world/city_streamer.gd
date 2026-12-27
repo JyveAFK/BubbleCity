@@ -473,8 +473,15 @@ func first_ring_ready() -> bool:
 
 ## The share (0 to 1) of the first ring that is in the scene.
 func first_ring_progress() -> float:
+	var vc2iRing: Vector2i = first_ring_count()
 	if arrWanted.is_empty():
 		return 0.0
+	return 1.0 if vc2iRing.y == 0 else float(vc2iRing.x) / float(vc2iRing.y)
+
+
+## How many cells of the first ring are in the scene (x), of how many (y; 0 until the ring is
+## worked out).
+func first_ring_count() -> Vector2i:
 	var intTotal: int = 0
 	var intDone: int = 0
 	for vc2iCell: Vector2i in arrWanted:
@@ -483,7 +490,7 @@ func first_ring_progress() -> float:
 		intTotal += 1
 		if dicChunks.has(vc2iCell) or dicFailed.has(vc2iCell):
 			intDone += 1
-	return 1.0 if intTotal == 0 else float(intDone) / float(intTotal)
+	return Vector2i(intDone, intTotal)
 
 
 ## Every cell is made again (after a jump, so nothing from the old place is kept).

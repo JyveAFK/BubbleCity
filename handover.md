@@ -86,6 +86,7 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
   placeholders made by `tools/sounds/make_sounds.py`, swapped and set in `sound_settings.tres`; DESIGN.md "Sound (as built)". No music.
 - **Jetski and swimming** (Jyve's go 2026-12-27, tested in Godot in the cloud): `jetski_controller.gd`, `jetski_wake.gd`, swimming in `walk_controller.gd`; DESIGN.md "M5 getting around", "Water". No ladders: the sea wall is a barrier.
 - **Phone and camera lock** (Jyve's go 2026-12-27, tested in Godot in the cloud): P holds up a phone (`game/ui/phone/`) with the map and calling vehicles; V now locks the view while driving; DESIGN.md "Phone, waypoint and view lock (as built)".
+- **Loading screen** (Jyve's go 2026-12-27, tested in Godot in the cloud): `game/world/city_loading.gd` shows how far the land survey, the trees and the first districts are, with a turning pizza. The freeze at the start was the airport search running on the main thread; it now runs on a worker first. Baked trees are saved in `user://baked_tree_*.res`. Flying or jumping far into a new area can still do that search on the main thread.
 - **Title options**: "Subway" and "Sewers" are both off by default (Jyve, 2026-12-24); turn them on there to work on either.
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 

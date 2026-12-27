@@ -148,6 +148,8 @@ var arrSquare: Array[int] = [0, 0]
 var objMutex: Mutex = Mutex.new()
 ## Held while a square is searched, so the threads that need it wait instead of all searching it.
 var objSearchMutex: Mutex = Mutex.new()
+## How far the search going on has got, 0 to 1 (for the loading cover).
+var fltSearch: float = 0.0
 ## Square -> Site (null: it has none), by Kind.
 var arrSites: Array[Dictionary] = [{}, {}]
 ## Districts' centres (in their own squares) met in the search going on (under objSearchMutex).
@@ -197,6 +199,7 @@ func site(intKind: int, vc2iSquare: Vector2i) -> Site:
 	objKnown = arrSites[intKind].get(vc2iSquare)
 	objMutex.unlock()
 	if not bolKnown:
+		fltSearch = 0.0
 		objKnown = _find_airport(vc2iSquare) if intKind == Kind.AIRPORT else _find_skyport(vc2iSquare)
 		dicCentres.clear()
 		objMutex.lock()
@@ -310,6 +313,7 @@ func _find_airport(vc2iSquare: Vector2i) -> Site:
 	arrOrder.resize(mini(arrOrder.size(), INT_STATIONS_TRIED))
 	for arrItem: Array in arrOrder:
 		var objStation: CitySubway.Station = objLayout.objSubway.station(arrItem[1])
+		fltSearch += 1.0 / float(arrOrder.size())
 		if objStation == null:
 			continue
 		var intFirst: int = CitySettings.hash_ints([intMine, 2, objStation.vc2iId.x, objStation.vc2iId.y])
@@ -343,6 +347,7 @@ func _find_skyport(vc2iSquare: Vector2i) -> Site:
 	var intN: int = arrSquare[Kind.SKYPORT]
 	var intMine: int = CitySettings.hash_ints([intSeed, 640, vc2iSquare.x, vc2iSquare.y])
 	for intTry: int in range(24):
+		fltSearch = float(intTry) / 24.0
 		# A district at least one in from the square's edge.
 		var vc2iCell: Vector2i = vc2iSquare * intN + Vector2i(1 + CitySettings.hash_ints([intMine, 1, intTry]) % (intN - 2),
 			1 + CitySettings.hash_ints([intMine, 2, intTry]) % (intN - 2))

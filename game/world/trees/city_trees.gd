@@ -3,7 +3,8 @@ extends RefCounted
 ## Draws the placeholder trees (CityInstanceKinds BROADLEAF and PINE) as models up close and
 ## impostors further out, swapped tree by tree in the shaders. Each kind has one model material,
 ## one card mesh and one card material shared by every cell; bake() fills the card ones in at
-## start-up, so cells made before it finishes need no changes. Options: CitySettings, "Trees".
+## start-up, so cells made before it finishes need no changes. The impostors are saved (STR_SAVED)
+## and only baked again when their options or the trees change. Options: CitySettings, "Trees".
 ## Main thread only.
 
 enum Draw { MODELS_THEN_CARDS, MODELS_ONLY, CARDS_ONLY }
@@ -13,6 +14,10 @@ const STR_KINDS: Array[String] = ["tree_broadleaf", "tree_pine"]
 const SHD_MODEL: Shader = preload("res://game/world/trees/city_tree_model.gdshader")
 const SHD_IMPOSTOR: Shader = preload("res://game/world/trees/city_tree_impostor.gdshader")
 const SHD_CARD: Shader = preload("res://game/world/trees/city_tree_card.gdshader")
+## Where a kind's baked impostor is kept between starts.
+const STR_SAVED: String = "user://baked_%s.res"
+## Raise this when the baker or its shaders change, so the saved ones are baked again.
+const INT_BAKE_VERSION: int = 1
 ## Pixels up a flat card's side view.
 const INT_CARD_HEIGHT: int = 256
 
@@ -23,6 +28,11 @@ static var dicModelMaterials: Dictionary[String, ShaderMaterial] = {}
 static var dicCardMaterials: Dictionary[String, ShaderMaterial] = {}
 static var dicCardMeshes: Dictionary[String, ArrayMesh] = {}
 static var dicBaked: Dictionary[String, bool] = {}
+## The bake going on: its number (a new world starts a new one), the kinds finished, and how far
+## the one being baked has got (0 to 1).
+static var intRun: int = 0
+static var intKindsDone: int = 0
+static var fltKind: float = 0.0
 
 
 ## Call once when the world starts, before cells are added. nodHost holds the bake's viewports
@@ -40,8 +50,30 @@ static func setup(resSettingsIn: CitySettings, nodHost: Node) -> void:
 	dicBaked.clear() # The options may have changed since the last world.
 	for strKind: String in STR_KINDS:
 		_make_shared(strKind)
+	intRun += 1
+	intKindsDone = 0
+	fltKind = 0.0
 	if resSettings.intTreeDraw != Draw.MODELS_ONLY and DisplayServer.get_name() != "headless":
-		_bake_all.call_deferred(nodHost)
+		_bake_all.call_deferred(nodHost, intRun)
+	else:
+		intKindsDone = STR_KINDS.size()
+
+
+## True once every kind has its card (or has failed to get one).
+static func is_ready() -> bool:
+	return intKindsDone >= STR_KINDS.size()
+
+
+## How far the bake has got, 0 to 1.
+static func progress() -> float:
+	return 1.0 if is_ready() else (float(intKindsDone) + fltKind) / float(STR_KINDS.size())
+
+
+## The same in words, for the loading cover.
+static func progress_text() -> String:
+	if is_ready():
+		return "done"
+	return "%s (%d of %d), %d%%" % [STR_KINDS[intKindsDone].trim_prefix("tree_"), intKindsDone + 1, STR_KINDS.size(), floori(fltKind * 100.0)]
 
 
 static func _make_shared(strKind: String) -> void:
@@ -149,15 +181,51 @@ static func _bake_source(strKind: String) -> ArrayMesh:
 	return mshOut
 
 
-static func _bake_all(nodHost: Node) -> void:
+static func _bake_all(nodHost: Node, intMyRun: int) -> void:
 	for strKind: String in STR_KINDS:
+		if intMyRun != intRun:
+			return # A newer world is baking.
 		if resSettings.intImpostorLayout == ImpostorLayout.OFF:
 			await _bake_card(strKind, nodHost)
 		else:
-			await _bake_impostor(strKind, nodHost)
+			await _bake_impostor(strKind, nodHost, intMyRun)
+		if intMyRun == intRun:
+			intKindsDone += 1
+			fltKind = 0.0
 
 
-static func _bake_impostor(strKind: String, nodHost: Node) -> void:
+## Everything the baked picture depends on, as text.
+static func _bake_key(objBaker: TreeImpostorBaker, mshSource: ArrayMesh, nodHost: Node) -> String:
+	return str([INT_BAKE_VERSION, objBaker.views, objBaker.tile_size, objBaker.slices, objBaker.triangles, objBaker.collapse_empty,
+		objBaker.blend_padding, objBaker.pad_px, objBaker.bake_normals, nodHost.get_viewport().msaa_3d,
+		RenderingServer.get_current_rendering_method(), hash(var_to_bytes(mshSource.surface_get_arrays(0)))])
+
+
+## The impostor saved by an earlier start, or null if there is none for this key.
+static func _load_saved(strKind: String, strKey: String) -> TreeImpostor:
+	var strPath: String = STR_SAVED % strKind
+	if not FileAccess.file_exists(strPath):
+		return null
+	var resSaved: TreeImpostor = ResourceLoader.load(strPath, "", ResourceLoader.CACHE_MODE_IGNORE) as TreeImpostor
+	if resSaved == null or resSaved.bake_key != strKey or resSaved.atlas == null:
+		return null
+	return resSaved
+
+
+## Saved under another name first, so quitting halfway never leaves half a file.
+static func _save(strKind: String, resImpostor: TreeImpostor) -> void:
+	if not OS.is_userfs_persistent():
+		return # A browser that keeps nothing: baked again next time.
+	var strPath: String = STR_SAVED % strKind
+	var strPart: String = strPath.trim_suffix(".res") + "_part.res"
+	var intError: int = ResourceSaver.save(resImpostor, strPart, ResourceSaver.FLAG_COMPRESS)
+	if intError == OK:
+		intError = DirAccess.rename_absolute(strPart, strPath)
+	if intError != OK:
+		print("[CityTrees] %s: could not save the baked impostor (%s)" % [strKind, error_string(intError)])
+
+
+static func _bake_impostor(strKind: String, nodHost: Node, intMyRun: int) -> void:
 	var objBaker: TreeImpostorBaker = TreeImpostorBaker.new()
 	objBaker.views = resSettings.intImpostorViews
 	objBaker.tile_size = resSettings.intImpostorTileSize
@@ -166,10 +234,24 @@ static func _bake_impostor(strKind: String, nodHost: Node) -> void:
 	objBaker.collapse_empty = resSettings.bolImpostorCollapseEmpty
 	objBaker.blend_padding = resSettings.bolImpostorBlend
 	objBaker.bake_normals = resSettings.bolImpostorNormalMap
-	var resImpostor: TreeImpostor = await objBaker.bake(_bake_source(strKind), nodHost)
+	var mshSource: ArrayMesh = _bake_source(strKind)
+	var strKey: String = _bake_key(objBaker, mshSource, nodHost)
+	var intStart: int = Time.get_ticks_msec()
+	var resImpostor: TreeImpostor = _load_saved(strKind, strKey)
+	var strHow: String = "loaded in %d ms" % (Time.get_ticks_msec() - intStart)
 	if resImpostor == null:
-		print("[CityTrees] %s: impostor bake failed, using a drawn card" % strKind)
-		return
+		objBaker.progress.connect(func(fltDone: float) -> void:
+			if intMyRun == intRun:
+				fltKind = fltDone)
+		resImpostor = await objBaker.bake(mshSource, nodHost)
+		if resImpostor == null:
+			print("[CityTrees] %s: impostor bake failed, using a drawn card" % strKind)
+			return
+		resImpostor.bake_key = strKey
+		_save(strKind, resImpostor)
+		if intMyRun != intRun:
+			return # A newer world has its own options.
+		strHow = "baked in %.1f s" % resImpostor.bake_seconds
 	var intLayout: int = resSettings.intImpostorLayout - 1
 	var matCard: ShaderMaterial = dicCardMaterials[strKind]
 	matCard.shader = SHD_IMPOSTOR
@@ -179,9 +261,9 @@ static func _bake_impostor(strKind: String, nodHost: Node) -> void:
 	dicCardMeshes[strKind].custom_aabb = AABB(resImpostor.center - Vector3.ONE * resImpostor.radius,
 		Vector3.ONE * resImpostor.radius * 2.0)
 	dicBaked[strKind] = true
-	print("[CityTrees] %s: impostor %s, %d views, atlas %d px, %d triangles, baked in %.1f s" % [strKind,
+	print("[CityTrees] %s: impostor %s, %d views, atlas %d px, %d triangles, %s" % [strKind,
 		resImpostor.layouts[intLayout].name, resImpostor.frame_count(), resImpostor.views * resImpostor.tile_size,
-		resImpostor.triangle_count(intLayout), resImpostor.bake_seconds])
+		resImpostor.triangle_count(intLayout), strHow])
 
 
 ## One side view of the model for the flat card (impostor_layout OFF).
