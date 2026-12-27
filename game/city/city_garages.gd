@@ -21,6 +21,14 @@ const FLT_PUMPS: float = 6.5
 const FLT_BAY: float = 12.5
 ## The most the ground may fall across it, metres.
 const FLT_FALL: float = 0.9
+## A water garage (CityPort finds its spot): its pier out from the shore, the hall at the pier's end, and in that the
+## dock a jetski rides into, metres. In its own frame y points out to the open water, 0, 0 is the hall's middle.
+const FLT_PIER: float = 52.0
+const FLT_PIER_WIDE: float = 18.0
+const FLT_HALL: float = 28.0
+const FLT_HALL_WIDE: float = 12.0
+const FLT_DOCK: float = 12.0
+const FLT_DOCK_WIDE: float = 7.0
 const FLT_COVER: float = 0.75
 const INT_LOT: int = 950
 
@@ -139,12 +147,39 @@ static func _take(objData: CityCellData, objBlock: CityCellData.Block, objGarage
 	objData.arrGarages.append(objGarage)
 
 
+## The garages on the piers that are left once the highways, airports and sea wall have had their say (call last, when
+## the communities are known).
+static func add_water_garages(objData: CityCellData) -> void:
+	for objPier: CityCellData.Pier in objData.arrPiers:
+		if objPier.intKind != CityCellData.PierKind.GARAGE:
+			continue
+		var objGarage: CityCellData.Garage = CityCellData.Garage.new()
+		objGarage.bolWater = true
+		objGarage.vc2Mid = objPier.vc2Root + objPier.vc2Dir * (objPier.fltLength - FLT_HALL * 0.5)
+		objGarage.vc2Front = objPier.vc2Dir
+		objGarage.vc2Size = Vector2(FLT_PIER_WIDE, FLT_HALL)
+		objGarage.objBlock = CityCellData.Block.new()
+		var fltNearest: float = INF
+		for objBlock: CityCellData.Block in objData.arrBlocks:
+			var fltFar: float = CityGeom.centroid(objBlock.pckPolygon).distance_to(objPier.vc2Root)
+			if objBlock.intType == CityCellData.BlockType.BUILDINGS and fltFar < fltNearest:
+				fltNearest = fltFar
+				objGarage.objBlock = objBlock
+		objData.arrGarages.append(objGarage)
+
+
 # ---------------------------------------------------------------- what is where on one
 
 static func outline(objGarage: CityCellData.Garage) -> PackedVector2Array:
 	var vc2H: Vector2 = objGarage.vc2Size * 0.5
 	return CityGeom.positive(PackedVector2Array([objGarage.spot(Vector2(-vc2H.x, -vc2H.y)), objGarage.spot(Vector2(vc2H.x, -vc2H.y)),
 		objGarage.spot(vc2H), objGarage.spot(Vector2(-vc2H.x, vc2H.y))]))
+
+
+## Whether a spot in its own frame is where you stop for fuel, on a water garage: beside the hall, on the deck or
+## the water, on either side.
+static func at_water_pumps(vc2Local: Vector2) -> bool:
+	return absf(vc2Local.x) > FLT_HALL_WIDE * 0.5 and absf(vc2Local.x) < FLT_PIER_WIDE * 0.5 + 6.0 and absf(vc2Local.y) < FLT_HALL * 0.5
 
 
 ## Where you stop for fuel, in its own frame: round the pumps, out to the pavement.
@@ -156,4 +191,6 @@ static func pumps(objGarage: CityCellData.Garage) -> Rect2:
 ## Where you stop for repairs: in the bay or just outside it.
 static func bay(objGarage: CityCellData.Garage) -> Rect2:
 	var vc2H: Vector2 = objGarage.vc2Size * 0.5
+	if objGarage.bolWater:
+		return Rect2(-FLT_HALL_WIDE * 0.5, vc2H.y - FLT_DOCK, FLT_HALL_WIDE, FLT_DOCK + 3.0)
 	return Rect2(vc2H.x - FLT_BAY, -vc2H.y, FLT_BAY, vc2H.y * 2.0 - FLT_PUMPS - 6.5)

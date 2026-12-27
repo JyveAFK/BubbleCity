@@ -29,13 +29,13 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_addresses.gd`: every building's door, house number and street, its stable id, and which building is the pizza shop (M6). Made at the end of `make_cell`; ask `of_cell`, `find`, `pick`.
 - `city_landmarks.gd`: landmark buildings (M6): the kinds by district style, which districts have one (`kinds_of`, from the ids alone, for map searches) and where they stand (`plan`, in `make_cell`).
 - `city_landmark_areas.gd`: whole landmark districts (M6): which districts are one (`area_of`, `find_area`, from the ids alone), their street grid (`adjust`) and the parts in their blocks (`plan`, in `make_cell`).
-- `city_garages.gd`: where garages stand and how their ground is split into pumps, shop and repair bay (`plan`, `pumps`, `bay`). Called near the end of `make_cell`; `city_addresses.gd` puts the pizza shop near it.
+- `city_garages.gd`: where garages stand and how their ground is split into pumps, shop and repair bay (`plan`, `pumps`, `bay`). Called near the end of `make_cell`; `city_addresses.gd` puts the pizza shop near it. `add_water_garages`: the ones for the jetski, on the piers `city_port.gd` made for them.
 - `city_airports.gd`: airports and skyports (M6): where they are from the seed alone (`site`, `near_cell`), the level ground (`level_ground`, asked by `CityGen.ground_height`), district styles by the runway, the road round the wall, and low buildings under the way in (`ceiling`).
 - `city_country.gd`: outside the city (M6): service stations beside the highways and single-lane mountain roads to one lone place; finds their way (`lane_of_station`, `lane_of_village`) and fills cells with no city (`plan`). `CityHighways._place_station` picks the spot on the highway.
 - `city_finder.gd`: the nearest airport, skyport, landmark, whole landmark district, service station, mountain road, orc nightclub, a people's community, dragon tower, walled block, bridged blocks or gate tower to a spot, for the debug "Find nearest" (M6). Slow: worker thread only.
 - `city_route.gd`: the way along the streets between two spots, over the districts it is given (M6).
 - `city_shore.gd`: traces a shore district's coast (used by layout).
-- `city_port.gd`: piers, quays, cranes plan for the working waterfront.
+- `city_port.gd`: piers, quays, cranes plan for the working waterfront, and the ones for water garages.
 - `city_shore_ways.gd`: ways out of the water along the waterfront: boat ramps, stairs and beaches where the parapet opens (`plan`, near the end of `make_cell`; `kept_spans` tells `CityStreets` where the parapet stays). Stored in `CityCellData.arrWaysOut`.
 - `city_bus_stops.gd`: bus stops along the main roads: where (`plan`, at the end of `make_cell`; `CityCellData.arrBusStops`), the shelter, painted bay, bench and collision (`build`, `make_shelter`). Anything put on the pavement keeps clear with `near()`.
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
@@ -99,7 +99,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_crossing_mesh.gd`: the bridges and gate towers over roads, by people, from the walled block's gatehouse and arches and the people's own buildings. Called by `city_blockout.gd` after the lots.
 - `city_landmark_mesh.gd`: builds the 15 landmark buildings, one function each, in a frame facing the street (M6).
 - `city_landmark_area_mesh.gd`: builds the parts of the whole landmark districts (timber houses, slum towers, fairground rides, container homes, refinery plant), one function each (M6).
-- `city_garage_mesh.gd`: builds the garages: canopy, pumps, tall sign, shop and the open repair bay. Called by `city_blockout.gd`.
+- `city_garage_mesh.gd`: builds the garages: canopy, pumps, tall sign, shop and the open repair bay. Called by `city_blockout.gd`. Water garages too, pier and all (`_build_on_water`).
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.
 - `city_waypoint.gd`: where you are heading (a spot clicked on a map, or an address): the beam, and the route and pin for the maps.
 - `city_delivery.gd`: the deliveries: the orders waiting at the pizza place (`arrOffers`), the ones you carry (`arrOrders`; `doors()` for the maps), handing them over, your credits. G, only with `bolDebugTools` on the World node, hands you one near you. `delivery_order.gd`: one order (time left, pizza, saving it). `delivery_settings.gd` (+ `delivery_settings.tres`): distances, times, cooling, pay and tips, and the sums.
@@ -171,8 +171,9 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the walled blocks: how often, `fltWalledBlocks` in `city_settings.tres`, "Peoples"; sizes, heights and layout, `city_walled_blocks.gd`; a people's house tops, arch and gate towers, `_roof`, `_arch_line` and `_gate_tops` in `city_walled_mesh.gd`.
 - Change the bridges and gate towers: how often, `fltBridgedBlocks` and `fltGateTowers` in `city_settings.tres`, "Peoples"; where, sizes and room over the road (`FLT_CLEAR`), `city_crossings.gd`; looks, `city_crossing_mesh.gd`.
 - Change what deliveries pay, how long you have or how fast a pizza cools: `game/world/delivery_settings.tres`. Spoil a pizza some other way: `CityDelivery.spoil`.
-- Change crashes, damage, smoke or how long a tank lasts: `game/player/wear_settings.tres`. Garage prices: `game/world/garage_settings.tres`. What factions pay attention to: `game/world/faction_settings.tres`. How many garages: `fltGarages` in `city_settings.tres`.
+- Change crashes, damage, smoke or how long a tank lasts: `game/player/wear_settings.tres`. Garage prices: `game/world/garage_settings.tres`. What factions pay attention to: `game/world/faction_settings.tres`. How many garages: `fltGarages` and `fltWaterGarages` in `city_settings.tres`.
 - Change the gaps between buildings: `fltBuildingGap` in each `CityDistrictStyle` (built-in values in `city_district_style.gd`, or `city_settings.tres`, "Styles", after "Fill the styles with the built-in values"); how it is cut, `CityLayout._widen_gaps`.
+- Change where roundabouts stand: `corner_junction`, `avenue_crossing` and `rings_near` (one where several would overlap) in `city_layout.gd`.
 - Change how traffic takes roundabouts: `FLT_RING_...` and `_go_round` in `traffic_graph.gd` (which lane, the path), `_ring_clear` in `traffic_driver.gd` (giving way).
 - Change the traffic: `game/traffic/traffic_settings.tres`: how many cars, how it thins out, and the "Bands" list (when, how many, how fast, how well they drive).
 - Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.

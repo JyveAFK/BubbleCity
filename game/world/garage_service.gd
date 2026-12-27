@@ -1,12 +1,13 @@
 class_name GarageService
 extends Node3D
 ## The garages at work: it finds the ones round you, puts their signs up, and fills up or mends the
-## vehicle you stopped with, for credits. Stop at the pumps for fuel and at the bay for repairs; the
+## vehicle you are on, or on foot the nearest one you left there, for credits. Stop at the pumps for fuel and at the bay for repairs; the
 ## phone's Vehicles app has the buttons (PhoneVehiclesApp). It costs and takes less where their
 ## faction likes you (CityFactions), and you pay as it goes: drive off and it stops there.
 ##
 ## Where they stand comes from CityGarages. The service stations out by the highways have pumps too,
-## the humans', but nobody to do repairs. The prices are in GarageSettings.
+## the humans', but nobody to do repairs. Water garages, at the end of a pier, are for the jetski: its pumps are
+## along the pier's sides and its bay is the dock in the end. The prices are in GarageSettings.
 
 enum Job { NONE, FUEL, REPAIR }
 
@@ -36,7 +37,10 @@ class Stop:
 	var nodSigns: Node3D = null
 
 	func title() -> String:
-		return "Service station" if objGarage == null else "%s garage" % STR_WHOSE[intFaction]
+		return "Service station" if objGarage == null else GarageService.name_of(objGarage)
+
+	func on_water() -> bool:
+		return objGarage != null and objGarage.bolWater
 
 
 const STR_WHOSE: Array[String] = ["Human", "Shorts'", "Elven", "Greenskin", "Undead", "Others'"]
@@ -56,9 +60,8 @@ var fltLook: float = 0.0
 var objHere: Stop = null
 var bolAtPumps: bool = false
 var bolAtBay: bool = false
-## The vehicle it works on (CityPlayer.Mode): the one that stands here, or the jetski, which can't come.
+## The vehicle it works on (CityPlayer.Mode): the one you are on, or on foot the nearest that stands here.
 var intVehicle: int = CityPlayer.Mode.FOOT
-var bolJetski: bool = false
 
 var intJob: int = Job.NONE
 ## How much of the job was to do at the start and is left (a tank's share or percent), its price a
@@ -81,16 +84,15 @@ func setup(resNewSettings: GarageSettings, nodOriginIn: CityOrigin, nodStreamerI
 	nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: _place_signs())
 
 
+static func name_of(objGarage: CityCellData.Garage) -> String:
+	return "%s %s" % [STR_WHOSE[CityFactions.of_people(objGarage.objBlock.intPeople)], "water garage" if objGarage.bolWater else "garage"]
+
+
 # ---------------------------------------------------------------- for the phone
 
 ## The vehicle being looked after, or CityPlayer.Mode.FOOT for none.
 func vehicle() -> int:
-	return CityPlayer.Mode.JETSKI if bolJetski else intVehicle
-
-
-func swap_vehicle() -> void:
-	stop_job()
-	bolJetski = not bolJetski
+	return intVehicle
 
 
 ## What the rest of a job costs here, credits.
@@ -118,7 +120,7 @@ func why_not(intWhich: int) -> String:
 	if intWhich == Job.FUEL and not bolAtPumps:
 		return "Stop at the pumps"
 	if intWhich == Job.REPAIR and not bolAtBay:
-		return "Stop at the repair bay"
+		return "Ride into the dock" if objHere.on_water() else "Stop at the repair bay"
 	return "" if nodDelivery.intCredits > 0 else "No credits"
 
 
@@ -141,11 +143,17 @@ func progress() -> float:
 	return 1.0 - fltJobLeft / maxf(fltJobAll, 0.0001)
 
 
-## The nearest garages with a repair bay, nearest first: only those in the districts that are built.
+## Whether you need a water garage: on the jetski, or swimming.
+func wants_water() -> bool:
+	return nodPlayer.bolPlaying and nodPlayer.in_water()
+
+
+## The nearest garages with a repair bay that you can get to as you are now (on land, or on the water), nearest
+## first: only those in the districts that are built.
 func nearest() -> Array[Stop]:
 	var arrOut: Array[Stop] = []
 	for objStop: Stop in dicStops.values():
-		if objStop.objGarage != null:
+		if objStop.objGarage != null and objStop.on_water() == wants_water():
 			arrOut.append(objStop)
 	arrOut.sort_custom(func(objA: Stop, objB: Stop) -> bool: return distance(objA) < distance(objB))
 	return arrOut
@@ -288,27 +296,24 @@ func _look_for_you() -> void:
 		if distance(objStop) < 60.0 and _part_of(objStop, _you()) != Job.NONE:
 			objHere = objStop
 			break
-	if objHere != objWas:
-		bolJetski = false
 	if objHere == null:
 		return
-	# The one you are on, or else one left standing here.
-	for intI: int in [nodPlayer.intMode] + CityPlayer.ARR_VEHICLES:
-		if intI == CityPlayer.Mode.FOOT or not nodPlayer.arrPlaced[intI]:
+	# The one you are on; on foot, the nearest of those standing here.
+	var fltNearest: float = INF
+	for intI: int in CityPlayer.ARR_VEHICLES:
+		if not nodPlayer.arrPlaced[intI] or (nodPlayer.intMode != CityPlayer.Mode.FOOT and nodPlayer.intMode != intI):
 			continue
-		var intPart: int = _part_of(objHere, nodPlayer._body(intI).global_position)
-		if intPart != Job.NONE:
+		var vc3At: Vector3 = nodPlayer._body(intI).global_position
+		var intPart: int = _part_of(objHere, vc3At)
+		if intPart != Job.NONE and vc3At.distance_to(_you()) < fltNearest:
+			fltNearest = vc3At.distance_to(_you())
 			intVehicle = intI
 			bolAtPumps = intPart == Job.FUEL
 			bolAtBay = intPart == Job.REPAIR
-			break
-	if bolJetski: # It waits in the water: where you are says what they do.
-		bolAtPumps = _part_of(objHere, _you()) == Job.FUEL
-		bolAtBay = not bolAtPumps
 	if objWas != objHere and nodPlayer.intMode != CityPlayer.Mode.FOOT and nodPlayer.velocity().length() < 12.0 \
 			and (_amount(Job.FUEL) > 0.05 or _amount(Job.REPAIR) > 0.0):
 		nodPlayer.say("%s. Stop at the pumps for fuel%s  ·  %s: pay with your phone" % [objHere.title(),
-			"" if objHere.objGarage == null else ", in the bay for repairs", GameSettings.prompt_text("city_phone")], 6.0)
+			"" if objHere.objGarage == null else ", in the dock for repairs" if objHere.on_water() else ", in the bay for repairs", GameSettings.prompt_text("city_phone")], 6.0)
 
 
 func _is_stopped() -> bool:
@@ -319,16 +324,21 @@ func _is_stopped() -> bool:
 func _part_of(objStop: Stop, vc3At: Vector3) -> int:
 	var fltX: float = nodOrigin.world_x(vc3At.x)
 	var fltZ: float = nodOrigin.world_z(vc3At.z)
-	if absf(vc3At.y - CityGen.ground_height(objStop.fltX, objStop.fltZ)) > FLT_UP:
+	if absf(vc3At.y - _level(objStop)) > FLT_UP:
 		return Job.NONE
 	if objStop.objGarage == null:
 		return Job.FUEL if Vector2(fltX - objStop.fltX, fltZ - objStop.fltZ).length() < FLT_STATION else Job.NONE
 	var vc2Off: Vector2 = Vector2(fltX - objStop.fltX, fltZ - objStop.fltZ)
 	var vc2F: Vector2 = objStop.objGarage.vc2Front
 	var vc2Local: Vector2 = Vector2(vc2Off.dot(Vector2(vc2F.y, -vc2F.x)), vc2Off.dot(vc2F))
-	if CityGarages.pumps(objStop.objGarage).has_point(vc2Local):
+	if CityGarages.at_water_pumps(vc2Local) if objStop.on_water() else CityGarages.pumps(objStop.objGarage).has_point(vc2Local):
 		return Job.FUEL
 	return Job.REPAIR if CityGarages.bay(objStop.objGarage).has_point(vc2Local) else Job.NONE
+
+
+## The height its ground or deck is at.
+func _level(objStop: Stop) -> float:
+	return CityGarageMesh.Y_DECK if objStop.on_water() else CityGen.ground_height(objStop.fltX, objStop.fltZ) + CityGarageMesh.Y_SLAB
 
 
 # ---------------------------------------------------------------- signs
@@ -339,6 +349,9 @@ func _make_signs(objStop: Stop) -> Node3D:
 	add_child(nodSigns)
 	if objStop.objGarage == null:
 		return nodSigns # Its own model has signs.
+	if objStop.on_water():
+		_make_water_signs(nodSigns, objStop.title().to_upper())
+		return nodSigns
 	var vc2H: Vector2 = objStop.objGarage.vc2Size * 0.5
 	var fltPumps: float = vc2H.y - CityGarages.FLT_PUMPS
 	var fltFront: float = -vc2H.y + CityGarages.FLT_BUILDING
@@ -349,17 +362,34 @@ func _make_signs(objStop: Stop) -> Node3D:
 	for fltSide: float in [-1.0, 1.0]:
 		_text(nodSigns, "FUEL\n+\nFIX", Vector3(-vc2H.x + 1.0 + fltSide * 0.27, 7.75, vc2H.y - 1.0), 104, fltSide * PI * 0.5)
 	for vc3At: Vector3 in [Vector3(0.0, 3.3, fltPumps), Vector3(fltBay, 3.4, fltFront - 3.5)]:
-		var nodLight: OmniLight3D = OmniLight3D.new()
-		nodLight.position = vc3At
-		nodLight.light_color = Color(1.0, 0.94, 0.84)
-		nodLight.light_energy = 2.2
-		nodLight.omni_range = 13.0
-		nodLight.light_specular = 0.1 # No hot spots in the wet ground and the ceiling.
-		nodLight.shadow_enabled = false
-		nodLight.distance_fade_enabled = true
-		nodLight.distance_fade_begin = 120.0
-		nodSigns.add_child(nodLight)
+		_light(nodSigns, vc3At)
 	return nodSigns
+
+
+## On a water garage: over the pumps on both sides, over the dock, and its name towards the land.
+static func _make_water_signs(nodInto: Node3D, strTitle: String) -> void:
+	var fltEnd: float = CityGarages.FLT_HALL * 0.5
+	var fltPumps: float = CityGarages.FLT_DOCK * -0.5
+	var fltOut: float = CityGarages.FLT_PIER_WIDE * 0.5 + CityGarageMesh.FLT_CANOPY_OUT
+	_text(nodInto, "REPAIRS", Vector3(0.0, 5.2, fltEnd + 0.1), 110, 0.0)
+	_text(nodInto, strTitle, Vector3(0.0, 4.6, -fltEnd - 0.1), 84, PI)
+	_light(nodInto, Vector3(0.0, 3.4, fltEnd - CityGarages.FLT_DOCK * 0.5))
+	for fltSide: float in [-1.0, 1.0]:
+		_text(nodInto, "FUEL", Vector3(fltSide * (fltOut + 0.15), CityGarageMesh.FLT_SIDE_CANOPY + 0.25, fltPumps), 120, fltSide * PI * 0.5)
+		_light(nodInto, Vector3(fltSide * (CityGarages.FLT_PIER_WIDE * 0.5 + 1.0), 3.0, fltPumps))
+
+
+static func _light(nodInto: Node3D, vc3At: Vector3) -> void:
+	var nodLight: OmniLight3D = OmniLight3D.new()
+	nodLight.position = vc3At
+	nodLight.light_color = Color(1.0, 0.94, 0.84)
+	nodLight.light_energy = 2.2
+	nodLight.omni_range = 13.0
+	nodLight.light_specular = 0.1 # No hot spots in the wet ground and the ceiling.
+	nodLight.shadow_enabled = false
+	nodLight.distance_fade_enabled = true
+	nodLight.distance_fade_begin = 120.0
+	nodInto.add_child(nodLight)
 
 
 static func _text(nodInto: Node3D, strText: String, vc3At: Vector3, intSize: int, fltTurn: float) -> void:
@@ -380,6 +410,5 @@ func _place_signs() -> void:
 	for objStop: Stop in dicStops.values():
 		if objStop.nodSigns == null:
 			continue
-		objStop.nodSigns.position = Vector3(nodOrigin.scene_x(objStop.fltX), CityGen.ground_height(objStop.fltX, objStop.fltZ) + CityGarageMesh.Y_SLAB,
-			nodOrigin.scene_z(objStop.fltZ))
+		objStop.nodSigns.position = Vector3(nodOrigin.scene_x(objStop.fltX), _level(objStop), nodOrigin.scene_z(objStop.fltZ))
 		objStop.nodSigns.rotation.y = objStop.fltAngle

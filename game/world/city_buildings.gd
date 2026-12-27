@@ -688,6 +688,8 @@ static func piers(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityM
 static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objTall: CityMeshBuilder, objDetails: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltWater: float = objData.fltWaterLevel
 	for objPier: CityCellData.Pier in objData.arrPiers:
+		if objPier.intKind == CityCellData.PierKind.GARAGE:
+			continue # CityGarageMesh builds all of it.
 		var bolPlain: bool = objPier.intKind == CityCellData.PierKind.PIER
 		var colDeck: Color = CityPlaceholders.COL_DECK if bolPlain else CityPlaceholders.COL_CONCRETE
 		objLow.prism(objPier.pckPolygon, Y_DECK - 0.6, Y_DECK, colDeck.darkened(0.3), colDeck, false, 0.0)
