@@ -56,6 +56,24 @@ const FLT_WALL_LEAST: float = 0.04
 const FLT_WALL_SPREAD: float = 0.3
 ## The gap those leave between two buildings at the least: a style asking for no more is left at it.
 const FLT_GAP_THIN: float = 1.3
+## Junctions closer than this are one, metres.
+const FLT_MERGE: float = 8.0
+## Two roundabouts closer than this share of their radii together can't both stand: the lines
+## between their lanes would cross (CityStreets.FLT_RING_LINE).
+const FLT_RING_APART: float = 0.71
+
+## A roundabout the roads ask for (rings_near).
+class Ring extends RefCounted:
+	var vc2iOwner: Vector2i = Vector2i.ZERO
+	## Local metres of the district asked about.
+	var vc2At: Vector2 = Vector2.ZERO
+	var fltRadius: float = 0.0
+	var intArms: int = 0
+	## At the corner of three districts.
+	var bolCorner: bool = false
+	## Settles which of two just as good stands: the lower one.
+	var intRank: int = 0
+
 
 var resSettings: CitySettings
 var objRegion: CityRegion
@@ -65,6 +83,8 @@ var fltMinDensity: float = 0.08
 var objMutex: Mutex = Mutex.new()
 ## Avenue id -> whether it is dropped for crossing another at a shallow angle (see _avenue_dropped).
 var dicAvenueDropped: Dictionary[int, bool] = {}
+## Cell -> the roundabouts its roads ask for (see _rings_wanted).
+var dicRings: Dictionary[Vector2i, Array] = {}
 ## Cache of which cells are built (cheap to remake, but asked often by neighbours).
 var dicBuilt: Dictionary[Vector2i, bool] = {}
 ## Cache of the cells' terrain types (cell_terrain).
@@ -138,6 +158,7 @@ func add_water_override(resOverride: CityWaterOverride) -> void:
 	objRegion.add_water(resOverride)
 	dicBuilt.clear()
 	dicTerrain.clear()
+	dicRings.clear()
 	objMutex.unlock()
 	objAirports.clear()
 	objCountry.clear()
@@ -446,6 +467,150 @@ func avenue_crossing(intAvenueId: int, vc2iA: Vector2i, vc2iB: Vector2i) -> Vect
 		return Vector2(CityCellData.JunctionType.GIVE_WAY, 0.0)
 	if CitySettings.rand01([intLayoutSeed, 54, intAvenueId, _edge_id(vc2iA, vc2iB)]) < resSettings.fltRoundaboutChance:
 		return Vector2(CityCellData.JunctionType.ROUNDABOUT, resSettings.fltDiagonalWidth * 1.15)
+	return Vector2(CityCellData.JunctionType.LIGHTS, 0.0)
+
+
+## The roundabouts a district would record from its own roads alone: corners where it is the
+## lowest built one of the three, avenues crossing the borders it draws, and avenues ending or
+## crossing inside it. Some are too close to another one to stand (see rings_near). Cached.
+func _rings_wanted(vc2iCell: Vector2i) -> Array[Ring]:
+	var arrOut: Array[Ring] = []
+	objMutex.lock()
+	var bolKnown: bool = dicRings.has(vc2iCell)
+	if bolKnown:
+		arrOut.assign(dicRings[vc2iCell])
+	objMutex.unlock()
+	if bolKnown:
+		return arrOut
+	if cell_builds(vc2iCell):
+		var arrVor: Array = voronoi(vc2iCell)
+		var pckPoly: PackedVector2Array = arrVor[0]
+		var arrOthers: Array[Vector2i] = arrVor[1]
+		var intCount: int = pckPoly.size()
+		for intI: int in range(intCount):
+			var vc2iP: Vector2i = arrOthers[(intI + intCount - 1) % intCount]
+			var vc2iQ: Vector2i = arrOthers[intI]
+			if _corner_owner(vc2iCell, vc2iP, vc2iQ) == vc2iCell:
+				_want_ring(arrOut, vc2iCell, pckPoly[intI], corner_junction(vc2iCell, vc2iP, vc2iQ), 3, true)
+		var arrFull: Array = avenues_near(vc2iCell)
+		for intI: int in range(arrFull.size()):
+			var arrP: Array = arrFull[intI]
+			for vc2End: Vector2 in [arrP[0], arrP[1]]:
+				if CityGeom.contains_convex(pckPoly, vc2End):
+					_want_ring(arrOut, vc2iCell, vc2End, _avenue_end(), 3)
+			for intEdge: int in range(intCount):
+				var vc2iOther: Vector2i = arrOthers[intEdge]
+				if cell_builds(vc2iOther) and _less(vc2iOther, vc2iCell):
+					continue # The other cell draws this border.
+				var varBorder: Variant = CityGeom.segment_cross(arrP[0], arrP[1], pckPoly[intEdge], pckPoly[(intEdge + 1) % intCount])
+				if varBorder != null:
+					_want_ring(arrOut, vc2iCell, varBorder, avenue_crossing(int(arrP[2]), vc2iCell, vc2iOther), 4)
+			for intJ: int in range(intI + 1, arrFull.size()):
+				var arrQ: Array = arrFull[intJ]
+				var varCross: Variant = CityGeom.segment_cross(arrP[0], arrP[1], arrQ[0], arrQ[1])
+				if varCross != null and CityGeom.contains_convex(pckPoly, varCross):
+					_want_ring(arrOut, vc2iCell, varCross, _avenues_meet(arrP, arrQ), 4)
+	objMutex.lock()
+	if dicRings.size() > 50000:
+		dicRings.clear()
+	dicRings[vc2iCell] = arrOut
+	objMutex.unlock()
+	return arrOut
+
+
+## Adds a ring to the list if that is what vc2Type (JunctionType, radius) is, and it is on land.
+func _want_ring(arrOut: Array[Ring], vc2iCell: Vector2i, vc2At: Vector2, vc2Type: Vector2, intArms: int, bolCorner: bool = false) -> void:
+	if int(vc2Type.x) != CityCellData.JunctionType.ROUNDABOUT:
+		return
+	if objRegion.is_water(float(vc2iCell.x) * fltCell + vc2At.x, float(vc2iCell.y) * fltCell + vc2At.y):
+		return
+	var objRing: Ring = Ring.new()
+	objRing.vc2iOwner = vc2iCell
+	objRing.vc2At = vc2At
+	objRing.fltRadius = vc2Type.y
+	objRing.intArms = intArms
+	objRing.bolCorner = bolCorner
+	objRing.intRank = CitySettings.hash_ints([intLayoutSeed, 55, vc2iCell.x, vc2iCell.y, arrOut.size()])
+	arrOut.append(objRing)
+
+
+## The roundabouts that reach a district, in its local metres. Where several would lie over each
+## other (the corners of four districts can be a few metres apart, or an avenue can cross close
+## to one) only one stands (_ring_before). Every district round it works this out from the same ones, so
+## they all agree on which.
+func rings_near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Array[Ring]:
+	var arrAll: Array[Ring] = []
+	for intDy: int in range(-2, 3):
+		for intDx: int in range(-2, 3):
+			for objWanted: Ring in _rings_wanted(vc2iCell + Vector2i(intDx, intDy)):
+				var objRing: Ring = Ring.new()
+				objRing.vc2iOwner = objWanted.vc2iOwner
+				objRing.vc2At = objWanted.vc2At + Vector2(intDx, intDy) * fltCell
+				objRing.fltRadius = objWanted.fltRadius
+				objRing.intArms = objWanted.intArms
+				objRing.bolCorner = objWanted.bolCorner
+				objRing.intRank = objWanted.intRank
+				arrAll.append(objRing)
+	arrAll.sort_custom(_ring_before)
+	var arrStand: Array[Ring] = []
+	for objRing: Ring in arrAll:
+		var bolFree: bool = true
+		for objOther: Ring in arrStand:
+			if _rings_cross(objRing, objOther):
+				bolFree = false
+				break
+		if bolFree:
+			arrStand.append(objRing)
+	var fltReach: float = _ring_reach()
+	var arrOut: Array[Ring] = []
+	for objRing: Ring in arrStand:
+		if objRing.vc2iOwner == vc2iCell or CityGeom.contains_convex(pckPoly, objRing.vc2At) \
+				or CityGeom.closest_on_boundary(pckPoly, objRing.vc2At).distance_to(objRing.vc2At) < fltReach:
+			arrOut.append(objRing)
+	return arrOut
+
+
+## True if two roundabouts are too close to both stand.
+static func _rings_cross(objX: Ring, objY: Ring) -> bool:
+	return objX.vc2At.distance_to(objY.vc2At) < (objX.fltRadius + objY.fltRadius) * FLT_RING_APART
+
+
+## Which of two roundabouts gets the spot: one at a district corner, where the
+## most roads meet, then the bigger one.
+static func _ring_before(objX: Ring, objY: Ring) -> bool:
+	if objX.bolCorner != objY.bolCorner:
+		return objX.bolCorner
+	if objX.fltRadius != objY.fltRadius:
+		return objX.fltRadius > objY.fltRadius
+	return objX.intRank < objY.intRank
+
+
+## How far from a district a roundabout can be and still matter to it.
+func _ring_reach() -> float:
+	return resSettings.fltDiagonalWidth * 1.3 + resSettings.fltPavementWidth + 30.0
+
+
+## Which of the three districts at a corner records it: the lowest built one (vc2iCell, which is
+## built, if neither of the others is lower).
+func _corner_owner(vc2iCell: Vector2i, vc2iP: Vector2i, vc2iQ: Vector2i) -> Vector2i:
+	var vc2iOwner: Vector2i = vc2iCell
+	for vc2iC: Vector2i in [vc2iP, vc2iQ]:
+		if _less(vc2iC, vc2iOwner) and cell_builds(vc2iC):
+			vc2iOwner = vc2iC
+	return vc2iOwner
+
+
+## What an avenue ends in: Vector2(JunctionType, radius).
+func _avenue_end() -> Vector2:
+	return Vector2(CityCellData.JunctionType.ROUNDABOUT, resSettings.fltDiagonalWidth * 1.1)
+
+
+## What two avenues ([start, end, id]) crossing each other make: Vector2(JunctionType, radius).
+func _avenues_meet(arrP: Array, arrQ: Array) -> Vector2:
+	var vc2DirP: Vector2 = (arrP[1] - arrP[0]).normalized()
+	var vc2DirQ: Vector2 = (arrQ[1] - arrQ[0]).normalized()
+	if absf(vc2DirP.dot(vc2DirQ)) < 0.9:
+		return Vector2(CityCellData.JunctionType.ROUNDABOUT, resSettings.fltDiagonalWidth * 1.3)
 	return Vector2(CityCellData.JunctionType.LIGHTS, 0.0)
 
 
@@ -806,6 +971,10 @@ func _make_ground(objData: CityCellData) -> void:
 ## The district's border roads (the ones this cell draws), border junctions, and how far
 ## each outline edge is inset for the blocks (half the road there).
 func _make_border_roads(objData: CityCellData) -> PackedFloat32Array:
+	# Roundabouts first, so whatever is very close to one becomes part of it.
+	for objRing: Ring in rings_near(objData.vc2iCell, objData.pckPolygon):
+		_add_junction_to(objData.arrJunctions if objRing.vc2iOwner == objData.vc2iCell else objData.arrNearJunctions,
+			objRing.vc2At, CityCellData.JunctionType.ROUNDABOUT, objRing.fltRadius, objRing.intArms)
 	var pckInsets: PackedFloat32Array = PackedFloat32Array()
 	var intCount: int = objData.pckPolygon.size()
 	var vc2iCell: Vector2i = objData.vc2iCell
@@ -833,15 +1002,8 @@ func _make_border_roads(objData: CityCellData) -> PackedFloat32Array:
 	for intI: int in range(intCount):
 		var vc2iP: Vector2i = objData.arrNeighbours[(intI + intCount - 1) % intCount]
 		var vc2iQ: Vector2i = objData.arrNeighbours[intI]
-		var vc2iOwner: Vector2i = vc2iCell
-		for vc2iC: Vector2i in [vc2iP, vc2iQ]:
-			if _less(vc2iC, vc2iOwner) and cell_builds(vc2iC):
-				vc2iOwner = vc2iC
-		var vc2Type: Vector2 = corner_junction(vc2iCell, vc2iP, vc2iQ)
-		if vc2iOwner != vc2iCell:
-			_add_junction_to(objData.arrNearJunctions, objData.pckPolygon[intI], int(vc2Type.x), vc2Type.y, 3)
-			continue
-		_add_junction(objData, objData.pckPolygon[intI], int(vc2Type.x), vc2Type.y, 3)
+		var bolOwn: bool = _corner_owner(vc2iCell, vc2iP, vc2iQ) == vc2iCell
+		_add_meeting(objData, bolOwn, objData.pckPolygon[intI], corner_junction(vc2iCell, vc2iP, vc2iQ), 3)
 	return pckInsets
 
 
@@ -857,19 +1019,18 @@ func _make_diagonals(objData: CityCellData, dicAvenues: Dictionary) -> Array:
 	var pckPoly: PackedVector2Array = objData.pckPolygon
 	var intCount: int = pckPoly.size()
 	var fltWidth: float = resSettings.fltDiagonalWidth
-	var fltReach: float = fltWidth * 1.3 + resSettings.fltPavementWidth + 30.0
+	var fltReach: float = _ring_reach()
 	for intAv: int in range(arrFull.size()):
 		var arrAvenue: Array = arrFull[intAv]
 		var vc2A: Vector2 = arrAvenue[0]
 		var vc2B: Vector2 = arrAvenue[1]
 		var intAvenueId: int = int(arrAvenue[2])
 		dicAvenues[intAvenueId] = [vc2A, vc2B]
-		# Ends inside this district: a roundabout; just outside: its ring may reach here.
+		# Ends inside this district, or close to it.
 		for vc2End: Vector2 in [vc2A, vc2B]:
-			if CityGeom.contains_convex(pckPoly, vc2End):
-				_add_junction(objData, vc2End, CityCellData.JunctionType.ROUNDABOUT, fltWidth * 1.1, 3)
-			elif CityGeom.closest_on_boundary(pckPoly, vc2End).distance_to(vc2End) < fltReach:
-				_add_junction_to(objData.arrNearJunctions, vc2End, CityCellData.JunctionType.ROUNDABOUT, fltWidth * 1.1, 3)
+			var bolEndInside: bool = CityGeom.contains_convex(pckPoly, vc2End)
+			if bolEndInside or CityGeom.closest_on_boundary(pckPoly, vc2End).distance_to(vc2End) < fltReach:
+				_add_meeting(objData, bolEndInside, vc2End, _avenue_end(), 3)
 		var pckPiece: PackedVector2Array = CityGeom.clip_segment_convex(vc2A, vc2B, pckPoly)
 		if pckPiece.size() < 2 or pckPiece[0].distance_to(pckPiece[1]) < 1.0:
 			continue
@@ -890,10 +1051,7 @@ func _make_diagonals(objData: CityCellData, dicAvenues: Dictionary) -> Array:
 			if varCross == null:
 				continue
 			var vc2Type: Vector2 = avenue_crossing(intAvenueId, objData.vc2iCell, vc2iOther)
-			if cell_builds(vc2iOther) and _less(vc2iOther, objData.vc2iCell):
-				_add_junction_to(objData.arrNearJunctions, varCross, int(vc2Type.x), vc2Type.y, 4)
-			else:
-				_add_junction(objData, varCross, int(vc2Type.x), vc2Type.y, 4)
+			_add_meeting(objData, not (cell_builds(vc2iOther) and _less(vc2iOther, objData.vc2iCell)), varCross, vc2Type, 4)
 	# Two diagonals crossing inside this district (or close enough for the ring to reach).
 	for intI: int in range(arrFull.size()):
 		for intJ: int in range(intI + 1, arrFull.size()):
@@ -905,15 +1063,20 @@ func _make_diagonals(objData: CityCellData, dicAvenues: Dictionary) -> Array:
 			var bolInside: bool = CityGeom.contains_convex(pckPoly, varCross)
 			if not bolInside and CityGeom.closest_on_boundary(pckPoly, varCross).distance_to(varCross) > fltReach:
 				continue
-			var vc2DirP: Vector2 = (arrP[1] - arrP[0]).normalized()
-			var vc2DirQ: Vector2 = (arrQ[1] - arrQ[0]).normalized()
-			var intType: int = CityCellData.JunctionType.ROUNDABOUT if absf(vc2DirP.dot(vc2DirQ)) < 0.9 else CityCellData.JunctionType.LIGHTS
-			var fltRadius: float = fltWidth * 1.3 if intType == CityCellData.JunctionType.ROUNDABOUT else 0.0
-			if bolInside:
-				_add_junction(objData, varCross, intType, fltRadius, 4)
-			else:
-				_add_junction_to(objData.arrNearJunctions, varCross, intType, fltRadius, 4)
+			_add_meeting(objData, bolInside, varCross, _avenues_meet(arrP, arrQ), 4)
 	return arrPieces
+
+
+## Adds what big roads make where they meet (vc2Type: JunctionType, radius), to this district's own
+## junctions or its near ones. The roundabouts are in already (rings_near): whatever meets on one is
+## part of it, and one that gave way to another further off becomes lights.
+func _add_meeting(objData: CityCellData, bolOwn: bool, vc2At: Vector2, vc2Type: Vector2, intArms: int) -> void:
+	if _on_ring(objData.arrJunctions, vc2At) or _on_ring(objData.arrNearJunctions, vc2At):
+		return
+	var intType: int = int(vc2Type.x)
+	if intType == CityCellData.JunctionType.ROUNDABOUT:
+		intType = CityCellData.JunctionType.LIGHTS
+	_add_junction_to(objData.arrJunctions if bolOwn else objData.arrNearJunctions, vc2At, intType, 0.0, intArms)
 
 
 func _add_junction(objData: CityCellData, vc2At: Vector2, intType: int, fltRadius: float, intArms: int) -> void:
@@ -924,7 +1087,7 @@ func _add_junction(objData: CityCellData, vc2At: Vector2, intType: int, fltRadiu
 ## bigger kind wins.
 static func _add_junction_to(arrList: Array[CityCellData.Junction], vc2At: Vector2, intType: int, fltRadius: float, intArms: int) -> void:
 	for objOld: CityCellData.Junction in arrList:
-		if objOld.vc2Position.distance_to(vc2At) < 8.0:
+		if objOld.vc2Position.distance_to(vc2At) < FLT_MERGE:
 			if intType > objOld.intType:
 				objOld.intType = intType
 				objOld.fltRadius = maxf(objOld.fltRadius, fltRadius)
@@ -1109,10 +1272,26 @@ func _make_virtual_roads(objData: CityCellData, dicAvenues: Dictionary) -> void:
 func _finish_near_junctions(objData: CityCellData) -> void:
 	var arrExtra: Array[CityCellData.Junction] = objData.arrNearJunctions
 	objData.arrNearJunctions = []
+	# Roundabouts first: whatever else is on one is part of it, and gets no lights of its own.
+	for arrList: Array[CityCellData.Junction] in [objData.arrJunctions, arrExtra]:
+		for objJunction: CityCellData.Junction in arrList:
+			if objJunction.fltRadius > 0.0:
+				objData.arrNearJunctions.append(objJunction)
+	var arrRings: Array[CityCellData.Junction] = objData.arrNearJunctions.duplicate()
 	for objJunction: CityCellData.Junction in objData.arrJunctions:
-		objData.arrNearJunctions.append(objJunction)
+		if objJunction.fltRadius <= 0.0 and not _on_ring(arrRings, objJunction.vc2Position):
+			objData.arrNearJunctions.append(objJunction)
 	for objJunction: CityCellData.Junction in arrExtra:
-		_add_junction_to(objData.arrNearJunctions, objJunction.vc2Position, objJunction.intType, objJunction.fltRadius, objJunction.intArms)
+		if objJunction.fltRadius <= 0.0 and not _on_ring(arrRings, objJunction.vc2Position):
+			_add_junction_to(objData.arrNearJunctions, objJunction.vc2Position, objJunction.intType, 0.0, objJunction.intArms)
+
+
+## True if a spot is on one of the roundabouts in a list of junctions, or right by its edge.
+static func _on_ring(arrList: Array[CityCellData.Junction], vc2At: Vector2) -> bool:
+	for objJunction: CityCellData.Junction in arrList:
+		if objJunction.fltRadius > 0.0 and objJunction.vc2Position.distance_to(vc2At) < objJunction.fltRadius + FLT_MERGE:
+			return true
+	return false
 
 
 static func _nearest_edge(pckPoly: PackedVector2Array, vc2P: Vector2) -> int:
