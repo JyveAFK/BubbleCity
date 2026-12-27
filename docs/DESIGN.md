@@ -1054,7 +1054,8 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   wall and rolled them up it: `CarController._stop_wall_climb`.
 - **Kerbs** (Jyve 2026-12-27; tested in Godot in the cloud): to the car's ball a kerb's edge is a steep little ramp, which
   threw it up to 3.6 m high at 100 km/h. `CarController._stop_kerb_hop` lets it rise only to the kerb's top (steps up to
-  `fltKerbHeight`, 0.35 m). Ramps still throw it.
+  `fltKerbHeight`, 0.35 m). Ramps still throw it. On foot, `WalkController._step_up` carries you over a kerb or stairs
+  without losing speed, and the model and camera ease over the edge.
 - **Not through the world** (Jyve 2026-12-27; tested in Godot in the cloud): open water has no solid bed, so a
   falling hoverbike is stopped at the surface however fast it comes down. Anyone below the ground or the
   water with nothing solid under them is put back within about a quarter of a second (`CityPlayer._catch_fall`): the

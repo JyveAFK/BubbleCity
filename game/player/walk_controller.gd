@@ -45,6 +45,13 @@ var cbWaterHeight: Callable = Callable()
 const FLT_SWIM_FROM: float = 0.9
 const FLT_SWIM_TO: float = 0.7
 
+## Dropping more than this in one tick while on the ground is a step down, metres.
+const FLT_STEP_DOWN: float = 0.05
+## Looks this much further than one tick's walk for a step, metres.
+const FLT_STEP_REACH: float = 0.02
+## How quickly the model catches up after a step, a second.
+const FLT_STEP_EASE: float = 18.0
+
 var bolSwimming: bool = false
 var bolClimbing: bool = false
 ## True while swimming against something too high to climb.
@@ -58,6 +65,9 @@ var _fltStride: float = 0.0
 var _arrLimbs: Array[Node3D] = []
 var _trnModel: Transform3D = Transform3D.IDENTITY
 var _fltTime: float = 0.0
+## How far the model still is over the body after a step, metres (below 0 after a step up).
+var _fltStepEase: float = 0.0
+var _bolStepping: bool = false
 ## 0 treading water, upright, to 1 stretched out.
 var _fltProne: float = 0.0
 var _fltClimb: float = 0.0
@@ -121,9 +131,12 @@ func _physics_process(fltDelta: float) -> void:
 	elif bolJump:
 		fltUp = fltJumpSpeed
 	velocity = Vector3(vc3Flat.x, fltUp, vc3Flat.z)
-	if vc3Want.length() > 0.3 and is_on_wall() and fltUp <= 0.0:
-		_step_up(vc3Want.normalized())
-	move_and_slide()
+	if vc3Want.length() <= 0.3 or fltUp > 0.0 or not _step_up(vc3Flat, fltDelta):
+		var fltFrom: float = global_position.y
+		move_and_slide()
+		if bolFloor and is_on_floor() and fltFrom - global_position.y > FLT_STEP_DOWN:
+			_fltStepEase += fltFrom - global_position.y
+	_ease_step(fltDelta)
 	fltSpeed = Vector2(velocity.x, velocity.z).length()
 	if vc3Move.length() > 0.1:
 		fltHeading = lerp_angle(fltHeading, atan2(-vc3Move.x, -vc3Move.z), 1.0 - exp(-fltTurnRate * fltDelta))
@@ -131,22 +144,65 @@ func _physics_process(fltDelta: float) -> void:
 	_swing(fltDelta)
 
 
-## Something low in the way (a kerb, a step): lifts the body just over it, if there is room and
-## somewhere to stand on top.
-func _step_up(vc3Way: Vector3) -> void:
-	var vc3Lift: Vector3 = Vector3.UP * fltStepHeight
-	var vc3Ahead: Vector3 = vc3Way * (fltRadius + 0.05)
-	if test_move(global_transform, vc3Lift):
-		return
-	var trnUp: Transform3D = global_transform.translated(vc3Lift)
-	if test_move(trnUp, vc3Ahead):
-		return
+## Something low in the way (a kerb, a step): moves the body along and up over its edge without
+## losing speed, if there is room and somewhere to stand on top. The capsule's round end makes the
+## rise gradual. Returns false, having moved nothing, if this isn't such a step.
+func _step_up(vc3Flat: Vector3, fltDelta: float) -> bool:
+	var bolWasStepping: bool = _bolStepping
+	_bolStepping = false
+	var vc3Motion: Vector3 = vc3Flat * fltDelta
+	# Along the ground: on a sloping street the ground itself isn't in the way.
+	var vc3Along: Vector3 = vc3Motion
+	if is_on_floor():
+		vc3Along.y = -(get_floor_normal().x * vc3Motion.x + get_floor_normal().z * vc3Motion.z) / get_floor_normal().y
 	var objHit: KinematicCollision3D = KinematicCollision3D.new()
-	if not test_move(trnUp.translated(vc3Ahead), -vc3Lift, objHit) or objHit.get_normal().y < cos(floor_max_angle):
-		return
+	# A little further than it goes, not to stop just short of the edge and bump it.
+	if not test_move(global_transform, vc3Along + vc3Along.normalized() * FLT_STEP_REACH, objHit, safe_margin, false, 4):
+		return false
+	var vc3Edge: Vector3 = objHit.get_normal()
+	for intI: int in range(1, objHit.get_collision_count()):
+		if objHit.get_normal(intI).y < vc3Edge.y:
+			vc3Edge = objHit.get_normal(intI)
+	# A slope is walked up as usual, but once on a step's edge, stay with it until over the top.
+	if not bolWasStepping and vc3Edge.y >= cos(floor_max_angle):
+		return false
+	var vc3Into: Vector3 = Vector3(-vc3Edge.x, 0.0, -vc3Edge.z).normalized()
+	if vc3Into.dot(vc3Flat) <= 0.0:
+		return false
+	var vc3Lift: Vector3 = Vector3.UP * fltStepHeight
+	var vc3Top: Vector3 = global_position + objHit.get_travel() + vc3Into * (fltRadius + 0.05)
+	var dicTop: Dictionary = _ray(vc3Top + vc3Lift, vc3Top)
+	if dicTop.is_empty() or (dicTop["normal"] as Vector3).y < cos(floor_max_angle):
+		return false
+	if test_move(global_transform, vc3Lift) or test_move(global_transform.translated(vc3Lift), vc3Motion):
+		return false
+	# Down onto the edge, or, if the street falls away before it, onto that.
+	if not test_move(global_transform.translated(vc3Lift + vc3Motion), -vc3Lift * 1.25, objHit):
+		return false
 	var fltRise: float = fltStepHeight + objHit.get_travel().y
-	if fltRise > 0.02:
-		global_position.y += fltRise + 0.01
+	global_position += vc3Motion + Vector3.UP * fltRise
+	velocity = vc3Flat
+	_fltStepEase -= fltRise
+	_bolStepping = true
+	return true
+
+
+## The model catches up with a step over a few frames, rather than jumping with the body.
+func _ease_step(fltDelta: float) -> void:
+	if is_zero_approx(_fltStepEase):
+		return
+	_fltStepEase *= exp(-FLT_STEP_EASE * fltDelta)
+	if absf(_fltStepEase) < 0.002:
+		_fltStepEase = 0.0
+	if nodModel != null:
+		nodModel.transform = _trnModel.translated(Vector3.UP * _fltStepEase)
+
+
+## Where the feet are drawn: like the body, but smooth over kerbs and steps. For a camera to follow.
+func feet_drawn() -> Vector3:
+	if nodModel == null or bolSwimming or bolClimbing:
+		return get_global_transform_interpolated().origin
+	return nodModel.get_global_transform_interpolated() * _trnModel.affine_inverse().origin
 
 
 ## Swings the legs and arms with the distance walked.
@@ -186,6 +242,7 @@ func _set_swimming(bolOn: bool) -> void:
 	if bolOn == bolSwimming:
 		return
 	bolSwimming = bolOn
+	_fltStepEase = 0.0
 	if bolOn:
 		motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 		# The water breaks the fall.
