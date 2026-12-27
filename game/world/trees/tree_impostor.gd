@@ -31,6 +31,8 @@ var use_normals: bool = true
 @export var opaque: PackedFloat32Array
 ## Seconds the bake took.
 @export var bake_seconds := 0.0
+## What it was baked from, for one saved on disk (CityTrees.bake_key).
+@export var bake_key: String = ""
 
 
 func frame_count() -> int:
