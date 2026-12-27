@@ -24,6 +24,9 @@ const INT_SHOWN: int = 3
 const INT_LAMP: int = 1
 const INT_HEADLIGHT: int = 2
 const INT_MIXES: int = 4
+const STR_MIXES: Array[String] = ["no lamps", "a lamp", "a headlight", "a lamp and a headlight"]
+## How many of the slowest materials are printed.
+const INT_SLOWEST: int = 8
 
 var nodCamera: Camera3D
 var nodWorld: Node
@@ -40,6 +43,17 @@ var arrShown: Array[Array] = []
 var intAll: int = 0
 var dicSeen: Dictionary[String, bool] = {}
 var mshBox: BoxMesh = BoxMesh.new()
+## For LoadTimings: when it started, when the frame being drawn began to be drawn (Time.get_ticks_usec), all
+## drawing so far, and what each thing's first frame took: [milliseconds to draw it, what it is, milliseconds
+## until the next frame].
+var intStartedUs: int = 0
+var intDrawUs: int = 0
+var fltDrawnMs: float = 0.0
+var arrTook: Array[Array] = []
+## What is drawn for the first time in this frame, or empty.
+var strDrawing: String = ""
+## True until the last of arrTook has its time until the next frame.
+var bolTiming: bool = false
 
 
 static func is_needed() -> bool:
@@ -59,6 +73,9 @@ func setup(nodWorldIn: Node, nodCameraIn: Camera3D, nodSunIn: DirectionalLight3D
 
 func start() -> void:
 	bolRunning = true
+	intStartedUs = Time.get_ticks_usec()
+	RenderingServer.frame_pre_draw.connect(_before_draw)
+	RenderingServer.frame_post_draw.connect(_after_draw)
 	intMask = nodCamera.cull_mask
 	nodCamera.cull_mask = INT_LAYER
 	# A camera only lights with what it sees, and the Sun is in every mix.
@@ -78,12 +95,15 @@ func progress() -> float:
 func progress_text() -> String:
 	if bolDone:
 		return "done"
-	return "waiting" if intAll == 0 else "%d of %d" % [intAll - arrTodo.size(), intAll]
+	return "waiting" if intAll == 0 else "%d%% (%d of %d)" % [floori(progress() * 100.0), intAll - arrTodo.size(), intAll]
 
 
 ## Lets the camera see the city again. Also when it is cut short.
 func finish() -> void:
 	if bolRunning:
+		RenderingServer.frame_pre_draw.disconnect(_before_draw)
+		RenderingServer.frame_post_draw.disconnect(_after_draw)
+		_note_times()
 		nodCamera.cull_mask = intMask
 		if nodSun != null:
 			nodSun.layers = intSunLayers
@@ -92,6 +112,33 @@ func finish() -> void:
 	for nodLeft: GeometryInstance3D in arrTodo:
 		nodLeft.free()
 	arrTodo.clear()
+
+
+func _before_draw() -> void:
+	var intNow: int = Time.get_ticks_usec()
+	if bolTiming:
+		arrTook.back()[2] = float(intNow - intDrawUs) / 1000.0
+		bolTiming = false
+	intDrawUs = intNow
+
+
+func _after_draw() -> void:
+	var fltMs: float = float(Time.get_ticks_usec() - intDrawUs) / 1000.0
+	fltDrawnMs += fltMs
+	if strDrawing != "":
+		arrTook.append([fltMs, strDrawing, 0.0])
+		bolTiming = true
+	strDrawing = ""
+
+
+## The drawing is where the shaders are prepared. The rest is waiting for the browser to show each frame, and
+## the loading steps that run meanwhile.
+func _note_times() -> void:
+	LoadTimings.note("Materials ready (%d of %d): took %.2f s, of which drawing %.2f s" % [intAll - arrTodo.size(), intAll,
+		LoadTimings.seconds_since(intStartedUs), fltDrawnMs / 1000.0])
+	arrTook.sort_custom(func(arrA: Array, arrB: Array) -> bool: return float(arrA[0]) > float(arrB[0]))
+	for arrOne: Array in arrTook.slice(0, INT_SLOWEST):
+		LoadTimings.note("  slow material: %s: %.0f ms to draw, %.0f ms until the next frame" % [arrOne[1], float(arrOne[0]), float(arrOne[2])])
 
 
 func _exit_tree() -> void:
@@ -118,6 +165,7 @@ func _process(_fltDelta: float) -> void:
 		return
 	var nodNext: GeometryInstance3D = arrTodo.pop_front()
 	add_child(nodNext)
+	strDrawing = String(nodNext.get_meta("what"))
 	arrShown.append([nodNext, INT_SHOWN])
 
 
@@ -164,7 +212,7 @@ func _gather() -> void:
 			nodText.text = "A"
 			nodText.font_size = 16
 			nodText.double_sided = bolBothSides
-			_add(nodText, intMix)
+			_add(nodText, intMix, "sign text")
 
 
 ## The materials the districts share, which may not have come in yet.
@@ -182,7 +230,7 @@ func _want_shared() -> void:
 
 func _want_mesh(nodFrom: GeometryInstance3D, mshFrom: Mesh, bolMany: bool) -> void:
 	if nodFrom.material_override != null:
-		_want(nodFrom.material_override, bolMany)
+		_want(nodFrom.material_override, bolMany, _user(nodFrom))
 		return
 	if mshFrom == null:
 		return
@@ -191,11 +239,18 @@ func _want_mesh(nodFrom: GeometryInstance3D, mshFrom: Mesh, bolMany: bool) -> vo
 		if nodFrom is MeshInstance3D:
 			matUsed = (nodFrom as MeshInstance3D).get_active_material(intI)
 		if matUsed != null:
-			_want(matUsed, bolMany)
+			_want(matUsed, bolMany, _user(nodFrom))
+
+
+## A node made in script often has no name of its own; its parent's then says more.
+static func _user(nodFrom: Node) -> String:
+	var strOwn: String = nodFrom.name
+	return strOwn if not strOwn.begins_with("@") or nodFrom.get_parent() == null else String(nodFrom.get_parent().name)
 
 
 ## bolMany: as drawn by a MultiMesh, which needs programs of its own.
-func _want(matIn: Material, bolMany: bool) -> void:
+## strUser: whose it is, for the timings.
+func _want(matIn: Material, bolMany: bool, strUser: String = "the districts") -> void:
 	if not _is_new("%s %s" % [_key(matIn), bolMany]):
 		return
 	for intMix: int in range(INT_MIXES):
@@ -215,7 +270,7 @@ func _want(matIn: Material, bolMany: bool) -> void:
 			nodOut = MeshInstance3D.new()
 			(nodOut as MeshInstance3D).mesh = mshBox
 		nodOut.material_override = matIn
-		_add(nodOut, intMix)
+		_add(nodOut, intMix, _label(matIn, strUser) + (", many at once" if bolMany else ""))
 
 
 func _want_particles(nodFrom: GPUParticles3D) -> void:
@@ -228,10 +283,20 @@ func _want_particles(nodFrom: GPUParticles3D) -> void:
 		nodOut.process_material = nodFrom.process_material
 		nodOut.draw_pass_1 = nodFrom.draw_pass_1
 		nodOut.visibility_aabb = AABB(Vector3.ONE * -0.2, Vector3.ONE * 0.4)
-		_add(nodOut, intMix)
+		_add(nodOut, intMix, _label(matLook, _user(nodFrom)) + ", particles")
 
 
-func _add(nodOut: GeometryInstance3D, intMix: int) -> void:
+## What a material is called in the timings: its shader's or its own file, or else its kind and who uses it.
+static func _label(matIn: Material, strUser: String) -> String:
+	var strPath: String = matIn.resource_path
+	if matIn is ShaderMaterial and (matIn as ShaderMaterial).shader != null:
+		strPath = (matIn as ShaderMaterial).shader.resource_path
+	return strPath.get_file() if strPath != "" else "%s on %s" % [matIn.get_class(), strUser]
+
+
+## strWhat: for the timings.
+func _add(nodOut: GeometryInstance3D, intMix: int, strWhat: String) -> void:
+	nodOut.set_meta("what", "%s, with %s" % [strWhat, STR_MIXES[intMix]])
 	nodOut.layers = INT_LAYER
 	nodOut.position = _spot(intMix)
 	arrTodo.append(nodOut)
