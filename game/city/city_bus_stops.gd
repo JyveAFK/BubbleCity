@@ -19,7 +19,7 @@ const FLT_BENCH_BACK: float = 4.6
 const FLT_BENCH_IN: float = 1.7
 const STR_BENCH: String = "bench"
 ## Kept clear of where another road meets it, from that road's edge to the bay, and of roundabouts, metres.
-const FLT_JUNCTION: float = 14.0
+const FLT_JUNCTION: float = 18.0
 ## A piece of road shorter than this has none, metres.
 const FLT_SHORTEST: float = 90.0
 ## Spots tried this far apart, metres.
@@ -89,7 +89,12 @@ static func plan(objData: CityCellData, objLayout: CityLayout) -> void:
 					continue
 				if not bolLooked:
 					bolLooked = true
-					pckBlocked = _blocked(objData, objRoad, arrOthers)
+					var arrMeet: Array[CityCellData.Road] = arrOthers
+					var arrCross: Array[CityCellData.Junction] = objData.arrJunctions + objData.arrNearJunctions
+					if not bolOurs:
+						# The streets on its far side are the neighbour's, and only the one who draws it knew of them.
+						arrMeet = arrOthers + objLayout.border_stubs(objData, objData.arrNeighbours[objRoad.intBorderEdge], arrCross)
+					pckBlocked = _blocked(objRoad, arrMeet, arrCross)
 				var fltMid: float = fltLong * (float(intPart) + 0.5) / float(intParts)
 				var fltReach: float = fltLong * 0.5 / float(intParts)
 				var intTries: int = floori(fltReach / FLT_TRY)
@@ -112,7 +117,7 @@ static func plan(objData: CityCellData, objLayout: CityLayout) -> void:
 
 
 ## The stretches of a road that other roads and roundabouts take, metres along it: from, to.
-static func _blocked(objData: CityCellData, objRoad: CityCellData.Road, arrOthers: Array[CityCellData.Road]) -> PackedVector2Array:
+static func _blocked(objRoad: CityCellData.Road, arrOthers: Array[CityCellData.Road], arrCross: Array[CityCellData.Junction]) -> PackedVector2Array:
 	var pckOut: PackedVector2Array = PackedVector2Array()
 	var vc2D: Vector2 = objRoad.direction()
 	var fltHalf: float = objRoad.fltWidth * 0.5
@@ -141,7 +146,7 @@ static func _blocked(objData: CityCellData, objRoad: CityCellData.Road, arrOther
 		var fltS: float = ((varCross as Vector2) - objRoad.vc2A).dot(vc2D)
 		var fltWide: float = (objOther.fltWidth * 0.5 + fltHalf * absf(vc2D.dot(vc2Q))) / fltSin + (4.0 if objOther.intClass == CityCellData.RoadClass.ALLEY else FLT_JUNCTION)
 		pckOut.append(Vector2(fltS - fltWide, fltS + fltWide))
-	for objJunction: CityCellData.Junction in objData.arrJunctions + objData.arrNearJunctions:
+	for objJunction: CityCellData.Junction in arrCross:
 		var vc2Off: Vector2 = objJunction.vc2Position - objRoad.vc2A
 		var fltRound: float = maxf(objJunction.fltRadius, 5.0)
 		if absf(vc2D.cross(vc2Off)) < fltHalf + fltRound:

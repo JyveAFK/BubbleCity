@@ -40,8 +40,8 @@ const STR_PATH: String = "res://game/traffic/traffic_settings.tres"
 @export var arrBands: Array[TrafficBand] = []
 
 @export_group("Looks")
-## Your own models by TrafficModels.Kind, facing -Z with the origin on the ground (left empty: the
-## placeholder). They keep their own materials.
+## Used when the Models dock (OwnModels) has none of yours, by TrafficModels.Kind: facing -Z with the
+## origin on the ground, keeping their own materials. Left empty: the placeholder.
 @export var arrMeshes: Array[Mesh] = []
 ## The nearest cars to have real headlights that light the road; the others only look as if.
 @export_range(0, 16) var intHeadlights: int = 4

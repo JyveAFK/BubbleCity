@@ -36,6 +36,8 @@ var pckTrack: PackedVector2Array = PackedVector2Array()
 var fltDriven: float = 0.0
 ## Buses: seconds left at the stop it stands at.
 var fltAtStop: float = 0.0
+## How far it had driven (fltDriven) when it left the last one.
+var fltLeftStop: float = -INF
 ## Whether it is pulling in to a stop, or stands at one.
 var bolStopping: bool = false
 ## The band it belongs to (TrafficSettings.arrBands), or null and -1 for ordinary traffic.

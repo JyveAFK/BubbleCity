@@ -5,7 +5,7 @@ extends RefCounted
 ## jetski's its middle at the waterline.
 ## The names matter: CarController spins and steers nodes with "wheel" in their names,
 ## WalkController swings the limbs, MicrolightController turns "Propeller" and swings "Trike", and CityPlayer shows "Rider" only while someone is on.
-## Each vehicle carries a "Headlight" (SpotLight3D). Swap in your own by CityPlayer's slots.
+## Each vehicle carries a "Headlight" (SpotLight3D). Swap in your own with the Models dock (OwnModels).
 
 const COL_JACKET: Color = Color(0.85, 0.2, 0.15)
 const COL_TROUSERS: Color = Color(0.12, 0.13, 0.2)
@@ -23,6 +23,22 @@ const COL_GLASS: Color = Color(0.05, 0.08, 0.11)
 const COL_HEADLIGHT: Color = Color(1.0, 0.95, 0.82)
 const COL_TAIL: Color = Color(1.0, 0.08, 0.05)
 const COL_GLOW: Color = Color(0.2, 0.85, 1.0)
+
+
+## By CityPlayer.Mode.
+static func make(intMode: int) -> Node3D:
+	match intMode:
+		CityPlayer.Mode.FOOT:
+			return person()
+		CityPlayer.Mode.BICYCLE:
+			return bicycle()
+		CityPlayer.Mode.HOVERBIKE:
+			return hoverbike()
+		CityPlayer.Mode.JETSKI:
+			return jetski()
+		CityPlayer.Mode.MICROLIGHT:
+			return microlight()
+	return car()
 
 
 static func person() -> Node3D:

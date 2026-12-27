@@ -56,7 +56,7 @@ void fragment() {
 		lit = (lamps & 8) != 0 && beat >= 0.5 ? quick * police_glow : 0.0;
 	} else if (part == 8) {
 		lit = underglow;
-	} else if (part == 10) {
+	} else if (part >= 10) {
 		lit = inside_glow;
 	}
 	EMISSION = scene_colour(body * lit);

@@ -21,7 +21,9 @@ const FLT_CONFLICT_TRAILER: float = 1.6
 ## within this, metres.
 const FLT_STOP_SEEN: float = 90.0
 const FLT_STOP_PULLS_IN: float = 38.0
-const FLT_STOP_THERE: float = 0.8
+const FLT_STOP_THERE: float = 1.5
+## Having left one, it passes any other this near, metres.
+const FLT_STOP_NEXT: float = 25.0
 ## The hardest anyone brakes, metres a second squared.
 const FLT_BRAKE_MAX: float = 9.0
 ## About how fast cars go round a roundabout, radians a second.
@@ -80,7 +82,9 @@ static func _plan(objCar: TrafficCar, objGraph: TrafficGraph) -> void:
 		objCar.intNextLane = 0 if objGraph.ring_inside(objCar.intEdge, objCar.intNext) else intLast
 	elif objCar.intAfter >= 0:
 		objCar.intNextLane = _lane_wanted(objGraph, objCar.intNext, objCar.intAfter, objCar.intNextLane)
-	objCar.objTurn = objGraph.turn(objCar.intEdge, objEdge.pckLanes[objCar.intLane], objCar.intNext, objNext.pckLanes[objCar.intNextLane])
+	if objCar.objTrailer != null and float(objCar.intTurns) * objGraph.fltKeep > 0.0 and objGraph.arrJunctions[objEdge.intTo].fltRing <= 0.0:
+		objCar.intNextLane = 0 # Round a tight corner a lorry swings out into the inside lane.
+	objCar.objTurn = objGraph.turn(objCar.intEdge, objEdge.pckLanes[objCar.intLane], objCar.intNext, objNext.pckLanes[objCar.intNextLane], objCar.is_long())
 
 
 ## 1: right, -1: left, 0: straight on.
@@ -123,6 +127,8 @@ static func _choose(objCar: TrafficCar, objGraph: TrafficGraph, intFrom: int) ->
 			if not objOut.bolHighway:
 				if objOut.fltSpeed > 11.0:
 					fltWeight *= 6.0 if objCar.bolOvertakes else 2.0
+				if objCar.intKind == TrafficModels.Kind.BUS and not objOut.pckStops.is_empty():
+					fltWeight *= 4.0
 				if objGraph.arrJunctions[objOut.intTo].pckOut.size() < 2:
 					fltWeight *= 0.02 # A dead end.
 		# Rather not into a queue.
@@ -218,7 +224,7 @@ static func _room(objCar: TrafficCar, nodTraffic: CityTraffic, fltSide: float) -
 ## The number of the next stop on this road, or -1.
 static func _stop_ahead(objCar: TrafficCar, objEdge: TrafficGraph.Edge) -> int:
 	for intI: int in range(objEdge.pckStops.size()):
-		if objEdge.pckStops[intI].x > objCar.fltS + FLT_STOP_THERE:
+		if objEdge.pckStops[intI].x > objCar.fltS and objCar.fltDriven > objCar.fltLeftStop + FLT_STOP_NEXT:
 			return intI
 	return -1
 
@@ -237,6 +243,7 @@ static func _for_stop(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: flo
 		if not _room(objCar, nodTraffic, fltLane):
 			objCar.fltAtStop = 0.5 # Waits for a gap.
 			return -objCar.fltBrake
+		objCar.fltLeftStop = objCar.fltDriven
 	objCar.bolStopping = false
 	if objCar.bolTurning or objCar.intLane < objCar.objPath.pckLanes.size() - 1:
 		return objCar.fltPull
@@ -250,12 +257,11 @@ static func _for_stop(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: flo
 	objCar.bolStopping = true
 	if fltTo < FLT_STOP_PULLS_IN:
 		objCar.fltSideTo = vc2Stop.y
-	var fltThere: float = fltTo - FLT_STOP_THERE
-	if fltThere < 0.6 and objCar.fltSpeed < 1.2:
+	if fltTo < FLT_STOP_THERE and objCar.fltSpeed < 2.6:
 		objCar.fltAtStop = randf_range(nodTraffic.resSettings.vc2StopSeconds.x, nodTraffic.resSettings.vc2StopSeconds.y)
 		return -objCar.fltBrake
 	# Slows evenly, to walking pace just before it.
-	var fltWish: float = sqrt(1.0 + 2.0 * 1.3 * maxf(fltThere - 0.4, 0.0))
+	var fltWish: float = sqrt(1.0 + 2.0 * 1.3 * maxf(fltTo - 1.0, 0.0))
 	return clampf((fltWish - objCar.fltSpeed) * 2.0, -FLT_BRAKE_MAX, objCar.fltPull)
 
 

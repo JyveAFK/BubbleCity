@@ -33,20 +33,12 @@ var _arrLit: Array[TrafficCar] = []
 func setup(nodTrafficIn: CityTraffic) -> void:
 	nodTraffic = nodTrafficIn
 	var resSettings: TrafficSettings = nodTraffic.resSettings
-	var matCar: ShaderMaterial = ShaderMaterial.new()
-	matCar.shader = load("res://game/traffic/traffic.gdshader") as Shader
-	var arrPaints: Array[Color] = TrafficModels.ARR_PAINT + TrafficModels.ARR_LOUD
-	arrPaints.resize(16)
-	matCar.set_shader_parameter("paints", PackedColorArray(arrPaints))
+	var matCar: ShaderMaterial = make_car_material()
 	var matPool: ShaderMaterial = ShaderMaterial.new()
 	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
 	for intKind: int in range(TrafficModels.ARR_SIZES.size()):
-		var mshKind: Mesh = resSettings.arrMeshes[intKind] if intKind < resSettings.arrMeshes.size() else null
-		if mshKind == null:
-			mshKind = TrafficModels.make(intKind, nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
-			mshKind.surface_set_material(0, matCar)
-			if mshKind.get_surface_count() > 1:
-				mshKind.surface_set_material(1, matPool)
+		var mshSlot: Mesh = resSettings.arrMeshes[intKind] if intKind < resSettings.arrMeshes.size() else null
+		var mshKind: Mesh = OwnModels.traffic(intKind, matCar, matPool, mshSlot, nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
 		var mmsKind: MultiMesh = MultiMesh.new()
 		mmsKind.transform_format = MultiMesh.TRANSFORM_3D
 		mmsKind.use_custom_data = true
@@ -89,6 +81,16 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 		arrBodies.append(nodBody)
 		arrBodyOf.append(null)
 	nodTraffic.nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: bolShifted = true)
+
+
+## What paints the cars and works their lights.
+static func make_car_material() -> ShaderMaterial:
+	var matOut: ShaderMaterial = ShaderMaterial.new()
+	matOut.shader = load("res://game/traffic/traffic.gdshader") as Shader
+	var arrPaints: Array[Color] = TrafficModels.ARR_PAINT + TrafficModels.ARR_LOUD
+	arrPaints.resize(16)
+	matOut.set_shader_parameter("paints", PackedColorArray(arrPaints))
+	return matOut
 
 
 ## Draws a car this frame, moving sideways at fltSideways, and its trailer.

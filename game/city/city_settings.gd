@@ -80,7 +80,7 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export_range(0.0, 1.0) var fltStreetLightsChance: float = 0.25
 ## Bus stops along the arterials and avenues (CityBusStops): each side of each stretch of about
 ## fltBusStopEvery metres has this chance of one, and each stop that chance of a bench. 0: none.
-@export_range(0.0, 1.0, 0.01) var fltBusStops: float = 0.7
+@export_range(0.0, 1.0, 0.01) var fltBusStops: float = 0.9
 @export var fltBusStopEvery: float = 320.0
 @export_range(0.0, 1.0, 0.01) var fltBusStopBenches: float = 0.5
 ## Traffic drives on the left (lanes, stop lines and signals mirrored). Off: on the right.

@@ -23,8 +23,7 @@ extends Node3D
 ## - Positions that must last (where to be put, the last safe spot) are world metres; the rest
 ##   are scene positions, moved with the floating origin.
 ##
-## Your own models: add a CityPlayer to world.tscn and fill its slots (see PlayerModels for
-## where the origins are and which node names matter).
+## Your own models: the Models dock (ModelOverride, see OwnModels and docs/OWN_MODELS.md).
 
 ## Something has knocked your vehicle (knock), changing its speed by this, metres a second.
 signal knocked(vc3Change: Vector3)
@@ -87,6 +86,7 @@ const FLT_CAM_SWIM_HEIGHT: float = 0.55
 ## two off the exact line, metres.
 const FLT_WATER_EDGE: float = 3.0
 
+## Used when the Models dock has none of yours.
 @export var scnPerson: PackedScene
 @export var scnBicycle: PackedScene
 @export var scnHoverbike: PackedScene
@@ -350,23 +350,7 @@ func make_bodies() -> void:
 	arrModels.clear()
 	for intI: int in range(Mode.size()):
 		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar, scnJetski, scnMicrolight][intI]
-		var nodModel: Node3D = null
-		if scnOwn != null:
-			nodModel = scnOwn.instantiate() as Node3D
-		else:
-			match intI:
-				Mode.FOOT:
-					nodModel = PlayerModels.person()
-				Mode.BICYCLE:
-					nodModel = PlayerModels.bicycle()
-				Mode.HOVERBIKE:
-					nodModel = PlayerModels.hoverbike()
-				Mode.JETSKI:
-					nodModel = PlayerModels.jetski()
-				Mode.MICROLIGHT:
-					nodModel = PlayerModels.microlight()
-				_:
-					nodModel = PlayerModels.car()
+		var nodModel: Node3D = OwnModels.player(intI, scnOwn)
 		arrModels.append(nodModel)
 		var nodBody: Node3D = _body(intI)
 		nodBody.add_child(nodModel)

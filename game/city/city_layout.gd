@@ -1079,30 +1079,38 @@ func _make_virtual_roads(objData: CityCellData, dicAvenues: Dictionary) -> void:
 			objData.arrVirtualRoads.append(objBorder)
 			continue
 		# This cell draws this border: where do the neighbour's streets meet it?
-		var arrVor: Array = voronoi(vc2iOther)
-		var pckOther: PackedVector2Array = arrVor[0]
-		var arrOtherNeighbours: Array[Vector2i] = []
-		arrOtherNeighbours.assign(arrVor[1])
-		var dicPlan: Dictionary = cell_plan(vc2iOther, pckOther)
-		var resStyle: CityDistrictStyle = dicPlan["res_style"]
-		var vc2Shift: Vector2 = Vector2(vc2iOther - objData.vc2iCell) * fltCell
-		for dicLine: Dictionary in _street_lines(vc2iOther, int(dicPlan["seed"]), pckOther, arrOtherNeighbours, dicPlan["grid"]):
-			var arrEdges: Array = dicLine["edges"]
-			var arrTypes: Array = dicLine["types"]
-			for intEnd: int in range(2):
-				if arrOtherNeighbours[int(arrEdges[intEnd])] != objData.vc2iCell:
-					continue
-				var vc2End: Vector2 = (dicLine["a"] if intEnd == 0 else dicLine["b"]) + vc2Shift
-				var vc2Far: Vector2 = (dicLine["b"] if intEnd == 0 else dicLine["a"]) + vc2Shift
-				var vc2In: Vector2 = (vc2Far - vc2End).normalized()
-				var objStub: CityCellData.Road = CityCellData.Road.new()
-				objStub.vc2A = vc2End + vc2In * 8.0
-				objStub.vc2B = vc2End - vc2In * 1.0
-				objStub.intClass = CityCellData.RoadClass.STREET
-				objStub.fltWidth = resStyle.fltStreetWidth
-				objStub.intRoadId = CitySettings.hash_ints([int(dicPlan["seed"]), 63, int(dicLine["axis"]), int(dicLine["k"])])
-				objData.arrVirtualRoads.append(objStub)
-				_add_junction_to(objData.arrNearJunctions, vc2End, int(arrTypes[intEnd]), 0.0, 3)
+		for objStub: CityCellData.Road in border_stubs(objData, vc2iOther, objData.arrNearJunctions):
+			objData.arrVirtualRoads.append(objStub)
+
+
+## The ends of a neighbour's streets on the border with it, as short roads. Their junctions go into arrJunctions.
+func border_stubs(objData: CityCellData, vc2iOther: Vector2i, arrJunctions: Array[CityCellData.Junction]) -> Array[CityCellData.Road]:
+	var arrOut: Array[CityCellData.Road] = []
+	var arrVor: Array = voronoi(vc2iOther)
+	var pckOther: PackedVector2Array = arrVor[0]
+	var arrOtherNeighbours: Array[Vector2i] = []
+	arrOtherNeighbours.assign(arrVor[1])
+	var dicPlan: Dictionary = cell_plan(vc2iOther, pckOther)
+	var resStyle: CityDistrictStyle = dicPlan["res_style"]
+	var vc2Shift: Vector2 = Vector2(vc2iOther - objData.vc2iCell) * fltCell
+	for dicLine: Dictionary in _street_lines(vc2iOther, int(dicPlan["seed"]), pckOther, arrOtherNeighbours, dicPlan["grid"]):
+		var arrEdges: Array = dicLine["edges"]
+		var arrTypes: Array = dicLine["types"]
+		for intEnd: int in range(2):
+			if arrOtherNeighbours[int(arrEdges[intEnd])] != objData.vc2iCell:
+				continue
+			var vc2End: Vector2 = (dicLine["a"] if intEnd == 0 else dicLine["b"]) + vc2Shift
+			var vc2Far: Vector2 = (dicLine["b"] if intEnd == 0 else dicLine["a"]) + vc2Shift
+			var vc2In: Vector2 = (vc2Far - vc2End).normalized()
+			var objStub: CityCellData.Road = CityCellData.Road.new()
+			objStub.vc2A = vc2End + vc2In * 8.0
+			objStub.vc2B = vc2End - vc2In * 1.0
+			objStub.intClass = CityCellData.RoadClass.STREET
+			objStub.fltWidth = resStyle.fltStreetWidth
+			objStub.intRoadId = CitySettings.hash_ints([int(dicPlan["seed"]), 63, int(dicLine["axis"]), int(dicLine["k"])])
+			arrOut.append(objStub)
+			_add_junction_to(arrJunctions, vc2End, int(arrTypes[intEnd]), 0.0, 3)
+	return arrOut
 
 
 ## The near junctions: everything this cell records, plus what its neighbours record that

@@ -1,7 +1,7 @@
 class_name TrafficModels
 extends RefCounted
 ## Placeholder models, made in code, for the traffic: one mesh a kind, all facing -Z with the origin
-## on the ground, drawn many at a time (TrafficDraw). Swap in your own in TrafficSettings.arrMeshes.
+## on the ground, drawn many at a time (TrafficDraw). Swap in your own with the Models dock (OwnModels).
 ##
 ## Vertex colours, and UV.x says what a part is (Part), so traffic.gdshader can paint each car its own
 ## colour and work its lights. The second surface is the pool of light its headlights throw on the road.
@@ -9,7 +9,7 @@ extends RefCounted
 enum Kind { SALOON, HATCHBACK, SPORTS, VAN, TRUCK, POLICE, MOTORBIKE, BUS, LORRY, TRAILER }
 
 const STR_NAMES: Array[String] = ["saloon", "hatchback", "sports car", "van", "truck", "police car", "motorbike",
-	"bus", "lorry", "lorry trailer"]
+	"bus", "big truck", "big truck trailer"]
 ## Length, width and height of each, metres.
 const ARR_SIZES: Array[Vector3] = [Vector3(1.8, 1.45, 4.5), Vector3(1.7, 1.5, 3.8), Vector3(1.85, 1.15, 4.4),
 	Vector3(1.95, 2.2, 5.2), Vector3(2.3, 3.1, 7.6), Vector3(1.85, 1.5, 4.7), Vector3(0.7, 1.6, 2.1),
@@ -22,7 +22,7 @@ const FLT_HITCH: float = 1.7
 const FLT_PIN: float = 4.7
 const FLT_TRAILER_WHEELS: float = 3.6
 
-enum Part { FIXED, PAINT, HEADLIGHT, TAIL, LEFT, RIGHT, BLUE, RED, UNDERGLOW, POOL, INSIDE }
+enum Part { FIXED, PAINT, HEADLIGHT, TAIL, LEFT, RIGHT, BLUE, RED, UNDERGLOW, POOL, INSIDE, BLIND }
 
 const COL_TYRE: Color = Color(0.03, 0.03, 0.035)
 const COL_GLASS: Color = Color(0.05, 0.08, 0.11)
@@ -107,9 +107,15 @@ static func make(intKind: int, bolLeft: bool = false) -> ArrayMesh:
 			_trailer(objTool, vc3Size)
 	objTool.generate_normals()
 	var mshOut: ArrayMesh = objTool.commit()
-	if intKind == Kind.TRAILER:
-		return mshOut
-	# The light on the road: a fan ahead, bright by the car and gone at the far end.
+	add_pool(mshOut, intKind)
+	return mshOut
+
+
+## Adds the surface with the light on the road: a fan ahead, bright by the car and gone at the far end. A trailer
+## has it too, but dark.
+static func add_pool(mshOut: ArrayMesh, intKind: int) -> void:
+	var fltW: float = ARR_SIZES[intKind].x
+	var fltEnd: float = ARR_SIZES[intKind].z * 0.5
 	var objPool: SurfaceTool = SurfaceTool.new()
 	objPool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fltNear: float = fltW * 0.4
@@ -124,13 +130,12 @@ static func make(intKind: int, bolLeft: bool = false) -> ArrayMesh:
 			var arrBright: Array[float] = [0.0, 1.0, 1.0, 0.0]
 			for arrCorner: Array in [[intK, 0], [intK, 1], [intK + 1, 1], [intK, 0], [intK + 1, 1], [intK + 1, 0]]:
 				var bolFar: bool = arrCorner[1] == 1
-				var fltBright: float = arrBright[arrCorner[0]] * float(arrBand[3] if bolFar else arrBand[1])
+				var fltBright: float = 0.0 if intKind == Kind.TRAILER else arrBright[arrCorner[0]] * float(arrBand[3] if bolFar else arrBand[1])
 				objPool.set_uv(Vector2(float(Part.POOL), 0.0))
 				objPool.set_normal(Vector3.UP)
 				objPool.set_color(Color(fltBright, fltBright, fltBright))
 				objPool.add_vertex(Vector3(arrAcross[arrCorner[0]] * (fltX1 if bolFar else fltX0), 0.1, fltZ1 if bolFar else fltZ0))
 	objPool.commit(mshOut)
-	return mshOut
 
 
 ## Lit inside, with its doors on fltDoors: 1 the right, -1 the left.
@@ -148,10 +153,10 @@ static func _bus(objTool: SurfaceTool, vc3Size: Vector3, fltDoors: float) -> voi
 	# The windscreen, darker, with the number and where it goes over it.
 	_box(objTool, Vector3(0.0, 1.62, -fltEnd + 0.05), Vector3(fltW * 0.92, 1.36, 0.08), COL_GLASS, Part.FIXED)
 	_box(objTool, Vector3(0.0, 2.6, -fltEnd + 0.03), Vector3(fltW * 0.84, 0.4, 0.06), COL_SKIN, Part.FIXED)
-	_box(objTool, Vector3(-0.72, 2.6, -fltEnd), Vector3(0.36, 0.22, 0.04), COL_BLIND, Part.INSIDE)
+	_box(objTool, Vector3(-0.72, 2.6, -fltEnd), Vector3(0.36, 0.22, 0.04), COL_BLIND, Part.BLIND)
 	for intK: int in range(5):
-		_box(objTool, Vector3(-0.25 + float(intK) * 0.24, 2.6, -fltEnd), Vector3(0.17, 0.16, 0.04), COL_BLIND, Part.INSIDE)
-	_box(objTool, Vector3(0.45, 2.6, fltEnd), Vector3(0.4, 0.24, 0.04), COL_BLIND, Part.INSIDE)
+		_box(objTool, Vector3(-0.25 + float(intK) * 0.24, 2.6, -fltEnd), Vector3(0.17, 0.16, 0.04), COL_BLIND, Part.BLIND)
+	_box(objTool, Vector3(0.45, 2.6, fltEnd), Vector3(0.4, 0.24, 0.04), COL_BLIND, Part.BLIND)
 	# Doors on the kerb side.
 	for fltAt: float in [-fltEnd + 1.3, 0.9]:
 		_box(objTool, Vector3(fltDoors * fltW * 0.5, 1.4, fltAt), Vector3(0.05, 2.0, 1.25), COL_TRIM, Part.FIXED)
@@ -179,7 +184,7 @@ static func _lorry(objTool: SurfaceTool, vc3Size: Vector3) -> void:
 	_box(objTool, Vector3(0.0, 1.03, FLT_HITCH), Vector3(1.1, 0.14, 1.1), COL_TRIM, Part.FIXED)
 	# A row of marker lamps along the top.
 	for intK: int in range(5):
-		_box(objTool, Vector3((float(intK) - 2.0) * 0.42, 3.62, -fltEnd + 0.5), Vector3(0.16, 0.07, 0.07), COL_BLIND, Part.INSIDE)
+		_box(objTool, Vector3((float(intK) - 2.0) * 0.42, 3.62, -fltEnd + 0.5), Vector3(0.16, 0.07, 0.07), COL_BLIND, Part.BLIND)
 	for fltSide: float in [-1.0, 1.0]:
 		_box(objTool, Vector3(fltSide * (fltW * 0.5 - 0.35), 0.72, 0.1), Vector3(0.6, 0.5, 1.0), Color(0.4, 0.41, 0.43), Part.FIXED)
 		_box(objTool, Vector3(fltSide * (fltW * 0.5 + 0.14), 2.3, -fltEnd + 0.12), Vector3(0.18, 0.65, 0.12), COL_TRIM, Part.FIXED)
@@ -204,7 +209,7 @@ static func _trailer(objTool: SurfaceTool, vc3Size: Vector3) -> void:
 		for fltAt: float in [-1.15, 0.0, 1.15]:
 			_wheel(objTool, fltSide * (fltW * 0.5 - 0.16), 0.5, FLT_TRAILER_WHEELS + fltAt)
 		for intK: int in range(4):
-			_box(objTool, Vector3(fltSide * (fltW * 0.5 + 0.01), 1.27, lerpf(-fltEnd + 0.6, fltEnd - 1.2, float(intK) / 3.0)), Vector3(0.04, 0.08, 0.16), COL_BLIND, Part.INSIDE)
+			_box(objTool, Vector3(fltSide * (fltW * 0.5 + 0.01), 1.27, lerpf(-fltEnd + 0.6, fltEnd - 1.2, float(intK) / 3.0)), Vector3(0.04, 0.08, 0.16), COL_BLIND, Part.BLIND)
 		var intPart: int = Part.LEFT if fltSide < 0.0 else Part.RIGHT
 		_box(objTool, Vector3(fltSide * 0.85, 0.98, fltEnd), Vector3(0.42, 0.14, 0.06), COL_TAIL, Part.TAIL)
 		_box(objTool, Vector3(fltSide * (fltW * 0.5 - 0.09), 0.98, fltEnd), Vector3(0.14, 0.14, 0.06), COL_AMBER, intPart)
