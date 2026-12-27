@@ -289,11 +289,10 @@ func set_debug(bolOn: bool) -> void:
 ## The cell's repeated objects: one MultiMeshInstance3D per kind (CityInstances buffers, in the
 ## cell's frame). Children of the chunk, so they move with the floating origin and leave the
 ## scene with the chunk when it is cached. Each draws or hides as a whole, which is cheap
-## to reason about at one cell (400 m) a kind. The bounds are the whole cell, so the culling
-## box never needs the instances' own (and never pops on hills or raised highways). Trees are
-## the exception (CityTrees).
+## to reason about at one cell (400 m) a kind. The bounds are round the instances as they stand,
+## because how far away a node is, for its range, is measured to the middle of its bounds. Trees
+## do it their own way (CityTrees).
 func _instances(dicBuffers: Dictionary) -> void:
-	var fltCell: float = CityGen.cell_size()
 	for strKind: String in dicBuffers:
 		var pckBuffer: PackedFloat32Array = dicBuffers[strKind]
 		@warning_ignore("integer_division")
@@ -313,8 +312,9 @@ func _instances(dicBuffers: Dictionary) -> void:
 		var nodKind: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		nodKind.name = strKind.capitalize()
 		nodKind.multimesh = mmsKind
-		nodKind.custom_aabb = AABB(Vector3(0.0, -200.0, 0.0), Vector3(fltCell, 1400.0, fltCell))
-		nodKind.material_override = matBlockout
+		nodKind.custom_aabb = _instances_box(pckBuffer, mmsKind.mesh.get_aabb())
+		if not CityInstanceKinds.dicOwn.has(strKind):
+			nodKind.material_override = matBlockout
 		if CityInstanceKinds.BUILDING.has(strKind):
 			nodKind.material_override = arrMatBuildings[Mat.METAL]
 		var vc2Range: Vector2 = CityInstanceKinds.RANGES[strKind]
@@ -322,6 +322,18 @@ func _instances(dicBuffers: Dictionary) -> void:
 		nodKind.visibility_range_end_margin = vc2Range.y
 		nodKind.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(nodKind)
+
+
+## The box round a kind's instances, wherever each is turned.
+static func _instances_box(pckBuffer: PackedFloat32Array, aabbMesh: AABB) -> AABB:
+	var fltReach: float = maxf(aabbMesh.position.length(), aabbMesh.end.length())
+	var aabbOut: AABB = AABB()
+	for intI: int in range(0, pckBuffer.size(), CityInstances.INT_FLOATS):
+		var vc3At: Vector3 = Vector3(pckBuffer[intI + 3], pckBuffer[intI + 7], pckBuffer[intI + 11])
+		var fltScale: float = maxf(Vector3(pckBuffer[intI], pckBuffer[intI + 4], pckBuffer[intI + 8]).length(), Vector3(pckBuffer[intI + 1], pckBuffer[intI + 5], pckBuffer[intI + 9]).length())
+		var aabbOne: AABB = AABB(vc3At, Vector3.ZERO).grow(fltReach * fltScale)
+		aabbOut = aabbOne if intI == 0 else aabbOut.merge(aabbOne)
+	return aabbOut
 
 
 ## A buildings' surface: one mesh with a surface for each material it has.

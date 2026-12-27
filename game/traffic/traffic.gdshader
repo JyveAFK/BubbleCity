@@ -13,6 +13,7 @@ uniform float brake_glow = 6.0;
 uniform float indicator_glow = 5.0;
 uniform float police_glow = 14.0;
 uniform float underglow = 2.2;
+uniform float inside_glow = 1.6;
 // Bodies shine a little by themselves, for the light of the city all round them.
 uniform float city_shine = 0.22;
 
@@ -55,6 +56,8 @@ void fragment() {
 		lit = (lamps & 8) != 0 && beat >= 0.5 ? quick * police_glow : 0.0;
 	} else if (part == 8) {
 		lit = underglow;
+	} else if (part >= 10) {
+		lit = inside_glow;
 	}
 	EMISSION = scene_colour(body * lit);
 	if (there < 0.99) {

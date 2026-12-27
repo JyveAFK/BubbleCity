@@ -33,6 +33,10 @@ const FLT_HIGHWAY_REACH: float = 1100.0
 ## they take the tightest.
 const FLT_SIDE_PULL: float = 3.2
 const FLT_CRAWL: float = 3.0
+## How much of the way across a junction a long vehicle keeps straight on for, before and after its turn (a car: 0.5).
+const FLT_HANDLE_LONG: float = 0.66
+## A bus at a stop leaves this much to the kerb, metres.
+const FLT_KERB_GAP: float = 0.35
 ## Roundabouts: the middles of the outer and inner lane, as shares of the ring's radius.
 const FLT_RING_OUTER: float = (1.0 + CityStreets.FLT_RING_LINE) * 0.5
 const FLT_RING_INNER: float = (CityStreets.FLT_RING_LINE + CityStreets.FLT_ISLAND) * 0.5
@@ -67,6 +71,10 @@ class Edge:
 	var fltMost: float = 4.0
 	var fltSpeed: float = 10.0
 	var bolHighway: bool = false
+	## For buses and lorries: arterials, avenues, highways and the roads beside those, which join them up.
+	var bolWide: bool = false
+	## Where a bus's middle stands at the bus stops on this side: (along it, sideways), in order.
+	var pckStops: PackedVector2Array = PackedVector2Array()
 	## Where it is clear of the junction it comes from, where its traffic stops for the next one, and
 	## where it drives into that.
 	var fltStart: float = 0.0
@@ -199,6 +207,7 @@ func build(arrCells: Array[CityCellData], resSettings: TrafficSettings) -> void:
 	_add_highways(arrCells, resSettings)
 	for intI: int in range(arrEdges.size()):
 		_note(intI)
+	_add_stops(arrCells)
 	_pckPoints.clear()
 	_dicPoints.clear()
 	_pckOwner.clear()
@@ -439,6 +448,7 @@ func _lanes(objEdge: Edge, resSettings: TrafficSettings) -> void:
 	var objRoad: CityCellData.Road = objEdge.objRoad
 	var fltHalf: float = objRoad.fltWidth * 0.5
 	objEdge.fltTilt = fltHalf
+	objEdge.bolWide = objRoad.intClass == CityCellData.RoadClass.ARTERIAL or objRoad.intClass == CityCellData.RoadClass.DIAGONAL or objRoad.bolCurved
 	var fltIn: float = 0.0
 	match objRoad.intClass:
 		CityCellData.RoadClass.ARTERIAL:
@@ -550,6 +560,25 @@ func _signs(arrCells: Array[CityCellData]) -> void:
 					objEdge.fltLine = maxf(objEdge.fltLeave - 0.6, objEdge.fltStart)
 
 
+## The bus stops, on the Edges that pass them (CityBusStops).
+func _add_stops(arrCells: Array[CityCellData]) -> void:
+	var vc3Bus: Vector3 = TrafficModels.ARR_SIZES[TrafficModels.Kind.BUS]
+	for objData: CityCellData in arrCells:
+		var vc2Shift: Vector2 = Vector2(objData.fltOriginX - fltBaseX, objData.fltOriginZ - fltBaseZ)
+		for objStop: CityBusStops.Stop in objData.arrBusStops:
+			var arrOn: Array = place(objStop.spot(0.0, -vc3Bus.x * 0.5 - FLT_KERB_GAP) + vc2Shift, objStop.vc2Way, false)
+			if arrOn.is_empty():
+				continue
+			var objEdge: Edge = arrEdges[arrOn[0]]
+			# Room to stop clear of the junctions at both ends.
+			var fltFrom: float = objEdge.fltStart + vc3Bus.z * 0.5
+			var fltTo: float = objEdge.fltLine - vc3Bus.z * 0.5
+			if not objEdge.bolWide or arrOn[1] < fltFrom or arrOn[1] > fltTo:
+				continue
+			objEdge.pckStops.append(Vector2(arrOn[1], arrOn[2]))
+			objEdge.pckStops.sort()
+
+
 # ---------------------------------------------------------------- the highways
 
 func _add_highways(arrCells: Array[CityCellData], resSettings: TrafficSettings) -> void:
@@ -589,6 +618,7 @@ func _highway_junction(vc2At: Vector2) -> int:
 
 func _add_highway_edge(objEdge: Edge, resSettings: TrafficSettings) -> void:
 	objEdge.bolHighway = true
+	objEdge.bolWide = true
 	objEdge.fltSpeed = resSettings.fltHighwaySpeed
 	objEdge.finish()
 	fltHighways += objEdge.fltLength
@@ -724,7 +754,8 @@ static func _curve(pckP: PackedVector2Array, vc2A: Vector2, vc2In: Vector2, vc2B
 
 
 ## The way through a junction, from one Edge's lane to another's: an Edge too, with its one lane at 0.
-func turn(intIn: int, fltLaneIn: float, intOut: int, fltLaneOut: float) -> Edge:
+## bolLong: for a bus or a lorry, which goes further out before it turns, to keep its back wheels off the kerb.
+func turn(intIn: int, fltLaneIn: float, intOut: int, fltLaneOut: float, bolLong: bool = false) -> Edge:
 	var objIn: Edge = arrEdges[intIn]
 	var objOut: Edge = arrEdges[intOut]
 	var objHere: Junction = arrJunctions[objIn.intTo]
@@ -743,7 +774,7 @@ func turn(intIn: int, fltLaneIn: float, intOut: int, fltLaneOut: float) -> Edge:
 	if objHere.fltRing > 0.0:
 		_go_round(objTurn, objHere, vc2A, vc2In, vc2B, vc2Out, ring_sweep(intIn, intOut))
 	else:
-		var fltHandle: float = vc2A.distance_to(vc2B) * (0.36 if vc2In.dot(vc2Out) > 0.8 else 0.5)
+		var fltHandle: float = vc2A.distance_to(vc2B) * (0.36 if vc2In.dot(vc2Out) > 0.8 else (FLT_HANDLE_LONG if bolLong else 0.5))
 		if vc2In.dot(vc2Out) < -0.8:
 			fltHandle = maxf(fltHandle, 6.0)
 		for intK: int in range(11):

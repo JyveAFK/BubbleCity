@@ -6,16 +6,23 @@ extends RefCounted
 ## Vertex colours, and UV.x says what a part is (Part), so traffic.gdshader can paint each car its own
 ## colour and work its lights. The second surface is the pool of light its headlights throw on the road.
 
-enum Kind { SALOON, HATCHBACK, SPORTS, VAN, TRUCK, POLICE, MOTORBIKE }
+enum Kind { SALOON, HATCHBACK, SPORTS, VAN, TRUCK, POLICE, MOTORBIKE, BUS, LORRY, TRAILER }
 
-const STR_NAMES: Array[String] = ["saloon", "hatchback", "sports car", "van", "truck", "police car", "motorbike"]
+const STR_NAMES: Array[String] = ["saloon", "hatchback", "sports car", "van", "truck", "police car", "motorbike",
+	"bus", "big truck", "big truck trailer"]
 ## Length, width and height of each, metres.
 const ARR_SIZES: Array[Vector3] = [Vector3(1.8, 1.45, 4.5), Vector3(1.7, 1.5, 3.8), Vector3(1.85, 1.15, 4.4),
-	Vector3(1.95, 2.2, 5.2), Vector3(2.3, 3.1, 7.6), Vector3(1.85, 1.5, 4.7), Vector3(0.7, 1.6, 2.1)]
-## How common each is among the ordinary traffic.
-const ARR_COMMON: Array[float] = [5.0, 4.0, 0.6, 2.2, 1.2, 0.25, 0.8]
+	Vector3(1.95, 2.2, 5.2), Vector3(2.3, 3.1, 7.6), Vector3(1.85, 1.5, 4.7), Vector3(0.7, 1.6, 2.1),
+	Vector3(2.55, 3.15, 12.0), Vector3(2.5, 3.6, 6.0), Vector3(2.55, 4.0, 11.5)]
+## How common each is among the ordinary traffic. Buses and lorries have their own numbers in TrafficSettings.
+const ARR_COMMON: Array[float] = [5.0, 4.0, 0.6, 2.2, 1.2, 0.25, 0.8, 0.0, 0.0, 0.0]
+## A lorry pulls its trailer at a pin this far behind the lorry's middle, and this far in front of the trailer's; the
+## trailer's wheels are this far behind its own middle, metres.
+const FLT_HITCH: float = 1.7
+const FLT_PIN: float = 4.7
+const FLT_TRAILER_WHEELS: float = 3.6
 
-enum Part { FIXED, PAINT, HEADLIGHT, TAIL, LEFT, RIGHT, BLUE, RED, UNDERGLOW, POOL }
+enum Part { FIXED, PAINT, HEADLIGHT, TAIL, LEFT, RIGHT, BLUE, RED, UNDERGLOW, POOL, INSIDE, BLIND }
 
 const COL_TYRE: Color = Color(0.03, 0.03, 0.035)
 const COL_GLASS: Color = Color(0.05, 0.08, 0.11)
@@ -25,6 +32,9 @@ const COL_SKIN: Color = Color(0.1, 0.1, 0.12)
 const COL_HEADLIGHT: Color = Color(1.0, 0.95, 0.82)
 const COL_TAIL: Color = Color(1.0, 0.07, 0.04)
 const COL_AMBER: Color = Color(1.0, 0.5, 0.05)
+## Lit windows, and a bus's number and where it goes.
+const COL_INSIDE: Color = Color(0.72, 0.8, 0.78)
+const COL_BLIND: Color = Color(1.0, 0.55, 0.08)
 const COL_BLUE: Color = Color(0.08, 0.25, 1.0)
 ## What cars get painted. The sports cars' neon underneath is the brighter version of theirs.
 const ARR_PAINT: Array[Color] = [Color(0.55, 0.57, 0.6), Color(0.12, 0.13, 0.15), Color(0.75, 0.76, 0.74), Color(0.3, 0.05, 0.05),
@@ -32,7 +42,8 @@ const ARR_PAINT: Array[Color] = [Color(0.55, 0.57, 0.6), Color(0.12, 0.13, 0.15)
 const ARR_LOUD: Array[Color] = [Color(0.95, 0.35, 0.02), Color(0.1, 0.85, 0.75), Color(0.85, 0.08, 0.5), Color(0.9, 0.8, 0.05), Color(0.35, 0.15, 0.95)]
 
 
-static func make(intKind: int) -> ArrayMesh:
+## bolLeft: for a city where traffic keeps left (a bus has its doors on the kerb side).
+static func make(intKind: int, bolLeft: bool = false) -> ArrayMesh:
 	var objTool: SurfaceTool = SurfaceTool.new()
 	objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	objTool.set_smooth_group(-1) # Flat faces.
@@ -88,13 +99,20 @@ static func make(intKind: int) -> ArrayMesh:
 				_box(objTool, Vector3(fltSide * 0.2, 0.86, 1.0), Vector3(0.07, 0.07, 0.05), COL_AMBER, intPart)
 			_box(objTool, Vector3(0.0, 0.92, -0.72), Vector3(0.24, 0.18, 0.06), COL_HEADLIGHT, Part.HEADLIGHT)
 			_box(objTool, Vector3(0.0, 0.86, 1.02), Vector3(0.22, 0.09, 0.05), COL_TAIL, Part.TAIL)
+		Kind.BUS:
+			_bus(objTool, vc3Size, -1.0 if bolLeft else 1.0)
+		Kind.LORRY:
+			_lorry(objTool, vc3Size)
+		Kind.TRAILER:
+			_trailer(objTool, vc3Size)
 	objTool.generate_normals()
 	var mshOut: ArrayMesh = objTool.commit()
 	add_pool(mshOut, intKind)
 	return mshOut
 
 
-## Adds the surface with the light on the road: a fan ahead, bright by the car and gone at the far end.
+## Adds the surface with the light on the road: a fan ahead, bright by the car and gone at the far end. A trailer
+## has it too, but dark.
 static func add_pool(mshOut: ArrayMesh, intKind: int) -> void:
 	var fltW: float = ARR_SIZES[intKind].x
 	var fltEnd: float = ARR_SIZES[intKind].z * 0.5
@@ -112,12 +130,90 @@ static func add_pool(mshOut: ArrayMesh, intKind: int) -> void:
 			var arrBright: Array[float] = [0.0, 1.0, 1.0, 0.0]
 			for arrCorner: Array in [[intK, 0], [intK, 1], [intK + 1, 1], [intK, 0], [intK + 1, 1], [intK + 1, 0]]:
 				var bolFar: bool = arrCorner[1] == 1
-				var fltBright: float = arrBright[arrCorner[0]] * float(arrBand[3] if bolFar else arrBand[1])
+				var fltBright: float = 0.0 if intKind == Kind.TRAILER else arrBright[arrCorner[0]] * float(arrBand[3] if bolFar else arrBand[1])
 				objPool.set_uv(Vector2(float(Part.POOL), 0.0))
 				objPool.set_normal(Vector3.UP)
 				objPool.set_color(Color(fltBright, fltBright, fltBright))
 				objPool.add_vertex(Vector3(arrAcross[arrCorner[0]] * (fltX1 if bolFar else fltX0), 0.1, fltZ1 if bolFar else fltZ0))
 	objPool.commit(mshOut)
+
+
+## Lit inside, with its doors on fltDoors: 1 the right, -1 the left.
+static func _bus(objTool: SurfaceTool, vc3Size: Vector3, fltDoors: float) -> void:
+	var fltW: float = vc3Size.x
+	var fltEnd: float = vc3Size.z * 0.5
+	_box(objTool, Vector3(0.0, 0.78, 0.0), Vector3(fltW, 0.86, vc3Size.z - 0.1), Color.WHITE, Part.PAINT)
+	_box(objTool, Vector3(0.0, 0.4, 0.0), Vector3(fltW * 0.97, 0.2, vc3Size.z), COL_TRIM, Part.FIXED)
+	# The lit inside shows between the pillars.
+	_box(objTool, Vector3(0.0, 1.75, 0.0), Vector3(fltW - 0.1, 1.1, vc3Size.z - 0.25), COL_INSIDE, Part.INSIDE)
+	for intK: int in range(8):
+		_box(objTool, Vector3(0.0, 1.75, lerpf(-fltEnd + 0.12, fltEnd - 0.15, float(intK) / 7.0)), Vector3(fltW - 0.01, 1.1, 0.16), COL_TRIM, Part.FIXED)
+	_box(objTool, Vector3(0.0, 2.6, 0.0), Vector3(fltW, 0.62, vc3Size.z - 0.1), Color.WHITE, Part.PAINT)
+	_box(objTool, Vector3(0.0, 3.03, 0.8), Vector3(fltW * 0.7, 0.24, 5.0), COL_TRIM, Part.FIXED)
+	# The windscreen, darker, with the number and where it goes over it.
+	_box(objTool, Vector3(0.0, 1.62, -fltEnd + 0.05), Vector3(fltW * 0.92, 1.36, 0.08), COL_GLASS, Part.FIXED)
+	_box(objTool, Vector3(0.0, 2.6, -fltEnd + 0.03), Vector3(fltW * 0.84, 0.4, 0.06), COL_SKIN, Part.FIXED)
+	_box(objTool, Vector3(-0.72, 2.6, -fltEnd), Vector3(0.36, 0.22, 0.04), COL_BLIND, Part.BLIND)
+	for intK: int in range(5):
+		_box(objTool, Vector3(-0.25 + float(intK) * 0.24, 2.6, -fltEnd), Vector3(0.17, 0.16, 0.04), COL_BLIND, Part.BLIND)
+	_box(objTool, Vector3(0.45, 2.6, fltEnd), Vector3(0.4, 0.24, 0.04), COL_BLIND, Part.BLIND)
+	# Doors on the kerb side.
+	for fltAt: float in [-fltEnd + 1.3, 0.9]:
+		_box(objTool, Vector3(fltDoors * fltW * 0.5, 1.4, fltAt), Vector3(0.05, 2.0, 1.25), COL_TRIM, Part.FIXED)
+		for fltLeaf: float in [-0.3, 0.3]:
+			_box(objTool, Vector3(fltDoors * (fltW * 0.5 + 0.01), 1.5, fltAt + fltLeaf), Vector3(0.05, 1.6, 0.46), COL_INSIDE, Part.INSIDE)
+	for fltX: float in [-fltW * 0.5 + 0.13, fltW * 0.5 - 0.13]:
+		for fltAt: float in [-3.3, 3.2]:
+			_wheel(objTool, fltX, 0.48, fltAt)
+	for fltSide: float in [-1.0, 1.0]:
+		_box(objTool, Vector3(fltSide * (fltW * 0.5 + 0.12), 2.1, -fltEnd - 0.05), Vector3(0.16, 0.42, 0.1), COL_TRIM, Part.FIXED)
+	_lamps(objTool, fltW, fltEnd, 0.75, 0.95)
+
+
+## The front of an articulated lorry: the cab over the engine, and the frame its trailer rests on.
+static func _lorry(objTool: SurfaceTool, vc3Size: Vector3) -> void:
+	var fltW: float = vc3Size.x
+	var fltEnd: float = vc3Size.z * 0.5
+	_box(objTool, Vector3(0.0, 1.75, -fltEnd + 1.15), Vector3(fltW, 2.3, 2.2), Color.WHITE, Part.PAINT)
+	_box(objTool, Vector3(0.0, 3.2, -fltEnd + 1.3), Vector3(fltW * 0.9, 0.75, 1.8), Color.WHITE, Part.PAINT)
+	_box(objTool, Vector3(0.0, 2.25, -fltEnd + 0.04), Vector3(fltW * 0.9, 0.85, 0.08), COL_GLASS, Part.FIXED)
+	_box(objTool, Vector3(0.0, 2.25, -fltEnd + 0.85), Vector3(fltW + 0.02, 0.75, 0.85), COL_GLASS, Part.FIXED)
+	_box(objTool, Vector3(0.0, 1.15, -fltEnd + 0.03), Vector3(fltW * 0.6, 0.75, 0.08), COL_TRIM, Part.FIXED)
+	_box(objTool, Vector3(0.0, 0.5, -fltEnd + 0.5), Vector3(fltW * 0.98, 0.45, 0.95), COL_TRIM, Part.FIXED)
+	_box(objTool, Vector3(0.0, 0.82, 0.9), Vector3(1.0, 0.28, 4.1), COL_TRIM, Part.FIXED)
+	_box(objTool, Vector3(0.0, 1.03, FLT_HITCH), Vector3(1.1, 0.14, 1.1), COL_TRIM, Part.FIXED)
+	# A row of marker lamps along the top.
+	for intK: int in range(5):
+		_box(objTool, Vector3((float(intK) - 2.0) * 0.42, 3.62, -fltEnd + 0.5), Vector3(0.16, 0.07, 0.07), COL_BLIND, Part.BLIND)
+	for fltSide: float in [-1.0, 1.0]:
+		_box(objTool, Vector3(fltSide * (fltW * 0.5 - 0.35), 0.72, 0.1), Vector3(0.6, 0.5, 1.0), Color(0.4, 0.41, 0.43), Part.FIXED)
+		_box(objTool, Vector3(fltSide * (fltW * 0.5 + 0.14), 2.3, -fltEnd + 0.12), Vector3(0.18, 0.65, 0.12), COL_TRIM, Part.FIXED)
+		_wheel(objTool, fltSide * (fltW * 0.5 - 0.14), 0.5, -fltEnd + 1.25)
+		for fltAt: float in [1.2, 2.3]:
+			_wheel(objTool, fltSide * (fltW * 0.5 - 0.14), 0.5, fltAt)
+	_lamps(objTool, fltW, fltEnd, 0.85, 0.8)
+
+
+## Its trailer: a long box on three axles, marker lamps along its sides.
+static func _trailer(objTool: SurfaceTool, vc3Size: Vector3) -> void:
+	var fltW: float = vc3Size.x
+	var fltEnd: float = vc3Size.z * 0.5
+	_box(objTool, Vector3(0.0, 2.6, 0.0), Vector3(fltW, 2.8, vc3Size.z - 0.06), COL_CARGO, Part.FIXED)
+	_box(objTool, Vector3(0.0, 2.75, 0.0), Vector3(fltW + 0.02, 0.8, vc3Size.z - 1.2), Color.WHITE, Part.PAINT)
+	_box(objTool, Vector3(0.0, 1.12, 0.3), Vector3(1.0, 0.18, vc3Size.z - 1.2), COL_TRIM, Part.FIXED)
+	# The doors at the back.
+	for fltSide: float in [-1.0, 1.0]:
+		_box(objTool, Vector3(fltSide * fltW * 0.24, 2.6, fltEnd - 0.02), Vector3(fltW * 0.45, 2.55, 0.05), COL_CARGO.darkened(0.25), Part.FIXED)
+		_box(objTool, Vector3(fltSide * 0.12, 2.6, fltEnd + 0.01), Vector3(0.05, 2.4, 0.04), COL_TRIM, Part.FIXED)
+		_box(objTool, Vector3(fltSide * 0.8, 0.62, -1.6), Vector3(0.14, 0.95, 0.14), COL_TRIM, Part.FIXED)
+		for fltAt: float in [-1.15, 0.0, 1.15]:
+			_wheel(objTool, fltSide * (fltW * 0.5 - 0.16), 0.5, FLT_TRAILER_WHEELS + fltAt)
+		for intK: int in range(4):
+			_box(objTool, Vector3(fltSide * (fltW * 0.5 + 0.01), 1.27, lerpf(-fltEnd + 0.6, fltEnd - 1.2, float(intK) / 3.0)), Vector3(0.04, 0.08, 0.16), COL_BLIND, Part.BLIND)
+		var intPart: int = Part.LEFT if fltSide < 0.0 else Part.RIGHT
+		_box(objTool, Vector3(fltSide * 0.85, 0.98, fltEnd), Vector3(0.42, 0.14, 0.06), COL_TAIL, Part.TAIL)
+		_box(objTool, Vector3(fltSide * (fltW * 0.5 - 0.09), 0.98, fltEnd), Vector3(0.14, 0.14, 0.06), COL_AMBER, intPart)
+	_box(objTool, Vector3(0.0, 0.72, fltEnd - 0.05), Vector3(fltW * 0.95, 0.12, 0.08), COL_TRIM, Part.FIXED)
 
 
 ## A car: a body up to fltWaist, and a glass cabin with a painted roof from fltFront to fltBack along
@@ -138,9 +234,13 @@ static func _car(objTool: SurfaceTool, vc3Size: Vector3, fltWaist: float, fltFro
 static func _wheels(objTool: SurfaceTool, fltW: float, fltR: float, fltZ: float) -> void:
 	for fltX: float in [-fltW * 0.5 + 0.1, fltW * 0.5 - 0.1]:
 		for fltAt: float in [-fltZ, fltZ]:
-			# Two boxes make an eight-sided wheel, near enough.
-			_box(objTool, Vector3(fltX, fltR, fltAt), Vector3(0.24, fltR * 2.0, fltR * 1.1), COL_TYRE, Part.FIXED)
-			_box(objTool, Vector3(fltX, fltR, fltAt), Vector3(0.24, fltR * 1.1, fltR * 2.0), COL_TYRE, Part.FIXED)
+			_wheel(objTool, fltX, fltR, fltAt)
+
+
+## Two boxes make an eight-sided wheel, near enough.
+static func _wheel(objTool: SurfaceTool, fltX: float, fltR: float, fltAt: float) -> void:
+	_box(objTool, Vector3(fltX, fltR, fltAt), Vector3(0.24, fltR * 2.0, fltR * 1.1), COL_TYRE, Part.FIXED)
+	_box(objTool, Vector3(fltX, fltR, fltAt), Vector3(0.24, fltR * 1.1, fltR * 2.0), COL_TYRE, Part.FIXED)
 
 
 static func _lamps(objTool: SurfaceTool, fltW: float, fltEnd: float, fltFrontY: float, fltBackY: float) -> void:

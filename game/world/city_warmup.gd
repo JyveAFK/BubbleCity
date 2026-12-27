@@ -226,6 +226,13 @@ func _want_shared() -> void:
 	for strKind: String in CityTrees.STR_KINDS:
 		_want(CityTrees.dicModelMaterials[strKind], true)
 		_want(CityTrees.dicCardMaterials[strKind], true)
+	# Your own models on the street keep their own materials.
+	for strKind: String in CityInstanceKinds.OWN_IDS:
+		var mshKind: ArrayMesh = CityInstanceKinds.mesh_for(strKind)
+		if CityInstanceKinds.dicOwn.has(strKind):
+			for intI: int in range(mshKind.get_surface_count()):
+				if mshKind.surface_get_material(intI) != null:
+					_want(mshKind.surface_get_material(intI), true, strKind)
 
 
 func _want_mesh(nodFrom: GeometryInstance3D, mshFrom: Mesh, bolMany: bool) -> void:

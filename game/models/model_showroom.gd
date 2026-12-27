@@ -46,7 +46,7 @@ func _process(fltDelta: float) -> void:
 func _show(intWanted: int) -> void:
 	var intPlayers: int = OwnModels.STR_PLAYER_IDS.size()
 	var intTraffic: int = TrafficModels.STR_NAMES.size()
-	var arrStreet: Array[String] = StreetKinds.own_kinds()
+	var arrStreet: Array[String] = StreetKinds.own_kinds() + CityInstanceKinds.OWN_IDS.keys()
 	intShown = posmod(intWanted, intPlayers + intTraffic + arrStreet.size())
 	mmsTraffic = null
 	for nodOld: Node in nodStand.get_children():
@@ -66,8 +66,12 @@ func _show(intWanted: int) -> void:
 				nodPart.visible = true
 	elif intShown >= intPlayers + intTraffic:
 		var strKind: String = arrStreet[intShown - intPlayers - intTraffic]
-		strId = StreetKinds.model_id(strKind)
-		vc3Usual = StreetModels.mesh_for(strKind).get_aabb().size
+		if CityInstanceKinds.OWN_IDS.has(strKind):
+			strId = CityInstanceKinds.OWN_IDS[strKind]
+			vc3Usual = CityInstanceKinds.placeholder(strKind).get_aabb().size
+		else:
+			strId = StreetKinds.model_id(strKind)
+			vc3Usual = StreetModels.mesh_for(strKind).get_aabb().size
 		nodModel = _street(strKind)
 	else:
 		var intKind: int = intShown - intPlayers
@@ -98,14 +102,19 @@ func _traffic(intKind: int) -> Node3D:
 	return nodOut
 
 
-## One of StreetKinds. Those that hang on a wall have the wall behind them at the origin.
+## One of StreetKinds, or a kind of CityInstanceKinds that can be your own. Those that hang on a wall have the wall behind them at the origin.
 func _street(strKind: String) -> Node3D:
 	CityChunk.make_materials()
 	var nodMesh: MeshInstance3D = MeshInstance3D.new()
-	nodMesh.mesh = StreetThings.own_mesh(strKind)
-	if nodMesh.mesh == null:
-		nodMesh.mesh = StreetModels.mesh_for(strKind)
-		nodMesh.material_override = StreetModels.material_for(strKind)
+	if CityInstanceKinds.OWN_IDS.has(strKind):
+		nodMesh.mesh = CityInstanceKinds.mesh_for(strKind)
+		if not CityInstanceKinds.dicOwn.has(strKind):
+			nodMesh.material_override = CityChunk.matBlockout
+	else:
+		nodMesh.mesh = StreetThings.own_mesh(strKind)
+		if nodMesh.mesh == null:
+			nodMesh.mesh = StreetModels.mesh_for(strKind)
+			nodMesh.material_override = StreetModels.material_for(strKind)
 	var nodOut: Node3D = Node3D.new()
 	nodOut.add_child(nodMesh)
 	return nodOut

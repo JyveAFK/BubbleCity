@@ -1476,6 +1476,14 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
   the roads ask for near a district and keeps one where several would cross (`FLT_RING_APART`): one at a district corner first, then the
   bigger. Every district round it gets the same answer, so blocks keep clear of it too. Whatever else meets on its ring is part of it
   and gets no lights; one left out that is further off gets lights.
+- **Buses and big trucks** (Jyve's go 2026-12-27; tested in Godot in the cloud): up to five of each near you at the busiest (`intBuses`,
+  `intLorries`), part of the 60 and thinning out with them. They choose arterials, avenues and highways (`Edge.bolWide`); where no wide road goes on
+  they take the straightest way out, so now and then one crosses a narrow street. Except round a roundabout, they never turn back the way they came.
+  A big truck is a cab and a trailer that follows its pin and cuts corners as a real one does; it takes a tight turn wide. Whoever hits one gets thrown;
+  the bus or truck only stops.
+- **Bus stops** (`CityBusStops`): about every 320 m on both sides of arterials and avenues, where there is pavement and room, clear of junctions. Each has a lit shelter
+  with a BUS sign and a painted bay in the outside lane; about half get a bench. Buses prefer roads with stops, pull in with the indicator on, wait 6 to 12 seconds
+  (`vc2StopSeconds`) and pull out when there is room. Traffic behind waits or goes round. A stop on the edge of a district whose neighbour isn't loaded yet is passed by.
 - **The traffic lights** now change: 26 seconds for a cycle, from one clock shared by lamps and drivers (`TrafficLights`).
 - **Hits** (Jyve 2026-12-27; tested in Godot in the cloud): the nearest 12 are solid. If you and a car meet at more than 2.5 m/s
   (`FLT_HIT`), whoever ran into whom, both slide and spin, the lighter one more (`ARR_WEIGHTS`). You can't steer until your
@@ -1483,10 +1491,12 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
   4 to 7 seconds, then straightens out and drives on. A slower touch only stops the car. On foot you are not thrown: the car stops
   dead. What it does to your vehicle: "Crashes, garages and factions (as built)". In all but the car and bicycle, cars are as tall as they look, so they pass under the
   microlight's wing; a truck doesn't fit. Tuned by the constants at the top of `city_traffic.gd`.
-- **Drawing**: one MultiMesh a kind (seven kinds, two surfaces each), a faked pool of light on the road for all and real headlights for
+- **Drawing**: one MultiMesh a kind (ten kinds, two surfaces each), a faked pool of light on the road for all and real headlights for
   the nearest four. Your own models: [OWN_MODELS.md](OWN_MODELS.md). Options card, "Traffic": off, fewer, normal.
 - **Cost**: in the cloud, about 1.3 ms a frame with 60 cars. Not timed on a real graphics card.
-- **Known**: now and then two cars brush each other in a tight junction, and a queue at a busy one can last a light or two.
+- **Known**: now and then two cars brush each other in a tight junction, and a queue at a busy one can last a light or two. Where two roads
+  meet at a very sharp angle a big truck can touch a car waiting at its line, and both stand until they push past or are taken off out of sight.
+  A trailer can cut over the kerb on a tight corner, mostly by under 2 m.
   No engine or siren sounds yet.
 
 ### Things on the streets (as built)

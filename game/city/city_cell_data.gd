@@ -407,6 +407,8 @@ var arrRural: Array[RuralBuilding] = []
 var arrVillageRoads: Array[Road] = []
 ## Garages (CityGarages): fuel and repairs.
 var arrGarages: Array[Garage] = []
+## Bus stops on this district's pavements (CityBusStops).
+var arrBusStops: Array[CityBusStops.Stop] = []
 ## Named places out there for the map (M6: service stations and what mountain roads lead to),
 ## each in the cell its middle is in: [name, Vector2 middle].
 var arrPlaces: Array = []

@@ -1,7 +1,7 @@
 class_name OwnModels
 extends RefCounted
 ## Your own models in place of the placeholders, by ModelOverride (addons/model_override): the
-## person, the five vehicles and the seven kinds of traffic. Each has an id, listed in the editor's Models
+## person, the five vehicles and the traffic. Each has an id, listed in the editor's Models
 ## dock because game/models/model_showroom.tscn has a ModelSlot for it. What a model needs: docs/OWN_MODELS.md.
 ##
 ## Without a model of yours for an id, everything is as before: the placeholder made in code.
@@ -23,6 +23,8 @@ const DIC_PARTS: Dictionary[String, int] = {
 	"policeblue": TrafficModels.Part.BLUE,
 	"policered": TrafficModels.Part.RED,
 	"underglow": TrafficModels.Part.UNDERGLOW,
+	"inside": TrafficModels.Part.INSIDE,
+	"blind": TrafficModels.Part.BLIND,
 }
 const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.PAINT: Color.WHITE,
@@ -33,6 +35,8 @@ const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.BLUE: TrafficModels.COL_BLUE,
 	TrafficModels.Part.RED: TrafficModels.COL_TAIL,
 	TrafficModels.Part.UNDERGLOW: Color.WHITE,
+	TrafficModels.Part.INSIDE: TrafficModels.COL_INSIDE,
+	TrafficModels.Part.BLIND: TrafficModels.COL_BLIND,
 }
 
 
@@ -134,8 +138,8 @@ static func traffic_id(intKind: int) -> String:
 
 
 ## The mesh for a TrafficModels.Kind: yours, else mshSlot, else the placeholder. matCar and matPool are the
-## traffic's materials (TrafficDraw).
-static func traffic(intKind: int, matCar: Material, matPool: Material, mshSlot: Mesh = null) -> Mesh:
+## traffic's materials (TrafficDraw). bolLeft: traffic keeps left, for the side a placeholder bus has its doors on.
+static func traffic(intKind: int, matCar: Material, matPool: Material, mshSlot: Mesh = null, bolLeft: bool = false) -> Mesh:
 	var mshOwn: ArrayMesh = mesh(traffic_id(intKind), matCar)
 	if mshOwn != null:
 		TrafficModels.add_pool(mshOwn, intKind)
@@ -143,7 +147,7 @@ static func traffic(intKind: int, matCar: Material, matPool: Material, mshSlot: 
 		return mshOwn
 	if mshSlot != null:
 		return mshSlot
-	var mshOut: ArrayMesh = TrafficModels.make(intKind)
+	var mshOut: ArrayMesh = TrafficModels.make(intKind, bolLeft)
 	mshOut.surface_set_material(0, matCar)
 	mshOut.surface_set_material(1, matPool)
 	return mshOut

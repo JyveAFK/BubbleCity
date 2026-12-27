@@ -74,8 +74,10 @@ func take(vc2At: Vector2, fltR: float) -> void:
 			dicTaken[vc2iKey].append(Vector3(vc2At.x, vc2At.y, fltR))
 
 
-## True if something fltR metres round has room at vc2At, on dry land.
+## True if something fltR metres round has room at vc2At, on dry land and clear of the bus stops.
 func is_free(vc2At: Vector2, fltR: float) -> bool:
+	if CityBusStops.near(objData, vc2At, fltR):
+		return false
 	var vc2iLow: Vector2i = Vector2i(((vc2At - Vector2.ONE * fltR) / FLT_SQUARE).floor())
 	var vc2iHigh: Vector2i = Vector2i(((vc2At + Vector2.ONE * fltR) / FLT_SQUARE).floor())
 	for intX: int in range(vc2iLow.x, vc2iHigh.x + 1):

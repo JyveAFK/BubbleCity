@@ -113,6 +113,26 @@ script = ExtResource("2_slot")
 strModelId = "traffic/motorbike"
 bolAllowOverride = false
 
+[node name="Bus" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/bus"
+bolAllowOverride = false
+
+[node name="BigTruck" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/big_truck"
+bolAllowOverride = false
+
+[node name="BigTruckTrailer" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "traffic/big_truck_trailer"
+bolAllowOverride = false
+
+[node name="BusShelter" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/bus_shelter"
+bolAllowOverride = false
+
 [node name="Bin" type="Node3D" parent="Slots"]
 script = ExtResource("2_slot")
 strModelId = "street/bin"
