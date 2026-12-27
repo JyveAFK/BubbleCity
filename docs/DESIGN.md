@@ -1092,6 +1092,7 @@ Jyve, 2026-12-27; tested in Godot in the cloud. In `game/ui/phone/`, `city_waypo
 
 - **Phone**: Tab (D-pad up) holds it up on the right; Tab or Esc puts it away. The game runs on and the keys still
   drive; only the mouse is the phone's. Flying, you look round with the right mouse button. Each screen is a `PhoneApp`.
+- **Orders app**: see "Deliveries (as built, first version)".
 - **Map app**: the city's own map, with you kept in the middle until you drag it. Click a delivery's number or
   any spot to set the waypoint; click its pin to clear it. The full map (M) takes clicks too. There is no route
   to a waypoint over 4 km off until you get nearer, only its pin. The button at the top shows or hides the
@@ -1120,9 +1121,8 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - **Pizza shops**: one in every 3 by 3 districts (`CitySettings.intPizzaSpacing`), a shop or a low
   building's ground floor, with an awning and a glowing slice over the door.
 - **Maps**: pizza shops on both, street names on the full map once zoomed in.
-- **Test deliveries** (`city_delivery.gd`, `city_waypoint.gd`, `city_route.gd`): three random addresses 250 m to
-  1.5 km away, numbered on the maps. Pick one there for a beam at the door and the route. With `bolDebugTools`
-  ticked on the World node, G picks a new one.
+- **Waypoint and route** (`city_waypoint.gd`, `city_route.gd`): a beam at the door and the way there on the maps. The test
+  deliveries that were here are real ones now: see "Deliveries".
 - **Open**: parking at pizza shops, several doors to a tower, one-way streets in routes.
 
 **Single landmark buildings** (`city_landmarks.gd`, `city_landmark_mesh.gd`; not run in Godot when written):
@@ -1386,7 +1386,28 @@ Jyve's go 2026-12-27. Only on a full night: machine time can't wait, and the fro
 - **The break** (`BreakScreen`): stop within 14 m of the door. The game pauses and saves (`SavedGame`, one slot,
   `user://night.cfg`). Then the next shift, or stay out, or back to the title, where Continue carries on from there. After the
   third shift comes the next night, with its own weather and bands.
-- **Not saved**: where your vehicles are, and the test deliveries.
+- **Not saved**: where your vehicles are.
+
+### Deliveries (as built, first version)
+
+Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `delivery_order.gd`; all the numbers are in
+`game/world/delivery_settings.tres`.
+
+- **Picking up**: within 14 m of the pizza place's door the phone opens at its Orders app. Four orders wait there, each
+  with its address, distance by road, pay and time. You can carry three. Away from it you can't take any. One nobody
+  takes is swapped after 4 minutes, while you are out. Only addresses with a way there by road are used, 250 m to
+  1.5 km off in a straight line.
+- **Time**: 90 seconds plus the road at 6 m/s, from the moment you take it, so three at once run side by side. You are
+  told with a minute left and when it is late. Time left and pizza are on the screen while you drive.
+- **Delivering**: within 9 m of the door, on foot or in a vehicle slower than 4 m/s. Then the way is set to the order with
+  the least time left, or home, unless you set a waypoint of your own.
+- **Pay**: 10 credits plus 1.5 for every 100 m by road. In time there is a tip on top: half the pay for a pizza at 100%, less
+  as it cools. Late there is no tip and 70% of the pay, falling to 30% at twice the time. It never falls further.
+- **Pizza**: loses 8% a minute, down to 10%. For now it only changes the tip.
+- **Shift over**: nothing new to take, but what you carry still counts, and its time still runs. At the break it stands still.
+- **Credits** and the orders you carry are saved at the break, so only on a full night. The break shows what the shift earned.
+  Nothing costs anything yet.
+- With `bolDebugTools` ticked on the World node, G hands you an order near you.
 
 ### Traffic (as built, part 1)
 

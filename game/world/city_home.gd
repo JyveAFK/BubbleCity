@@ -121,7 +121,7 @@ func go_home() -> void:
 func _on_shift_ended(_intShift: int) -> void:
 	bolGuided = false
 	bolOffered = false
-	nodPlayer.say("Shift over: no new orders. Take your break at the pizza place.", 14.0)
+	nodPlayer.say("Shift over: no new orders. Finish what you carry, then take your break at the pizza place.", 14.0)
 
 
 func _on_shift_started(_intShift: int) -> void:

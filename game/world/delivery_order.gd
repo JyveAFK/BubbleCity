@@ -1,0 +1,66 @@
+class_name DeliveryOrder
+extends RefCounted
+## One pizza order: where it goes, how far that is, what it pays and how long you have; and once you
+## carry it, how long you have had it and how good the pizza still is. CityDelivery keeps them,
+## DeliverySettings does the sums.
+
+var objAddress: CityAddresses.Address
+## Metres by road from where it is picked up.
+var fltRoad: float = 0.0
+## Credits, without the tip.
+var intPay: int = 0
+## Seconds to deliver it in, from picking it up.
+var fltLimit: float = 0.0
+## Seconds since it was picked up; or, not taken yet, since it came in.
+var fltTaken: float = 0.0
+## The pizza, percent. It cools; anything else that spoils it can take from this too.
+var fltQuality: float = 100.0
+
+
+## Seconds left; below 0 it is late.
+func left() -> float:
+	return fltLimit - fltTaken
+
+
+func is_late() -> bool:
+	return left() < 0.0
+
+
+## "2:10 left" or "0:40 late".
+func left_text() -> String:
+	return "%s late" % time_text(-left()) if is_late() else "%s left" % time_text(left())
+
+
+## Seconds as "2:10".
+static func time_text(fltSeconds: float) -> String:
+	var intSeconds: int = maxi(ceili(fltSeconds), 0)
+	@warning_ignore("integer_division")
+	return "%d:%02d" % [intSeconds / 60, intSeconds % 60]
+
+
+# ---------------------------------------------------------------- for the saved game
+
+func to_save() -> Dictionary:
+	return {"cell": objAddress.vc2iCell, "block": objAddress.vc2iBlock, "piece": objAddress.intPiece, "lot": objAddress.intLot,
+		"address": objAddress.strAddress, "district": objAddress.strDistrict, "x": objAddress.fltX, "z": objAddress.fltZ, "out": objAddress.vc2Out,
+		"road": fltRoad, "pay": intPay, "limit": fltLimit, "taken": fltTaken, "quality": fltQuality}
+
+
+static func from_save(dicSaved: Dictionary) -> DeliveryOrder:
+	var objOut: DeliveryOrder = DeliveryOrder.new()
+	objOut.objAddress = CityAddresses.Address.new()
+	objOut.objAddress.vc2iCell = dicSaved.get("cell", Vector2i.ZERO)
+	objOut.objAddress.vc2iBlock = dicSaved.get("block", Vector2i.ZERO)
+	objOut.objAddress.intPiece = int(dicSaved.get("piece", 0))
+	objOut.objAddress.intLot = int(dicSaved.get("lot", 0))
+	objOut.objAddress.strAddress = str(dicSaved.get("address", ""))
+	objOut.objAddress.strDistrict = str(dicSaved.get("district", ""))
+	objOut.objAddress.fltX = float(dicSaved.get("x", 0.0))
+	objOut.objAddress.fltZ = float(dicSaved.get("z", 0.0))
+	objOut.objAddress.vc2Out = dicSaved.get("out", Vector2.RIGHT)
+	objOut.fltRoad = float(dicSaved.get("road", 0.0))
+	objOut.intPay = int(dicSaved.get("pay", 0))
+	objOut.fltLimit = float(dicSaved.get("limit", 0.0))
+	objOut.fltTaken = float(dicSaved.get("taken", 0.0))
+	objOut.fltQuality = float(dicSaved.get("quality", 100.0))
+	return objOut

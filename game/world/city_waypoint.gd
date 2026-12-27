@@ -223,22 +223,30 @@ static func ready_layouts(nodFrom: CityStreamer) -> Dictionary[Vector2i, CityCel
 ## On a worker thread.
 func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address) -> void:
 	var objRoute: CityRoute = CityRoute.new()
-	var pckFound: PackedVector2Array = objRoute.find(_cells_between(dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
+	var pckFound: PackedVector2Array = objRoute.find(_cells_between(objLayout, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
 	objMutex.lock()
 	varResult = {"route": pckFound, "x": objRoute.fltBaseX, "z": objRoute.fltBaseZ}
 	objMutex.unlock()
 
 
+## The way by road from world x, z to an address, only good for its length; empty if there is none. For
+## a worker thread. Districts it has to lay out are added to dicReady.
+static func route_between(objFrom: CityLayout, dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address) -> PackedVector2Array:
+	return CityRoute.new().find(_cells_between(objFrom, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
+
+
 ## The layouts of the districts between here and there, with one more all round so the way can go
 ## round a block or over a bridge.
-func _cells_between(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address) -> Array[CityCellData]:
-	var vc2iA: Vector2i = objLayout.cell_at(fltX, fltZ)
+static func _cells_between(objFrom: CityLayout, dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address) -> Array[CityCellData]:
+	var vc2iA: Vector2i = objFrom.cell_at(fltX, fltZ)
 	var vc2iB: Vector2i = objTo.vc2iCell
 	var arrOut: Array[CityCellData] = []
 	for intZ: int in range(mini(vc2iA.y, vc2iB.y) - 1, maxi(vc2iA.y, vc2iB.y) + 2):
 		for intX: int in range(mini(vc2iA.x, vc2iB.x) - 1, maxi(vc2iA.x, vc2iB.x) + 2):
 			var vc2iCell: Vector2i = Vector2i(intX, intZ)
-			arrOut.append(dicReady[vc2iCell] if dicReady.has(vc2iCell) else objLayout.make_cell(vc2iCell))
+			if not dicReady.has(vc2iCell):
+				dicReady[vc2iCell] = objFrom.make_cell(vc2iCell)
+			arrOut.append(dicReady[vc2iCell])
 	return arrOut
 
 

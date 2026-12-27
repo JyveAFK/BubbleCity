@@ -47,7 +47,7 @@ var nodOrigin: CityOrigin
 var nodCamera: FlyCamera
 var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
-## The test deliveries, whose numbers are drawn (M6), or null.
+## The orders you carry, whose numbers are drawn (M6), or null.
 var nodDelivery: CityDelivery
 ## Where you are heading: its route and pin.
 var nodWaypoint: CityWaypoint
@@ -360,8 +360,9 @@ func _draw_jobs(trnMap: Transform2D, rctSeen: Rect2) -> void:
 	if nodDelivery == null:
 		return
 	var fntName: Font = get_theme_default_font()
-	for intI: int in range(nodDelivery.arrJobs.size()):
-		var objJob: CityAddresses.Address = nodDelivery.arrJobs[intI]
+	var arrDoors: Array[CityAddresses.Address] = nodDelivery.doors()
+	for intI: int in range(arrDoors.size()):
+		var objJob: CityAddresses.Address = arrDoors[intI]
 		if objJob == null:
 			continue
 		var vc2P: Vector2 = _pin(trnMap, objJob)
@@ -454,7 +455,7 @@ func click(vc2At: Vector2) -> void:
 		nodHome.go_home()
 		return
 	if nodDelivery != null:
-		for objJob: CityAddresses.Address in nodDelivery.arrJobs:
+		for objJob: CityAddresses.Address in nodDelivery.doors():
 			if objJob != null and _pin(trnMap, objJob).distance_to(vc2At) < FLT_PIN:
 				nodWaypoint.go_to(objJob)
 				return
