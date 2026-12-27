@@ -1,10 +1,10 @@
 class_name PlayerModels
 extends RefCounted
 ## Placeholder models, made in code, for the player and the vehicles (M5). All face -Z. The
-## car's, bicycle's and person's origins are on the ground; the hoverbike's is its middle, and the
+## car's, bicycle's, microlight's and person's origins are on the ground; the hoverbike's is its middle, and the
 ## jetski's its middle at the waterline.
 ## The names matter: CarController spins and steers nodes with "wheel" in their names,
-## WalkController swings the limbs, and CityPlayer shows "Rider" only while someone is on.
+## WalkController swings the limbs, MicrolightController turns "Propeller" and swings "Trike", and CityPlayer shows "Rider" only while someone is on.
 ## Each vehicle carries a "Headlight" (SpotLight3D). Swap in your own by CityPlayer's slots.
 
 const COL_JACKET: Color = Color(0.85, 0.2, 0.15)
@@ -17,6 +17,8 @@ const COL_CAR: Color = Color(0.75, 0.12, 0.1)
 const COL_BIKE: Color = Color(0.1, 0.55, 0.6)
 const COL_HOVER: Color = Color(0.22, 0.2, 0.32)
 const COL_JETSKI: Color = Color(0.92, 0.9, 0.84)
+const COL_SAIL: Color = Color(0.96, 0.95, 0.88)
+const COL_SAIL_BAND: Color = Color(0.1, 0.42, 0.48)
 const COL_GLASS: Color = Color(0.05, 0.08, 0.11)
 const COL_HEADLIGHT: Color = Color(1.0, 0.95, 0.82)
 const COL_TAIL: Color = Color(1.0, 0.08, 0.05)
@@ -115,7 +117,113 @@ static func car() -> Node3D:
 	return nodRoot
 
 
+## VehicleControllers' placeholder microlight (glider_model.gd): the wing on its mast, and hanging
+## from the same point the pod with its wheels, engine and propeller.
+static func microlight() -> Node3D:
+	var nodRoot: Node3D = Node3D.new()
+	nodRoot.name = "Microlight"
+	var vc3Hang: Vector3 = Vector3(0.0, 2.4, -0.1)
+	var nodWing: Node3D = Node3D.new()
+	nodWing.name = "Wing"
+	nodWing.position = vc3Hang
+	nodRoot.add_child(nodWing)
+	_sail(nodWing, Vector3(0.0, 0.35, -2.6), Vector3(5.25, 0.55, 1.0), Vector3(0.0, 0.25, 0.8))
+	# Lit along the back edge, so the wing is seen at night.
+	for fltSide: float in [-1.0, 1.0]:
+		var vc3In: Vector3 = Vector3(fltSide * 0.1, 0.26, 0.84)
+		var vc3Out: Vector3 = Vector3(fltSide * 5.2, 0.56, 1.03)
+		var nodStrip: MeshInstance3D = _box(nodWing, "Glow", (vc3In + vc3Out) * 0.5, Vector3(0.04, 0.04, vc3In.distance_to(vc3Out)), COL_GLOW, 3.0)
+		nodStrip.basis = Basis.looking_at(vc3Out - vc3In)
+	var nodTrike: Node3D = Node3D.new()
+	nodTrike.name = "Trike"
+	nodTrike.position = vc3Hang
+	nodRoot.add_child(nodTrike)
+	# Everything on the pod is placed from the ground, through this.
+	var nodPod: Node3D = Node3D.new()
+	nodPod.name = "Pod"
+	nodPod.position = -vc3Hang
+	nodTrike.add_child(nodPod)
+	_bar(nodPod, vc3Hang + Vector3(0.0, 0.1, 0.0), Vector3(0.0, 0.85, 0.25), 0.09, COL_METAL)
+	_bar(nodPod, vc3Hang, Vector3(0.0, 0.3, -1.5), 0.06, COL_METAL)
+	# The A-frame, whose bar the pilot holds.
+	var vc3Bar: Vector3 = vc3Hang + Vector3(0.0, -1.0, -0.95)
+	for fltSide: float in [-1.0, 1.0]:
+		_bar(nodPod, vc3Hang + Vector3(0.0, 0.05, -0.1), vc3Bar + Vector3(fltSide * 0.65, 0.0, 0.0), 0.05, COL_DARK)
+	_bar(nodPod, vc3Bar - Vector3(0.65, 0.0, 0.0), vc3Bar + Vector3(0.65, 0.0, 0.0), 0.05, COL_DARK)
+	var nodHull: MeshInstance3D = _box(nodPod, "Hull", Vector3(0.0, 0.62, -0.4), Vector3(0.66, 0.36, 1.5), COL_BIKE)
+	nodHull.rotation = Vector3(0.05, 0.0, 0.0)
+	var nodNose: MeshInstance3D = _box(nodPod, "Nose", Vector3(0.0, 0.68, -1.3), Vector3(0.52, 0.42, 0.7), COL_BIKE.lightened(0.2))
+	nodNose.rotation = Vector3(-0.35, 0.0, 0.0)
+	var nodBack: MeshInstance3D = _box(nodPod, "SeatBack", Vector3(0.0, 1.15, 0.16), Vector3(0.5, 0.65, 0.08), COL_DARK)
+	nodBack.rotation = Vector3(0.3, 0.0, 0.0)
+	_box(nodPod, "Engine", Vector3(0.0, 1.05, 0.47), Vector3(0.45, 0.42, 0.45), COL_METAL.darkened(0.4))
+	# The pizza box, under the engine.
+	_box(nodPod, "Delivery", Vector3(0.0, 0.66, 0.55), Vector3(0.44, 0.32, 0.42), COL_JACKET)
+	var vc3Axle: Vector3 = Vector3(0.0, 0.25, 0.45)
+	_bar(nodPod, vc3Axle - Vector3(0.85, 0.0, 0.0), vc3Axle + Vector3(0.85, 0.0, 0.0), 0.05, COL_METAL)
+	for fltSide: float in [-1.0, 1.0]:
+		_wheel(nodPod, "WheelBack" + ("L" if fltSide < 0.0 else "R"), vc3Axle + Vector3(0.92 * fltSide, 0.0, 0.0), 0.25, 0.12)
+	_wheel(nodPod, "WheelFront", Vector3(0.0, 0.22, -1.55), 0.22, 0.1)
+	var nodPropeller: Node3D = Node3D.new()
+	nodPropeller.name = "Propeller"
+	nodPropeller.position = Vector3(0.0, 1.05, 0.78)
+	nodPod.add_child(nodPropeller)
+	_box(nodPropeller, "Blades", Vector3.ZERO, Vector3(1.7, 0.13, 0.04), COL_DARK.lightened(0.15))
+	# What is seen of it spinning fast: MicrolightController fades it in.
+	var mshBlur: CylinderMesh = CylinderMesh.new()
+	mshBlur.top_radius = 0.86
+	mshBlur.bottom_radius = 0.86
+	mshBlur.height = 0.005
+	var matBlur: StandardMaterial3D = StandardMaterial3D.new()
+	matBlur.albedo_color = Color(0.85, 0.85, 0.85, 0.0)
+	matBlur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mshBlur.material = matBlur
+	var nodBlur: MeshInstance3D = MeshInstance3D.new()
+	nodBlur.name = "PropellerBlur"
+	nodBlur.mesh = mshBlur
+	nodBlur.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	nodBlur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nodPropeller.add_child(nodBlur)
+	_rider(nodPod, Vector3(0.0, 0.95, -0.1), Vector3(0.3, vc3Bar.y, vc3Bar.z), 0.5)
+	_headlight(nodPod, Vector3(0.0, 0.7, -1.75), 90.0, 7.0, 34.0)
+	_box(nodPod, "Lamp", Vector3(0.0, 0.66, -1.68), Vector3(0.3, 0.1, 0.04), COL_HEADLIGHT, 4.0)
+	_box(nodPod, "Tail", Vector3(0.0, 0.66, 0.77), Vector3(0.34, 0.06, 0.03), COL_TAIL, 3.0)
+	return nodRoot
+
+
 # ---------------------------------------------------------------- parts
+
+## A hang glider's sail: bands of two colours out to the tips, on a keel and two leading edges.
+## vc3Tip is the right-hand one.
+static func _sail(nodParent: Node3D, vc3Nose: Vector3, vc3Tip: Vector3, vc3Tail: Vector3) -> void:
+	const INT_BANDS: int = 6
+	var objTool: SurfaceTool = SurfaceTool.new()
+	objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for fltSide: float in [-1.0, 1.0]:
+		var vc3End: Vector3 = Vector3(vc3Tip.x * fltSide, vc3Tip.y, vc3Tip.z)
+		for intI: int in range(INT_BANDS):
+			var fltA: float = float(intI) / float(INT_BANDS)
+			var fltB: float = float(intI + 1) / float(INT_BANDS)
+			var arrCorners: Array[Vector3] = [vc3Nose.lerp(vc3End, fltA), vc3Nose.lerp(vc3End, fltB), vc3Tail.lerp(vc3End, fltB), vc3Tail.lerp(vc3End, fltA)]
+			objTool.set_color(COL_CAP if intI == INT_BANDS - 1 else COL_SAIL if intI % 2 == 0 else COL_SAIL_BAND)
+			# Wound so that both halves face up.
+			for intCorner: int in ([0, 1, 2, 0, 2, 3] if fltSide > 0.0 else [0, 2, 1, 0, 3, 2]):
+				objTool.add_vertex(arrCorners[intCorner])
+	objTool.generate_normals()
+	var matSail: StandardMaterial3D = StandardMaterial3D.new()
+	matSail.vertex_color_use_as_albedo = true
+	matSail.vertex_color_is_srgb = true
+	matSail.cull_mode = BaseMaterial3D.CULL_DISABLED
+	matSail.roughness = 0.8
+	objTool.set_material(matSail)
+	var nodSail: MeshInstance3D = MeshInstance3D.new()
+	nodSail.name = "Sail"
+	nodSail.mesh = objTool.commit()
+	nodParent.add_child(nodSail)
+	_bar(nodParent, vc3Nose, vc3Tail + Vector3(0.0, 0.0, 0.3), 0.08, COL_METAL)
+	for fltSide: float in [-1.0, 1.0]:
+		_bar(nodParent, vc3Nose, Vector3(vc3Tip.x * fltSide, vc3Tip.y, vc3Tip.z), 0.08, COL_METAL)
+
 
 static func _material(colIn: Color, fltGlow: float) -> StandardMaterial3D:
 	var matOut: StandardMaterial3D = StandardMaterial3D.new()

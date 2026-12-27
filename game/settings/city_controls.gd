@@ -25,6 +25,7 @@ extends RefCounted
 ##   W A S D      walk or swim, or throttle, brake and steer (left stick; the triggers drive too)
 ##   Shift        run, sprint or boost (RB)     Space  jump, or the hoverbike's thruster (A)
 ##   Ctrl         the hoverbike's clutch: slide (B)
+##   Microlight   Shift engine and take off, S nose up (brakes on the ground), W nose down
 ##   Mouse        look round (right stick)
 ##   P            your phone: the map, and calling your vehicles (D-pad up). With it up, the D-pad
 ##                picks a button, X presses it and Start puts the phone away.
