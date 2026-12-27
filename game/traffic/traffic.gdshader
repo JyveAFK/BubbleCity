@@ -1,0 +1,63 @@
+shader_type spatial;
+// The traffic's cars (TrafficModels, drawn by TrafficDraw). COLOR is a part's own colour, and UV.x says
+// which part it is (TrafficModels.Part): painted parts take the car's paint instead.
+// The instance's custom data: which paint; the brake lights (1) plus the indicators (2 left, 4 right)
+// plus the police lights (8); how much of the car is there (it fades in and out in dots); unused.
+
+uniform vec3 paints[16] : source_color;
+uniform float headlight_glow = 5.0;
+uniform float tail_glow = 1.3;
+uniform float brake_glow = 6.0;
+uniform float indicator_glow = 5.0;
+uniform float police_glow = 14.0;
+uniform float underglow = 2.2;
+// Bodies shine a little by themselves, for the light of the city all round them.
+uniform float city_shine = 0.22;
+
+varying flat vec3 paint;
+varying flat int lamps;
+varying flat float there;
+
+vec3 to_linear(vec3 c) {
+	return mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+}
+
+void vertex() {
+	paint = paints[int(INSTANCE_CUSTOM.x + 0.5)];
+	lamps = int(INSTANCE_CUSTOM.y + 0.5);
+	there = INSTANCE_CUSTOM.z;
+}
+
+void fragment() {
+	int part = int(UV.x + 0.5);
+	ALBEDO = part == 1 || part == 8 ? paint : to_linear(COLOR.rgb);
+	ROUGHNESS = 0.35;
+	METALLIC = part == 1 ? 0.3 : 0.0;
+	bool blink = fract(TIME * 1.4) < 0.5;
+	// Quick flashes on one side, then on the other.
+	float beat = fract(TIME * 1.8);
+	float quick = step(0.5, fract(beat * 6.0));
+	float lit = part <= 1 ? city_shine : 0.0;
+	if (part == 2) {
+		lit = headlight_glow;
+	} else if (part == 3) {
+		lit = (lamps & 1) != 0 ? brake_glow : tail_glow;
+	} else if (part == 4) {
+		lit = blink && (lamps & 2) != 0 ? indicator_glow : 0.0;
+	} else if (part == 5) {
+		lit = blink && (lamps & 4) != 0 ? indicator_glow : 0.0;
+	} else if (part == 6) {
+		lit = (lamps & 8) != 0 && beat < 0.5 ? quick * police_glow : 0.0;
+	} else if (part == 7) {
+		lit = (lamps & 8) != 0 && beat >= 0.5 ? quick * police_glow : 0.0;
+	} else if (part == 8) {
+		lit = underglow;
+	}
+	EMISSION = ALBEDO * lit;
+	if (there < 0.99) {
+		vec2 at = floor(FRAGCOORD.xy);
+		if (fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))) > there) {
+			discard;
+		}
+	}
+}

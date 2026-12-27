@@ -301,6 +301,8 @@ func _make_bodies() -> void:
 	for nodRolling: CarController in [nodBicycle, nodCar]:
 		nodRolling.bolPlayerControlled = false
 		nodRolling.bolUseOverride = true
+		# The traffic (TrafficDraw) is on a layer of its own: solid to all of these, but not ground.
+		nodRolling.intBallMask |= TrafficDraw.INT_LAYER
 	arrModels.clear()
 	for intI: int in range(Mode.size()):
 		var scnOwn: PackedScene = [scnPerson, scnBicycle, scnHoverbike, scnCar, scnJetski][intI]
@@ -325,9 +327,16 @@ func _make_bodies() -> void:
 		# The world leaves physics interpolation off; these move in physics ticks, so they want it.
 		nodBody.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 		add_child(nodBody)
+		if nodBody is CharacterBody3D:
+			(nodBody as CharacterBody3D).collision_mask |= TrafficDraw.INT_LAYER
 		_set_live(intI, false)
 		nodBody.visible = false
 		_solid(intI, false)
+
+
+## What you are now: the walker, or the vehicle you are on.
+func body() -> Node3D:
+	return _body(intMode)
 
 
 func _body(intWhich: int) -> Node3D:
@@ -1017,7 +1026,7 @@ func _fits(vc3Feet: Vector3) -> bool:
 func _is_clear(resShape: Shape3D, trnAt: Transform3D) -> bool:
 	var prmRoom: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	prmRoom.shape = resShape
-	prmRoom.collision_mask = 1
+	prmRoom.collision_mask = 1 | TrafficDraw.INT_LAYER
 	prmRoom.exclude = _own_rids()
 	prmRoom.transform = trnAt
 	return get_world_3d().direct_space_state.intersect_shape(prmRoom, 1).is_empty()

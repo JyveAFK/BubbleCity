@@ -26,6 +26,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resNight: NightSettings
 ## What the weather does. Left empty: res://game/world/weather_settings.tres.
 @export var resWeather: WeatherSettings
+## The traffic. Left empty: res://game/traffic/traffic_settings.tres.
+@export var resTraffic: TrafficSettings
 ## The city's sounds. Left empty: res://game/sound/sound_settings.tres.
 @export var resSound: SoundSettings
 ## The scene's sun (or moon) and its WorldEnvironment.
@@ -59,10 +61,15 @@ var nodRain: CityRain
 ## The background sound, and the sounds close up.
 var nodSound: CitySound
 var nodSoundSpots: CitySoundSpots
+## The other cars on the road, and the traffic lights' clock.
+var nodTraffic: CityTraffic
 var nodMap: CityMapView
 ## Where you are heading, and the test deliveries.
 var nodWaypoint: CityWaypoint
 var nodDelivery: CityDelivery
+## Your pizza place, where the breaks between shifts are, and the break's screen.
+var nodHome: CityHome
+var nodBreak: BreakScreen
 var nodPhone: CityPhone
 var objLayout: CityLayout
 var resEnv: Environment
@@ -79,6 +86,8 @@ var fltTimeHaze: float = 1.0
 ## The road reflections shown now (GameSettings.intReflections; -1 before the first).
 var intShownReflections: int = -1
 var fltLampWait: float = 0.0
+## The saved game this world carries on from (SavedGame.night), or empty.
+var dicSaved: Dictionary = {}
 ## A lamp that comes on when the camera is below the ground.
 var nodHeadlamp: OmniLight3D
 
@@ -113,6 +122,12 @@ func _ready() -> void:
 	nodNightClock = NightClock.new()
 	nodNightClock.name = "NightClock"
 	nodNightClock.setup(resNight, GameSettings.intTimeOfNight)
+	if SavedGame.bolContinue and nodNightClock.has_shifts():
+		dicSaved = SavedGame.night()
+	SavedGame.bolContinue = false
+	if not dicSaved.is_empty():
+		nodNightClock.restore(int(dicSaved["night"]), int(dicSaved["shift"]), int(dicSaved["seed"]))
+	nodNightClock.shift_started.connect(_on_shift_started)
 	add_child(nodNightClock)
 	if resWeather == null:
 		resWeather = WeatherSettings.load_shared()
@@ -180,6 +195,12 @@ func _ready() -> void:
 		nodPlayer.name = "CityPlayer"
 		add_child(nodPlayer)
 	nodPlayer.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodTrains)
+	if resTraffic == null:
+		resTraffic = TrafficSettings.load_shared()
+	nodTraffic = CityTraffic.new()
+	nodTraffic.name = "Traffic"
+	add_child(nodTraffic)
+	nodTraffic.setup(resTraffic, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodNightClock)
 	nodWaypoint = CityWaypoint.new()
 	nodWaypoint.name = "Waypoint"
 	add_child(nodWaypoint)
@@ -188,6 +209,14 @@ func _ready() -> void:
 	nodDelivery.name = "Delivery"
 	add_child(nodDelivery)
 	nodDelivery.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint)
+	nodDelivery.nodClock = nodNightClock
+	nodHome = CityHome.new()
+	nodHome.name = "Home"
+	add_child(nodHome)
+	nodHome.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodNightClock, vc3StartPosition)
+	nodHome.break_ready.connect(_open_break)
+	if not dicSaved.is_empty():
+		_teleport(float(dicSaved["x"]), float(dicSaved["z"]))
 	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
 		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
 
@@ -272,6 +301,10 @@ func _make_ui() -> void:
 	nodCompass.name = "Compass"
 	nodCompass.setup(nodCamera, nodOrigin)
 	nodLayer.add_child(nodCompass)
+	var nodShift: ShiftLabel = ShiftLabel.new()
+	nodShift.name = "Shift"
+	nodShift.setup(nodNightClock)
+	nodLayer.add_child(nodShift)
 	nodPhone = CityPhone.new()
 	nodPhone.name = "Phone"
 	nodPhone.setup(nodPlayer, nodNightClock)
@@ -281,6 +314,7 @@ func _make_ui() -> void:
 	nodMap.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer)
 	nodMap.nodDelivery = nodDelivery
 	nodMap.nodWaypoint = nodWaypoint
+	nodMap.nodHome = nodHome
 	nodLayer.add_child(nodMap) # After the phone: it draws the phone's map over it.
 	nodMap.closed.connect(_on_map_closed)
 	nodPhone.raised.connect(func(bolRaised: bool) -> void:
@@ -288,7 +322,7 @@ func _make_ui() -> void:
 		nodCamera.bolMouseFree = bolRaised
 		nodCamera.bolLooking = false)
 	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
-	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery)
+	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery, nodHome)
 	nodPhone.add_app(nodMapApp)
 	var nodVehiclesApp: PhoneVehiclesApp = PhoneVehiclesApp.new()
 	nodVehiclesApp.setup(nodPlayer)
@@ -302,6 +336,14 @@ func _make_ui() -> void:
 		_to_start()
 		_resume())
 	nodPause.title_pressed.connect(_back_to_title)
+	nodBreak = BreakScreen.new()
+	nodBreak.name = "BreakScreen"
+	nodLayer.add_child(nodBreak)
+	nodBreak.next_pressed.connect(func() -> void:
+		_close_break()
+		nodNightClock.next_shift())
+	nodBreak.later_pressed.connect(_close_break)
+	nodBreak.title_pressed.connect(_leave_for_title)
 	nodConfirm = ConfirmPopup.new()
 	nodConfirm.name = "ConfirmPopup"
 	nodLayer.add_child(nodConfirm)
@@ -325,10 +367,10 @@ func _make_ui() -> void:
 	nodCover = LoadingCover.new()
 	nodCover.name = "LoadingCover"
 	nodCover.cbIsReady = nodStreamer.first_ring_ready
-	nodCover.cleared.connect(nodNightClock.start)
+	nodCover.cleared.connect(_begin)
 	nodCoverLayer.add_child(nodCover)
 	if nodCover.bolIsCleared:
-		nodNightClock.start()
+		_begin()
 	nodCover.set_stage("Laying out the districts...", 0.05)
 	nodStreamer.chunk_added.connect(func(_vc2iCell: Vector2i) -> void:
 		if nodCover != null and not nodCover.bolIsCleared:
@@ -527,12 +569,57 @@ func _resume() -> void:
 	nodPlayer.capture_mouse()
 
 
+## The cover is gone: the night runs. A saved game carries on down in the street, by the pizza place.
+func _begin() -> void:
+	nodNightClock.start()
+	if not dicSaved.is_empty() and not nodPlayer.bolPlaying:
+		nodPlayer.toggle_play()
+
+
+# ---------------------------------------------------------------- the break between shifts
+
+## You are at your pizza place and the shift is over: everything stops, and the game is saved.
+func _open_break() -> void:
+	if nodMap.bolFull or nodTeleport.visible or get_tree().paused:
+		nodHome.bolOffered = false # In a moment, then.
+		return
+	nodPhone.put_away()
+	nodPhone.fltRaised = 0.0
+	nodPhone.visible = false # Paused, it would stop half way down.
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	nodCamera.bolLooking = false
+	var dicNext: Dictionary = nodNightClock.next_up()
+	var vc3At: Vector3 = nodPlayer.body().global_position
+	var bolHome: bool = nodHome.objHome != null
+	var bolSaved: bool = SavedGame.save(int(dicNext["night"]), int(dicNext["shift"]), int(dicNext["seed"]),
+		nodHome.objHome.fltX if bolHome else nodOrigin.world_x(vc3At.x), nodHome.objHome.fltZ if bolHome else nodOrigin.world_z(vc3At.z))
+	get_tree().paused = true
+	nodBreak.open(nodNightClock, bolSaved)
+
+
+func _close_break() -> void:
+	nodBreak.hide()
+	get_tree().paused = false
+	nodPlayer.capture_mouse()
+
+
+func _on_shift_started(intShift: int) -> void:
+	if intShift == 0:
+		nodWeather.new_night()
+	fltLookWait = 0.0
+	nodPlayer.say("%s. Shift %d begins" % [NightSettings.watch_text(nodNightClock.hour()), intShift + 1], 6.0)
+
+
 func _back_to_title() -> void:
 	nodPause.hide()
 	var bolYes: bool = await nodConfirm.ask("Back to title?")
 	if not bolYes:
 		nodPause.show()
 		return
+	_leave_for_title()
+
+
+func _leave_for_title() -> void:
 	get_tree().paused = false
 	GameSettings.save_settings()
 	CityGen.objLayout = null

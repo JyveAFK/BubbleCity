@@ -44,9 +44,8 @@ const COL_RAIL: Color = Color(0.5, 0.52, 0.55, 0.08)
 const COL_PONTOON: Color = Color(0.2, 0.2, 0.2, 0.0)
 const COL_WATER: Color = Color(0.03, 0.1, 0.22, 0.25)
 const COL_POI: Color = Color(0.2, 0.95, 1.0, 3.0)
-## Signal lamps, lit and dark: red, amber, green.
+## Signal lamps, lit: red, amber, green (TrafficLights.Lamp; the shader darkens the others).
 const COL_LAMPS_ON: Array[Color] = [Color(1.0, 0.08, 0.04, 4.0), Color(1.0, 0.6, 0.05, 4.0), Color(0.1, 1.0, 0.45, 4.0)]
-const COL_LAMPS_OFF: Array[Color] = [Color(0.2, 0.03, 0.02, 0.05), Color(0.2, 0.12, 0.02, 0.05), Color(0.02, 0.2, 0.08, 0.05)]
 
 ## Roads crossing at less than this (the sine of the angle, 0.5 = 30 degrees) run alongside
 ## or merge rather than cross.
@@ -587,7 +586,10 @@ static func _approach(objData: CityCellData, objRoad: CityCellData.Road, fltS: f
 			_road_rect(objMarks, objRoad, fltS0, fltS1, fltOff, minf(fltOff + 0.6, fltL1), Y_MARK, COL_WHITE)
 			fltOff += 1.0
 	if intType == CityCellData.JunctionType.LIGHTS:
-		_signal(objRoad, fltLineAt - fltSign * 0.6, intSign, fltSide, arrCrossers, objStreet, objCol)
+		var vc2Turn: Vector2 = TrafficLights.turn_of(objData, objRoad, objRoad.vc2A + objRoad.direction() * (fltS + fltSign * 6.0), arrCrossers)
+		var vc2Line: Vector2 = objRoad.vc2A + objRoad.direction() * fltLineAt
+		objData.pckSignals.append_array(PackedFloat32Array([vc2Line.x, vc2Line.y, objRoad.direction().x * fltSign, objRoad.direction().y * fltSign, vc2Turn.x, vc2Turn.y]))
+		_signal(objRoad, fltLineAt - fltSign * 0.6, intSign, fltSide, vc2Turn, arrCrossers, objStreet, objCol)
 	return (fltS - fltLineAt) * fltSign + 1.0
 
 
@@ -681,9 +683,9 @@ static func _surface_y(objRoad: CityCellData.Road, fltS: float) -> float:
 ## A traffic signal for the traffic coming up to fltS (intSign as in _approach): a pole on
 ## the kerb on its lanes' side (fltSide: 1 right of the road's way, -1 left), an arm out over
 ## the lanes, and a head facing the traffic. No signal where the pole would stand in another
-## road (where roads merge there is no kerb). Which lamp is lit is fixed for now (M10 runs
-## them from the clock).
-static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, fltSide: float, arrCrossers: Array[CityCellData.Road],
+## road (where roads merge there is no kerb). vc2Turn is its turn (TrafficLights.turn_of): the
+## shader lights the lamps by it.
+static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, fltSide: float, vc2Turn: Vector2, arrCrossers: Array[CityCellData.Road],
 		objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltSign: float = float(intSign)
 	var vc2D: Vector2 = objRoad.direction()
@@ -707,13 +709,13 @@ static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, fltSi
 	# The lamps on the face towards the traffic (which drives along fltSign * D).
 	var vc3Face: Vector3 = -vc3D * fltSign
 	var vc3Front: Vector3 = _v3(vc2Head, 0.0) + vc3Face * 0.21
-	var intLit: int = CitySettings.hash_ints([roundi(vc2Head.x * 10.0), roundi(vc2Head.y * 10.0)]) % 3
 	for intLamp: int in range(3):
 		var vc3C: Vector3 = vc3Front + Vector3(0.0, 5.5 - 0.4 * float(intLamp), 0.0)
-		var colLamp: Color = COL_LAMPS_ON[intLamp] if intLamp == intLit else COL_LAMPS_OFF[intLamp]
 		var vc3U: Vector3 = vc3R * 0.13
 		var vc3V: Vector3 = Vector3(0.0, 0.13, 0.0)
-		objStreet.quad_out(vc3C - vc3U - vc3V, vc3C + vc3U - vc3V, vc3C + vc3U + vc3V, vc3C - vc3U + vc3V, vc3Face, colLamp)
+		objStreet.vc2PlainUv = TrafficLights.lamp_uv(intLamp, vc2Turn)
+		objStreet.quad_out(vc3C - vc3U - vc3V, vc3C + vc3U - vc3V, vc3C + vc3U + vc3V, vc3C - vc3U + vc3V, vc3Face, COL_LAMPS_ON[intLamp])
+	objStreet.vc2PlainUv = Vector2.ZERO
 
 
 # ---------------------------------------------------------------- shore

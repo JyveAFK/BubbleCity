@@ -294,6 +294,12 @@ static func set_windows(fltOn: float) -> void:
 	_building_parameter("window_on", fltWindows)
 
 
+## The traffic lights' clock, seconds (TrafficLights.advance): which lamps are lit.
+static func set_signal_clock(fltSeconds: float) -> void:
+	if matBlockout != null:
+		matBlockout.set_shader_parameter("signal_clock", fltSeconds)
+
+
 ## Sets the share of streets whose neon (signs, lamps on the buildings, the peoples' lit trim) is
 ## on. Each street goes off as one, in its own turn (CityMeshBuilder.intStreet). Kept like the windows.
 static func set_neon(fltOn: float) -> void:

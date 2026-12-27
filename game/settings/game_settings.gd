@@ -13,6 +13,7 @@ enum Detail { LOW, MEDIUM, HIGH }
 enum Reflections { OFF, LOW, HIGH }
 
 const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Medium", "High: far view, full detail"]
+const STR_TRAFFIC_NAMES: Array[String] = ["Off", "Fewer cars", "Normal"]
 const STR_REFLECTION_NAMES: Array[String] = ["Off: fastest", "Low", "High: sharper, more signs"]
 ## Actions the player can rebind, with their names on the options screen.
 const DIC_ACTIONS: Dictionary[String, String] = {
@@ -44,6 +45,8 @@ static var bolFullscreen: bool = false
 ## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
 static var bolPuddles: bool = true
 static var intReflections: int = Reflections.LOW
+## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
+static var intTraffic: int = 2
 ## Mouse look speed, as a multiple of the default.
 static var fltMouseSensitivity: float = 1.0
 static var bolInvertY: bool = false
@@ -129,6 +132,7 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "fullscreen", bolFullscreen)
 	objConfig.set_value("view", "puddles", bolPuddles)
 	objConfig.set_value("view", "reflections", intReflections)
+	objConfig.set_value("view", "traffic", intTraffic)
 	objConfig.set_value("fly", "mouse_sensitivity", fltMouseSensitivity)
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
@@ -155,6 +159,7 @@ static func load_settings() -> void:
 	bolFullscreen = bool(objConfig.get_value("view", "fullscreen", bolFullscreen))
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
+	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
