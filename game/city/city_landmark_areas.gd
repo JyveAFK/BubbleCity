@@ -113,6 +113,7 @@ static func adjust(resStyle: CityDistrictStyle, intArea: int) -> CityDistrictSty
 	resOut.fltChamfer = 0.0
 	resOut.fltLotDepth = 0.0
 	resOut.fltLotSize = 11.0 if intArea == Area.TIMBER_LANES else 24.0
+	resOut.fltBuildingGap = CityLayout.FLT_GAP_THIN
 	resOut.fltAlleyChance = 0.0
 	resOut.fltPlazaChance = 0.0
 	resOut.fltParkChance = 0.0

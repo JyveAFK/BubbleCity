@@ -30,6 +30,9 @@ const STR_STYLE_NAMES: Array[String] = ["Corporate core", "Eixample grid", "Goth
 @export var fltLotSize: float = 24.0
 ## Perimeter lots only, this deep, with a courtyard inside (0: lots fill the block).
 @export var fltLotDepth: float = 0.0
+## The gap between neighbouring buildings, wall to wall, metres. Wider ones make the buildings
+## narrower at the sides and back; how many there are and their line along the street stay the same.
+@export_range(1.3, 8.0, 0.1) var fltBuildingGap: float = 3.0
 ## Chance that a block over fltAlleyMinLength gets an alley through it.
 @export_range(0.0, 1.0) var fltAlleyChance: float = 0.2
 @export var fltAlleyMinLength: float = 80.0
@@ -84,6 +87,7 @@ static func default_for(intStyle: int) -> CityDistrictStyle:
 			resStyle.fltChamfer = 10.0
 			resStyle.fltLotSize = 18.0
 			resStyle.fltLotDepth = 26.0
+			resStyle.fltBuildingGap = 1.3
 			resStyle.fltAlleyChance = 0.0
 			resStyle.fltPlazaChance = 0.02
 			resStyle.fltParkChance = 0.03
@@ -103,6 +107,7 @@ static func default_for(intStyle: int) -> CityDistrictStyle:
 			resStyle.fltAngleJitterDegrees = 25.0
 			resStyle.fltStreetWidth = 7.0
 			resStyle.fltLotSize = 11.0
+			resStyle.fltBuildingGap = 1.3
 			resStyle.fltAlleyChance = 0.45
 			resStyle.fltAlleyMinLength = 45.0
 			resStyle.fltPlazaChance = 0.06
