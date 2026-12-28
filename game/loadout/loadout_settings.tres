@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="LoadoutSettings" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://game/loadout/loadout_settings.gd" id="1_loadout"]
+[ext_resource type="Script" path="res://game/loadout/pizza_box.gd" id="2_box"]
+
+[sub_resource type="Resource" id="box_standard"]
+script = ExtResource("2_box")
+strId = "standard"
+strName = "Standard box"
+intCarries = 3
+
+[sub_resource type="Resource" id="box_big"]
+script = ExtResource("2_box")
+strId = "big"
+strName = "Big box"
+intCarries = 5
+intPrice = 150
+fltTall = 1.5
+
+[sub_resource type="Resource" id="box_insulated"]
+script = ExtResource("2_box")
+strId = "insulated"
+strName = "Insulated box"
+intCarries = 4
+fltCooling = 0.5
+intPrice = 250
+fltTall = 1.25
+bolBands = true
+
+[resource]
+script = ExtResource("1_loadout")
+pckPrices = PackedInt32Array(0, 0, -1, 600, -1, -1)
+intLoadouts = 3
+fltBicycleReach = 700.0
+arrBoxes = Array[ExtResource("2_box")]([SubResource("box_standard"), SubResource("box_big"), SubResource("box_insulated")])

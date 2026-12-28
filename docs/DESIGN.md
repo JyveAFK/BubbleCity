@@ -1393,7 +1393,7 @@ Jyve's go 2026-12-27. Only on a full night: machine time can't wait, and the fro
   it as a house with an H, "Home (pizza place)"; the phone's map has a Home button. After a shift, with no waypoint
   set, the way there is set for you.
 - **The break** (`BreakScreen`): stop within 14 m of the door. The game pauses and saves (`SavedGame`, one slot,
-  `user://night.cfg`). Then the next shift, or stay out, or back to the title, where Continue carries on from there. After the
+  `user://night.cfg`). Then get ready for the next shift (`StartScreen`, see "The start of a shift"), or stay out, or back to the title, where Continue carries on from there. After the
   third shift comes the next night, with its own weather and bands.
 - **Not saved**: where your vehicles are.
 
@@ -1403,9 +1403,9 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `deliver
 `game/world/delivery_settings.tres`.
 
 - **Picking up**: within 14 m of the pizza place's door the phone opens at its Orders app. Four orders wait there, each
-  with its address, distance by road, pay and time. You can carry three. Away from it you can't take any. One nobody
+  with its address, distance by road, pay and time. You can carry as many as your box holds (three to begin with, see "The start of a shift"). Away from it you can't take any. One nobody
   takes is swapped after 4 minutes, while you are out. Only addresses with a way there by road are used, 250 m to
-  1.5 km off in a straight line.
+  1.5 km off in a straight line, or 700 m on a bicycle shift.
 - **Time**: 90 seconds plus the road at 6 m/s, from the moment you take it, so three at once run side by side. You are
   told with a minute left and when it is late. Time left and pizza are on the screen while you drive.
 - **Delivering**: within 9 m of the door, on foot or in a vehicle slower than 4 m/s. Then the way is set to the order with
@@ -1417,6 +1417,28 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `deliver
 - **Credits** and the orders you carry are saved at the break, so only on a full night. The break shows what the shift earned.
   Garages take them: see the next part.
 - With `bolDebugTools` ticked on the World node, G hands you an order near you.
+
+### The start of a shift: vehicles, loadouts, boxes (as built)
+
+Jyve's go 2026-12-28 for stage 1 of the vehicle plan; tested in Godot in the cloud. `game/loadout/`, `game/ui/start_screen.gd`; the prices, boxes
+and the bicycle's range are in `game/loadout/loadout_settings.tres`.
+
+- **When**: a full night opens at the start-of-shift screen once the city has loaded (a new game and Continue), and again after each break. The game is
+  paused. Last time's vehicle and loadout are picked already, so one press starts.
+- **The screen** (`StartScreen`): pick a vehicle, then one of its three loadouts. "Configure" changes the loadout's box, and buys one you don't have.
+  An arrow marks what is picked. A loadout is only a box so far: engine and gadget places come with the faction upgrades (stage 2).
+- **Starting**: you stand in the pizza place's bay on your vehicle, near enough to take orders at once. The microlight waits on the road, for its wings; with the
+  jetski you start on foot. A vehicle you came back on but didn't pick is put away; the phone brings it.
+- **What is yours** (`CourierKit`): the bicycle, from the start. The car costs 600 credits. The hoverbike, jetski and microlight are not for sale: missions
+  for them are stage 3, so until then only the option below gives them. The phone greys out what isn't yours. Any vehicle you own can still be called in the middle of a shift.
+- **Boxes**: standard, holds 3, free; big, holds 5, 150 credits; insulated, holds 4 and pizzas cool half as fast, 250 credits. Bought once, a box can go
+  in any loadout of any vehicle. The box picked at the start stays with you all shift, whatever you ride. The placeholders show it: a big box is
+  taller, an insulated one has bands (not on the car). Carrying more than a smaller box holds, you keep them, but take no more until there is room.
+- **Nearby deliveries**: a shift begun on the bicycle gets orders up to 700 m off in a straight line, any other up to 1.5 km. The food critic's order keeps its own limit.
+- **"All vehicles and boxes (for testing)"** on the options card lends you everything at once, also in the middle of a shift, and changes nothing you own.
+- **Nights without shifts** (frozen times, machine time) have no start screen and nothing to earn: every vehicle can be called, as before, with the standard box.
+- **Saved**: vehicles, boxes, loadouts and what was picked, at the break, at every purchase and as a shift starts. A new game writes nothing until its first
+  break. An older save starts with the bicycle and keeps its credits.
 
 ### Crashes, garages and factions (as built)
 

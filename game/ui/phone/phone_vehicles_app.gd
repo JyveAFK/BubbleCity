@@ -118,7 +118,7 @@ func refresh() -> void:
 		if strWhy == "":
 			strWhere = "Ready" if is_nan(fltFar) else "%s away" % CityWaypoint.metres_text(fltFar)
 		dicNames[intWhich].text = "%s  ·  %s" % [CityPlayer.STR_NAMES[intWhich].capitalize(), strWhere]
-		dicNotes[intWhich].text = _state_text(intWhich)
+		dicNotes[intWhich].text = _state_text(intWhich) if nodPlayer.owns(intWhich) else nodPlayer.objKit.how_to_get(intWhich)
 
 
 ## "fuel 62%, damage 12%".

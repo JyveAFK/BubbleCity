@@ -41,7 +41,7 @@ func _ready() -> void:
 	add_child(nodScroll)
 	nodBagTitle = CityPhone.line("", 15)
 	nodList.add_child(nodBagTitle)
-	for intI: int in range(nodDelivery.arrOrders.size()):
+	for intI: int in range(nodDelivery.objKit.resSettings.most_carry()):
 		arrBag.append(_row("Go", _go.bind(intI)))
 	nodWaitingTitle = CityPhone.line("", 15)
 	nodList.add_child(nodWaitingTitle)
@@ -84,9 +84,9 @@ func _row(strButton: String, cbOnPress: Callable) -> Array:
 func refresh() -> void:
 	var resNumbers: DeliverySettings = nodDelivery.resSettings
 	nodCredits.text = "%d credits  ·  %d this shift" % [nodDelivery.intCredits, nodDelivery.intShiftCredits]
-	nodBagTitle.text = "You carry %d of %d" % [nodDelivery.carried(), nodDelivery.arrOrders.size()]
+	nodBagTitle.text = "%s: you carry %d of %d" % [nodDelivery.objKit.resBox.strName, nodDelivery.carried(), nodDelivery.room()]
 	for intI: int in range(arrBag.size()):
-		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI]
+		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI] if intI < nodDelivery.arrOrders.size() else null
 		arrBag[intI][0].visible = objOrder != null
 		if objOrder == null:
 			continue
