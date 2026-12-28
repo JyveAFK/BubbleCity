@@ -32,40 +32,41 @@ const ARR_TITLE_ORDER: Array[int] = [TimeOfNight.FULL_NIGHT, TimeOfNight.MIDNIGH
 ## energy, and the light: its angle (pitch, yaw degrees), colour and energy. "windows" is how much
 ## the lit building windows glow (1 at night, 0 in daylight), "neon" the share of streets whose
 ## neon is on (set_windows()), "haze" how thick the fog is (1: as edited, less: it starts further
-## out; set_fog()), and "east" the light along the horizon in the east.
+## out; set_fog()), "east" the light along the horizon in the east, and "moon" whether the light is the
+## moon (1) or the sun (0).
 const DIC_TIME_ARRAY: Array[Dictionary] = [
 	{"top": Color(0.05, 0.06, 0.16), "horizon": Color(0.55, 0.22, 0.3), "fog": Color(0.25, 0.13, 0.2),
 		"ambient": Color(0.42, 0.33, 0.5), "ambient_energy": 0.5,
-		"light": Vector3(-6.0, -100.0, 0.0), "light_colour": Color(1.0, 0.5, 0.35), "light_energy": 0.35, "windows": 1.0, "neon": 1.0, "haze": 1.0, "east": Color.BLACK},
+		"light": Vector3(-6.0, -100.0, 0.0), "light_colour": Color(1.0, 0.5, 0.35), "light_energy": 0.35, "windows": 1.0, "neon": 1.0, "haze": 1.0, "east": Color.BLACK, "moon": 0.0},
 	{"top": Color(0.01, 0.008, 0.03), "horizon": Color(0.22, 0.07, 0.2), "fog": Color(0.09, 0.05, 0.12),
 		"ambient": Color(0.25, 0.22, 0.4), "ambient_energy": 0.35,
-		"light": Vector3(-38.0, 150.0, 0.0), "light_colour": Color(0.6, 0.7, 1.0), "light_energy": 0.25, "windows": 1.0, "neon": 1.0, "haze": 1.0, "east": Color.BLACK},
+		"light": Vector3(-38.0, 150.0, 0.0), "light_colour": Color(0.6, 0.7, 1.0), "light_energy": 0.25, "windows": 1.0, "neon": 1.0, "haze": 1.0, "east": Color.BLACK, "moon": 1.0},
 	{"top": Color(0.03, 0.05, 0.12), "horizon": Color(0.36, 0.31, 0.44), "fog": Color(0.2, 0.2, 0.28),
 		"ambient": Color(0.35, 0.38, 0.52), "ambient_energy": 0.45,
-		"light": Vector3(-5.0, 80.0, 0.0), "light_colour": Color(0.78, 0.72, 0.88), "light_energy": 0.18, "windows": 1.0, "neon": 1.0, "haze": 1.0, "east": Color.BLACK},
+		"light": Vector3(-5.0, 80.0, 0.0), "light_colour": Color(0.78, 0.72, 0.88), "light_energy": 0.18, "windows": 1.0, "neon": 1.0, "haze": 1.0, "east": Color.BLACK, "moon": 1.0},
 	# SUNRISE: the sun a little way up.
 	{"top": Color(0.2, 0.32, 0.55), "horizon": Color(0.95, 0.6, 0.45), "fog": Color(0.6, 0.5, 0.5),
 		"ambient": Color(0.6, 0.55, 0.6), "ambient_energy": 0.6,
-		"light": Vector3(-8.0, 95.0, 0.0), "light_colour": Color(1.0, 0.7, 0.5), "light_energy": 0.7, "windows": 0.35, "neon": 0.0, "haze": 0.55, "east": Color(0.6, 0.25, 0.08)},
+		"light": Vector3(-8.0, 95.0, 0.0), "light_colour": Color(1.0, 0.7, 0.5), "light_energy": 0.7, "windows": 0.35, "neon": 0.0, "haze": 0.55, "east": Color(0.6, 0.25, 0.08), "moon": 0.0},
 	# DAY (MIDDAY, and machine time by day): overcast city daylight.
 	{"top": Color(0.35, 0.5, 0.75), "horizon": Color(0.7, 0.75, 0.82), "fog": Color(0.62, 0.66, 0.72),
 		"ambient": Color(0.75, 0.78, 0.85), "ambient_energy": 0.8,
-		"light": Vector3(-55.0, 20.0, 0.0), "light_colour": Color(1.0, 0.97, 0.9), "light_energy": 1.1, "windows": 0.0, "neon": 0.0, "haze": 1.0, "east": Color.BLACK},
+		"light": Vector3(-55.0, 20.0, 0.0), "light_colour": Color(1.0, 0.97, 0.9), "light_energy": 1.1, "windows": 0.0, "neon": 0.0, "haze": 1.0, "east": Color.BLACK, "moon": 0.0},
 	# DEEP_BLUE: the first light. The moon has gone, and the sun waits under the horizon.
 	{"top": Color(0.012, 0.03, 0.12), "horizon": Color(0.09, 0.13, 0.32), "fog": Color(0.07, 0.09, 0.2),
 		"ambient": Color(0.28, 0.34, 0.6), "ambient_energy": 0.4,
 		"light": Vector3(-38.0, 150.0, 0.0), "light_colour": Color(0.6, 0.7, 1.0), "light_energy": 0.0,
-		"windows": 1.0, "neon": 1.0, "haze": 0.8, "east": Color(0.05, 0.03, 0.05)},
+		"windows": 1.0, "neon": 1.0, "haze": 0.8, "east": Color(0.05, 0.03, 0.05), "moon": 0.0},
 	# ORANGE_LINE: a thin orange line in the east.
 	{"top": Color(0.05, 0.12, 0.32), "horizon": Color(0.2, 0.22, 0.34), "fog": Color(0.2, 0.2, 0.32),
 		"ambient": Color(0.42, 0.45, 0.62), "ambient_energy": 0.48,
 		"light": Vector3(3.0, 93.0, 0.0), "light_colour": Color(1.0, 0.5, 0.25), "light_energy": 0.0,
-		"windows": 0.8, "neon": 0.15, "haze": 0.5, "east": Color(1.7, 0.75, 0.0)},
+		"windows": 0.8, "neon": 0.15, "haze": 0.5, "east": Color(1.7, 0.75, 0.0), "moon": 0.0},
 	# FIRST_SUN: the sun breaks the horizon, and the night is over.
 	{"top": Color(0.1, 0.2, 0.45), "horizon": Color(0.5, 0.42, 0.5), "fog": Color(0.36, 0.32, 0.4),
 		"ambient": Color(0.52, 0.5, 0.6), "ambient_energy": 0.54,
 		"light": Vector3(-0.4, 93.0, 0.0), "light_colour": Color(1.0, 0.55, 0.3), "light_energy": 0.4,
-		"windows": 0.65, "neon": 0.0, "haze": 0.45, "east": Color(2.0, 0.95, 0.15)},
+		"windows": 0.65, "neon": 0.0, "haze": 0.45, "east": Color(2.0, 0.95, 0.15), "moon": 0.0},
 ]
 const INT_SUNRISE: int = 3
 const INT_DAY: int = 4
@@ -189,20 +190,21 @@ static func apply_time(dicTime: Dictionary, nodLight: DirectionalLight3D, resEnv
 	# perspective: it reads the sky's reflections, which lag behind the dawn and show seams.)
 	resEnv.fog_light_color = dicTime["horizon"]
 	set_fog(resEnv, float(dicTime["haze"]), 1.0)
-	var matSky: ProceduralSkyMaterial = null
+	var matSky: ShaderMaterial = null
 	if resEnv.sky != null:
-		matSky = resEnv.sky.sky_material as ProceduralSkyMaterial
+		matSky = resEnv.sky.sky_material as ShaderMaterial
+	# night_sky.gdshader. The moon's size and brightness are left as edited.
 	if matSky != null:
-		matSky.sky_top_color = dicTime["top"]
-		matSky.sky_horizon_color = dicTime["horizon"]
-		matSky.ground_horizon_color = dicTime["horizon"]
+		matSky.set_shader_parameter("sky_top_color", dicTime["top"])
+		matSky.set_shader_parameter("sky_horizon_color", dicTime["horizon"])
 		# The same all the way down, so the fogged ground's far edge does not show.
-		matSky.ground_bottom_color = dicTime["horizon"]
-		# From the start, so the sky's shader never changes in play. A sky cover of your own is left alone.
-		if matSky.sky_cover == null:
-			matSky.sky_cover = _east_texture()
-		if matSky.sky_cover == texEast:
-			matSky.sky_cover_modulate = dicTime["east"]
+		matSky.set_shader_parameter("ground_color", dicTime["horizon"])
+		matSky.set_shader_parameter("moon_show", dicTime["moon"])
+		# A sky cover of your own is left alone.
+		if matSky.get_shader_parameter("sky_cover") == null:
+			matSky.set_shader_parameter("sky_cover", _east_texture())
+		if matSky.get_shader_parameter("sky_cover") == texEast:
+			matSky.set_shader_parameter("sky_cover_modulate", dicTime["east"])
 
 
 ## Where the fog starts and ends, from the distances edited in the environment. fltHaze over 1
