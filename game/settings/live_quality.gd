@@ -1,12 +1,13 @@
 class_name LiveQuality
 extends Node
-## Holds the frame rate on the web and phones (QualitySettings.intHoldFps) by drawing less while frames are slow, and as much
-## as before once there is room. The world adds it when the light picture is on; it begins once the loading cover has gone.
+## Holds the frame rate on the web and phones (QualitySettings.intHoldFps) by drawing less while frames are slow, and more
+## once there is room. The world adds it when the light picture is on; it begins once the loading cover has gone.
 ## Every change is printed as a line that starts with "[Timing] Quality". From TunnelAway's WayAutoQuality, converted.
 ##
-## It goes along a list of steps. The first is the light picture as it is in light_quality.tres, and it never draws more than
-## that. Each step after it takes a little more away: first the 3D picture's resolution, then traffic, rain, and how
-## far off small things are drawn. What the player picked on the options card stays as it is (is_on, GameSettings.bolTrafficPicked and
+## It goes along a list of steps, from the most to the least, and starts in between, at the light picture as it is in
+## light_quality.tres. Each step down from there takes a little away: first the 3D picture's resolution, then traffic, rain, and
+## how far off small things are drawn. Each step up gives a little more, in the same order. Phones and tablets
+## never go above the light picture: it would only cost them heat and battery. What the player picked on the options card stays as it is (is_on, GameSettings.bolTrafficPicked and
 ## bolDetailPicked), and steps that would change nothing are passed over.
 ##
 ## A browser never shows more frames than the screen does, so nothing says how much room there is. It tries a step up, and
@@ -16,8 +17,9 @@ extends Node
 ## What a step has, in this order.
 enum Part { LINES, TRAFFIC, RAIN, DETAIL }
 
-## Lines of 3D picture taken away a step.
-const INT_LINES_STEP: int = 100
+## Lines of 3D picture a step takes away, and gives above the light picture.
+const INT_LINES_LESS: int = 100
+const INT_LINES_MORE: int = 200
 ## Seconds of play that are looked at together, and the fewest frames that say enough.
 const FLT_LOOK: float = 1.0
 const INT_LEAST_FRAMES: int = 8
@@ -45,9 +47,11 @@ const FLT_MOST_WAIT_LESS: float = 480.0
 ## One frame longer than this is a hidden tab or something loading, not slow drawing, milliseconds.
 const FLT_PAUSE_MS: float = 500.0
 
-## How many steps are taken away now. The next Start on the same page goes on from it.
-static var intLess: int = 0
+## The steps, from the most to the least, and which of them is the light picture's own (steps()).
 static var arrSteps: Array[PackedFloat32Array] = []
+static var intHome: int = 0
+## Where it is now. The next Start on the same page goes on from it (-1: not begun).
+static var intStep: int = -1
 
 var nodCover: LoadingCover
 var nodStreamer: CityStreamer
@@ -87,38 +91,58 @@ static func is_on() -> bool:
 	return GameSettings.intQuality == GameSettings.Quality.AUTO and GameSettings.light().intHoldFps > 0
 
 
-## The steps, from the light picture's own values to the least.
+## A phone or tablet, also in its browser.
+static func is_phone() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
+## The steps, made the first time.
 static func steps() -> Array[PackedFloat32Array]:
 	if not arrSteps.is_empty():
 		return arrSteps
 	var resLight: QualitySettings = GameSettings.light()
 	var pckStep: PackedFloat32Array = PackedFloat32Array([resLight.intMostLines, resLight.fltTraffic, resLight.fltRain, resLight.fltDetailRange])
+	if not is_phone():
+		var pckMore: PackedFloat32Array = pckStep.duplicate()
+		_add_lines(pckMore, resLight.intTopLines, INT_LINES_MORE)
+		_add_steps(pckMore, Part.TRAFFIC, maxf(resLight.fltTopTraffic, resLight.fltTraffic), 2)
+		_add_steps(pckMore, Part.RAIN, maxf(resLight.fltTopRain, resLight.fltRain), 1)
+		_add_steps(pckMore, Part.DETAIL, maxf(resLight.fltTopDetail, resLight.fltDetailRange), 2)
+		arrSteps.reverse()
+	intHome = arrSteps.size()
+	if intStep < 0:
+		intStep = intHome
 	arrSteps.append(pckStep.duplicate())
-	while pckStep[Part.LINES] > float(resLight.intLeastLines):
-		pckStep[Part.LINES] = maxf(pckStep[Part.LINES] - float(INT_LINES_STEP), float(resLight.intLeastLines))
-		arrSteps.append(pckStep.duplicate())
-	_add_steps(pckStep, Part.TRAFFIC, resLight.fltLeastTraffic, 2)
-	_add_steps(pckStep, Part.RAIN, resLight.fltLeastRain, 1)
-	_add_steps(pckStep, Part.DETAIL, resLight.fltLeastDetail, 2)
+	_add_lines(pckStep, resLight.intLeastLines, -INT_LINES_LESS)
+	_add_steps(pckStep, Part.TRAFFIC, minf(resLight.fltLeastTraffic, resLight.fltTraffic), 2)
+	_add_steps(pckStep, Part.RAIN, minf(resLight.fltLeastRain, resLight.fltRain), 1)
+	_add_steps(pckStep, Part.DETAIL, minf(resLight.fltLeastDetail, resLight.fltDetailRange), 2)
 	return arrSteps
 
 
-## intCount even steps of one part, down to fltLeast.
-static func _add_steps(pckStep: PackedFloat32Array, intPart: int, fltLeast: float, intCount: int) -> void:
+## Steps of the 3D picture's lines, intBy at a time, up or down to intTo.
+static func _add_lines(pckStep: PackedFloat32Array, intTo: int, intBy: int) -> void:
+	while (float(intTo) - pckStep[Part.LINES]) * signf(float(intBy)) > 0.0:
+		pckStep[Part.LINES] = move_toward(pckStep[Part.LINES], float(intTo), absf(float(intBy)))
+		arrSteps.append(pckStep.duplicate())
+
+
+## intCount even steps of one part, to fltTo.
+static func _add_steps(pckStep: PackedFloat32Array, intPart: int, fltTo: float, intCount: int) -> void:
 	var fltFrom: float = pckStep[intPart]
-	if fltLeast >= fltFrom:
+	if is_equal_approx(fltTo, fltFrom):
 		return
 	for intI: int in range(1, intCount + 1):
-		pckStep[intPart] = lerpf(fltFrom, fltLeast, float(intI) / float(intCount))
+		pckStep[intPart] = lerpf(fltFrom, fltTo, float(intI) / float(intCount))
 		arrSteps.append(pckStep.duplicate())
 
 
 ## What a step comes to: the light picture's own values where the player has picked something.
-static func values(intStep: int) -> PackedFloat32Array:
-	var pckOut: PackedFloat32Array = steps()[0].duplicate()
+static func values(intWanted: int) -> PackedFloat32Array:
+	var pckOut: PackedFloat32Array = steps()[intHome].duplicate()
 	if not is_on():
 		return pckOut
-	var pckStep: PackedFloat32Array = steps()[clampi(intStep, 0, steps().size() - 1)]
+	var pckStep: PackedFloat32Array = steps()[clampi(intWanted, 0, steps().size() - 1)]
 	pckOut[Part.LINES] = pckStep[Part.LINES]
 	if not GameSettings.bolTrafficPicked:
 		pckOut[Part.TRAFFIC] = pckStep[Part.TRAFFIC]
@@ -130,7 +154,8 @@ static func values(intStep: int) -> PackedFloat32Array:
 
 ## The most lines of 3D picture now (QualitySettings.apply_to_view).
 static func most_lines() -> int:
-	return roundi(values(intLess)[Part.LINES])
+	steps()
+	return roundi(values(intStep)[Part.LINES])
 
 
 ## What the player has picked, as one number.
@@ -142,8 +167,8 @@ static func _picks() -> int:
 ## two steps have looks the same at both.
 func _find_step(intWay: int) -> int:
 	var fltLines: float = float(QualitySettings.lines(get_window()))
-	var pckNow: PackedFloat32Array = values(intLess)
-	var intTo: int = intLess + intWay
+	var pckNow: PackedFloat32Array = values(intStep)
+	var intTo: int = intStep + intWay
 	while intTo >= 0 and intTo < steps().size():
 		var pckTo: PackedFloat32Array = values(intTo)
 		if minf(pckTo[Part.LINES], fltLines) != minf(pckNow[Part.LINES], fltLines) or pckTo.slice(1) != pckNow.slice(1):
@@ -161,6 +186,7 @@ func setup(nodNewCover: LoadingCover, nodNewStreamer: CityStreamer, nodNewThings
 	nodStreetThings = nodNewThings
 	nodTraffic = nodNewTraffic
 	nodRain = nodNewRain
+	steps()
 	apply()
 
 
@@ -208,7 +234,7 @@ func _picked() -> void:
 	var bolFirst: bool = intPicksSeen < 0
 	intPicksSeen = _picks()
 	if not is_on():
-		intLess = 0
+		intStep = intHome
 	_start_look(FLT_SETTLE)
 	intSlowLooks = 0
 	intGoodLooks = 0
@@ -262,7 +288,7 @@ func _judge(fltMs: float) -> void:
 		intGoodLooks = 0
 		var intTo: int = _find_step(-1)
 		if intTo >= 0:
-			intTriedFrom = intLess
+			intTriedFrom = intStep
 			pckTrial.clear()
 			_change(intTo, fltMs, "room to spare, trying more")
 
@@ -287,11 +313,12 @@ func _draw_less(fltMs: float) -> void:
 	var intTo: int = _find_step(1)
 	if intTo >= 0:
 		if intFellFrom < 0:
-			intFellFrom = intLess
+			intFellFrom = intStep
 			fltFellMs = fltMs
+			fltNoMore = maxf(fltNoMore, fltMoreWait)
+			fltMoreWait = minf(fltMoreWait * 2.0, FLT_MOST_WAIT_MORE)
 		if _share(fltMs) < FLT_VERY_SLOW:
 			intTo = mini(intTo + 1, steps().size() - 1)
-		fltNoMore = maxf(fltNoMore, fltMoreWait)
 		_change(intTo, fltMs, "slow, drawing less")
 	elif intFellFrom >= 0: # Nothing left to take away.
 		var intBack: int = intFellFrom
@@ -303,14 +330,14 @@ func _draw_less(fltMs: float) -> void:
 
 
 func _change(intTo: int, fltMs: float, strWhy: String) -> void:
-	intLess = intTo
+	intStep = intTo
 	apply()
 	_start_look(FLT_SETTLE)
 	print("[Timing] Quality: %.0f frames a second, %s: %s" % [1000.0 / fltMs, strWhy, _text()])
 
 
 func _text() -> String:
-	var pckNow: PackedFloat32Array = values(intLess)
+	var pckNow: PackedFloat32Array = values(intStep)
 	return "3D picture %d lines, traffic %d%%, rain %d%%, small details to %d%% of their distance" % [
 		mini(roundi(pckNow[Part.LINES]), QualitySettings.lines(get_window())), roundi(pckNow[Part.TRAFFIC] * 100.0), roundi(pckNow[Part.RAIN] * 100.0),
 		roundi(pckNow[Part.DETAIL] * 100.0)]
@@ -318,7 +345,7 @@ func _text() -> String:
 
 ## Puts the step's values where they are used.
 func apply() -> void:
-	var pckNow: PackedFloat32Array = values(intLess)
+	var pckNow: PackedFloat32Array = values(intStep)
 	GameSettings.light().apply_to_view(get_window(), roundi(pckNow[Part.LINES]))
 	nodTraffic.fltLightShare = pckNow[Part.TRAFFIC]
 	nodRain.fltShare = pckNow[Part.RAIN]
