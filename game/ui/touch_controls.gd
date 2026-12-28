@@ -58,6 +58,9 @@ var cbCovered: Callable
 
 ## What each finger is doing: "stick", "look" or an action.
 var dicFingers: Dictionary[int, String] = {}
+## Where each finger was last. A drag event's own "relative" can't be used: with two fingers down, Godot on the web may
+## measure it from the other finger, which spun the view (4.8, DisplayServerWeb::_touch_callback).
+var dicFingerAt: Dictionary[int, Vector2] = {}
 var vc2StickBase: Vector2 = Vector2.ZERO
 var vc2Stick: Vector2 = Vector2.ZERO
 ## The buttons there now: action -> [name, middle, radius, held].
@@ -219,7 +222,9 @@ func _input(evInput: InputEvent) -> void:
 	elif evInput is InputEventScreenDrag:
 		var evDrag: InputEventScreenDrag = evInput as InputEventScreenDrag
 		if dicFingers.has(evDrag.index):
-			_finger_moved(dicFingers[evDrag.index], evDrag.position, evDrag.relative)
+			var vc2Moved: Vector2 = evDrag.position - dicFingerAt.get(evDrag.index, evDrag.position)
+			dicFingerAt[evDrag.index] = evDrag.position
+			_finger_moved(dicFingers[evDrag.index], evDrag.position, vc2Moved)
 			get_viewport().set_input_as_handled()
 	elif evInput is InputEventMouse and evInput.device == InputEvent.DEVICE_ID_EMULATION and strMode != "phone":
 		# The mouse Godot makes up from the first finger is for the menus.
@@ -241,6 +246,7 @@ func _finger_down(intFinger: int, vc2At: Vector2) -> bool:
 	elif not bool(dicButtons[strWhat][3]):
 		_tap(strWhat)
 	dicFingers[intFinger] = strWhat
+	dicFingerAt[intFinger] = vc2At
 	queue_redraw()
 	return true
 
