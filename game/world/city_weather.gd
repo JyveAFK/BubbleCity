@@ -12,10 +12,17 @@ enum Kind { DRY, DRIZZLE, DOWNPOUR }
 ## The title's choice: ANY rolls the night's weather, the others fix a Kind (one more than it).
 enum Choice { ANY, DRY, DRIZZLE, DOWNPOUR }
 
+## The weather's names, for any time of day. This is the only place they are written: the title, the
+## overlay and the log all read them here, so a new name or a translation shows everywhere.
 ## By Kind.
-const STR_KIND_NAMES: Array[String] = ["Dry", "Drizzle", "Downpour"]
+const STR_KIND_NAMES: Array[String] = ["Dry", "Drizzle", "Rain"]
+## Choice.ANY: the weather changes by itself.
+const STR_ANY_NAME: String = "Showers"
 ## By Choice.
-const STR_CHOICE_NAMES: Array[String] = ["As it comes: drizzle most nights", "Dry all night", "Drizzle all night", "Downpour all night"]
+const STR_CHOICE_NAMES: Array[String] = [STR_ANY_NAME, STR_KIND_NAMES[Kind.DRY], STR_KIND_NAMES[Kind.DRIZZLE], STR_KIND_NAMES[Kind.DOWNPOUR]]
+## A kind on its way in or out, whole phrases so that a translation can put the words in its own order.
+const STR_COMING_ON: String = "%s, coming on"
+const STR_EASING_OFF: String = "%s, easing off"
 ## The road's roughness between puddles: damp after a dry spell, and in the rain.
 const FLT_ROUGH_DAMP: float = 0.36
 const FLT_ROUGH_RAIN: float = 0.24
@@ -106,11 +113,11 @@ func haze() -> float:
 	return 1.0 + resSettings.fltHaze * fltRain
 
 
-## For the overlay: "Drizzle", "Drizzle, easing off"...
+## For the overlay, translated: "Drizzle", "Drizzle, easing off"...
 func text() -> String:
-	var strOut: String = STR_KIND_NAMES[intKindNow]
+	var strOut: String = tr(STR_KIND_NAMES[intKindNow])
 	if absf(_strength(_kind_at(_share())) - fltRain) > 0.01:
-		strOut += ", coming on" if _strength(_kind_at(_share())) > fltRain else ", easing off"
+		strOut = tr(STR_COMING_ON if _strength(_kind_at(_share())) > fltRain else STR_EASING_OFF) % strOut
 	return strOut
 
 
