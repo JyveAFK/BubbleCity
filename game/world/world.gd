@@ -282,6 +282,7 @@ func _ready() -> void:
 	nodNews.setup(resNews, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodHome, nodNightClock)
 	nodNews.ended.connect(func(objEvent: NewsEvent) -> void: nodPlayer.say("Over: %s" % objEvent.title(), 5.0))
 	nodTraffic.nodNews = nodNews
+	nodTrains.nodNews = nodNews
 	if resDelivery == null:
 		resDelivery = DeliverySettings.load_shared()
 	nodDelivery = CityDelivery.new()

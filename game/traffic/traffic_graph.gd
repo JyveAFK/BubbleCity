@@ -88,6 +88,9 @@ class Edge:
 	## From the news (mark_news()): nobody drives into it, or its lanes stand in a jam (TrafficJam).
 	var bolClosed: bool = false
 	var bolJam: bool = false
+	var bolRace: bool = false
+	## The police checkpoints on it: metres along it, and the checkpoint.
+	var arrChecks: Array[Array] = []
 	## How many cars are on it, or about to be (CityTraffic counts them).
 	var intCars: int = 0
 
@@ -218,18 +221,34 @@ func build(arrCells: Array[CityCellData], resSettings: TrafficSettings) -> void:
 	_dicGates.clear()
 
 
-## Notes which roads the news has closed or jammed.
+## Notes which roads the news has closed or jammed, where its checkpoints are and which way a race goes.
 func mark_news(objNews: NewsRoads) -> void:
 	for objEdge: Edge in arrEdges:
 		objEdge.bolClosed = false
 		objEdge.bolJam = false
-		if objEdge.bolHighway or objEdge.objRoad == null or (objNews.arrClosures.is_empty() and objNews.arrJams.is_empty()):
+		objEdge.bolRace = false
+		objEdge.arrChecks = []
+		if objEdge.bolHighway or objEdge.objRoad == null or objNews.is_quiet():
 			continue
 		var vc2Mid: Vector2 = objEdge.point(objEdge.fltLength * 0.5)
 		objEdge.bolJam = objNews.is_jammed(objEdge.objRoad.intClass, fltBaseX + vc2Mid.x, fltBaseZ + vc2Mid.y)
 		for intK: int in range(objEdge.pckP.size() - 1):
-			if not objEdge.bolClosed and objNews.is_closed(objEdge.pckP[intK], objEdge.pckP[intK + 1], fltBaseX, fltBaseZ):
+			if not objEdge.bolClosed and objNews.is_closed(objEdge.pckP[intK], objEdge.pckP[intK + 1], fltBaseX, fltBaseZ, true):
 				objEdge.bolClosed = true
+		if not objNews.arrRaces.is_empty():
+			objEdge.bolRace = objNews.is_race(fltBaseX + vc2Mid.x, fltBaseZ + vc2Mid.y, objEdge.way(objEdge.fltLength * 0.5))
+		for objClosure: NewsClosure in objNews.arrClosures:
+			if objClosure.intKind == NewsClosure.Kind.CHECK:
+				_note_check(objEdge, objClosure)
+
+
+func _note_check(objEdge: Edge, objCheck: NewsClosure) -> void:
+	var vc2At: Vector2 = Vector2(objCheck.fltX - fltBaseX, objCheck.fltZ - fltBaseZ)
+	for intK: int in range(objEdge.pckP.size() - 1):
+		var vc2On: Vector2 = CityGeom.closest_on_segment(vc2At, objEdge.pckP[intK], objEdge.pckP[intK + 1])
+		if vc2On.distance_to(vc2At) < 4.0 and absf((objEdge.pckP[intK + 1] - objEdge.pckP[intK]).normalized().dot(objCheck.vc2Way)) > 0.9:
+			objEdge.arrChecks.append([objEdge.pckS[intK] + objEdge.pckP[intK].distance_to(vc2On), objCheck])
+			return
 
 
 # ---------------------------------------------------------------- the streets

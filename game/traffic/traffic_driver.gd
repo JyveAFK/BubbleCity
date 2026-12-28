@@ -28,6 +28,8 @@ const FLT_STOP_NEXT: float = 25.0
 const FLT_BRAKE_MAX: float = 9.0
 ## About how fast cars go round a roundabout, radians a second.
 const FLT_RING_PACE: float = 0.4
+## A road with a police checkpoint is taken this many times as often, or there would hardly be a queue.
+const FLT_TO_CHECK: float = 3.0
 ## How far a car looks in this many stretches.
 const INT_STRETCHES: int = 7
 
@@ -51,6 +53,8 @@ static func think(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: float) 
 	fltPull = minf(fltPull, minf(fltStop, _for_cars(objCar, nodTraffic, fltSince)))
 	if not objCar.bolTurning and not objCar.bolGoing:
 		fltPull = minf(fltPull, _for_junction(objCar, nodTraffic, fltSince))
+	if not objCar.bolTurning and not objCar.objPath.arrChecks.is_empty():
+		fltPull = minf(fltPull, _for_check(objCar, nodTraffic, fltSince))
 	objCar.fltAccel = clampf(fltPull, -FLT_BRAKE_MAX, objCar.fltPull)
 	if objCar.fltStood > 20.0 and objCar.fltPushes <= 0.0 and (objCar.bolTurning or objCar.bolGoing):
 		objCar.fltPushes = 3.0
@@ -117,6 +121,10 @@ static func _choose(objCar: TrafficCar, objGraph: TrafficGraph, intFrom: int) ->
 		var intTrail: int = _on_trail(objCar.objChased, objHere, intFrom)
 		if intTrail >= 0:
 			return intTrail
+	if objCar.bolRacing:
+		for intOut: int in objHere.pckOut:
+			if intOut != objFrom.intTwin and objGraph.arrEdges[intOut].bolRace and not objGraph.arrEdges[intOut].bolClosed:
+				return intOut
 	var arrWeights: Array[float] = []
 	var fltTotal: float = 0.0
 	for intOut: int in objHere.pckOut:
@@ -135,6 +143,8 @@ static func _choose(objCar: TrafficCar, objGraph: TrafficGraph, intFrom: int) ->
 			fltWeight = 0.0
 		elif objOut.bolJam and not objFrom.bolJam:
 			fltWeight *= 0.04
+		elif not objOut.arrChecks.is_empty():
+			fltWeight *= FLT_TO_CHECK
 		# Rather not into a queue.
 		fltWeight /= 1.0 + 30.0 * float(objOut.intCars) / objOut.fltLength
 		arrWeights.append(fltWeight)
@@ -491,6 +501,24 @@ static func _for_junction(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince:
 		objCar.bolGoing = true
 		return objCar.fltPull
 	return _follow(objCar, maxf(fltTo, 0.0) + FLT_GAP - 0.3, 0.0)
+
+
+## How hard to pull with a police checkpoint ahead: up to it, wait for the arm, and on.
+static func _for_check(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: float) -> float:
+	for arrCheck: Array in objCar.objPath.arrChecks:
+		var objCheck: NewsClosure = arrCheck[1]
+		var fltTo: float = float(arrCheck[0]) - 1.5 - objCar.fltS - objCar.fltHalf
+		if fltTo < -1.5 or fltTo > 90.0 or objCar.objCheck == objCheck:
+			continue
+		if fltTo < 4.0 and objCar.fltSpeed < 0.5:
+			objCar.fltChecked += fltSince
+			if objCar.fltChecked > nodTraffic.nodNews.resSettings.fltCheckSeconds:
+				objCar.fltChecked = 0.0
+				objCar.objCheck = objCheck
+				objCheck.pckUp[0 if objCar.objPath.way(float(arrCheck[0])).dot(objCheck.vc2Way) > 0.0 else 1] = NewsClosure.FLT_ARM_UP
+				return objCar.fltPull
+		return _follow(objCar, maxf(fltTo, 0.0) + FLT_GAP - 0.3, 0.0)
+	return objCar.fltPull
 
 
 static func _may_go(objCar: TrafficCar, nodTraffic: CityTraffic, objHere: TrafficGraph.Junction, fltTo: float, fltSince: float) -> bool:

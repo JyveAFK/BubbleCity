@@ -53,7 +53,7 @@ A character with a skeleton is shown, but its walk cycle isn't played: only the 
 | `traffic/sports_car` | 1.85 x 1.15 x 4.4 m |
 | `traffic/van` | 1.95 x 2.2 x 5.2 m |
 | `traffic/truck` | 2.3 x 3.1 x 7.6 m |
-| `traffic/police_car` | 1.85 x 1.5 x 4.7 m |
+| `traffic/police_car` | 1.85 x 1.5 x 4.7 m (also parked at police checkpoints) |
 | `traffic/motorbike` (with its rider) | 0.7 x 1.6 x 2.1 m |
 | `traffic/bus` | 2.55 x 3.15 x 12 m |
 | `traffic/big_truck` (the cab) | 2.5 x 3.6 x 6 m |

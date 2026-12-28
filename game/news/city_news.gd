@@ -166,6 +166,36 @@ func fuel_times() -> float:
 	return fltOut
 
 
+## Whether the subway stands still.
+func is_strike() -> bool:
+	for objEvent: NewsEvent in arrEvents:
+		if objEvent.is_on() and objEvent.resKind.bolStrike:
+			return true
+	return false
+
+
+## How many racers there should be near you, while a race goes by.
+func racers() -> int:
+	var intOut: int = 0
+	for objEvent: NewsEvent in arrEvents:
+		if objEvent.is_on() and objEvent.resKind.bolRace:
+			intOut += objEvent.resKind.intRacers
+	return intOut
+
+
+## How much more a delivery at a world position to one of a people changes: your standing with them, and with their
+## rival (x, y), as times the usual.
+func standing_times(fltX: float, fltZ: float, intPeople: int) -> Vector2:
+	var vc2Out: Vector2 = Vector2.ONE
+	var intFaction: int = CityFactions.of_people(intPeople)
+	for objEvent: NewsEvent in going_on():
+		if objEvent.resKind.fltStanding != 1.0 and objEvent.holds(fltX, fltZ):
+			vc2Out.x *= objEvent.resKind.fltStanding
+		if objEvent.resKind.fltDispute > 0.0 and (intFaction == objEvent.intFaction or intFaction == objEvent.intRival):
+			vc2Out.y *= objEvent.resKind.fltDispute
+	return vc2Out
+
+
 ## Whether the pumps of the garage at this world position are dry. The same ones all through the event.
 func is_dry(fltX: float, fltZ: float) -> bool:
 	for objEvent: NewsEvent in going_on():
@@ -233,6 +263,8 @@ func _tell_roads() -> void:
 		objRoads.arrClosures.append_array(objEvent.arrClosures)
 		if objEvent.resKind.bolJam:
 			objRoads.arrJams.append(objEvent)
+		if objEvent.resKind.bolRace:
+			objRoads.arrRaces.append(objEvent)
 	NewsRoads.set_current(objRoads)
 
 
@@ -259,7 +291,7 @@ func _plan() -> void:
 	objRandom.seed = intPlannedFor + 31
 	var arrLeft: Array[NewsKind] = []
 	for resKind: NewsKind in resSettings.arrKinds:
-		if resKind.bolOn and resKind.fltWeight > 0.0 and not (resKind.bolJam and GameSettings.intTraffic == 0):
+		if resKind.bolOn and resKind.fltWeight > 0.0 and not ((resKind.bolJam or resKind.bolRace) and GameSettings.intTraffic == 0):
 			arrLeft.append(resKind)
 	var arrPlan: Array[NewsEvent] = []
 	for intI: int in range(objRandom.randi_range(resSettings.intLeast, maxi(resSettings.intMost, resSettings.intLeast))):
@@ -324,6 +356,7 @@ func _is_clear(objEvent: NewsEvent, arrPlan: Array[NewsEvent]) -> bool:
 func _start_placing(objEvent: NewsEvent) -> void:
 	var objPlace: NewsPlace = NewsPlace.new()
 	objPlace.objLayout = objLayout
+	objPlace.intChecks = resSettings.intChecks
 	objPlace.dicReady = CityWaypoint.ready_layouts(nodStreamer)
 	objPlace.fltHomeX = nodOrigin.world_x(nodCamera.global_position.x)
 	objPlace.fltHomeZ = nodOrigin.world_z(nodCamera.global_position.z)

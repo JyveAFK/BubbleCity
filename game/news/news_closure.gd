@@ -1,12 +1,26 @@
 class_name NewsClosure
 extends RefCounted
-## A stretch of road that is closed: a bridge from end to end, or a piece of a main road. NewsRoads tells the
-## routes and the traffic to keep off it, NewsBarriers stands barriers across both ends, and the maps put an
-## X on it (NewsMapMarks).
+## A place where the news stops you: a stretch of road closed at both ends (a bridge, or a piece of a main road),
+## one row of barriers with a gap at each side that a bike fits through, or a police checkpoint, which has
+## those gaps too and lifts its arms for a car after a while. NewsRoads tells the routes and the traffic,
+## NewsBarriers puts it up, and the maps mark it (NewsMapMarks).
+
+enum Kind { SHUT, ROW, CHECK }
 
 ## The barriers stand this far in from the ends of a bridge, metres, where there is a parapet at each side.
 const FLT_IN: float = 6.0
 
+## The gap beside the kerb, metres: a bike fits, a car doesn't.
+const FLT_GAP: float = 1.7
+## An arm stays up this long, seconds.
+const FLT_ARM_UP: float = 4.0
+
+var intKind: int = Kind.SHUT
+## The sign on it.
+var strSign: String = "ROAD CLOSED"
+## A checkpoint's two arms, the one for those who go vc2Way's way first: seconds each still stays up. Only for the
+## main thread, unlike the rest.
+var pckUp: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])
 ## Its middle in the world, the way it runs, how long it is between the barriers and how wide, metres.
 var fltX: float = 0.0
 var fltZ: float = 0.0
@@ -33,6 +47,11 @@ func end_height(intEnd: int) -> float:
 	if bolBridge:
 		return fltHeightB if intEnd > 0 else fltHeightA
 	return CityGen.ground_height(end_x(intEnd), end_z(intEnd))
+
+
+## How many rows of barriers: one at each end, or one across the middle.
+func rows() -> int:
+	return 2 if intKind == Kind.SHUT else 1
 
 
 ## Whether a world position is on the closed stretch, or within fltRoom of it.
