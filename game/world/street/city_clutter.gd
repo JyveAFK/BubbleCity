@@ -78,7 +78,9 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMe
 			_shore_benches(objPlot)
 			for objBlock: CityCellData.Block in objData.arrBlocks:
 				_kerbs(objPlot, objBlock, arrRoads)
+				objPlot.bolInAlleys = true
 				_walls(objPlot, objBlock)
+				objPlot.bolInAlleys = false
 			_manholes(objPlot)
 	objData.arrApproaches.clear()
 	objData.arrStretches.clear()
