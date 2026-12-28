@@ -73,9 +73,9 @@ func _draw_chart() -> void:
 		nodChart.draw_rect(rctTrack, Color(Ui.COL_TEXT, 0.35), false, 1.0)
 		nodChart.draw_line(Vector2(fltMiddle, rctTrack.position.y - 3.0), Vector2(fltMiddle, rctTrack.end.y + 3.0), Color.WHITE, 2.0)
 	var fltFoot: float = FLT_ROW * float(intRows) + 12.0
-	_write(Vector2(0.0, fltFoot), "← hated", 13, Ui.COL_TEXT)
+	_write(Vector2(0.0, fltFoot), "< hated", 13, Ui.COL_TEXT)
 	_write(Vector2(fltMiddle - 4.0, fltFoot), "0", 13, Ui.COL_TEXT)
-	_write(Vector2(fltWide, fltFoot), "trusted →", 13, Ui.COL_TEXT, true)
+	_write(Vector2(fltWide, fltFoot), "trusted >", 13, Ui.COL_TEXT, true)
 
 
 ## An outlined box with slanting stripes.

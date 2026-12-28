@@ -1444,7 +1444,7 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
 - **When**: a full night opens at the start-of-shift screen once the city has loaded (a new game and Continue), and again after each break. The game is
   paused. Last time's vehicle and loadout are picked already, so one press starts.
 - **The screen** (`StartScreen`): pick a vehicle, then one of its three loadouts. "Configure" changes the loadout's box, and buys one you don't have.
-  An arrow marks what is picked. A loadout is only a box so far: engine and gadget places come with the faction upgrades (stage 2).
+  A star (`*`) marks what is picked. A loadout is only a box so far: engine and gadget places come with the faction upgrades (stage 2).
 - **Starting**: you stand in the pizza place's bay on your vehicle, near enough to take orders at once. The microlight waits on the road, for its wings; with the
   jetski you start on foot. A vehicle you came back on but didn't pick is put away; the phone brings it.
 - **What is yours** (`CourierKit`): the bicycle, from the start. The car costs 600 credits. The hoverbike, jetski and microlight are not for sale: missions
