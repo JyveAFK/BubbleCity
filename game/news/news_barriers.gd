@@ -303,11 +303,7 @@ func _add_board(nodOut: Node3D, strSays: String, fltUp: float) -> void:
 
 ## A police car on the pavement behind the barrier, its lights flashing.
 func _add_police(nodOut: Node3D, fltAside: float) -> void:
-	var mmsCar: MultiMesh = MultiMesh.new()
-	mmsCar.transform_format = MultiMesh.TRANSFORM_3D
-	mmsCar.use_custom_data = true
-	mmsCar.mesh = mshPolice
-	mmsCar.instance_count = 1
+	var mmsCar: MultiMesh = TrafficDraw.make_copies(mshPolice, 1)
 	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[TrafficModels.Kind.POLICE]
 	mmsCar.set_instance_transform(0, Transform3D())
 	mmsCar.set_instance_custom_data(0, Color(1.0, 8.0, 1.0, 0.0)) # White paint, blue lights: see TrafficDraw._lamps.
