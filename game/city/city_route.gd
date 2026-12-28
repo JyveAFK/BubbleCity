@@ -15,8 +15,8 @@ const FLT_BUCKET: float = 60.0
 ## Alleys count as this many times their length.
 const FLT_ALLEY_COST: float = 3.0
 
-## The roads the news has closed are left out, and in a car the jammed ones count as longer. Left empty: as
-## they are now.
+## The roads the news has closed are left out (some only to a car), and in a car the jammed ones count as longer. Left
+## empty: as they are now.
 var objNews: NewsRoads = null
 var bolCar: bool = false
 ## Off: the alleys are left out (for traffic, TrafficGraph).
@@ -142,7 +142,7 @@ func _connect_piece(intI: int) -> void:
 	var fltLast: float = 0.0
 	for fltS: float in pckCuts:
 		var intP: int = _point(vc2A + vc2D * fltS)
-		if intLast >= 0 and intP != intLast and not objNews.is_closed(vc2A + vc2D * fltLast, vc2A + vc2D * fltS, fltBaseX, fltBaseZ):
+		if intLast >= 0 and intP != intLast and not objNews.is_closed(vc2A + vc2D * fltLast, vc2A + vc2D * fltS, fltBaseX, fltBaseZ, bolCar):
 			objStar.connect_points(intLast, intP)
 		intLast = intP
 		fltLast = fltS

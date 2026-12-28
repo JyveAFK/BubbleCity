@@ -121,6 +121,13 @@ func for_you(objEvent: NewsEvent) -> String:
 			if not nodNews.is_dry(objStop.fltX, objStop.fltZ):
 				return strFuel + ("; the" if strFuel != "" else "the") + " nearest garage with fuel is %s away." % CityWaypoint.metres_text(nodGarages.distance(objStop))
 		return strFuel + "." if strFuel != "" else ""
+	if resKind.fltDispute > 0.0:
+		return _dispute_text(objEvent)
+	if resKind.bolStrike:
+		return "" if nodNews.objLayout.objSubway != null and nodNews.objLayout.objSubway.enabled() else "you weren't taking the subway anyway, but the roads are full."
+	if resKind.bolRace:
+		return "the route passes %s." % ("right here" if objEvent.distance(nodNews.nodOrigin.world_x(nodNews.nodCamera.global_position.x),
+			nodNews.nodOrigin.world_z(nodNews.nodCamera.global_position.z)) < 60.0 else NewsLabel.where_text(nodNews, objEvent) + " from you")
 	if resKind.is_city_wide():
 		return "%d orders wait at your pizza place." % nodDelivery.arrOffers.size() if resKind.intOrders > 0 and objEvent.is_on() else ""
 	if resKind.bolCloses:
@@ -131,6 +138,14 @@ func for_you(objEvent: NewsEvent) -> String:
 	if nodDelivery.carried() == 0:
 		return "you carry no orders now."
 	return "%s of your %d order%s in this area." % ["none" if intIn == 0 else str(intIn), nodDelivery.carried(), " is" if nodDelivery.carried() == 1 else "s are" if intIn != 1 else "s is"]
+
+
+func _dispute_text(objEvent: NewsEvent) -> String:
+	var intTheirs: int = 0
+	for objOrder: DeliveryOrder in nodDelivery.arrOrders:
+		if objOrder != null and [objEvent.intFaction, objEvent.intRival].has(CityFactions.of_people(objOrder.objAddress.intPeople)):
+			intTheirs += 1
+	return "none of the orders you carry are for either." if intTheirs == 0 else "%d of the orders you carry %s for one of them." % [intTheirs, "is" if intTheirs == 1 else "are"]
 
 
 func _critic_text(objEvent: NewsEvent) -> String:

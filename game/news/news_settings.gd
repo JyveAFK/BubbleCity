@@ -32,6 +32,15 @@ const STR_PATH: String = "res://game/news/news_settings.tres"
 ## The way on the map counts a jammed road as this many times its length when you are in a car.
 @export_range(1.0, 20.0, 0.5) var fltJamCost: float = 6.0
 
+@export_group("Checkpoints")
+## At most this many round a district, and how long each car is held there, seconds. You as well, in the car.
+@export_range(2, 8) var intChecks: int = 4
+@export_range(1.0, 60.0, 0.5) var fltCheckSeconds: float = 9.0
+
+@export_group("Street race")
+## Whose drivers race: the name of a band in traffic_settings.tres.
+@export var strRaceBand: String = "Street racers"
+
 @export_group("Food critic")
 ## The critic's order pays this many times as much if it is in time and the pizza is at least this good,
 ## percent; otherwise it is an ordinary order.

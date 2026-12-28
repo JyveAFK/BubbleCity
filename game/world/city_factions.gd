@@ -31,11 +31,12 @@ static func of_people(intPeople: int) -> int:
 	return ARR_OF_PEOPLE[intPeople] if intPeople >= 0 and intPeople < ARR_OF_PEOPLE.size() else int(Faction.HUMAN)
 
 
-## You delivered to one of this people. Returns what changed, in words: "Elves +2, Greenskins -1".
-func delivered_to(intPeople: int) -> String:
+## You delivered to one of this people. vc2Times: how many times as much as usual it counts with them, and with
+## their rival (the news, CityNews.standing_times). Returns what changed, in words: "Elves +2, Greenskins -1".
+func delivered_to(intPeople: int, vc2Times: Vector2 = Vector2.ONE) -> String:
 	var intFaction: int = of_people(intPeople)
-	var intUp: int = _add(intFaction, resSettings.intDelivery)
-	var intDown: int = _add(ARR_RIVALS[intFaction], -resSettings.intRivalLoses)
+	var intUp: int = _add(intFaction, roundi(float(resSettings.intDelivery) * vc2Times.x))
+	var intDown: int = _add(ARR_RIVALS[intFaction], -roundi(float(resSettings.intRivalLoses) * vc2Times.y))
 	return "%s %s, %s %s" % [STR_NAMES[intFaction], signed(intUp), STR_NAMES[ARR_RIVALS[intFaction]], signed(intDown)]
 
 

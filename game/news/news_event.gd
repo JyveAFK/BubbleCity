@@ -7,6 +7,11 @@ enum State { PLANNED, SOON, ON, OVER }
 
 ## The outline takes in the roads along its edge, metres.
 const FLT_GROW: float = 12.0
+## The race's route is looked up in squares this size, and is this near a road it goes along, metres.
+const FLT_RACE_SQUARE: float = 16.0
+const FLT_RACE_NEAR: float = 8.0
+## Each CityFactions.Faction's things: "Elven festival".
+const ARR_FACTION_OF: Array[String] = ["Human", "Shorts'", "Elven", "Greenskin", "Undead", "Others'"]
 
 var resKind: NewsKind
 var intState: int = State.PLANNED
@@ -32,6 +37,12 @@ var fltX: float = 0.0
 var fltZ: float = 0.0
 var strPlace: String = ""
 var arrClosures: Array[NewsClosure] = []
+## A race's route, there and round again, metres from the base, and its points by square: [point, way].
+var pckRoute: PackedVector2Array = PackedVector2Array()
+var dicRoute: Dictionary[Vector2i, Array] = {}
+## Whose festival, or the two at odds (CityFactions.Faction), or -1.
+var intFaction: int = -1
+var intRival: int = -1
 ## Said instead of the kind's own words, or "".
 var strShortNow: String = ""
 var strTitleNow: String = ""
@@ -62,7 +73,9 @@ func banner() -> String:
 
 
 func _fill(strText: String) -> String:
-	return strText.format({"place": strPlace, "road": arrClosures[0].strRoad if not arrClosures.is_empty() else ""})
+	return strText.format({"place": strPlace, "road": arrClosures[0].strRoad if not arrClosures.is_empty() else "",
+		"faction": "" if intFaction < 0 else (ARR_FACTION_OF[intFaction] if resKind.bolFestival else CityFactions.STR_NAMES[intFaction]),
+		"rival": "" if intRival < 0 else CityFactions.STR_NAMES[intRival]})
 
 
 ## Whether it has a spot on the map.
@@ -81,9 +94,27 @@ func holds(fltAtX: float, fltAtZ: float) -> bool:
 	return false
 
 
+## Whether the race goes along a road here, the way it runs.
+func is_race_way(fltAtX: float, fltAtZ: float, vc2Way: Vector2) -> bool:
+	var vc2At: Vector2 = Vector2(fltAtX - fltBaseX, fltAtZ - fltBaseZ)
+	var vc2iAt: Vector2i = Vector2i((vc2At / FLT_RACE_SQUARE).floor())
+	for intZ: int in range(-1, 2):
+		for intX: int in range(-1, 2):
+			for arrPoint: Array in dicRoute.get(vc2iAt + Vector2i(intX, intZ), []):
+				if vc2Way.dot(arrPoint[1]) > 0.85 and absf((vc2At - (arrPoint[0] as Vector2)).cross(arrPoint[1])) < FLT_RACE_NEAR \
+						and absf((vc2At - (arrPoint[0] as Vector2)).dot(arrPoint[1])) < FLT_RACE_SQUARE:
+					return true
+	return false
+
+
 ## Metres from a world position to it, 0 inside.
 func distance(fltAtX: float, fltAtZ: float) -> float:
 	var vc2At: Vector2 = Vector2(fltAtX - fltBaseX, fltAtZ - fltBaseZ)
+	if not pckRoute.is_empty():
+		var fltNearest: float = INF
+		for intI: int in range(pckRoute.size() - 1):
+			fltNearest = minf(fltNearest, CityGeom.closest_on_segment(vc2At, pckRoute[intI], pckRoute[intI + 1]).distance_to(vc2At))
+		return fltNearest
 	if arrOutlines.is_empty():
 		var objClosure: NewsClosure = arrClosures[0]
 		var vc2Half: Vector2 = objClosure.vc2Way * objClosure.fltLong * 0.5

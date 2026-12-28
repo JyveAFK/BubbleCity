@@ -1,7 +1,8 @@
 class_name NewsMapMarks
 extends RefCounted
 ## Draws the news on the maps (CityMapView calls it): an event's area has a dashed outline, with stripes across
-## it once it has started; jammed roads have bars across them; a closed road is crossed out with an X; and
+## it once it has started; jammed roads have bars across them; a closed road is crossed out with an X, a street into a
+## lockdown has a bar across it and a police checkpoint a badge with a P; a race's route has arrows along it; and
 ## each has its name beside it. So all of it can be told apart without the colours.
 
 const COL_NEWS: Color = Color(1.0, 0.78, 0.2)
@@ -16,6 +17,12 @@ static func draw_areas(nodOn: Control, trnMap: Transform2D, nodNews: CityNews) -
 		if not objEvent.has_place():
 			continue
 		var trnEvent: Transform2D = _event_frame(objEvent, trnMap, nodNews.nodOrigin)
+		if not objEvent.pckRoute.is_empty():
+			nodOn.draw_polyline(trnEvent * objEvent.pckRoute, Ui.COL_CARD, 7.0)
+			nodOn.draw_polyline(trnEvent * objEvent.pckRoute, COL_NEWS, 3.0)
+			nodOn.draw_multiline(trnEvent * objEvent.pckBars, Ui.COL_CARD, 6.0)
+			nodOn.draw_multiline(trnEvent * objEvent.pckBars, COL_NEWS, 3.0)
+			continue
 		if objEvent.is_on() and not objEvent.pckBars.is_empty():
 			nodOn.draw_multiline(trnEvent * objEvent.pckBars, Ui.COL_CARD, 5.0)
 			nodOn.draw_multiline(trnEvent * objEvent.pckBars, COL_NEWS, 2.5)
@@ -31,6 +38,9 @@ static func draw_names(nodOn: Control, trnMap: Transform2D, nodNews: CityNews, b
 	var fntName: Font = nodOn.get_theme_default_font()
 	for objEvent: NewsEvent in nodNews.shown():
 		for objClosure: NewsClosure in objEvent.arrClosures:
+			if objClosure.intKind != NewsClosure.Kind.SHUT:
+				_draw_row(nodOn, trnMap, objClosure, nodNews.nodOrigin)
+				continue
 			_draw_closed(nodOn, trnMap, objClosure, nodNews.nodOrigin)
 	for objEvent: NewsEvent in nodNews.shown():
 		if not objEvent.has_place():
@@ -40,7 +50,7 @@ static func draw_names(nodOn: Control, trnMap: Transform2D, nodNews: CityNews, b
 		var arrLines: Array[String] = [strName]
 		if bolBig:
 			arrLines.append(nodNews.when_text(objEvent))
-		if not objEvent.arrClosures.is_empty():
+		if objEvent.resKind.bolCloses:
 			vc2At.y += FLT_X + 14.0
 		for intI: int in range(arrLines.size()):
 			var intSize: int = INT_NAME if intI == 0 else INT_NAME - 2
@@ -64,6 +74,22 @@ static func draw_dry(nodOn: Control, vc2At: Vector2, bolNamed: bool) -> void:
 
 static func _event_frame(objEvent: NewsEvent, trnMap: Transform2D, nodOrigin: CityOrigin) -> Transform2D:
 	return trnMap * Transform2D(0.0, Vector2(nodOrigin.scene_x(objEvent.fltBaseX), nodOrigin.scene_z(objEvent.fltBaseZ)))
+
+
+## A lockdown's bar across a street, or a checkpoint's badge.
+static func _draw_row(nodOn: Control, trnMap: Transform2D, objClosure: NewsClosure, nodOrigin: CityOrigin) -> void:
+	var vc2At: Vector2 = trnMap * Vector2(nodOrigin.scene_x(objClosure.fltX), nodOrigin.scene_z(objClosure.fltZ))
+	if not Rect2(Vector2.ZERO, nodOn.size).grow(12.0).has_point(vc2At):
+		return
+	if objClosure.intKind == NewsClosure.Kind.ROW:
+		var vc2Way: Vector2 = trnMap.basis_xform(objClosure.vc2Way).normalized()
+		var vc2Side: Vector2 = Vector2(-vc2Way.y, vc2Way.x) * 7.0
+		nodOn.draw_line(vc2At - vc2Side * 1.25, vc2At + vc2Side * 1.25, Ui.COL_CARD, 7.0)
+		nodOn.draw_line(vc2At - vc2Side, vc2At + vc2Side, Color.WHITE, 3.5)
+		return
+	nodOn.draw_rect(Rect2(vc2At - Vector2(10.0, 10.0), Vector2(20.0, 20.0)), Ui.COL_CARD)
+	nodOn.draw_rect(Rect2(vc2At - Vector2(8.0, 8.0), Vector2(16.0, 16.0)), Color.WHITE)
+	nodOn.draw_string(nodOn.get_theme_default_font(), vc2At + Vector2(-8.0, 5.5), "P", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 15, Color.BLACK)
 
 
 static func _draw_closed(nodOn: Control, trnMap: Transform2D, objClosure: NewsClosure, nodOrigin: CityOrigin) -> void:
