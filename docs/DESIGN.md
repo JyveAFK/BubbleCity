@@ -1427,7 +1427,8 @@ and `faction_settings.tres` (`game/world/`).
   9 m/s (counts half). Kerbs, bumps and hard braking are not crashes. Each m/s past that is 1.6% damage and 1.5% off
   every pizza you carry, at most 40% and 35%, and the engine is dead for 0.6 to 2.5 seconds.
 - **Damage** adds up to 100% and takes top speed away evenly, down to 40% (65% for the microlight, so it still flies). It never stops you.
-- **Smoke** comes from the engine after a crash, thins out and is gone after 3 minutes, or when it is repaired.
+- **Smoke** comes from the engine after a crash that leaves it with more than 50% damage (`fltSmokeFrom`; Jyve, 2026-12-28). It thins out
+  and is gone after 3 minutes, or as soon as repairs bring the damage down to 50%.
 - **Options card, "Crashes"**: "Spoil the pizzas" and "Damage the vehicle", each on or off. With damage off there is no stall,
   no smoke, and old damage doesn't slow you.
 - **Fuel**: full throttle empties a car in 12 minutes, the hoverbike and jetski in 10; a boost burns double. The

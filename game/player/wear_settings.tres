@@ -15,6 +15,7 @@ fltStallLeast = 0.6
 fltStallMost = 2.5
 fltSlowest = 0.4
 fltSlowestFlying = 0.65
+fltSmokeFrom = 50.0
 fltSmoke = 180.0
 pckMinutes = PackedFloat32Array(0, 0, 10, 12, 10, 0)
 fltBoostBurns = 2.0

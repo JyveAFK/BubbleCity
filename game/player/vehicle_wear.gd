@@ -1,8 +1,8 @@
 class_name VehicleWear
 extends Node3D
 ## What driving does to your vehicles: crashes damage them (and spoil the pizzas you carry), damage
-## slows them down but never stops them, a crash leaves them smoking for a few minutes, and engines
-## burn fuel. Garages put it right (GarageService). The numbers are in WearSettings, and the options
+## slows them down but never stops them, a crash leaves a badly damaged one smoking for a few minutes, and
+## engines burn fuel. Garages put it right (GarageService). The numbers are in WearSettings, and the options
 ## card can turn either half of a crash off (GameSettings.bolCrashPizzas, bolCrashDamage).
 ##
 ## It belongs to the vehicle, not to where it stands: one called with the phone comes as it was left.
@@ -97,6 +97,7 @@ func mend(intMode: int, fltPercent: float) -> void:
 	arrDamage[intMode] = maxf(arrDamage[intMode] - fltPercent, 0.0)
 	if arrDamage[intMode] <= FLT_NONE:
 		arrDamage[intMode] = 0.0
+	if arrDamage[intMode] <= resSettings.fltSmokeFrom:
 		arrSmoke[intMode] = 0.0
 
 
@@ -244,7 +245,7 @@ func _crash(intMode: int, fltHit: float) -> void:
 	if GameSettings.bolCrashDamage:
 		arrDamage[intMode] = minf(arrDamage[intMode] + resSettings.damage_from(fltHit), 100.0)
 		fltStall = resSettings.stall_from(fltHit)
-		if has_engine(intMode):
+		if has_engine(intMode) and arrDamage[intMode] > resSettings.fltSmokeFrom:
 			arrSmoke[intMode] = resSettings.fltSmoke
 		arrWords.append("%s damage %.0f%%" % [CityPlayer.STR_NAMES[intMode], arrDamage[intMode]])
 	if GameSettings.bolCrashPizzas and nodDelivery != null:
