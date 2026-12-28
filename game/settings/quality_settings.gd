@@ -56,7 +56,8 @@ const STR_SHARED: String = "res://game/settings/light_quality.tres"
 @export_range(0.1, 1.0, 0.05) var fltEffects: float = 0.4
 
 @export_group("Holding the frame rate")
-## Frames a second to hold while playing, by drawing less than the above when frames are slow (LiveQuality; 0: off).
+## Frames a second to hold while playing, by drawing less than the above when frames are slow, and more when there is
+## room (LiveQuality; 0: off).
 @export var intHoldFps: int = 60
 ## The least it goes down to: lines of 3D picture, the share of the other cars and of the rain, and the share
 ## of their usual distance that small things are drawn to.
@@ -64,6 +65,11 @@ const STR_SHARED: String = "res://game/settings/light_quality.tres"
 @export_range(0.0, 1.0, 0.05) var fltLeastTraffic: float = 0.2
 @export_range(0.0, 1.0, 0.05) var fltLeastRain: float = 0.2
 @export_range(0.1, 1.0, 0.05) var fltLeastDetail: float = 0.35
+## The most it goes up to on a computer that has room, the same four. Phones stay at the values above.
+@export var intTopLines: int = 1400
+@export_range(0.0, 1.0, 0.05) var fltTopTraffic: float = 1.0
+@export_range(0.0, 1.0, 0.05) var fltTopRain: float = 1.0
+@export_range(0.1, 1.0, 0.05) var fltTopDetail: float = 1.0
 
 
 static func load_shared() -> QualitySettings:

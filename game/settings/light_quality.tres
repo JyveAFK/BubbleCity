@@ -31,3 +31,7 @@ intLeastLines = 400
 fltLeastTraffic = 0.2
 fltLeastRain = 0.2
 fltLeastDetail = 0.35
+intTopLines = 1400
+fltTopTraffic = 1.0
+fltTopRain = 1.0
+fltTopDetail = 1.0
