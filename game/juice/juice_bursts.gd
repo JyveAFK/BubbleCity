@@ -9,10 +9,14 @@ extends Node3D
 enum Kind { SPARKS, BITS, SPLASH, CONFETTI, FIREWORK, FLASH }
 
 ## How many can be in the air at once, and how many particles each has, by Kind.
-const ARR_POOL: Array[int] = [4, 4, 2, 2, 4, 2]
-const ARR_AMOUNT: Array[int] = [60, 22, 90, 150, 90, 1]
+const ARR_POOL: Array[int] = [4, 4, 2, 1, 3, 2]
+const ARR_AMOUNT: Array[int] = [40, 16, 60, 60, 36, 1]
 ## Bright confetti, one colour a piece.
 const ARR_CONFETTI: Array[Color] = [Color(1.0, 0.25, 0.7), Color(0.25, 0.9, 1.0), Color(1.0, 0.82, 0.2), Color(1.0, 1.0, 1.0), Color(0.55, 1.0, 0.45)]
+
+static var matStreak: StandardMaterial3D = null
+static var matPlain: StandardMaterial3D = null
+static var matPuff: StandardMaterial3D = null
 
 var arrPools: Array[Array] = []
 var pckNext: PackedInt32Array = PackedInt32Array()
@@ -84,14 +88,7 @@ static func _make_sparks(fltSpread: float, vc2Speed: Vector2, fltLife: float, fl
 	matFlow.scale_max = 1.2
 	var mshStreak: BoxMesh = BoxMesh.new()
 	mshStreak.size = Vector3(fltThick, fltThick * 10.0, fltThick)
-	var matLook: StandardMaterial3D = _look(null, true)
-	matLook.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
-	matLook.albedo_color = Color(2.5, 2.5, 2.5)
-	# One that comes right up to the camera would be a glowing bar across the screen.
-	matLook.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	matLook.distance_fade_min_distance = 1.5
-	matLook.distance_fade_max_distance = 5.0
-	return _particles(matFlow, mshStreak, matLook, fltLife, 0.95)
+	return _particles(matFlow, mshStreak, _streak_look(), fltLife, 0.95)
 
 
 ## Broken bits, tumbling as they fall.
@@ -103,7 +100,7 @@ static func _make_bits() -> GPUParticles3D:
 	matFlow.color_initial_ramp = _ramp([Color(0.16, 0.16, 0.18), Color(0.5, 0.5, 0.54), Color(0.75, 0.75, 0.78)])
 	matFlow.scale_min = 0.4
 	matFlow.scale_max = 1.5
-	return _particles(matFlow, _quad(Vector2(0.1, 0.07)), _look(null, false), 1.1, 0.95)
+	return _particles(matFlow, _quad(Vector2(0.1, 0.07)), _plain_look(), 1.1, 0.95)
 
 
 ## Water thrown up.
@@ -135,7 +132,7 @@ static func _make_confetti() -> GPUParticles3D:
 	matFlow.alpha_curve = CarController._curve_texture([Vector2(0.0, 1.0), Vector2(0.75, 1.0), Vector2(1.0, 0.0)])
 	matFlow.scale_min = 0.6
 	matFlow.scale_max = 1.3
-	return _particles(matFlow, _quad(Vector2(0.16, 0.1)), _look(null, false), 3.2, 0.9)
+	return _particles(matFlow, _quad(Vector2(0.16, 0.1)), _plain_look(), 3.2, 0.9)
 
 
 ## One big soft flare that is gone at once.
@@ -143,10 +140,8 @@ static func _make_flash() -> GPUParticles3D:
 	var matFlow: ParticleProcessMaterial = _flow(Vector3.UP, 0.0, Vector2.ZERO, 0.0)
 	matFlow.color = Color(0.85, 0.95, 1.0)
 	matFlow.scale_curve = CarController._curve_texture([Vector2(0.0, 0.3), Vector2(0.25, 1.0), Vector2(1.0, 0.6)])
-	matFlow.color_ramp = _ramp([Color.WHITE, Color(0.35, 0.4, 0.45, 0.35), Color(0.0, 0.0, 0.0, 0.0)])
-	var matLook: StandardMaterial3D = _look(CarController._puff_texture(), true)
-	matLook.no_depth_test = true # Or the ground cuts it off in a straight line.
-	return _particles(matFlow, _quad(Vector2(6.0, 6.0)), matLook, 0.45, 1.0)
+	matFlow.color_ramp = _ramp([Color(1.0, 1.0, 1.0, 0.8), Color(1.0, 1.0, 1.0, 0.4), Color(1.0, 1.0, 1.0, 0.0)])
+	return _particles(matFlow, _quad(Vector2(4.0, 4.0)), _puff_look(), 0.45, 1.0)
 
 
 # ---------------------------------------------------------------- the ones that go on (RideTrail)
@@ -162,7 +157,7 @@ static func make_steam(fltShare: float) -> GPUParticles3D:
 	matFlow.scale_curve = CarController._curve_texture([Vector2(0.0, 0.45), Vector2(1.0, 1.7)])
 	matFlow.alpha_curve = CarController._curve_texture([Vector2(0.0, 0.0), Vector2(0.2, 1.0), Vector2(1.0, 0.0)])
 	matFlow.color = Color(0.9, 0.92, 0.96, 0.2)
-	var nodOut: GPUParticles3D = _particles(matFlow, _quad(Vector2(0.42, 0.42)), _look(CarController._puff_texture(), false), 2.0, 0.0)
+	var nodOut: GPUParticles3D = _particles(matFlow, _quad(Vector2(0.42, 0.42)), _puff_look(), 2.0, 0.0)
 	nodOut.name = "Steam"
 	nodOut.amount = maxi(roundi(56.0 * fltShare), 26)
 	nodOut.local_coords = true
@@ -193,9 +188,8 @@ static func make_wheel_spray(fltShare: float) -> GPUParticles3D:
 ## The jetski's own spray (JetskiWake), but seen at night away from its lights, as strong as fltAlpha.
 static func _water(fltAlpha: float) -> GPUParticles3D:
 	var nodOut: GPUParticles3D = JetskiWake.make_spray()
-	var matLook: StandardMaterial3D = _look(CarController._puff_texture(), false)
-	matLook.albedo_color = Color(0.72, 0.82, 0.92, fltAlpha)
-	(nodOut.draw_pass_1 as PrimitiveMesh).material = matLook
+	(nodOut.process_material as ParticleProcessMaterial).color = Color(0.72, 0.82, 0.92, fltAlpha)
+	(nodOut.draw_pass_1 as PrimitiveMesh).material = _puff_look()
 	return nodOut
 
 
@@ -209,11 +203,37 @@ static func _flow(vc3Way: Vector3, fltSpread: float, vc2Speed: Vector2, fltFall:
 	return matOut
 
 
-static func _look(texLook: Texture2D, bolAdd: bool) -> StandardMaterial3D:
+## The three looks they all share, so that the web has few shaders to make: glowing streaks, plain bits of colour
+## and soft puffs (the last two are one shader). Their colours are in how each kind flies.
+static func _streak_look() -> StandardMaterial3D:
+	if matStreak == null:
+		matStreak = _look(null)
+		matStreak.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		matStreak.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+		matStreak.albedo_color = Color(2.5, 2.5, 2.5)
+		# One that comes right up to the camera would be a glowing bar across the screen.
+		matStreak.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		matStreak.distance_fade_min_distance = 1.5
+		matStreak.distance_fade_max_distance = 5.0
+	return matStreak
+
+
+static func _plain_look() -> StandardMaterial3D:
+	if matPlain == null:
+		matPlain = _look(null)
+	return matPlain
+
+
+static func _puff_look() -> StandardMaterial3D:
+	if matPuff == null:
+		matPuff = _look(CarController._puff_texture())
+	return matPuff
+
+
+static func _look(texLook: Texture2D) -> StandardMaterial3D:
 	var matOut: StandardMaterial3D = StandardMaterial3D.new()
 	matOut.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	matOut.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	matOut.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if bolAdd else BaseMaterial3D.BLEND_MODE_MIX
 	matOut.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	matOut.billboard_keep_scale = true
 	matOut.vertex_color_use_as_albedo = true

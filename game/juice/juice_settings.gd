@@ -49,8 +49,8 @@ const STR_PATH: String = "res://game/juice/juice_settings.tres"
 ## Seconds the card stays up.
 @export var fltCardSeconds: float = 4.5
 ## Fireworks over the door for one in time, and how many more if the pizza is still hot (fltHot, percent).
-@export var intFireworks: int = 3
-@export var intHotFireworks: int = 3
+@export var intFireworks: int = 1
+@export var intHotFireworks: int = 2
 @export_range(0.0, 100.0, 1.0) var fltHot: float = 80.0
 @export var sndDelivered: AudioStream
 @export_range(-60.0, 12.0, 0.5) var fltDeliveredDb: float = 4.0

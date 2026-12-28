@@ -16,7 +16,7 @@ const FLT_AGAIN: float = 0.12
 ## Fireworks go off this far over the door, metres, this far apart, seconds.
 const FLT_FIREWORK_LOW: float = 5.0
 const FLT_FIREWORK_HIGH: float = 9.0
-const FLT_FIREWORK_WAIT: float = 0.28
+const FLT_FIREWORK_WAIT: float = 0.45
 
 var resSettings: JuiceSettings
 var nodPlayer: CityPlayer
@@ -126,7 +126,6 @@ func _on_delivered(objOrder: DeliveryOrder, vc2iPay: Vector2i, strStanding: Stri
 	if objOrder.is_late():
 		return
 	nodBursts.play(JuiceBursts.Kind.CONFETTI, vc3Door + Vector3.UP * 1.5)
-	nodBursts.play(JuiceBursts.Kind.CONFETTI, vc3You + Vector3.UP * 0.6, Vector3.BACK, 0.7)
 	intRockets = resSettings.intFireworks + (resSettings.intHotFireworks if objOrder.fltQuality >= resSettings.fltHot else 0)
 	fltRocketWait = 0.35
 

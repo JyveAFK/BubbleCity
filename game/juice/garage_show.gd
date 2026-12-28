@@ -197,5 +197,6 @@ func _done(intJob: int, trnBody: Transform3D) -> void:
 		nodBursts.play(JuiceBursts.Kind.SPARKS, _tank(trnBody), (vc3Pump - trnBody.origin) * Vector3(1.0, 0.0, 1.0), 0.5)
 		return
 	var vc3Middle: Vector3 = trnBody * Vector3(0.0, ARR_MIDDLE[intVehicle], 0.0)
-	nodBursts.play(JuiceBursts.Kind.FLASH, vc3Middle)
+	# In front of the vehicle, or it would hide most of it.
+	nodBursts.play(JuiceBursts.Kind.FLASH, vc3Middle.move_toward(nodPlayer.nodCamera.global_position, 2.6))
 	nodBursts.play(JuiceBursts.Kind.FIREWORK, vc3Middle, Vector3.BACK, 0.7)

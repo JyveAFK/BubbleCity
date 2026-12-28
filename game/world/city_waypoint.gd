@@ -1,7 +1,8 @@
 class_name CityWaypoint
 extends Node3D
 ## The place you are heading for: a spot clicked on a map, or an address (a delivery's door). Only
-## one at a time. A beam of light stands at it, and the maps draw the way there and a pin
+## one at a time. A beam of light stands at it, with bands winding down it and an arrowhead turning over the door
+## (waypoint_beam.gdshader), and the maps draw the way there and a pin
 ## (CityMapView reads target() and route_points()).
 ##
 ## The route is worked out on a worker thread, and again if you stray from it. Further off than
@@ -20,7 +21,12 @@ const FLT_RETRY: float = 200.0
 ## This close to a spot you have arrived, metres (it may be inside a block).
 const FLT_ARRIVE: float = 25.0
 const FLT_BEAM: float = 90.0
-const COL_BEAM: Color = Color(0.25, 0.9, 1.0)
+const FLT_RADIUS: float = 0.7
+const INT_SIDES: int = 20
+## The arrowhead over the door: its point and its flat top, metres up, and half its width.
+const FLT_ARROW_LOW: float = 2.7
+const FLT_ARROW_HIGH: float = 4.5
+const FLT_ARROW_WIDE: float = 1.2
 const STR_SPOT: String = "Waypoint"
 
 var objLayout: CityLayout
@@ -63,24 +69,60 @@ func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D
 
 
 func _ready() -> void:
-	var mshBeam: CylinderMesh = CylinderMesh.new()
-	mshBeam.top_radius = 0.5
-	mshBeam.bottom_radius = 0.5
-	mshBeam.height = FLT_BEAM
-	mshBeam.radial_segments = 12
-	mshBeam.rings = 1
-	var matBeam: StandardMaterial3D = StandardMaterial3D.new()
-	matBeam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	matBeam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	matBeam.albedo_color = Color(COL_BEAM, 0.35)
-	matBeam.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mshBeam.material = matBeam
+	var matBeam: ShaderMaterial = ShaderMaterial.new()
+	matBeam.shader = load("res://game/world/waypoint_beam.gdshader") as Shader
+	matBeam.set_shader_parameter("arrow_low", FLT_ARROW_LOW)
+	matBeam.render_priority = 1 # Its middle is far up, so signs behind it would be drawn over it.
+	var mshBeam: ArrayMesh = _make_mesh()
+	mshBeam.surface_set_material(0, matBeam)
 	nodBeam = MeshInstance3D.new()
 	nodBeam.name = "Beam"
 	nodBeam.mesh = mshBeam
 	nodBeam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The shader makes it wider from afar.
+	nodBeam.custom_aabb = AABB(Vector3(-7.0, -1.0, -7.0), Vector3(14.0, FLT_BEAM + 2.0, 14.0))
 	nodBeam.visible = false
 	add_child(nodBeam)
+
+
+## The tube and the arrowhead in one mesh, standing on 0. What its colours and UVs mean is in waypoint_beam.gdshader.
+static func _make_mesh() -> ArrayMesh:
+	var objTool: SurfaceTool = SurfaceTool.new()
+	objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	objTool.set_color(Color.BLACK)
+	objTool.set_uv2(Vector2.ZERO)
+	for intI: int in range(INT_SIDES):
+		var fltA: float = float(intI) / float(INT_SIDES)
+		var fltB: float = float(intI + 1) / float(INT_SIDES)
+		for vc2Corner: Vector2 in [Vector2(fltA, 0.0), Vector2(fltA, FLT_BEAM), Vector2(fltB, FLT_BEAM), Vector2(fltA, 0.0), Vector2(fltB, FLT_BEAM), Vector2(fltB, 0.0)]:
+			var vc3Out: Vector3 = Vector3(cos(vc2Corner.x * TAU), 0.0, sin(vc2Corner.x * TAU))
+			objTool.set_normal(vc3Out)
+			objTool.set_uv(vc2Corner)
+			objTool.add_vertex(vc3Out * FLT_RADIUS + Vector3.UP * vc2Corner.y)
+	# After the tube, so it is drawn over it.
+	objTool.set_color(Color.WHITE)
+	var vc3Point: Vector3 = Vector3.UP * FLT_ARROW_LOW
+	var arrTop: Array[Vector3] = []
+	for intI: int in range(4):
+		var fltTurn: float = TAU * float(intI) / 4.0
+		arrTop.append(Vector3(cos(fltTurn) * FLT_ARROW_WIDE, FLT_ARROW_HIGH, sin(fltTurn) * FLT_ARROW_WIDE))
+	for intI: int in range(4):
+		var vc3A: Vector3 = arrTop[intI]
+		var vc3B: Vector3 = arrTop[(intI + 1) % 4]
+		objTool.set_normal((vc3A + vc3B).normalized())
+		objTool.set_uv2(Vector2(float(intI % 2), 0.0))
+		objTool.set_uv(Vector2(0.5, 0.0))
+		objTool.add_vertex(vc3Point)
+		objTool.set_uv(Vector2(0.0, 1.0))
+		objTool.add_vertex(vc3A)
+		objTool.set_uv(Vector2(1.0, 1.0))
+		objTool.add_vertex(vc3B)
+	objTool.set_normal(Vector3.UP)
+	objTool.set_uv2(Vector2(1.0, 0.0))
+	for intI: int in [0, 1, 2, 0, 2, 3]:
+		objTool.set_uv(Vector2(0.5, 0.5))
+		objTool.add_vertex(arrTop[intI])
+	return objTool.commit()
 
 
 ## Heads for an address.
@@ -162,7 +204,7 @@ func _place_beam() -> void:
 	# A little out from the wall, so it stands on the pavement.
 	var fltX: float = objTarget.fltX + float(objTarget.vc2Out.x) * 1.5
 	var fltZ: float = objTarget.fltZ + float(objTarget.vc2Out.y) * 1.5
-	nodBeam.position = Vector3(nodOrigin.scene_x(fltX), CityGen.ground_height(fltX, fltZ) + FLT_BEAM * 0.5, nodOrigin.scene_z(fltZ))
+	nodBeam.position = Vector3(nodOrigin.scene_x(fltX), CityGen.ground_height(fltX, fltZ) - 0.1, nodOrigin.scene_z(fltZ))
 	nodBeam.visible = true
 
 

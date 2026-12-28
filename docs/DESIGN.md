@@ -1126,7 +1126,9 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - **Pizza shops**: one in every 3 by 3 districts (`CitySettings.intPizzaSpacing`), a shop or a low
   building's ground floor, with an awning and a glowing slice over the door.
 - **Maps**: pizza shops on both, street names on the full map once zoomed in.
-- **Waypoint and route** (`city_waypoint.gd`, `city_route.gd`): a beam at the door and the way there on the maps. The test
+- **Waypoint and route** (`city_waypoint.gd`, `city_route.gd`): a beam at the door and the way there on the maps. So that it
+  isn't lost among the neon (Jyve, 2026-12-28) bands wind down it, it swells and shrinks, an arrowhead turns over the door, both have dark
+  edges, and it grows with distance (`waypoint_beam.gdshader`; one mesh, one material). The test
   deliveries that were here are real ones now: see "Deliveries".
 - **Open**: parking at pizza shops, several doors to a tower, one-way streets in routes.
 
@@ -1637,14 +1639,14 @@ rest of the game, through its signals.
 - **Garages**: glowing drops run from the nearest pump into the tank and stop when it is full. Spanners and sparks go round a
   vehicle being repaired, with a flash when it is done.
 - **A delivery**: a card says how it went (PIPING HOT!, JUST IN TIME!, DELIVERED! or DELIVERED LATE), coins fly up from the door
-  and the credits count up as they land; confetti, and three fireworks, six if the pizza is still at 80% or more. Late gets the card
+  and the credits count up as they land; a small burst of confetti and one firework, three if the pizza is still at 80% or more. Kept simple (Jyve, 2026-12-28). Late gets the card
   and a lower sound, no fireworks.
 - **Pizza steam**: rises off the pizzas you carry. How hot they are (on average) shows in how high and thick the steam is, never in its colour.
   It comes from the part of a model named `Delivery`.
 - **Riding**: wheels throw up spray on wet roads (car and bicycle, not under cover); the view widens by up to 11 degrees between 7 and
   42 m/s; a car passed within 1.3 m at 10 m/s or more whooshes, unless you hit it.
 - **Web and phones**: 40% of the particles (`QualitySettings.fltEffects`). Everything is made when the world starts, so `CityWarmup`
-  gets it ready behind the loading cover. Don't make particles or materials in play.
+  gets it ready behind the loading cover. All the bursts, the steam and the spray share three materials (two shaders). Don't make particles or materials in play.
 
 ### Web, phones and touch (as built)
 
