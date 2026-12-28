@@ -40,6 +40,10 @@ var arrClosures: Array[NewsClosure] = []
 ## A race's route, there and round again, metres from the base, and its points by square: [point, way].
 var pckRoute: PackedVector2Array = PackedVector2Array()
 var dicRoute: Dictionary[Vector2i, Array] = {}
+## A blackout's district by its edges, metres from the base: (x, y) points out of it, z is how far along that way it ends.
+var pckEdges: PackedVector3Array = PackedVector3Array()
+## A flood's sheet of water, as a mesh's arrays (NewsFlood.make_shape).
+var arrSheet: Array = []
 ## Whose festival, or the two at odds (CityFactions.Faction), or -1.
 var intFaction: int = -1
 var intRival: int = -1

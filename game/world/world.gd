@@ -283,6 +283,11 @@ func _ready() -> void:
 	nodNews.ended.connect(func(objEvent: NewsEvent) -> void: nodPlayer.say("Over: %s" % objEvent.title(), 5.0))
 	nodTraffic.nodNews = nodNews
 	nodTrains.nodNews = nodNews
+	nodPlayer.nodFlood = nodNews.nodFlood
+	nodNews.nodWind.nodRain = nodRain
+	nodNews.nodWind.nodSound = nodSound
+	nodNews.started.connect(func(_objEvent: NewsEvent) -> void: _rain_for_news())
+	nodNews.ended.connect(func(_objEvent: NewsEvent) -> void: _rain_for_news())
 	if resDelivery == null:
 		resDelivery = DeliverySettings.load_shared()
 	nodDelivery = CityDelivery.new()
@@ -530,6 +535,11 @@ func _make_warmup() -> CityWarmup:
 
 
 ## True while a menu, the full map or the loading cover is over the game.
+## A flood brings a downpour with it.
+func _rain_for_news() -> void:
+	nodWeather.fltNewsRain = nodWeather.resSettings.fltDownpourStrength if nodNews.is_flood() else 0.0
+
+
 func _is_covered() -> bool:
 	return get_tree().paused or nodMap.bolFull or nodTeleport.visible or nodConfirm.visible or not nodCover.bolIsCleared
 

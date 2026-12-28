@@ -53,6 +53,15 @@ extends Resource
 ## No trains on the subway.
 @export var bolStrike: bool = false
 
+@export_group("The district itself")
+## Its windows, neon and traffic lights go out (NewsBlackout). Only with a reach of 0.
+@export var bolBlackout: bool = false
+## Its streets are under water (NewsFlood, NewsSettings "Flash flood"): by the water if there is any near. It pours
+## with rain as well. Only with a reach of 0.
+@export var bolFlood: bool = false
+## How hard the wind blows high up, metres a second, all over the city (NewsWind).
+@export_range(0.0, 20.0, 0.5) var fltWind: float = 0.0
+
 @export_group("Orders")
 ## Orders from there pay this many times as much, and tip this many times as much.
 @export_range(0.0, 5.0, 0.05) var fltPay: float = 1.0

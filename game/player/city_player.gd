@@ -106,6 +106,10 @@ var objLayout: CityLayout
 var nodOrigin: CityOrigin
 var nodCamera: FlyCamera
 var nodStreamer: CityStreamer
+## Something holds the vehicle back this tick (slow_to): no more throttle until it is slow enough.
+var bolSlowed: bool = false
+## The flood in the streets, or null.
+var nodFlood: NewsFlood = null
 var nodTrains: CityTrains
 ## The vehicles' damage and fuel, or null: they never wear.
 var nodWear: VehicleWear = null
@@ -325,17 +329,17 @@ func make_bodies() -> void:
 	nodBicycle.name = "Bicycle"
 	nodHoverbike = HoverBikeController.new()
 	nodHoverbike.name = "Hoverbike"
-	nodHoverbike.cbWaterHeight = _water_under
+	nodHoverbike.cbWaterHeight = func(vc3At: Vector3) -> float: return _or_flood(vc3At, _water_under(vc3At))
 	nodCar = CarController.new()
 	nodCar.name = "Car"
 	nodCar.bolMakeCamera = false
 	nodJetski = JetskiController.new()
 	nodJetski.name = "Jetski"
-	nodJetski.cbWaterHeight = _water_near
+	nodJetski.cbWaterHeight = func(vc3At: Vector3) -> float: return _or_flood(vc3At, _water_near(vc3At))
 	nodMicrolight = MicrolightController.new()
 	nodMicrolight.name = "Microlight"
 	nodMicrolight.cbWaterHeight = _water_under
-	nodWalker.cbWaterHeight = _water_near
+	nodWalker.cbWaterHeight = func(vc3At: Vector3) -> float: return _or_flood(vc3At, _water_near(vc3At))
 	for nodRolling: CarController in [nodBicycle, nodCar]:
 		nodRolling.bolPlayerControlled = false
 		nodRolling.bolUseOverride = true
@@ -570,6 +574,9 @@ func _drive() -> void:
 		fltThrottle = nodWear.drive(fltThrottle, bolFast, bolJump) if intMode != Mode.MICROLIGHT else fltThrottle
 		bolFast = bolFast and nodWear.can_boost(intMode)
 		bolJump = bolJump and (intMode == Mode.MICROLIGHT or nodWear.can_boost(intMode))
+	if bolSlowed:
+		fltThrottle = 0.0
+		bolSlowed = false
 	match intMode:
 		Mode.FOOT:
 			nodWalker.vc3Move = (Basis(Vector3.UP, fltCamYaw) * Vector3(fltSteer, 0.0, -fltThrottle)).limit_length(1.0)
@@ -714,6 +721,30 @@ func _water_near(vc3At: Vector3) -> float:
 	return NAN
 
 
+## That water's height, or where there is none, the flood's in the street (NewsFlood), or NAN.
+func _or_flood(vc3At: Vector3, fltWater: float) -> float:
+	return _flood_at(vc3At) if is_nan(fltWater) else fltWater
+
+
+func _flood_at(vc3At: Vector3) -> float:
+	return nodFlood.surface(vc3At) if nodFlood != null else NAN
+
+
+## Slows the car or bicycle to a speed along the ground, by at most fltBy this tick, metres a second.
+func slow_to(fltMost: float, fltBy: float) -> void:
+	var nodRolling: CarController = _rolling(intMode)
+	if nodRolling == null or bolHeld:
+		return
+	var vc3Now: Vector3 = nodRolling.nodBall.linear_velocity
+	var fltFlat: float = Vector2(vc3Now.x, vc3Now.z).length()
+	if fltFlat <= fltMost:
+		return
+	bolSlowed = true
+	var fltKeep: float = maxf(fltFlat - fltBy, fltMost) / fltFlat
+	nodRolling.nodBall.linear_velocity = Vector3(vc3Now.x * fltKeep, vc3Now.y, vc3Now.z * fltKeep)
+	nodRolling.nodBall.angular_velocity *= fltKeep
+
+
 ## True while swimming or on the jetski.
 func in_water() -> bool:
 	return nodWalker != null and (intMode == Mode.JETSKI or (intMode == Mode.FOOT and nodWalker.bolSwimming))
@@ -842,7 +873,7 @@ func _bring_jetski(fltWater: float) -> bool:
 	resBox.size = nodJetski.vc3Size + Vector3(0.2, 0.0, 0.2)
 	for vc3Way: Vector3 in [basHeading.x * 1.7, -basHeading.x * 1.7, -basHeading.z * 2.6, basHeading.z * 2.6]:
 		var vc3Spot: Vector3 = vc3Here + vc3Way
-		if is_nan(_water_under(vc3Spot)) or not _ray(vc3Here + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 0.3).is_empty():
+		if is_nan(_or_flood(vc3Spot, _water_under(vc3Spot))) or not _ray(vc3Here + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 0.3).is_empty():
 			continue
 		if not _is_clear(resBox, Transform3D(basHeading, vc3Spot + Vector3.UP * (nodJetski.vc3Size.y * 0.5 - nodJetski.fltDraught + 0.05))):
 			continue
@@ -969,7 +1000,7 @@ func _cannot_come(intWhich: int) -> String:
 	if intWhich == intMode:
 		return "You're on it"
 	if intWhich == Mode.JETSKI:
-		return "" if in_water() else "Needs water"
+		return "" if in_water() or (intMode == Mode.FOOT and not is_nan(_flood_at(nodWalker.global_position))) else "Needs water"
 	if in_water():
 		return "Needs dry land"
 	var vc3Here: Vector3 = _body(intMode).global_position
@@ -1186,7 +1217,7 @@ func _get_off_in_water() -> void:
 	for vc3Way: Vector3 in [-basHeading.x * ARR_SIDE[intMode], basHeading.x * ARR_SIDE[intMode],
 			basHeading.z * ARR_END[intMode], -basHeading.z * ARR_END[intMode]]:
 		var vc3Spot: Vector3 = vc3Here + vc3Way
-		if is_nan(_water_under(vc3Spot)) or not _ray(vc3Here + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 0.3).is_empty():
+		if is_nan(_or_flood(vc3Spot, _water_under(vc3Spot))) or not _ray(vc3Here + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 0.3).is_empty():
 			continue
 		var vc3Feet: Vector3 = _float_at(vc3Spot)
 		if not _fits(vc3Feet):
