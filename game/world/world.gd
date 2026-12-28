@@ -839,7 +839,7 @@ func _home_spot() -> Array[float]:
 		return [nodHome.objHome.fltX, nodHome.objHome.fltZ]
 	if not nodHome.bolSearched and not dicSaved.is_empty():
 		return [float(dicSaved["x"]), float(dicSaved["z"])]
-	var vc3At: Vector3 = nodPlayer.body().global_position if nodPlayer.bolPlaying else nodCamera.global_position
+	var vc3At: Vector3 = nodPlayer.where()
 	return [nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)]
 
 

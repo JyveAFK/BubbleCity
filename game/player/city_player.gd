@@ -407,6 +407,12 @@ func body() -> Node3D:
 	return _body(intMode)
 
 
+## Where you are, a scene position: the camera's while you fly, when body() is null until you have been on
+## the ground once, and afterwards is where you left it.
+func where() -> Vector3:
+	return body().global_position if bolPlaying and body() != null else nodCamera.global_position
+
+
 func _body(intWhich: int) -> Node3D:
 	match intWhich:
 		Mode.BICYCLE:

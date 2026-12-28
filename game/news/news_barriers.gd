@@ -98,7 +98,7 @@ func _process(fltDelta: float) -> void:
 
 func _you() -> Vector3:
 	var nodPlayer: CityPlayer = nodNews.nodPlayer
-	return nodPlayer.body().global_position if nodPlayer.bolPlaying and nodPlayer.body() != null else nodNews.nodCamera.global_position
+	return nodPlayer.where()
 
 
 func _away(objClosure: NewsClosure) -> float:
