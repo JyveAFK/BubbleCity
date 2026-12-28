@@ -19,7 +19,6 @@ extends Node3D
 ## The loading cover waits for the first ring of cells round the camera and the trees (CityLoading).
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
-const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 
 ## The city's settings. Left empty: res://game/city/city_settings.tres. The world works on a
 ## copy, with the seed from the title screen.
@@ -53,7 +52,7 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 ## Off: the time of night leaves the Sun and environment exactly as edited in the scene.
 @export var bolTimeSetsLook: bool = true
 ## Where the camera starts, and the point it looks at.
-@export var vc3StartPosition: Vector3 = Vector3(0.0, 60.0, 120.0)
+@export var vc3StartPosition: Vector3 = LandSurvey.VC3_START
 @export var vc3StartLookAt: Vector3 = Vector3(0.0, 0.0, 0.0)
 @export_group("Debug")
 ## Tools for trying things out, not for the game itself. G: an order near you in your bag, with
@@ -143,21 +142,8 @@ func _enter_tree() -> void:
 		add_child(WebLooks.new())
 	GameSettings.setup()
 	bolLight = GameSettings.is_light()
-	if resCitySettings == null:
-		resCitySettings = load(STR_SETTINGS_PATH) as CitySettings
-	resCitySettings = resCitySettings.duplicate(true) as CitySettings
-	resCitySettings.intMasterSeed = GameSettings.intCitySeed
-	resCitySettings.intRouteKind = GameSettings.intRouteKind
-	resCitySettings.bolSubway = GameSettings.bolSubway
-	resCitySettings.bolSewers = GameSettings.bolSewers
-	if bolLight:
-		GameSettings.light().apply_to_city(resCitySettings)
+	resCitySettings = LandSurvey.settings_now(resCitySettings)
 	CityChunk.fltRangeShare = GameSettings.light().fltDetailRange if bolLight else 1.0
-	var intPreset: int = clampi(GameSettings.intRegionPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
-	if intPreset > 0:
-		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset
-		if resPreset != null:
-			resCitySettings.resRegionPreset = resPreset
 
 
 ## The nodes below have left before this, waiting for their worker tasks, so nothing still reads the
@@ -168,6 +154,7 @@ func _exit_tree() -> void:
 		CityClutter.resSettings = null
 	if objLayout != null:
 		objLayout.objAirports.finish()
+		LandSurvey.save(objLayout.objAirports)
 		if CityGen.objLayout == objLayout:
 			CityGen.objLayout = null
 			CityGen.objTerrain = null
@@ -223,10 +210,9 @@ func _ready() -> void:
 	nodOrigin.name = "CityOrigin"
 	nodOrigin.nodTarget = nodCamera
 	add_child(nodOrigin)
-	objLayout = CityLayout.new(resCitySettings)
+	objLayout = LandSurvey.take(resCitySettings)
+	resCitySettings = objLayout.resSettings
 	objLayout.objAirports.bolNeverWait = true
-	CityGen.objLayout = objLayout
-	CityGen.setup_terrain(objLayout, resCitySettings.intMasterSeed)
 	CityChunk.set_peoples(objLayout.objCommunities.arrPeoples)
 	if resStreet == null:
 		resStreet = StreetSettings.load_shared()
@@ -582,6 +568,7 @@ func _process(fltDelta: float) -> void:
 	_update_time(fltDelta)
 	_update_clocks()
 	_update_weather_look()
+	LandSurvey.save(objLayout.objAirports) # Those found on the way, if any.
 	if nodHud == null or nodCamera == null:
 		return
 	fltHudWait -= fltDelta
@@ -839,7 +826,7 @@ func _home_spot() -> Array[float]:
 		return [nodHome.objHome.fltX, nodHome.objHome.fltZ]
 	if not nodHome.bolSearched and not dicSaved.is_empty():
 		return [float(dicSaved["x"]), float(dicSaved["z"])]
-	var vc3At: Vector3 = nodPlayer.body().global_position if nodPlayer.bolPlaying else nodCamera.global_position
+	var vc3At: Vector3 = nodPlayer.where()
 	return [nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)]
 
 

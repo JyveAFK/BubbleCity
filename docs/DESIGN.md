@@ -1708,7 +1708,14 @@ Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The d
   - *A new shader or material*: use one of these if it can. If it can't, it works as before and costs one or two more to prepare.
   - Measured in a web build in the cloud, without a graphics card: 31 shaders for drawing instead of 202 while loading, 18 things to prepare instead of 108, 20 s of loading instead of 50, and none made in a minute and a half of flying, walking and driving.
 - **Timings** (Jyve, 2026-12-27; `LoadTimings`): lines starting with `[Timing]` in the output, which in a browser is the developer tools' console. Seconds since Start for each loading step, the slowest materials, and the total; then on the web and phones every frame over 100 ms that is also twice the usual one, and a summary of the first minute of play. The steps overlap, so they do not add up to the total.
-- **Kept between launches**: the baked trees are saved in `user://`. Prepared shaders are not saved by Godot on the web; whether the browser keeps them is up to it (Chrome does, Firefox does not; Jyve's launches, 2026-12-28), so the materials step runs every time.
+- **Land survey** (Jyve, 2026-12-28; `LandSurvey`): finding the airports and skyports round the start takes seconds, so it is done as seldom as possible.
+  - What was found is saved in `user://surveys/`, a few KB for each city, also what is found while riding. A city is known by its seed, its map and every other setting that matters, the scripts in `game/city/` and `game/terrain/`, and Godot's version. Change any of them and it is searched for again. Settings that don't matter are listed in `LandSurvey` (`ARR_OTHER_GROUPS`, `ARR_OTHER_SETTINGS`); a new one counts until it is listed.
+  - Every export brings the finished surveys of seed 1, one for every map. `addons/land_surveys` has them made at the start of the export, only the ones that are out of date, in `.godot/surveys/`. If that fails, the export warns and goes on without them.
+  - For any other city, the title starts to search once the game's files are loaded and the menu has been left alone for a moment.
+  - The search does its slow checks last. It asks only where highways and interchanges lie, not how high (`bolPlan`), and finds out where a station is only if it could matter.
+  - What airports are placed by must never ask `CityGen.ground_height`, which asks for airports: use `natural_height`.
+  - In a web build in the cloud: 12.8 s before, 2.9 s searching, 0.3 s with the shipped survey, 0.1 s from the second launch.
+- **Kept between launches**: the baked trees are saved in `user://`. Prepared shaders are not saved by Godot on the web; whether the browser keeps them is up to it (Chrome does, Firefox does not; Jyve's launches, 2026-12-28), so the materials step runs every time. The land survey is saved too, see above.
 - **Exporting**: Thread Support must be on for the web, and the page served with the cross-origin isolation headers. Export presets are not in the repository.
 
 ### Sound (as built)

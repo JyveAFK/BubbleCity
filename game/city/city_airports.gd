@@ -52,6 +52,8 @@ const FLT_SIDE_LOW: float = 12.0
 const FLT_SIDE_RISE: float = 0.14
 ## A giant wall may not cross the way in this close to the end.
 const FLT_WALL_CLEAR: float = 700.0
+## Other stations are at least this far from the wall, metres.
+const FLT_STATION_CLEAR: float = 80.0
 ## The station's distance from the airport's wall, metres.
 const FLT_STATION_OUT: float = 95.0
 ## Fewest districts along an airport's square: room for the way in and out inside it.
@@ -59,6 +61,8 @@ const INT_SQUARE_LEAST: int = 15
 const INT_SKYPORT_LEAST: int = 5
 ## A square gives up on an airport after this many stations.
 const INT_STATIONS_TRIED: int = 16
+## Places tried beside each: every way round, three times along.
+const INT_PLACES_TRIED: int = 48
 
 ## The airport's insides, metres across the runway from the middle (+: the terminal's side).
 const FLT_RUNWAY_T: float = -95.0
@@ -156,6 +160,11 @@ var dicSearches: Dictionary[String, int] = {}
 var fltSearch: float = 0.0
 ## Square -> Site (null: it has none), by Kind.
 var arrSites: Array[Dictionary] = [{}, {}]
+## Call off the search going on: what it was after stays unknown.
+var bolStop: bool = false
+## The city's file (LandSurvey; empty: none), and whether something has been found that is not in it yet.
+var strSaveKey: String = ""
+var bolUnsaved: bool = false
 ## Districts' centres (in their own squares) met in the search going on (under objSearchMutex).
 var dicCentres: Dictionary[Vector2i, Vector2] = {}
 
@@ -174,7 +183,47 @@ func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings, intSeedIn: int)
 func clear() -> void:
 	objMutex.lock()
 	arrSites = [{}, {}]
+	# No longer the city its file is for.
+	strSaveKey = ""
 	objMutex.unlock()
+
+
+## All that is known, as plain values for a file: [kind, square, the site's values (empty: it has none)].
+func to_keep() -> Array:
+	var arrOut: Array = []
+	objMutex.lock()
+	bolUnsaved = false
+	for intKind: int in range(arrSites.size()):
+		for vc2iSquare: Vector2i in arrSites[intKind]:
+			var objSite: Site = arrSites[intKind][vc2iSquare]
+			var dicValues: Dictionary = {}
+			if objSite != null:
+				for strName: String in _site_values(objSite):
+					dicValues[strName] = objSite.get(strName)
+			arrOut.append([intKind, vc2iSquare, dicValues])
+	objMutex.unlock()
+	return arrOut
+
+
+## to_keep() back again.
+func put_back(arrKept: Array) -> void:
+	objMutex.lock()
+	for arrOne: Array in arrKept:
+		var objSite: Site = null
+		if not (arrOne[2] as Dictionary).is_empty():
+			objSite = Site.new()
+			for strName: String in arrOne[2]:
+				objSite.set(strName, arrOne[2][strName])
+		arrSites[arrOne[0]][arrOne[1]] = objSite
+	objMutex.unlock()
+
+
+static func _site_values(objSite: Site) -> Array[String]:
+	var arrOut: Array[String] = []
+	for dicProperty: Dictionary in objSite.get_property_list():
+		if int(dicProperty["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			arrOut.append(dicProperty["name"])
+	return arrOut
 
 
 # ---------------------------------------------------------------- asking for them
@@ -229,8 +278,12 @@ func site(intKind: int, vc2iSquare: Vector2i) -> Site:
 		fltSearch = 0.0
 		objKnown = _find_airport(vc2iSquare) if intKind == Kind.AIRPORT else _find_skyport(vc2iSquare)
 		dicCentres.clear()
+		if bolStop:
+			objSearchMutex.unlock()
+			return null
 		objMutex.lock()
 		arrSites[intKind][vc2iSquare] = objKnown
+		bolUnsaved = true
 		objMutex.unlock()
 	objSearchMutex.unlock()
 	return objKnown
@@ -339,29 +392,24 @@ func _find_airport(vc2iSquare: Vector2i) -> Site:
 	arrOrder.sort_custom(func(arrA: Array, arrB: Array) -> bool: return float(arrA[0]) < float(arrB[0]))
 	arrOrder.resize(mini(arrOrder.size(), INT_STATIONS_TRIED))
 	for arrItem: Array in arrOrder:
-		var objStation: CitySubway.Station = objLayout.objSubway.station(arrItem[1])
+		if bolStop:
+			return null
 		fltSearch += 1.0 / float(arrOrder.size())
+		# A station takes long to find: only if an airport beside any of the spots it may be at would fit.
+		var bolFits: bool = false
+		for arrSpot: Array in objLayout.objSubway.possible_spots(arrItem[1]):
+			for intTry: int in range(INT_PLACES_TRIED):
+				bolFits = bolFits or _in_square(_airport_at(vc2iSquare, intMine, arrItem[1], arrSpot[0], arrSpot[1], intTry))
+		if not bolFits:
+			continue
+		var objStation: CitySubway.Station = objLayout.objSubway.station(arrItem[1])
 		if objStation == null:
 			continue
-		var intFirst: int = CitySettings.hash_ints([intMine, 2, objStation.vc2iId.x, objStation.vc2iId.y])
-		for intTry: int in range(48):
-			var objSite: Site = Site.new()
-			objSite.intKind = Kind.AIRPORT
-			objSite.vc2iSquare = vc2iSquare
-			objSite.intSeed = intMine
-			objSite.vc2Half = VC2_AIRPORT
-			objSite.vc2Front = Vector2.RIGHT.rotated(TAU * float((intFirst + intTry * 5) % 16) / 16.0)
-			objSite.vc2Along = Vector2(objSite.vc2Front.y, -objSite.vc2Front.x)
-			# 0, 350 or -350 m along the runway from its middle.
-			@warning_ignore("integer_division")
-			objSite.fltTerminal = [0.0, 350.0, -350.0][(intFirst / 16 + intTry / 16) % 3]
-			objSite.vc2iStation = objStation.vc2iId
-			var vc2Station: Vector2 = Vector2(objSite.fltTerminal, objSite.vc2Half.y + FLT_STATION_OUT)
-			objSite.fltX = objStation.fltX - objSite.vc2Along.x * vc2Station.x - objSite.vc2Front.x * vc2Station.y
-			objSite.fltZ = objStation.fltZ - objSite.vc2Along.y * vc2Station.x - objSite.vc2Front.y * vc2Station.y
-			var fltRoom: float = objSite.vc2Half.x + FLT_APPROACH + objLayout.fltCell
-			if objSite.fltX < fltX0 + fltRoom or objSite.fltX > fltX0 + fltSize - fltRoom \
-					or objSite.fltZ < fltZ0 + fltRoom or objSite.fltZ > fltZ0 + fltSize - fltRoom:
+		for intTry: int in range(INT_PLACES_TRIED):
+			if bolStop:
+				return null
+			var objSite: Site = _airport_at(vc2iSquare, intMine, objStation.vc2iId, objStation.fltX, objStation.fltZ, intTry)
+			if not _in_square(objSite):
 				continue
 			if _dry_and_level(objSite) and _districts(objSite) and _clear_of_stations(objSite) and _clear_of_routes(objSite) \
 					and _on_mainland(objSite) and _lay_out(objSite):
@@ -370,10 +418,42 @@ func _find_airport(vc2iSquare: Vector2i) -> Site:
 	return null
 
 
+## The intTry'th place for an airport beside a station (its square and its spot).
+func _airport_at(vc2iSquare: Vector2i, intMine: int, vc2iStation: Vector2i, fltStationX: float, fltStationZ: float, intTry: int) -> Site:
+	var intFirst: int = CitySettings.hash_ints([intMine, 2, vc2iStation.x, vc2iStation.y])
+	var objSite: Site = Site.new()
+	objSite.intKind = Kind.AIRPORT
+	objSite.vc2iSquare = vc2iSquare
+	objSite.intSeed = intMine
+	objSite.vc2Half = VC2_AIRPORT
+	objSite.vc2Front = Vector2.RIGHT.rotated(TAU * float((intFirst + intTry * 5) % 16) / 16.0)
+	objSite.vc2Along = Vector2(objSite.vc2Front.y, -objSite.vc2Front.x)
+	# 0, 350 or -350 m along the runway from its middle.
+	@warning_ignore("integer_division")
+	objSite.fltTerminal = [0.0, 350.0, -350.0][(intFirst / 16 + intTry / 16) % 3]
+	objSite.vc2iStation = vc2iStation
+	var vc2Station: Vector2 = Vector2(objSite.fltTerminal, objSite.vc2Half.y + FLT_STATION_OUT)
+	objSite.fltX = fltStationX - objSite.vc2Along.x * vc2Station.x - objSite.vc2Front.x * vc2Station.y
+	objSite.fltZ = fltStationZ - objSite.vc2Along.y * vc2Station.x - objSite.vc2Front.y * vc2Station.y
+	return objSite
+
+
+## True if the airport and the ways in and out over its ends stay in its square.
+func _in_square(objSite: Site) -> bool:
+	var fltSize: float = square_size(Kind.AIRPORT)
+	var fltX0: float = float(objSite.vc2iSquare.x) * fltSize
+	var fltZ0: float = float(objSite.vc2iSquare.y) * fltSize
+	var fltRoom: float = objSite.vc2Half.x + FLT_APPROACH + objLayout.fltCell
+	return not (objSite.fltX < fltX0 + fltRoom or objSite.fltX > fltX0 + fltSize - fltRoom \
+			or objSite.fltZ < fltZ0 + fltRoom or objSite.fltZ > fltZ0 + fltSize - fltRoom)
+
+
 func _find_skyport(vc2iSquare: Vector2i) -> Site:
 	var intN: int = arrSquare[Kind.SKYPORT]
 	var intMine: int = CitySettings.hash_ints([intSeed, 640, vc2iSquare.x, vc2iSquare.y])
 	for intTry: int in range(24):
+		if bolStop:
+			return null
 		fltSearch = float(intTry) / 24.0
 		# A district at least one in from the square's edge.
 		var vc2iCell: Vector2i = vc2iSquare * intN + Vector2i(1 + CitySettings.hash_ints([intMine, 1, intTry]) % (intN - 2),
@@ -506,10 +586,16 @@ func _clear_of_stations(objSite: Site) -> bool:
 	var vc2iMid: Vector2i = Vector2i(floori(objSite.fltX / objSubway.fltSpacing), floori(objSite.fltZ / objSubway.fltSpacing))
 	for intDz: int in range(-intSpan, intSpan + 1):
 		for intDx: int in range(-intSpan, intSpan + 1):
+			# Quick first: finding out where a station is takes long, and most of these can only be far off.
+			var bolNear: bool = false
+			for arrSpot: Array in objSubway.possible_spots(vc2iMid + Vector2i(intDx, intDz)):
+				bolNear = bolNear or objSite.outside(objSite.to_local(arrSpot[0], arrSpot[1])) < FLT_STATION_CLEAR
+			if not bolNear:
+				continue
 			var objStation: CitySubway.Station = objSubway.station(vc2iMid + Vector2i(intDx, intDz))
 			if objStation == null or objStation.vc2iId == objSite.vc2iStation:
 				continue
-			if objSite.outside(objSite.to_local(objStation.fltX, objStation.fltZ)) < 80.0:
+			if objSite.outside(objSite.to_local(objStation.fltX, objStation.fltZ)) < FLT_STATION_CLEAR:
 				return false
 	return true
 
@@ -535,7 +621,7 @@ func _clear_of_routes(objSite: Site) -> bool:
 	for vc2iCell: Vector2i in dicAsk:
 		var fltOx: float = float(vc2iCell.x) * objLayout.fltCell
 		var fltOz: float = float(vc2iCell.y) * objLayout.fltCell
-		var dicNear: Dictionary = objHighways.near(vc2iCell, objLayout.voronoi(vc2iCell)[0])
+		var dicNear: Dictionary = objHighways.near(vc2iCell, objLayout.voronoi(vc2iCell)[0], true)
 		for arrNear: Array in dicNear["routes"]:
 			var objRoute: CityHighways.Route = arrNear[0]
 			var vc2Shift: Vector2 = arrNear[1]
