@@ -1556,7 +1556,7 @@ all of them swappable for Jyve's own models. In `game/world/street/`; how much o
   squares and along the water, parked cars half on the kerb, and roadworks with cones, barriers and a sign. **In the road**:
   manhole covers. **In gaps and alleys**: dumpsters, bags, boxes, pallets. **Against walls**: vending machines and food stalls.
   **On walls**: power and phone boxes, pipes, air conditioners, fire escapes, posters. Each district style has its own shares
-  (`CityClutter.ARR_SHARES`): the old quarters have the most on the walls, industrial areas the most rubbish, the open districts the least of all. Doors, the pizza place, garages, stairs, ramps and crossings stay clear.
+  (`CityClutter.ARR_SHARES`): the old quarters have the most on the walls, industrial areas the most rubbish, the open districts the least of all. Doors, the pizza place, garages, stairs, ramps, crossings and the mouths of alleys stay clear.
 - **Steam** rises where it is heard (`CitySoundSpots`), from a grate or a wall vent, and takes the colour of the lights near it.
 - **Signs are worked out from the junction**, never picked at random, except the plain warnings: all-way stop, give way and
   roundabout as the junction is; left only, right only, left or right, no left or right turn, do not enter and one way from
