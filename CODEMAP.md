@@ -181,6 +181,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
+- Change vehicle prices, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
 - Clock faces on buildings: `_clock` in `city_people_mesh_others.gd` (rim and dial), `clock_hand` in `building.gdshaderinc` (the hands), `_update_clocks` in `world.gd` (the time).
 - Change the night's length, the shifts, the dawn's or machine time's hours: `game/world/night_settings.tres`. The dawn's colours: `DIC_TIME_ARRAY` and `ARR_DAWN_KEYS` in `city_night.gd`. Which street's neon goes off when: `CityMeshBuilder.street_turn`, `neon` in `building.gdshaderinc`.
 - Your own building textures: load them into `game/world/materials/building_stone.tres`, `building_metal.tres`, `building_struts.tres` (or point `city_settings.tres`, "Materials", at others). Each group's tint and glow: `city_people.gd`. UV1 is in metres on every building face: `CityMeshBuilder.arrays_building()` (what the vertex data holds) and `CityMeshBuilder.Part` (what each part is made of, which picks its material).
@@ -188,7 +189,6 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the walled blocks: how often, `fltWalledBlocks` in `city_settings.tres`, "Peoples"; sizes, heights and layout, `city_walled_blocks.gd`; a people's house tops, arch and gate towers, `_roof`, `_arch_line` and `_gate_tops` in `city_walled_mesh.gd`.
 - Change the bridges and gate towers: how often, `fltBridgedBlocks` and `fltGateTowers` in `city_settings.tres`, "Peoples"; where, sizes and room over the road (`FLT_CLEAR`), `city_crossings.gd`; looks, `city_crossing_mesh.gd`.
 - Change what deliveries pay, how long you have or how fast a pizza cools: `game/world/delivery_settings.tres`. Spoil a pizza some other way: `CityDelivery.spoil`.
-- Change vehicle prices, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
 - Change crashes, damage, smoke or how long a tank lasts: `game/player/wear_settings.tres`. Garage prices: `game/world/garage_settings.tres`. What factions pay attention to: `game/world/faction_settings.tres`. How many garages: `fltGarages` and `fltWaterGarages` in `city_settings.tres`.
 - Change the gaps between buildings: `fltBuildingGap` in each `CityDistrictStyle` (built-in values in `city_district_style.gd`, or `city_settings.tres`, "Styles", after "Fill the styles with the built-in values"); how it is cut, `CityLayout._widen_gaps`.
 - Change where roundabouts stand: `corner_junction`, `avenue_crossing` and `rings_near` (one where several would overlap) in `city_layout.gd`.
