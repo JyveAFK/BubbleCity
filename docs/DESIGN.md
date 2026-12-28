@@ -1408,6 +1408,10 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `deliver
   with its address, distance by road, pay and time. You can carry as many as your box holds (three to begin with, see "The start of a shift"). Away from it you can't take any. One nobody
   takes is swapped after 4 minutes, while you are out. Only addresses with a way there by road are used, 250 m to
   1.5 km off in a straight line, or 700 m on a bicycle shift.
+- **Which go together** (Jyve, 2026-12-28; `DirectionArrow`): beside each order's button is an arrow with its letters (N, NE, E and so on), the
+  rough way there from the pizza place in eight directions, so orders the same way have the same arrow. It turns with the view like the
+  compass: up is straight ahead of the camera. Orders you carry have one too, but only while you are at the pizza place. What the
+  news says about an order has a line of its own.
 - **Time**: 90 seconds plus the road at 6 m/s, from the moment you take it, so three at once run side by side. You are
   told with a minute left and when it is late. Time left and pizza are on the screen while you drive.
 - **Delivering**: within 9 m of the door, on foot or in a vehicle slower than 4 m/s. Then the way is set to the order with

@@ -2,6 +2,7 @@ class_name PhoneOrdersApp
 extends PhoneApp
 ## The phone's orders: the ones you carry, with the time left, the pizza and what they pay now, and a
 ## Go button that sets the way there; and at your pizza place the ones waiting, with a Take button.
+## At the pizza place each has an arrow with the rough way there from it (DirectionArrow), to see which go together.
 ## The list scrolls when the news brings more orders than usual. Away from it, how far it is and the way back. The orders themselves are CityDelivery's.
 
 const FLT_ROW: float = 62.0
@@ -9,22 +10,24 @@ const FLT_ROW: float = 62.0
 var nodDelivery: CityDelivery
 var nodWaypoint: CityWaypoint
 var nodHome: CityHome
+var nodCamera: Node3D
 var nodList: VBoxContainer
 var nodCredits: Label
 var nodBagTitle: Label
 var nodWaitingTitle: Label
 var nodNote: Label
 var nodGoHome: Button
-## Each row: [card, first line, second line, button].
+## Each row: [card, first line, second line, button, arrow, third line (only when it says something)].
 var arrBag: Array[Array] = []
 var arrWaiting: Array[Array] = []
 
 
-func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome) -> void:
+func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodCameraIn: Node3D) -> void:
 	strName = "Orders"
 	nodDelivery = nodDeliveryIn
 	nodWaypoint = nodWaypointIn
 	nodHome = nodHomeIn
+	nodCamera = nodCameraIn
 
 
 func _ready() -> void:
@@ -62,7 +65,7 @@ func _row(strButton: String, cbOnPress: Callable) -> Array:
 	nodCard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nodList.add_child(nodCard)
 	var nodRow: HBoxContainer = HBoxContainer.new()
-	nodRow.add_theme_constant_override("separation", 8)
+	nodRow.add_theme_constant_override("separation", 6)
 	nodCard.add_child(nodRow)
 	var nodWords: VBoxContainer = VBoxContainer.new()
 	nodWords.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,12 +76,18 @@ func _row(strButton: String, cbOnPress: Callable) -> Array:
 	nodWords.add_child(nodFirst)
 	var nodSecond: Label = CityPhone.line("", 14)
 	nodWords.add_child(nodSecond)
+	var nodThird: Label = CityPhone.line("", 14)
+	nodThird.visible = false
+	nodWords.add_child(nodThird)
+	var nodArrow: DirectionArrow = DirectionArrow.new()
+	nodArrow.setup(nodCamera)
+	nodRow.add_child(nodArrow)
 	var nodButton: Button = CityPhone.button(strButton, cbOnPress)
-	nodButton.custom_minimum_size = Vector2(74.0, 42.0)
+	nodButton.custom_minimum_size = Vector2(62.0, 42.0)
 	nodButton.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	nodButton.size_flags_horizontal = Control.SIZE_SHRINK_END
 	nodRow.add_child(nodButton)
-	return [nodCard, nodFirst, nodSecond, nodButton]
+	return [nodCard, nodFirst, nodSecond, nodButton, nodArrow, nodThird]
 
 
 func refresh() -> void:
@@ -97,6 +106,7 @@ func refresh() -> void:
 			"%d cr" % vc2iPay.x if vc2iPay.y == 0 else "%d + %d cr" % [vc2iPay.x, vc2iPay.y]]
 		arrBag[intI][3].text = "Going" if bolHeading else "Go"
 		arrBag[intI][3].disabled = bolHeading
+		_point(arrBag[intI][4], objOrder)
 	var strWhy: String = nodDelivery.why_not()
 	nodWaitingTitle.visible = strWhy == ""
 	nodWaitingTitle.text = "Waiting for you" if not nodDelivery.arrOffers.is_empty() else "Waiting for orders to come in..."
@@ -105,14 +115,16 @@ func refresh() -> void:
 		arrWaiting[intI][0].visible = bolThere
 		if bolThere:
 			var objOffer: DeliveryOrder = nodDelivery.arrOffers[intI]
-			arrWaiting[intI][1].text = objOffer.objAddress.strAddress if objOffer.fltBonusTimes <= 0.0 else "! %s: %s" % [objOffer.strNote, objOffer.objAddress.strAddress]
+			arrWaiting[intI][1].text = objOffer.objAddress.strAddress
+			var strNote: String = "" if objOffer.strNote == "" else "! %s" % objOffer.strNote
 			arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s  ·  %s" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay,
 				DeliveryOrder.time_text(objOffer.fltLimit), CityFactions.STR_NAMES[CityFactions.of_people(objOffer.objAddress.intPeople)]]
 			if objOffer.fltBonusTimes > 0.0:
-				arrWaiting[intI][2].text = "%s  ·  %d cr, + %d if in time and %.0f%%" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay,
-					roundi(float(objOffer.intPay) * objOffer.fltBonusTimes), objOffer.fltPerfect]
-			elif objOffer.strNote != "":
-				arrWaiting[intI][2].text += "  ·  ! %s" % objOffer.strNote
+				arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay, strNote]
+				strNote = "+ %d cr if in time and pizza %.0f%%" % [roundi(float(objOffer.intPay) * objOffer.fltBonusTimes), objOffer.fltPerfect]
+			arrWaiting[intI][5].text = strNote
+			arrWaiting[intI][5].visible = strNote != ""
+			_point(arrWaiting[intI][4], objOffer)
 	nodNote.visible = strWhy != ""
 	nodNote.text = strWhy
 	var bolHome: bool = nodHome.objHome != null
@@ -120,6 +132,13 @@ func refresh() -> void:
 		nodNote.text += " (%s away)" % CityWaypoint.metres_text(nodHome.distance())
 	nodGoHome.visible = bolHome and not nodDelivery.at_counter()
 	nodGoHome.disabled = nodWaypoint.target() == nodHome.objHome
+
+
+## The rough way to an order from the pizza place. Only there: further off it would be the wrong way to ride.
+func _point(nodArrow: DirectionArrow, objOrder: DeliveryOrder) -> void:
+	nodArrow.visible = nodDelivery.at_counter() and nodHome.objHome != null
+	if nodArrow.visible:
+		nodArrow.point(objOrder.objAddress.fltX - nodHome.objHome.fltX, objOrder.objAddress.fltZ - nodHome.objHome.fltZ)
 
 
 func _go(intWhich: int) -> void:
