@@ -231,7 +231,7 @@ static func _sail(nodParent: Node3D, vc3Nose: Vector3, vc3Tip: Vector3, vc3Tail:
 	matSail.vertex_color_is_srgb = true
 	matSail.cull_mode = BaseMaterial3D.CULL_DISABLED
 	matSail.roughness = 0.8
-	objTool.set_material(matSail)
+	objTool.set_material(WebLooks.solid(matSail))
 	var nodSail: MeshInstance3D = MeshInstance3D.new()
 	nodSail.name = "Sail"
 	nodSail.mesh = objTool.commit()
@@ -249,7 +249,7 @@ static func _material(colIn: Color, fltGlow: float) -> StandardMaterial3D:
 		matOut.emission_enabled = true
 		matOut.emission = colIn
 		matOut.emission_energy_multiplier = fltGlow
-	return matOut
+	return WebLooks.solid(matOut)
 
 
 static func _box(nodParent: Node3D, strName: String, vc3At: Vector3, vc3Size: Vector3, colIn: Color, fltGlow: float = 0.0) -> MeshInstance3D:

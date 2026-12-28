@@ -74,7 +74,7 @@ func _ready() -> void:
 	matBeam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	matBeam.albedo_color = Color(COL_BEAM, 0.35)
 	matBeam.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mshBeam.material = matBeam
+	mshBeam.material = WebLooks.plain(matBeam)
 	nodBeam = MeshInstance3D.new()
 	nodBeam.name = "Beam"
 	nodBeam.mesh = mshBeam

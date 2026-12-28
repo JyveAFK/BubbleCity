@@ -30,3 +30,5 @@ enabled=PackedStringArray("res://addons/model_override/plugin.cfg")
 
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
+limits/opengl/max_lights_per_object.web=9
+limits/opengl/max_lights_per_object.mobile=9

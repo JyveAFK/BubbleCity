@@ -55,6 +55,7 @@ func _ready() -> void:
 	matBoard.emission = Color(0.95, 0.36, 0.03)
 	matBoard.emission_energy_multiplier = 0.35
 	matBoard.roughness = 0.6
+	WebLooks.solid(matBoard)
 	# One of all it is made of, out of sight, so that its materials are ready from the start.
 	for colStripe: Color in [Color(0.95, 0.95, 0.95), Color(0.75, 0.04, 0.03)]:
 		var matStripe: StandardMaterial3D = StandardMaterial3D.new()
@@ -62,7 +63,7 @@ func _ready() -> void:
 		matStripe.emission_enabled = true
 		matStripe.emission = colStripe
 		matStripe.emission_energy_multiplier = 0.4
-		arrArmMats.append(matStripe)
+		arrArmMats.append(WebLooks.solid(matStripe))
 	var matPool: ShaderMaterial = ShaderMaterial.new()
 	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
 	mshPolice = OwnModels.traffic(TrafficModels.Kind.POLICE, TrafficDraw.make_car_material(), matPool)
