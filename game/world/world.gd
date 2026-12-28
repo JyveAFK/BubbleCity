@@ -11,6 +11,8 @@ extends Node3D
 ## Keys (CityControls): Esc pauses (PauseMenu), B shows district borders and cell ids, T
 ## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 shows or hides the overlay
 ## (hidden when the world starts; its list of keys is part of it).
+## A night with shifts begins at the StartScreen: pick a vehicle and a loadout, and you start at your pizza
+## place. Any other night begins with the fly camera.
 ## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
 ## car. M opens the full map (CityMapView). Tab holds up the phone (CityPhone), which also hides the minimap:
 ## your orders, the map, your vehicles (and garages), the factions and the news; the game runs on behind it.
@@ -32,6 +34,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resNews: NewsSettings
 ## The deliveries: distances, times, pay. Left empty: res://game/world/delivery_settings.tres.
 @export var resDelivery: DeliverySettings
+## Vehicle prices, pizza boxes, loadouts. Left empty: res://game/loadout/loadout_settings.tres.
+@export var resLoadout: LoadoutSettings
 ## The factions, what crashes and driving cost, and what garages charge. Left empty: the .tres files of
 ## the same names in game/world and game/player.
 @export var resFactions: FactionSettings
@@ -93,6 +97,11 @@ var nodJuice: GameJuice
 ## Your pizza place, where the breaks between shifts are, and the break's screen.
 var nodHome: CityHome
 var nodBreak: BreakScreen
+## Setting up at the start of a shift, and what you own and have fitted.
+var nodStart: StartScreen
+var objKit: CourierKit
+## There is a saved game of this night, to bring up to date with what you buy.
+var bolHasSave: bool = false
 var nodPhone: CityPhone
 var nodOrdersApp: PhoneOrdersApp
 var nodVehiclesApp: PhoneVehiclesApp
@@ -129,6 +138,9 @@ func _enter_tree() -> void:
 	# by frame, or jumps with the floating origin.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().physics_interpolation = true
+	if WebLooks.is_on():
+		WebLooks.skip_unused()
+		add_child(WebLooks.new())
 	GameSettings.setup()
 	bolLight = GameSettings.is_light()
 	if resCitySettings == null:
@@ -296,8 +308,12 @@ func _ready() -> void:
 	if resFactions == null:
 		resFactions = FactionSettings.load_shared()
 	objFactions = CityFactions.new(resFactions)
+	if resLoadout == null:
+		resLoadout = LoadoutSettings.load_shared()
+	objKit = CourierKit.new(resLoadout, nodNightClock.has_shifts())
+	nodPlayer.objKit = objKit
 	nodDelivery.nodNews = nodNews
-	nodDelivery.setup(resDelivery, objFactions, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodHome, nodNightClock)
+	nodDelivery.setup(resDelivery, objKit, objFactions, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodHome, nodNightClock)
 	if resWear == null:
 		resWear = WearSettings.load_shared()
 	nodWear = VehicleWear.new()
@@ -318,7 +334,9 @@ func _ready() -> void:
 	add_child(nodJuice)
 	nodJuice.setup(resJuice, nodPlayer, nodCamera, nodOrigin, nodWear, nodTraffic, nodStreetThings, nodDelivery, nodGarages, nodWeather, nodRain)
 	if not dicSaved.is_empty():
+		bolHasSave = true
 		_teleport(float(dicSaved["x"]), float(dicSaved["z"]))
+		objKit.restore(dicSaved["kit"])
 		nodDelivery.restore(int(dicSaved["credits"]), dicSaved["orders"])
 		objFactions.restore(dicSaved["standing"])
 		nodWear.restore(dicSaved["wear"])
@@ -373,6 +391,7 @@ func _apply_time() -> void:
 	var dicTime: Dictionary = nodNightClock.values()
 	# The windows follow the time even when the scene's own sky and light are kept.
 	CityNight.set_windows(dicTime)
+	WebLooks.set_light(dicTime)
 	if nodRain != null:
 		nodRain.set_look(dicTime)
 	if bolTimeSetsLook:
@@ -484,10 +503,24 @@ func _make_ui() -> void:
 	nodBreak.name = "BreakScreen"
 	nodLayer.add_child(nodBreak)
 	nodBreak.next_pressed.connect(func() -> void:
-		_close_break()
-		nodNightClock.next_shift())
+		nodBreak.hide()
+		_open_start())
 	nodBreak.later_pressed.connect(_close_break)
 	nodBreak.title_pressed.connect(_leave_for_title)
+	nodStart = StartScreen.new()
+	nodStart.name = "StartScreen"
+	nodStart.setup(objKit, nodDelivery, nodHome)
+	nodLayer.add_child(nodStart)
+	nodStart.start_pressed.connect(_start_shift)
+	nodStart.kit_changed.connect(func() -> void:
+		if bolHasSave:
+			_save_game())
+	nodStart.back_pressed.connect(func() -> void:
+		if not nodNightClock.bolWaiting:
+			_leave_for_title()
+			return
+		nodStart.hide()
+		nodBreak.open(nodNightClock, nodDelivery, _save_game()))
 	nodConfirm = ConfirmPopup.new()
 	nodConfirm.name = "ConfirmPopup"
 	nodLayer.add_child(nodConfirm)
@@ -748,11 +781,74 @@ func _resume() -> void:
 	nodPlayer.capture_mouse()
 
 
-## The cover is gone: the night runs. A saved game carries on down in the street, by the pizza place.
+## The cover is gone: you set up for the first shift. A night without shifts just runs.
 func _begin() -> void:
-	nodNightClock.start()
-	if not dicSaved.is_empty() and not nodPlayer.bolPlaying:
-		nodPlayer.toggle_play()
+	if nodNightClock.has_shifts():
+		_open_start()
+	else:
+		nodNightClock.start()
+
+
+# ---------------------------------------------------------------- the start of a shift
+
+## Everything stands still while you pick a vehicle and a loadout (StartScreen).
+func _open_start() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().paused = true
+	nodPlayer.nodPrompt.text = "" # The hint to press F, or that the shift is over.
+	var intShift: int = int(_coming_shift()["shift"])
+	var fltShifts: float = float(resNight.intShifts)
+	nodStart.open("Shift %d of %d" % [intShift + 1, resNight.intShifts], "%s to %s" % [NightSettings.watch_text(resNight.hour_at(float(intShift) / fltShifts)),
+		NightSettings.watch_text(resNight.hour_at(float(intShift + 1) / fltShifts))], nodNightClock.bolWaiting)
+
+
+## And off you go, from your pizza place.
+func _start_shift(intVehicle: int) -> void:
+	nodStart.hide()
+	get_tree().paused = false
+	objKit.begin(intVehicle)
+	if nodNightClock.bolWaiting:
+		nodNightClock.next_shift()
+	else:
+		nodDelivery.fit_box()
+		nodNightClock.start()
+	if bolHasSave:
+		_save_game()
+	var arrHome: Array[float] = _home_spot()
+	if nodHome.objHome != null:
+		# The city is only solid near the camera, so that goes there first.
+		if not nodStreamer.dicChunks.has(objLayout.cell_at(arrHome[0], arrHome[1])):
+			_teleport(arrHome[0], arrHome[1])
+		elif nodHome.distance_from(nodCamera.global_position) > CityHome.FLT_AWAY:
+			nodCamera.global_position = Vector3(nodOrigin.scene_x(arrHome[0]), nodCamera.global_position.y, nodOrigin.scene_z(arrHome[1]))
+	nodPlayer.start_shift(intVehicle, arrHome[0], arrHome[1], nodHome.objHome.vc2Out if nodHome.objHome != null else Vector2.ZERO)
+	_say_shift(nodNightClock.intShift)
+	nodPlayer.capture_mouse()
+
+
+## The shift that starts next, or the one at hand if it hasn't begun: {night, shift, seed}.
+func _coming_shift() -> Dictionary:
+	if nodNightClock.bolWaiting:
+		return nodNightClock.next_up()
+	return {"night": nodNightClock.intNight, "shift": nodNightClock.intShift, "seed": nodNightClock.intNightSeed}
+
+
+## Where the pizza place is, world x and z; with none, where you are.
+func _home_spot() -> Array[float]:
+	if nodHome.objHome != null:
+		return [nodHome.objHome.fltX, nodHome.objHome.fltZ]
+	if not nodHome.bolSearched and not dicSaved.is_empty():
+		return [float(dicSaved["x"]), float(dicSaved["z"])]
+	var vc3At: Vector3 = nodPlayer.body().global_position if nodPlayer.bolPlaying else nodCamera.global_position
+	return [nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)]
+
+
+## The saved game: the shift that comes, with what you have now. False if it can't be written.
+func _save_game() -> bool:
+	var dicNext: Dictionary = _coming_shift()
+	var arrHome: Array[float] = _home_spot()
+	return SavedGame.save(int(dicNext["night"]), int(dicNext["shift"]), int(dicNext["seed"]), arrHome[0], arrHome[1],
+		nodDelivery.intCredits, nodDelivery.to_save(), objFactions.arrStanding, nodWear.to_save(), objKit.to_save())
 
 
 # ---------------------------------------------------------------- the break between shifts
@@ -767,12 +863,8 @@ func _open_break() -> void:
 	nodPhone.visible = false # Paused, it would stop half way down.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	nodCamera.bolLooking = false
-	var dicNext: Dictionary = nodNightClock.next_up()
-	var vc3At: Vector3 = nodPlayer.body().global_position
-	var bolHome: bool = nodHome.objHome != null
-	var bolSaved: bool = SavedGame.save(int(dicNext["night"]), int(dicNext["shift"]), int(dicNext["seed"]),
-		nodHome.objHome.fltX if bolHome else nodOrigin.world_x(vc3At.x), nodHome.objHome.fltZ if bolHome else nodOrigin.world_z(vc3At.z),
-		nodDelivery.intCredits, nodDelivery.to_save(), objFactions.arrStanding, nodWear.to_save())
+	var bolSaved: bool = _save_game()
+	bolHasSave = bolHasSave or bolSaved
 	get_tree().paused = true
 	nodBreak.open(nodNightClock, nodDelivery, bolSaved)
 
@@ -787,6 +879,10 @@ func _on_shift_started(intShift: int) -> void:
 	if intShift == 0:
 		nodWeather.new_night()
 	fltLookWait = 0.0
+	_say_shift(intShift)
+
+
+func _say_shift(intShift: int) -> void:
 	nodPlayer.say("%s. Shift %d begins" % [NightSettings.watch_text(nodNightClock.hour()), intShift + 1], 6.0)
 
 

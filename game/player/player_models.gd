@@ -23,6 +23,7 @@ const COL_GLASS: Color = Color(0.05, 0.08, 0.11)
 const COL_HEADLIGHT: Color = Color(1.0, 0.95, 0.82)
 const COL_TAIL: Color = Color(1.0, 0.08, 0.05)
 const COL_GLOW: Color = Color(0.2, 0.85, 1.0)
+const COL_BAND: Color = Color(0.85, 0.88, 0.92)
 
 
 ## By CityPlayer.Mode.
@@ -211,6 +212,25 @@ static func microlight() -> Node3D:
 	return nodRoot
 
 
+## Makes a placeholder's pizza box ("Delivery") look like the one fitted: its height, and bands round an
+## insulated one. The car has none to show, and your own models keep theirs.
+static func fit_box(nodModel: Node3D, resBox: PizzaBox) -> void:
+	var nodBox: MeshInstance3D = nodModel.find_child("Delivery", true, false) as MeshInstance3D
+	if nodBox == null or not nodBox.mesh is BoxMesh:
+		return
+	var vc3Size: Vector3 = (nodBox.mesh as BoxMesh).size
+	if not nodBox.has_meta("height"):
+		nodBox.set_meta("height", nodBox.position.y)
+	nodBox.scale = Vector3(1.0, resBox.fltTall, 1.0)
+	# It grows upwards.
+	nodBox.position.y = float(nodBox.get_meta("height")) + vc3Size.y * (resBox.fltTall - 1.0) * 0.5
+	if resBox.bolBands and nodBox.find_children("Band*", "", false, false).is_empty():
+		for fltUp: float in [-0.25, 0.25]:
+			_box(nodBox, "Band", Vector3(0.0, fltUp * vc3Size.y, 0.0), Vector3(vc3Size.x + 0.02, vc3Size.y * 0.16, vc3Size.z + 0.02), COL_BAND, 0.6)
+	for nodBand: Node in nodBox.find_children("Band*", "", false, false):
+		(nodBand as MeshInstance3D).visible = resBox.bolBands
+
+
 # ---------------------------------------------------------------- parts
 
 ## A hang glider's sail: bands of two colours out to the tips, on a keel and two leading edges.
@@ -235,7 +255,7 @@ static func _sail(nodParent: Node3D, vc3Nose: Vector3, vc3Tip: Vector3, vc3Tail:
 	matSail.vertex_color_is_srgb = true
 	matSail.cull_mode = BaseMaterial3D.CULL_DISABLED
 	matSail.roughness = 0.8
-	objTool.set_material(matSail)
+	objTool.set_material(WebLooks.solid(matSail))
 	var nodSail: MeshInstance3D = MeshInstance3D.new()
 	nodSail.name = "Sail"
 	nodSail.mesh = objTool.commit()
@@ -253,7 +273,7 @@ static func _material(colIn: Color, fltGlow: float) -> StandardMaterial3D:
 		matOut.emission_enabled = true
 		matOut.emission = colIn
 		matOut.emission_energy_multiplier = fltGlow
-	return matOut
+	return WebLooks.solid(matOut)
 
 
 static func _box(nodParent: Node3D, strName: String, vc3At: Vector3, vc3Size: Vector3, colIn: Color, fltGlow: float = 0.0) -> MeshInstance3D:

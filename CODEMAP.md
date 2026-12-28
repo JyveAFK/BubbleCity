@@ -60,11 +60,16 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `car_controller.gd`: VehicleControllers' `CarController` (make any fix there too; `knock` is only here). `bicycle_controller.gd`: the same rolling ball, with `handling/bicycle.tres`'s values.
 - `hoverbike_controller.gd`: the hoverbike, from VehicleControllers' `hoverbike.gd`, reworked for the city (floats over water, fits the drains; thruster or jump by `fltAllowThrust`, `_thrust`; `_stop_at_water`, `_lose_speed_into_walls`). `walk_controller.gd`: walking, jumping, stepping up kerbs and stairs at full speed (`_step_up`; `feet_drawn` is what the camera follows), swimming and climbing out of the water (`fltClimbReach`: how high).
 - `microlight_controller.gd`: the microlight, from VehicleControllers' `glider_controller.gd` (its microlight only), reworked for the city: solid, bumps along walls (`_bump`), frees a jammed wing (`_free_wing`), lands and takes off anywhere. Where it comes to when called: `CityPlayer._microlight_spot`.
-- `jetski_controller.gd`: the jetski, on water only. `jetski_wake.gd` (+ `wake.gdshader`): its foam and spray.
+- `jetski_controller.gd`: the jetski, on water only. `jetski_wake.gd` (+ `wake.gdshader`, `wake.gdshaderinc`): its foam and spray.
 - `vehicle_wear.gd`: damage, fuel and smoke of every vehicle: feels crashes, slows the vehicle and stalls it, burns fuel (`power`, `fill`, `mend`). `wear_settings.gd` (+ `wear_settings.tres`): the numbers.
 - `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `bicycle.tres`, `hoverbike.tres`, `jetski.tres`, `microlight.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (car and bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`, `microlight_handling.gd`: which values there are.
 - `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all five without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6; it reads a handling file again when you save it.
 - `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code (`make`). Yours instead: `game/models/own_models.gd`.
+
+## game/loadout/ (what you ride and carry with)
+
+- `courier_kit.gd`: what you own (vehicles, boxes), each vehicle's loadouts, and this shift's box and range (`owns`, `begin`, `reach`, buying, saving). The screen for it is `game/ui/start_screen.gd`.
+- `loadout_settings.gd` (+ `loadout_settings.tres`): vehicle prices, the boxes (`pizza_box.gd`: how many it holds, how fast they cool, price), how many loadouts, how far bicycle orders are.
 
 ## game/models/ (your own models, ModelOverride)
 
@@ -107,13 +112,13 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `garage_service.gd`: being at a garage or service station: filling up, repairs, their price and time (`start_job`, `nearest`, `cheapest`), its signs and lights. `garage_settings.gd` (+ `garage_settings.tres`): the usual prices and times.
 - `city_home.gd`: your pizza place (the shop nearest the start): finds it, its sign and bay, the shift's messages, and `break_ready` when you stop there after a shift.
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers, the highways' service station, radio mast, observatory); village-only buildings carry ModelOverride ids.
-- `city_far_ground.gd` (+ `far_ground.gdshader`): the coarse ground (hills, mountains, water) past the built ring.
+- `city_far_ground.gd` (+ `far_ground.gdshader`, `far_ground.gdshaderinc`): the coarse ground (hills, mountains, water) past the built ring.
 - `city_origin.gd`: floating origin. `city_ground.gd`: the flat ground plane. `city_night.gd`: the looks (sky, sun, haze, windows, neon) by time of night, and the dawn between them.
 - `night_clock.gd`: runs the night in the world, its shifts (`shift_ended`, waiting, `next_shift()`), and says when it is over (`night_over`, for the delivery game). `night_settings.gd` (+ `night_settings.tres`): how many shifts, how long they and the dawn last, and when it is night on machine time; also read by the title.
 - `city_weather.gd`: the night's weather: what falls and when, how hard it rains now, how far the puddles have grown (`rain()`, `wet()` for the game). `weather_settings.gd` (+ `weather_settings.tres`): how likely each kind is, how long and how hard it rains, the puddles.
 - `city_rain.gd` (+ `rain.gdshader`): the rain round the camera, and the map of what is under cover (rays down onto the city's collision), which the road's rings read too.
 - `city_sign_lights.gd`: the glow of nearby signs on the road, a few lamps handed round. `city_glows.gd`: where a cell's signs are, gathered while meshing (`CityCellData.pckGlows`).
-- Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_sky.gdshader` (the sky, the sun and the big moon; its face is `materials/moon.png`), used by `night_environment.tres`.
+- Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader` (its code: `blockout.gdshaderinc`), `ground_grid.gdshader`; `night_sky.gdshader` (the sky, the sun and the big moon; its face is `materials/moon.png`), used by `night_environment.tres`.
 
 ## game/world/street/ (what stands on the streets and hangs on the walls)
 
@@ -122,7 +127,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_road_signs.gd`: which sign each approach to a junction gets, from what can really be driven there (`ways_on`), and signs along the road.
 - `street_plot.gd`: one district while those two fill it: what must stay clear (`is_free`), and putting things down (`put`). Stored in `CityCellData.dicStreet`, by 40 m square.
 - `street_things.gd`: draws the ones near the camera (one MultiMesh per kind, refilled as you move), and lets vehicles knock the loose ones over.
-- `street_models.gd`: the placeholders. `sign_face.gd`: flat shapes, arrows and letters for signs. `steam.gdshader`: the steam.
+- `street_models.gd`: the placeholders. `sign_face.gd`: flat shapes, arrows and letters for signs. `steam.gdshader` (+ `steam.gdshaderinc`): the steam.
 - `street_settings.gd` (+ `street_settings.tres`): how much of everything, how far it is drawn, on phones too, and the knocking over.
 
 ## game/news/ (news events)
@@ -131,7 +136,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `news_settings.gd` (+ `news_settings.tres`): how many a night, every number, and the list of kinds (`news_kind.gd`: hours, words, effects).
 - `news_event.gd`: one event of tonight. `news_place.gd`: finds where it is, on a worker (`find`): areas, jammed roads, bridges, checkpoints, lockdowns, a race's route.
 - `news_roads.gd`: which roads are closed or jammed just now, safe to read from workers (`NewsRoads.current()`); `CityRoute` and `TrafficGraph` ask it. `news_closure.gd`: one closed stretch, row of barriers or checkpoint (`Kind`). `news_barriers.gd`: the barriers, boards, police cars and arms, and letting you through a checkpoint.
-- `news_blackout.gd`: takes the power from a district (`CityChunk.set_dark`; `game/world/power.gdshaderinc` in the shaders). `news_flood.gd` (+ `flood.gdshader`): the water over the streets, `surface()` for who is in it. `news_wind.gd`: high winds on the microlight, the rain and the sound.
+- `news_blackout.gd`: takes the power from a district (`CityChunk.set_dark`; `game/world/power.gdshaderinc` in the shaders). `news_flood.gd` (+ `flood.gdshader`, `flood.gdshaderinc`): the water over the streets, `surface()` for who is in it. `news_wind.gd`: high winds on the microlight, the rain and the sound.
 - `news_map_marks.gd`: draws all of it on the maps.
 - In `game/ui/`: `news_banner.gd` (the banner), `news_label.gd` (the line under the clock), `phone/phone_news_app.gd` (the News app).
 
@@ -165,11 +170,14 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover (`ui/loading_cover.gd`, with the turning `ui/loading_pizza.gd`), the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap, the full map (M5) and the phone's map (`open_on`), with street names, pizza shops, landmarks, airports, service stations, the doors of the orders you carry and your waypoint (M6; click to set it); `ui/city_map_cell.gd`: one district drawn on it.
 - `game/ui/dials.gd`: the dials for speed, fuel and height, and the damage plate.
+- `game/ui/start_screen.gd`: the start of a shift: pick a vehicle and a loadout, configure and buy; opened by `world.gd` (`_open_start`, `_start_shift`), and `CityPlayer.start_shift` puts you at the pizza place.
 - `game/ui/break_screen.gd`: the break between shifts. `ui/shift_label.gd`: the time and what is left of the shift, under the compass. `ui/orders_label.gd`: the orders you carry, under that.
 - `game/ui/touch_controls.gd`: the stick and buttons on a touch screen, for flying, walking and each vehicle; they press the same input actions as the keys. Their names in prompts: `GameSettings.prompt_text`.
 - `game/settings/quality_settings.gd` with `light_quality.tres`: the lighter picture for web and phones (ring, fog, memory, lights). `GameSettings.is_light()` says when it is used.
 - `game/world/load_timings.gd`: prints how long each loading step took, and on the web and phones the long frames in play, as lines starting with `[Timing]` (the browser's developer console).
-- `game/world/city_warmup.gd`: on the web and phones, draws every material once with each mix of lights behind the loading cover, so no shader is prepared in play. A material that is not in the world's nodes at the start must be added there.
+- `game/world/city_warmup.gd`: on the web and phones, draws every material once behind the loading cover, so no shader is prepared in play. A material that is not in the world's nodes at the start must be added there.
+- `game/web/web_looks.gd` (`WebLooks`): on the web and phones only, keeps the number of shaders down: swaps ours for ones that do several jobs (`dicSwaps`), turns particle and plain materials into the effects one, keeps one mix of lights, and leaves out the shaders Godot 4.8 prepares but never uses.
+- `game/web/*_web.gdshader`: those shaders. `building_web` (stone, metal, struts), `surface_web` (the city's plain surfaces, the far ground, flood water), `tree_web` (tree and impostor), `effects_web` (smoke, spray, foam, steam, fuel drops). Desktop uses the separate ones; what both draw is in the `.gdshaderinc` next to those, so change the look there (trees: in both files).
 - `game/world/colour.gdshaderinc`: makes the shaders' colours come out the same in the web's renderer (Compatibility) as on desktop. Every shader of ours that sets ALBEDO or EMISSION from a linear colour goes through it.
 - `game/settings/saved_game.gd`: the one saved game (written at the break, carried on by the title's Continue).
 - `game/ui/phone/`: the phone (Tab), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_orders_app.gd` (taking orders, and the ones you carry), `phone_map_app.gd`, `phone_vehicles_app.gd` (bringing vehicles, their fuel and damage, paying at a garage, the way to one), `phone_factions_app.gd` (the bar graph of your standing).
@@ -184,6 +192,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
+- Change vehicle prices, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
 - Clock faces on buildings: `_clock` in `city_people_mesh_others.gd` (rim and dial), `clock_hand` in `building.gdshaderinc` (the hands), `_update_clocks` in `world.gd` (the time).
 - Change the night's length, the shifts, the dawn's or machine time's hours: `game/world/night_settings.tres`. The dawn's colours: `DIC_TIME_ARRAY` and `ARR_DAWN_KEYS` in `city_night.gd`. Which street's neon goes off when: `CityMeshBuilder.street_turn`, `neon` in `building.gdshaderinc`.
 - Your own building textures: load them into `game/world/materials/building_stone.tres`, `building_metal.tres`, `building_struts.tres` (or point `city_settings.tres`, "Materials", at others). Each group's tint and glow: `city_people.gd`. UV1 is in metres on every building face: `CityMeshBuilder.arrays_building()` (what the vertex data holds) and `CityMeshBuilder.Part` (what each part is made of, which picks its material).

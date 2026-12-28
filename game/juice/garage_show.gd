@@ -49,9 +49,9 @@ func setup(fltShare: float, nodPlayerIn: CityPlayer, nodGaragesIn: GarageService
 	mshDrop.rings = 5
 	var matDrop: StandardMaterial3D = StandardMaterial3D.new()
 	matDrop.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	matDrop.vertex_color_use_as_albedo = true
-	matDrop.albedo_color = Color(1.7, 1.7, 1.7)
-	mshDrop.material = matDrop
+	matDrop.albedo_color = COL_FUEL * 1.7
+	matDrop.albedo_color.a = 1.0
+	mshDrop.material = WebLooks.plain(matDrop)
 	nodDrops = _many("Drops", mshDrop, maxi(roundi(float(INT_DROPS) * fltShare), 8), COL_FUEL)
 	nodSpanners = _many("Spanners", _spanner(), maxi(roundi(float(INT_SPANNERS) * fltShare), 6), COL_SPANNER)
 	pckDrops.resize(nodDrops.multimesh.instance_count)
@@ -97,7 +97,7 @@ static func _spanner() -> ArrayMesh:
 	matSteel.emission_enabled = true
 	matSteel.emission = Color(0.42, 0.48, 0.6)
 	var mshOut: ArrayMesh = objTool.commit()
-	mshOut.surface_set_material(0, matSteel)
+	mshOut.surface_set_material(0, WebLooks.solid(matSteel))
 	return mshOut
 
 

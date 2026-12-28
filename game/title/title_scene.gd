@@ -49,6 +49,7 @@ var bolStarting: bool = false
 
 
 func _ready() -> void:
+	WebLooks.skip_unused()
 	GameSettings.setup()
 	resNight = NightSettings.load_shared()
 	var fltView: float = GameSettings.view_distance()

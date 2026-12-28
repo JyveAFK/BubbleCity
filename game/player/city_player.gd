@@ -113,6 +113,8 @@ var nodFlood: NewsFlood = null
 var nodTrains: CityTrains
 ## The vehicles' damage and fuel, or null: they never wear.
 var nodWear: VehicleWear = null
+## Which vehicles are yours, or null: all of them.
+var objKit: CourierKit = null
 
 var nodWalker: WalkController
 var nodBicycle: BicycleController
@@ -229,15 +231,7 @@ func toggle_play() -> void:
 	if bolPlaying:
 		stop_playing()
 		return
-	make_bodies()
-	bolPlaying = true
-	fltMessage = 0.0 # The hint to press F, if it is still up.
-	nodCamera.bolFrozen = true
-	nodCamera.vc3Velocity = Vector3.ZERO
-	nodCamera.bolLooking = false
-	nodCamera.set_process_unhandled_input(false)
-	capture_mouse()
-	_set_view(nodCamera.fltYaw)
+	_take_over()
 	var vc3Cam: Vector3 = nodCamera.global_position
 	var fltX: float = nodOrigin.world_x(vc3Cam.x)
 	var fltZ: float = nodOrigin.world_z(vc3Cam.z)
@@ -258,6 +252,46 @@ func toggle_play() -> void:
 	else:
 		place_at(fltX, fltZ, NAN, true, vc3Cam.y, true)
 	bolPlaceHint = true
+
+
+## From the fly camera to being someone on the ground.
+func _take_over() -> void:
+	make_bodies()
+	bolPlaying = true
+	fltMessage = 0.0 # The hint to press F, if it is still up.
+	nodCamera.bolFrozen = true
+	nodCamera.vc3Velocity = Vector3.ZERO
+	nodCamera.bolLooking = false
+	nodCamera.set_process_unhandled_input(false)
+	capture_mouse()
+	_set_view(nodCamera.fltYaw)
+
+
+## A shift begins: in the pizza place's bay, on this vehicle, along the street (vc2Out: the way out of
+## its door). The microlight's wings need the road, and so does everything where there is no pizza place
+## (vc2Out zero). The jetski can't stand there, so then you are on foot. If you are at the door on it
+## already, nothing moves; another one you came on is put away, for the phone to bring.
+func start_shift(intWhich: int, fltX: float, fltZ: float, vc2Out: Vector2) -> void:
+	var bolWas: bool = bolPlaying
+	if not bolPlaying:
+		_take_over()
+	if objKit != null:
+		for nodModel: Node3D in arrModels:
+			PlayerModels.fit_box(nodModel, objKit.resBox)
+	var intOn: int = Mode.FOOT if intWhich == Mode.JETSKI else intWhich
+	var vc3At: Vector3 = _body(intMode).global_position
+	if bolWas and not bolWaiting and intMode == intOn and Vector2(nodOrigin.world_x(vc3At.x) - fltX, nodOrigin.world_z(vc3At.z) - fltZ).length() < CityHome.FLT_THERE:
+		return
+	_leave_jetski()
+	if intMode != Mode.FOOT:
+		_put_away(intMode)
+	_use(intOn)
+	if vc2Out == Vector2.ZERO or intOn == Mode.MICROLIGHT:
+		place_at(fltX, fltZ, NAN, true)
+		return
+	place_at(fltX + vc2Out.x * CityHome.FLT_BAY, fltZ + vc2Out.y * CityHome.FLT_BAY, NAN, false)
+	# With the traffic: the shop on the right, or on the left where they drive on the left.
+	fltPlaceHeading = atan2(vc2Out.y, -vc2Out.x) + (PI if objLayout.resSettings.bolDriveOnLeft else 0.0)
 
 
 func stop_playing() -> void:
@@ -966,8 +1000,14 @@ func bring_vehicle(intWhich: int) -> bool:
 	return true
 
 
+func owns(intWhich: int) -> bool:
+	return objKit == null or objKit.owns(intWhich)
+
+
 ## Why a vehicle can't come to you now, in a few words for the phone; "" if it can.
 func why_not(intWhich: int) -> String:
+	if not owns(intWhich):
+		return "Not yours yet"
 	if not bolPlaying:
 		return "Get down to the street first (%s)" % GameSettings.prompt_text("city_play")
 	if bolRiding:
@@ -1453,7 +1493,7 @@ func _prompt() -> String:
 			return "%s: climb on the jetski, or swim" % GameSettings.prompt_text("move_use")
 		if nodWalker.bolBankTooHigh:
 			return "Too high to climb: find steps, a boat ramp, a beach or a pier"
-		if intNear == Mode.FOOT:
+		if intNear == Mode.FOOT and owns(Mode.JETSKI):
 			return "%s: call your jetski with your phone" % GameSettings.prompt_text("city_phone")
 	if intNear != Mode.FOOT:
 		return "%s: get on the %s" % [GameSettings.prompt_text("move_use"), STR_NAMES[intNear]] if intNear != Mode.CAR \

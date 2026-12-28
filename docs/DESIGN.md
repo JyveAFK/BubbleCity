@@ -1395,7 +1395,7 @@ Jyve's go 2026-12-27. Only on a full night: machine time can't wait, and the fro
   it as a house with an H, "Home (pizza place)"; the phone's map has a Home button. After a shift, with no waypoint
   set, the way there is set for you.
 - **The break** (`BreakScreen`): stop within 14 m of the door. The game pauses and saves (`SavedGame`, one slot,
-  `user://night.cfg`). Then the next shift, or stay out, or back to the title, where Continue carries on from there. After the
+  `user://night.cfg`). Then get ready for the next shift (`StartScreen`, see "The start of a shift"), or stay out, or back to the title, where Continue carries on from there. After the
   third shift comes the next night, with its own weather and bands.
 - **Not saved**: where your vehicles are.
 
@@ -1405,9 +1405,9 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `deliver
 `game/world/delivery_settings.tres`.
 
 - **Picking up**: within 14 m of the pizza place's door the phone opens at its Orders app. Four orders wait there, each
-  with its address, distance by road, pay and time. You can carry three. Away from it you can't take any. One nobody
+  with its address, distance by road, pay and time. You can carry as many as your box holds (three to begin with, see "The start of a shift"). Away from it you can't take any. One nobody
   takes is swapped after 4 minutes, while you are out. Only addresses with a way there by road are used, 250 m to
-  1.5 km off in a straight line.
+  1.5 km off in a straight line, or 700 m on a bicycle shift.
 - **Time**: 90 seconds plus the road at 6 m/s, from the moment you take it, so three at once run side by side. You are
   told with a minute left and when it is late. Time left and pizza are on the screen while you drive.
 - **Delivering**: within 9 m of the door, on foot or in a vehicle slower than 4 m/s. Then the way is set to the order with
@@ -1419,6 +1419,28 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `deliver
 - **Credits** and the orders you carry are saved at the break, so only on a full night. The break shows what the shift earned.
   Garages take them: see the next part.
 - With `bolDebugTools` ticked on the World node, G hands you an order near you.
+
+### The start of a shift: vehicles, loadouts, boxes (as built)
+
+Jyve's go 2026-12-28 for stage 1 of the vehicle plan; tested in Godot in the cloud. `game/loadout/`, `game/ui/start_screen.gd`; the prices, boxes
+and the bicycle's range are in `game/loadout/loadout_settings.tres`.
+
+- **When**: a full night opens at the start-of-shift screen once the city has loaded (a new game and Continue), and again after each break. The game is
+  paused. Last time's vehicle and loadout are picked already, so one press starts.
+- **The screen** (`StartScreen`): pick a vehicle, then one of its three loadouts. "Configure" changes the loadout's box, and buys one you don't have.
+  An arrow marks what is picked. A loadout is only a box so far: engine and gadget places come with the faction upgrades (stage 2).
+- **Starting**: you stand in the pizza place's bay on your vehicle, near enough to take orders at once. The microlight waits on the road, for its wings; with the
+  jetski you start on foot. A vehicle you came back on but didn't pick is put away; the phone brings it.
+- **What is yours** (`CourierKit`): the bicycle, from the start. The car costs 600 credits. The hoverbike, jetski and microlight are not for sale: missions
+  for them are stage 3, so until then only the option below gives them. The phone greys out what isn't yours. Any vehicle you own can still be called in the middle of a shift.
+- **Boxes**: standard, holds 3, free; big, holds 5, 150 credits; insulated, holds 4 and pizzas cool half as fast, 250 credits. Bought once, a box can go
+  in any loadout of any vehicle. The box picked at the start stays with you all shift, whatever you ride. The placeholders show it: a big box is
+  taller, an insulated one has bands (not on the car). Carrying more than a smaller box holds, you keep them, but take no more until there is room.
+- **Nearby deliveries**: a shift begun on the bicycle gets orders up to 700 m off in a straight line, any other up to 1.5 km. The food critic's order keeps its own limit.
+- **"All vehicles and boxes (for testing)"** on the options card lends you everything at once, also in the middle of a shift, and changes nothing you own.
+- **Nights without shifts** (frozen times, machine time) have no start screen and nothing to earn: every vehicle can be called, as before, with the standard box.
+- **Saved**: vehicles, boxes, loadouts and what was picked, at the break, at every purchase and as a shift starts. A new game writes nothing until its first
+  break. An older save starts with the bicycle and keeps its credits.
 
 ### Crashes, garages and factions (as built)
 
@@ -1573,7 +1595,7 @@ all of them swappable for Jyve's own models. In `game/world/street/`; how much o
   squares and along the water, parked cars half on the kerb, and roadworks with cones, barriers and a sign. **In the road**:
   manhole covers. **In gaps and alleys**: dumpsters, bags, boxes, pallets. **Against walls**: vending machines and food stalls.
   **On walls**: power and phone boxes, pipes, air conditioners, fire escapes, posters. Each district style has its own shares
-  (`CityClutter.ARR_SHARES`): the old quarters have the most on the walls, industrial areas the most rubbish, the open districts the least of all. Doors, the pizza place, garages, stairs, ramps and crossings stay clear.
+  (`CityClutter.ARR_SHARES`): the old quarters have the most on the walls, industrial areas the most rubbish, the open districts the least of all. Doors, the pizza place, garages, stairs, ramps, crossings and the mouths of alleys stay clear.
 - **Steam** rises where it is heard (`CitySoundSpots`), from a grate or a wall vent, and takes the colour of the lights near it.
 - **Signs are worked out from the junction**, never picked at random, except the plain warnings: all-way stop, give way and
   roundabout as the junction is; left only, right only, left or right, no left or right turn, do not enter and one way from
@@ -1658,13 +1680,20 @@ Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The d
 - **Never waiting on the main thread**: a browser freezes when it does. The airport search was the long one (`CityAirports.bolNeverWait`: the main thread is told "not known yet" while a worker searches). The console may still show the "Blocking on the main thread" line once: Godot itself takes short locks each frame.
 - **Reflections and the mouse**: screen-space reflections are only asked for in Forward+, and the mouse is only captured while the page is in front and nobody is using touch.
 - **Touch** (`TouchControls`): comes up when the screen is touched, goes when a key, mouse or pad is used, or fixed on or off in the options. The stick lands wherever the left thumb does; a drag anywhere else looks round. Driving, the stick only steers, with Go, Brake and Boost as buttons; the hoverbike adds Thrust and Slide; in the microlight the stick is the bar, with Engine and Roll. The buttons send input actions, not keys, so rebinding does not matter. The minimap moves to the top left. The full map (M) has no button: the phone's map does its work.
-- **No stutter on the web** (2026-12-27): Godot's Compatibility renderer makes a shader's program the first time a material is drawn, and another for each mix of lamps and headlights that touches it. In play that froze the page for up to a second.
-  - `CityWarmup` draws every material once with each mix, one a frame, behind the loading cover. The camera sees only that until it is done. It takes the materials from the world's nodes, shown or hidden, so new ones are picked up by themselves if their node is there at the start. Anything made later must be made ready first (`arrFirst`) or listed in the script.
+- **No stutter on the web** (2026-12-27): Godot's Compatibility renderer makes a shader's program the first time a material is drawn, and another for each mix of lamps and headlights that touches it (see "Few shaders"). In play that froze the page for up to a second.
+  - `CityWarmup` draws every material once, one a frame, behind the loading cover. The camera sees only that until it is done. It takes the materials from the world's nodes, shown or hidden, so new ones are picked up by themselves if their node is there at the start. Anything made later must be made ready first (`arrFirst`) or listed in the script.
   - The background sounds are streamed; a browser would otherwise unpack each one whole (some 12 MB, 100 to 200 ms) the first time it is heard. The short close-up ones are unpacked behind the cover.
   - The title loads the world's scripts and scene in small pieces behind the menu. Loading them on another thread hangs in a browser.
   - The cover then stays until no frame has stood out for 1.5 seconds, for at most 8 (`LoadingCover.fltSettle`). Desktop does not wait.
+- **Few shaders** (Jyve, 2026-12-28; `WebLooks`, `game/web/`): each shader takes a graphics card in a browser half a second or so to prepare, which came to over 90 s on Jyve's machine. Desktop is untouched: all of this is for the Compatibility renderer only.
+  - *Shared shaders*: one for the buildings' stone, metal and struts; one for the city's plain surfaces, the far ground and flood water; one for trees and their impostors; one for smoke, spray, foam, steam and fuel drops. A whole number or a switch on the material says which it is. The ordinary see-through particles of a `StandardMaterial3D` are turned into the last by themselves. The vehicles, the news barriers and the sail all use the same kind of `StandardMaterial3D` (`WebLooks.solid`).
+  - *Nothing there is lit that need not be*: foam, spray and steam take the brightness of the sky and the moon or Sun from `CityNight`, but a street lamp no longer lights them.
+  - *One mix of lights*: a black lamp and a black spotlight reach everything, so there is always at least one of each and the renderer never needs another mix. They add no light. The most lights on one thing is 9 there (`project.godot`), so no real lamp is pushed out.
+  - *Skipped*: Godot 4.8 also prepares four shaders for each new one that it never draws with (fixed in 4.9: godotengine/godot#124566). In a browser `WebLooks.skip_unused` gives it empty ones instead. It is only on for Godot 4.8, and must go when the project moves on. With it on, nothing may use lightmaps on the web.
+  - *A new shader or material*: use one of these if it can. If it can't, it works as before and costs one or two more to prepare.
+  - Measured in a web build in the cloud, without a graphics card: 31 shaders for drawing instead of 202 while loading, 18 things to prepare instead of 108, 20 s of loading instead of 50, and none made in a minute and a half of flying, walking and driving.
 - **Timings** (Jyve, 2026-12-27; `LoadTimings`): lines starting with `[Timing]` in the output, which in a browser is the developer tools' console. Seconds since Start for each loading step, the slowest materials, and the total; then on the web and phones every frame over 100 ms that is also twice the usual one, and a summary of the first minute of play. The steps overlap, so they do not add up to the total.
-- **Kept between launches**: the baked trees are saved in `user://`. Prepared shaders are not saved by Godot on the web; whether the browser keeps them is up to it, so the materials step runs every time.
+- **Kept between launches**: the baked trees are saved in `user://`. Prepared shaders are not saved by Godot on the web; whether the browser keeps them is up to it (Chrome does, Firefox does not; Jyve's launches, 2026-12-28), so the materials step runs every time.
 - **Exporting**: Thread Support must be on for the web, and the page served with the cross-origin isolation headers. Export presets are not in the repository.
 
 ### Sound (as built)

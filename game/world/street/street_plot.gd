@@ -8,6 +8,8 @@ extends RefCounted
 const FLT_SQUARE: float = 6.0
 ## Things stand this far into the pavement or lot under them, so none float on a slope, metres.
 const FLT_SINK: float = 0.02
+## An alley is kept clear this far past its ends too, metres: it can meet the kerb at a slant.
+const FLT_MOUTH: float = 1.5
 
 var objData: CityCellData
 ## Any of the cell's builders that follows the ground: instances go through it.
@@ -18,6 +20,10 @@ var rngRoll: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Where nothing may stand: highways, garages, stairs and trenches, and buildings over the road.
 var arrKeep: Array[PackedVector2Array] = []
 var arrKeepBoxes: Array[Rect2] = []
+## The district's alleys. The pavement stops at them, so nothing stands there, unless bolInAlleys (what
+## lies along a building's walls).
+var arrAlleys: Array[CityCellData.Road] = []
+var bolInAlleys: bool = false
 ## Circles that are taken (x, y, radius), by square.
 var dicTaken: Dictionary[Vector2i, PackedVector3Array] = {}
 
@@ -32,6 +38,9 @@ func _init(objDataIn: CityCellData, objOutIn: CityMeshBuilder, objColIn: CityMes
 
 
 func _gather() -> void:
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.intClass == CityCellData.RoadClass.ALLEY:
+			arrAlleys.append(objRoad)
 	for pckArea: PackedVector2Array in objData.arrCorridors + objData.arrLowRamps:
 		keep(pckArea)
 	for objGarage: CityCellData.Garage in objData.arrGarages:
@@ -74,9 +83,9 @@ func take(vc2At: Vector2, fltR: float) -> void:
 			dicTaken[vc2iKey].append(Vector3(vc2At.x, vc2At.y, fltR))
 
 
-## True if something fltR metres round has room at vc2At, on dry land and clear of the bus stops.
+## True if something fltR metres round has room at vc2At, on dry land and clear of the bus stops and alleys.
 func is_free(vc2At: Vector2, fltR: float) -> bool:
-	if CityBusStops.near(objData, vc2At, fltR):
+	if CityBusStops.near(objData, vc2At, fltR) or (not bolInAlleys and _is_alley(vc2At, fltR)):
 		return false
 	var vc2iLow: Vector2i = Vector2i(((vc2At - Vector2.ONE * fltR) / FLT_SQUARE).floor())
 	var vc2iHigh: Vector2i = Vector2i(((vc2At + Vector2.ONE * fltR) / FLT_SQUARE).floor())
@@ -95,6 +104,15 @@ func is_free(vc2At: Vector2, fltR: float) -> bool:
 				return true
 		return false
 	return true
+
+
+## True within fltR metres of an alley, or of its mouth.
+func _is_alley(vc2At: Vector2, fltR: float) -> bool:
+	for objAlley: CityCellData.Road in arrAlleys:
+		var vc2Past: Vector2 = objAlley.direction() * FLT_MOUTH
+		if CityGeom.closest_on_segment(vc2At, objAlley.vc2A - vc2Past, objAlley.vc2B + vc2Past).distance_to(vc2At) < objAlley.fltWidth * 0.5 + fltR:
+			return true
+	return false
 
 
 ## True on a pavement or lot of this district. Past its border, and by the shore, where the ground beside a road can be

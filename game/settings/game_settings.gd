@@ -78,6 +78,8 @@ static var intShake: int = 2
 ## What a crash costs besides time: the pizzas you carry, and the vehicle (VehicleWear).
 static var bolCrashPizzas: bool = true
 static var bolCrashDamage: bool = true
+## Every vehicle and pizza box is lent to you, to try things out (CourierKit).
+static var bolAllVehicles: bool = false
 ## Mouse look speed, as a multiple of the default.
 static var fltMouseSensitivity: float = 1.0
 static var bolInvertY: bool = false
@@ -200,6 +202,7 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "shake", intShake)
 	objConfig.set_value("game", "crash_pizzas", bolCrashPizzas)
 	objConfig.set_value("game", "crash_damage", bolCrashDamage)
+	objConfig.set_value("game", "all_vehicles", bolAllVehicles)
 	objConfig.set_value("fly", "mouse_sensitivity", fltMouseSensitivity)
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
@@ -233,6 +236,7 @@ static func load_settings() -> void:
 	bolMinimap = bool(objConfig.get_value("view", "minimap", bolMinimap))
 	bolCrashPizzas = bool(objConfig.get_value("game", "crash_pizzas", bolCrashPizzas))
 	bolCrashDamage = bool(objConfig.get_value("game", "crash_damage", bolCrashDamage))
+	bolAllVehicles = bool(objConfig.get_value("game", "all_vehicles", bolAllVehicles))
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))

@@ -80,6 +80,7 @@ static func _make_shared(strKind: String) -> void:
 	if not dicModelMaterials.has(strKind):
 		dicModelMaterials[strKind] = ShaderMaterial.new()
 		dicModelMaterials[strKind].shader = SHD_MODEL
+		WebLooks.simplify(dicModelMaterials[strKind])
 		dicCardMaterials[strKind] = ShaderMaterial.new()
 		dicCardMeshes[strKind] = ArrayMesh.new()
 	var matCard: ShaderMaterial = dicCardMaterials[strKind]
@@ -255,6 +256,7 @@ static func _bake_impostor(strKind: String, nodHost: Node, intMyRun: int) -> voi
 	var intLayout: int = resSettings.intImpostorLayout - 1
 	var matCard: ShaderMaterial = dicCardMaterials[strKind]
 	matCard.shader = SHD_IMPOSTOR
+	WebLooks.simplify(matCard)
 	resImpostor.apply(matCard, intLayout, resSettings.bolImpostorBlend)
 	_set_fades(matCard)
 	_set_card_mesh(strKind, resImpostor.make_mesh(intLayout).surface_get_arrays(0))

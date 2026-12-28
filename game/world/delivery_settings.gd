@@ -7,9 +7,9 @@ extends Resource
 const STR_PATH: String = "res://game/world/delivery_settings.tres"
 
 @export_group("Orders")
-## How many orders wait at the pizza place to choose from, and how many you can carry at once.
+## How many orders wait at the pizza place to choose from: as many as your box holds, if that is more
+## (PizzaBox.intCarries).
 @export_range(1, 6) var intOffers: int = 4
-@export_range(1, 3) var intCarry: int = 3
 ## How far from the pizza place an address may be, metres in a straight line.
 @export var fltNear: float = 250.0
 @export var fltFar: float = 1500.0
@@ -65,8 +65,9 @@ func pay_now(objOrder: DeliveryOrder) -> Vector2i:
 	return Vector2i(maxi(roundi(float(objOrder.intPay) * lerpf(fltLatePay, fltLatestPay, fltLate)), 1), 0)
 
 
-## Lets an order you carry get older by fltDelta seconds, and its pizza colder.
-func age(objOrder: DeliveryOrder, fltDelta: float) -> void:
+## Lets an order you carry get older by fltDelta seconds, and its pizza colder: fltShare of the usual, in
+## a box that keeps it warm (PizzaBox.fltCooling).
+func age(objOrder: DeliveryOrder, fltDelta: float, fltShare: float = 1.0) -> void:
 	objOrder.fltTaken += fltDelta
 	if objOrder.fltQuality > fltColdest:
-		objOrder.fltQuality = maxf(objOrder.fltQuality - fltCooling * fltDelta / 60.0, fltColdest)
+		objOrder.fltQuality = maxf(objOrder.fltQuality - fltCooling * fltShare * fltDelta / 60.0, fltColdest)

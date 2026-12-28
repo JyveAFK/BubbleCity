@@ -2,7 +2,7 @@ class_name OptionsMenu
 extends PanelContainer
 ## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic, screen shake), what crashes cost, the fly camera's mouse look, and
 ## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
-## Adapted from SolarPunkGlider's options card..
+## Adapted from SolarPunkGlider's options card.. "All vehicles and boxes" lends you everything (CourierKit).
 
 signal closed
 
@@ -86,7 +86,7 @@ func _ready() -> void:
 	nodRight.add_child(Ui.text("Click one, then press the new key or pad button.", 15))
 	# The list is taller than the screen, so it scrolls.
 	var nodScroll: ScrollContainer = ScrollContainer.new()
-	nodScroll.custom_minimum_size = Vector2(460, 260)
+	nodScroll.custom_minimum_size = Vector2(460, 215)
 	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	nodScroll.follow_focus = true
 	nodRight.add_child(nodScroll)
@@ -122,6 +122,13 @@ func _ready() -> void:
 		GameSettings.bolCrashDamage = bolOn
 		_changed())
 	nodCrashes.add_child(nodDamage)
+	var nodAll: CheckBox = CheckBox.new()
+	nodAll.text = "All vehicles and boxes (for testing)"
+	nodAll.button_pressed = GameSettings.bolAllVehicles
+	nodAll.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolAllVehicles = bolOn
+		_changed())
+	nodRight.add_child(nodAll)
 	nodRight.add_child(Ui.text("Fly camera", 26))
 	nodRight.add_child(Ui.row("Mouse look", Ui.slider(GameSettings.fltMouseSensitivity, 0.2, 3.0, 0.05,
 		func(fltValue: float) -> void:
