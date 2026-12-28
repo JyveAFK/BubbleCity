@@ -414,6 +414,8 @@ var dicEdgePlan: Dictionary[String, Route] = {}
 var dicCornerNeed: Dictionary[String, float] = {}
 var dicCornerHeight: Dictionary[String, float] = {}
 var dicInterchanges: Dictionary[String, Interchange] = {}
+## The same with only where each lies worked out (interchange_at, bolPlan).
+var dicInterchangePlans: Dictionary[String, Interchange] = {}
 var dicAnchorKept: Dictionary[String, bool] = {}
 ## The water field at a lattice point (see wet_at).
 var dicWet: Dictionary[Vector2i, float] = {}
@@ -1718,7 +1720,7 @@ func _wall_bridges(objRoute: Route) -> void:
 			objCell.pckPolygon = _vor(vc2iCell)[0]
 			objCell.arrNeighbours = _vor(vc2iCell)[1]
 			objCell.bolBuilt = objLayout.cell_builds(vc2iCell)
-			dicBridges[vc2iCell] = objLayout.bridges_near(objCell, 60.0)
+			dicBridges[vc2iCell] = objLayout.bridges_near(objCell, 60.0, true)
 		var vc2At: Vector2 = objRoute.pckC[intK] - _shift(vc2iCell, objRoute.vc2iFrame)
 		for objRoad: CityCellData.Road in dicBridges[vc2iCell]:
 			if CityGeom.closest_on_segment(vc2At, objRoad.vc2A, objRoad.vc2B).distance_to(vc2At) < CityWallMesh.FLT_END_RADIUS + objRoad.fltWidth * 0.5 + 3.0:
@@ -1936,24 +1938,27 @@ func _dry_between(objRoute: Route, bolStart: bool, fltA: float, fltB: float) -> 
 # ---------------------------------------------------------------- interchanges
 
 ## The interchange at a corner where three routes meet, or null if a route there is missing.
-func interchange_at(arrIds: Array[Vector2i]) -> Interchange:
+## bolPlan: only where it lies is asked (its links' heights and the spots where they join are left out).
+func interchange_at(arrIds: Array[Vector2i], bolPlan: bool = false) -> Interchange:
 	var strKey: String = _key3(arrIds)
 	objMutex.lock()
-	var bolKnown: bool = dicInterchanges.has(strKey)
-	var objKnown: Interchange = dicInterchanges[strKey] if bolKnown else null
+	var dicFrom: Dictionary[String, Interchange] = dicInterchangePlans if bolPlan and not dicInterchanges.has(strKey) else dicInterchanges
+	var bolKnown: bool = dicFrom.has(strKey)
+	var objKnown: Interchange = dicFrom[strKey] if bolKnown else null
 	objMutex.unlock()
 	if bolKnown:
 		return objKnown
-	var objNew: Interchange = _make_interchange(arrIds)
+	var objNew: Interchange = _make_interchange(arrIds, bolPlan)
+	var dicInto: Dictionary[String, Interchange] = dicInterchangePlans if bolPlan else dicInterchanges
 	objMutex.lock()
-	if dicInterchanges.size() > 2000:
-		dicInterchanges.clear()
-	dicInterchanges[strKey] = objNew
+	if dicInto.size() > 2000:
+		dicInto.clear()
+	dicInto[strKey] = objNew
 	objMutex.unlock()
 	return objNew
 
 
-func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
+func _make_interchange(arrIds: Array[Vector2i], bolPlan: bool) -> Interchange:
 	var objX: Interchange = Interchange.new()
 	objX.strKey = _key3(arrIds)
 	objX.vc2iFrame = arrIds[0]
@@ -1962,7 +1967,9 @@ func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
 	if objX.bolWall and (edge_level(arrIds[0], arrIds[1]) != Level.MAIN or edge_level(arrIds[1], arrIds[2]) != Level.MAIN or edge_level(arrIds[0], arrIds[2]) != Level.MAIN):
 		return null # A downtown route's end at a wall.
 	for arrPick: Array in [[0, 1], [1, 2], [0, 2]]:
-		var objRoute: Route = route_of(arrIds[int(arrPick[0])], arrIds[int(arrPick[1])])
+		var vc2iA: Vector2i = arrIds[int(arrPick[0])]
+		var vc2iB: Vector2i = arrIds[int(arrPick[1])]
+		var objRoute: Route = _plan_of(vc2iA, vc2iB) if bolPlan else route_of(vc2iA, vc2iB)
 		if objRoute == null:
 			return null
 		var bolStart: bool = _key3(objRoute.arrStart) == objX.strKey
@@ -1970,7 +1977,7 @@ func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
 		objX.arrAtStart.append(bolStart)
 		objX.arrDirs.append(objRoute.pckT[0] if bolStart else -objRoute.pckT[objRoute.pckT.size() - 1])
 	var arrW: Array[float] = _world(objX.vc2iFrame, objX.vc2At)
-	objX.fltHeight = 0.0 if objX.bolWall else interchange_height(arrIds)
+	objX.fltHeight = 0.0 if objX.bolWall or bolPlan else interchange_height(arrIds)
 	objX.fltFront = objX.arrRoutes[0].fltHalf + objX.arrRoutes[0].fltFront
 	objX.bolStands = not objX.bolWall or _wall_ground(arrW[0], arrW[1])
 	var fltKeep: float = keep_side()
@@ -1987,7 +1994,7 @@ func _make_interchange(arrIds: Array[Vector2i]) -> Interchange:
 		objX.arrLinks.append(_make_link(objX, intFrom, intA, fltA < fltB))
 		objX.arrLinks.append(_make_link(objX, intFrom, intB, fltB <= fltA))
 	for objLink: Link in objX.arrLinks:
-		if not objX.bolWall:
+		if not objX.bolWall and not bolPlan:
 			_join_link(objX, objLink)
 	objX.rctBox = Rect2(objX.vc2At, Vector2.ZERO)
 	for objLink: Link in objX.arrLinks:
@@ -2086,8 +2093,9 @@ static func _gap_reaches(objOuter: Link, objInner: Link, bolStart: bool, fltGap:
 
 ## Everything of the network that reaches a district: {"routes": [[Route, shift]...],
 ## "interchanges": [[Interchange, shift]...]}, the shift taking their positions to the
-## district's local metres.
-func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
+## district's local metres. bolPlan: only where they lie is asked, not how high, which is much quicker. The routes'
+## heights and the interchanges' links may then be missing.
+func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array, bolPlan: bool = false) -> Dictionary:
 	var arrRoutes: Array = []
 	var arrCross: Array = []
 	var dicOut: Dictionary = {"routes": arrRoutes, "interchanges": arrCross}
@@ -2118,7 +2126,7 @@ func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 			for vc2iN: Vector2i in arrLabels:
 				if vc2iN == VC2I_NONE or region_of(vc2iN) == region_of(vc2iC):
 					continue
-				var objRoute: Route = route_of(vc2iC, vc2iN)
+				var objRoute: Route = _plan_of(vc2iC, vc2iN) if bolPlan else route_of(vc2iC, vc2iN)
 				if objRoute == null or dicSeen.has(objRoute.strKey):
 					continue
 				dicSeen[objRoute.strKey] = true
@@ -2133,7 +2141,7 @@ func near(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 					dicSeen[_key3(arrIds)] = true
 					if _shift(arrIds[0], vc2iCell).length() > 3000.0:
 						continue
-					var objX: Interchange = interchange_at(arrIds)
+					var objX: Interchange = interchange_at(arrIds, bolPlan)
 					if objX == null:
 						continue
 					var vc2ShiftX: Vector2 = _shift(objX.vc2iFrame, vc2iCell)
