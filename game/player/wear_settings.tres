@@ -4,15 +4,8 @@
 
 [resource]
 script = ExtResource("1_wear")
-fltHitFrom = 6.0
 fltLandingFrom = 9.0
 fltLandingShare = 0.5
-fltDamagePer = 1.6
-fltPizzaPer = 1.5
-fltDamageMost = 40.0
-fltPizzaMost = 35.0
-fltStallLeast = 0.6
-fltStallMost = 2.5
 fltSlowest = 0.4
 fltSlowestFlying = 0.65
 fltSmokeFrom = 50.0

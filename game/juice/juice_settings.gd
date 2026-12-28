@@ -8,12 +8,12 @@ extends Resource
 const STR_PATH: String = "res://game/juice/juice_settings.tres"
 
 @export_group("Hits")
-## Sparks and bits fly from this knock up, metres a second of speed lost at once, and are at their most at
-## the second one.
+## Sparks and bits fly from this knock up, metres a second of speed going into what you hit, and are at
+## their most at the second one.
 @export var fltHitLeast: float = 2.5
 @export var fltHitMost: float = 22.0
-## The view shakes from this knock up (22 km/h, as for damage: WearSettings.fltHitFrom).
-@export var fltShakeFrom: float = 6.0
+## How much of the shake the lightest crash gives (HitFeel says how hard one is; anything less doesn't shake).
+@export_range(0.0, 1.0, 0.05) var fltShakeLeast: float = 0.35
 ## The furthest a shake turns the view, degrees, how fast it trembles, and how long the hardest one
 ## lasts, seconds.
 @export_range(0.0, 8.0, 0.1) var fltShakeDeg: float = 2.2
@@ -67,8 +67,8 @@ func hit_share(fltHit: float) -> float:
 
 
 ## How much a knock shakes the view, 0 (not at all) to 1.
-func shake_share(fltHit: float) -> float:
-	return 0.0 if fltHit < fltShakeFrom else lerpf(0.45, 1.0, clampf(inverse_lerp(fltShakeFrom, fltHitMost, fltHit), 0.0, 1.0))
+func shake_share(fltHardness: float) -> float:
+	return 0.0 if fltHardness < HitFeel.FLT_CRASH else lerpf(fltShakeLeast, 1.0, fltHardness)
 
 
 ## How much a pizza steams, 0 to 1.

@@ -6,10 +6,14 @@ extends CharacterBody3D
 ## through its inputs (CityPlayer sets them), it finds the ground itself (no RayCast3D child),
 ## the spring follows slopes so it can float low enough for the drains, it floats over water,
 ## and only the model banks, so its shape never digs into a tunnel wall. However fast it comes down
-## on water it stops at the surface, as there may be nothing solid below that.
+## on water it stops at the surface, as there may be nothing solid below that. What running into things does
+## to its speed is in HitFeel.
 ##
 ## Drop it in: set scnModel or add the model as a child (facing -Z, origin where the bike's
 ## middle is). It makes its own collision shape. Move it with teleport().
+
+## It ran into something solid (once a wall, not for every tick it leans on it).
+signal hit_wall(objHit: VehicleHit)
 
 # In the game, handling/hoverbike.tres wins over the driving values below: change them there.
 @export_group("Movement")
@@ -36,9 +40,6 @@ extends CharacterBody3D
 @export var fltAirControl: float = 0.4
 @export var fltBankDeg: float = 25.0
 @export var fltClutchBlend: float = 4.0         # how fast the slide turns into the new heading
-
-@export_group("Walls")
-@export_range(0.0, 1.0) var fltWallScrape: float = 0.3  # of the speed it hits with, also lost along the wall
 
 @export_group("Thruster")
 @export var fltThrustSpeed: float = 18.0
@@ -86,6 +87,7 @@ var _fltGroundY: float = 0.0
 var _bolKnocked: bool = false
 var _fltKnockSpin: float = 0.0
 var _vc3Normal: Vector3 = Vector3.UP
+var _objWall: WallTouch = WallTouch.new()
 
 
 func _ready() -> void:
@@ -117,6 +119,7 @@ func teleport(trnTo: Transform3D) -> void:
 	_bolSliding = false
 	_bolJumping = false
 	_bolKnocked = false
+	_objWall.forget()
 	reset_physics_interpolation()
 
 
@@ -126,6 +129,11 @@ func knock(vc3Change: Vector3, fltSpin: float) -> void:
 	_bolKnocked = true
 	_fltKnockSpin = fltSpin
 	_bolSliding = false
+	velocity += Vector3(vc3Change.x, 0.0, vc3Change.z)
+
+
+## Pushed aside by something, but not out of control: changes its speed by vc3Change (m/s).
+func nudge(vc3Change: Vector3) -> void:
 	velocity += Vector3(vc3Change.x, 0.0, vc3Change.z)
 
 
@@ -144,7 +152,7 @@ func _physics_process(fltDelta: float) -> void:
 	_hover(fltDelta)
 	_stop_at_water(fltDelta)
 	move_and_slide()
-	_lose_speed_into_walls()
+	_run_into_walls(fltDelta)
 	fltSpeed = -velocity.dot(global_basis.z)
 	_pose(fltDelta)
 
@@ -192,19 +200,26 @@ func _stop_at_water(fltDelta: float) -> void:
 
 
 ## move_and_slide leaves a floating body's velocity as it was, so against a wall the bike would keep
-## its whole speed and stay pinned there until that ran down. This takes off the part going into
-## whatever it hit, and by fltWallScrape some of the rest.
-func _lose_speed_into_walls() -> void:
+## its whole speed and stay pinned there until that ran down. This turns it along whatever it hit, and
+## takes off what HitFeel says.
+func _run_into_walls(fltDelta: float) -> void:
+	_objWall.age(fltDelta)
 	var bolHit: bool = false
 	for intI: int in range(get_slide_collision_count()):
-		var vc3Normal: Vector3 = get_slide_collision(intI).get_normal()
-		var fltInto: float = -velocity.dot(vc3Normal)
-		if fltInto <= 0.0:
+		var objTouch: KinematicCollision3D = get_slide_collision(intI)
+		var vc3Normal: Vector3 = objTouch.get_normal()
+		if absf(vc3Normal.y) >= 0.7: # The ground, not a wall.
+			velocity += vc3Normal * maxf(-velocity.dot(vc3Normal), 0.0)
+			bolHit = true
+			continue
+		var vc3Moving: Vector3 = WallTouch.moving(objTouch)
+		if (velocity - vc3Moving).dot(vc3Normal) >= 0.0:
 			continue
 		bolHit = true
-		velocity += vc3Normal * fltInto
-		if absf(vc3Normal.y) < 0.7: # A wall, not the ground.
-			velocity = velocity.move_toward(Vector3.ZERO, fltInto * fltWallScrape)
+		var objHit: VehicleHit = _objWall.meet(HitFeel.current(), velocity - vc3Moving, objTouch)
+		velocity = HitFeel.current().slide(velocity - vc3Moving, vc3Normal, objHit != null) + vc3Moving
+		if objHit != null:
+			hit_wall.emit(objHit)
 	if bolHit and _bolSliding:
 		_vc3Slide = Vector3(velocity.x, 0.0, velocity.z)
 
@@ -234,13 +249,19 @@ func _turn(fltDelta: float) -> void:
 	elif bolClutch:
 		fltRate *= fltClutchTurn
 	fltHeading = wrapf(fltHeading - _fltSteerSmooth * fltRate * fltDelta, -PI, PI)
+	if not bolClutch and fltThrottle >= 0.0:
+		fltHeading = wrapf(fltHeading + HitFeel.current().swing(-Basis(Vector3.UP, fltHeading).z, _objWall.vc3Facing, velocity.length(), fltSteer, fltDelta), -PI, PI)
 	rotation = Vector3(0.0, fltHeading, 0.0)
 
 
 func _move(fltDelta: float) -> void:
-	var vc3Forward: Vector3 = -global_basis.z
 	var fltBoosted: float = fltBoostMultiplier if bolBoost else 1.0
 	var fltTop: float = fltMaxSpeed * (fltBoosted if fltThrottle >= 0.0 else fltReverseShare)
+	# Against a wall it goes along that instead of where it points, and slower the more it points into it.
+	var fltGear: float = -1.0 if fltThrottle < 0.0 else 1.0
+	var vc3Way: Vector3 = HitFeel.current().way_along(-global_basis.z * fltGear, _objWall.vc3Facing) * fltGear
+	fltTop *= vc3Way.length()
+	var vc3Forward: Vector3 = vc3Way.normalized() if vc3Way.length() > 0.01 else -global_basis.z
 	var vc3Flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
 	if not bolGrounded or is_thrusting():
 		_bolSliding = false

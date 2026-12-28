@@ -88,16 +88,18 @@ func make_ui(nodLayer: CanvasLayer) -> void:
 
 # ---------------------------------------------------------------- hits
 
-## Your vehicle has hit something at vc3At, which pushes it vc3Out; it lost fltHit metres a second at once.
-func hit(fltHit: float, vc3At: Vector3, vc3Out: Vector3) -> void:
+## Your vehicle has hit something.
+func hit(objHit: VehicleHit) -> void:
 	nodNearMiss.cancel()
-	if fltHit < resSettings.fltHitLeast:
+	var vc3At: Vector3 = objHit.vc3At
+	var vc3Out: Vector3 = objHit.vc3Out
+	if objHit.into() < resSettings.fltHitLeast:
 		return
-	nodView.shake(resSettings.shake_share(fltHit))
+	nodView.shake(resSettings.shake_share(objHit.fltHardness))
 	if fltQuiet > 0.0:
 		return
 	fltQuiet = FLT_AGAIN
-	var fltShare: float = resSettings.hit_share(fltHit)
+	var fltShare: float = resSettings.hit_share(objHit.into())
 	nodBursts.play(JuiceBursts.Kind.SPARKS, vc3At, vc3Out, lerpf(0.25, 1.0, fltShare))
 	nodBursts.play(JuiceBursts.Kind.BITS, vc3At, vc3Out, lerpf(0.2, 1.0, fltShare))
 	if nodPlayer.intMode == CityPlayer.Mode.JETSKI and nodPlayer.nodJetski.bolAfloat:

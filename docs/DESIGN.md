@@ -1038,8 +1038,7 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   spring that follows slopes (so it can float at 1.1 m and fit the drains), water as a surface, brakes, and
   the bank on the model only. Space is set by `fltAllowThrust` in `handling/hoverbike.tres` (Jyve 2026-12-27): -1
   nothing, 0 a jump, above 0 the seconds the thruster can be held (100 for now, to reach the skyscraper roofs),
-  full again in 3 seconds (`fltThrustRefill`), but only once landed on a street, a roof or water, so nobody flies for good. Hitting a wall takes off the speed going into it, and
-  some of the speed along it (`fltWallScrape`). **Walking**: a capsule with step-up for kerbs.
+  full again in 3 seconds (`fltThrustRefill`), but only once landed on a street, a roof or water, so nobody flies for good. Walls: see "Hitting walls". **Walking**: a capsule with step-up for kerbs.
 - **Solid city**: buildings, container stacks, cranes, village buildings, trench railings and the ground of
   districts with no city are now in the collision (trees are not). The flat plane at height 0 is no longer
   solid in the world, as it would have cut through the drains. The physics engine is Jolt, as in VehicleControllers.
@@ -1052,10 +1051,21 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 - **Out of the water**: walk up a beach, or swim against an edge up to 1.95 m over the water
   (`WalkController.fltClimbReach`): piers, quays, low country banks, and where the parapet opens for a bridge.
   The city's parapet (2.6 m over the water) and the giant sea wall are barriers, with no ladders (Jyve).
-- **Hitting walls** (Jyve 2026-12-27; tested in Godot in the cloud): every vehicle loses the speed that goes into a
-  wall and can back off at once. The hoverbike and jetski do it in `_lose_speed_into_walls` (`fltWallScrape`: how
-  much they also slow along it). The car and bicycle's ball loses its speed by itself, but its spin gripped the
-  wall and rolled them up it: `CarController._stop_wall_climb`.
+- **Hitting walls** (Jyve 2026-12-27; tested in Godot in the cloud): every vehicle can back off a wall at once. How
+  much speed a hit costs: "How hard a hit is". The car and bicycle's ball would also grip the wall with its spin and roll
+  up it: `CarController._stop_wall_climb`.
+- **How hard a hit is** (Jyve 2026-12-28; tested in Godot in the cloud; `game/player/hits/`): a `HitFeel` file holds two graphs,
+  multiplied: the angle to the wall (0 sliding along it, 90 straight into it) and the speed. The result, the hardness from
+  0 to 1, sets the damage, what the pizzas lose, how long the engine is out and how much the view shakes. The speed lost
+  follows the angle graph. Under 30 degrees you slide on with nearly all of it and the nose swings along the wall
+  (`fltSwing`), unless you steer into it; only near head-on stops you. `WallTouch` makes one long scrape one hit.
+- **Crashes option** (same go): Forgiving (the default), Normal or Tough, one file each (`forgiving.tres`, `normal.tres`,
+  `tough.tres`). To add one, duplicate a file, name it and add it to `hit_feels.tres`; the options card lists it by itself.
+  Forgiving starts to do damage at about 45 km/h and stalls the engine for half a second at most.
+- **Steering keys** (Jyve 2026-12-28; tested in Godot in the cloud; `SteerRamp`): a tap steers a little, holding builds up to the full
+  turn, letting go straightens quickly. Per vehicle, in "Steering keys" of its handling file: `fltSteerTap` (what a tap gives,
+  0.2 of a full turn), `fltSteerBuild` (0.5 s to the full turn), `fltSteerBack` (0.08 s back). Sticks, pad and touch, steer
+  directly. The option "Steering (keys)", Gentle, Normal or Quick, scales the first two (`GameSettings.steer_tap`, `steer_time`).
 - **Kerbs** (Jyve 2026-12-27; tested in Godot in the cloud): to the car's ball a kerb's edge is a steep little ramp, which
   threw it up to 3.6 m high at 100 km/h. `CarController._stop_kerb_hop` lets it rise only to the kerb's top (steps up to
   `fltKerbHeight`, 0.35 m). Ramps still throw it. On foot, `WalkController._step_up` carries you over a kerb or stairs
@@ -1081,7 +1091,9 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
   runs into, and in the water it is lost and put back on the nearest road. No damage yet (M10), no wind or thermals.
 - **Setting up the handling** (Jyve 2026-12-27; tested in Godot in the cloud): each vehicle has a file in
   `game/player/handling/`, read by the game and by `game/player/test/vehicle_test.tscn`. Open that scene, click
-  its top node, run it with F6, change a value and save: the running scene reads the file again at once.
+  its top node, run it with F6, change a value and save: the running scene reads the file again at once. The same goes for
+  the crash files. Top right it shows the last hit: angle, speed before and after, hardness and what it did. Keys 6 and 7
+  go through the Crashes and Steering options there.
 - **Streaming**: a body is held still, keeping its speed, while the district under it has no collision yet.
 - **Subway**: R boards on foot or with the bicycle or hoverbike.
 - **Maps**: a minimap (bottom right, turns with the camera; the phone hides it) and a full map (M; drag, wheel, pad)
@@ -1451,13 +1463,14 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
 Jyve's go 2026-12-27; tested in Godot in the cloud. Numbers in `wear_settings.tres` (`game/player/`), `garage_settings.tres`
 and `faction_settings.tres` (`game/world/`).
 
-- **A crash** (`VehicleWear`) is losing more than 6 m/s at once against a wall, a car or a parked vehicle, or landing at more than
-  9 m/s (counts half). Kerbs, bumps and hard braking are not crashes. Each m/s past that is 1.6% damage and 1.5% off
-  every pizza you carry, at most 40% and 35%, and the engine is dead for 0.6 to 2.5 seconds.
+- **A crash** (`VehicleWear`) is a hit on a wall, a car or a parked vehicle that is hard enough ("How hard a hit is"; `HitFeel.FLT_CRASH`).
+  On Forgiving the hardest does 40% damage, takes 35% off every pizza you carry and stops the engine for half a second; Normal
+  stops it for up to 2.5 seconds, Tough does 60%, 50% and up to 3 seconds. Landing at more than 9 m/s is a crash too
+  ("Landings" in `wear_settings.tres`). Kerbs, bumps and hard braking are not.
 - **Damage** adds up to 100% and takes top speed away evenly, down to 40% (65% for the microlight, so it still flies). It never stops you.
 - **Smoke** comes from the engine after a crash that leaves it with more than 50% damage (`fltSmokeFrom`; Jyve, 2026-12-28). It thins out
   and is gone after 3 minutes, or as soon as repairs bring the damage down to 50%.
-- **Options card, "Crashes"**: "Spoil the pizzas" and "Damage the vehicle", each on or off. With damage off there is no stall,
+- **Options card, "Driving"**: how hard crashes are ("Crashes option"), "Spoil the pizzas" and "Damage the vehicle", each on or off. With damage off there is no stall,
   no smoke, and old damage doesn't slow you.
 - **Fuel**: full throttle empties a car in 12 minutes, the hoverbike and jetski in 10; a boost burns double. The
   microlight keeps its own tank. The bicycle needs none. At 20% the gauge says LOW. Empty, all but the microlight crawl on at 30%; the microlight has to
@@ -1519,8 +1532,10 @@ jammed roads ("News events"). Values in `game/traffic/traffic_settings.tres`.
   (`vc2StopSeconds`) and pull out when there is room. Traffic behind waits or goes round. A stop on the edge of a district whose neighbour isn't loaded yet is passed by.
 - **The traffic lights** now change: 26 seconds for a cycle, from one clock shared by lamps and drivers (`TrafficLights`).
 - **Hits** (Jyve 2026-12-27; tested in Godot in the cloud): the nearest 12 are solid. If you and a car meet at more than 2.5 m/s
-  (`FLT_HIT`), whoever ran into whom, both slide and spin, the lighter one more (`ARR_WEIGHTS`). You can't steer until your
-  spin dies away. The car keeps to the width of its road, comes to rest roughly along it, stands with its hazard lights on for
+  (`FLT_HIT`), whoever ran into whom, it counts as any other hit ("How hard a hit is"). A light one nudges you aside and you keep
+  control; clipping a corner in passing (`FLT_CLIP`) is a scrape, not a head-on; a car you run into from behind is pushed on and
+  drives away. A really hard one (`HitFeel.fltSpinFrom`; Jyve, 2026-12-28) makes both slide and spin, the lighter one more
+  (`ARR_WEIGHTS`), and you can't steer until your spin dies away. That car keeps to the width of its road, comes to rest roughly along it, stands with its hazard lights on for
   4 to 7 seconds, then straightens out and drives on. A slower touch only stops the car. On foot you are not thrown: the car stops
   dead. What it does to your vehicle: "Crashes, garages and factions (as built)". In all but the car and bicycle, cars are as tall as they look, so they pass under the
   microlight's wing; a truck doesn't fit. Tuned by the constants at the top of `city_traffic.gd`.
@@ -1658,8 +1673,8 @@ Jyve's go 2026-12-26. Values in `game/world/night_environment.tres`, "Fog" (Godo
 Jyve's go 2026-12-28; tested in Godot in the cloud. `game/juice/`, numbers in `juice_settings.tres`. The effects only watch the
 rest of the game, through its signals.
 
-- **Hits**: sparks and broken bits where you touch, more the harder it was; on the jetski a splash too. From 6 m/s lost at once
-  (where a crash starts) the view shakes for up to 0.7 s, 2.2 degrees at most. "Screen shake" in the options: Off, Gentle
+- **Hits**: sparks and broken bits where you touch, more the harder it was; on the jetski a splash too. From
+  where a crash starts the view shakes, by how hard it was, for up to 0.7 s, 2.2 degrees at most. "Screen shake" in the options: Off, Gentle
   or Normal. Off stops only the shaking. Things knocked over throw a few bits.
 - **Jetski**: bobs about 0.1 m up and down when still and skips over the water at speed (`fltBob`, `fltBounce` in its handling).
 - **Garages**: glowing drops run from the nearest pump into the tank and stop when it is full. Spanners and sparks go round a

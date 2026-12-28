@@ -1,6 +1,6 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic, screen shake), what crashes cost, the fly camera's mouse look, and
+## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic, screen shake), how gently the keys steer, how forgiving crashes are and what they cost, the fly camera's mouse look, and
 ## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
 ## Adapted from SolarPunkGlider's options card.. "All vehicles and boxes" lends you everything (CourierKit).
 
@@ -51,20 +51,23 @@ func _ready() -> void:
 		func(intIndex: int) -> void:
 			GameSettings.intDetail = intIndex
 			_changed())))
+	var nodScreen: HBoxContainer = HBoxContainer.new()
+	nodScreen.add_theme_constant_override("separation", 24)
+	nodLeft.add_child(nodScreen)
 	var nodFullscreen: CheckBox = CheckBox.new()
 	nodFullscreen.text = "Fullscreen"
 	nodFullscreen.button_pressed = GameSettings.bolFullscreen
 	nodFullscreen.toggled.connect(func(bolOn: bool) -> void:
 		GameSettings.bolFullscreen = bolOn
 		_changed())
-	nodLeft.add_child(nodFullscreen)
+	nodScreen.add_child(nodFullscreen)
 	var nodPuddles: CheckBox = CheckBox.new()
 	nodPuddles.text = "Puddles on the roads"
 	nodPuddles.button_pressed = GameSettings.bolPuddles
 	nodPuddles.toggled.connect(func(bolOn: bool) -> void:
 		GameSettings.bolPuddles = bolOn
 		_changed())
-	nodLeft.add_child(nodPuddles)
+	nodScreen.add_child(nodPuddles)
 	nodLeft.add_child(Ui.row("Road reflections", Ui.options(GameSettings.STR_REFLECTION_NAMES, GameSettings.intReflections,
 		func(intIndex: int) -> void:
 			GameSettings.intReflections = intIndex
@@ -77,10 +80,32 @@ func _ready() -> void:
 		func(intIndex: int) -> void:
 			GameSettings.intShake = intIndex
 			_changed())))
-	nodLeft.add_child(Ui.row("Touch buttons", Ui.options(GameSettings.STR_TOUCH_NAMES, GameSettings.intTouch,
+	nodLeft.add_child(Ui.text("Driving", 26))
+	nodLeft.add_child(Ui.row("Steering (keys)", Ui.options(GameSettings.STR_STEERING_NAMES, GameSettings.intSteering,
 		func(intIndex: int) -> void:
-			GameSettings.intTouch = intIndex
+			GameSettings.intSteering = intIndex
 			_changed())))
+	nodLeft.add_child(Ui.row("Crashes", Ui.options(HitFeels.shared().names(), GameSettings.intCrashes,
+		func(intIndex: int) -> void:
+			GameSettings.intCrashes = intIndex
+			_changed())))
+	var nodCrashes: HBoxContainer = HBoxContainer.new()
+	nodCrashes.add_theme_constant_override("separation", 24)
+	nodLeft.add_child(nodCrashes)
+	var nodPizzas: CheckBox = CheckBox.new()
+	nodPizzas.text = "Spoil the pizzas"
+	nodPizzas.button_pressed = GameSettings.bolCrashPizzas
+	nodPizzas.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolCrashPizzas = bolOn
+		_changed())
+	nodCrashes.add_child(nodPizzas)
+	var nodDamage: CheckBox = CheckBox.new()
+	nodDamage.text = "Damage the vehicle"
+	nodDamage.button_pressed = GameSettings.bolCrashDamage
+	nodDamage.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolCrashDamage = bolOn
+		_changed())
+	nodCrashes.add_child(nodDamage)
 
 	nodRight.add_child(Ui.text("Controls", 26))
 	nodRight.add_child(Ui.text("Click one, then press the new key or pad button.", 15))
@@ -104,24 +129,10 @@ func _ready() -> void:
 	nodRight.add_child(Ui.button("Reset controls", func() -> void:
 		GameSettings.reset_controls()
 		_changed()))
-	nodRight.add_child(Ui.text("Crashes", 26))
-	var nodCrashes: HBoxContainer = HBoxContainer.new()
-	nodCrashes.add_theme_constant_override("separation", 24)
-	nodRight.add_child(nodCrashes)
-	var nodPizzas: CheckBox = CheckBox.new()
-	nodPizzas.text = "Spoil the pizzas"
-	nodPizzas.button_pressed = GameSettings.bolCrashPizzas
-	nodPizzas.toggled.connect(func(bolOn: bool) -> void:
-		GameSettings.bolCrashPizzas = bolOn
-		_changed())
-	nodCrashes.add_child(nodPizzas)
-	var nodDamage: CheckBox = CheckBox.new()
-	nodDamage.text = "Damage the vehicle"
-	nodDamage.button_pressed = GameSettings.bolCrashDamage
-	nodDamage.toggled.connect(func(bolOn: bool) -> void:
-		GameSettings.bolCrashDamage = bolOn
-		_changed())
-	nodCrashes.add_child(nodDamage)
+	nodRight.add_child(Ui.row("Touch buttons", Ui.options(GameSettings.STR_TOUCH_NAMES, GameSettings.intTouch,
+		func(intIndex: int) -> void:
+			GameSettings.intTouch = intIndex
+			_changed())))
 	var nodAll: CheckBox = CheckBox.new()
 	nodAll.text = "All vehicles and boxes (for testing)"
 	nodAll.button_pressed = GameSettings.bolAllVehicles

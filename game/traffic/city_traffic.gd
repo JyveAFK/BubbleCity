@@ -11,9 +11,8 @@ extends Node3D
 ##
 ## Drop it in: call setup() once the streamer and player are.
 
-## You and one of them have run into each other: how fast you met, metres a second, where, and the way it pushed
-## you (GameJuice).
-signal you_hit(fltMeet: float, vc3At: Vector3, vc3Out: Vector3)
+## You and one of them have run into each other (GameJuice).
+signal you_hit(objHit: VehicleHit)
 
 ## Every driver thinks this often, seconds; those far off half as often.
 const FLT_THINK: float = 0.1
@@ -40,8 +39,14 @@ const FLT_TOUCH: float = 0.12
 const FLT_SOON: float = 0.034
 ## Touching this near a corner, as a share of half the car's size, may be either side of it.
 const FLT_CORNER: float = 0.2
+## Overlapping by less than this across the car, metres, you only clip its side, however fast you meet.
+const FLT_CLIP: float = 0.45
 ## How much of the speed they meet at they bounce apart with.
 const FLT_BOUNCE: float = 0.3
+## A light touch pushes you aside by no more than this, metres a second, and the other driver stops for a
+## moment only if they were driving into you faster than the second one.
+const FLT_NUDGE_MOST: float = 5.0
+const FLT_NUDGE_STOPS: float = 4.0
 ## The most a hit changes your speed, metres a second, and how fast it spins either of you, radians a second.
 const FLT_KNOCK_MOST: float = 16.0
 const FLT_SPIN_MOST: float = 8.0
@@ -274,9 +279,9 @@ static func _box(fltHalfX: float, fltHalfZ: float) -> PackedVector2Array:
 	return PackedVector2Array([Vector2(-fltHalfX, -fltHalfZ), Vector2(fltHalfX, -fltHalfZ), Vector2(fltHalfX, fltHalfZ), Vector2(-fltHalfX, fltHalfZ)])
 
 
-## If you and a car run into each other both are knocked about: your vehicle spins, and so does the car,
-## which then stands with its hazard lights on for a while. And none drives over you, or pushes you
-## along: it stops dead instead.
+## If you and a car run into each other hard (HitFeel.fltSpinFrom) both are knocked about: your vehicle
+## spins, and so does the car, which then stands with its hazard lights on for a while. A lighter touch only
+## pushes you aside. And none drives over you, or pushes you along: it stops dead instead.
 func _check_hit(objCar: TrafficCar) -> void:
 	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
 	var fltReach: float = vc3Size.z * 0.5 + 8.0
@@ -302,12 +307,18 @@ func _check_hit(objCar: TrafficCar) -> void:
 			var vc2Touch: Vector2 = Vector2.ZERO
 			for vc2P: Vector2 in arrOver[0]:
 				vc2Touch += vc2P / float(arrOver[0].size())
-			_hit(objCar, trnCar, vc2Touch, vc2Yours, vc2Theirs)
+			var fltLeft: float = INF
+			var fltRight: float = -INF
+			for vc2P: Vector2 in arrOver[0]:
+				var fltAcross: float = (vc2P - objCar.vc2At).dot(trnCar.x)
+				fltLeft = minf(fltLeft, fltAcross)
+				fltRight = maxf(fltRight, fltAcross)
+			_hit(objCar, trnCar, vc2Touch, vc2Yours, vc2Theirs, fltRight - fltLeft)
 			return
 
 
-## They touch at vc2Touch, going at these speeds.
-func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: Vector2, vc2Theirs: Vector2) -> void:
+## They touch at vc2Touch, going at these speeds, and overlap by fltAcross across the car.
+func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: Vector2, vc2Theirs: Vector2, fltAcross: float) -> void:
 	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
 	var vc2On: Vector2 = trnCar.affine_inverse() * vc2Touch / Vector2(vc3Size.x * 0.5, vc3Size.z * 0.5)
 	# What you did a moment ago counts too: by now the physics may have stopped you against it.
@@ -315,32 +326,67 @@ func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: 
 	# Out of whichever of the car's sides it is; at a corner, the one you meet the harder.
 	var vc2Out: Vector2 = Vector2.ZERO
 	var fltMeet: float = -INF
+	var vc2Used: Vector2 = vc2Yours
 	for intAxis: int in range(2):
 		if absf(vc2On[intAxis]) < absf(vc2On[1 - intAxis]) - FLT_CORNER:
+			continue
+		if intAxis == 1 and fltAcross < FLT_CLIP and absf(vc2On.x) > 0.7:
 			continue
 		var vc2Side: Vector2 = trnCar[intAxis] * (1.0 if vc2On[intAxis] > 0.0 else -1.0)
 		var fltSide: float = vc2Theirs.dot(vc2Side) - minf(vc2Yours.dot(vc2Side), vc2Before.dot(vc2Side))
 		if fltSide > fltMeet:
 			fltMeet = fltSide
 			vc2Out = vc2Side
+			vc2Used = vc2Before if vc2Before.dot(vc2Side) < vc2Yours.dot(vc2Side) - 1.0 else vc2Yours
+	if vc2Out == Vector2.ZERO: # Its side, by the last rule.
+		vc2Out = trnCar.x * signf(vc2On.x)
+		fltMeet = (vc2Theirs - vc2Yours).dot(vc2Out)
 	var objDriver: TrafficCar = objCar.driver()
 	if fltMeet > FLT_HIT and objDriver.fltHitWait <= 0.0:
 		objDriver.fltHitWait = 0.6
-		objDriver.fltHurt = randf_range(4.0, 7.0)
 		if nodPlayer.intMode != CityPlayer.Mode.FOOT:
-			_knock_both(objCar, vc2Touch, vc2Out, fltMeet, vc2Yours, vc2Theirs)
-			you_hit.emit(fltMeet, Vector3(nodOrigin.scene_x(objGraph.fltBaseX + vc2Touch.x), objCar.fltHeight + 0.6, nodOrigin.scene_z(objGraph.fltBaseZ + vc2Touch.y)),
-				Vector3(vc2Out.x, 0.0, vc2Out.y))
-			return
+			var vc2Against: Vector2 = vc2Used - vc2Theirs
+			var objHit: VehicleHit = VehicleHit.make(HitFeel.current(), Vector3(vc2Against.x, 0.0, vc2Against.y), Vector3(vc2Out.x, 0.0, vc2Out.y),
+				Vector3(nodOrigin.scene_x(objGraph.fltBaseX + vc2Touch.x), objCar.fltHeight + 0.6, nodOrigin.scene_z(objGraph.fltBaseZ + vc2Touch.y)))
+			objHit.bolTraffic = true
+			if objHit.fltHardness >= HitFeel.current().fltSpinFrom:
+				objDriver.fltHurt = randf_range(4.0, 7.0)
+				_knock_both(objCar, vc2Touch, vc2Out, fltMeet, vc2Yours, vc2Theirs, objHit)
+				you_hit.emit(objHit)
+				return
+			if vc2Theirs.dot(vc2Out) > FLT_NUDGE_STOPS:
+				objDriver.fltHurt = randf_range(1.5, 3.0)
+			else: # You ran into it: that pushes it on, and it drives away.
+				objDriver.fltSpeed += maxf(-vc2Out.dot(objCar.vc2Way), 0.0) * fltMeet * (1.0 - _your_share(objCar))
+			_nudge(objCar, vc2Out, vc2Yours, vc2Used, vc2Against, objHit)
+			you_hit.emit(objHit)
+		else:
+			objDriver.fltHurt = randf_range(4.0, 7.0)
 	# Not on into you.
 	var fltInto: float = vc2Out.dot(objCar.vc2Way)
 	if objCar.fltSpeed * fltInto > 0.0 and absf(fltInto) > 0.2:
 		objDriver.fltSpeed = clampf(objCar.fltSpeed, minf(vc2Yours.dot(objCar.vc2Way), 0.0), maxf(vc2Yours.dot(objCar.vc2Way), 0.0))
 
 
-func _knock_both(objCar: TrafficCar, vc2Touch: Vector2, vc2Out: Vector2, fltMeet: float, vc2Yours: Vector2, vc2Theirs: Vector2) -> void:
+## Your share of a knock between you and a car: the lighter has the most of it.
+func _your_share(objCar: TrafficCar) -> float:
 	var fltTheirs: float = ARR_WEIGHTS[objCar.intKind]
-	var fltShare: float = fltTheirs / (fltTheirs + ARR_YOUR_WEIGHTS[nodPlayer.intMode]) # Of the knock, that is yours.
+	return fltTheirs / (fltTheirs + ARR_YOUR_WEIGHTS[nodPlayer.intMode])
+
+
+## A light touch: you go on along its side, as along a wall that moves with it, or are pushed off a little.
+## Going at vc2Yours now, and at vc2Used just before the physics had its say.
+func _nudge(objCar: TrafficCar, vc2Out: Vector2, vc2Yours: Vector2, vc2Used: Vector2, vc2Against: Vector2, objHit: VehicleHit) -> void:
+	var vc3Kept: Vector3 = HitFeel.current().slide(Vector3(vc2Against.x, 0.0, vc2Against.y), Vector3(vc2Out.x, 0.0, vc2Out.y), true)
+	var vc2Push: Vector2 = (Vector2(vc3Kept.x, vc3Kept.z) - vc2Against) * _your_share(objCar)
+	# Your own speed into it may all go; what it adds to yours is only a push.
+	vc2Push = vc2Push.limit_length(maxf(FLT_NUDGE_MOST, -vc2Used.dot(vc2Out)))
+	var vc2Change: Vector2 = vc2Used + vc2Push - vc2Yours
+	nodPlayer.nudge(Vector3(vc2Change.x, 0.0, vc2Change.y), objHit)
+
+
+func _knock_both(objCar: TrafficCar, vc2Touch: Vector2, vc2Out: Vector2, fltMeet: float, vc2Yours: Vector2, vc2Theirs: Vector2, objHit: VehicleHit) -> void:
+	var fltShare: float = _your_share(objCar)
 	# Your speed away from it afterwards, and its own towards you: less, or it would run into you again.
 	var fltYours: float = vc2Yours.dot(vc2Out)
 	var fltAfter: float = fltYours + minf(fltMeet * (1.0 + FLT_BOUNCE) * fltShare, FLT_KNOCK_MOST)
@@ -348,7 +394,7 @@ func _knock_both(objCar: TrafficCar, vc2Touch: Vector2, vc2Out: Vector2, fltMeet
 	var fltYourSpin: float = _spin(vc2Touch - objYou.vc2At, vc2Out, fltMeet * fltShare)
 	var fltCarSpin: float = _spin(vc2Touch - objCar.vc2At, -vc2Out, fltMeet * (1.0 - fltShare))
 	var vc2Knock: Vector2 = vc2Out * (fltAfter - fltYours)
-	nodPlayer.knock(Vector3(vc2Knock.x, 0.0, vc2Knock.y), fltYourSpin)
+	nodPlayer.knock(Vector3(vc2Knock.x, 0.0, vc2Knock.y), fltYourSpin, objHit)
 	if objCar.is_long():
 		# Too heavy to be thrown about: it only loses the speed.
 		objCar.driver().fltSpeed = maxf(objCar.fltSpeed + (fltCarAfter - vc2Theirs.dot(vc2Out)) * vc2Out.dot(objCar.vc2Way), 0.0)
