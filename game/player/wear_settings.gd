@@ -29,6 +29,8 @@ const STR_PATH: String = "res://game/player/wear_settings.tres"
 @export_range(0.1, 1.0, 0.05) var fltSlowestFlying: float = 0.65
 
 @export_group("Smoke")
+## It smokes only with more damage than this, percent.
+@export_range(0.0, 100.0, 1.0) var fltSmokeFrom: float = 50.0
 ## Seconds it smokes for after a crash, thinning out all the while.
 @export var fltSmoke: float = 180.0
 

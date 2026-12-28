@@ -22,6 +22,9 @@ const STR_QUALITY_NAMES: Array[String] = ["Automatic", "Full: the desktop's", "L
 const STR_TOUCH_NAMES: Array[String] = ["When the screen is touched", "Always shown", "Off"]
 const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Medium", "High: far view, full detail"]
 const STR_TRAFFIC_NAMES: Array[String] = ["Off", "Fewer cars", "Normal"]
+## How much the view shakes when you hit something, and what that leaves of JuiceSettings.fltShakeDeg.
+const STR_SHAKE_NAMES: Array[String] = ["Off", "Gentle", "Normal"]
+const ARR_SHAKES: Array[float] = [0.0, 0.45, 1.0]
 const STR_REFLECTION_NAMES: Array[String] = ["Off: fastest", "Low", "High: sharper, more signs"]
 ## Actions the player can rebind, with their names on the options screen.
 const DIC_ACTIONS: Dictionary[String, String] = {
@@ -70,6 +73,8 @@ static var intReflections: int = Reflections.LOW
 static var bolMinimap: bool = true
 ## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
 static var intTraffic: int = 2
+## The screen shake (ARR_SHAKES): 0 off, 1 gentle, 2 normal.
+static var intShake: int = 2
 ## What a crash costs besides time: the pizzas you carry, and the vehicle (VehicleWear).
 static var bolCrashPizzas: bool = true
 static var bolCrashDamage: bool = true
@@ -194,6 +199,7 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "reflections", intReflections)
 	objConfig.set_value("view", "traffic", intTraffic)
 	objConfig.set_value("view", "minimap", bolMinimap)
+	objConfig.set_value("view", "shake", intShake)
 	objConfig.set_value("game", "crash_pizzas", bolCrashPizzas)
 	objConfig.set_value("game", "crash_damage", bolCrashDamage)
 	objConfig.set_value("game", "all_vehicles", bolAllVehicles)
@@ -226,6 +232,7 @@ static func load_settings() -> void:
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
+	intShake = clampi(int(objConfig.get_value("view", "shake", intShake)), 0, STR_SHAKE_NAMES.size() - 1)
 	bolMinimap = bool(objConfig.get_value("view", "minimap", bolMinimap))
 	bolCrashPizzas = bool(objConfig.get_value("game", "crash_pizzas", bolCrashPizzas))
 	bolCrashDamage = bool(objConfig.get_value("game", "crash_damage", bolCrashDamage))

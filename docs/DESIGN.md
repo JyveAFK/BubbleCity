@@ -1126,7 +1126,9 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - **Pizza shops**: one in every 3 by 3 districts (`CitySettings.intPizzaSpacing`), a shop or a low
   building's ground floor, with an awning and a glowing slice over the door.
 - **Maps**: pizza shops on both, street names on the full map once zoomed in.
-- **Waypoint and route** (`city_waypoint.gd`, `city_route.gd`): a beam at the door and the way there on the maps. The test
+- **Waypoint and route** (`city_waypoint.gd`, `city_route.gd`): a beam at the door and the way there on the maps. So that it
+  isn't lost among the neon (Jyve, 2026-12-28) bands wind down it, it swells and shrinks, an arrowhead turns over the door, both have dark
+  edges, and it grows with distance (`waypoint_beam.gdshader`; one mesh, one material). The test
   deliveries that were here are real ones now: see "Deliveries".
 - **Open**: parking at pizza shops, several doors to a tower, one-way streets in routes.
 
@@ -1449,7 +1451,8 @@ and `faction_settings.tres` (`game/world/`).
   9 m/s (counts half). Kerbs, bumps and hard braking are not crashes. Each m/s past that is 1.6% damage and 1.5% off
   every pizza you carry, at most 40% and 35%, and the engine is dead for 0.6 to 2.5 seconds.
 - **Damage** adds up to 100% and takes top speed away evenly, down to 40% (65% for the microlight, so it still flies). It never stops you.
-- **Smoke** comes from the engine after a crash, thins out and is gone after 3 minutes, or when it is repaired.
+- **Smoke** comes from the engine after a crash that leaves it with more than 50% damage (`fltSmokeFrom`; Jyve, 2026-12-28). It thins out
+  and is gone after 3 minutes, or as soon as repairs bring the damage down to 50%.
 - **Options card, "Crashes"**: "Spoil the pizzas" and "Damage the vehicle", each on or off. With damage off there is no stall,
   no smoke, and old damage doesn't slow you.
 - **Fuel**: full throttle empties a car in 12 minutes, the hoverbike and jetski in 10; a boost burns double. The
@@ -1646,6 +1649,27 @@ Jyve's go 2026-12-26. Values in `game/world/night_environment.tres`, "Fog" (Godo
   at most, and the end stays, as it hides where the city stops.
 - **Cost**: nothing less is drawn (the same draw calls with and without). Not timed on a real graphics card.
 
+### Effects and feel (as built)
+
+Jyve's go 2026-12-28; tested in Godot in the cloud. `game/juice/`, numbers in `juice_settings.tres`. The effects only watch the
+rest of the game, through its signals.
+
+- **Hits**: sparks and broken bits where you touch, more the harder it was; on the jetski a splash too. From 6 m/s lost at once
+  (where a crash starts) the view shakes for up to 0.7 s, 2.2 degrees at most. "Screen shake" in the options: Off, Gentle
+  or Normal. Off stops only the shaking. Things knocked over throw a few bits.
+- **Jetski**: bobs about 0.1 m up and down when still and skips over the water at speed (`fltBob`, `fltBounce` in its handling).
+- **Garages**: glowing drops run from the nearest pump into the tank and stop when it is full. Spanners and sparks go round a
+  vehicle being repaired, with a flash when it is done.
+- **A delivery**: a card says how it went (PIPING HOT!, JUST IN TIME!, DELIVERED! or DELIVERED LATE), coins fly up from the door
+  and the credits count up as they land; a small burst of confetti and one firework, three if the pizza is still at 80% or more. Kept simple (Jyve, 2026-12-28). Late gets the card
+  and a lower sound, no fireworks.
+- **Pizza steam**: rises off the pizzas you carry. How hot they are (on average) shows in how high and thick the steam is, never in its colour.
+  It comes from the part of a model named `Delivery`.
+- **Riding**: wheels throw up spray on wet roads (car and bicycle, not under cover); the view widens by up to 11 degrees between 7 and
+  42 m/s; a car passed within 1.3 m at 10 m/s or more whooshes, unless you hit it.
+- **Web and phones**: 40% of the particles (`QualitySettings.fltEffects`). Everything is made when the world starts, so `CityWarmup`
+  gets it ready behind the loading cover. All the bursts, the steam and the spray share three materials (two shaders). Don't make particles or materials in play.
+
 ### Web, phones and touch (as built)
 
 Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The desktop look stays as it was.
@@ -1662,7 +1686,7 @@ Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The d
   - The title loads the world's scripts and scene in small pieces behind the menu. Loading them on another thread hangs in a browser.
   - The cover then stays until no frame has stood out for 1.5 seconds, for at most 8 (`LoadingCover.fltSettle`). Desktop does not wait.
 - **Few shaders** (Jyve, 2026-12-28; `WebLooks`, `game/web/`): each shader takes a graphics card in a browser half a second or so to prepare, which came to over 90 s on Jyve's machine. Desktop is untouched: all of this is for the Compatibility renderer only.
-  - *Shared shaders*: one for the buildings' stone, metal and struts; one for the city's plain surfaces, the far ground and flood water; one for trees and their impostors; one for smoke, spray, foam, steam and the waypoint's beam. A whole number or a switch on the material says which it is. The ordinary see-through particles of a `StandardMaterial3D` are turned into the last by themselves. The vehicles, the news barriers and the sail all use the same kind of `StandardMaterial3D` (`WebLooks.solid`).
+  - *Shared shaders*: one for the buildings' stone, metal and struts; one for the city's plain surfaces, the far ground and flood water; one for trees and their impostors; one for smoke, spray, foam, steam and fuel drops. A whole number or a switch on the material says which it is. The ordinary see-through particles of a `StandardMaterial3D` are turned into the last by themselves. The vehicles, the news barriers and the sail all use the same kind of `StandardMaterial3D` (`WebLooks.solid`).
   - *Nothing there is lit that need not be*: foam, spray and steam take the brightness of the sky and the moon or Sun from `CityNight`, but a street lamp no longer lights them.
   - *One mix of lights*: a black lamp and a black spotlight reach everything, so there is always at least one of each and the renderer never needs another mix. They add no light. The most lights on one thing is 9 there (`project.godot`), so no real lamp is pushed out.
   - *Skipped*: Godot 4.8 also prepares four shaders for each new one that it never draws with (fixed in 4.9: godotengine/godot#124566). In a browser `WebLooks.skip_unused` gives it empty ones instead. It is only on for Godot 4.8, and must go when the project moves on. With it on, nothing may use lightmaps on the web.

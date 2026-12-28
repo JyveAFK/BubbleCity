@@ -394,6 +394,27 @@ def shop_door():
     return out
 
 
+def whoosh():
+    """A car going by a hand's breadth away: air that swells, brightens and drops off."""
+    n = int(0.75 * RATE)
+    t = np.arange(n) / n
+    swell_in = np.interp(t, (0.0, 0.32, 0.45, 1.0), (0.0, 0.8, 1.0, 0.0)) ** 2.2
+    bright = np.interp(t, (0.0, 0.4, 1.0), (0.1, 1.0, 0.0)) ** 1.5
+    return (noise(0.75, band(140, 700, -0.5)) * (1 - 0.5 * bright) + 0.7 * noise(0.75, band(700, 3200, -0.5)) * bright) * swell_in
+
+
+def delivered():
+    """A run up of bells to a bright chord, and coins."""
+    out = silence(2.4)
+    for i, f in enumerate((784, 988, 1175, 1568)):
+        lay(out, bell(0.9, f, 0.22), i * 0.09, 0.5)
+    for f in (1568, 1976, 2349):
+        lay(out, bell(1.8, f, 0.5), 0.4, 0.42)
+    for _ in range(26):
+        lay(out, bell(0.12, rng.uniform(3200, 7200), 0.02), 0.5 + rng.random() * 0.9, rng.uniform(0.04, 0.16))
+    return out * np.minimum(np.arange(out.size)[::-1] / RATE / 0.3, 1)
+
+
 def far_away(x, seconds):
     out = np.concatenate([x, silence(seconds)])
     return echo(out, 3.0, 1.6, 200, 1600) * np.minimum(np.arange(out.size)[::-1] / RATE / 1.5, 1)
@@ -415,9 +436,9 @@ BEDS = {"rain_light": rain_light, "rain_heavy": rain_heavy, "city_hum": city_hum
     "gothic": gothic, "fringe": fringe, "open": open_park, "country": country, "waterfront": waterfront, "birds": birds,
     "drains": drains, "subway": subway, "industrial": None, "corporate": None}
 CLOSE = {"neon": neon, "steam": steam, "club": None, "till": till, "shop_bell": shop_bell, "shop_door": shop_door, "news": news,
-    "siren_wail": siren_wail, "siren_two_tone": siren_two_tone}
+    "siren_wail": siren_wail, "siren_two_tone": siren_two_tone, "whoosh": whoosh, "delivered": delivered}
 # Played once, not round and round.
-ONCE = ("till", "shop_bell", "shop_door", "news", "siren_wail", "siren_two_tone")
+ONCE = ("till", "shop_bell", "shop_door", "news", "siren_wail", "siren_two_tone", "whoosh", "delivered")
 
 
 # ---------------------------------------------------------------- files

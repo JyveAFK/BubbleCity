@@ -25,3 +25,4 @@ fltAmbient = 1.25
 intSignLamps = 6
 fltRain = 0.5
 fltTraffic = 0.5
+fltEffects = 0.4

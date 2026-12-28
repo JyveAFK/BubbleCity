@@ -38,6 +38,7 @@ Parts move if they are separate objects with these names, each with its origin w
 | anything with `wheel` in it | spins, and the front ones steer (car and bicycle; not if it also has `steering` in it) |
 | `LegL`, `LegR`, `ArmL`, `ArmR` | swing as you walk, swim and climb; origins at the hips and shoulders |
 | `Rider` | only shown while you are on. Without one, the placeholder's rider sits there; an empty named `Rider` leaves it out |
+| `Delivery` | the pizza box or bag: the steam rises from the middle of its top, or from an empty by this name. Without one, it rises from where the placeholder's is |
 | `Headlight` | an empty here says where the headlight shines from. A light of your own by this name is used as it is. Without either, it shines from where the placeholder's does |
 | `Trike`, `Propeller` | the microlight's pod, which swings under the wing, and its propeller |
 

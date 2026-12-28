@@ -106,7 +106,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_landmark_area_mesh.gd`: builds the parts of the whole landmark districts (timber houses, slum towers, fairground rides, container homes, refinery plant), one function each (M6).
 - `city_garage_mesh.gd`: builds the garages: canopy, pumps, tall sign, shop and the open repair bay. Called by `city_blockout.gd`. Water garages too, pier and all (`_build_on_water`).
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.
-- `city_waypoint.gd`: where you are heading (a spot clicked on a map, or an address): the beam, and the route and pin for the maps.
+- `city_waypoint.gd`: where you are heading (a spot clicked on a map, or an address): the beam (`waypoint_beam.gdshader`), and the route and pin for the maps.
 - `city_delivery.gd`: the deliveries: the orders waiting at the pizza place (`arrOffers`), the ones you carry (`arrOrders`; `doors()` for the maps), handing them over, your credits. G, only with `bolDebugTools` on the World node, hands you one near you. `delivery_order.gd`: one order (time left, pizza, saving it). `delivery_settings.gd` (+ `delivery_settings.tres`): distances, times, cooling, pay and tips, and the sums.
 - `city_factions.gd`: the six factions, which peoples they are, their rivals and how well each likes you (`delivered_to`, `price_text`). `faction_settings.gd` (+ `faction_settings.tres`): what a delivery is worth, and prices and times by standing.
 - `garage_service.gd`: being at a garage or service station: filling up, repairs, their price and time (`start_job`, `nearest`, `cheapest`), its signs and lights. `garage_settings.gd` (+ `garage_settings.tres`): the usual prices and times.
@@ -150,6 +150,15 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `traffic_settings.gd` (+ `traffic_settings.tres`): how much traffic through the night, speeds, the bands (`traffic_band.gd`).
 - `traffic_lights.gd`: when each light is green, from one clock; the lamps' shader and the drivers do the same sums.
 
+## game/juice/ (effects and feel)
+
+- `game_juice.gd`: the hub. Watches the signals of the others (`VehicleWear.bumped`, `CityTraffic.you_hit`, `StreetThings.knocked_over`, `CityDelivery.delivered`) and sets off what follows; they know nothing of it.
+- `juice_settings.gd` (+ `juice_settings.tres`): every number: hits, shake, widening, spray, steam, near misses, the delivery card, sounds.
+- `juice_bursts.gd`: particles that go off once at a spot (`play`): sparks, bits, splash, confetti, fireworks, flash. Also makes the steam and the wheel spray (`make_steam`, `make_wheel_spray`). All made at the start, for `city_warmup.gd`.
+- `ride_trail.gd`: carries the steam and the spray along with you. `view_feel.gd`: the shaking and the widening view.
+- `garage_show.gd`: fuel drops from pump to tank, spanners and sparks round a repair, and its flash. `near_miss.gd`: the whoosh of a car you just miss.
+- `delivery_fuss.gd`: the card on the screen when you deliver: words, coins, credits counting up.
+
 ## game/sound/ (what the city sounds like, M9)
 
 - `city_sound.gd`: the background: rain, city hum, a loop for each kind of area, wind, water, crickets, dawn birds, drains, subway, faded into each other by where the camera is. Makes the "City" and "Rain" buses (into "Effects").
@@ -168,7 +177,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/world/load_timings.gd`: prints how long each loading step took, and on the web and phones the long frames in play, as lines starting with `[Timing]` (the browser's developer console).
 - `game/world/city_warmup.gd`: on the web and phones, draws every material once behind the loading cover, so no shader is prepared in play. A material that is not in the world's nodes at the start must be added there.
 - `game/web/web_looks.gd` (`WebLooks`): on the web and phones only, keeps the number of shaders down: swaps ours for ones that do several jobs (`dicSwaps`), turns particle and plain materials into the effects one, keeps one mix of lights, and leaves out the shaders Godot 4.8 prepares but never uses.
-- `game/web/*_web.gdshader`: those shaders. `building_web` (stone, metal, struts), `surface_web` (the city's plain surfaces, the far ground, flood water), `tree_web` (tree and impostor), `effects_web` (smoke, spray, foam, steam, the waypoint's beam). Desktop uses the separate ones; what both draw is in the `.gdshaderinc` next to those, so change the look there (trees: in both files).
+- `game/web/*_web.gdshader`: those shaders. `building_web` (stone, metal, struts), `surface_web` (the city's plain surfaces, the far ground, flood water), `tree_web` (tree and impostor), `effects_web` (smoke, spray, foam, steam, fuel drops). Desktop uses the separate ones; what both draw is in the `.gdshaderinc` next to those, so change the look there (trees: in both files).
 - `game/world/colour.gdshaderinc`: makes the shaders' colours come out the same in the web's renderer (Compatibility) as on desktop. Every shader of ours that sets ALBEDO or EMISSION from a linear colour goes through it.
 - `game/settings/saved_game.gd`: the one saved game (written at the break, carried on by the title's Continue).
 - `game/ui/phone/`: the phone (Tab), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_orders_app.gd` (taking orders, and the ones you carry), `phone_map_app.gd`, `phone_vehicles_app.gd` (bringing vehicles, their fuel and damage, paying at a garage, the way to one), `phone_factions_app.gd` (the bar graph of your standing).
@@ -191,6 +200,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the walled blocks: how often, `fltWalledBlocks` in `city_settings.tres`, "Peoples"; sizes, heights and layout, `city_walled_blocks.gd`; a people's house tops, arch and gate towers, `_roof`, `_arch_line` and `_gate_tops` in `city_walled_mesh.gd`.
 - Change the bridges and gate towers: how often, `fltBridgedBlocks` and `fltGateTowers` in `city_settings.tres`, "Peoples"; where, sizes and room over the road (`FLT_CLEAR`), `city_crossings.gd`; looks, `city_crossing_mesh.gd`.
 - Change what deliveries pay, how long you have or how fast a pizza cools: `game/world/delivery_settings.tres`. Spoil a pizza some other way: `CityDelivery.spoil`.
+- Change the effects (sparks, shake, steam, spray, near misses, the delivery card): `game/juice/juice_settings.tres`; how a burst looks, `juice_bursts.gd`; how many particles on the web and phones, `fltEffects` in `light_quality.tres`. The jetski's bob and bounce: `game/player/handling/jetski.tres`.
 - Change crashes, damage, smoke or how long a tank lasts: `game/player/wear_settings.tres`. Garage prices: `game/world/garage_settings.tres`. What factions pay attention to: `game/world/faction_settings.tres`. How many garages: `fltGarages` and `fltWaterGarages` in `city_settings.tres`.
 - Change the gaps between buildings: `fltBuildingGap` in each `CityDistrictStyle` (built-in values in `city_district_style.gd`, or `city_settings.tres`, "Styles", after "Fill the styles with the built-in values"); how it is cut, `CityLayout._widen_gaps`.
 - Change where roundabouts stand: `corner_junction`, `avenue_crossing` and `rings_near` (one where several would overlap) in `city_layout.gd`.

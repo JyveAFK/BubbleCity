@@ -31,7 +31,8 @@ const FLT_BACK_OFF: float = 8.0
 @export_group("Floating")
 @export var fltSpring: float = 40.0
 @export var fltDamper: float = 9.0
-@export var fltBob: float = 0.06                # metres up and down when still
+@export var fltBob: float = 0.11                # metres up and down when still
+@export var fltBounce: float = 0.16             # metres it skips up off the waves at top speed
 @export var fltNoseUpDeg: float = 7.0           # at top speed
 
 @export_group("Setup")
@@ -198,10 +199,15 @@ func _pose(fltDelta: float) -> void:
 	var fltShare: float = clampf(absf(fltSpeed) / fltMaxSpeed, 0.0, 1.0)
 	_fltBank = lerpf(_fltBank, -_fltSteerSmooth * deg_to_rad(fltBankDeg) * lerpf(0.25, 1.0, fltShare), _ease(6.0, fltDelta))
 	_fltNose = lerpf(_fltNose, deg_to_rad(fltNoseUpDeg) * (fltShare + 0.4 * maxf(fltThrottle, 0.0) * (1.0 - fltShare)), _ease(3.0, fltDelta))
-	# Slow swell when still, quick chop at speed.
+	# Slow swell when still: two waves that never quite meet, so it doesn't look like a machine.
+	var fltSwell: float = sin(_fltTime * 1.7) * 0.7 + sin(_fltTime * 1.07 + 0.8) * 0.3
+	# At speed it skips over the waves: up and slapped down again, nose first up, with a quick chop on top.
+	var fltSkip: float = absf(sin(_fltTime * 4.6)) * (0.75 + 0.25 * sin(_fltTime * 1.9))
 	var fltChop: float = sin(_fltTime * 13.0) * 0.6 + sin(_fltTime * 19.7) * 0.4
-	nodModel.position.y = sin(_fltTime * 1.7) * fltBob * (1.0 - fltShare * 0.7) + (0.1 + fltChop * 0.035) * fltShare
-	nodModel.rotation = Vector3(_fltNose + sin(_fltTime * 1.3) * 0.025 + fltChop * 0.012 * fltShare, 0.0, _fltBank + sin(_fltTime * 1.05) * 0.035)
+	var fltHop: float = fltBounce * fltShare * fltShare if bolAfloat else 0.0
+	nodModel.position.y = fltSwell * fltBob * (1.0 - fltShare * 0.7) + (0.06 + fltChop * 0.03) * fltShare + fltSkip * fltHop
+	nodModel.rotation = Vector3(_fltNose + sin(_fltTime * 1.3) * 0.045 * (1.0 - fltShare) + fltChop * 0.012 * fltShare + cos(_fltTime * 4.6) * signf(sin(_fltTime * 4.6)) * fltHop * 0.3,
+		0.0, _fltBank + sin(_fltTime * 1.05) * 0.055 * (1.0 - fltShare * 0.6))
 
 
 static func _ease(fltRate: float, fltDelta: float) -> float:

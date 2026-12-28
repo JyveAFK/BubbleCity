@@ -251,7 +251,12 @@ func _want(matIn: Material, bolMany: bool, strUser: String = "the districts") ->
 ## How particles move is a program too, one for each set of switches of their process material.
 func _want_particles(nodFrom: GPUParticles3D) -> void:
 	var matLook: Material = nodFrom.draw_pass_1.surface_get_material(0) if nodFrom.draw_pass_1 != null else null
-	if matLook == null or not _is_new("particles %s %s" % [_key(matLook), _key(nodFrom.process_material)]):
+	if matLook == null or nodFrom.process_material == null:
+		return
+	# Either being new will do: drawing one of them makes both.
+	var bolNewLook: bool = _is_new("particles " + _key(matLook))
+	var bolNewFlow: bool = _is_new("flow " + _key(nodFrom.process_material))
+	if not bolNewLook and not bolNewFlow:
 		return
 	var nodOut: GPUParticles3D = GPUParticles3D.new()
 	nodOut.amount = 1

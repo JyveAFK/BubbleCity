@@ -45,6 +45,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resSound: SoundSettings
 ## What stands on the streets and walls. Left empty: res://game/world/street/street_settings.tres.
 @export var resStreet: StreetSettings
+## Sparks, shaking, steam and the like. Left empty: res://game/juice/juice_settings.tres.
+@export var resJuice: JuiceSettings
 ## The scene's sun (or moon) and its WorldEnvironment.
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
@@ -90,6 +92,8 @@ var nodNews: CityNews
 var objFactions: CityFactions
 var nodWear: VehicleWear
 var nodGarages: GarageService
+## What makes it all react: sparks, screen shake, steam, the fuss when you deliver.
+var nodJuice: GameJuice
 ## Your pizza place, where the breaks between shifts are, and the break's screen.
 var nodHome: CityHome
 var nodBreak: BreakScreen
@@ -323,6 +327,12 @@ func _ready() -> void:
 	add_child(nodGarages)
 	nodGarages.nodNews = nodNews
 	nodGarages.setup(resGarage, nodOrigin, nodStreamer, nodPlayer, nodDelivery, nodWear)
+	if resJuice == null:
+		resJuice = JuiceSettings.load_shared()
+	nodJuice = GameJuice.new()
+	nodJuice.name = "Juice"
+	add_child(nodJuice)
+	nodJuice.setup(resJuice, nodPlayer, nodCamera, nodOrigin, nodWear, nodTraffic, nodStreetThings, nodDelivery, nodGarages, nodWeather, nodRain)
 	if not dicSaved.is_empty():
 		bolHasSave = true
 		_teleport(float(dicSaved["x"]), float(dicSaved["z"]))
@@ -430,6 +440,7 @@ func _make_ui() -> void:
 	nodDials.name = "Dials"
 	nodDials.setup(nodPlayer, nodWear)
 	nodLayer.add_child(nodDials)
+	nodJuice.make_ui(nodLayer)
 	nodTouch = TouchControls.new()
 	nodTouch.name = "TouchControls"
 	nodLayer.add_child(nodTouch)

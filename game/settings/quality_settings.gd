@@ -52,6 +52,8 @@ const STR_SHARED: String = "res://game/settings/light_quality.tres"
 ## The share of the rain's streaks, and of the other cars.
 @export_range(0.0, 1.0, 0.05) var fltRain: float = 0.5
 @export_range(0.0, 1.0, 0.05) var fltTraffic: float = 0.5
+## The share of the sparks, steam, spray, confetti and the like (GameJuice).
+@export_range(0.1, 1.0, 0.05) var fltEffects: float = 0.4
 
 
 static func load_shared() -> QualitySettings:

@@ -45,4 +45,6 @@ extends VehicleHandling
 ## How far the nose lifts at top speed, degrees.
 @export_range(0.0, 40.0, 0.5) var fltNoseUpDeg: float = 7.0
 ## How far it bobs up and down when still, metres.
-@export_range(0.0, 0.5, 0.01) var fltBob: float = 0.06
+@export_range(0.0, 0.5, 0.01) var fltBob: float = 0.11
+## How far it skips up off the waves at top speed, metres.
+@export_range(0.0, 0.6, 0.01) var fltBounce: float = 0.16

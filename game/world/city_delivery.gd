@@ -13,6 +13,9 @@ extends Node
 ##
 ## With World.bolDebugTools on, G hands you an order near you, wherever you are.
 
+## One handed over: the order, its pay and tip, and what it did to your standing, in words. DeliveryFuss shows it.
+signal delivered(objOrder: DeliveryOrder, vc2iPay: Vector2i, strStanding: String)
+
 ## This close to the door you can hand it over, metres (along the ground, and up or down): from the
 ## road beside the pavement will do. In a vehicle you have to stop, or nearly, metres a second.
 const FLT_ARRIVE: float = 9.0
@@ -267,14 +270,12 @@ func _deliver(intWhich: int) -> void:
 	intShiftDone += 1
 	if objOrder.is_late():
 		intShiftLate += 1
-		nodPlayer.say("Delivered %s: %d credits  ·  %s" % [objOrder.left_text(), vc2iPay.x, strStanding], 7.0)
-	else:
-		nodPlayer.say("Delivered in time, pizza %.0f%%: %d credits + %d tip  ·  %s" % [objOrder.fltQuality, vc2iPay.x, vc2iPay.y, strStanding], 7.0)
 	print("[CityDelivery] %s: %s, pizza %.0f%%, %d + %d credits, %s" % [objOrder.objAddress.strAddress, objOrder.left_text(), objOrder.fltQuality,
 		vc2iPay.x, vc2iPay.y, strStanding])
 	if nodWaypoint.target() == objOrder.objAddress:
 		nodWaypoint.clear()
 	_head_on()
+	delivered.emit(objOrder, vc2iPay, strStanding)
 
 
 ## Heads for the order with the least time left, or home with none; not if you have a waypoint of

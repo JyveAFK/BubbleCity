@@ -1,6 +1,6 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic), what crashes cost, the fly camera's mouse look, and
+## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic, screen shake), what crashes cost, the fly camera's mouse look, and
 ## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
 ## Adapted from SolarPunkGlider's options card.. "All vehicles and boxes" lends you everything (CourierKit).
 
@@ -72,6 +72,10 @@ func _ready() -> void:
 	nodLeft.add_child(Ui.row("Traffic", Ui.options(GameSettings.STR_TRAFFIC_NAMES, GameSettings.intTraffic,
 		func(intIndex: int) -> void:
 			GameSettings.intTraffic = intIndex
+			_changed())))
+	nodLeft.add_child(Ui.row("Screen shake", Ui.options(GameSettings.STR_SHAKE_NAMES, GameSettings.intShake,
+		func(intIndex: int) -> void:
+			GameSettings.intShake = intIndex
 			_changed())))
 	nodLeft.add_child(Ui.row("Touch buttons", Ui.options(GameSettings.STR_TOUCH_NAMES, GameSettings.intTouch,
 		func(intIndex: int) -> void:

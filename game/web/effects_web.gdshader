@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-// The web and phones only (WebLooks): smoke, spray, foam, steam and the waypoint's beam in one shader, as each shader more
+// The web and phones only (WebLooks): smoke, spray, foam, steam and fuel drops in one shader, as each shader more
 // takes seconds to prepare in a browser. None of it is what lamps would light has the light of the time of
 // day instead (lit).
 
