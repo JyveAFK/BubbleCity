@@ -61,7 +61,7 @@ static func name_of(intPeople: int) -> String:
 
 ## Turns one block of the district into a walled block, if it is meant to have one.
 static func plan(objData: CityCellData, objLayout: CityLayout) -> void:
-	if objData.intArea >= 0 or not objData.arrLowSites.is_empty() or not walled_here(objLayout, objData.vc2iCell):
+	if objData.intArea >= 0 or not objData.arrLowSites.is_empty() or CityHomes.is_homes(objData.intStyle) or not walled_here(objLayout, objData.vc2iCell):
 		return
 	var resOverride: CityCellOverride = objLayout.cell_override(objData.vc2iCell)
 	# [roll, block], tried from the lowest roll.

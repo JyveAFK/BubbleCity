@@ -84,7 +84,7 @@ static func near(objData: CityCellData, vc2At: Vector2, fltMargin: float) -> boo
 # ---------------------------------------------------------------- where they stand
 
 static func plan(objData: CityCellData, objLayout: CityLayout) -> void:
-	if objData.intArea >= 0 or not objData.arrLowSites.is_empty():
+	if objData.intArea >= 0 or not objData.arrLowSites.is_empty() or CityHomes.is_homes(objData.intStyle):
 		return
 	var bolGate: bool = gate_here(objLayout, objData.vc2iCell)
 	var bolBridges: bool = bridged_here(objLayout, objData.vc2iCell)

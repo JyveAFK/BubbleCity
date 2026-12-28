@@ -21,7 +21,7 @@ extends Resource
 @export_range(0.0, 1.0) var fltRoundness: float = 0.5
 ## A CityDistrictStyle.Style, for districts whose middle is in the area. An airport still wins.
 @export_enum("As generated:-1", "Corporate core:0", "Eixample grid:1", "Gothic quarter:2", "Mixed fringe:3",
-	"Open / plaza:4", "Waterfront:5", "Industrial area:6") var intStyle: int = -1
+	"Open / plaza:4", "Waterfront:5", "Industrial area:6", "Suburb:7", "Keys homes:8") var intStyle: int = -1
 ## Whose neighbourhood it is (CityPeople.Kind): most of its buildings are theirs.
 @export_enum("As generated:-1", "Humans:0", "Dwarves:1", "Elves:2", "High elves:3", "Gnomes:4", "Goblins:5", "Trolls:6",
 	"Orcs:7", "Dark elves:8", "Undead:9", "Dark order:10", "Mindflayers:11", "Otherworlders:12") var intPeople: int = -1

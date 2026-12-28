@@ -5,10 +5,10 @@ extends Resource
 ## profile. CitySettings.arrStyles holds one per Style, in order; a CityCellOverride can
 ## change some of them for one district.
 
-enum Style { CORE, EIXAMPLE, GOTHIC, FRINGE, OPEN, WATERFRONT, INDUSTRIAL }
+enum Style { CORE, EIXAMPLE, GOTHIC, FRINGE, OPEN, WATERFRONT, INDUSTRIAL, SUBURB, KEYS }
 
 const STR_STYLE_NAMES: Array[String] = ["Corporate core", "Eixample grid", "Gothic quarter", "Mixed fringe",
-	"Open / plaza", "Waterfront", "Industrial area"]
+	"Open / plaza", "Waterfront", "Industrial area", "Suburb", "Keys homes"]
 
 @export var strName: String = "Style"
 ## The block slabs' (pavements') tint in the blockout and on the map.
@@ -178,6 +178,39 @@ static func default_for(intStyle: int) -> CityDistrictStyle:
 			resStyle.fltParkChance = 0.01
 			resStyle.fltHeightMin = 10.0
 			resStyle.fltHeightMax = 32.0
+			resStyle.fltSkyscraperChance = 0.0
+			resStyle.fltFantasyAmount = 0.1
+		Style.SUBURB:
+			# Single-storey houses in yards, two deep in a long block (CityHomes). Only where an area or override says so.
+			resStyle.colTint = Color(0.38, 0.4, 0.36)
+			resStyle.fltBlockSize = 72.0
+			resStyle.fltBlockSizeV = 180.0
+			resStyle.fltAngleJitterDegrees = 6.0
+			resStyle.fltStreetWidth = 9.0
+			resStyle.fltLotSize = 22.0
+			resStyle.fltBuildingGap = 1.3
+			resStyle.fltAlleyChance = 0.0
+			resStyle.fltPlazaChance = 0.0
+			resStyle.fltParkChance = 0.06
+			resStyle.fltHeightMin = 12.0
+			resStyle.fltHeightMax = 16.0
+			resStyle.fltSkyscraperChance = 0.0
+			resStyle.fltFantasyAmount = 0.1
+		Style.KEYS:
+			# Small wooden homes on stilts, on small plots. Only where an area or override says so.
+			resStyle.colTint = Color(0.44, 0.42, 0.36)
+			resStyle.fltBlockSize = 51.0
+			resStyle.fltBlockSizeV = 130.0
+			resStyle.fltBlockJitter = 0.05
+			resStyle.fltAngleJitterDegrees = 10.0
+			resStyle.fltStreetWidth = 8.0
+			resStyle.fltLotSize = 17.0
+			resStyle.fltBuildingGap = 1.3
+			resStyle.fltAlleyChance = 0.0
+			resStyle.fltPlazaChance = 0.0
+			resStyle.fltParkChance = 0.08
+			resStyle.fltHeightMin = 12.0
+			resStyle.fltHeightMax = 14.0
 			resStyle.fltSkyscraperChance = 0.0
 			resStyle.fltFantasyAmount = 0.1
 	return resStyle

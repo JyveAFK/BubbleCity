@@ -46,6 +46,7 @@ const COL_LOTS: Dictionary[int, Color] = {
 	CityCellData.LotType.PARKING: Color(0.13, 0.13, 0.15, 0.02),
 	CityCellData.LotType.CONTAINERS: Color(0.22, 0.22, 0.24, 0.02),
 	CityCellData.LotType.EMPTY: Color(0.2, 0.2, 0.2, 0.0),
+	CityCellData.LotType.HOUSE: Color(0.13, 0.3, 0.12, 0.0),
 }
 ## UV that marks natural ground (hills, mountains, fields): blockout.gdshader draws it rough, not wet.
 const VC2_UV_DRY: Vector2 = Vector2(-1.0, 0.0)
@@ -220,6 +221,9 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 				continue
 			if objLot.intLandmark >= 0:
 				CityLandmarkMesh.build(objData, objLot, objTall, objDetails, objCol)
+				continue
+			if objLot.intType == CityCellData.LotType.HOUSE:
+				CityHomesMesh.build(objData, objLot, objSlabs, objLow, objDetails, objCol)
 				continue
 			var objOut: CityMeshBuilder = objTall if objLot.fltHeight >= FLT_TALL else objLow
 			CityBuildings.building(objData, objLot, objOut, objDetails, objCol)
