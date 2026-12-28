@@ -39,11 +39,7 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 	for intKind: int in range(TrafficModels.ARR_SIZES.size()):
 		var mshSlot: Mesh = resSettings.arrMeshes[intKind] if intKind < resSettings.arrMeshes.size() else null
 		var mshKind: Mesh = OwnModels.traffic(intKind, matCar, matPool, mshSlot, nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
-		var mmsKind: MultiMesh = MultiMesh.new()
-		mmsKind.transform_format = MultiMesh.TRANSFORM_3D
-		mmsKind.use_custom_data = true
-		mmsKind.mesh = mshKind
-		mmsKind.instance_count = INT_MOST
+		var mmsKind: MultiMesh = make_copies(mshKind, INT_MOST)
 		mmsKind.visible_instance_count = 0
 		mmsKind.custom_aabb = AABB(Vector3(-2400.0, -300.0, -2400.0), Vector3(4800.0, 1500.0, 4800.0))
 		var nodKind: MultiMeshInstance3D = MultiMeshInstance3D.new()
@@ -91,6 +87,20 @@ static func make_car_material() -> ShaderMaterial:
 	arrPaints.resize(16)
 	matOut.set_shader_parameter("paints", PackedColorArray(arrPaints))
 	return matOut
+
+
+## Room for this many copies of a vehicle, for the car material's custom data. Each copy is white: without a colour of its own, Godot
+## 4.8's web renderer makes it black, and with it the lamps and windows (fixed in later versions).
+static func make_copies(mshOf: Mesh, intCount: int) -> MultiMesh:
+	var mmsOut: MultiMesh = MultiMesh.new()
+	mmsOut.transform_format = MultiMesh.TRANSFORM_3D
+	mmsOut.use_colors = true
+	mmsOut.use_custom_data = true
+	mmsOut.mesh = mshOf
+	mmsOut.instance_count = intCount
+	for intI: int in range(intCount):
+		mmsOut.set_instance_color(intI, Color.WHITE)
+	return mmsOut
 
 
 ## Draws a car this frame, moving sideways at fltSideways, and its trailer.

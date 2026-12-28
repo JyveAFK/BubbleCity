@@ -91,11 +91,7 @@ func _show(intWanted: int) -> void:
 func _traffic(intKind: int) -> Node3D:
 	var matPool: ShaderMaterial = ShaderMaterial.new()
 	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
-	mmsTraffic = MultiMesh.new()
-	mmsTraffic.transform_format = MultiMesh.TRANSFORM_3D
-	mmsTraffic.use_custom_data = true
-	mmsTraffic.mesh = OwnModels.traffic(intKind, TrafficDraw.make_car_material(), matPool)
-	mmsTraffic.instance_count = 1
+	mmsTraffic = TrafficDraw.make_copies(OwnModels.traffic(intKind, TrafficDraw.make_car_material(), matPool), 1)
 	mmsTraffic.set_instance_transform(0, Transform3D.IDENTITY)
 	var nodOut: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	nodOut.multimesh = mmsTraffic
