@@ -41,6 +41,18 @@ const STR_PATH: String = "res://game/news/news_settings.tres"
 ## Whose drivers race: the name of a band in traffic_settings.tres.
 @export var strRaceBand: String = "Street racers"
 
+@export_group("Flash flood")
+## How deep it gets, metres: the jetski needs about 0.4.
+@export_range(0.2, 0.8, 0.05) var fltFloodDeep: float = 0.5
+## The fastest through it, metres a second: the traffic, your car and the bicycle.
+@export_range(1.0, 20.0, 0.5) var fltFloodTraffic: float = 3.5
+@export_range(1.0, 20.0, 0.5) var fltFloodCar: float = 5.0
+@export_range(1.0, 20.0, 0.5) var fltFloodBicycle: float = 4.0
+
+@export_group("High winds")
+## How fast the gusts tip the microlight's wing, degrees a second. How hard it blows is on the kind.
+@export_range(0.0, 90.0, 1.0) var fltWindRollDeg: float = 26.0
+
 @export_group("Food critic")
 ## The critic's order pays this many times as much if it is in time and the pizza is at least this good,
 ## percent; otherwise it is an ordinary order.

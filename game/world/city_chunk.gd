@@ -30,6 +30,10 @@ const FLT_SUBWAY_RANGE: float = 2000.0
 ## The drains under the streets stop being drawn this far away, metres.
 const FLT_SEWER_RANGE: float = 500.0
 
+## The most edges a blackout's district has, and how far past them it reaches, metres (as in the shaders).
+const INT_DARK_EDGES: int = 16
+const FLT_DARK_GROW: float = 5.0
+
 static var matBlockout: ShaderMaterial
 static var matRoad: ShaderMaterial
 ## The road surface's material from CitySettings.matRoad (null: matRoad). Not the markings.
@@ -43,6 +47,9 @@ static var fltWindows: float = 1.0
 ## The share of streets whose neon is on (CityNight.set_windows): 1 at night, 0 in the day.
 static var fltNeon: float = 1.0
 static var fltClockHour: float = 0.0
+## The blackout (set_dark, set_dark_place).
+static var fltDark: float = 0.0
+static var pckDarkEdges: PackedVector3Array = PackedVector3Array()
 ## Whether the roads show puddles (GameSettings.bolPuddles, the options card).
 static var bolPuddles: bool = true
 ## Small things are drawn out to this share of the distances above (QualitySettings.fltDetailRange).
@@ -375,6 +382,38 @@ static func set_signal_clock(fltSeconds: float) -> void:
 static func set_neon(fltOn: float) -> void:
 	fltNeon = clampf(fltOn, 0.0, 1.0)
 	_building_parameter("neon_on", fltNeon)
+
+
+## How much of the power is gone in the blackout's district, 0 to 1, and which district that is: its edges
+## (power.gdshaderinc), and the height under which the lights stay on. NewsBlackout.
+static func set_dark(fltAmount: float) -> void:
+	fltDark = fltAmount
+	_power_parameter("dark_amount", fltAmount)
+
+
+static func set_dark_place(pckEdges: PackedVector3Array, fltFloor: float) -> void:
+	pckDarkEdges = pckEdges.slice(0, INT_DARK_EDGES)
+	var pckAll: PackedVector3Array = pckDarkEdges.duplicate()
+	pckAll.resize(INT_DARK_EDGES)
+	_power_parameter("dark_edges", pckAll)
+	_power_parameter("dark_count", pckDarkEdges.size())
+	_power_parameter("dark_floor", fltFloor)
+
+
+static func _power_parameter(strName: String, varValue: Variant) -> void:
+	make_materials()
+	matBlockout.set_shader_parameter(strName, varValue)
+	_building_parameter(strName, varValue)
+
+
+## How much power there is at a place in the scene, 0 to 1: the same sum as power_at() in power.gdshaderinc.
+static func power_at(vc3At: Vector3) -> float:
+	if fltDark <= 0.0:
+		return 1.0
+	for vc3Edge: Vector3 in pckDarkEdges:
+		if vc3At.x * vc3Edge.x + vc3At.z * vc3Edge.y > vc3Edge.z + FLT_DARK_GROW:
+			return 1.0
+	return 1.0 - fltDark
 
 
 ## The time every clock on the buildings shows, hours (0 to 24). Kept like the windows.

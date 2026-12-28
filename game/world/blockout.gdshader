@@ -10,6 +10,7 @@ shader_type spatial;
 // when the world shifts.
 
 #include "res://game/world/colour.gdshaderinc"
+#include "res://game/world/power.gdshaderinc"
 
 uniform float glow = 1.0;
 // Natural ground: the same as far_ground.gdshader, so the two meet without a change of shine.
@@ -29,6 +30,8 @@ const float SIGNAL_ALL_RED = 1.5;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
+// How much light a blackout leaves here.
+varying float power;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -39,6 +42,8 @@ float hash12(vec2 p) {
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// The traffic lights round a junction on the district's edge go out together.
+	power = power_at(world_pos, UV.x > 3.0 ? 30.0 : 5.0);
 }
 
 void fragment() {
@@ -70,5 +75,5 @@ void fragment() {
 		ALBEDO *= 1.0 - in_row * in_column * 0.5;
 	}
 	ALBEDO = scene_colour(ALBEDO);
-	EMISSION = scene_colour(emit);
+	EMISSION = scene_colour(emit * power);
 }

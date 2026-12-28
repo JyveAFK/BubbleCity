@@ -43,6 +43,8 @@ var fltPuddles: float = 0.0
 ## Seconds played, for the gusts and for nights that are frozen, whose weather still moves on.
 var fltPlayed: float = 0.0
 var fltFrozenShare: float = 0.0
+## The news wants at least this much rain (a flood), unless the title fixed the weather.
+var fltNewsRain: float = 0.0
 
 
 func setup(resNewSettings: WeatherSettings, nodNewClock: NightClock, intNewChoice: int) -> void:
@@ -76,7 +78,11 @@ func _process(fltDelta: float) -> void:
 	var intKind: int = _kind_at(_share())
 	if intKind != Kind.DRY:
 		intKindNow = intKind
-	fltRain = move_toward(fltRain, _strength(intKind), fltDelta / (resSettings.fltFadeMinutes * 60.0))
+	var fltStrength: float = _strength(intKind)
+	if intChoice == Choice.ANY and fltNewsRain > fltStrength:
+		fltStrength = fltNewsRain
+		intKindNow = Kind.DOWNPOUR
+	fltRain = move_toward(fltRain, fltStrength, fltDelta / (resSettings.fltFadeMinutes * 60.0))
 	if fltRain <= 0.0:
 		intKindNow = Kind.DRY
 	var fltWant: float = resSettings.puddles_at(fltRain)

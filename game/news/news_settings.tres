@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="NewsSettings" load_steps=16 format=3]
+[gd_resource type="Resource" script_class="NewsSettings" load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://game/news/news_settings.gd" id="1_settings"]
 [ext_resource type="Script" path="res://game/news/news_kind.gd" id="2_kind"]
@@ -190,7 +190,51 @@ intOrders = 2
 fltShare = 0.9
 bolLockdown = true
 
+[sub_resource type="Resource" id="blackout"]
+script = ExtResource("2_kind")
+strId = "blackout"
+strShort = "Blackout"
+strTitle = "Blackout in {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.5
+fltNoticeMinutes = 0.0
+vc2LastsMinutes = Vector2(40, 70)
+strBanner = "No windows, no neon, no traffic lights."
+strWhat = "The power is out all over {place}. No windows, no signs, and the traffic lights are dead: every junction is an all-way stop, so look before you cross."
+intReach = 0
+vc2Far = Vector2(150, 700)
+bolBlackout = true
+
+[sub_resource type="Resource" id="flash_flood"]
+script = ExtResource("2_kind")
+strId = "flash_flood"
+strShort = "Flash flood"
+strTitle = "Flash flood in {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.5
+fltNoticeMinutes = 0.0
+vc2LastsMinutes = Vector2(60, 90)
+strBanner = "Cars crawl. Glide over it, or take the jetski."
+strWhat = "The water has come over the banks and into the streets of {place}. Cars crawl through it, a hoverbike glides over it, and a jetski can take the road."
+intReach = 0
+vc2Far = Vector2(200, 1500)
+fltTraffic = 0.6
+bolFlood = true
+
+[sub_resource type="Resource" id="high_winds"]
+script = ExtResource("2_kind")
+strId = "high_winds"
+strShort = "High winds"
+strTitle = "High winds across the city"
+fltHourFrom = 21.5
+fltHourTo = 4.0
+vc2LastsMinutes = Vector2(80, 120)
+strBanner = "Keep the microlight on the ground, if you can."
+strWhat = "A gale is blowing across the city. It carries a microlight off its course, tips its wing and throws it about, hardest high up. Everything on the ground rides as usual."
+intReach = -1
+fltWind = 9.0
+
 [resource]
 script = ExtResource("1_settings")
-arrKinds = Array[ExtResource("2_kind")]([SubResource("late_match"), SubResource("jam"), SubResource("closed_bridge"), SubResource("fuel_shortage"), SubResource("rival_closed"), SubResource("food_critic"), SubResource("checkpoints"), SubResource("subway_strike"), SubResource("street_race"), SubResource("festival"), SubResource("turf_dispute"), SubResource("lockdown")])
+arrKinds = Array[ExtResource("2_kind")]([SubResource("late_match"), SubResource("jam"), SubResource("closed_bridge"), SubResource("fuel_shortage"), SubResource("rival_closed"), SubResource("food_critic"), SubResource("checkpoints"), SubResource("subway_strike"), SubResource("street_race"), SubResource("festival"), SubResource("turf_dispute"), SubResource("lockdown"), SubResource("blackout"), SubResource("flash_flood"), SubResource("high_winds")])
 sndChime = ExtResource("3_chime")

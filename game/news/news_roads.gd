@@ -10,7 +10,11 @@ static var _objMutex: Mutex = Mutex.new()
 var arrClosures: Array[NewsClosure] = []
 var arrJams: Array[NewsEvent] = []
 var arrRaces: Array[NewsEvent] = []
+var arrDark: Array[NewsEvent] = []
+var arrFloods: Array[NewsEvent] = []
 var fltJamCost: float = 6.0
+## The traffic goes no faster than this through a flood, metres a second.
+var fltFloodSpeed: float = 3.5
 ## Goes up with each new one.
 var intVersion: int = 0
 
@@ -31,7 +35,7 @@ static func set_current(objNew: NewsRoads) -> void:
 
 ## Whether nothing has changed on the roads.
 func is_quiet() -> bool:
-	return arrClosures.is_empty() and arrJams.is_empty() and arrRaces.is_empty()
+	return arrClosures.is_empty() and arrJams.is_empty() and arrRaces.is_empty() and arrDark.is_empty() and arrFloods.is_empty()
 
 
 ## Whether the way depends on what you ride.
@@ -66,6 +70,21 @@ func is_jammed(intClass: int, fltX: float, fltZ: float) -> bool:
 func is_race(fltX: float, fltZ: float, vc2Way: Vector2) -> bool:
 	for objEvent: NewsEvent in arrRaces:
 		if objEvent.is_race_way(fltX, fltZ, vc2Way):
+			return true
+	return false
+
+
+## Whether the traffic lights at a junction there are out.
+func is_dark(fltX: float, fltZ: float) -> bool:
+	for objEvent: NewsEvent in arrDark:
+		if objEvent.holds(fltX, fltZ):
+			return true
+	return false
+
+
+func is_flooded(fltX: float, fltZ: float) -> bool:
+	for objEvent: NewsEvent in arrFloods:
+		if objEvent.holds(fltX, fltZ):
 			return true
 	return false
 
