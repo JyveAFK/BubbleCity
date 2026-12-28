@@ -54,10 +54,13 @@ func pay_for(fltRoad: float) -> int:
 	return roundi(fltPayBase + fltRoad * 0.01 * fltPayPer100)
 
 
-## What an order pays if it is handed over now: the pay, and the tip (0 when it is late).
+## What an order pays if it is handed over now: the pay, and the tip with the critic's bonus in it (0 when it is late).
 func pay_now(objOrder: DeliveryOrder) -> Vector2i:
 	if not objOrder.is_late():
-		return Vector2i(objOrder.intPay, roundi(float(objOrder.intPay) * fltTip * objOrder.fltQuality * 0.01))
+		var fltMore: float = fltTip * objOrder.fltTipTimes * objOrder.fltQuality * 0.01
+		if objOrder.fltBonusTimes > 0.0 and objOrder.fltQuality >= objOrder.fltPerfect:
+			fltMore += objOrder.fltBonusTimes
+		return Vector2i(objOrder.intPay, roundi(float(objOrder.intPay) * fltMore))
 	var fltLate: float = clampf(-objOrder.left() / maxf(objOrder.fltLimit, 1.0), 0.0, 1.0)
 	return Vector2i(maxi(roundi(float(objOrder.intPay) * lerpf(fltLatePay, fltLatestPay, fltLate)), 1), 0)
 

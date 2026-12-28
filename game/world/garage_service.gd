@@ -52,6 +52,8 @@ var nodPlayer: CityPlayer
 var nodDelivery: CityDelivery
 var nodWear: VehicleWear
 var objFactions: CityFactions
+## The news, or null: a fuel shortage.
+var nodNews: CityNews = null
 
 ## The garages in the districts that are built, by "x,z".
 var dicStops: Dictionary[String, Stop] = {}
@@ -117,11 +119,18 @@ func why_not(intWhich: int) -> String:
 		return "No repairs here"
 	if _amount(intWhich) <= 0.0:
 		return "Tank is full" if intWhich == Job.FUEL else "No damage"
+	if intWhich == Job.FUEL and is_dry(objHere):
+		return "The pumps are dry"
 	if intWhich == Job.FUEL and not bolAtPumps:
 		return "Stop at the pumps"
 	if intWhich == Job.REPAIR and not bolAtBay:
 		return "Ride into the dock" if objHere.on_water() else "Stop at the repair bay"
 	return "" if nodDelivery.intCredits > 0 else "No credits"
+
+
+## Whether a garage has no fuel just now.
+func is_dry(objStop: Stop) -> bool:
+	return nodNews != null and nodNews.is_dry(objStop.fltX, objStop.fltZ)
 
 
 func start_job(intWhich: int) -> void:
@@ -190,7 +199,7 @@ func _amount(intWhich: int) -> float:
 func _unit_price(intWhich: int) -> float:
 	var fltTimes: float = objFactions.price_times(objHere.intFaction) if objHere != null else 1.0
 	if intWhich == Job.FUEL:
-		return resSettings.fltFuelPrice * fltTimes
+		return resSettings.fltFuelPrice * fltTimes * (nodNews.fuel_times() if nodNews != null else 1.0)
 	return resSettings.fltRepairPrice * 0.01 * fltTimes * (resSettings.fltBicycle if vehicle() == CityPlayer.Mode.BICYCLE else 1.0)
 
 

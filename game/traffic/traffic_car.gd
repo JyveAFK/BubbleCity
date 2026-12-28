@@ -59,6 +59,14 @@ var fltTwitch: float = 0.0
 var fltDaring: float = 1.0
 var bolOvertakes: bool = false
 
+## Stands in a jam: TrafficJam moves it, not TrafficDriver. How much room it leaves in front, metres.
+var bolJam: bool = false
+var fltJamGap: float = 2.0
+## Which of the rows abreast it stands in there.
+var intJamRow: int = 0
+## Its transform while it stands quite still (TrafficDraw), or null.
+var varStill: Variant = null
+
 # Where it is.
 ## Its road, an Edge's number. While it turns through a junction: the one it is coming from.
 var intEdge: int = -1
@@ -138,6 +146,7 @@ func put_on(objGraph: TrafficGraph, intOnto: int, fltAt: float, fltSideways: flo
 	intStretch = 0
 	fltS = fltAt
 	fltSide = fltSideways
+	varStill = null
 	pose()
 
 
@@ -222,6 +231,8 @@ func height_behind(fltBack: float) -> float:
 ## Its transform from the graph's corner: sat on the road, nose along its way, turned a little while
 ## it moves over.
 func placed(fltSideways: float) -> Transform3D:
+	if varStill != null:
+		return varStill
 	if objPuller != null:
 		var fltFront: float = objPuller.height_behind(TrafficModels.FLT_HITCH)
 		var fltBack: float = objPuller.height_behind(TrafficModels.FLT_HITCH + fltTrail)
@@ -249,6 +260,7 @@ func nose() -> Vector2:
 ## It keeps to the width of its road.
 func knock(vc2Change: Vector2, fltSpinIn: float) -> void:
 	bolKnocked = true
+	varStill = null
 	bolPassing = false
 	fltSpeed += vc2Change.dot(vc2Way)
 	fltSlide = vc2Change.dot(Vector2(-vc2Way.y, vc2Way.x))

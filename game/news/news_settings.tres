@@ -1,0 +1,100 @@
+[gd_resource type="Resource" script_class="NewsSettings" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://game/news/news_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://game/news/news_kind.gd" id="2_kind"]
+[ext_resource type="AudioStream" path="res://game/sound/close/news.ogg" id="3_chime"]
+
+[sub_resource type="Resource" id="late_match"]
+script = ExtResource("2_kind")
+strId = "late_match"
+strShort = "Late match"
+strTitle = "Late match in {place}"
+fltWeight = 1.0
+fltHourFrom = 21.5
+fltHourTo = 0.5
+vc2LastsMinutes = Vector2(60, 80)
+strBanner = "Buses everywhere, and everyone wants pizza."
+strWhat = "A big match has run late and thousands are heading home. Dozens of buses, heavy traffic, and a rush of orders from here with better tips."
+intReach = 1
+vc2Far = Vector2(350, 900)
+fltTraffic = 1.5
+intBuses = 10
+fltTip = 1.6
+intOrders = 3
+fltShare = 0.6
+
+[sub_resource type="Resource" id="jam"]
+script = ExtResource("2_kind")
+strId = "jam"
+strShort = "Main roads jammed"
+strTitle = "Main roads jammed round {place}"
+fltHourFrom = 21.5
+fltHourTo = 1.0
+vc2LastsMinutes = Vector2(70, 90)
+strBanner = "Nothing on four wheels gets through. Take a bike."
+strWhat = "The main roads stand solid: nothing on four wheels gets through. A bike fits between the lanes, and the side streets still move. The jammed roads have bars across them on the map."
+intReach = 1
+vc2Far = Vector2(450, 1100)
+bolJam = true
+
+[sub_resource type="Resource" id="closed_bridge"]
+script = ExtResource("2_kind")
+strId = "closed_bridge"
+strShort = "Bridge closed"
+strTitle = "Bridge closed: {road}"
+fltHourFrom = 21.5
+fltHourTo = 4.0
+vc2LastsMinutes = Vector2(90, 150)
+strBanner = "It's the long way round, or over the water."
+strWhat = "The bridge on {road} is closed to everything on wheels. Go the long way round, or cross by jetski, hoverbike or microlight. The way on your map goes round it."
+intReach = 0
+vc2Far = Vector2(250, 900)
+bolCloses = true
+
+[sub_resource type="Resource" id="fuel_shortage"]
+script = ExtResource("2_kind")
+strId = "fuel_shortage"
+strShort = "Fuel shortage"
+strTitle = "Fuel shortage across the city"
+fltWeight = 0.8
+fltHourFrom = 21.5
+fltHourTo = 3.5
+vc2LastsMinutes = Vector2(100, 150)
+strBanner = "Prices jump and some pumps run dry. Fill up now."
+strWhat = "No tankers tonight. Fuel costs two and a half times as much, and some garages have none at all: those are crossed out on the map. A bicycle needs none."
+intReach = -1
+fltFuel = 2.5
+fltDry = 0.4
+
+[sub_resource type="Resource" id="rival_closed"]
+script = ExtResource("2_kind")
+strId = "rival_closed"
+strShort = "Rival closed"
+strTitle = "Rival pizza place closed for the shift"
+fltWeight = 0.8
+fltNoticeMinutes = 0.0
+bolWholeShift = true
+strBanner = "All their customers are calling you."
+strWhat = "The health inspector has shut the other pizza chain for this shift. All their customers are calling you: more orders than usual wait at the counter, and they pay a little more."
+intReach = -1
+intOrders = 3
+fltPay = 1.2
+
+[sub_resource type="Resource" id="food_critic"]
+script = ExtResource("2_kind")
+strId = "food_critic"
+strShort = "Food critic"
+strTitle = "A food critic is in town"
+fltWeight = 0.8
+fltHourFrom = 21.75
+fltHourTo = 4.0
+vc2LastsMinutes = Vector2(60, 75)
+strBanner = "One mystery order pays a fortune, if it's nearly perfect."
+strWhat = "A food critic is ordering in secret. One mystery order at the counter pays very well, but only if it is in time and the pizza is still nearly perfect. A crash or a slow ride spoils it."
+intReach = -1
+bolCritic = true
+
+[resource]
+script = ExtResource("1_settings")
+arrKinds = Array[ExtResource("2_kind")]([SubResource("late_match"), SubResource("jam"), SubResource("closed_bridge"), SubResource("fuel_shortage"), SubResource("rival_closed"), SubResource("food_critic")])
+sndChime = ExtResource("3_chime")

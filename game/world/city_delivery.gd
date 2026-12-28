@@ -9,6 +9,8 @@ extends Node
 ## then the one with the least time left, then home for more. All the numbers are in
 ## DeliverySettings.
 ##
+## The news (CityNews) can bring more orders, better tips and the food critic's order.
+##
 ## With World.bolDebugTools on, G hands you an order near you, wherever you are.
 
 ## This close to the door you can hand it over, metres (along the ground, and up or down): from the
@@ -32,6 +34,8 @@ var nodWaypoint: CityWaypoint
 var nodHome: CityHome
 ## While it waits at the end of a shift there are no new orders.
 var nodClock: NightClock
+## The news, or null.
+var nodNews: CityNews = null
 
 ## The orders you carry, by number (the first is 1 on the maps); null where there is room.
 var arrOrders: Array[DeliveryOrder] = []
@@ -52,6 +56,8 @@ var bolGuided: bool = false
 var intTask: int = -1
 ## The worker is finding the order G asked for, not ones for the pizza place.
 var bolGo: bool = false
+## The event of the food critic whose order the worker is finding, or null.
+var objCritic: NewsEvent = null
 ## What the worker found.
 var arrFound: Array[DeliveryOrder] = []
 
@@ -163,8 +169,23 @@ func _process(fltDelta: float) -> void:
 	if intTask >= 0 or fltWait > 0.0 or not nodStreamer.first_ring_ready() or not nodHome.bolSearched:
 		return
 	fltWait = FLT_NEXT
-	if not nodClock.bolWaiting and arrOffers.size() < resSettings.intOffers:
-		_start(resSettings.intOffers - arrOffers.size(), false)
+	if nodClock.bolWaiting:
+		return
+	if nodNews != null and nodNews.critic() != null:
+		objCritic = nodNews.critic()
+		_start(1, false)
+	elif arrOffers.size() < wanted():
+		_start(wanted() - arrOffers.size(), false)
+
+
+## The most that ever wait at once: the phone has a row for each.
+func most_offers() -> int:
+	return resSettings.intOffers + (nodNews.most_orders() if nodNews != null else 0)
+
+
+## How many orders should wait at the pizza place now.
+func wanted() -> int:
+	return resSettings.intOffers + (nodNews.more_orders() if nodNews != null else 0)
 
 
 ## The orders you carry get older, and are delivered at their doors.
@@ -258,8 +279,18 @@ func _look_for_you() -> void:
 func _drop_stale(fltDelta: float) -> void:
 	for objOrder: DeliveryOrder in arrOffers.duplicate():
 		objOrder.fltTaken += fltDelta
-		if objOrder.fltTaken > resSettings.fltStaleMinutes * 60.0 and not at_counter():
+		if objOrder.fltTaken > resSettings.fltStaleMinutes * 60.0 and not at_counter() and not _is_kept(objOrder):
 			arrOffers.erase(objOrder)
+
+
+## The critic's order waits as long as the critic is in town.
+func _is_kept(objOrder: DeliveryOrder) -> bool:
+	if objOrder.fltBonusTimes <= 0.0 or nodNews == null:
+		return false
+	for objEvent: NewsEvent in nodNews.going_on():
+		if objEvent.resKind.bolCritic:
+			return true
+	return false
 
 
 func _on_shift_started(_intShift: int) -> void:
@@ -284,6 +315,9 @@ func pick() -> void:
 func _start(intCount: int, bolForYou: bool) -> void:
 	bolGo = bolForYou
 	arrFound = []
+	var arrNews: Array[NewsEvent] = []
+	if nodNews != null:
+		arrNews = nodNews.going_on()
 	var fltX: float = nodOrigin.world_x(nodCamera.global_position.x)
 	var fltZ: float = nodOrigin.world_z(nodCamera.global_position.z)
 	if not bolForYou and nodHome.objHome != null:
@@ -293,14 +327,15 @@ func _start(intCount: int, bolForYou: bool) -> void:
 	for objOrder: DeliveryOrder in arrOffers + arrOrders:
 		if objOrder != null:
 			dicTaken[objOrder.objAddress.id()] = true
-	intTask = WorkerThreadPool.add_task(_work.bind(CityWaypoint.ready_layouts(nodStreamer), fltX, fltZ, intCount, randi(), dicTaken), false, "Delivery orders")
+	intTask = WorkerThreadPool.add_task(_work.bind(CityWaypoint.ready_layouts(nodStreamer), fltX, fltZ, intCount, randi(), dicTaken, arrNews), false, "Delivery orders")
 
 
 ## On a worker thread: arrFound is only read once the task is done.
-func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intCount: int, intRoll: int, dicTaken: Dictionary[String, bool]) -> void:
+func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intCount: int, intRoll: int, dicTaken: Dictionary[String, bool],
+		arrNews: Array[NewsEvent]) -> void:
 	var arrOut: Array[DeliveryOrder] = []
 	for intI: int in range(intCount):
-		var objOrder: DeliveryOrder = _random_order(dicReady, fltX, fltZ, CitySettings.hash_ints([intRoll, intI]), dicTaken)
+		var objOrder: DeliveryOrder = _random_order(dicReady, fltX, fltZ, CitySettings.hash_ints([intRoll, intI]), dicTaken, arrNews)
 		if objOrder == null:
 			break
 		dicTaken[objOrder.objAddress.id()] = true
@@ -310,11 +345,16 @@ func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: floa
 
 ## An order for an address you can get to by road, from a few tries at random spots; null if there is
 ## none round here.
-func _random_order(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intRoll: int, dicTaken: Dictionary[String, bool]) -> DeliveryOrder:
+func _random_order(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intRoll: int, dicTaken: Dictionary[String, bool],
+		arrNews: Array[NewsEvent]) -> DeliveryOrder:
 	for intTry: int in range(INT_TRIES):
 		var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
 		var fltOut: float = lerpf(resSettings.fltNear, resSettings.fltFar, CitySettings.rand01([intRoll, intTry, 2]))
 		var vc2iCell: Vector2i = objLayout.cell_at(fltX + cos(fltAngle) * fltOut, fltZ + sin(fltAngle) * fltOut)
+		# Many of them from where the news is, while it lasts.
+		for objEvent: NewsEvent in arrNews:
+			if not objEvent.arrCells.is_empty() and objCritic == null and CitySettings.rand01([intRoll, intTry, 4]) < objEvent.resKind.fltShare:
+				vc2iCell = objEvent.arrCells[CitySettings.hash_ints([intRoll, intTry, 5]) % objEvent.arrCells.size()]
 		if not objLayout.cell_builds(vc2iCell):
 			continue
 		if not dicReady.has(vc2iCell):
@@ -323,15 +363,32 @@ func _random_order(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fl
 		if objAddress == null or dicTaken.has(objAddress.id()) or Vector2(objAddress.fltX - fltX, objAddress.fltZ - fltZ).length() < resSettings.fltNear * 0.5:
 			continue
 		var fltRoad: float = _road_metres(CityWaypoint.route_between(objLayout, dicReady, fltX, fltZ, objAddress))
-		if fltRoad <= 0.0:
+		if fltRoad <= 0.0 or (objCritic != null and fltRoad > nodNews.resSettings.fltCriticFar):
 			continue
 		var objOrder: DeliveryOrder = DeliveryOrder.new()
 		objOrder.objAddress = objAddress
 		objOrder.fltRoad = fltRoad
 		objOrder.intPay = resSettings.pay_for(fltRoad)
 		objOrder.fltLimit = resSettings.time_for(fltRoad)
+		_mark(objOrder, arrNews)
 		return objOrder
 	return null
+
+
+## What the news changes about a new order.
+func _mark(objOrder: DeliveryOrder, arrNews: Array[NewsEvent]) -> void:
+	if objCritic != null:
+		objOrder.fltBonusTimes = nodNews.resSettings.fltCriticPay
+		objOrder.fltPerfect = nodNews.resSettings.fltCriticPizza
+		objOrder.strNote = "Mystery order"
+		return
+	for objEvent: NewsEvent in arrNews:
+		var resKind: NewsKind = objEvent.resKind
+		if (resKind.fltPay == 1.0 and resKind.fltTip == 1.0) or not objEvent.holds(objOrder.objAddress.fltX, objOrder.objAddress.fltZ):
+			continue
+		objOrder.intPay = roundi(float(objOrder.intPay) * resKind.fltPay)
+		objOrder.fltTipTimes *= resKind.fltTip
+		objOrder.strNote = resKind.strShort
 
 
 static func _road_metres(pckRoute: PackedVector2Array) -> float:
@@ -342,6 +399,13 @@ static func _road_metres(pckRoute: PackedVector2Array) -> float:
 
 
 func _finish() -> void:
+	var objWasCritic: NewsEvent = objCritic
+	objCritic = null
+	if objWasCritic != null:
+		objWasCritic.bolOrdered = true
+		if arrFound.is_empty():
+			print("[CityDelivery] Nowhere near enough for the critic's order")
+			return
 	if arrFound.is_empty():
 		fltWait = FLT_NONE
 		if bolGo:

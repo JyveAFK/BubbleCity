@@ -2,13 +2,14 @@ class_name PhoneOrdersApp
 extends PhoneApp
 ## The phone's orders: the ones you carry, with the time left, the pizza and what they pay now, and a
 ## Go button that sets the way there; and at your pizza place the ones waiting, with a Take button.
-## Away from it, how far it is and the way back. The orders themselves are CityDelivery's.
+## The list scrolls when the news brings more orders than usual. Away from it, how far it is and the way back. The orders themselves are CityDelivery's.
 
 const FLT_ROW: float = 62.0
 
 var nodDelivery: CityDelivery
 var nodWaypoint: CityWaypoint
 var nodHome: CityHome
+var nodList: VBoxContainer
 var nodCredits: Label
 var nodBagTitle: Label
 var nodWaitingTitle: Label
@@ -28,15 +29,23 @@ func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 6)
+	var nodScroll: ScrollContainer = ScrollContainer.new()
+	nodScroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nodList = VBoxContainer.new()
+	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nodList.add_theme_constant_override("separation", 6)
+	nodScroll.add_child(nodList)
 	nodCredits = CityPhone.line("", 18)
 	add_child(nodCredits)
+	add_child(nodScroll)
 	nodBagTitle = CityPhone.line("", 15)
-	add_child(nodBagTitle)
+	nodList.add_child(nodBagTitle)
 	for intI: int in range(nodDelivery.arrOrders.size()):
 		arrBag.append(_row("Go", _go.bind(intI)))
 	nodWaitingTitle = CityPhone.line("", 15)
-	add_child(nodWaitingTitle)
-	for intI: int in range(nodDelivery.resSettings.intOffers):
+	nodList.add_child(nodWaitingTitle)
+	for intI: int in range(nodDelivery.most_offers()):
 		arrWaiting.append(_row("Take", _take.bind(intI)))
 	nodNote = CityPhone.line("", 15)
 	add_child(nodNote)
@@ -51,7 +60,7 @@ func _row(strButton: String, cbOnPress: Callable) -> Array:
 	nodCard.add_theme_stylebox_override("panel", CityPhone.box(Color(1.0, 1.0, 1.0, 0.06), Color.TRANSPARENT, 12.0))
 	nodCard.custom_minimum_size = Vector2(0.0, FLT_ROW)
 	nodCard.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(nodCard)
+	nodList.add_child(nodCard)
 	var nodRow: HBoxContainer = HBoxContainer.new()
 	nodRow.add_theme_constant_override("separation", 8)
 	nodCard.add_child(nodRow)
@@ -96,9 +105,14 @@ func refresh() -> void:
 		arrWaiting[intI][0].visible = bolThere
 		if bolThere:
 			var objOffer: DeliveryOrder = nodDelivery.arrOffers[intI]
-			arrWaiting[intI][1].text = objOffer.objAddress.strAddress
+			arrWaiting[intI][1].text = objOffer.objAddress.strAddress if objOffer.fltBonusTimes <= 0.0 else "! %s: %s" % [objOffer.strNote, objOffer.objAddress.strAddress]
 			arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s  ·  %s" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay,
 				DeliveryOrder.time_text(objOffer.fltLimit), CityFactions.STR_NAMES[CityFactions.of_people(objOffer.objAddress.intPeople)]]
+			if objOffer.fltBonusTimes > 0.0:
+				arrWaiting[intI][2].text = "%s  ·  %d cr, + %d if in time and %.0f%%" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay,
+					roundi(float(objOffer.intPay) * objOffer.fltBonusTimes), objOffer.fltPerfect]
+			elif objOffer.strNote != "":
+				arrWaiting[intI][2].text += "  ·  ! %s" % objOffer.strNote
 	nodNote.visible = strWhy != ""
 	nodNote.text = strWhy
 	var bolHome: bool = nodHome.objHome != null

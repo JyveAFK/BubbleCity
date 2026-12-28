@@ -55,6 +55,11 @@ func _ready() -> void:
 	_name_minimap()
 
 
+## Shows where something in the news is, with some of the city round it.
+func show_event(objEvent: NewsEvent) -> void:
+	nodMap.centre_on(objEvent.fltX, objEvent.fltZ, 700.0 if objEvent.arrCells.size() < 2 else 1700.0)
+
+
 func _switch_minimap() -> void:
 	GameSettings.bolMinimap = not GameSettings.bolMinimap
 	GameSettings.save_settings()

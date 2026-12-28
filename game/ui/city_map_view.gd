@@ -53,6 +53,8 @@ var nodDelivery: CityDelivery
 var nodWaypoint: CityWaypoint
 ## Your pizza place, marked with its name, or null.
 var nodHome: CityHome
+## The news, whose areas and closed roads are marked, or null.
+var nodNews: CityNews
 
 var bolFull: bool = false
 ## The control it is drawn over (the phone's screen), or null; and whether that map keeps you in
@@ -158,6 +160,17 @@ func centre_on_you() -> void:
 	fltLookWait = 0.0
 
 
+## Puts a world position in the middle of a big map, at a scale that has fltAcross metres of it in view.
+func centre_on(fltX: float, fltZ: float, fltAcross: float) -> void:
+	bolCentred = false
+	fltCentreX = fltX
+	fltCentreZ = fltZ
+	# The phone's screen may only just have come up.
+	var fltWide: float = maxf(nodSlot.size.x if nodSlot != null and not bolFull else size.x, 300.0)
+	fltZoom = clampf(fltWide / maxf(fltAcross, 1.0), FLT_ZOOM_MIN, FLT_ZOOM_MAX)
+	fltLookWait = 0.0
+
+
 ## Zooms round the middle, fltTimes closer.
 func zoom_by(fltTimes: float) -> void:
 	_zoom(fltTimes, size * 0.5)
@@ -249,6 +262,8 @@ func _draw() -> void:
 func _draw_marks() -> void:
 	var trnMap: Transform2D = _to_frame()
 	var rctSeen: Rect2 = Rect2(Vector2.ZERO, size).grow(12.0)
+	if nodNews != null:
+		NewsMapMarks.draw_areas(nodMarks, trnMap, nodNews)
 	_draw_names(trnMap, rctSeen)
 	_draw_route(trnMap)
 	for vc2iCell: Vector2i in dicCells:
@@ -281,6 +296,8 @@ func _draw_marks() -> void:
 	_draw_jobs(trnMap, rctSeen)
 	_draw_home(trnMap)
 	_draw_target(trnMap)
+	if nodNews != null:
+		NewsMapMarks.draw_names(nodMarks, trnMap, nodNews, _is_big())
 	var vc2You: Vector2 = trnMap * Vector2(nodCamera.global_position.x, nodCamera.global_position.z)
 	if nodPlayer.bolPlaying:
 		_draw_vehicles(trnMap, rctSeen, vc2You)
@@ -355,6 +372,8 @@ func _draw_garages(trnMap: Transform2D, rctSeen: Rect2, nodCell: CityMapCell) ->
 		nodMarks.draw_circle(vc2P, 11.0, Color.WHITE)
 		nodMarks.draw_circle(vc2P, 9.0, Ui.COL_CARD)
 		nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 5.5), "W" if arrGarage[2] else "G", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
+		if nodNews != null and nodNews.is_dry(nodCell.fltOriginX + float(arrGarage[1].x), nodCell.fltOriginZ + float(arrGarage[1].y)):
+			NewsMapMarks.draw_dry(nodMarks, vc2P, _is_big() and fltZoom >= FLT_NAMES_BIG)
 		if _is_big() and fltZoom >= FLT_NAMES_BIG:
 			# Above it: the pizza place, often next to one, has its name beside it.
 			var fltWide: float = get_theme_default_font().get_string_size(arrGarage[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE).x

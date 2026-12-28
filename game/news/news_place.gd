@@ -1,0 +1,310 @@
+class_name NewsPlace
+extends RefCounted
+## Finds where a news event happens, near your pizza place, and what the maps draw of it. For a worker
+## thread: find() fills in the NewsEvent, or says there is nowhere for it. The same roll always gives the
+## same place in the same city.
+
+const INT_TRIES: int = 12
+## A jam needs this much main road to be worth it, metres.
+const FLT_JAM_LEAST: float = 700.0
+## Bridges to close: this long at most, and no further from home, metres. This many of the nearest are tried.
+const FLT_BRIDGE_LONGEST: float = 700.0
+const FLT_BRIDGE_FAR: float = 1500.0
+const INT_BRIDGES: int = 5
+## The way round a closed road may be this long, metres.
+const FLT_ROUND_MOST: float = 4500.0
+## With no bridge to close, this much of a main road is, metres.
+const FLT_BURST: float = 40.0
+## The maps' stripes, the outline's dashes and the gaps between them, and the bars across jammed roads, metres.
+const FLT_STRIPES: float = 48.0
+const FLT_DASH: float = 26.0
+const FLT_DASH_GAP: float = 16.0
+const FLT_BARS: float = 22.0
+const FLT_BAR_WIDE: float = 11.0
+
+var objLayout: CityLayout
+## The layouts there are already; the ones made here are added.
+var dicReady: Dictionary[Vector2i, CityCellData] = {}
+var resKind: NewsKind
+var intRoll: int = 0
+var fltHomeX: float = 0.0
+var fltHomeZ: float = 0.0
+
+
+## Fills in where objEvent is. False if there is nowhere for it.
+func find(objEvent: NewsEvent) -> bool:
+	resKind = objEvent.resKind
+	intRoll = objEvent.intRoll
+	if resKind.bolCloses:
+		return _close(objEvent)
+	if resKind.is_city_wide():
+		objEvent.bolPlaced = true
+		return true
+	for intTry: int in range(INT_TRIES):
+		var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
+		var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 2]))
+		var vc2iMiddle: Vector2i = objLayout.cell_at(fltHomeX + cos(fltAngle) * fltOut, fltHomeZ + sin(fltAngle) * fltOut)
+		if not objLayout.cell_builds(vc2iMiddle):
+			continue
+		_take_area(objEvent, vc2iMiddle)
+		if resKind.bolJam and not _find_jam(objEvent):
+			continue
+		objEvent.bolPlaced = true
+		return true
+	return false
+
+
+# ---------------------------------------------------------------- an area
+
+func _data(vc2iCell: Vector2i) -> CityCellData:
+	if not dicReady.has(vc2iCell):
+		dicReady[vc2iCell] = objLayout.make_cell(vc2iCell)
+	return dicReady[vc2iCell]
+
+
+## The middle district and the built ones round it, with their outline.
+func _take_area(objEvent: NewsEvent, vc2iMiddle: Vector2i) -> void:
+	var arrCells: Array[Vector2i] = [vc2iMiddle]
+	var arrEdge: Array[Vector2i] = [vc2iMiddle]
+	for intStep: int in range(resKind.intReach):
+		var arrNext: Array[Vector2i] = []
+		for vc2iCell: Vector2i in arrEdge:
+			for vc2iBeside: Vector2i in objLayout.voronoi(vc2iCell)[1]:
+				if not arrCells.has(vc2iBeside) and objLayout.cell_builds(vc2iBeside):
+					arrCells.append(vc2iBeside)
+					arrNext.append(vc2iBeside)
+		arrEdge = arrNext
+	var arrSite: Array[float] = objLayout.site_world(vc2iMiddle)
+	objEvent.arrCells = arrCells
+	objEvent.fltX = arrSite[0]
+	objEvent.fltZ = arrSite[1]
+	objEvent.fltBaseX = float(vc2iMiddle.x) * objLayout.fltCell
+	objEvent.fltBaseZ = float(vc2iMiddle.y) * objLayout.fltCell
+	objEvent.strPlace = CityNames.district_name(CitySettings.hash_ints([objLayout.intLayoutSeed, vc2iMiddle.x, vc2iMiddle.y]))
+	var arrAll: Array[PackedVector2Array] = []
+	for vc2iCell: Vector2i in arrCells:
+		var vc2Shift: Vector2 = Vector2(vc2iCell - vc2iMiddle) * objLayout.fltCell
+		var pckOne: PackedVector2Array = objLayout.voronoi(vc2iCell)[0]
+		for intI: int in range(pckOne.size()):
+			pckOne[intI] += vc2Shift
+		# Grown first, so that neighbours overlap.
+		arrAll = _add_outline(arrAll, Geometry2D.offset_polygon(pckOne, NewsEvent.FLT_GROW)[0])
+	objEvent.arrOutlines = arrAll
+	_draw_outline(objEvent)
+
+
+## arrAll with one more joined on. Holes are filled.
+static func _add_outline(arrAll: Array[PackedVector2Array], pckMore: PackedVector2Array) -> Array[PackedVector2Array]:
+	var pckGrown: PackedVector2Array = pckMore
+	var arrOut: Array[PackedVector2Array] = []
+	for pckOther: PackedVector2Array in arrAll:
+		var arrJoined: Array[PackedVector2Array] = Geometry2D.merge_polygons(pckGrown, pckOther)
+		var arrOuter: Array[PackedVector2Array] = []
+		for pckOne: PackedVector2Array in arrJoined:
+			if not Geometry2D.is_polygon_clockwise(pckOne):
+				arrOuter.append(pckOne)
+		if arrOuter.size() == 1:
+			pckGrown = arrOuter[0]
+		else:
+			arrOut.append(pckOther)
+	arrOut.append(pckGrown)
+	return arrOut
+
+
+## What the maps draw of it.
+static func _draw_outline(objEvent: NewsEvent) -> void:
+	objEvent.pckStripes = PackedVector2Array()
+	objEvent.pckDashes = PackedVector2Array()
+	var vc2Along: Vector2 = Vector2(1.0, -1.0).normalized()
+	var vc2Across: Vector2 = Vector2(1.0, 1.0).normalized()
+	for pckOutline: PackedVector2Array in objEvent.arrOutlines:
+		var fltLeast: float = INF
+		var fltMost: float = -INF
+		var fltEnd: float = 0.0
+		for vc2P: Vector2 in pckOutline:
+			fltLeast = minf(fltLeast, vc2P.dot(vc2Across))
+			fltMost = maxf(fltMost, vc2P.dot(vc2Across))
+			fltEnd = maxf(fltEnd, absf(vc2P.dot(vc2Along)))
+		var fltAt: float = ceilf(fltLeast / FLT_STRIPES) * FLT_STRIPES
+		while fltAt < fltMost:
+			var pckLine: PackedVector2Array = PackedVector2Array([vc2Across * fltAt - vc2Along * (fltEnd + 1.0), vc2Across * fltAt + vc2Along * (fltEnd + 1.0)])
+			for pckPiece: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(pckLine, pckOutline):
+				objEvent.pckStripes.append(pckPiece[0])
+				objEvent.pckStripes.append(pckPiece[-1])
+			fltAt += FLT_STRIPES
+		# The dashes carry on round the corners.
+		var fltInto: float = 0.0
+		for intI: int in range(pckOutline.size()):
+			var vc2A: Vector2 = pckOutline[intI]
+			var vc2B: Vector2 = pckOutline[(intI + 1) % pckOutline.size()]
+			var fltLong: float = vc2A.distance_to(vc2B)
+			var fltS: float = -fltInto
+			while fltS < fltLong:
+				if fltS + FLT_DASH > 0.0:
+					objEvent.pckDashes.append(vc2A.lerp(vc2B, maxf(fltS, 0.0) / maxf(fltLong, 0.01)))
+					objEvent.pckDashes.append(vc2A.lerp(vc2B, minf(fltS + FLT_DASH, fltLong) / maxf(fltLong, 0.01)))
+				fltS += FLT_DASH + FLT_DASH_GAP
+			fltInto = FLT_DASH + FLT_DASH_GAP - (fltS - fltLong)
+
+
+## Bars across the main roads in the area. False if there are too few of those.
+func _find_jam(objEvent: NewsEvent) -> bool:
+	objEvent.pckBars = PackedVector2Array()
+	var fltFound: float = 0.0
+	var dicSeen: Dictionary[Vector2i, bool] = {}
+	for vc2iCell: Vector2i in objEvent.arrCells:
+		var objData: CityCellData = _data(vc2iCell)
+		var vc2Shift: Vector2 = Vector2(objData.fltOriginX - objEvent.fltBaseX, objData.fltOriginZ - objEvent.fltBaseZ)
+		for objRoad: CityCellData.Road in objData.arrRoads:
+			if not NewsRoads.is_main(objRoad.intClass) or objRoad.bolOneWay or objRoad.length() < 4.0:
+				continue
+			var vc2D: Vector2 = objRoad.direction()
+			var vc2Side: Vector2 = Vector2(-vc2D.y, vc2D.x) * FLT_BAR_WIDE
+			var fltS: float = FLT_BARS * 0.5
+			while fltS < objRoad.length():
+				var vc2P: Vector2 = objRoad.vc2A + vc2D * fltS + vc2Shift
+				var vc2iKey: Vector2i = Vector2i((vc2P / (FLT_BARS * 0.8)).round())
+				if not dicSeen.has(vc2iKey) and objEvent.holds(objEvent.fltBaseX + vc2P.x, objEvent.fltBaseZ + vc2P.y):
+					dicSeen[vc2iKey] = true
+					objEvent.pckBars.append(vc2P - vc2Side)
+					objEvent.pckBars.append(vc2P + vc2Side)
+					fltFound += FLT_BARS
+				fltS += FLT_BARS
+	return fltFound >= FLT_JAM_LEAST
+
+
+# ---------------------------------------------------------------- a closed road
+
+## Closes a bridge near home that has a way round, or else a piece of a main road.
+func _close(objEvent: NewsEvent) -> bool:
+	var arrNear: Array[NewsClosure] = _bridges()
+	# From somewhere in the row on, so that it isn't the same one each night.
+	var intFrom: int = intRoll % maxi(mini(arrNear.size(), INT_BRIDGES), 1)
+	for intI: int in range(mini(arrNear.size(), INT_BRIDGES)):
+		var objBridge: NewsClosure = arrNear[(intFrom + intI) % mini(arrNear.size(), INT_BRIDGES)]
+		if _has_way_round(objBridge):
+			_take_closure(objEvent, objBridge)
+			return true
+	for intTry: int in range(INT_TRIES):
+		var objBurst: NewsClosure = _main_road(intTry)
+		if objBurst != null and _has_way_round(objBurst):
+			_take_closure(objEvent, objBurst)
+			objEvent.strShortNow = "Road closed"
+			objEvent.strTitleNow = "Burst water main on {road}"
+			objEvent.strWhatNow = "A water main has burst on {road}. Part of the road is closed to everything on wheels. The way on your map goes round it."
+			return true
+	return false
+
+
+func _take_closure(objEvent: NewsEvent, objClosure: NewsClosure) -> void:
+	objEvent.arrClosures = [objClosure]
+	objEvent.fltX = objClosure.fltX
+	objEvent.fltZ = objClosure.fltZ
+	objEvent.fltBaseX = floorf(objClosure.fltX)
+	objEvent.fltBaseZ = floorf(objClosure.fltZ)
+	objEvent.bolPlaced = true
+
+
+## The crossings near home, the nearest first: only in the districts that are laid out already.
+func _bridges() -> Array[NewsClosure]:
+	var arrOut: Array[NewsClosure] = []
+	for vc2iCell: Vector2i in dicReady:
+		var objData: CityCellData = dicReady[vc2iCell]
+		for objRoad: CityCellData.Road in objData.arrRoads:
+			if objRoad.intDeck == CityCellData.Deck.GROUND or objRoad.fltSpanLength < 30.0 or objRoad.fltSpanLength > FLT_BRIDGE_LONGEST:
+				continue
+			# Each crossing once, from the piece its middle is in.
+			var fltMid: float = objRoad.fltSpanStart + objRoad.fltSpanLength * 0.5
+			if fltMid < 0.0 or fltMid > objRoad.length():
+				continue
+			var objBridge: NewsClosure = NewsClosure.new()
+			objBridge.bolBridge = true
+			objBridge.vc2Way = objRoad.direction()
+			objBridge.fltX = objData.fltOriginX + float(objRoad.vc2A.x) + float(objBridge.vc2Way.x) * fltMid
+			objBridge.fltZ = objData.fltOriginZ + float(objRoad.vc2A.y) + float(objBridge.vc2Way.y) * fltMid
+			objBridge.fltLong = objRoad.fltSpanLength - NewsClosure.FLT_IN * 2.0
+			objBridge.fltWide = objRoad.fltWidth
+			objBridge.fltHeightA = objRoad.height_at(objRoad.fltSpanStart + NewsClosure.FLT_IN) + CityStreets.Y_DECK
+			objBridge.fltHeightB = objRoad.height_at(objRoad.fltSpanStart + objRoad.fltSpanLength - NewsClosure.FLT_IN) + CityStreets.Y_DECK
+			objBridge.strRoad = objRoad.strName
+			var bolKnown: bool = _from_home(objBridge) > FLT_BRIDGE_FAR
+			for objOther: NewsClosure in arrOut:
+				bolKnown = bolKnown or Vector2(objOther.fltX - objBridge.fltX, objOther.fltZ - objBridge.fltZ).length() < 5.0
+			if not bolKnown:
+				arrOut.append(objBridge)
+	arrOut.sort_custom(func(objA: NewsClosure, objB: NewsClosure) -> bool: return _from_home(objA) < _from_home(objB))
+	return arrOut
+
+
+func _from_home(objClosure: NewsClosure) -> float:
+	return Vector2(objClosure.fltX - fltHomeX, objClosure.fltZ - fltHomeZ).length()
+
+
+## The middle of some main road on dry land, or null.
+func _main_road(intTry: int) -> NewsClosure:
+	var fltAngle: float = CitySettings.rand01([intRoll, intTry, 5]) * TAU
+	var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 6]))
+	var vc2iCell: Vector2i = objLayout.cell_at(fltHomeX + cos(fltAngle) * fltOut, fltHomeZ + sin(fltAngle) * fltOut)
+	if not objLayout.cell_builds(vc2iCell):
+		return null
+	var objData: CityCellData = _data(vc2iCell)
+	var objBest: CityCellData.Road = null
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if NewsRoads.is_main(objRoad.intClass) and objRoad.intDeck == CityCellData.Deck.GROUND and not objRoad.bolOneWay \
+				and objRoad.length() > FLT_BURST * 2.5 and (objBest == null or objRoad.length() > objBest.length()):
+			objBest = objRoad
+	if objBest == null:
+		return null
+	# In the middle of the longest stretch no street joins.
+	var pckMeets: PackedFloat32Array = PackedFloat32Array([0.0, objBest.length()])
+	for objOther: CityCellData.Road in objData.arrRoads:
+		for vc2End: Vector2 in [objOther.vc2A, objOther.vc2B]:
+			var vc2On: Vector2 = CityGeom.closest_on_segment(vc2End, objBest.vc2A, objBest.vc2B)
+			if objOther != objBest and vc2On.distance_to(vc2End) < objBest.fltWidth:
+				pckMeets.append(objBest.vc2A.distance_to(vc2On))
+	pckMeets.sort()
+	var fltMid: float = 0.0
+	var fltRoom: float = 0.0
+	for intI: int in range(pckMeets.size() - 1):
+		if pckMeets[intI + 1] - pckMeets[intI] > fltRoom:
+			fltRoom = pckMeets[intI + 1] - pckMeets[intI]
+			fltMid = (pckMeets[intI + 1] + pckMeets[intI]) * 0.5
+	if fltRoom < FLT_BURST + 30.0:
+		return null
+	var objOut: NewsClosure = NewsClosure.new()
+	objOut.vc2Way = objBest.direction()
+	objOut.fltX = objData.fltOriginX + float(objBest.vc2A.x) + float(objOut.vc2Way.x) * fltMid
+	objOut.fltZ = objData.fltOriginZ + float(objBest.vc2A.y) + float(objOut.vc2Way.y) * fltMid
+	objOut.fltLong = FLT_BURST
+	objOut.fltWide = objBest.fltWidth
+	objOut.strRoad = objBest.strName
+	return objOut
+
+
+## Whether you can still get from home to both sides of it by road, and round from one to the other.
+func _has_way_round(objClosure: NewsClosure) -> bool:
+	var objRoads: NewsRoads = NewsRoads.new()
+	objRoads.arrClosures = [objClosure]
+	var fltOff: float = objClosure.fltLong * 0.5 + 30.0
+	var vc2Off: Vector2 = objClosure.vc2Way * fltOff
+	var fltRound: float = _road_metres(objRoads, objClosure.fltX - vc2Off.x, objClosure.fltZ - vc2Off.y, objClosure.fltX + vc2Off.x, objClosure.fltZ + vc2Off.y)
+	if fltRound <= 0.0 or fltRound > FLT_ROUND_MOST:
+		return false
+	return _road_metres(objRoads, fltHomeX, fltHomeZ, objClosure.fltX + vc2Off.x, objClosure.fltZ + vc2Off.y) > 0.0
+
+
+## The way by road with those roads closed, metres; 0 if there is none.
+func _road_metres(objRoads: NewsRoads, fltFromX: float, fltFromZ: float, fltToX: float, fltToZ: float) -> float:
+	var vc2iA: Vector2i = objLayout.cell_at(fltFromX, fltFromZ)
+	var vc2iB: Vector2i = objLayout.cell_at(fltToX, fltToZ)
+	var arrCells: Array[CityCellData] = []
+	for intZ: int in range(mini(vc2iA.y, vc2iB.y) - 1, maxi(vc2iA.y, vc2iB.y) + 2):
+		for intX: int in range(mini(vc2iA.x, vc2iB.x) - 1, maxi(vc2iA.x, vc2iB.x) + 2):
+			arrCells.append(_data(Vector2i(intX, intZ)))
+	var objRoute: CityRoute = CityRoute.new()
+	objRoute.objNews = objRoads
+	var pckWay: PackedVector2Array = objRoute.find(arrCells, fltFromX, fltFromZ, fltToX, fltToZ)
+	var fltOut: float = 0.0
+	for intI: int in range(pckWay.size() - 1):
+		fltOut += pckWay[intI].distance_to(pckWay[intI + 1])
+	return fltOut

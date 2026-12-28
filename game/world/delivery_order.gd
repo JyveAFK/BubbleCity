@@ -15,6 +15,12 @@ var fltLimit: float = 0.0
 var fltTaken: float = 0.0
 ## The pizza, percent. It cools; anything else that spoils it can take from this too.
 var fltQuality: float = 100.0
+## From the news (CityNews): the tip is this many times as much; the critic's order (above 0) pays this many times
+## intPay as well if it is in time with the pizza at least fltPerfect percent; and what the phone says about it, or "".
+var fltTipTimes: float = 1.0
+var fltBonusTimes: float = 0.0
+var fltPerfect: float = 0.0
+var strNote: String = ""
 
 
 ## Seconds left; below 0 it is late.
@@ -43,7 +49,8 @@ static func time_text(fltSeconds: float) -> String:
 func to_save() -> Dictionary:
 	return {"cell": objAddress.vc2iCell, "block": objAddress.vc2iBlock, "piece": objAddress.intPiece, "lot": objAddress.intLot,
 		"address": objAddress.strAddress, "district": objAddress.strDistrict, "x": objAddress.fltX, "z": objAddress.fltZ, "out": objAddress.vc2Out, "people": objAddress.intPeople,
-		"road": fltRoad, "pay": intPay, "limit": fltLimit, "taken": fltTaken, "quality": fltQuality}
+		"road": fltRoad, "pay": intPay, "limit": fltLimit, "taken": fltTaken, "quality": fltQuality,
+		"tip_times": fltTipTimes, "bonus": fltBonusTimes, "perfect": fltPerfect, "note": strNote}
 
 
 static func from_save(dicSaved: Dictionary) -> DeliveryOrder:
@@ -64,4 +71,8 @@ static func from_save(dicSaved: Dictionary) -> DeliveryOrder:
 	objOut.fltLimit = float(dicSaved.get("limit", 0.0))
 	objOut.fltTaken = float(dicSaved.get("taken", 0.0))
 	objOut.fltQuality = float(dicSaved.get("quality", 100.0))
+	objOut.fltTipTimes = float(dicSaved.get("tip_times", 1.0))
+	objOut.fltBonusTimes = float(dicSaved.get("bonus", 0.0))
+	objOut.fltPerfect = float(dicSaved.get("perfect", 0.0))
+	objOut.strNote = str(dicSaved.get("note", ""))
 	return objOut
