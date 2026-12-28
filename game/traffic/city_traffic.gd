@@ -79,6 +79,8 @@ var _fltRound: float = 0.0
 ## The Edges near the camera and their weights added up, for finding somewhere for a new car.
 var _pckNear: PackedInt32Array = PackedInt32Array()
 var _pckWeights: PackedFloat32Array = PackedFloat32Array()
+## The ones of them a street race goes along.
+var _pckRace: PackedInt32Array = PackedInt32Array()
 var _fltKilometres: float = 0.0
 var _fltNearWait: float = 0.0
 ## Fill the roads up at once.
@@ -379,6 +381,8 @@ func wanted() -> Array[int]:
 		var resBand: TrafficBand = resSettings.arrBands[intI]
 		var fltShare: float = resSettings.band_share(resBand, fltHour, pckDrifts[intI]) * minf(amount() * 1.5, 1.0)
 		arrOut.append(0 if _fltKilometres < 1.0 else roundi(float(resBand.intCount) * fltShare))
+		if not _pckRace.is_empty() and resBand.strName == nodNews.resSettings.strRaceBand:
+			arrOut[-1] += roundi(float(nodNews.racers()) * minf(amount() * 1.5, 1.0))
 	return arrOut
 
 
@@ -470,6 +474,7 @@ func _take_off(intBand: int, vc2Camera: Vector2, fltFrom: float) -> void:
 func _find_near() -> void:
 	_pckNear.clear()
 	_pckWeights.clear()
+	_pckRace.clear()
 	_fltKilometres = 0.0
 	var vc2Camera: Vector2 = camera_at()
 	var fltTotal: float = 0.0
@@ -487,6 +492,8 @@ func _find_near() -> void:
 		_fltKilometres += fltIn * 0.0005 # Both ways are one road.
 		fltTotal += fltIn * (float(objEdge.pckLanes.size()) if objEdge.fltSpeed > resSettings.fltStreetSpeed else 0.8)
 		_pckNear.append(intE)
+		if objEdge.bolRace:
+			_pckRace.append(intE)
 		_pckWeights.append(fltTotal)
 
 
@@ -503,8 +510,11 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 	var vc3Ahead: Vector3 = -nodCamera.global_transform.basis.z
 	var vc2Ahead: Vector2 = Vector2(vc3Ahead.x, vc3Ahead.z).normalized()
 	var intLong: int = _long_wanted() if resBand == null else -1
+	var bolRace: bool = resBand != null and not _pckRace.is_empty() and resBand.strName == nodNews.resSettings.strRaceBand and _racing() < nodNews.racers()
 	for intTry: int in range(INT_TRIES):
 		var intEdge: int = _pckNear[mini(_pckWeights.bsearch(randf() * _pckWeights[_pckWeights.size() - 1]), _pckNear.size() - 1)]
+		if bolRace:
+			intEdge = _pckRace[randi() % _pckRace.size()]
 		var fltS: float = 0.0
 		var objEdge: TrafficGraph.Edge = objGraph.arrEdges[intEdge]
 		if objChased != null:
@@ -532,6 +542,7 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 			continue
 		var objCar: TrafficCar = _make_car(intBand, resBand, intKind)
 		objCar.objChased = objChased
+		objCar.bolRacing = bolRace
 		objCar.intLane = intLane
 		objCar.put_on(objGraph, intEdge, fltS, objEdge.pckLanes[intLane])
 		objCar.fltSideTo = objCar.fltSide
@@ -540,6 +551,13 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 		objCar.fltThink = randf() * FLT_THINK
 		arrCars.append(objCar)
 		return
+
+
+func _racing() -> int:
+	var intOut: int = 0
+	for objCar: TrafficCar in arrCars:
+		intOut += int(objCar.bolRacing and not objCar.bolLeaving)
+	return intOut
 
 
 ## Whether no car is close by.

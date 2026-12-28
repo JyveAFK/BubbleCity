@@ -193,10 +193,10 @@ func _process(fltDelta: float) -> void:
 		_start(fltX, fltZ)
 
 
-## True if roads have been closed or jammed since, or are clear again: another way may be better. A jam only matters in a car.
+## True if roads have been closed or jammed since, or are clear again: another way may be better. Some of it only matters in a car.
 func _is_news() -> bool:
 	var objRoads: NewsRoads = NewsRoads.current()
-	return objRoads.intVersion != intAskedNews or (not objRoads.arrJams.is_empty() and _in_car() != bolAskedCar)
+	return objRoads.intVersion != intAskedNews or (objRoads.minds_cars() and _in_car() != bolAskedCar)
 
 
 func _in_car() -> bool:
@@ -240,6 +240,10 @@ func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: floa
 	var objRoute: CityRoute = CityRoute.new()
 	objRoute.bolCar = bolByCar
 	var pckFound: PackedVector2Array = objRoute.find(_cells_between(objLayout, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
+	if pckFound.is_empty() and bolByCar and NewsRoads.current().minds_cars():
+		# Not by car just now: the way there, to walk or ride the last bit.
+		objRoute = CityRoute.new()
+		pckFound = objRoute.find(_cells_between(objLayout, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
 	objMutex.lock()
 	varResult = {"route": pckFound, "x": objRoute.fltBaseX, "z": objRoute.fltBaseZ}
 	objMutex.unlock()

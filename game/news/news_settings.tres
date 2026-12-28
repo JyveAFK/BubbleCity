@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="NewsSettings" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="NewsSettings" load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://game/news/news_settings.gd" id="1_settings"]
 [ext_resource type="Script" path="res://game/news/news_kind.gd" id="2_kind"]
@@ -94,7 +94,103 @@ strWhat = "A food critic is ordering in secret. One mystery order at the counter
 intReach = -1
 bolCritic = true
 
+[sub_resource type="Resource" id="checkpoints"]
+script = ExtResource("2_kind")
+strId = "checkpoints"
+strShort = "Police checks"
+strTitle = "Police checkpoints round {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.5
+fltNoticeMinutes = 0.0
+vc2LastsMinutes = Vector2(50, 80)
+strBanner = "Cars are held at the arms. A bike slips past."
+strWhat = "A VIP is in {place}, or someone the police want. Checkpoints stand on the main roads round it (P on the map): every car waits at the arm until it is waved through. A bike slips past at the kerb."
+intReach = 0
+vc2Far = Vector2(250, 800)
+fltTraffic = 1.25
+bolChecks = true
+
+[sub_resource type="Resource" id="subway_strike"]
+script = ExtResource("2_kind")
+strId = "subway_strike"
+strShort = "Transit strike"
+strTitle = "Transit strike: no subway tonight"
+fltWeight = 0.8
+fltHourFrom = 21.5
+fltHourTo = 2.0
+vc2LastsMinutes = Vector2(120, 170)
+strBanner = "No trains. Everyone is on the roads."
+strWhat = "The subway crews have walked out. No trains run, extra buses take their place, and everyone else has got the car out. Expect full roads all over the city."
+intReach = -1
+fltTraffic = 1.35
+intBuses = 7
+bolStrike = true
+
+[sub_resource type="Resource" id="street_race"]
+script = ExtResource("2_kind")
+strId = "street_race"
+strShort = "Street race"
+strTitle = "Illegal street race through {place}"
+fltHourFrom = 22.0
+fltHourTo = 4.0
+fltNoticeMinutes = 8.0
+vc2LastsMinutes = Vector2(40, 60)
+strBanner = "Racers tear round a set route. Watch the crossings."
+strWhat = "Street racers have picked a route through {place} and go round it flat out, lights or no lights. It has arrows along it on the map: keep off it, or keep out of their way."
+vc2Far = Vector2(150, 650)
+bolRace = true
+intRacers = 7
+
+[sub_resource type="Resource" id="festival"]
+script = ExtResource("2_kind")
+strId = "festival"
+strShort = "Festival"
+strTitle = "{faction} festival in {place}"
+fltHourFrom = 21.25
+fltHourTo = 1.0
+vc2LastsMinutes = Vector2(90, 130)
+strBanner = "Busy streets, big tips, double standing."
+strWhat = "They are out in the streets of {place} tonight, and hungry. Traffic is slow there, but orders from the festival tip very well, and a delivery there counts double for how well they like you."
+intReach = 1
+vc2Far = Vector2(300, 850)
+fltTraffic = 1.4
+fltTip = 2.0
+intOrders = 2
+fltShare = 0.8
+fltStanding = 2.0
+bolFestival = true
+
+[sub_resource type="Resource" id="turf_dispute"]
+script = ExtResource("2_kind")
+strId = "turf_dispute"
+strShort = "Turf dispute"
+strTitle = "Turf dispute: {faction} against {rival}"
+fltNoticeMinutes = 0.0
+bolWholeShift = true
+strBanner = "Pick a side: a delivery to one costs you more with the other."
+strWhat = "{faction} and {rival} are at each other's throats this shift, and both watch who you deliver to. A delivery to either costs you four times as much standing as usual with the other."
+intReach = -1
+fltDispute = 4.0
+
+[sub_resource type="Resource" id="lockdown"]
+script = ExtResource("2_kind")
+strId = "lockdown"
+strShort = "Lockdown"
+strTitle = "Megacorp lockdown in {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.0
+vc2LastsMinutes = Vector2(70, 110)
+strBanner = "Streets shut. Triple pay if you get in."
+strWhat = "A megacorp has shut every street into {place}. The people in there still have to eat, and pay three times the price. No car gets in, but a bike fits past the barriers at the kerb."
+intReach = 0
+vc2Far = Vector2(300, 1500)
+fltTraffic = 0.5
+fltPay = 3.0
+intOrders = 2
+fltShare = 0.9
+bolLockdown = true
+
 [resource]
 script = ExtResource("1_settings")
-arrKinds = Array[ExtResource("2_kind")]([SubResource("late_match"), SubResource("jam"), SubResource("closed_bridge"), SubResource("fuel_shortage"), SubResource("rival_closed"), SubResource("food_critic")])
+arrKinds = Array[ExtResource("2_kind")]([SubResource("late_match"), SubResource("jam"), SubResource("closed_bridge"), SubResource("fuel_shortage"), SubResource("rival_closed"), SubResource("food_critic"), SubResource("checkpoints"), SubResource("subway_strike"), SubResource("street_race"), SubResource("festival"), SubResource("turf_dispute"), SubResource("lockdown")])
 sndChime = ExtResource("3_chime")

@@ -1,8 +1,11 @@
 class_name NewsBarriers
 extends Node3D
-## Stands barriers across both ends of every road the news has closed (CityNews, NewsClosure), with a sign
-## that says so. They are solid, and high enough that nothing hops over. The barriers are the streets' own
-## (StreetKinds.BARRIER), so your model of one shows here too.
+## Puts up what the news stands on the roads (CityNews, NewsClosure), with a sign that says what it is: barriers
+## across both ends of a closed road; one row across the streets into a lockdown, with a gap at each kerb
+## that a bike fits through; and police checkpoints, which have those gaps too, an arm for each way that goes
+## up for a car once it has waited, and a police car beside it. They are solid, and high enough that nothing
+## hops over. The barriers are the streets' own (StreetKinds.BARRIER) and the police car is the traffic's, so
+## your models of them show here too.
 ##
 ## None is put down on top of you, nor while you are on the closed stretch: you can always drive out.
 
@@ -17,12 +20,27 @@ const FLT_TALL: float = 5.0
 const VC3_BOARD: Vector3 = Vector3(4.6, 1.5, 0.1)
 const FLT_BOARD_UP: float = 2.35
 const FLT_LOOK: float = 0.4
+## You have to stop this near a checkpoint's arm to be let through, metres, slower than this, metres a second.
+const FLT_STOP_NEAR: float = 9.0
+const FLT_STOPPED: float = 1.5
+## You are told about it from here on, metres.
+const FLT_TELL: float = 60.0
+## The arms' height, metres, and how fast they go up and down, radians a second.
+const FLT_ARM_HEIGHT: float = 1.05
+const FLT_ARM_PACE: float = 1.6
 
 var nodNews: CityNews
 var fltLook: float = 0.0
-## The barriers standing: closure -> [Node3D, Node3D], one an end, null while it can't be put down.
+## The barriers standing: closure -> [Node3D, Node3D], one an end (or just one), null while it can't be put down.
 var dicStanding: Dictionary[NewsClosure, Array] = {}
 var matBoard: StandardMaterial3D
+## The arms' stripes: the light ones and the dark ones.
+var arrArmMats: Array[StandardMaterial3D] = []
+var mshPolice: Mesh = null
+## The checkpoint you are waiting at, how long for, seconds, and the one you have been told about.
+var objWaiting: NewsClosure = null
+var fltWaited: float = 0.0
+var objTold: NewsClosure = null
 
 
 func setup(nodNewsIn: CityNews) -> void:
@@ -38,7 +56,19 @@ func _ready() -> void:
 	matBoard.emission_energy_multiplier = 0.35
 	matBoard.roughness = 0.6
 	# One of all it is made of, out of sight, so that its materials are ready from the start.
-	var nodSample: Node3D = _make(6.0, "ROAD CLOSED")
+	for colStripe: Color in [Color(0.95, 0.95, 0.95), Color(0.75, 0.04, 0.03)]:
+		var matStripe: StandardMaterial3D = StandardMaterial3D.new()
+		matStripe.albedo_color = colStripe
+		matStripe.emission_enabled = true
+		matStripe.emission = colStripe
+		matStripe.emission_energy_multiplier = 0.4
+		arrArmMats.append(matStripe)
+	var matPool: ShaderMaterial = ShaderMaterial.new()
+	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
+	mshPolice = OwnModels.traffic(TrafficModels.Kind.POLICE, TrafficDraw.make_car_material(), matPool)
+	var objSample: NewsClosure = NewsClosure.new()
+	objSample.intKind = NewsClosure.Kind.CHECK
+	var nodSample: Node3D = _make(objSample)
 	nodSample.name = "Sample"
 	nodSample.visible = false
 	nodSample.process_mode = Node.PROCESS_MODE_DISABLED
@@ -46,8 +76,11 @@ func _ready() -> void:
 
 
 func _process(fltDelta: float) -> void:
+	if nodNews == null:
+		return
+	_work_checks(fltDelta)
 	fltLook -= fltDelta
-	if fltLook > 0.0 or nodNews == null:
+	if fltLook > 0.0:
 		return
 	fltLook = FLT_LOOK
 	var arrClosed: Array[NewsClosure] = NewsRoads.current().arrClosures
@@ -75,26 +108,26 @@ func _away(objClosure: NewsClosure) -> float:
 ## Puts up what isn't up yet, once you are out of the way.
 func _stand(objClosure: NewsClosure) -> void:
 	if not dicStanding.has(objClosure):
-		dicStanding[objClosure] = [null, null]
+		dicStanding[objClosure] = [null, null].slice(0, objClosure.rows())
 	var arrEnds: Array = dicStanding[objClosure]
-	if arrEnds[0] != null and arrEnds[1] != null:
+	if not arrEnds.has(null):
 		return
 	var vc3You: Vector3 = _you()
 	var fltYouX: float = nodNews.nodOrigin.world_x(vc3You.x)
 	var fltYouZ: float = nodNews.nodOrigin.world_z(vc3You.z)
 	if nodNews.nodPlayer.bolPlaying and objClosure.holds(fltYouX, fltYouZ, 4.0):
 		return
-	for intEnd: int in range(2):
+	for intEnd: int in range(arrEnds.size()):
 		var vc2Off: Vector2 = Vector2(objClosure.end_x(intEnd) - fltYouX, objClosure.end_z(intEnd) - fltYouZ)
 		if arrEnds[intEnd] == null and vc2Off.length() > FLT_CLEAR:
-			arrEnds[intEnd] = _make(objClosure.fltWide, "BRIDGE CLOSED" if objClosure.bolBridge else "ROAD CLOSED")
+			arrEnds[intEnd] = _make(objClosure)
 			add_child(arrEnds[intEnd])
 	_put_in_place()
 
 
 func _put_in_place() -> void:
 	for objClosure: NewsClosure in dicStanding:
-		for intEnd: int in range(2):
+		for intEnd: int in range(dicStanding[objClosure].size()):
 			var nodEnd: Node3D = dicStanding[objClosure][intEnd]
 			if nodEnd == null:
 				continue
@@ -104,38 +137,155 @@ func _put_in_place() -> void:
 			nodEnd.rotation.y = atan2(-vc2Out.x, -vc2Out.y)
 
 
-## A row of barriers across a road fltWide metres wide, its sign, and what makes it solid.
-func _make(fltWide: float, strSays: String) -> Node3D:
+# ---------------------------------------------------------------- checkpoints
+
+## Moves the arms, and lets you through once you have stood there long enough.
+func _work_checks(fltDelta: float) -> void:
+	var nodPlayer: CityPlayer = nodNews.nodPlayer
+	var bolCar: bool = nodPlayer.bolPlaying and (nodPlayer.intMode == CityPlayer.Mode.CAR or nodPlayer.intMode == CityPlayer.Mode.MICROLIGHT)
+	var vc3You: Vector3 = _you()
+	var objNear: NewsClosure = null
+	for objClosure: NewsClosure in dicStanding:
+		if objClosure.intKind != NewsClosure.Kind.CHECK or dicStanding[objClosure][0] == null:
+			continue
+		var nodCheck: Node3D = dicStanding[objClosure][0]
+		var vc3At: Vector3 = nodCheck.global_transform.affine_inverse() * vc3You
+		var fltAway: float = Vector2(vc3At.x, vc3At.z).length()
+		if nodPlayer.bolPlaying and fltAway < FLT_TELL and objTold != objClosure:
+			objTold = objClosure
+			nodPlayer.say("Police checkpoint: stop at the arm and wait" if bolCar else "Police checkpoint: you fit past at the kerb", 5.0)
+		var intMine: int = 0 if vc3At.x * _keep() < 0.0 else 1
+		for intArm: int in range(2):
+			# It never comes down on you.
+			var bolUnder: bool = nodPlayer.bolPlaying and intArm == intMine and absf(vc3At.z) < 4.0 and absf(vc3At.x) < objClosure.fltWide * 0.5
+			objClosure.pckUp[intArm] = maxf(objClosure.pckUp[intArm] - fltDelta, 0.0)
+			var nodArm: Node3D = nodCheck.get_node("Arm%d" % intArm)
+			var fltTo: float = PI * 0.46 if objClosure.pckUp[intArm] > 0.0 or (bolUnder and nodArm.get_meta("up", 0.0) > 0.5) else 0.0
+			var fltUp: float = move_toward(float(nodArm.get_meta("up", 0.0)), fltTo, FLT_ARM_PACE * fltDelta)
+			nodArm.set_meta("up", fltUp)
+			nodArm.rotation.z = fltUp * float(nodArm.get_meta("side"))
+			(nodCheck.get_node("Solid%d/Shape" % intArm) as CollisionShape3D).disabled = fltUp > 0.5
+		if bolCar and absf(vc3At.z) < FLT_STOP_NEAR and absf(vc3At.x) < objClosure.fltWide * 0.5 and nodPlayer.velocity().length() < FLT_STOPPED:
+			objNear = objClosure
+			fltWaited = fltWaited + fltDelta if objWaiting == objClosure else 0.0
+			if fltWaited > nodNews.resSettings.fltCheckSeconds and objClosure.pckUp[intMine] <= 0.0:
+				fltWaited = 0.0
+				objClosure.pckUp[intMine] = NewsClosure.FLT_ARM_UP * 1.5
+				nodPlayer.say("Papers in order. Drive on", 3.0)
+	objWaiting = objNear
+
+
+## 1 where traffic keeps right, -1 where it keeps left.
+func _keep() -> float:
+	return -1.0 if nodNews.objLayout.resSettings.bolDriveOnLeft else 1.0
+
+
+# ---------------------------------------------------------------- making them
+
+## One row across the road, its sign, and what makes it solid. Its -Z faces whoever comes.
+func _make(objClosure: NewsClosure) -> Node3D:
 	var nodOut: Node3D = Node3D.new()
+	var fltHalf: float = objClosure.fltWide * 0.5
+	if objClosure.intKind == NewsClosure.Kind.SHUT:
+		_add_row(nodOut, -fltHalf, fltHalf, 0.0)
+		_add_solid(nodOut, "Solid", -fltHalf, fltHalf)
+		_add_board(nodOut, objClosure.strSign, 0.0)
+		return nodOut
+	# The pavement beside the road is shut too, but the gap at the kerb is not.
+	var fltPavement: float = nodNews.objLayout.resSettings.fltPavementWidth if nodNews != null else 4.0
+	for fltSide: float in [-1.0, 1.0]:
+		var pckEnds: PackedFloat32Array = PackedFloat32Array([fltSide * (fltHalf + 0.1), fltSide * (fltHalf + fltPavement)])
+		pckEnds.sort()
+		_add_row(nodOut, pckEnds[0], pckEnds[1], CityStreets.Y_KERB)
+		_add_solid(nodOut, "Pavement%d" % int(fltSide), pckEnds[0], pckEnds[1])
+	var fltOut: float = maxf(fltHalf - NewsClosure.FLT_GAP, 0.8)
+	if objClosure.intKind == NewsClosure.Kind.ROW:
+		_add_row(nodOut, -fltOut, fltOut, 0.0)
+		_add_solid(nodOut, "Solid", -fltOut, fltOut)
+		_add_board(nodOut, objClosure.strSign, 0.0)
+		return nodOut
+	for intArm: int in range(2):
+		# Local x runs to the left of the closure's way.
+		var fltSide: float = (-1.0 if intArm == 0 else 1.0) * (_keep() if nodNews != null else 1.0)
+		_add_arm(nodOut, intArm, fltSide, fltOut)
+		var pckEnds: PackedFloat32Array = PackedFloat32Array([fltSide * 0.3, fltSide * fltOut])
+		pckEnds.sort()
+		_add_solid(nodOut, "Solid%d" % intArm, pckEnds[0], pckEnds[1])
+	_add_board(nodOut, objClosure.strSign, 0.9)
+	_add_police(nodOut, fltHalf + fltPavement * 0.5)
+	return nodOut
+
+
+## Barriers side by side from fltFrom to fltTo across the road, fltUp off the ground.
+func _add_row(nodOut: Node3D, fltFrom: float, fltTo: float, fltUp: float) -> void:
 	var mshOwn: Mesh = StreetThings.own_mesh(StreetKinds.BARRIER)
 	var mmsRow: MultiMesh = MultiMesh.new()
 	mmsRow.transform_format = MultiMesh.TRANSFORM_3D
 	mmsRow.mesh = mshOwn if mshOwn != null else StreetModels.mesh_for(StreetKinds.BARRIER)
-	var intCount: int = maxi(floori((fltWide - 0.6) / FLT_STEP), 1)
+	var intCount: int = maxi(floori((fltTo - fltFrom - 0.6) / FLT_STEP), 1)
 	mmsRow.instance_count = intCount
 	for intI: int in range(intCount):
-		mmsRow.set_instance_transform(intI, Transform3D(Basis(), Vector3((float(intI) - float(intCount - 1) * 0.5) * FLT_STEP, 0.0, 0.0)))
+		mmsRow.set_instance_transform(intI, Transform3D(Basis(), Vector3((fltFrom + fltTo) * 0.5 + (float(intI) - float(intCount - 1) * 0.5) * FLT_STEP, fltUp, 0.0)))
 	var nodRow: MultiMeshInstance3D = MultiMeshInstance3D.new()
-	nodRow.name = "Row"
 	nodRow.multimesh = mmsRow
 	if mshOwn == null:
 		nodRow.material_override = StreetModels.material_for(StreetKinds.BARRIER)
 	nodOut.add_child(nodRow)
-	var mshBoard: BoxMesh = BoxMesh.new()
-	mshBoard.size = VC3_BOARD
-	mshBoard.material = matBoard
+
+
+func _add_solid(nodOut: Node3D, strName: String, fltFrom: float, fltTo: float) -> void:
+	var nodBody: StaticBody3D = StaticBody3D.new()
+	nodBody.name = strName
+	var nodShape: CollisionShape3D = CollisionShape3D.new()
+	nodShape.name = "Shape"
+	var resBox: BoxShape3D = BoxShape3D.new()
+	resBox.size = Vector3(fltTo - fltFrom, FLT_TALL, 0.6)
+	nodShape.shape = resBox
+	nodShape.position = Vector3((fltFrom + fltTo) * 0.5, FLT_TALL * 0.5, 0.0)
+	nodBody.add_child(nodShape)
+	nodOut.add_child(nodBody)
+
+
+## A striped arm that turns up about its post in the middle of the road.
+func _add_arm(nodOut: Node3D, intArm: int, fltSide: float, fltOut: float) -> void:
+	var nodPost: MeshInstance3D = MeshInstance3D.new()
+	nodPost.mesh = _box(Vector3(0.34, 1.2, 0.4), matBoard)
+	nodPost.position = Vector3(fltSide * 0.35, 0.6, 0.0)
+	nodOut.add_child(nodPost)
+	var nodArm: Node3D = Node3D.new()
+	nodArm.name = "Arm%d" % intArm
+	nodArm.position = Vector3(fltSide * 0.35, FLT_ARM_HEIGHT, 0.0)
+	nodArm.set_meta("side", fltSide)
+	nodOut.add_child(nodArm)
+	var intStripes: int = maxi(roundi((fltOut - 0.35) / 0.8), 2)
+	var fltStripe: float = (fltOut - 0.35) / float(intStripes)
+	for intI: int in range(intStripes):
+		var nodStripe: MeshInstance3D = MeshInstance3D.new()
+		nodStripe.mesh = _box(Vector3(fltStripe, 0.14, 0.08), arrArmMats[intI % 2])
+		nodStripe.position = Vector3(fltSide * fltStripe * (float(intI) + 0.5), 0.0, 0.0)
+		nodArm.add_child(nodStripe)
+
+
+static func _box(vc3Size: Vector3, matFace: Material) -> BoxMesh:
+	var mshOut: BoxMesh = BoxMesh.new()
+	mshOut.size = vc3Size
+	mshOut.material = matFace
+	return mshOut
+
+
+## The sign on its two legs, fltUp higher than usual (over the arms).
+func _add_board(nodOut: Node3D, strSays: String, fltUp: float) -> void:
 	var nodBoard: MeshInstance3D = MeshInstance3D.new()
 	nodBoard.name = "Board"
-	nodBoard.mesh = mshBoard
-	nodBoard.position = Vector3(0.0, FLT_BOARD_UP, 0.0)
+	nodBoard.mesh = _box(VC3_BOARD, matBoard)
+	nodBoard.position = Vector3(0.0, FLT_BOARD_UP + fltUp, 0.0)
 	nodOut.add_child(nodBoard)
 	for fltSide: float in [-1.0, 1.0]:
-		var mshLeg: BoxMesh = BoxMesh.new()
-		mshLeg.size = Vector3(0.1, FLT_BOARD_UP + VC3_BOARD.y * 0.5, 0.1)
-		mshLeg.material = matBoard
+		var fltTall: float = FLT_BOARD_UP + fltUp + VC3_BOARD.y * 0.5
 		var nodLeg: MeshInstance3D = MeshInstance3D.new()
-		nodLeg.mesh = mshLeg
-		nodLeg.position = Vector3(fltSide * (VC3_BOARD.x * 0.5 - 0.3), mshLeg.size.y * 0.5, 0.1)
+		nodLeg.mesh = _box(Vector3(0.1, fltTall, 0.1), matBoard)
+		# With arms it stands on the posts between them.
+		nodLeg.position = Vector3(fltSide * (VC3_BOARD.x * 0.5 - 0.3 if fltUp <= 0.0 else 0.35), fltTall * 0.5, 0.1)
 		nodOut.add_child(nodLeg)
 		var nodText: Label3D = Label3D.new()
 		nodText.text = strSays
@@ -145,16 +295,31 @@ func _make(fltWide: float, strSays: String) -> Node3D:
 		nodText.modulate = Color(0.02, 0.02, 0.02)
 		nodText.outline_modulate = Color(0.02, 0.02, 0.02)
 		nodText.double_sided = false
-		nodText.position = Vector3(0.0, FLT_BOARD_UP, fltSide * (VC3_BOARD.z * 0.5 + 0.02))
+		nodText.position = Vector3(0.0, FLT_BOARD_UP + fltUp, fltSide * (VC3_BOARD.z * 0.5 + 0.02))
 		nodText.rotation.y = 0.0 if fltSide > 0.0 else PI
 		nodOut.add_child(nodText)
+
+
+## A police car on the pavement behind the barrier, its lights flashing.
+func _add_police(nodOut: Node3D, fltAside: float) -> void:
+	var mmsCar: MultiMesh = MultiMesh.new()
+	mmsCar.transform_format = MultiMesh.TRANSFORM_3D
+	mmsCar.use_custom_data = true
+	mmsCar.mesh = mshPolice
+	mmsCar.instance_count = 1
+	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[TrafficModels.Kind.POLICE]
+	mmsCar.set_instance_transform(0, Transform3D())
+	mmsCar.set_instance_custom_data(0, Color(1.0, 8.0, 1.0, 0.0)) # White paint, blue lights: see TrafficDraw._lamps.
+	var nodCar: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	nodCar.name = "Police"
+	nodCar.multimesh = mmsCar
+	nodCar.position = Vector3(fltAside, CityStreets.Y_KERB, vc3Size.z * 0.5 + 1.2)
+	nodOut.add_child(nodCar)
 	var nodBody: StaticBody3D = StaticBody3D.new()
-	nodBody.name = "Solid"
 	var nodShape: CollisionShape3D = CollisionShape3D.new()
 	var resBox: BoxShape3D = BoxShape3D.new()
-	resBox.size = Vector3(fltWide, FLT_TALL, 0.6)
+	resBox.size = vc3Size
 	nodShape.shape = resBox
-	nodShape.position = Vector3(0.0, FLT_TALL * 0.5, 0.0)
+	nodShape.position = nodCar.position + Vector3(0.0, vc3Size.y * 0.5, 0.0)
 	nodBody.add_child(nodShape)
 	nodOut.add_child(nodBody)
-	return nodOut

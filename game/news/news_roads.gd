@@ -9,6 +9,7 @@ static var _objMutex: Mutex = Mutex.new()
 
 var arrClosures: Array[NewsClosure] = []
 var arrJams: Array[NewsEvent] = []
+var arrRaces: Array[NewsEvent] = []
 var fltJamCost: float = 6.0
 ## Goes up with each new one.
 var intVersion: int = 0
@@ -28,9 +29,24 @@ static func set_current(objNew: NewsRoads) -> void:
 	_objMutex.unlock()
 
 
-## Whether the road from vc2A to vc2B (metres from fltBaseX, fltBaseZ) is closed.
-func is_closed(vc2A: Vector2, vc2B: Vector2, fltBaseX: float, fltBaseZ: float) -> bool:
+## Whether nothing has changed on the roads.
+func is_quiet() -> bool:
+	return arrClosures.is_empty() and arrJams.is_empty() and arrRaces.is_empty()
+
+
+## Whether the way depends on what you ride.
+func minds_cars() -> bool:
 	for objClosure: NewsClosure in arrClosures:
+		if objClosure.intKind == NewsClosure.Kind.ROW:
+			return true
+	return not arrJams.is_empty()
+
+
+## Whether the road from vc2A to vc2B (metres from fltBaseX, fltBaseZ) is closed, to a car or to a bike.
+func is_closed(vc2A: Vector2, vc2B: Vector2, fltBaseX: float, fltBaseZ: float, bolCar: bool) -> bool:
+	for objClosure: NewsClosure in arrClosures:
+		if objClosure.intKind == NewsClosure.Kind.CHECK or (objClosure.intKind == NewsClosure.Kind.ROW and not bolCar):
+			continue
 		if objClosure.is_on(vc2A, vc2B, fltBaseX, fltBaseZ):
 			return true
 	return false
@@ -42,6 +58,14 @@ func is_jammed(intClass: int, fltX: float, fltZ: float) -> bool:
 		return false
 	for objEvent: NewsEvent in arrJams:
 		if objEvent.holds(fltX, fltZ):
+			return true
+	return false
+
+
+## Whether a race goes along a road, by a world position on it and the way it runs there.
+func is_race(fltX: float, fltZ: float, vc2Way: Vector2) -> bool:
+	for objEvent: NewsEvent in arrRaces:
+		if objEvent.is_race_way(fltX, fltZ, vc2Way):
 			return true
 	return false
 

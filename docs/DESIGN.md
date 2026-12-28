@@ -1502,7 +1502,7 @@ jammed roads ("News events"). Values in `game/traffic/traffic_settings.tres`.
 ### News events (as built, part 1)
 
 Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; all the numbers, and a switch for each kind, are in
-`game/news/news_settings.tres`. Part 2 (checkpoints, subway strike, street race, faction events) and part 3 (blackout, flood, high winds) follow.
+`game/news/news_settings.tres`. Part 2 is below; part 3 (blackout, flood, high winds) follows.
 
 - **How many**: one or two a night at random (`intLeast`, `intMost`), planned from the night's own seed when the clock starts, never two at once.
   Each kind has its hours, how long it lasts, how far from the pizza place it may be and how often it comes up.
@@ -1525,6 +1525,23 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; all the number
   otherwise it is an ordinary order. Its marks and those of the others are saved with the orders.
 - With `bolDebugTools` ticked on the World node, the News app has a button to start each kind, and one to end them all.
 - A saved game carries on with the same events, less those already over.
+
+### News events (as built, part 2)
+
+- **Police checkpoints**: no warning, only a banner as they go up. Up to four on the main roads in and round a district (`intChecks`), each with an arm for
+  either way, a board and a police car. Every car stops at the arm for nine seconds (`fltCheckSeconds`) and queues build up behind it. You do the
+  same in the car or the microlight: stop at the arm, wait, and it goes up. Anything narrower fits through the 1.7 m gap at the kerb. The way on the map does not go
+  round them. They stand in the longest stretch between two junctions, so they never block one.
+- **Subway strike**: no trains run; one you are on ends at its next station. Traffic is a third heavier everywhere and seven more buses run. With the
+  subway off on the title (as it is to begin with) only the roads feel it.
+- **Illegal street race**: a round of 1.3 to 5 km on the streets near the pizza place, drawn on the maps as a line with arrowheads. Seven racers lap it, by
+  the traffic's own rules for street racers (fast, and they run some lights). They keep to the route, other traffic does not.
+- **Festival**: in a district and those round it, named for the faction with most buildings there. Busier streets, two more orders than usual,
+  double tips, and a delivery there counts double with that faction. Humans hold one only where hardly anyone else lives.
+- **Turf dispute**: a rival pair, for the whole shift. Delivering to one costs four times the usual standing with the other. The News app says which.
+- **Megacorp lockdown**: in a corporate core district. A row of barriers across every street into it, with a gap at the kerb: no car gets in, a bike does,
+  and the way on the map knows the difference. Two more orders than usual, most of them from there, at three times the price.
+- `NewsClosure.Kind` tells the three sorts of closed road apart: SHUT (nobody passes), ROW (no cars), CHECK (wait, then pass).
 
 ### Things on the streets (as built)
 

@@ -217,7 +217,8 @@ func _is_at_door(objDoor: CityAddresses.Address) -> bool:
 func _deliver(intWhich: int) -> void:
 	var objOrder: DeliveryOrder = arrOrders[intWhich]
 	var vc2iPay: Vector2i = resSettings.pay_now(objOrder)
-	var strStanding: String = objFactions.delivered_to(objOrder.objAddress.intPeople)
+	var strStanding: String = objFactions.delivered_to(objOrder.objAddress.intPeople,
+		nodNews.standing_times(objOrder.objAddress.fltX, objOrder.objAddress.fltZ, objOrder.objAddress.intPeople) if nodNews != null else Vector2.ONE)
 	arrOrders[intWhich] = null
 	intCredits += vc2iPay.x + vc2iPay.y
 	intShiftCredits += vc2iPay.x + vc2iPay.y

@@ -129,8 +129,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `city_news.gd`: the news itself: plans the night's events, announces, starts and ends them (`announced`, `started`, `ended`), and answers what they do to traffic, orders and fuel (`traffic_times`, `more_orders`, `critic`, `is_dry`...). `start_now(kind)` by hand.
 - `news_settings.gd` (+ `news_settings.tres`): how many a night, every number, and the list of kinds (`news_kind.gd`: hours, words, effects).
-- `news_event.gd`: one event of tonight. `news_place.gd`: finds where it is, on a worker (`find`): areas, jammed roads, bridges.
-- `news_roads.gd`: which roads are closed or jammed just now, safe to read from workers (`NewsRoads.current()`); `CityRoute` and `TrafficGraph` ask it. `news_closure.gd`: one closed stretch. `news_barriers.gd`: the barriers and boards at its ends.
+- `news_event.gd`: one event of tonight. `news_place.gd`: finds where it is, on a worker (`find`): areas, jammed roads, bridges, checkpoints, lockdowns, a race's route.
+- `news_roads.gd`: which roads are closed or jammed just now, safe to read from workers (`NewsRoads.current()`); `CityRoute` and `TrafficGraph` ask it. `news_closure.gd`: one closed stretch, row of barriers or checkpoint (`Kind`). `news_barriers.gd`: the barriers, boards, police cars and arms, and letting you through a checkpoint.
 - `news_map_marks.gd`: draws all of it on the maps.
 - In `game/ui/`: `news_banner.gd` (the banner), `news_label.gd` (the line under the clock), `phone/phone_news_app.gd` (the News app).
 

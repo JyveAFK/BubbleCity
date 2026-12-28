@@ -4,7 +4,7 @@ extends Resource
 ## effect is a field of its own, so a kind can mix them: whoever is affected (the traffic, the orders,
 ## the garages...) asks CityNews for its number. All kinds are in game/news/news_settings.tres.
 ##
-## In the words, {place} is the district and {road} the closed road.
+## In the words, {place} is the district, {road} the closed road, {faction} and {rival} whose event it is.
 
 @export_group("When")
 ## What it is called in the code and the log.
@@ -43,6 +43,15 @@ extends Resource
 @export var bolJam: bool = false
 ## A bridge nearby is closed, or a piece of main road where there is none to close.
 @export var bolCloses: bool = false
+## Police checkpoints on the main roads round it (NewsSettings, "Checkpoints").
+@export var bolChecks: bool = false
+## Every street into it is shut, but for a gap a bike fits through. Only in a corporate district.
+@export var bolLockdown: bool = false
+## A street race on a set route, and how many racers of it are near you at once.
+@export var bolRace: bool = false
+@export_range(0, 20) var intRacers: int = 0
+## No trains on the subway.
+@export var bolStrike: bool = false
 
 @export_group("Orders")
 ## Orders from there pay this many times as much, and tip this many times as much.
@@ -53,6 +62,14 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var fltShare: float = 0.0
 ## One order is the food critic's (NewsSettings, "Food critic").
 @export var bolCritic: bool = false
+
+@export_group("Factions")
+## A delivery there raises your standing this many times as much.
+@export_range(0.0, 5.0, 0.5) var fltStanding: float = 1.0
+## Two rivals are at odds: a delivery to either costs you this many times as much with the other. 0: no dispute.
+@export_range(0.0, 10.0, 0.5) var fltDispute: float = 0.0
+## It is the festival of whoever most of the people there are.
+@export var bolFestival: bool = false
 
 @export_group("Fuel")
 ## Fuel costs this many times as much, and this share of the pumps is dry.

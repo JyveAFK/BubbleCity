@@ -61,6 +61,11 @@ var bolOvertakes: bool = false
 
 ## Stands in a jam: TrafficJam moves it, not TrafficDriver. How much room it leaves in front, metres.
 var bolJam: bool = false
+## In a street race (the news): it keeps to the route.
+var bolRacing: bool = false
+## How long it has stood at a police checkpoint, seconds, and the last one that let it through.
+var fltChecked: float = 0.0
+var objCheck: NewsClosure = null
 var fltJamGap: float = 2.0
 ## Which of the rows abreast it stands in there.
 var intJamRow: int = 0

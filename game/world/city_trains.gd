@@ -29,6 +29,8 @@ var nodCamera: FlyCamera
 var dicNear: Dictionary[String, Node3D] = {}
 ## The riding state: the key of the train being ridden ("" when not riding).
 var strRide: String = ""
+## The news, or null: in a strike no train runs, but for the one you are on, up to its next station.
+var nodNews: CityNews = null
 var fltScanWait: float = 0.0
 var fltLastYaw: float = 0.0
 
@@ -51,6 +53,19 @@ func _process(fltDelta: float) -> void:
 		_place(strKey, dicNear[strKey], fltTime)
 	if strRide != "":
 		_ride_camera(fltTime)
+		if _is_strike() and _stands():
+			nodNews.nodPlayer.say("Subway strike: this train goes no further", 6.0)
+			_leave()
+
+
+func _is_strike() -> bool:
+	return nodNews != null and nodNews.is_strike()
+
+
+## Whether the train you are on is at a station.
+func _stands() -> bool:
+	var nodTrain: Node3D = dicNear.get(strRide)
+	return nodTrain != null and bool(objLayout.objSubway.train_at(nodTrain.get_meta("loop"), nodTrain.get_meta("dir"), nodTrain.get_meta("train"), _clock())["stopped"])
 
 
 ## Seconds on the clock the timetable runs on: the machine's clock, so the trains are where the
@@ -75,6 +90,7 @@ func _scan() -> void:
 	var vc2iCell: Vector2i = objLayout.cell_at(vc3Cam.x, vc3Cam.z)
 	var fltTime: float = _clock()
 	var dicWant: Dictionary[String, bool] = {}
+	var bolStrike: bool = _is_strike()
 	for objLoop: CitySubway.Loop in objSubway.loops_near(vc2iCell):
 		var intPer: int = objSubway.trains_per_way(objLoop)
 		for intDir: int in [1, -1]:
@@ -85,7 +101,7 @@ func _scan() -> void:
 				var fltDx: float = objLoop.fltCx + vc2P.x - vc3Cam.x
 				var fltDz: float = objLoop.fltCz + vc2P.y - vc3Cam.z
 				var strKey: String = _key(objLoop, intDir, intTrain)
-				if fltDx * fltDx + fltDz * fltDz < FLT_NEAR * FLT_NEAR or strKey == strRide:
+				if (fltDx * fltDx + fltDz * fltDz < FLT_NEAR * FLT_NEAR and not bolStrike) or strKey == strRide:
 					dicWant[strKey] = true
 					if not dicNear.has(strKey):
 						dicNear[strKey] = _make_train(objLoop)

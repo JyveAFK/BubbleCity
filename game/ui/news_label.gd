@@ -62,6 +62,8 @@ static func where_text(nodFrom: CityNews, objEvent: NewsEvent) -> String:
 	var fltAway: float = objEvent.distance(fltX, fltZ)
 	if fltAway <= 0.0:
 		return "you are in it"
+	if objEvent.resKind.bolRace and fltAway < 15.0:
+		return "you are on its route"
 	var vc2To: Vector2 = Vector2(objEvent.fltX - fltX, objEvent.fltZ - fltZ).normalized()
 	var fltAhead: float = vc2To.dot(Vector2(-trnCamera.basis.z.x, -trnCamera.basis.z.z).normalized())
 	var fltRight: float = vc2To.dot(Vector2(trnCamera.basis.x.x, trnCamera.basis.x.z).normalized())
