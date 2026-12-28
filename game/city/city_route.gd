@@ -15,6 +15,10 @@ const FLT_BUCKET: float = 60.0
 ## Alleys count as this many times their length.
 const FLT_ALLEY_COST: float = 3.0
 
+## The roads the news has closed are left out, and in a car the jammed ones count as longer. Left empty: as
+## they are now.
+var objNews: NewsRoads = null
+var bolCar: bool = false
 ## Off: the alleys are left out (for traffic, TrafficGraph).
 var bolAlleys: bool = true
 var fltBaseX: float = 0.0
@@ -35,6 +39,8 @@ var dicPoints: Dictionary[Vector2i, PackedInt64Array] = {}
 func find(arrCells: Array[CityCellData], fltFromX: float, fltFromZ: float, fltToX: float, fltToZ: float) -> PackedVector2Array:
 	if arrCells.is_empty():
 		return PackedVector2Array()
+	if objNews == null:
+		objNews = NewsRoads.current()
 	fltBaseX = arrCells[0].fltOriginX
 	fltBaseZ = arrCells[0].fltOriginZ
 	for objData: CityCellData in arrCells:
@@ -129,24 +135,31 @@ func _connect_piece(intI: int) -> void:
 	var fltCost: float = arrPieces[intI][2]
 	var pckCuts: PackedFloat32Array = arrCuts[intI]
 	pckCuts.sort()
+	if bolCar and objNews.is_jammed((arrPieces[intI][3] as CityCellData.Road).intClass, fltBaseX + float(vc2A.x + arrPieces[intI][1].x) * 0.5,
+			fltBaseZ + float(vc2A.y + arrPieces[intI][1].y) * 0.5):
+		fltCost *= objNews.fltJamCost
 	var intLast: int = -1
+	var fltLast: float = 0.0
 	for fltS: float in pckCuts:
 		var intP: int = _point(vc2A + vc2D * fltS)
-		if intLast >= 0 and intP != intLast:
+		if intLast >= 0 and intP != intLast and not objNews.is_closed(vc2A + vc2D * fltLast, vc2A + vc2D * fltS, fltBaseX, fltBaseZ):
 			objStar.connect_points(intLast, intP)
 		intLast = intP
+		fltLast = fltS
 	if fltCost > 1.0 and pckCuts.size() >= 2:
-		_weigh_alley(vc2A, vc2D, pckCuts, fltCost)
+		_weigh(vc2A, vc2D, pckCuts, fltCost)
 
 
-## An alley's cost goes on a spot of its own halfway along each stretch: AStar2D multiplies the
+## The cost of an alley, or a jammed road, goes on a spot of its own halfway along each stretch: AStar2D multiplies the
 ## way into a point by its weight.
-func _weigh_alley(vc2A: Vector2, vc2D: Vector2, pckCuts: PackedFloat32Array, fltCost: float) -> void:
+func _weigh(vc2A: Vector2, vc2D: Vector2, pckCuts: PackedFloat32Array, fltCost: float) -> void:
 	for intK: int in range(pckCuts.size() - 1):
 		var intP: int = _point(vc2A + vc2D * pckCuts[intK])
 		var intQ: int = _point(vc2A + vc2D * pckCuts[intK + 1])
 		if intP == intQ or pckCuts[intK + 1] - pckCuts[intK] < FLT_JOIN * 4.0:
 			continue
+		if not objStar.are_points_connected(intP, intQ):
+			continue # Closed.
 		objStar.disconnect_points(intP, intQ)
 		var intMid: int = _point(vc2A + vc2D * (pckCuts[intK] + pckCuts[intK + 1]) * 0.5)
 		objStar.set_point_weight_scale(intMid, fltCost * 2.0 - 1.0)

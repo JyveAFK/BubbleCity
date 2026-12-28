@@ -8,9 +8,12 @@ const FLT_TOP: float = 200.0
 var nodDelivery: CityDelivery
 var nodWaypoint: CityWaypoint
 var nodPhone: CityPhone
+## The news, whose lines are above it.
+var nodNews: NewsLabel
 
 
-func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodPhoneIn: CityPhone) -> void:
+func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodPhoneIn: CityPhone, nodNewsIn: NewsLabel) -> void:
+	nodNews = nodNewsIn
 	nodDelivery = nodDeliveryIn
 	nodWaypoint = nodWaypointIn
 	nodPhone = nodPhoneIn
@@ -30,6 +33,7 @@ func _ready() -> void:
 
 
 func _process(_fltDelta: float) -> void:
+	offset_top = FLT_TOP + nodNews.room()
 	var arrLines: Array[String] = []
 	for intI: int in range(nodDelivery.arrOrders.size()):
 		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI]

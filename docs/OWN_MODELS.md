@@ -38,6 +38,7 @@ Parts move if they are separate objects with these names, each with its origin w
 | anything with `wheel` in it | spins, and the front ones steer (car and bicycle; not if it also has `steering` in it) |
 | `LegL`, `LegR`, `ArmL`, `ArmR` | swing as you walk, swim and climb; origins at the hips and shoulders |
 | `Rider` | only shown while you are on. Without one, the placeholder's rider sits there; an empty named `Rider` leaves it out |
+| `Delivery` | the pizza box or bag: the steam rises from the middle of its top, or from an empty by this name. Without one, it rises from where the placeholder's is |
 | `Headlight` | an empty here says where the headlight shines from. A light of your own by this name is used as it is. Without either, it shines from where the placeholder's does |
 | `Trike`, `Propeller` | the microlight's pod, which swings under the wing, and its propeller |
 
@@ -99,7 +100,7 @@ front to its back; the front faces **-Z**. Origins are on the ground in the midd
 | `street/manhole` | 0.8 x 0.04 x 0.8 | the middle of a lane |
 | `street/steam_vent` | 0.9 x 0.1 x 0.6 | the road by the kerb, under the steam |
 | `street/cone` | 0.4 x 0.6 x 0.4 | roadworks |
-| `street/barrier` | 1.8 x 1.2 x 0.7 | roadworks |
+| `street/barrier` | 1.8 x 1.2 x 0.7 | roadworks, and across roads the news closes |
 | `street/road_hole` | 3.0 x 0.4 x 1.3 | roadworks on the pavement |
 | `street/wall_vent` | 0.7 x 0.6 x 0.6 | a wall, 3 m up |
 | `street/power_box` | 0.6 x 3.3 x 0.3 | a wall; origin at the box's middle, 1.6 m up |

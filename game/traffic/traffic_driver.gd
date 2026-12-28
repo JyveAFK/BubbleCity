@@ -131,6 +131,10 @@ static func _choose(objCar: TrafficCar, objGraph: TrafficGraph, intFrom: int) ->
 					fltWeight *= 4.0
 				if objGraph.arrJunctions[objOut.intTo].pckOut.size() < 2:
 					fltWeight *= 0.02 # A dead end.
+		if objOut.bolClosed:
+			fltWeight = 0.0
+		elif objOut.bolJam and not objFrom.bolJam:
+			fltWeight *= 0.04
 		# Rather not into a queue.
 		fltWeight /= 1.0 + 30.0 * float(objOut.intCars) / objOut.fltLength
 		arrWeights.append(fltWeight)
@@ -155,7 +159,7 @@ static func _least_turn(objGraph: TrafficGraph, objFrom: TrafficGraph.Edge, objH
 	for intOut: int in objHere.pckOut:
 		var objOut: TrafficGraph.Edge = objGraph.arrEdges[intOut]
 		var fltAngle: float = absf(objFrom.way(objFrom.fltLeave).angle_to(objOut.way(objOut.fltStart)))
-		if intOut != objFrom.intTwin and fltAngle < fltBest and objGraph.arrJunctions[objOut.intTo].pckOut.size() > 1:
+		if intOut != objFrom.intTwin and not objOut.bolClosed and fltAngle < fltBest and objGraph.arrJunctions[objOut.intTo].pckOut.size() > 1:
 			fltBest = fltAngle
 			intBest = intOut
 	return intBest

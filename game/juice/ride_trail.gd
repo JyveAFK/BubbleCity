@@ -28,7 +28,7 @@ var nodOrigin: CityOrigin
 var nodSteam: GPUParticles3D
 var arrSpray: Array[GPUParticles3D] = []
 ## By CityPlayer.Mode: the model's pizza box, or null; looked up once.
-var dicBoxes: Dictionary[int, MeshInstance3D] = {}
+var dicBoxes: Dictionary[int, Node3D] = {}
 
 
 func setup(resNewSettings: JuiceSettings, fltShare: float, nodPlayerIn: CityPlayer, nodDeliveryIn: CityDelivery, nodWeatherIn: CityWeather, nodRainIn: CityRain,
@@ -88,10 +88,13 @@ func _steam(bolThere: bool) -> void:
 func _box_top(trnBody: Transform3D) -> Vector3:
 	var intMode: int = nodPlayer.intMode
 	if not dicBoxes.has(intMode):
-		dicBoxes[intMode] = nodPlayer.arrModels[intMode].find_child("Delivery", true, false) as MeshInstance3D
-	var nodBox: MeshInstance3D = dicBoxes[intMode]
-	if nodBox == null or not is_instance_valid(nodBox):
+		dicBoxes[intMode] = nodPlayer.arrModels[intMode].find_child("Delivery", true, false) as Node3D
+	var nodPart: Node3D = dicBoxes[intMode]
+	if nodPart == null or not is_instance_valid(nodPart):
 		return trnBody * ARR_BOX[intMode]
+	var nodBox: MeshInstance3D = nodPart as MeshInstance3D
+	if nodBox == null: # An empty in a model of your own.
+		return nodPart.get_global_transform_interpolated().origin
 	var aabbBox: AABB = nodBox.get_aabb()
 	return nodBox.get_global_transform_interpolated() * (aabbBox.get_center() + Vector3.UP * aabbBox.size.y * 0.5)
 

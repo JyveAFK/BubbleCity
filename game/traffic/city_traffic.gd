@@ -62,6 +62,9 @@ var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
 var nodClock: NightClock
 var nodDraw: TrafficDraw
+## The news, or null: busier streets, closed roads, jams.
+var nodNews: CityNews = null
+var objJam: TrafficJam = TrafficJam.new()
 var fltLightShare: float = GameSettings.light().fltTraffic if GameSettings.is_light() else 1.0
 
 var objGraph: TrafficGraph = null
@@ -90,6 +93,8 @@ var _vc2iCell: Vector2i = Vector2i(2147483647, 0)
 var _intCells: int = 0
 var _intTask: int = -1
 var _objNew: TrafficGraph = null
+## The news about the roads that objGraph is marked with.
+var _intNews: int = 0
 
 
 func setup(resSettingsIn: TrafficSettings, nodOriginIn: CityOrigin, nodCameraIn: Camera3D, nodStreamerIn: CityStreamer, nodPlayerIn: CityPlayer, nodClockIn: NightClock) -> void:
@@ -113,22 +118,39 @@ func _process(fltDelta: float) -> void:
 	_update_graph()
 	if objGraph == null:
 		return
+	if _intNews != NewsRoads.current().intVersion:
+		_take_news()
 	_watch_you(fltDelta)
 	_fltBuckets -= fltDelta
 	if _fltBuckets <= 0.0:
 		_fltBuckets = 0.1
 		_fill_buckets()
 	_populate(fltDelta)
+	if nodNews != null:
+		objJam.update(self, fltDelta)
 	var vc2Camera: Vector2 = camera_at()
 	for objCar: TrafficCar in arrCars:
 		objCar.fltThink -= fltDelta
 		if objCar.fltThink <= 0.0:
 			var fltEvery: float = FLT_THINK if objCar.vc2At.distance_to(vc2Camera) < FLT_FAR else FLT_THINK * 2.0
-			TrafficDriver.think(objCar, self, fltEvery - objCar.fltThink)
+			if objCar.bolJam:
+				objJam.think(objCar, self, fltEvery - objCar.fltThink)
+			else:
+				TrafficDriver.think(objCar, self, fltEvery - objCar.fltThink)
+				if objCar.objPath.bolJam:
+					objJam.keep_to_row(objCar, self)
 			objCar.fltThink += fltEvery
 			if objCar.fltThink <= 0.0:
 				objCar.fltThink = fltEvery
-		var fltSideways: float = objCar.move(objGraph, fltDelta)
+		# In a jam most of them stand quite still.
+		var bolStill: bool = objCar.bolJam and objCar.fltSpeed <= 0.0 and objCar.fltAccel <= 0.0 and not objCar.bolKnocked
+		if not bolStill:
+			objCar.varStill = null
+		var fltSideways: float = 0.0 if bolStill else objCar.move(objGraph, fltDelta)
+		if bolStill:
+			objCar.fltHitWait = maxf(objCar.fltHitWait - fltDelta, 0.0)
+			if objCar.varStill == null:
+				objCar.varStill = objCar.placed(0.0)
 		objCar.fltShown = move_toward(objCar.fltShown, 0.0 if objCar.bolLeaving else 1.0, fltDelta / FLT_FADE)
 		if bolYouThere:
 			_check_hit(objCar)
@@ -358,12 +380,31 @@ func wanted() -> Array[int]:
 				NightSettings.watch_text(fposmod(resBand.fltTo + pckDrifts[intI], 24.0))])
 	var fltHour: float = hour()
 	var fltMost: float = minf(float(resSettings.intCars), _fltKilometres * resSettings.fltPerKilometre)
-	var arrOut: Array[int] = [roundi(fltMost * resSettings.volume(fltHour) * amount())]
+	var arrOut: Array[int] = [roundi(fltMost * resSettings.volume(fltHour) * amount() * _news_times())]
 	for intI: int in range(resSettings.arrBands.size()):
 		var resBand: TrafficBand = resSettings.arrBands[intI]
 		var fltShare: float = resSettings.band_share(resBand, fltHour, pckDrifts[intI]) * minf(amount() * 1.5, 1.0)
 		arrOut.append(0 if _fltKilometres < 1.0 else roundi(float(resBand.intCount) * fltShare))
 	return arrOut
+
+
+## How many times the usual traffic the news brings where the camera is.
+func _news_times() -> float:
+	if nodNews == null:
+		return 1.0
+	return nodNews.traffic_times(nodOrigin.world_x(nodCamera.global_position.x), nodOrigin.world_z(nodCamera.global_position.z))
+
+
+## Roads have been closed or jammed, or are clear again: whoever was about to turn into one thinks again.
+func _take_news() -> void:
+	_intNews = NewsRoads.current().intVersion
+	objGraph.mark_news(NewsRoads.current())
+	_fltNearWait = 0.0
+	for objCar: TrafficCar in arrCars:
+		if not objCar.bolTurning and not objCar.bolGoing:
+			objCar.intNext = -1
+			objCar.objTurn = null
+		objCar.intAfter = -1
 
 
 func _populate(fltDelta: float) -> void:
@@ -383,6 +424,12 @@ func _populate(fltDelta: float) -> void:
 	var arrLeft: Array[TrafficCar] = []
 	for objCar: TrafficCar in arrCars:
 		var fltAway: float = objCar.vc2At.distance_to(vc2Camera)
+		if objCar.bolJam: # TrafficJam's.
+			if objCar.bolLeaving and objCar.fltShown <= 0.0:
+				objCar.bolGone = true
+			else:
+				arrLeft.append(objCar)
+			continue
 		if fltAway > (resSettings.fltReachHighway if objCar.objPath.bolHighway else resSettings.fltReach) + 40.0:
 			objCar.bolLeaving = true
 			if fltAway > resSettings.fltReachHighway + 200.0:
@@ -418,7 +465,7 @@ func _take_off(intBand: int, vc2Camera: Vector2, fltFrom: float) -> void:
 	var fltBest: float = fltFrom
 	for objCar: TrafficCar in arrCars:
 		var fltAway: float = objCar.vc2At.distance_to(vc2Camera)
-		if objCar.intBand == intBand and not objCar.bolLeaving and fltAway > fltBest:
+		if objCar.intBand == intBand and not objCar.bolLeaving and not objCar.bolJam and fltAway > fltBest:
 			fltBest = fltAway
 			objFurthest = objCar
 	if objFurthest != null:
@@ -434,6 +481,8 @@ func _find_near() -> void:
 	var fltTotal: float = 0.0
 	for intE: int in range(objGraph.arrEdges.size()):
 		var objEdge: TrafficGraph.Edge = objGraph.arrEdges[intE]
+		if objEdge.bolClosed or objEdge.bolJam:
+			continue
 		var fltReach: float = resSettings.fltReachHighway if objEdge.bolHighway else resSettings.fltReach
 		var fltIn: float = 0.0
 		for intK: int in range(objEdge.pckP.size() - 1):
@@ -513,10 +562,14 @@ func _long_wanted() -> int:
 	var intBuses: int = 0
 	var intLorries: int = 0
 	for objCar: TrafficCar in arrCars:
-		intBuses += int(objCar.intKind == TrafficModels.Kind.BUS)
-		intLorries += int(objCar.intKind == TrafficModels.Kind.LORRY)
+		if not objCar.bolJam:
+			intBuses += int(objCar.intKind == TrafficModels.Kind.BUS)
+			intLorries += int(objCar.intKind == TrafficModels.Kind.LORRY)
 	var fltShare: float = resSettings.volume(hour()) * amount()
-	var bolBus: bool = intBuses < maxi(roundi(float(resSettings.intBuses) * fltShare), mini(resSettings.intBuses, 1))
+	var intMore: int = 0
+	if nodNews != null:
+		intMore = roundi(float(nodNews.more_buses(nodOrigin.world_x(nodCamera.global_position.x), nodOrigin.world_z(nodCamera.global_position.z))) * amount())
+	var bolBus: bool = intBuses < maxi(roundi(float(resSettings.intBuses) * fltShare), mini(resSettings.intBuses, 1)) + intMore
 	var bolLorry: bool = intLorries < roundi(float(resSettings.intLorries) * fltShare)
 	if bolBus and (not bolLorry or randf() < 0.5):
 		return TrafficModels.Kind.BUS
@@ -655,6 +708,7 @@ func _update_graph() -> void:
 func _build(arrCells: Array[CityCellData]) -> void:
 	var objBuilt: TrafficGraph = TrafficGraph.new()
 	objBuilt.build(arrCells, resSettings)
+	objBuilt.mark_news(NewsRoads.current())
 	_objNew = objBuilt
 
 
@@ -662,6 +716,7 @@ func _build(arrCells: Array[CityCellData]) -> void:
 func _swap(objNew: TrafficGraph) -> void:
 	var objOld: TrafficGraph = objGraph
 	objGraph = objNew
+	_intNews = -1
 	_fltNearWait = 0.0
 	if objOld == null:
 		return
@@ -675,6 +730,7 @@ func _swap(objNew: TrafficGraph) -> void:
 	if arrLeft.size() < arrCars.size():
 		print("[Traffic] %d of %d cars lost their road" % [arrCars.size() - arrLeft.size(), arrCars.size()])
 	arrCars = arrLeft
+	objJam.sort_rows(self)
 	_bolFirst = _bolFirst or vc2Shift.length() > 2000.0
 	_fill_buckets()
 
@@ -703,6 +759,7 @@ func _carry_over(objCar: TrafficCar, objOld: TrafficGraph, vc2Shift: Vector2) ->
 	if arrOn.is_empty():
 		return false
 	objCar.put_on(objGraph, arrOn[0], arrOn[1], arrOn[2])
+	objCar.varStill = null
 	objCar.intLane = 0
 	for intI: int in range(objCar.objPath.pckLanes.size()):
 		if absf(objCar.objPath.pckLanes[intI] - objCar.fltSide) < absf(objCar.objPath.pckLanes[objCar.intLane] - objCar.fltSide):

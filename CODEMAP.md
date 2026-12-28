@@ -125,14 +125,33 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `street_models.gd`: the placeholders. `sign_face.gd`: flat shapes, arrows and letters for signs. `steam.gdshader`: the steam.
 - `street_settings.gd` (+ `street_settings.tres`): how much of everything, how far it is drawn, on phones too, and the knocking over.
 
+## game/news/ (news events)
+
+- `city_news.gd`: the news itself: plans the night's events, announces, starts and ends them (`announced`, `started`, `ended`), and answers what they do to traffic, orders and fuel (`traffic_times`, `more_orders`, `critic`, `is_dry`...). `start_now(kind)` by hand.
+- `news_settings.gd` (+ `news_settings.tres`): how many a night, every number, and the list of kinds (`news_kind.gd`: hours, words, effects).
+- `news_event.gd`: one event of tonight. `news_place.gd`: finds where it is, on a worker (`find`): areas, jammed roads, bridges.
+- `news_roads.gd`: which roads are closed or jammed just now, safe to read from workers (`NewsRoads.current()`); `CityRoute` and `TrafficGraph` ask it. `news_closure.gd`: one closed stretch. `news_barriers.gd`: the barriers and boards at its ends.
+- `news_map_marks.gd`: draws all of it on the maps.
+- In `game/ui/`: `news_banner.gd` (the banner), `news_label.gd` (the line under the clock), `phone/phone_news_app.gd` (the News app).
+
 ## game/traffic/ (the other cars, M10)
 
 - `city_traffic.gd`: the traffic itself: how many cars and which bands are out by the hour, putting them on the road out of sight and taking them off, keeping count of you (`objYou`), what happens when you and one of them hit each other (`_check_hit`, `_knock_both`; each vehicle's `knock()` does the spinning), and the lights' clock.
 - `traffic_graph.gd`: the roads near you as one-way edges with lanes and heights, and junctions, made on a worker from the loaded districts (via `CityRoute`) and the highways. `turn()` is the way through a junction.
 - `traffic_driver.gd`: what a driver decides: where to go, lanes, speed, keeping back, lights and giving way, overtaking, weaving and twitching, bus stops, and keeping buses and big trucks to wide roads. `traffic_car.gd`: one car's state, and moving it, with a big truck's trailer behind (`_pull`).
+- `traffic_jam.gd`: main roads that stand solid (a news event): fills them, creeps, lets the front ones go.
 - `traffic_draw.gd`: draws them (a MultiMesh per kind, `traffic.gdshader`, `traffic_pool.gdshader`), real headlights and solid bodies for the nearest. `traffic_models.gd`: the placeholder models and every kind's size.
 - `traffic_settings.gd` (+ `traffic_settings.tres`): how much traffic through the night, speeds, the bands (`traffic_band.gd`).
 - `traffic_lights.gd`: when each light is green, from one clock; the lamps' shader and the drivers do the same sums.
+
+## game/juice/ (effects and feel)
+
+- `game_juice.gd`: the hub. Watches the signals of the others (`VehicleWear.bumped`, `CityTraffic.you_hit`, `StreetThings.knocked_over`, `CityDelivery.delivered`) and sets off what follows; they know nothing of it.
+- `juice_settings.gd` (+ `juice_settings.tres`): every number: hits, shake, widening, spray, steam, near misses, the delivery card, sounds.
+- `juice_bursts.gd`: particles that go off once at a spot (`play`): sparks, bits, splash, confetti, fireworks, flash. Also makes the steam and the wheel spray (`make_steam`, `make_wheel_spray`). All made at the start, for `city_warmup.gd`.
+- `ride_trail.gd`: carries the steam and the spray along with you. `view_feel.gd`: the shaking and the widening view.
+- `garage_show.gd`: fuel drops from pump to tank, spanners and sparks round a repair, and its flash. `near_miss.gd`: the whoosh of a car you just miss.
+- `delivery_fuss.gd`: the card on the screen when you deliver: words, coins, credits counting up.
 
 ## game/sound/ (what the city sounds like, M9)
 
@@ -171,6 +190,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the walled blocks: how often, `fltWalledBlocks` in `city_settings.tres`, "Peoples"; sizes, heights and layout, `city_walled_blocks.gd`; a people's house tops, arch and gate towers, `_roof`, `_arch_line` and `_gate_tops` in `city_walled_mesh.gd`.
 - Change the bridges and gate towers: how often, `fltBridgedBlocks` and `fltGateTowers` in `city_settings.tres`, "Peoples"; where, sizes and room over the road (`FLT_CLEAR`), `city_crossings.gd`; looks, `city_crossing_mesh.gd`.
 - Change what deliveries pay, how long you have or how fast a pizza cools: `game/world/delivery_settings.tres`. Spoil a pizza some other way: `CityDelivery.spoil`.
+- Change the effects (sparks, shake, steam, spray, near misses, the delivery card): `game/juice/juice_settings.tres`; how a burst looks, `juice_bursts.gd`; how many particles on the web and phones, `fltEffects` in `light_quality.tres`. The jetski's bob and bounce: `game/player/handling/jetski.tres`.
 - Change crashes, damage, smoke or how long a tank lasts: `game/player/wear_settings.tres`. Garage prices: `game/world/garage_settings.tres`. What factions pay attention to: `game/world/faction_settings.tres`. How many garages: `fltGarages` and `fltWaterGarages` in `city_settings.tres`.
 - Change the gaps between buildings: `fltBuildingGap` in each `CityDistrictStyle` (built-in values in `city_district_style.gd`, or `city_settings.tres`, "Styles", after "Fill the styles with the built-in values"); how it is cut, `CityLayout._widen_gaps`.
 - Change where roundabouts stand: `corner_junction`, `avenue_crossing` and `rings_near` (one where several would overlap) in `city_layout.gd`.
@@ -185,6 +205,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
 - Change the buses, big trucks and bus stops: how many (`intBuses`, `intLorries`) and how long a bus waits (`vc2StopSeconds`), `traffic_settings.tres`; how many stops and benches, `fltBusStops`, `fltBusStopEvery` and `fltBusStopBenches` in `city_settings.gd`, "Roads"; where they fit and how the shelter looks, `city_bus_stops.gd`.
 - Swap in your own models, or give a new kind of thing an id: [docs/OWN_MODELS.md](docs/OWN_MODELS.md); `OwnModels` and a ModelSlot in `model_showroom.tscn`.
+- Change the news events (how many, when, what they do, their words): `game/news/news_settings.tres`. A new kind: add a `NewsKind` there; a new effect: a value in `news_kind.gd` and where it is felt, asked of `CityNews`.
 - Add a screen to the phone: extend `PhoneApp` (`ui/phone/phone_app.gd`) and add it with `nodPhone.add_app` in `World._make_ui`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
 - Place something by kind of land past the city (e.g. only in the mountains): `CityGen.terrain_at` / `cell_terrain` (`region/city_terrain_type.gd`).

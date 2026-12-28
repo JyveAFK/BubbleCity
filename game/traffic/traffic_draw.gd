@@ -4,9 +4,9 @@ extends Node3D
 ## headlights, and puts something solid where the ones next to you are, so you can't drive through them.
 
 ## At most this many of one kind are drawn.
-const INT_MOST: int = 96
+const INT_MOST: int = 128
 ## The nearest cars, up to this far away, are solid, metres.
-const INT_BODIES: int = 12
+const INT_BODIES: int = 24
 const FLT_SOLID: float = 45.0
 ## In your car or on the bicycle, which are rolling balls, they are solid up to this high or you would
 ## climb onto them, metres. To the rest they are as high as they look, so a microlight's wing passes over.

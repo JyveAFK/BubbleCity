@@ -85,6 +85,9 @@ class Edge:
 	var fltTurn: float = 0.0
 	var intGroups: int = 2
 	var objRoad: CityCellData.Road = null
+	## From the news (mark_news()): nobody drives into it, or its lanes stand in a jam (TrafficJam).
+	var bolClosed: bool = false
+	var bolJam: bool = false
 	## How many cars are on it, or about to be (CityTraffic counts them).
 	var intCars: int = 0
 
@@ -213,6 +216,20 @@ func build(arrCells: Array[CityCellData], resSettings: TrafficSettings) -> void:
 	_pckOwner.clear()
 	_arrWays.clear()
 	_dicGates.clear()
+
+
+## Notes which roads the news has closed or jammed.
+func mark_news(objNews: NewsRoads) -> void:
+	for objEdge: Edge in arrEdges:
+		objEdge.bolClosed = false
+		objEdge.bolJam = false
+		if objEdge.bolHighway or objEdge.objRoad == null or (objNews.arrClosures.is_empty() and objNews.arrJams.is_empty()):
+			continue
+		var vc2Mid: Vector2 = objEdge.point(objEdge.fltLength * 0.5)
+		objEdge.bolJam = objNews.is_jammed(objEdge.objRoad.intClass, fltBaseX + vc2Mid.x, fltBaseZ + vc2Mid.y)
+		for intK: int in range(objEdge.pckP.size() - 1):
+			if not objEdge.bolClosed and objNews.is_closed(objEdge.pckP[intK], objEdge.pckP[intK + 1], fltBaseX, fltBaseZ):
+				objEdge.bolClosed = true
 
 
 # ---------------------------------------------------------------- the streets

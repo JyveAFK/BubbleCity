@@ -1452,8 +1452,8 @@ and `faction_settings.tres` (`game/world/`).
 
 ### Traffic (as built, part 1)
 
-Jyve's go 2026-12-27, for ordinary traffic and the time bands. Crashes with damage came later (see the part before). News events and nights with blocked roads
-are not built. Values in `game/traffic/traffic_settings.tres`.
+Jyve's go 2026-12-27, for ordinary traffic and the time bands. Crashes with damage came later (see the part before), and so did
+jammed roads ("News events"). Values in `game/traffic/traffic_settings.tres`.
 
 - **How much**: at most `intCars` (60) near you, less where there are few roads, thinning out over the night by `pckVolume`: all
   at 9 pm, about a third at 1 am, under a tenth from 4 am. Vehicles of all kinds are everywhere, whatever the district.
@@ -1498,6 +1498,33 @@ are not built. Values in `game/traffic/traffic_settings.tres`.
   meet at a very sharp angle a big truck can touch a car waiting at its line, and both stand until they push past or are taken off out of sight.
   A trailer can cut over the kerb on a tight corner, mostly by under 2 m.
   No engine or siren sounds yet.
+
+### News events (as built, part 1)
+
+Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; all the numbers, and a switch for each kind, are in
+`game/news/news_settings.tres`. Part 2 (checkpoints, subway strike, street race, faction events) and part 3 (blackout, flood, high winds) follow.
+
+- **How many**: one or two a night at random (`intLeast`, `intMost`), planned from the night's own seed when the clock starts, never two at once.
+  Each kind has its hours, how long it lasts, how far from the pizza place it may be and how often it comes up.
+- **You hear about it** about ten game minutes before it starts (a minute or so of real time): a banner at the top with a chime, for six
+  seconds; the game runs on. A line under the shift's clock then says what and how far, until it is over.
+- **News app** on the phone, its button counting them: a card each with HAPPENING SOON or ON NOW, the times, what it does, what it means for
+  you ("1 of your 3 orders is in this area"), and "Show on map".
+- **On the maps**: an area has a dashed outline and, once it is on, stripes; jammed roads have bars across; a closed road has an X; a garage without
+  fuel has a bar through its badge. Each has its name in words, so nothing hangs on colour.
+- **Late match**: half as much traffic again and ten more buses in that part of town, and three more orders than usual, most of them from there and
+  with a tip 1.6 times as big.
+- **Main roads jammed** (`TrafficJam`): cars bumper to bumper on the main roads of a few districts, three or so abreast each way (`fltJamWide`), with
+  1.2 m or more between the rows for a bike. Up to 220 near you (`intJamCars`), put there out of sight. The front one of a row gets away now and then, and the
+  rest creep up. Other traffic mostly stays out; the way on the map goes round when you are in the car, and through on anything narrower.
+- **Bridge closed**: barriers and a board at both ends, solid, and traffic and the way on the map go round. Only a bridge with
+  a way round by road is taken. Few pizza places have one near, so otherwise 40 m of a main road are shut by a burst water main.
+- **Fuel shortage**: 2.5 times the price, and four garages in ten are dry. The nearest one that isn't is in the News app.
+- **Rival closed**: for a whole shift three more orders wait, and new orders pay a fifth more.
+- **Food critic**: one of the waiting orders is marked, at most 900 m away. In time and with the pizza at 85% or better it pays six times its price on top;
+  otherwise it is an ordinary order. Its marks and those of the others are saved with the orders.
+- With `bolDebugTools` ticked on the World node, the News app has a button to start each kind, and one to end them all.
+- A saved game carries on with the same events, less those already over.
 
 ### Things on the streets (as built)
 
@@ -1561,6 +1588,27 @@ Jyve's go 2026-12-26. Values in `game/world/night_environment.tres`, "Fog" (Godo
 - **Haze**: rain brings both distances nearer (a full downpour: from about 320 to 1,260 m). At dawn the start moves out, to 1,200 m
   at most, and the end stays, as it hides where the city stops.
 - **Cost**: nothing less is drawn (the same draw calls with and without). Not timed on a real graphics card.
+
+### Effects and feel (as built)
+
+Jyve's go 2026-12-28; tested in Godot in the cloud. `game/juice/`, numbers in `juice_settings.tres`. The effects only watch the
+rest of the game, through its signals.
+
+- **Hits**: sparks and broken bits where you touch, more the harder it was; on the jetski a splash too. From 6 m/s lost at once
+  (where a crash starts) the view shakes for up to 0.7 s, 2.2 degrees at most. "Screen shake" in the options: Off, Gentle
+  or Normal. Off stops only the shaking. Things knocked over throw a few bits.
+- **Jetski**: bobs about 0.1 m up and down when still and skips over the water at speed (`fltBob`, `fltBounce` in its handling).
+- **Garages**: glowing drops run from the nearest pump into the tank and stop when it is full. Spanners and sparks go round a
+  vehicle being repaired, with a flash when it is done.
+- **A delivery**: a card says how it went (PIPING HOT!, JUST IN TIME!, DELIVERED! or DELIVERED LATE), coins fly up from the door
+  and the credits count up as they land; confetti, and three fireworks, six if the pizza is still at 80% or more. Late gets the card
+  and a lower sound, no fireworks.
+- **Pizza steam**: rises off the pizzas you carry. How hot they are (on average) shows in how high and thick the steam is, never in its colour.
+  It comes from the part of a model named `Delivery`.
+- **Riding**: wheels throw up spray on wet roads (car and bicycle, not under cover); the view widens by up to 11 degrees between 7 and
+  42 m/s; a car passed within 1.3 m at 10 m/s or more whooshes, unless you hit it.
+- **Web and phones**: 40% of the particles (`QualitySettings.fltEffects`). Everything is made when the world starts, so `CityWarmup`
+  gets it ready behind the loading cover. Don't make particles or materials in play.
 
 ### Web, phones and touch (as built)
 
