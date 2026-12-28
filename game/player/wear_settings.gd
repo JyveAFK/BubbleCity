@@ -1,26 +1,16 @@
 class_name WearSettings
 extends Resource
-## What crashes and driving cost: when a knock counts as a crash, what it does to the vehicle and the
-## pizzas, the smoke, and how far a tank goes. The values in use are in game/player/wear_settings.tres:
+## What landings and driving cost, what damage does, the smoke, and how far a tank goes. How bad a crash is
+## and what it does is in HitFeel (game/player/hits/). The values in use are in game/player/wear_settings.tres:
 ## open it in the inspector to change them. What a garage charges is in GarageSettings.
 
 const STR_PATH: String = "res://game/player/wear_settings.tres"
 
-@export_group("Crashes")
-## A knock that changes your speed by less than this costs nothing, metres a second (6 is 22 km/h).
-@export var fltHitFrom: float = 6.0
-## Coming down on your wheels counts only past this fall speed, and then only by this share.
+@export_group("Landings")
+## Coming down on your wheels counts only past this fall speed, metres a second, and then only by this
+## share, as if you had hit a wall squarely that fast.
 @export var fltLandingFrom: float = 9.0
 @export_range(0.0, 1.0, 0.05) var fltLandingShare: float = 0.5
-## Damage for every metre a second past fltHitFrom, percent; and what each carried pizza loses.
-@export var fltDamagePer: float = 1.6
-@export var fltPizzaPer: float = 1.5
-## The most one crash can do of either, percent.
-@export_range(0.0, 100.0, 1.0) var fltDamageMost: float = 40.0
-@export_range(0.0, 100.0, 1.0) var fltPizzaMost: float = 35.0
-## The engine cuts out after a crash: seconds for the lightest and for one of 30 m/s or more.
-@export var fltStallLeast: float = 0.6
-@export var fltStallMost: float = 2.5
 
 @export_group("Damage")
 ## A vehicle with 100% damage has this share of its speed left.
@@ -49,15 +39,3 @@ const STR_PATH: String = "res://game/player/wear_settings.tres"
 static func load_shared() -> WearSettings:
 	var resOut: WearSettings = load(STR_PATH) as WearSettings
 	return resOut if resOut != null else WearSettings.new()
-
-
-func damage_from(fltHit: float) -> float:
-	return clampf((fltHit - fltHitFrom) * fltDamagePer, 0.0, fltDamageMost)
-
-
-func pizza_from(fltHit: float) -> float:
-	return clampf((fltHit - fltHitFrom) * fltPizzaPer, 0.0, fltPizzaMost)
-
-
-func stall_from(fltHit: float) -> float:
-	return remap(clampf(fltHit, fltHitFrom, 30.0), fltHitFrom, 30.0, fltStallLeast, fltStallMost)

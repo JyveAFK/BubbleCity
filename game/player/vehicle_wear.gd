@@ -2,32 +2,29 @@ class_name VehicleWear
 extends Node3D
 ## What driving does to your vehicles: crashes damage them (and spoil the pizzas you carry), damage
 ## slows them down but never stops them, a crash leaves a badly damaged one smoking for a few minutes, and
-## engines burn fuel. Garages put it right (GarageService). The numbers are in WearSettings, and the options
-## card can turn either half of a crash off (GameSettings.bolCrashPizzas, bolCrashDamage).
+## engines burn fuel. Garages put it right (GarageService). How bad a hit is and what it does is in HitFeel (the
+## options card's "Crashes"), the other numbers are in WearSettings, and the options card can turn either
+## half of a crash off (GameSettings.bolCrashPizzas, bolCrashDamage).
 ##
 ## It belongs to the vehicle, not to where it stands: one called with the phone comes as it was left.
 ## CityPlayer passes the throttle through drive(), so the controllers know nothing of this; only the
 ## microlight keeps its own fuel, and has its engine's pull turned down here.
 ##
-## A crash is a sudden change of speed: against something solid, not a kerb or a landing on its
-## wheels, or a knock from the traffic (CityPlayer.knocked).
+## A crash is a hit against something solid that the vehicle reports (hit_wall), one with the traffic
+## (CityPlayer.knocked), or coming down too fast.
 
-signal crashed(fltHit: float)
-## Any knock against something solid or hard landing, also the small ones that cost nothing: the speed lost,
-## metres a second, where it touched, and the way it pushed you (GameJuice). The traffic's: CityTraffic.you_hit.
-signal bumped(fltHit: float, vc3At: Vector3, vc3Out: Vector3)
+signal crashed(objHit: VehicleHit)
+## Any knock against something solid or hard landing, also the small ones that cost nothing (GameJuice). The
+## traffic's: CityTraffic.you_hit.
+signal bumped(objHit: VehicleHit)
 
 ## Seconds after a crash before another counts, so that one wall is one crash.
 const FLT_QUIET: float = 0.6
-## Whatever stops the rolling ball must be there at one of these heights over the ground, metres: a
-## kerb isn't. And how far it is looked for past the ball.
-const ARR_WALL_HEIGHTS: Array[float] = [0.5, 1.4]
-const FLT_WALL_REACH: float = 0.8
 ## Where each one smokes from, by CityPlayer.Mode, in its own frame.
 const ARR_ENGINE: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3(0.0, 0.2, -0.6), Vector3(0.0, 1.0, -1.7), Vector3(0.0, 0.5, 0.5),
 	Vector3(0.0, 1.0, 0.9)]
 const FLT_NONE: float = 0.0001
-## Losing this much speed at once against something solid is a bump, metres a second.
+## A bump sends this much speed at least into what it hits, metres a second.
 const FLT_BUMP: float = 2.0
 
 var resSettings: WearSettings
@@ -149,6 +146,8 @@ func _physics_process(fltDelta: float) -> void:
 		nodPlayer.nodMicrolight.fltFuel = arrFuel[CityPlayer.Mode.MICROLIGHT] * nodPlayer.nodMicrolight.fltFuelSeconds
 		fltClimb = nodPlayer.nodMicrolight.fltEngineClimb
 		fltPull = nodPlayer.nodMicrolight.fltEngineSpeed
+		for intVehicle: int in CityPlayer.ARR_VEHICLES:
+			nodPlayer._body(intVehicle).connect("hit_wall", _on_hit_wall)
 	fltStall = maxf(fltStall - fltDelta, 0.0)
 	fltQuiet = maxf(fltQuiet - fltDelta, 0.0)
 	var intMode: int = nodPlayer.intMode
@@ -175,31 +174,36 @@ func _burn(intMode: int, fltDelta: float) -> void:
 		nodPlayer.say("Fuel is low: a garage can fill it up", 5.0)
 
 
-## Looks for a crash in how the speed has changed since the last tick.
+## Looks for a hard landing in how the speed has changed since the last tick.
 func _feel(intMode: int) -> void:
 	var vc3Now: Vector3 = nodPlayer.velocity()
 	if intMode == CityPlayer.Mode.MICROLIGHT:
-		vc3Now = nodPlayer.nodMicrolight.get_real_velocity() # Its own goes on pushing into the wall.
-	var vc3Change: Vector3 = vc3Now - vc3Last
+		vc3Now = nodPlayer.nodMicrolight.get_real_velocity() # Its own goes on pushing into the ground.
+	var fltStopped: float = vc3Now.y - vc3Last.y
 	var bolSame: bool = intLast == intMode
 	vc3Last = vc3Now
 	intLast = intMode
-	if not bolSame or fltQuiet > 0.0 or nodPlayer.fltSink > 0.0:
+	if not bolSame or nodPlayer.fltSink > 0.0 or intMode == CityPlayer.Mode.JETSKI: # Water gives.
 		return
-	var vc3Flat: Vector3 = Vector3(vc3Change.x, 0.0, vc3Change.z)
-	var fltHit: float = vc3Flat.length()
-	var varTouch: Variant = _wall_touched(intMode, vc3Flat) if fltHit >= minf(FLT_BUMP, resSettings.fltHitFrom) else null
-	if varTouch != null:
-		bumped.emit(fltHit, varTouch, vc3Flat.normalized())
-	if fltHit < resSettings.fltHitFrom or varTouch == null:
-		fltHit = 0.0
-	var fltLanding: float = maxf(vc3Change.y - resSettings.fltLandingFrom, 0.0) * resSettings.fltLandingShare
-	if intMode != CityPlayer.Mode.JETSKI: # Water gives.
-		fltHit += fltLanding
-		if fltLanding > 0.0:
-			bumped.emit(fltLanding, _underneath(intMode), nodPlayer.body().global_basis.z)
-	if fltHit > resSettings.fltHitFrom:
-		_crash(intMode, fltHit)
+	var fltLanding: float = maxf(fltStopped - resSettings.fltLandingFrom, 0.0) * resSettings.fltLandingShare
+	if fltLanding <= 0.0:
+		return
+	_take(intMode, VehicleHit.make(HitFeel.current(), Vector3.DOWN * fltLanding, Vector3.UP, _underneath(intMode)))
+
+
+## The vehicle you are on has run into something. The traffic's cars come by way of CityPlayer.knocked.
+func _on_hit_wall(objHit: VehicleHit) -> void:
+	if nodPlayer.is_driving() and nodPlayer.fltSink <= 0.0 and not objHit.bolTraffic:
+		_take(nodPlayer.intMode, objHit)
+
+
+func _take(intMode: int, objHit: VehicleHit) -> void:
+	if fltQuiet > 0.0:
+		return
+	if objHit.into() >= FLT_BUMP:
+		bumped.emit(objHit)
+	if objHit.fltHardness >= HitFeel.FLT_CRASH:
+		_crash(intMode, objHit)
 
 
 ## The ground right under a vehicle.
@@ -210,52 +214,31 @@ func _underneath(intMode: int) -> Vector3:
 	return nodPlayer.body().global_position + (Vector3.DOWN * 0.4 if intMode == CityPlayer.Mode.HOVERBIKE else Vector3.ZERO)
 
 
-## Where something solid, not just a kerb, has pushed the vehicle along vc3Push, or null.
-func _wall_touched(intMode: int, vc3Push: Vector3) -> Variant:
-	var nodCar: CarController = nodPlayer.body() as CarController
-	if nodCar == null:
-		var nodBody: CharacterBody3D = nodPlayer.body() as CharacterBody3D
-		for intI: int in range(nodBody.get_slide_collision_count()):
-			if absf(nodBody.get_slide_collision(intI).get_normal().y) < 0.7:
-				return nodBody.get_slide_collision(intI).get_position()
-		if intMode == CityPlayer.Mode.MICROLIGHT and nodBody.is_on_wall():
-			return nodBody.global_position + Vector3.UP - vc3Push.normalized() * 1.5
-		return null
-	var vc3Foot: Vector3 = _underneath(intMode)
-	var vc3Reach: Vector3 = -vc3Push.normalized() * (nodCar.fltBallRadius + FLT_WALL_REACH)
-	for fltHeight: float in ARR_WALL_HEIGHTS:
-		var vc3From: Vector3 = vc3Foot + Vector3.UP * fltHeight
-		var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3From, vc3From + vc3Reach, 1 | TrafficDraw.INT_LAYER, [nodCar.nodBall.get_rid()])
-		var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(prmRay)
-		if not dicHit.is_empty() and absf((dicHit["normal"] as Vector3).y) < 0.7:
-			return dicHit["position"]
-	return null
-
-
-func _on_knocked(vc3Change: Vector3) -> void:
-	var fltHit: float = Vector2(vc3Change.x, vc3Change.z).length()
+func _on_knocked(objHit: VehicleHit) -> void:
 	intLast = -1 # That change of speed has been counted.
-	if fltQuiet <= 0.0 and fltHit > resSettings.fltHitFrom and nodPlayer.is_driving():
-		_crash(nodPlayer.intMode, fltHit)
+	if fltQuiet <= 0.0 and objHit.fltHardness >= HitFeel.FLT_CRASH and nodPlayer.is_driving():
+		_crash(nodPlayer.intMode, objHit)
 
 
-func _crash(intMode: int, fltHit: float) -> void:
+func _crash(intMode: int, objHit: VehicleHit) -> void:
 	fltQuiet = FLT_QUIET
+	var resFeel: HitFeel = HitFeel.current()
 	var arrWords: Array[String] = []
 	if GameSettings.bolCrashDamage:
-		arrDamage[intMode] = minf(arrDamage[intMode] + resSettings.damage_from(fltHit), 100.0)
-		fltStall = resSettings.stall_from(fltHit)
+		arrDamage[intMode] = minf(arrDamage[intMode] + resFeel.fltDamageMost * objHit.fltHardness, 100.0)
+		fltStall = resFeel.stall_from(objHit.fltHardness)
 		if has_engine(intMode) and arrDamage[intMode] > resSettings.fltSmokeFrom:
 			arrSmoke[intMode] = resSettings.fltSmoke
 		arrWords.append("%s damage %.0f%%" % [CityPlayer.STR_NAMES[intMode], arrDamage[intMode]])
 	if GameSettings.bolCrashPizzas and nodDelivery != null:
-		var fltSpoilt: float = resSettings.pizza_from(fltHit)
+		var fltSpoilt: float = resFeel.fltPizzaMost * objHit.fltHardness
 		if nodDelivery.spoil(fltSpoilt) > 0:
 			arrWords.append("pizza -%.0f%%" % fltSpoilt)
-	print("[Wear] Crash at %.1f m/s on the %s: damage %.0f%%" % [fltHit, CityPlayer.STR_NAMES[intMode], arrDamage[intMode]])
+	print("[Wear] Crash at %.0f km/h, %.0f degrees, hardness %.2f, on the %s: damage %.0f%%" % [objHit.fltSpeed * 3.6, objHit.fltAngle, objHit.fltHardness,
+		CityPlayer.STR_NAMES[intMode], arrDamage[intMode]])
 	if not arrWords.is_empty():
 		nodPlayer.say("Crash!  %s" % ", ".join(arrWords), 4.0)
-	crashed.emit(fltHit)
+	crashed.emit(objHit)
 
 
 # ---------------------------------------------------------------- smoke

@@ -10,6 +10,10 @@ extends CharacterBody3D
 ## Run aground, it can push itself off towards water no further away than this, metres.
 const FLT_BACK_OFF: float = 8.0
 
+## It ran into something solid (once a wall, not for every tick it leans on it). What that does to its
+## speed is in HitFeel.
+signal hit_wall(objHit: VehicleHit)
+
 # In the game, handling/jetski.tres wins over the driving values below: change them there.
 @export_group("Movement")
 @export var fltMaxSpeed: float = 26.0
@@ -21,7 +25,6 @@ const FLT_BACK_OFF: float = 8.0
 @export var fltAgroundDrag: float = 40.0        # slowing on a beach
 @export var fltGrip: float = 2.2                # how fast a slide turns into the new heading
 @export var fltGravity: float = 14.0
-@export_range(0.0, 1.0) var fltWallScrape: float = 0.3  # of the speed it hits a wall with, also lost along it
 
 @export_group("Steering")
 @export var fltTurnSpeed: float = 1.7           # rad/s
@@ -64,6 +67,7 @@ var _fltSteerSmooth: float = 0.0
 var _fltBank: float = 0.0
 var _fltNose: float = 0.0
 var _fltTime: float = 0.0
+var _objWall: WallTouch = WallTouch.new()
 
 
 func _ready() -> void:
@@ -115,6 +119,7 @@ func stop() -> void:
 	fltSteer = 0.0
 	fltSpeed = 0.0
 	_fltSteerSmooth = 0.0
+	_objWall.forget()
 
 
 ## The floating origin moved everything by -vc3Offset: the wake too.
@@ -147,8 +152,14 @@ func _move(fltDelta: float) -> void:
 	var fltWay: float = clampf(maxf(vc3Flat.length() / 6.0, absf(fltThrottle) * 0.6), 0.2, 1.0)
 	var fltRate: float = fltTurnSpeed * fltWay * lerpf(1.0, fltTurnShareFast, clampf(vc3Flat.length() / fltMaxSpeed, 0.0, 1.0))
 	fltHeading = wrapf(fltHeading - _fltSteerSmooth * fltRate * fltDelta, -PI, PI)
+	if fltThrottle >= 0.0:
+		fltHeading = wrapf(fltHeading + HitFeel.current().swing(-Basis(Vector3.UP, fltHeading).z, _objWall.vc3Facing, vc3Flat.length(), fltSteer, fltDelta), -PI, PI)
 	rotation = Vector3(0.0, fltHeading, 0.0)
-	var vc3Forward: Vector3 = -global_basis.z
+	# Against a wall it goes along that instead of where it points, and slower the more it points into it.
+	var fltGear: float = -1.0 if fltThrottle < 0.0 else 1.0
+	var vc3Way: Vector3 = HitFeel.current().way_along(-global_basis.z * fltGear, _objWall.vc3Facing) * fltGear
+	fltTop *= vc3Way.length()
+	var vc3Forward: Vector3 = vc3Way.normalized() if vc3Way.length() > 0.01 else -global_basis.z
 	var fltAlong: float = vc3Flat.dot(vc3Forward)
 	var fltPower: float = fltThrottle
 	if not bolAfloat:
@@ -177,19 +188,24 @@ func _move(fltDelta: float) -> void:
 		fltUp -= fltGravity * fltDelta
 	velocity = Vector3(vc3Flat.x, fltUp, vc3Flat.z)
 	move_and_slide()
-	_lose_speed_into_walls()
+	_run_into_walls(fltDelta)
 	fltSpeed = -velocity.dot(global_basis.z)
 
 
-## move_and_slide leaves a floating body's velocity as it was, so along a wall the jetski would keep
-## its whole speed. This takes off the part going into the wall, and by fltWallScrape some of the
-## rest. Beaches and ramps are no walls: it runs up those.
-func _lose_speed_into_walls() -> void:
+## move_and_slide leaves a floating body's velocity as it was. This turns it along the wall it hit, and
+## takes off what HitFeel says. Beaches and ramps are no walls: it runs up those.
+func _run_into_walls(fltDelta: float) -> void:
+	_objWall.age(fltDelta)
 	for intI: int in range(get_slide_collision_count()):
-		var vc3Normal: Vector3 = get_slide_collision(intI).get_normal()
-		var fltInto: float = -velocity.dot(vc3Normal)
-		if fltInto > 0.0 and absf(vc3Normal.y) < 0.7:
-			velocity = (velocity + vc3Normal * fltInto).move_toward(Vector3.ZERO, fltInto * fltWallScrape)
+		var objTouch: KinematicCollision3D = get_slide_collision(intI)
+		var vc3Normal: Vector3 = objTouch.get_normal()
+		var vc3Moving: Vector3 = WallTouch.moving(objTouch)
+		if absf(vc3Normal.y) >= 0.7 or (velocity - vc3Moving).dot(vc3Normal) >= 0.0:
+			continue
+		var objHit: VehicleHit = _objWall.meet(HitFeel.current(), velocity - vc3Moving, objTouch)
+		velocity = HitFeel.current().slide(velocity - vc3Moving, vc3Normal, objHit != null) + vc3Moving
+		if objHit != null:
+			hit_wall.emit(objHit)
 
 
 ## Bobs, leans and tips the model (the shape stays level).

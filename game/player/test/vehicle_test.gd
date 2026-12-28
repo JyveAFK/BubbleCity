@@ -11,6 +11,9 @@ extends Node3D
 ## The values are the files in game/player/handling/, which the game itself reads, so what you save
 ## here is how it drives in the city.
 ##
+## Hits work the same way: open Hits on the top node, then one of the three in its list, and drag the points of its
+## two graphs (HitFeel). Bump into a wall and the top right shows the angle, the speed and what came of it.
+##
 ## Everything in the scene can be moved, copied or deleted in the editor. The road is a Path3D (drag
 ## its points); the lake is the Water node, whose flat mesh says where there is water.
 
@@ -29,6 +32,10 @@ const FLT_CAM_PITCH: float = -0.2
 @export var resHoverbike: HoverbikeHandling
 @export var resJetski: JetskiHandling
 @export var resMicrolight: MicrolightHandling
+
+@export_group("How hits feel")
+## The options card's "Crashes": key 6 goes through them.
+@export var resHits: HitFeels
 
 @export_group("Scene")
 ## The vehicle to start in.
@@ -54,6 +61,10 @@ var fltMessage: float = 0.0
 var nodCamera: Camera3D
 var nodSpeed: Label
 var nodInfo: Label
+var nodHit: Label
+var objSteer: SteerRamp = SteerRamp.new()
+## When each file of resHits was last saved.
+var arrHitsSaved: Array[int] = []
 
 
 func _enter_tree() -> void:
@@ -64,6 +75,9 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	for resFeel: HitFeel in resHits.arrFeels:
+		arrHitsSaved.append(_file_time(resFeel.resource_path))
+	HitFeels.resShared = resHits
 	arrHandling = [null, resBicycle, resHoverbike, resCar, resJetski, resMicrolight]
 	for intI: int in CityPlayer.ARR_VEHICLES:
 		_make_vehicle(intI)
@@ -105,6 +119,7 @@ func _make_vehicle(intWhich: int) -> void:
 	nodBody.add_child(OwnModels.player(intWhich))
 	nodBody.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	arrBodies[intWhich] = nodBody
+	nodBody.connect("hit_wall", _on_hit_wall)
 	add_child(nodBody)
 	_away(intWhich)
 
@@ -133,6 +148,7 @@ func restart() -> void:
 	fltCamYaw = trnStart.basis.get_euler().y
 	fltCamDistance = CityPlayer.ARR_CAM_DISTANCE[intMode]
 	fltFastest = 0.0
+	objSteer.reset()
 
 
 ## The water's height at a spot, or NAN where there is none.
@@ -143,9 +159,9 @@ func water_height(vc3At: Vector3) -> float:
 
 # ---------------------------------------------------------------- driving
 
-func _physics_process(_fltDelta: float) -> void:
+func _physics_process(fltDelta: float) -> void:
 	var fltThrottle: float = Input.get_axis("move_back", "move_forward")
-	var fltSteer: float = Input.get_axis("move_left", "move_right")
+	var fltSteer: float = objSteer.steer("move_left", "move_right", arrHandling[intMode], fltDelta)
 	var bolFast: bool = Input.is_action_pressed("move_fast")
 	match intMode:
 		CityPlayer.Mode.HOVERBIKE:
@@ -188,6 +204,10 @@ func _unhandled_key_input(evInput: InputEvent) -> void:
 	var intSlot: int = ARR_KEYS.find(evKey.physical_keycode)
 	if intSlot >= 0:
 		drive(intSlot + 1)
+	elif evKey.physical_keycode == KEY_6:
+		GameSettings.intCrashes = (GameSettings.intCrashes + 1) % resHits.arrFeels.size() # Not saved.
+	elif evKey.physical_keycode == KEY_7:
+		GameSettings.intSteering = (GameSettings.intSteering + 1) % GameSettings.STR_STEERING_NAMES.size()
 	elif evInput.is_action_pressed("city_unstick"):
 		restart()
 	elif evInput.is_action_pressed("city_pause"):
@@ -197,7 +217,10 @@ func _unhandled_key_input(evInput: InputEvent) -> void:
 # ---------------------------------------------------------------- the settings files
 
 func _saved_at(intWhich: int) -> int:
-	var strPath: String = arrHandling[intWhich].resource_path
+	return _file_time(arrHandling[intWhich].resource_path)
+
+
+static func _file_time(strPath: String) -> int:
 	return FileAccess.get_modified_time(strPath) if FileAccess.file_exists(strPath) else 0
 
 
@@ -215,8 +238,34 @@ func _look_for_changes() -> void:
 			continue # Still being written: next time.
 		arrSaved[intI] = intSaved
 		resNew.apply_to(arrBodies[intI])
+		arrHandling[intI] = resNew # The steering keys read it.
+		arrHandling[intI].take_over_path(strPath)
 		strMessage = "Read %s again" % strPath.get_file()
 		fltMessage = 3.0
+	for intI: int in range(resHits.arrFeels.size()):
+		var strHitPath: String = resHits.arrFeels[intI].resource_path
+		if _file_time(strHitPath) == arrHitsSaved[intI]:
+			continue
+		var resFeel: HitFeel = ResourceLoader.load(strHitPath, "", ResourceLoader.CACHE_MODE_IGNORE) as HitFeel
+		if resFeel == null:
+			continue
+		arrHitsSaved[intI] = _file_time(strHitPath)
+		resFeel.take_over_path(strHitPath)
+		resHits.arrFeels[intI] = resFeel
+		strMessage = "Read %s again" % strHitPath.get_file()
+		fltMessage = 3.0
+
+
+## Shows what a hit was and what comes of it in the game.
+func _on_hit_wall(objHit: VehicleHit) -> void:
+	var resFeel: HitFeel = HitFeel.current()
+	var strCost: String = "No crash: no damage, the engine keeps running"
+	if objHit.fltHardness >= HitFeel.FLT_CRASH:
+		strCost = "Crash: damage %.0f%%, pizzas -%.0f%%, engine out %.1f s" % [resFeel.fltDamageMost * objHit.fltHardness, resFeel.fltPizzaMost * objHit.fltHardness,
+			resFeel.stall_from(objHit.fltHardness)]
+	nodHit.text = "LAST HIT  (%s)\nangle %.0f°   counts %.2f\nspeed %.0f km/h   counts %.2f\nhardness %.2f\n%.0f km/h before, %.0f km/h after\n%s" % [resFeel.strName,
+		objHit.fltAngle, resFeel.angle_share(objHit.fltAngle), objHit.fltSpeed * 3.6, resFeel.speed_share(objHit.fltSpeed), objHit.fltHardness,
+		objHit.fltSpeed * 3.6, objHit.fltAfter * 3.6, strCost]
 
 
 # ---------------------------------------------------------------- camera and text
@@ -251,6 +300,11 @@ func _make_ui() -> void:
 	nodSpeed.offset_top = -110.0
 	nodInfo = _label(nodLayer, 18, Control.PRESET_TOP_LEFT)
 	nodInfo.position = Vector2(20.0, 16.0)
+	nodHit = _label(nodLayer, 20, Control.PRESET_TOP_RIGHT)
+	nodHit.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	nodHit.offset_right = -20.0
+	nodHit.offset_top = 16.0
+	nodHit.text = "Run into a wall to see the hit here"
 
 
 static func _label(nodLayer: CanvasLayer, intSize: int, enmPlace: Control.LayoutPreset) -> Label:
@@ -271,6 +325,6 @@ func _update_ui(fltDelta: float) -> void:
 	var strExtra: String = "\nSpace: thruster   Ctrl: slide" if intMode == CityPlayer.Mode.HOVERBIKE else ""
 	if intMode == CityPlayer.Mode.MICROLIGHT:
 		strExtra = " (the engine)\nS: nose up, brake   W: nose down, roll"
-	nodInfo.text = "%s  (%s)\n1 bicycle   2 hoverbike   3 car   4 jetski   5 microlight\nW A S D: drive   Shift: boost%s\nBackspace: back to the start   Esc: quit\n\n%s" % [
+	nodInfo.text = "%s  (%s)\n1 bicycle   2 hoverbike   3 car   4 jetski   5 microlight\nW A S D: drive   Shift: boost%s\n6: crashes, now %s   7: steering keys, now %s\nBackspace: back to the start   Esc: quit\n\n%s" % [
 		CityPlayer.STR_NAMES[intMode].capitalize(), arrHandling[intMode].resource_path.get_file() if arrHandling[intMode] != null else "no file",
-		strExtra, strMessage if fltMessage > 0.0 else ""]
+		strExtra, HitFeel.current().strName, GameSettings.STR_STEERING_NAMES[GameSettings.intSteering], strMessage if fltMessage > 0.0 else ""]
