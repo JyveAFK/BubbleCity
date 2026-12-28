@@ -513,6 +513,16 @@ func set_debug(bolOn: bool) -> void:
 		dicCache[vc2iCell].set_debug(bolOn)
 
 
+## CityChunk.fltRangeShare has changed: every chunk made already, the kept ones and the one being added too.
+func follow_range_share() -> void:
+	for vc2iCell: Vector2i in dicChunks:
+		dicChunks[vc2iCell].follow_range_share()
+	for vc2iCell: Vector2i in dicCache:
+		dicCache[vc2iCell].follow_range_share()
+	if nodHalf != null:
+		nodHalf.follow_range_share()
+
+
 ## True once every cell within fltFirstRing of the camera is in the scene (the loading
 ## cover waits for this).
 func first_ring_ready() -> bool:

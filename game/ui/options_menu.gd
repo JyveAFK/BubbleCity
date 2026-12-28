@@ -45,12 +45,18 @@ func _ready() -> void:
 	nodLeft.add_child(Ui.row("Picture", Ui.options(GameSettings.STR_QUALITY_NAMES, GameSettings.intQuality,
 		func(intIndex: int) -> void:
 			GameSettings.intQuality = intIndex
+			if intIndex == GameSettings.Quality.AUTO:
+				GameSettings.bolTrafficPicked = false
+				GameSettings.bolDetailPicked = false
 			_changed())))
-	nodLeft.add_child(Ui.text("From the next Start. Automatic is light in a browser and on\nphones: about 600 m of city, in fog.", 15))
-	nodLeft.add_child(Ui.row("Detail", Ui.options(GameSettings.STR_DETAIL_NAMES, GameSettings.intDetail,
+	nodLeft.add_child(Ui.text("From the next Start. Automatic is light in a browser and on\nphones (600 m of city, in fog), and adjusts as you play.", 15))
+	var nodDetail: OptionButton = Ui.options(GameSettings.STR_DETAIL_NAMES, GameSettings.intDetail,
 		func(intIndex: int) -> void:
 			GameSettings.intDetail = intIndex
-			_changed())))
+			GameSettings.bolDetailPicked = true
+			_changed())
+	nodDetail.allow_reselect = true # Picking what it has already fixes it there (LiveQuality).
+	nodLeft.add_child(Ui.row("Detail", nodDetail))
 	var nodScreen: HBoxContainer = HBoxContainer.new()
 	nodScreen.add_theme_constant_override("separation", 24)
 	nodLeft.add_child(nodScreen)
@@ -72,10 +78,13 @@ func _ready() -> void:
 		func(intIndex: int) -> void:
 			GameSettings.intReflections = intIndex
 			_changed())))
-	nodLeft.add_child(Ui.row("Traffic", Ui.options(GameSettings.STR_TRAFFIC_NAMES, GameSettings.intTraffic,
+	var nodTraffic: OptionButton = Ui.options(GameSettings.STR_TRAFFIC_NAMES, GameSettings.intTraffic,
 		func(intIndex: int) -> void:
 			GameSettings.intTraffic = intIndex
-			_changed())))
+			GameSettings.bolTrafficPicked = true
+			_changed())
+	nodTraffic.allow_reselect = true
+	nodLeft.add_child(Ui.row("Traffic", nodTraffic))
 	nodLeft.add_child(Ui.row("Screen shake", Ui.options(GameSettings.STR_SHAKE_NAMES, GameSettings.intShake,
 		func(intIndex: int) -> void:
 			GameSettings.intShake = intIndex

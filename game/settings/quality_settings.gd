@@ -55,6 +55,16 @@ const STR_SHARED: String = "res://game/settings/light_quality.tres"
 ## The share of the sparks, steam, spray, confetti and the like (GameJuice).
 @export_range(0.1, 1.0, 0.05) var fltEffects: float = 0.4
 
+@export_group("Holding the frame rate")
+## Frames a second to hold while playing, by drawing less than the above when frames are slow (LiveQuality; 0: off).
+@export var intHoldFps: int = 60
+## The least it goes down to: lines of 3D picture, the share of the other cars and of the rain, and the share
+## of their usual distance that small things are drawn to.
+@export var intLeastLines: int = 400
+@export_range(0.0, 1.0, 0.05) var fltLeastTraffic: float = 0.2
+@export_range(0.0, 1.0, 0.05) var fltLeastRain: float = 0.2
+@export_range(0.1, 1.0, 0.05) var fltLeastDetail: float = 0.35
+
 
 static func load_shared() -> QualitySettings:
 	var resOut: QualitySettings = load(STR_SHARED) as QualitySettings
@@ -100,10 +110,10 @@ func dim(resEnv: Environment, nodSun: DirectionalLight3D) -> void:
 		nodSun.light_energy *= fltUnshadowedLight
 
 
-## How the 3D picture is drawn in this window.
-func apply_to_view(nodView: Viewport) -> void:
+## How the 3D picture is drawn in this window, with at most intLines lines (intMostLines, or fewer: LiveQuality).
+func apply_to_view(nodView: Viewport, intLines: int) -> void:
 	nodView.msaa_3d = Viewport.MSAA_DISABLED
-	nodView.scaling_3d_scale = clampf(float(intMostLines) / maxf(float(lines(nodView)), 1.0), 0.25, 1.0)
+	nodView.scaling_3d_scale = clampf(float(intLines) / maxf(float(lines(nodView)), 1.0), 0.25, 1.0)
 
 
 ## The window's short side in real pixels (a phone may be held upright).
