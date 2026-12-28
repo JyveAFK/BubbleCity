@@ -1,7 +1,8 @@
 // The buildings' look (M3), shared by the three building materials: building_stone.gdshader (walls,
 // stone trim, roofs, and all the windows, lights and small painted parts), building_metal.gdshader
 // and building_struts.gdshader (beams, braces and masts). Each defines BUILDING_STONE,
-// BUILDING_METAL or BUILDING_STRUTS, then includes this. Vertex colours as in the blockout
+// BUILDING_METAL or BUILDING_STRUTS, then includes this. The web's building_web.gdshader is all three in one
+// (BUILDING_WEB), told apart by made_of. Vertex colours as in the blockout
 // shader (the alpha is how much the colour glows, not transparency), plus windows drawn on the
 // walls rather than built, so towers stay cheap.
 //
@@ -32,6 +33,10 @@
 #include "res://game/world/colour.gdshaderinc"
 #include "res://game/world/power.gdshaderinc"
 
+#ifdef BUILDING_WEB
+// What this material is: 0 stone, 1 metal, 2 struts (CityChunk.Mat).
+uniform int made_of = 0;
+#endif
 uniform float glow = 1.0;
 uniform float window_glow = 1.5;
 // 1 at night, 0 in the day (CityChunk.set_windows): scales only the windows' glow.
@@ -209,6 +214,9 @@ void fragment() {
 #else
 	bool own = true;
 #endif
+#ifdef BUILDING_WEB
+	own = own || made_of != 0;
+#endif
 	own = own && COLOR.a < 0.5;
 	float per_metre = 1.0 / max(texture_metres, 0.01);
 	vec2 own_uv = UV * per_metre;
@@ -232,7 +240,9 @@ void fragment() {
 	}
 	if (style > 6.5 && style < 7.5) {
 		// A plain part in their metal, or their struts' own tint.
-#ifdef BUILDING_STRUTS
+#if defined(BUILDING_WEB)
+		vec3 tint = made_of == 2 ? their_struts.rgb : their_metal.rgb;
+#elif defined(BUILDING_STRUTS)
 		vec3 tint = their_struts.rgb;
 #else
 		vec3 tint = their_metal.rgb;
@@ -243,6 +253,12 @@ void fragment() {
 		// A little of its own light, or brass is as black as iron at night.
 		emit = ALBEDO * metal_sheen * window_on;
 	}
+#ifdef BUILDING_WEB
+	else if (made_of != 0) {
+		// The rest is for walls.
+		wall = false;
+	}
+#endif
 #ifdef BUILDING_STONE
 	else if (style > 7.5 && style < 8.5) {
 		// Painted in big checks, dark and light, a metre a side, a little worn.
@@ -499,7 +515,11 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.12, in_glass);
 		emit += lamp * in_glass * lit * window_glow * window_on;
 	}
-	if (peoples && style < 0.5 && COLOR.a < 0.5) {
+	bool blind = peoples && style < 0.5 && COLOR.a < 0.5;
+#ifdef BUILDING_WEB
+	blind = blind && made_of == 0;
+#endif
+	if (blind) {
 		// Blind walls, lit from the line over the ground floor like the walls with windows, and
 		// stone trim, a little of the same light all over.
 		float here = their_finish.w * window_on * neon * waver(seed, their_finish.z);
@@ -529,7 +549,9 @@ void fragment() {
 		NORMAL_MAP_DEPTH = normal_strength * own_left;
 	}
 	if (own_left > 0.0 && texture_on.w > 0.5) {
-#if defined(BUILDING_STONE)
+#if defined(BUILDING_WEB)
+		float amount = made_of == 0 ? their_glow.x : (made_of == 1 ? their_glow.y : their_glow.z);
+#elif defined(BUILDING_STONE)
 		float amount = their_glow.x;
 #elif defined(BUILDING_METAL)
 		float amount = their_glow.y;

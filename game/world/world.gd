@@ -134,6 +134,9 @@ func _enter_tree() -> void:
 	# by frame, or jumps with the floating origin.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().physics_interpolation = true
+	if WebLooks.is_on():
+		WebLooks.skip_unused()
+		add_child(WebLooks.new())
 	GameSettings.setup()
 	bolLight = GameSettings.is_light()
 	if resCitySettings == null:
@@ -378,6 +381,7 @@ func _apply_time() -> void:
 	var dicTime: Dictionary = nodNightClock.values()
 	# The windows follow the time even when the scene's own sky and light are kept.
 	CityNight.set_windows(dicTime)
+	WebLooks.set_light(dicTime)
 	if nodRain != null:
 		nodRain.set_look(dicTime)
 	if bolTimeSetsLook:

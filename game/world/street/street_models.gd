@@ -50,6 +50,7 @@ static func material_for(strKind: String) -> Material:
 	if matSteam == null:
 		matSteam = ShaderMaterial.new()
 		matSteam.shader = load("res://game/world/street/steam.gdshader") as Shader
+		WebLooks.simplify(matSteam)
 	return matSteam
 
 

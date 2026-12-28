@@ -119,6 +119,7 @@ static func make_materials() -> void:
 	if matBlockout == null:
 		matBlockout = ShaderMaterial.new()
 		matBlockout.shader = SHD_BLOCKOUT
+		WebLooks.simplify(matBlockout)
 		matBlockout.set_shader_parameter("window_on", fltWindows)
 	if arrMatBuildings.is_empty():
 		set_building_materials([null, null, null])
@@ -477,6 +478,7 @@ static func set_building_materials(arrOwn: Array[Material]) -> void:
 				if matShader.get_shader_parameter(["albedo_texture", "normal_texture", "roughness_texture", "glow_texture"][intI]) != null:
 					vc4On[intI] = 1.0
 			matShader.set_shader_parameter("texture_on", vc4On)
+			WebLooks.simplify(matShader)
 			matOne = matShader
 		arrMatBuildings.append(matOne)
 	_apply_people_tables()
