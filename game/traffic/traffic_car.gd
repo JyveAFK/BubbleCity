@@ -18,6 +18,8 @@ const FLT_STRAIGHTENS: float = 3.0
 
 var intKind: int = 0
 var intPaint: int = 0
+## CarStripes.Kind.
+var intStripes: int = 0
 var fltHalf: float = 2.2
 var fltHalfWide: float = 0.9
 ## How far behind its middle it reaches, its trailer and all. Only half its length without one.

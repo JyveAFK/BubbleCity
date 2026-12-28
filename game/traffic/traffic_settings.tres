@@ -14,7 +14,7 @@ fltControl = 0.6
 fltTwitch = 0.0
 fltRunsLights = 0.7
 bolOvertakes = true
-arrKinds = Array[int]([2])
+arrKinds = Array[int]([2, 2, 10, 12, 16])
 
 [sub_resource type="Resource" id="cops"]
 script = ExtResource("2_band")

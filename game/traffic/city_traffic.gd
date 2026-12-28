@@ -57,7 +57,8 @@ const FLT_SPIN_SHARE: float = 0.76
 const FLT_LONGEST: float = 16.0
 const INT_BUS_PAINT: int = 5
 ## Weights by TrafficModels.Kind, and yours by CityPlayer.Mode, kg: the lighter one is thrown more.
-const ARR_WEIGHTS: Array[float] = [1300.0, 1100.0, 1300.0, 2000.0, 6000.0, 1500.0, 250.0, 13000.0, 9000.0, 15000.0]
+const ARR_WEIGHTS: Array[float] = [1300.0, 1100.0, 1300.0, 2000.0, 6000.0, 1500.0, 250.0, 13000.0, 9000.0, 15000.0,
+	1250.0, 2100.0, 1050.0, 1300.0, 1150.0, 2300.0, 950.0]
 const ARR_YOUR_WEIGHTS: Array[float] = [80.0, 90.0, 300.0, 1300.0, 400.0, 350.0]
 
 var resSettings: TrafficSettings
@@ -593,6 +594,8 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 		if fltAway < fltLeast or fltAway > (resSettings.fltReachHighway if objEdge.bolHighway else resSettings.fltReach) or not _is_free(vc2Spot, objEdge.height(fltS, 0.0), 18.0 if intKind < 0 else 18.0 + FLT_LONGEST * 0.5):
 			continue
 		var objCar: TrafficCar = _make_car(intBand, resBand, intKind)
+		if StripedModels.has(objCar.intKind):
+			objCar.intStripes = CarStripes.pick(objGraph.fltBaseX + vc2Spot.x, objGraph.fltBaseZ + vc2Spot.y)
 		objCar.objChased = objChased
 		objCar.bolRacing = bolRace
 		objCar.intLane = intLane
@@ -670,6 +673,8 @@ func _make_car(intBand: int, resBand: TrafficBand, intKind: int = -1) -> Traffic
 	var intQuiet: int = TrafficModels.ARR_PAINT.size()
 	var intLoud: int = TrafficModels.ARR_LOUD.size()
 	objCar.intPaint = intQuiet + randi() % intLoud if objCar.intKind == TrafficModels.Kind.SPORTS else randi() % intQuiet
+	if StripedModels.has(objCar.intKind):
+		objCar.intPaint = intQuiet + intLoud + randi() % TrafficModels.ARR_STRIPED.size()
 	if objCar.intKind == TrafficModels.Kind.POLICE:
 		objCar.intPaint = 1
 	if objCar.intKind == TrafficModels.Kind.BUS:

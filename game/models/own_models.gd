@@ -25,6 +25,9 @@ const DIC_PARTS: Dictionary[String, int] = {
 	"underglow": TrafficModels.Part.UNDERGLOW,
 	"inside": TrafficModels.Part.INSIDE,
 	"blind": TrafficModels.Part.BLIND,
+	"stripea": TrafficModels.Part.STRIPE_A,
+	"stripeb": TrafficModels.Part.STRIPE_B,
+	"stripec": TrafficModels.Part.STRIPE_C,
 }
 const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.PAINT: Color.WHITE,
@@ -37,6 +40,9 @@ const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.UNDERGLOW: Color.WHITE,
 	TrafficModels.Part.INSIDE: TrafficModels.COL_INSIDE,
 	TrafficModels.Part.BLIND: TrafficModels.COL_BLIND,
+	TrafficModels.Part.STRIPE_A: Color.WHITE,
+	TrafficModels.Part.STRIPE_B: Color.WHITE,
+	TrafficModels.Part.STRIPE_C: Color.WHITE,
 }
 
 

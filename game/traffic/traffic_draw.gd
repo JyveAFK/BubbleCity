@@ -83,9 +83,10 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 static func make_car_material() -> ShaderMaterial:
 	var matOut: ShaderMaterial = ShaderMaterial.new()
 	matOut.shader = load("res://game/traffic/traffic.gdshader") as Shader
-	var arrPaints: Array[Color] = TrafficModels.ARR_PAINT + TrafficModels.ARR_LOUD
+	var arrPaints: Array[Color] = TrafficModels.ARR_PAINT + TrafficModels.ARR_LOUD + TrafficModels.ARR_STRIPED
 	arrPaints.resize(16)
 	matOut.set_shader_parameter("paints", PackedColorArray(arrPaints))
+	matOut.set_shader_parameter("stripes", PackedColorArray(CarStripes.ARR_COLOURS))
 	return matOut
 
 
@@ -136,7 +137,7 @@ func _show(objCar: TrafficCar, fltSideways: float, intLamps: int) -> void:
 	_arrPlaced[objCar] = trnAt
 	var mmsKind: MultiMesh = arrMulti[objCar.intKind]
 	mmsKind.set_instance_transform(intAt, trnAt)
-	mmsKind.set_instance_custom_data(intAt, Color(float(objCar.intPaint), float(intLamps), objCar.fltShown, 0.0))
+	mmsKind.set_instance_custom_data(intAt, Color(float(objCar.intPaint), float(intLamps), objCar.fltShown, float(objCar.intStripes)))
 	arrCounts[objCar.intKind] = intAt + 1
 
 

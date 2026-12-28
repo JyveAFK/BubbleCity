@@ -4,25 +4,29 @@ extends RefCounted
 ## on the ground, drawn many at a time (TrafficDraw). Swap in your own with the Models dock (OwnModels).
 ##
 ## Vertex colours, and UV.x says what a part is (Part), so traffic.gdshader can paint each car its own
-## colour and work its lights. The second surface is the pool of light its headlights throw on the road.
+## colour, with its stripes (StripedModels), and work its lights. The second surface is the pool of light its headlights throw on the road.
 
-enum Kind { SALOON, HATCHBACK, SPORTS, VAN, TRUCK, POLICE, MOTORBIKE, BUS, LORRY, TRAILER }
+enum Kind { SALOON, HATCHBACK, SPORTS, VAN, TRUCK, POLICE, MOTORBIKE, BUS, LORRY, TRAILER,
+	COUPE, LIFTED_VAN, FASTBACK, TWO_DOOR, WAGON, CRUISER_VAN, WEDGE }
 
 const STR_NAMES: Array[String] = ["saloon", "hatchback", "sports car", "van", "truck", "police car", "motorbike",
-	"bus", "big truck", "big truck trailer"]
+	"bus", "big truck", "big truck trailer", "coupe", "lifted van", "fastback", "two door", "cruising wagon", "cruising van", "wedge"]
 ## Length, width and height of each, metres.
 const ARR_SIZES: Array[Vector3] = [Vector3(1.8, 1.45, 4.5), Vector3(1.7, 1.5, 3.8), Vector3(1.85, 1.15, 4.4),
 	Vector3(1.95, 2.2, 5.2), Vector3(2.3, 3.1, 7.6), Vector3(1.85, 1.5, 4.7), Vector3(0.7, 1.6, 2.1),
-	Vector3(2.55, 3.15, 12.0), Vector3(2.5, 3.6, 6.0), Vector3(2.55, 4.0, 11.5)]
+	Vector3(2.55, 3.15, 12.0), Vector3(2.5, 3.6, 6.0), Vector3(2.55, 4.0, 11.5),
+	Vector3(1.8, 1.32, 4.6), Vector3(1.95, 2.57, 4.95), Vector3(1.75, 1.18, 4.3), Vector3(1.75, 1.45, 4.85), Vector3(1.8, 1.47, 4.65),
+	Vector3(2.05, 2.25, 5.45), Vector3(2.0, 1.2, 4.5)]
 ## How common each is among the ordinary traffic. Buses and lorries have their own numbers in TrafficSettings.
-const ARR_COMMON: Array[float] = [5.0, 4.0, 0.6, 2.2, 1.2, 0.25, 0.8, 0.0, 0.0, 0.0]
+const ARR_COMMON: Array[float] = [5.0, 4.0, 0.6, 2.2, 1.2, 0.25, 0.8, 0.0, 0.0, 0.0,
+	0.8, 0.7, 0.5, 1.2, 0.9, 0.8, 0.12]
 ## A lorry pulls its trailer at a pin this far behind the lorry's middle, and this far in front of the trailer's; the
 ## trailer's wheels are this far behind its own middle, metres.
 const FLT_HITCH: float = 1.7
 const FLT_PIN: float = 4.7
 const FLT_TRAILER_WHEELS: float = 3.6
 
-enum Part { FIXED, PAINT, HEADLIGHT, TAIL, LEFT, RIGHT, BLUE, RED, UNDERGLOW, POOL, INSIDE, BLIND }
+enum Part { FIXED, PAINT, HEADLIGHT, TAIL, LEFT, RIGHT, BLUE, RED, UNDERGLOW, POOL, INSIDE, BLIND, STRIPE_A, STRIPE_B, STRIPE_C }
 
 const COL_TYRE: Color = Color(0.03, 0.03, 0.035)
 const COL_GLASS: Color = Color(0.05, 0.08, 0.11)
@@ -40,9 +44,12 @@ const COL_BLUE: Color = Color(0.08, 0.25, 1.0)
 const ARR_PAINT: Array[Color] = [Color(0.55, 0.57, 0.6), Color(0.12, 0.13, 0.15), Color(0.75, 0.76, 0.74), Color(0.3, 0.05, 0.05),
 	Color(0.07, 0.13, 0.28), Color(0.08, 0.2, 0.17), Color(0.32, 0.29, 0.22), Color(0.2, 0.22, 0.26)]
 const ARR_LOUD: Array[Color] = [Color(0.95, 0.35, 0.02), Color(0.1, 0.85, 0.75), Color(0.85, 0.08, 0.5), Color(0.9, 0.8, 0.05), Color(0.35, 0.15, 0.95)]
+## And what the striped ones do (StripedModels), whose stripes have to show: white, black, olive.
+const ARR_STRIPED: Array[Color] = [Color(0.86, 0.86, 0.83), Color(0.03, 0.03, 0.035), Color(0.2, 0.25, 0.19)]
 
 
 ## bolLeft: for a city where traffic keeps left (a bus has its doors on the kerb side).
+## The seven with stripes are in StripedModels.
 static func make(intKind: int, bolLeft: bool = false) -> ArrayMesh:
 	var objTool: SurfaceTool = SurfaceTool.new()
 	objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -105,6 +112,8 @@ static func make(intKind: int, bolLeft: bool = false) -> ArrayMesh:
 			_lorry(objTool, vc3Size)
 		Kind.TRAILER:
 			_trailer(objTool, vc3Size)
+		_:
+			StripedModels.build(objTool, intKind, true)
 	objTool.generate_normals()
 	var mshOut: ArrayMesh = objTool.commit()
 	add_pool(mshOut, intKind)
