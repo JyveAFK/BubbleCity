@@ -435,6 +435,16 @@ by values only; the seed still decides the districts, streets and buildings.
   as one region, so a loop runs along its edge and still meets the others at interchanges. Miami's
   covers downtown, the bay and the islands: its highways stay on the mainland, one passing
   behind downtown.
+- `fltHighwayLoopSize`, `vc2HighwayLoopsAt`, `fltHighwayLoopsReach`: a closer highway network than the
+  city settings', set out from a spot. Miami's loops are 6 km across, centred on its airport, so a ring
+  of highway runs round the airport and a loop joins each side of it. Past the reach, loops are put
+  together until they are about the usual size. Every highway of such a network has ramps at its
+  middle where there is city; there are no downtown routes; giant walls keep the usual loops.
+- `pckAirports`: where airports should be. Each goes by the nearest station to that spot where it
+  fits, its runway along the streets if it can, and the next squares of the map have none. Miami's is
+  in the middle of the mainland city, with warehouse districts (placed areas) round it.
+- Airports and skyports keep clear of placed roads, which are never cut: Jyve found one running
+  across a skyport (2026-12-28).
 
 **Homes (as built, 2026-12-28).** Two styles, Suburb and Keys homes, never picked by the generator:
 only a placed area or a district override gives them, so other regions are unchanged. On the Miami
