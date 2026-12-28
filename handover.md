@@ -1,6 +1,6 @@
 # BubbleCity handover
 
-Last updated 2026-12-27. For anyone (or any Claude session) picking the project up cold.
+Last updated 2026-12-28. For anyone (or any Claude session) picking the project up cold.
 The design lives in [docs/DESIGN.md](docs/DESIGN.md); this file is the short version of where things stand.
 
 ## 1. Project summary
@@ -108,6 +108,7 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
 - **News events, part 3** (same go, tested in Godot in the cloud): blackout, flash flood, high winds. DESIGN.md "News events (as built, part 3)". Not tested: real frame rate, gamepad, a web build in a browser, flying through the wind by hand.
 - **News events, part 2** (same go, tested in Godot in the cloud): police checkpoints, subway strike, illegal street race, faction festival, turf dispute, megacorp lockdown. DESIGN.md "News events (as built, part 2)". Not tested: real frame rate, gamepad, a web build, a whole shift by hand.
 - **News events, part 1** (Jyve's go 2026-12-27, tested in Godot in the cloud): one or two a night, with a banner, a News app on the phone and marks on the maps: late match, jammed main roads, closed bridge, fuel shortage, rival chain closed, food critic. `game/news/`, `traffic_jam.gd`; every number in `news_settings.tres`; DESIGN.md "News events (as built, part 1)". Parts 2 and 3 are their own entries. Not tested: real frame rate, gamepad, a web build, a whole shift by hand.
+- **Miami map, part 1** (Jyve's go 2026-12-28 for part 1 only, tested in Godot in the cloud): region "Miami" (`region/presets/miami.tres`): coast, bay, long beach island (dwarf art deco), port, keys and the bridges between them. Made with placed areas and roads (docs/DESIGN.md "Placed areas and roads"). Parts 2 (homes: suburbs and Keys) and 3 (connected highways, airport, warehouses) have **no go**; highways and airports still fall where the seed puts them.
 - **Start of a shift: vehicles, loadouts, boxes** (Jyve's go 2026-12-28 for stage 1 only, tested in Godot in the cloud): `game/loadout/`, `ui/start_screen.gd`; you start on the bicycle with nearby orders, buy the car and better boxes; an option lends you all vehicles; DESIGN.md "The start of a shift". Stages 2 to 5 (faction upgrades and trinkets, missions for vehicles, new vehicles, rare ones) have no go. Not tested: a whole shift by hand (so prices are guesses), a gamepad, a phone or browser.
 - **Direction arrows on orders** (Jyve's go 2026-12-28, tested in Godot in the cloud): `ui/direction_arrow.gd` in the phone's Orders app; DESIGN.md "Deliveries (as built, first version)". Not tested: a web build, a real gamepad.
 - **Steering and forgiving hits** (Jyve's go 2026-12-28, tested in Godot in the cloud): a tap on a key steers a little, holding builds up; two graphs, angle and speed, decide how hard a hit is; options "Steering (keys)" and "Crashes". `game/player/steer_ramp.gd`, `game/player/hits/`; DESIGN.md "How hard a hit is", "Steering keys". Only here, not in VehicleControllers. Not tested: a real gamepad, a phone or browser, real frame rate, a whole shift by hand.

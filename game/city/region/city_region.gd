@@ -175,6 +175,9 @@ func _density(fltX: float, fltZ: float, fltR: float, fltAhead: float) -> float:
 		fltBase *= 1.0 - smoothstep(resPreset.fltCityRadius, resPreset.fltCityRadius + fltFringe, fltRW)
 	if fltAhead < INF:
 		fltBase *= smoothstep(0.0, fltFringe, fltAhead)
+	for resArea: CityAreaOverride in resPreset.arrAreaOverrides:
+		if resArea.fltDensity >= 0.0 and resArea.inside(fltX, fltZ):
+			fltBase = resArea.fltDensity
 	return fltBase
 
 
@@ -248,4 +251,36 @@ func style_noise(fltX: float, fltZ: float) -> float:
 
 ## The neighbourhood's grid angle at a spot, radians (0 to PI / 2), so nearby districts line up.
 func neighbourhood_angle(fltX: float, fltZ: float) -> float:
+	var fltPlaced: float = area_angle(fltX, fltZ)
+	if not is_nan(fltPlaced):
+		return fltPlaced
 	return (noise_at(noiAngle, fltX, fltZ, FLT_ANGLE_SCALE) * 0.5 + 0.5) * PI * 0.5
+
+
+# ---------------------------------------------------------------- the preset's placed areas
+
+## The street angle the preset's areas give a spot, radians (NAN: none does).
+func area_angle(fltX: float, fltZ: float) -> float:
+	var fltOut: float = NAN
+	for resArea: CityAreaOverride in resPreset.arrAreaOverrides:
+		if resArea.fltGridAngleDegrees >= 0.0 and resArea.inside(fltX, fltZ):
+			fltOut = deg_to_rad(resArea.fltGridAngleDegrees)
+	return fltOut
+
+
+## The CityDistrictStyle.Style the preset's areas give a spot (-1: none does).
+func area_style(fltX: float, fltZ: float) -> int:
+	var intOut: int = -1
+	for resArea: CityAreaOverride in resPreset.arrAreaOverrides:
+		if resArea.intStyle >= 0 and resArea.inside(fltX, fltZ):
+			intOut = resArea.intStyle
+	return intOut
+
+
+## The CityPeople.Kind the preset's areas give a spot (-1: none does).
+func area_people(fltX: float, fltZ: float) -> int:
+	var intOut: int = -1
+	for resArea: CityAreaOverride in resPreset.arrAreaOverrides:
+		if resArea.intPeople >= 0 and resArea.inside(fltX, fltZ):
+			intOut = resArea.intPeople
+	return intOut

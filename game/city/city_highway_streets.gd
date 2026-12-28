@@ -68,6 +68,7 @@ static func apply(objData: CityCellData, objHighways: CityHighways) -> void:
 		return
 	_clear_lots(objFit)
 	_cut_streets(objFit)
+	_open_placed(objFit)
 	_junctions(objFit)
 
 
@@ -515,6 +516,9 @@ static func _cut_streets(objFit: Fit) -> void:
 
 static func _cut(objFit: Fit, objRoad: CityCellData.Road, bolJoin: bool) -> Array[CityCellData.Road]:
 	var arrOut: Array[CityCellData.Road] = []
+	if _runs_under(objFit, objRoad):
+		arrOut.append(objRoad)
+		return arrOut
 	var fltFull: float = objRoad.length()
 	for arrPart: Array in _line_outside(objRoad.vc2A, objRoad.vc2B, objFit.arrMiddles):
 		var vc2P: Vector2 = arrPart[0]
@@ -553,6 +557,38 @@ static func _cut(objFit: Fit, objRoad: CityCellData.Road, bolJoin: bool) -> Arra
 		if bolCutQ:
 			objFit.arrNewJunctions.append([vc2Q, intType, 3])
 	return arrOut
+
+
+## True for a placed road (CityRoadOverride): it goes on under a highway as it is, or an island's two bridges
+## would not be joined. Not through a giant wall.
+static func _runs_under(objFit: Fit, objRoad: CityCellData.Road) -> bool:
+	return objRoad.intClass == CityCellData.RoadClass.DIAGONAL and objFit.objHighways.objLayout.dicPlacedIds.has(objRoad.intRoadId) \
+		and _line_outside(objRoad.vc2A, objRoad.vc2B, objFit.arrWalls) == [[objRoad.vc2A, objRoad.vc2B]]
+
+
+## Where placed roads run on under a highway: a junction with each frontage road, and no kerbed ground in their way.
+static func _open_placed(objFit: Fit) -> void:
+	var objData: CityCellData = objFit.objData
+	var arrOpen: Array[PackedVector2Array] = []
+	for objRoad: CityCellData.Road in objData.arrRoads:
+		if objRoad.intDeck != CityCellData.Deck.GROUND or not _runs_under(objFit, objRoad):
+			continue
+		var vc2Half: Vector2 = CityHighways.right_of(objRoad.direction()) * (objRoad.fltWidth * 0.5 + 0.5)
+		arrOpen.append(CityGeom.positive(PackedVector2Array([objRoad.vc2A + vc2Half, objRoad.vc2B + vc2Half, objRoad.vc2B - vc2Half, objRoad.vc2A - vc2Half])))
+		for objNew: CityCellData.Road in objFit.arrNewRoads:
+			var varHit: Variant = CityGeom.segment_cross(objRoad.vc2A, objRoad.vc2B, objNew.vc2A, objNew.vc2B)
+			if varHit != null:
+				objFit.arrNewJunctions.append([varHit, CityCellData.JunctionType.LIGHTS, 4])
+	if arrOpen.is_empty():
+		return
+	var arrVerges: Array[PackedVector2Array] = objData.arrVerges
+	var pckGrass: PackedByteArray = objData.pckVergeGrass
+	objData.arrVerges = []
+	objData.pckVergeGrass = PackedByteArray()
+	for intI: int in range(arrVerges.size()):
+		for pckLeft: PackedVector2Array in subtract(arrVerges[intI], arrOpen):
+			objData.arrVerges.append(pckLeft)
+			objData.pckVergeGrass.append(pckGrass[intI])
 
 
 ## Where a street that stops beside a frontage road meets it if it is run on (the same spot

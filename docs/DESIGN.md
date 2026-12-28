@@ -417,6 +417,18 @@ one, and any value set on the settings overrides the preset. First presets:
 - **Sea with lakes**: coast on one side, land on the others scattered with lakes.
 - **Inland**: no water bands, farmland then plains all round, mountains one way.
 - **Endless**: no bands at all, the city goes on forever (the M1 test).
+- **Miami**: coast to the east, a bay with small islands and a port, a long beach island beyond
+  it, and a row of keys to the south, all joined by bridges. Inspired by the real place, not a copy.
+
+**Placed areas and roads (as built, 2026-12-28).** A preset can also say roughly what goes where,
+by values only; the seed still decides the districts, streets and buildings.
+
+- Water overrides can be ellipses or rounded boxes, as water or as land.
+- `CityAreaOverride`: a rounded box with a style, a people, a density and a street angle. Any
+  value left at -1 stays as generated. Where areas overlap, the later one in the list wins.
+- `CityRoadOverride`: an avenue through set points, straight between them, with a roundabout where
+  legs meet. It bridges any width of water (`bridge_max_span` does not apply) and needs about
+  60 m of land at each landing. Highways pass over it with at least 6 m of room.
 
 **What water does to the city.**
 

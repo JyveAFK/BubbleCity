@@ -11,10 +11,11 @@ extends Resource
 ## The presets the title screen offers, in order; index 0 keeps the city settings' own.
 const STR_PRESET_NAMES: Array[String] = ["From the city settings", "Endless: the city goes on forever",
 	"Seattle: sea to the west, long lakes, mountains east", "Lake and islands", "Sea with lakes",
-	"Inland: farmland and plains all round"]
+	"Inland: farmland and plains all round", "Miami: long beach island, bay, bridges, keys to the south"]
 const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/endless.tres",
 	"res://game/city/region/presets/seattle.tres", "res://game/city/region/presets/lake_and_islands.tres",
-	"res://game/city/region/presets/sea_with_lakes.tres", "res://game/city/region/presets/inland.tres"]
+	"res://game/city/region/presets/sea_with_lakes.tres", "res://game/city/region/presets/inland.tres",
+	"res://game/city/region/presets/miami.tres"]
 
 @export var strName: String = "Region"
 @export_group("Water")
@@ -34,6 +35,11 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 @export var arrWaterOverrides: Array[CityWaterOverride] = []
 ## No random water nearer the start than this, metres.
 @export var fltStartClearRadius: float = 300.0
+@export_group("Placed areas and roads")
+## What stands where, by value: district kinds, peoples, density, street angle.
+@export var arrAreaOverrides: Array[CityAreaOverride] = []
+## Avenues placed by value, with the bridges they need (also longer than fltBridgeMaxSpan).
+@export var arrRoadOverrides: Array[CityRoadOverride] = []
 @export_group("City size")
 ## How far the city reaches from the start, metres (0: forever).
 @export var fltCityRadius: float = 0.0
