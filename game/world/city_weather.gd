@@ -14,8 +14,8 @@ enum Choice { ANY, DRY, DRIZZLE, DOWNPOUR }
 
 ## By Kind.
 const STR_KIND_NAMES: Array[String] = ["Dry", "Drizzle", "Downpour"]
-## By Choice.
-const STR_CHOICE_NAMES: Array[String] = ["As it comes: drizzle most nights", "Dry all night", "Drizzle all night", "Downpour all night"]
+## By Choice, for any time of day. Showers is ANY, and Rain is a downpour.
+const STR_CHOICE_NAMES: Array[String] = ["Showers", "Dry", "Drizzle", "Rain"]
 ## The road's roughness between puddles: damp after a dry spell, and in the rain.
 const FLT_ROUGH_DAMP: float = 0.36
 const FLT_ROUGH_RAIN: float = 0.24
