@@ -45,6 +45,12 @@ extends RefCounted
 ## islands). All of it counts as one region, so no route runs inside it and one runs along its
 ## edge, joined to the others by interchanges as usual.
 ##
+## A preset may also have loops of its own size near a spot (fltHighwayLoopSize; Miami: a
+## closer network over the city). They are a honeycomb too, set out from that spot. Further off
+## its cells are put together into groups about as big as the usual loops (loop_region_at), so
+## still only three regions ever meet at a corner. These loops have no downtown routes, and
+## every one of their routes has ramps at its middle. A walled city keeps the usual loops.
+##
 ## Sideways distances are to the right of the way a route or link runs (x, z with z south:
 ## right of (dx, dz) is (-dz, dx)), unless said otherwise.
 
@@ -55,7 +61,11 @@ const VC2I_NONE: Vector2i = Vector2i(-2147483647, -2147483647)
 const VC3I_KEEP_OUT: Vector3i = Vector3i(-2147483647, -2147483647, 0)
 ## Region sites move this far from their place in the honeycomb, as a share of the loop size.
 const FLT_SITE_JITTER: float = 0.1
+## The same for a preset's own loops: little, so they lie much the same whatever the seed.
+const FLT_OWN_JITTER: float = 0.05
 const FLT_ROW: float = 0.8660254
+## Regions that are a group of the preset's own loops are numbered from here (their x).
+const INT_GROUP_IDS: int = 1 << 24
 ## The honeycomb's six neighbours (axial steps), in order round the compass.
 const ARR_HEX: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, -1)]
 ## A route is at most this many district borders long.
@@ -473,6 +483,47 @@ func region_site(vc2iR: Vector2i) -> Array[float]:
 	return arrOut
 
 
+## True if the preset sets the loops' size and place itself.
+func own_loops() -> bool:
+	return objRegion.resPreset.fltHighwayLoopSize > 0.0 and not walled()
+
+
+## The site of one of the preset's own loops, world metres [x, z]. Loop (0, 0) is at vc2HighwayLoopsAt.
+func own_loop_site(vc2iLoop: Vector2i) -> Array[float]:
+	var fltS: float = maxf(objRegion.resPreset.fltHighwayLoopSize, 5000.0)
+	var vc2Mid: Vector2 = objRegion.resPreset.vc2HighwayLoopsAt
+	var fltJx: float = (CitySettings.rand01([intSeed, 79, vc2iLoop.x, vc2iLoop.y]) - 0.5) * 2.0 * FLT_OWN_JITTER
+	var fltJz: float = (CitySettings.rand01([intSeed, 80, vc2iLoop.x, vc2iLoop.y]) - 0.5) * 2.0 * FLT_OWN_JITTER
+	var arrOut: Array[float] = [vc2Mid.x + (float(vc2iLoop.x) + 0.5 * float(vc2iLoop.y & 1) + fltJx) * fltS,
+		vc2Mid.y + (float(vc2iLoop.y) * FLT_ROW + fltJz) * fltS]
+	return arrOut
+
+
+## region_at where the preset has its own loops: the nearest one's, or the group it is in. Loops
+## whose site is in the area highways keep out of are left out, so what is left of them goes to
+## the loops beside them and no thin strip runs along that area's edge.
+func loop_region_at(fltX: float, fltZ: float) -> Vector3i:
+	var resPreset: CityRegionPreset = objRegion.resPreset
+	var fltS: float = maxf(resPreset.fltHighwayLoopSize, 5000.0)
+	var intRow: int = roundi((fltZ - resPreset.vc2HighwayLoopsAt.y) / (fltS * FLT_ROW))
+	var vc2iBest: Vector2i = Vector2i.ZERO
+	var arrBest: Array[float] = own_loop_site(vc2iBest)
+	var fltBest: float = INF
+	for intY: int in range(intRow - 2, intRow + 3):
+		var intX0: int = roundi((fltX - resPreset.vc2HighwayLoopsAt.x) / fltS - 0.5 * float(intY & 1))
+		for intX: int in range(intX0 - 2, intX0 + 3):
+			var arrSite: Array[float] = own_loop_site(Vector2i(intX, intY))
+			var fltD: float = Vector2(fltX - arrSite[0], fltZ - arrSite[1]).length_squared()
+			if fltD < fltBest and not objRegion.highways_keep_out(arrSite[0], arrSite[1]):
+				fltBest = fltD
+				vc2iBest = Vector2i(intX, intY)
+				arrBest = arrSite
+	if Vector2(arrBest[0] - resPreset.vc2HighwayLoopsAt.x, arrBest[1] - resPreset.vc2HighwayLoopsAt.y).length() <= resPreset.fltHighwayLoopsReach:
+		return Vector3i(vc2iBest.x, vc2iBest.y, 0)
+	var vc2iGroup: Vector2i = _nearest_site(arrBest[0], arrBest[1])
+	return Vector3i(vc2iGroup.x + INT_GROUP_IDS, vc2iGroup.y, 0)
+
+
 ## The neighbour of a region in one of the six directions (ARR_HEX).
 static func hex_neighbour(vc2iR: Vector2i, intDir: int) -> Vector2i:
 	var intQ: int = vc2iR.x - ((vc2iR.y - (vc2iR.y & 1)) >> 1)
@@ -485,7 +536,7 @@ static func hex_neighbour(vc2iR: Vector2i, intDir: int) -> Vector2i:
 ## none (not dense enough at its middle, or not its colour's turn).
 func split_of(vc2iR: Vector2i) -> int:
 	var intQ: int = vc2iR.x - ((vc2iR.y - (vc2iR.y & 1)) >> 1)
-	if not resSettings.bolDowntownRoutes or posmod(intQ - vc2iR.y, 3) != 0:
+	if not resSettings.bolDowntownRoutes or own_loops() or posmod(intQ - vc2iR.y, 3) != 0:
 		return -1
 	objMutex.lock()
 	var intKnown: int = dicSplit.get(vc2iR, -2)
@@ -508,15 +559,12 @@ func split_of(vc2iR: Vector2i) -> int:
 	return intOut
 
 
-## The region of a world point: the nearest site, and which half if a downtown route cuts it.
-func region_at(fltX: float, fltZ: float) -> Vector3i:
-	if objRegion.highways_keep_out(fltX, fltZ):
-		return VC3I_KEEP_OUT
+## The region (without its half) whose site is nearest a world point.
+func _nearest_site(fltX: float, fltZ: float) -> Vector2i:
 	var fltS: float = _loop_size()
 	var intRow: int = roundi(fltZ / (fltS * FLT_ROW))
 	var vc2iBest: Vector2i = Vector2i.ZERO
 	var fltBest: float = INF
-	var vc2To: Vector2 = Vector2.ZERO
 	for intY: int in range(intRow - 1, intRow + 2):
 		var intX0: int = roundi(fltX / fltS - 0.5 * float(intY & 1))
 		for intX: int in range(intX0 - 1, intX0 + 2):
@@ -525,13 +573,23 @@ func region_at(fltX: float, fltZ: float) -> Vector3i:
 			if vc2D.length_squared() < fltBest:
 				fltBest = vc2D.length_squared()
 				vc2iBest = Vector2i(intX, intY)
-				vc2To = vc2D
+	return vc2iBest
+
+
+## The region of a world point: the nearest site, and which half if a downtown route cuts it.
+func region_at(fltX: float, fltZ: float) -> Vector3i:
+	if objRegion.highways_keep_out(fltX, fltZ):
+		return VC3I_KEEP_OUT
+	if own_loops():
+		return loop_region_at(fltX, fltZ)
+	var vc2iBest: Vector2i = _nearest_site(fltX, fltZ)
 	var intSplit: int = split_of(vc2iBest)
 	var intHalf: int = 0
 	if intSplit >= 0:
 		# The cut runs from the site towards the sites either side, so it meets the outline
 		# about midway between the corners.
 		var arrMine: Array[float] = region_site(vc2iBest)
+		var vc2To: Vector2 = Vector2(fltX - arrMine[0], fltZ - arrMine[1])
 		var arrA: Array[float] = region_site(hex_neighbour(vc2iBest, intSplit))
 		var arrB: Array[float] = region_site(hex_neighbour(vc2iBest, intSplit + 3))
 		var fltA: float = Vector2(arrA[0] - arrMine[0], arrA[1] - arrMine[1]).angle()
@@ -550,11 +608,33 @@ func region_of(vc2iCell: Vector2i) -> Vector3i:
 	objMutex.unlock()
 	var arrSite: Array[float] = objLayout.site_world(vc2iCell)
 	var vc3iOut: Vector3i = region_at(arrSite[0], arrSite[1])
+	if own_loops():
+		vc3iOut = _with_neighbours(vc2iCell, vc3iOut)
 	objMutex.lock()
 	if dicRegions.size() > INT_CACHE_MAX:
 		dicRegions.clear()
 	dicRegions[vc2iCell] = vc3iOut
 	objMutex.unlock()
+	return vc3iOut
+
+
+## A district's region vc3iMine, or, if none of its neighbours is in that one, the region most of
+## them are in: a loop round a single district is too small to be a route, and would leave a hole
+## in the ones it lies on.
+func _with_neighbours(vc2iCell: Vector2i, vc3iMine: Vector3i) -> Vector3i:
+	var dicCount: Dictionary[Vector3i, int] = {}
+	for vc2iNext: Vector2i in _vor(vc2iCell)[1]:
+		if vc2iNext == CityLayout.VC2I_NONE:
+			continue
+		var arrSite: Array[float] = objLayout.site_world(vc2iNext)
+		var vc3iTheirs: Vector3i = region_at(arrSite[0], arrSite[1])
+		if vc3iTheirs == vc3iMine:
+			return vc3iMine
+		dicCount[vc3iTheirs] = dicCount.get(vc3iTheirs, 0) + 1
+	var vc3iOut: Vector3i = vc3iMine
+	for vc3iTheirs: Vector3i in dicCount:
+		if vc3iOut == vc3iMine or dicCount[vc3iTheirs] > dicCount[vc3iOut] or (dicCount[vc3iTheirs] == dicCount[vc3iOut] and vc3iTheirs < vc3iOut):
+			vc3iOut = vc3iTheirs
 	return vc3iOut
 
 
@@ -1344,8 +1424,8 @@ func _place_ramp(objRoute: Route, vc2iP: Vector2i, vc2iQ: Vector2i) -> void:
 	var vc2iA: Vector2i = Vector2i(vc3iA.x, vc3iA.y)
 	var vc2iB: Vector2i = Vector2i(vc3iB.x, vc3iB.y)
 	var vc2Anchor: Vector2 = objRoute.pckFine[objRoute.pckFine.size() >> 1]
-	# Along the area highways keep out of: the route's middle will do.
-	if vc3iA != VC3I_KEEP_OUT and vc3iB != VC3I_KEEP_OUT:
+	# Along the area highways keep out of, or a preset's own loops: the route's middle will do.
+	if not own_loops() and vc3iA != VC3I_KEEP_OUT and vc3iB != VC3I_KEEP_OUT:
 		if not _anchor_kept(vc2iA, vc2iB):
 			return
 		var arrAnchor: Array[float] = _anchor(vc2iA, vc2iB)

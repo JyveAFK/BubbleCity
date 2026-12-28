@@ -9,9 +9,11 @@ extends RefCounted
 ## - An airport is a walled rectangle over at least four districts. It is placed by a subway
 ##   station (which has a place whether or not the subway is on), so that the station is across
 ##   the road from the terminal. It keeps clear of highways, giant walls and water, so a
-##   highway always goes round it, and out of the corporate core.
+##   highway always goes round it, and out of the corporate core. A region preset may say where
+##   (pckAirports): then it is by the nearest station to that spot where it fits.
 ## - The districts just past the runway's ends are open, waterfront or industrial (styles), and
 ##   no building pokes up into the way in or out (ceiling).
+## - Neither is ever on a road placed by the region preset, which would run on across it.
 ## - The ground is levelled for it (level_ground, asked by CityGen.ground_height). The search
 ##   itself, the highways and the stations use CityGen.natural_height, or they would ask for
 ##   each other for ever.
@@ -382,13 +384,20 @@ func _find_airport(vc2iSquare: Vector2i) -> Site:
 	var fltZ0: float = float(vc2iSquare.y) * fltSize
 	var fltSpacing: float = objLayout.objSubway.fltSpacing
 	var intMine: int = CitySettings.hash_ints([intSeed, 630, vc2iSquare.x, vc2iSquare.y])
-	# The station squares, the thinnest city first, so airports lean towards its edge.
+	var vc2Wanted: Vector2 = wanted_at(vc2iSquare)
+	if vc2Wanted == Vector2.INF and _beside_wanted(vc2iSquare):
+		return null
+	# The station squares, the thinnest city first, so airports lean towards its edge; or the nearest
+	# to the spot the preset gives.
 	var arrOrder: Array = []
 	for intZ: int in range(floori(fltZ0 / fltSpacing), floori((fltZ0 + fltSize) / fltSpacing) + 1):
 		for intX: int in range(floori(fltX0 / fltSpacing), floori((fltX0 + fltSize) / fltSpacing) + 1):
 			var vc4S: Vector4 = objLayout.objRegion.sample_packed((float(intX) + 0.5) * fltSpacing, (float(intZ) + 0.5) * fltSpacing)
 			if vc4S.x < 0.5 and int(vc4S.y) == CityRegion.Band.CITY:
-				arrOrder.append([vc4S.w + 0.4 * CitySettings.rand01([intMine, 1, intX, intZ]), Vector2i(intX, intZ)])
+				var fltOrder: float = vc4S.w + 0.4 * CitySettings.rand01([intMine, 1, intX, intZ])
+				if vc2Wanted != Vector2.INF:
+					fltOrder = Vector2((float(intX) + 0.5) * fltSpacing - vc2Wanted.x, (float(intZ) + 0.5) * fltSpacing - vc2Wanted.y).length()
+				arrOrder.append([fltOrder, Vector2i(intX, intZ)])
 	arrOrder.sort_custom(func(arrA: Array, arrB: Array) -> bool: return float(arrA[0]) < float(arrB[0]))
 	arrOrder.resize(mini(arrOrder.size(), INT_STATIONS_TRIED))
 	for arrItem: Array in arrOrder:
@@ -405,17 +414,51 @@ func _find_airport(vc2iSquare: Vector2i) -> Site:
 		var objStation: CitySubway.Station = objLayout.objSubway.station(arrItem[1])
 		if objStation == null:
 			continue
+		var arrPlaces: Array[Site] = []
 		for intTry: int in range(INT_PLACES_TRIED):
+			arrPlaces.append(_airport_at(vc2iSquare, intMine, objStation.vc2iId, objStation.fltX, objStation.fltZ, intTry))
+		if vc2Wanted != Vector2.INF:
+			_best_first(arrPlaces, vc2Wanted)
+		for objSite: Site in arrPlaces:
 			if bolStop:
 				return null
-			var objSite: Site = _airport_at(vc2iSquare, intMine, objStation.vc2iId, objStation.fltX, objStation.fltZ, intTry)
 			if not _in_square(objSite):
 				continue
-			if _dry_and_level(objSite) and _districts(objSite) and _clear_of_stations(objSite) and _clear_of_routes(objSite) \
+			if _dry_and_level(objSite) and _clear_of_placed(objSite) and _districts(objSite) and _clear_of_stations(objSite) and _clear_of_routes(objSite) \
 					and _on_mainland(objSite) and _lay_out(objSite):
 				objSite.strName = "%s Airport" % CityNames.ARR_FIRST[intMine % CityNames.ARR_FIRST.size()]
 				return objSite
 	return null
+
+
+## Where the preset wants a square's airport (Vector2.INF: it doesn't say).
+func wanted_at(vc2iSquare: Vector2i) -> Vector2:
+	for vc2At: Vector2 in objLayout.objRegion.resPreset.pckAirports:
+		if square_at(Kind.AIRPORT, vc2At.x, vc2At.y) == vc2iSquare:
+			return vc2At
+	return Vector2.INF
+
+
+## True if a square touches one the preset wants an airport in: that one is to be the only one for miles.
+func _beside_wanted(vc2iSquare: Vector2i) -> bool:
+	for vc2At: Vector2 in objLayout.objRegion.resPreset.pckAirports:
+		var vc2iOff: Vector2i = (square_at(Kind.AIRPORT, vc2At.x, vc2At.y) - vc2iSquare).abs()
+		if maxi(vc2iOff.x, vc2iOff.y) == 1:
+			return true
+	return false
+
+
+## Sorts places for an airport: runways along the streets there first, then the nearest to the spot wanted.
+func _best_first(arrPlaces: Array[Site], vc2Wanted: Vector2) -> void:
+	var fltStreets: float = objLayout.objRegion.neighbourhood_angle(vc2Wanted.x, vc2Wanted.y)
+	var arrScored: Array = []
+	for objSite: Site in arrPlaces:
+		# 0 along or square to the streets, 1 halfway between.
+		var fltTurn: float = absf(sin((objSite.vc2Along.angle() - fltStreets) * 2.0))
+		arrScored.append([fltTurn * 2000.0 + Vector2(objSite.fltX - vc2Wanted.x, objSite.fltZ - vc2Wanted.y).length(), objSite])
+	arrScored.sort_custom(func(arrA: Array, arrB: Array) -> bool: return float(arrA[0]) < float(arrB[0]))
+	for intI: int in range(arrPlaces.size()):
+		arrPlaces[intI] = arrScored[intI][1]
 
 
 ## The intTry'th place for an airport beside a station (its square and its spot).
@@ -476,7 +519,7 @@ func _find_skyport(vc2iSquare: Vector2i) -> Site:
 			objSite.fltZ = float(vc2iCell.y) * objLayout.fltCell + vc2Mid.y
 			if not _inside_cell(objSite, vc2iCell, pckCell):
 				continue
-			if not _dry_and_level(objSite) or not _clear_of_airport(objSite) or not _clear_of_stations(objSite) or not _clear_of_routes(objSite):
+			if not _dry_and_level(objSite) or not _clear_of_placed(objSite) or not _clear_of_airport(objSite) or not _clear_of_stations(objSite) or not _clear_of_routes(objSite):
 				break
 			objSite.dicCells[vc2iCell] = true
 			objSite.arrGates = [Vector2(52.0, 1.0)]
@@ -510,6 +553,23 @@ func _dry_and_level(objSite: Site) -> bool:
 			if fltHigh - fltLow > FLT_RELIEF:
 				return false
 	objSite.fltLevel = (fltLow + fltHigh) * 0.5
+	return true
+
+
+## No placed road (CityRoadOverride) over it or the road round it: those never end at a site, so one
+## would run straight across.
+func _clear_of_placed(objSite: Site) -> bool:
+	const FLT_STEP: float = 10.0
+	var fltClear: float = FLT_ROAD_OUT + (FLT_ROAD_WIDTH + objLayout.resSettings.fltDiagonalWidth) * 0.5 + FLT_STEP
+	for arrLeg: Array in objLayout.arrPlacedLegs:
+		var vc2A: Vector2 = objSite.to_local(arrLeg[0], arrLeg[1])
+		var vc2B: Vector2 = objSite.to_local(arrLeg[2], arrLeg[3])
+		if CityGeom.closest_on_segment(Vector2.ZERO, vc2A, vc2B).length() > objSite.vc2Half.length() + fltClear:
+			continue
+		var intParts: int = maxi(ceili(vc2A.distance_to(vc2B) / FLT_STEP), 1)
+		for intK: int in range(intParts + 1):
+			if objSite.outside(vc2A.lerp(vc2B, float(intK) / float(intParts))) < fltClear:
+				return false
 	return true
 
 

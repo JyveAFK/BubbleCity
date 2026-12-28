@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CityRegionPreset" load_steps=55 format=3]
+[gd_resource type="Resource" script_class="CityRegionPreset" load_steps=57 format=3]
 
 [ext_resource type="Script" path="res://game/city/region/city_region_preset.gd" id="1_preset"]
 [ext_resource type="Script" path="res://game/city/region/city_region_edge.gd" id="2_edge"]
@@ -248,6 +248,24 @@ fltRotationDegrees = 0
 fltRoundness = 0
 intStyle = 3
 
+[sub_resource type="Resource" id="Area_warehouses"]
+script = ExtResource("4_area")
+strName = "Warehouses round the airport"
+vc2Position = Vector2(-5000, -3200)
+vc2Size = Vector2(4300, 2300)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 6
+
+[sub_resource type="Resource" id="Area_warehouses_west"]
+script = ExtResource("4_area")
+strName = "More of them to the west"
+vc2Position = Vector2(-7300, -3400)
+vc2Size = Vector2(1500, 3600)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 6
+
 [sub_resource type="Resource" id="Area_downtown"]
 script = ExtResource("4_area")
 strName = "Downtown, along the bay"
@@ -442,10 +460,14 @@ pckPoints = PackedVector2Array(150, 1450, 2000, 2550, 2600, 4150, 2650, 5750, 22
 script = ExtResource("1_preset")
 strName = "Miami"
 arrWaterOverrides = Array[ExtResource("3_water")]([SubResource("Water_south_bay"), SubResource("Land_beach"), SubResource("Land_row_1"), SubResource("Land_row_2"), SubResource("Land_row_3"), SubResource("Land_row_4"), SubResource("Land_bay_west"), SubResource("Land_bay_east"), SubResource("Land_port"), SubResource("Land_north_bay"), SubResource("Land_key_first"), SubResource("Land_key_big"), SubResource("Land_key_1"), SubResource("Land_key_2"), SubResource("Land_key_3"), SubResource("Land_key_4"), SubResource("Land_key_5"), SubResource("Land_key_6"), SubResource("Land_key_last")])
-arrAreaOverrides = Array[ExtResource("4_area")]([SubResource("Area_grid"), SubResource("Area_suburbs"), SubResource("Area_suburb_shops_1"), SubResource("Area_suburb_shops_2"), SubResource("Area_downtown"), SubResource("Area_beach"), SubResource("Area_beach_north"), SubResource("Area_row"), SubResource("Area_bay"), SubResource("Area_port"), SubResource("Area_north_bay"), SubResource("Area_first_keys"), SubResource("Area_key_1"), SubResource("Area_key_2"), SubResource("Area_key_3"), SubResource("Area_key_4"), SubResource("Area_key_5"), SubResource("Area_key_6"), SubResource("Area_key_7")])
+arrAreaOverrides = Array[ExtResource("4_area")]([SubResource("Area_grid"), SubResource("Area_suburbs"), SubResource("Area_suburb_shops_1"), SubResource("Area_suburb_shops_2"), SubResource("Area_warehouses"), SubResource("Area_warehouses_west"), SubResource("Area_downtown"), SubResource("Area_beach"), SubResource("Area_beach_north"), SubResource("Area_row"), SubResource("Area_bay"), SubResource("Area_port"), SubResource("Area_north_bay"), SubResource("Area_first_keys"), SubResource("Area_key_1"), SubResource("Area_key_2"), SubResource("Area_key_3"), SubResource("Area_key_4"), SubResource("Area_key_5"), SubResource("Area_key_6"), SubResource("Area_key_7")])
 arrRoadOverrides = Array[ExtResource("5_road")]([SubResource("Road_spine"), SubResource("Road_south"), SubResource("Road_row"), SubResource("Road_long"), SubResource("Road_north"), SubResource("Road_port"), SubResource("Road_keys")])
 fltCityRadius = 9500.0
 pckHighwayKeepOut = PackedVector2Array(-1600, -10000000, -1600, -6000, -1350, -1500, -1400, 2000, -1900, 4500, -3000, 7000, -4800, 9000, -8000, 10200, -10000000, 10200, -10000000, 10000000, 10000000, 10000000, 10000000, -10000000)
+fltHighwayLoopSize = 6000.0
+vc2HighwayLoopsAt = Vector2(-5000, -3000)
+fltHighwayLoopsReach = 11500.0
+pckAirports = PackedVector2Array(-5000, -3200)
 fltDowntownRadius = 700.0
 fltFringeWidth = 2500.0
 fltEdgeNoiseMetres = 130.0

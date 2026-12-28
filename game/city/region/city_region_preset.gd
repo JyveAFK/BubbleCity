@@ -44,6 +44,19 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 ## An area the big loops and downtown highways (or giant walls) keep out of: its outline in
 ## world metres (x, z). A loop runs along its edge instead, so it all still joins up. Empty: none.
 @export var pckHighwayKeepOut: PackedVector2Array = PackedVector2Array()
+## A closer network than the city settings' own loops: how far across a loop is, metres (at least
+## 5000; 0: the city settings' loops), the middle of one of them (the others lie round it), and how
+## far from there the network reaches before the loops are as big as usual again. Giant walls keep
+## the usual loops.
+@export var fltHighwayLoopSize: float = 0.0
+@export var vc2HighwayLoopsAt: Vector2 = Vector2.ZERO
+@export var fltHighwayLoopsReach: float = 10000.0
+@export_group("Airports")
+## Where airports should be, world metres (x, z). Each goes beside the nearest subway station to
+## that spot where all an airport needs fits, with its runway along the streets there if it can,
+## instead of anywhere in that part of the map. Only the first in each square of
+## CitySettings.intAirportCells districts counts, and the squares next to that one have none.
+@export var pckAirports: PackedVector2Array = PackedVector2Array()
 @export_group("City size")
 ## How far the city reaches from the start, metres (0: forever).
 @export var fltCityRadius: float = 0.0
