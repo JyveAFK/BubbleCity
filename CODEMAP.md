@@ -66,6 +66,11 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all five without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6; it reads a handling file again when you save it.
 - `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code (`make`). Yours instead: `game/models/own_models.gd`.
 
+## game/loadout/ (what you ride and carry with)
+
+- `courier_kit.gd`: what you own (vehicles, boxes), each vehicle's loadouts, and this shift's box and range (`owns`, `begin`, `reach`, buying, saving). The screen for it is `game/ui/start_screen.gd`.
+- `loadout_settings.gd` (+ `loadout_settings.tres`): vehicle prices, the boxes (`pizza_box.gd`: how many it holds, how fast they cool, price), how many loadouts, how far bicycle orders are.
+
 ## game/models/ (your own models, ModelOverride)
 
 - `own_models.gd`: gives the person, the vehicles (`player`), the traffic (`traffic`) and the things on the streets (through `StreetThings.own_mesh`) your model if there is one, else the placeholder. Their ids; turning parts, a borrowed rider and headlight; joining any id's model into one mesh for a MultiMesh (`mesh`), with paint and lights by material name for the traffic.
@@ -156,6 +161,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover (`ui/loading_cover.gd`, with the turning `ui/loading_pizza.gd`), the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap, the full map (M5) and the phone's map (`open_on`), with street names, pizza shops, landmarks, airports, service stations, the doors of the orders you carry and your waypoint (M6; click to set it); `ui/city_map_cell.gd`: one district drawn on it.
 - `game/ui/dials.gd`: the dials for speed, fuel and height, and the damage plate.
+- `game/ui/start_screen.gd`: the start of a shift: pick a vehicle and a loadout, configure and buy; opened by `world.gd` (`_open_start`, `_start_shift`), and `CityPlayer.start_shift` puts you at the pizza place.
 - `game/ui/break_screen.gd`: the break between shifts. `ui/shift_label.gd`: the time and what is left of the shift, under the compass. `ui/orders_label.gd`: the orders you carry, under that.
 - `game/ui/touch_controls.gd`: the stick and buttons on a touch screen, for flying, walking and each vehicle; they press the same input actions as the keys. Their names in prompts: `GameSettings.prompt_text`.
 - `game/settings/quality_settings.gd` with `light_quality.tres`: the lighter picture for web and phones (ring, fog, memory, lights). `GameSettings.is_light()` says when it is used.
@@ -182,6 +188,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the walled blocks: how often, `fltWalledBlocks` in `city_settings.tres`, "Peoples"; sizes, heights and layout, `city_walled_blocks.gd`; a people's house tops, arch and gate towers, `_roof`, `_arch_line` and `_gate_tops` in `city_walled_mesh.gd`.
 - Change the bridges and gate towers: how often, `fltBridgedBlocks` and `fltGateTowers` in `city_settings.tres`, "Peoples"; where, sizes and room over the road (`FLT_CLEAR`), `city_crossings.gd`; looks, `city_crossing_mesh.gd`.
 - Change what deliveries pay, how long you have or how fast a pizza cools: `game/world/delivery_settings.tres`. Spoil a pizza some other way: `CityDelivery.spoil`.
+- Change vehicle prices, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
 - Change crashes, damage, smoke or how long a tank lasts: `game/player/wear_settings.tres`. Garage prices: `game/world/garage_settings.tres`. What factions pay attention to: `game/world/faction_settings.tres`. How many garages: `fltGarages` and `fltWaterGarages` in `city_settings.tres`.
 - Change the gaps between buildings: `fltBuildingGap` in each `CityDistrictStyle` (built-in values in `city_district_style.gd`, or `city_settings.tres`, "Styles", after "Fill the styles with the built-in values"); how it is cut, `CityLayout._widen_gaps`.
 - Change where roundabouts stand: `corner_junction`, `avenue_crossing` and `rings_near` (one where several would overlap) in `city_layout.gd`.

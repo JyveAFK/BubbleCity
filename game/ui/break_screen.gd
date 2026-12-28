@@ -1,7 +1,7 @@
 class_name BreakScreen
 extends Control
 ## The break at the pizza place between two shifts: the game is paused and saved, and time stands
-## still until you start the next shift, or go back to the title and carry on another day
+## still until you get ready for the next shift (StartScreen), or go back to the title and carry on another day
 ## (SavedGame). World opens it when CityHome says you are there.
 
 signal next_pressed
@@ -47,7 +47,7 @@ func open(nodClock: NightClock, nodDelivery: CityDelivery, bolSaved: bool) -> vo
 		strEarned += "\nStill to deliver: %d. The time for it stands still too." % nodDelivery.carried()
 	nodText.text = "%s\n\nIt's %s. Put your feet up: time stands still\nuntil you're ready to go again.\n\n%s" % [strEarned, NightSettings.watch_text(nodClock.hour()),
 		"Your game is saved." if bolSaved else "Your game could NOT be saved."]
-	nodNext.text = "%s: %s to %s" % ["Start night %d" % (nodClock.intNight + 2) if bolLast else "Start shift %d" % (intNext + 1),
+	nodNext.text = "%s: %s to %s" % ["Get ready for night %d" % (nodClock.intNight + 2) if bolLast else "Get ready for shift %d" % (intNext + 1),
 		NightSettings.watch_text(resNight.hour_at(float(intNext) / float(resNight.intShifts))),
 		NightSettings.watch_text(resNight.hour_at(float(intNext + 1) / float(resNight.intShifts)))]
 	show()

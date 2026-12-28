@@ -16,6 +16,8 @@ const INT_REACH: int = 9
 const FLT_THERE: float = 14.0
 const FLT_AWAY: float = 30.0
 const FLT_STOPPED: float = 2.5
+## The bay's middle, out from the door, metres.
+const FLT_BAY: float = 2.0
 ## This long before a shift ends you are told, seconds.
 const FLT_NOTICE: float = 180.0
 const STR_LABEL: String = "Home (pizza place)"
@@ -59,6 +61,7 @@ func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D
 	nodClock = nodClockIn
 	fltStartX = vc3Start.x
 	fltStartZ = vc3Start.z
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: _put_in_place())
 	nodClock.shift_ended.connect(_on_shift_ended)
 	nodClock.shift_started.connect(_on_shift_started)
@@ -79,7 +82,8 @@ func _process(_fltDelta: float) -> void:
 		else:
 			print("[Home] %s at %.1f, %.1f" % [objHome.strAddress, objHome.fltX, objHome.fltZ])
 			_build()
-	if not nodClock.has_shifts():
+	# It goes on looking for the shop behind the StartScreen, but that is all.
+	if not nodClock.has_shifts() or get_tree().paused:
 		return
 	if not nodClock.bolWaiting:
 		if not bolNoticed and nodClock.bolRunning and nodClock.shift_left() < minf(FLT_NOTICE, nodClock.resSettings.fltShiftMinutes * 30.0):
@@ -106,9 +110,13 @@ func _look_for_you() -> void:
 
 ## From you to the door, metres; 0 with no pizza place, as then anywhere will do.
 func distance() -> float:
+	return distance_from(nodPlayer.body().global_position) if objHome != null else 0.0
+
+
+## The same from any scene position.
+func distance_from(vc3At: Vector3) -> float:
 	if objHome == null:
 		return 0.0
-	var vc3At: Vector3 = nodPlayer.body().global_position
 	return Vector2(nodOrigin.world_x(vc3At.x) - objHome.fltX, nodOrigin.world_z(vc3At.z) - objHome.fltZ).length()
 
 
@@ -174,8 +182,8 @@ func _build() -> void:
 		_text("P\nI\nZ\nZ\nA", Vector3(3.0 + fltSide * 0.14, 6.2, -0.85), 110, fltSide * PI * 0.5)
 	# The bay: a line round it, on the pavement in front.
 	for fltX: float in [-2.6, 2.6]:
-		PlayerModels._box(nodPlace, "Line", Vector3(fltX, 0.2, -2.0), Vector3(0.12, 0.03, 2.6), COL_CREAM, 1.2)
-	for fltZ: float in [-3.3, -0.7]:
+		PlayerModels._box(nodPlace, "Line", Vector3(fltX, 0.2, -FLT_BAY), Vector3(0.12, 0.03, 2.6), COL_CREAM, 1.2)
+	for fltZ: float in [-FLT_BAY - 1.3, -FLT_BAY + 1.3]:
 		PlayerModels._box(nodPlace, "Line", Vector3(0.0, 0.2, fltZ), Vector3(5.3, 0.03, 0.12), COL_CREAM, 1.2)
 	var nodGlow: OmniLight3D = OmniLight3D.new()
 	nodGlow.name = "Glow"

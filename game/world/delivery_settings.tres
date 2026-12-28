@@ -5,7 +5,6 @@
 [resource]
 script = ExtResource("1_delivery")
 intOffers = 4
-intCarry = 3
 fltNear = 250.0
 fltFar = 1500.0
 fltStaleMinutes = 4.0
