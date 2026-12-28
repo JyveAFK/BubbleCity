@@ -284,3 +284,23 @@ func area_people(fltX: float, fltZ: float) -> int:
 		if resArea.intPeople >= 0 and resArea.inside(fltX, fltZ):
 			intOut = resArea.intPeople
 	return intOut
+
+
+## True if the big highways keep out of this spot (CityRegionPreset.pckHighwayKeepOut): how many
+## of its edges lie to one side, counted here in 64-bit. Geometry2D.is_point_in_polygon is wrong
+## for some spots when the outline reaches very far out.
+func highways_keep_out(fltX: float, fltZ: float) -> bool:
+	var pckOut: PackedVector2Array = resPreset.pckHighwayKeepOut
+	var bolIn: bool = false
+	for intI: int in range(pckOut.size()):
+		var vc2A: Vector2 = pckOut[intI]
+		var vc2B: Vector2 = pckOut[intI - 1]
+		var fltAz: float = vc2A.y
+		var fltBz: float = vc2B.y
+		if (fltAz > fltZ) == (fltBz > fltZ):
+			continue
+		var fltAx: float = vc2A.x
+		var fltBx: float = vc2B.x
+		if fltX < fltAx + (fltBx - fltAx) * (fltZ - fltAz) / (fltBz - fltAz):
+			bolIn = not bolIn
+	return bolIn

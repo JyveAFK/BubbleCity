@@ -40,6 +40,10 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 @export var arrAreaOverrides: Array[CityAreaOverride] = []
 ## Avenues placed by value, with the bridges they need (also longer than fltBridgeMaxSpan).
 @export var arrRoadOverrides: Array[CityRoadOverride] = []
+@export_group("Highways")
+## An area the big loops and downtown highways (or giant walls) keep out of: its outline in
+## world metres (x, z). A loop runs along its edge instead, so it all still joins up. Empty: none.
+@export var pckHighwayKeepOut: PackedVector2Array = PackedVector2Array()
 @export_group("City size")
 ## How far the city reaches from the start, metres (0: forever).
 @export var fltCityRadius: float = 0.0

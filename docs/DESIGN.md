@@ -429,6 +429,10 @@ by values only; the seed still decides the districts, streets and buildings.
 - `CityRoadOverride`: an avenue through set points, straight between them, with a roundabout where
   legs meet. It bridges any width of water (`bridge_max_span` does not apply) and needs about
   60 m of land at each landing. Highways pass over it with at least 6 m of room.
+- `pckHighwayKeepOut`: an outline the big loops and downtown highways keep out of. All of it counts
+  as one region, so a loop runs along its edge and still meets the others at interchanges. Miami's
+  covers downtown, the bay and the islands: its highways stay on the mainland, one passing
+  behind downtown.
 
 **What water does to the city.**
 

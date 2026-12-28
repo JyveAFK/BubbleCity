@@ -41,12 +41,18 @@ extends RefCounted
 ##   the wall (its terminus): a cross street joins it to the frontage roads, and an avenue
 ##   carries on through the gate.
 ##
+## A region preset may name an area the highways keep out of (Miami: downtown, the bay and the
+## islands). All of it counts as one region, so no route runs inside it and one runs along its
+## edge, joined to the others by interchanges as usual.
+##
 ## Sideways distances are to the right of the way a route or link runs (x, z with z south:
 ## right of (dx, dz) is (-dz, dx)), unless said otherwise.
 
 enum Level { NONE, MAIN, DOWNTOWN }
 
 const VC2I_NONE: Vector2i = Vector2i(-2147483647, -2147483647)
+## The one region that is all of the area highways keep out of (CityRegion.highways_keep_out).
+const VC3I_KEEP_OUT: Vector3i = Vector3i(-2147483647, -2147483647, 0)
 ## Region sites move this far from their place in the honeycomb, as a share of the loop size.
 const FLT_SITE_JITTER: float = 0.1
 const FLT_ROW: float = 0.8660254
@@ -488,7 +494,10 @@ func split_of(vc2iR: Vector2i) -> int:
 		return intKnown
 	var arrSite: Array[float] = region_site(vc2iR)
 	var intOut: int = -1
-	for vc2Off: Vector2 in [Vector2.ZERO, Vector2(600.0, 0.0), Vector2(-600.0, 0.0), Vector2(0.0, 600.0), Vector2(0.0, -600.0)]:
+	var arrOffs: Array[Vector2] = [Vector2.ZERO, Vector2(600.0, 0.0), Vector2(-600.0, 0.0), Vector2(0.0, 600.0), Vector2(0.0, -600.0)]
+	if objRegion.highways_keep_out(arrSite[0], arrSite[1]):
+		arrOffs.clear() # What was left of the route would be a stump.
+	for vc2Off: Vector2 in arrOffs:
 		var vc4S: Vector4 = objRegion.sample_packed(arrSite[0] + vc2Off.x, arrSite[1] + vc2Off.y)
 		if vc4S.x < 0.5 and int(vc4S.y) == CityRegion.Band.CITY and vc4S.w >= resSettings.fltDowntownDensity:
 			intOut = CitySettings.hash_ints([intSeed, 77, vc2iR.x, vc2iR.y]) % 3
@@ -501,6 +510,8 @@ func split_of(vc2iR: Vector2i) -> int:
 
 ## The region of a world point: the nearest site, and which half if a downtown route cuts it.
 func region_at(fltX: float, fltZ: float) -> Vector3i:
+	if objRegion.highways_keep_out(fltX, fltZ):
+		return VC3I_KEEP_OUT
 	var fltS: float = _loop_size()
 	var intRow: int = roundi(fltZ / (fltS * FLT_ROW))
 	var vc2iBest: Vector2i = Vector2i.ZERO
@@ -1332,10 +1343,13 @@ func _place_ramp(objRoute: Route, vc2iP: Vector2i, vc2iQ: Vector2i) -> void:
 	var vc3iB: Vector3i = region_of(vc2iQ)
 	var vc2iA: Vector2i = Vector2i(vc3iA.x, vc3iA.y)
 	var vc2iB: Vector2i = Vector2i(vc3iB.x, vc3iB.y)
-	if not _anchor_kept(vc2iA, vc2iB):
-		return
-	var arrAnchor: Array[float] = _anchor(vc2iA, vc2iB)
-	var vc2Anchor: Vector2 = Vector2(arrAnchor[0] - float(objRoute.vc2iFrame.x) * fltCell, arrAnchor[1] - float(objRoute.vc2iFrame.y) * fltCell)
+	var vc2Anchor: Vector2 = objRoute.pckFine[objRoute.pckFine.size() >> 1]
+	# Along the area highways keep out of: the route's middle will do.
+	if vc3iA != VC3I_KEEP_OUT and vc3iB != VC3I_KEEP_OUT:
+		if not _anchor_kept(vc2iA, vc2iB):
+			return
+		var arrAnchor: Array[float] = _anchor(vc2iA, vc2iB)
+		vc2Anchor = Vector2(arrAnchor[0] - float(objRoute.vc2iFrame.x) * fltCell, arrAnchor[1] - float(objRoute.vc2iFrame.y) * fltCell)
 	var intBest: int = 0
 	for intK: int in range(objRoute.pckFine.size()):
 		if objRoute.pckFine[intK].distance_squared_to(vc2Anchor) < objRoute.pckFine[intBest].distance_squared_to(vc2Anchor):
@@ -1608,6 +1622,8 @@ func _anchor_kept(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
 				if _edge_key(vc2iR, vc2iO) == strKey or _anchor_rank(vc2iR, vc2iO) >= intMine:
 					continue
 				var arrTheirs: Array[float] = _anchor(vc2iR, vc2iO)
+				if objRegion.highways_keep_out(arrTheirs[0], arrTheirs[1]):
+					continue
 				if Vector2(arrTheirs[0] - arrMine[0], arrTheirs[1] - arrMine[1]).length() < fltSpacing \
 						and (vc2iR == vc2iO or not _border_split(vc2iR, vc2iO)):
 					bolKeep = false

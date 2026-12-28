@@ -418,6 +418,7 @@ arrWaterOverrides = Array[ExtResource("3_water")]([SubResource("Water_south_bay"
 arrAreaOverrides = Array[ExtResource("4_area")]([SubResource("Area_grid"), SubResource("Area_downtown"), SubResource("Area_beach"), SubResource("Area_beach_north"), SubResource("Area_row"), SubResource("Area_bay"), SubResource("Area_port"), SubResource("Area_north_bay"), SubResource("Area_first_keys"), SubResource("Area_key_1"), SubResource("Area_key_2"), SubResource("Area_key_3"), SubResource("Area_key_4"), SubResource("Area_key_5"), SubResource("Area_key_6"), SubResource("Area_key_7")])
 arrRoadOverrides = Array[ExtResource("5_road")]([SubResource("Road_spine"), SubResource("Road_south"), SubResource("Road_row"), SubResource("Road_long"), SubResource("Road_north"), SubResource("Road_port"), SubResource("Road_keys")])
 fltCityRadius = 9500.0
+pckHighwayKeepOut = PackedVector2Array(-1600, -10000000, -1600, -6000, -1350, -1500, -1400, 2000, -1900, 4500, -3000, 7000, -4800, 9000, -8000, 10200, -10000000, 10200, -10000000, 10000000, 10000000, 10000000, 10000000, -10000000)
 fltDowntownRadius = 700.0
 fltFringeWidth = 2500.0
 fltEdgeNoiseMetres = 130.0
