@@ -1,0 +1,64 @@
+class_name NewsKind
+extends Resource
+## One kind of news event: when it can happen, what the news says about it, and everything it changes. Each
+## effect is a field of its own, so a kind can mix them: whoever is affected (the traffic, the orders,
+## the garages...) asks CityNews for its number. All kinds are in game/news/news_settings.tres.
+##
+## In the words, {place} is the district and {road} the closed road.
+
+@export_group("When")
+## What it is called in the code and the log.
+@export var strId: String = ""
+@export var bolOn: bool = true
+## How often it is picked, next to the others.
+@export_range(0.0, 10.0, 0.1) var fltWeight: float = 1.0
+## It starts between these hours on the game's clock.
+@export_range(0.0, 24.0, 0.25) var fltHourFrom: float = 21.5
+@export_range(0.0, 24.0, 0.25) var fltHourTo: float = 4.0
+## The news has it this long before it starts, minutes on the game's clock (10 is about a minute of play). 0: no
+## warning.
+@export_range(0.0, 60.0, 1.0) var fltNoticeMinutes: float = 10.0
+## How long it lasts, at least and at most, minutes on the game's clock; or a whole shift, from its start.
+@export var vc2LastsMinutes: Vector2 = Vector2(60.0, 80.0)
+@export var bolWholeShift: bool = false
+
+@export_group("Words")
+@export var strShort: String = ""
+@export var strTitle: String = ""
+## The banner's one line, and the longer version on the phone.
+@export var strBanner: String = ""
+@export_multiline var strWhat: String = ""
+
+@export_group("Where")
+## Districts out from the middle one: 0 is just that one. Below 0 it is the whole city.
+@export_range(-1, 3) var intReach: int = 1
+## How far its middle is from your pizza place, metres, at least and at most.
+@export var vc2Far: Vector2 = Vector2(400.0, 900.0)
+
+@export_group("Traffic")
+## This many times the usual traffic there, and this many more buses.
+@export_range(0.0, 4.0, 0.05) var fltTraffic: float = 1.0
+@export_range(0, 20) var intBuses: int = 0
+## The main roads there stand solid.
+@export var bolJam: bool = false
+## A bridge nearby is closed, or a piece of main road where there is none to close.
+@export var bolCloses: bool = false
+
+@export_group("Orders")
+## Orders from there pay this many times as much, and tip this many times as much.
+@export_range(0.0, 5.0, 0.05) var fltPay: float = 1.0
+@export_range(0.0, 5.0, 0.05) var fltTip: float = 1.0
+## This many more orders wait at the pizza place, and this share of the new ones comes from there.
+@export_range(0, 6) var intOrders: int = 0
+@export_range(0.0, 1.0, 0.05) var fltShare: float = 0.0
+## One order is the food critic's (NewsSettings, "Food critic").
+@export var bolCritic: bool = false
+
+@export_group("Fuel")
+## Fuel costs this many times as much, and this share of the pumps is dry.
+@export_range(0.0, 10.0, 0.1) var fltFuel: float = 1.0
+@export_range(0.0, 1.0, 0.05) var fltDry: float = 0.0
+
+
+func is_city_wide() -> bool:
+	return intReach < 0 and not bolCloses

@@ -99,7 +99,7 @@ front to its back; the front faces **-Z**. Origins are on the ground in the midd
 | `street/manhole` | 0.8 x 0.04 x 0.8 | the middle of a lane |
 | `street/steam_vent` | 0.9 x 0.1 x 0.6 | the road by the kerb, under the steam |
 | `street/cone` | 0.4 x 0.6 x 0.4 | roadworks |
-| `street/barrier` | 1.8 x 1.2 x 0.7 | roadworks |
+| `street/barrier` | 1.8 x 1.2 x 0.7 | roadworks, and across roads the news closes |
 | `street/road_hole` | 3.0 x 0.4 x 1.3 | roadworks on the pavement |
 | `street/wall_vent` | 0.7 x 0.6 x 0.6 | a wall, 3 m up |
 | `street/power_box` | 0.6 x 3.3 x 0.3 | a wall; origin at the box's middle, 1.6 m up |

@@ -42,6 +42,9 @@ var fltWait: float = 0.0
 var fltAskedX: float = 0.0
 var fltAskedZ: float = 0.0
 var bolAsked: bool = false
+## The news about the roads it was asked with, and whether in a car.
+var intAskedNews: int = 0
+var bolAskedCar: bool = false
 var intTask: int = -1
 ## The address the worker is finding the way to; its answer is dropped if that has changed.
 var objAskedFor: CityAddresses.Address = null
@@ -186,8 +189,18 @@ func _process(fltDelta: float) -> void:
 		pckRoute = PackedVector2Array()
 		bolAsked = false
 		return
-	if not bolAsked or _is_astray(fltX, fltZ):
+	if not bolAsked or _is_news() or _is_astray(fltX, fltZ):
 		_start(fltX, fltZ)
+
+
+## True if roads have been closed or jammed since, or are clear again: another way may be better. A jam only matters in a car.
+func _is_news() -> bool:
+	var objRoads: NewsRoads = NewsRoads.current()
+	return objRoads.intVersion != intAskedNews or (not objRoads.arrJams.is_empty() and _in_car() != bolAskedCar)
+
+
+func _in_car() -> bool:
+	return nodPlayer.bolPlaying and nodPlayer.intMode == CityPlayer.Mode.CAR
 
 
 ## True if the route should be worked out again from world x, z: well off it, or none was found
@@ -209,7 +222,9 @@ func _start(fltX: float, fltZ: float) -> void:
 	fltAskedZ = fltZ
 	objAskedFor = objTarget
 	varResult = null
-	intTask = WorkerThreadPool.add_task(_work.bind(ready_layouts(nodStreamer), fltX, fltZ, objTarget), false, "Route")
+	intAskedNews = NewsRoads.current().intVersion
+	bolAskedCar = _in_car()
+	intTask = WorkerThreadPool.add_task(_work.bind(ready_layouts(nodStreamer), fltX, fltZ, objTarget, bolAskedCar), false, "Route")
 
 
 ## The layouts already in the scene, so a worker only has to lay out the missing districts.
@@ -221,8 +236,9 @@ static func ready_layouts(nodFrom: CityStreamer) -> Dictionary[Vector2i, CityCel
 
 
 ## On a worker thread.
-func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address) -> void:
+func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address, bolByCar: bool) -> void:
 	var objRoute: CityRoute = CityRoute.new()
+	objRoute.bolCar = bolByCar
 	var pckFound: PackedVector2Array = objRoute.find(_cells_between(objLayout, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
 	objMutex.lock()
 	varResult = {"route": pckFound, "x": objRoute.fltBaseX, "z": objRoute.fltBaseZ}

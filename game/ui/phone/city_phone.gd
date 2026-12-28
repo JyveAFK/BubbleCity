@@ -74,7 +74,7 @@ func _ready() -> void:
 	nodPages.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nodColumn.add_child(nodPages)
 	nodDock = HBoxContainer.new()
-	nodDock.add_theme_constant_override("separation", 8)
+	nodDock.add_theme_constant_override("separation", 4)
 	nodColumn.add_child(nodDock)
 	nodRing = Panel.new()
 	nodRing.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,6 +98,7 @@ func add_app(nodApp: PhoneApp) -> void:
 	arrApps.append(nodApp)
 	var nodTab: Button = button(nodApp.strName, show_app.bind(intIndex))
 	nodTab.custom_minimum_size = Vector2(0.0, 48.0)
+	nodTab.add_theme_font_size_override("font_size", 14)
 	nodDock.add_child(nodTab)
 	arrTabs.append(nodTab)
 
@@ -146,6 +147,7 @@ func show_app(intIndex: int) -> void:
 	for intI: int in range(arrTabs.size()):
 		# The open one has a bar over it as well as a lighter face.
 		var resFace: StyleBoxFlat = box(Color(1.0, 1.0, 1.0, 0.16 if intI == intApp else 0.05), Ui.COL_EDGE, 10.0)
+		resFace.set_content_margin_all(4.0)
 		resFace.border_width_top = 4 if intI == intApp else 0
 		arrTabs[intI].add_theme_stylebox_override("normal", resFace)
 	fltWait = 0.0
@@ -177,6 +179,8 @@ func _process(fltDelta: float) -> void:
 		fltWait = FLT_REFRESH
 		nodTime.text = nodClock.text()
 		arrApps[intApp].refresh()
+		for intI: int in range(arrTabs.size()):
+			arrTabs[intI].text = arrApps[intI].tab_text()
 
 
 # ---------------------------------------------------------------- the pad

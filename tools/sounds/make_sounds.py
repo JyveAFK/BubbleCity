@@ -376,6 +376,14 @@ def shop_bell():
     return out
 
 
+def news():
+    """The phone's chime for the news: three rising notes."""
+    out = silence(1.8)
+    for at, f, a in ((0.0, 784, .55), (0.14, 988, .55), (0.28, 1319, .7)):
+        lay(out, bell(1.4, f, 0.35, ((1, 1), (2.0, .35), (3.0, .12))), at, a)
+    return out
+
+
 def shop_door():
     """A bolt, hinges and a door falling to."""
     out = silence(1.6)
@@ -406,10 +414,10 @@ def siren_two_tone():
 BEDS = {"rain_light": rain_light, "rain_heavy": rain_heavy, "city_hum": city_hum, "wind": wind, "sea": sea, "eixample": eixample,
     "gothic": gothic, "fringe": fringe, "open": open_park, "country": country, "waterfront": waterfront, "birds": birds,
     "drains": drains, "subway": subway, "industrial": None, "corporate": None}
-CLOSE = {"neon": neon, "steam": steam, "club": None, "till": till, "shop_bell": shop_bell, "shop_door": shop_door,
+CLOSE = {"neon": neon, "steam": steam, "club": None, "till": till, "shop_bell": shop_bell, "shop_door": shop_door, "news": news,
     "siren_wail": siren_wail, "siren_two_tone": siren_two_tone}
 # Played once, not round and round.
-ONCE = ("till", "shop_bell", "shop_door", "siren_wail", "siren_two_tone")
+ONCE = ("till", "shop_bell", "shop_door", "news", "siren_wail", "siren_two_tone")
 
 
 # ---------------------------------------------------------------- files

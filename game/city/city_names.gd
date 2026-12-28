@@ -17,6 +17,15 @@ const DIC_KINDS: Dictionary[int, Array] = {
 }
 
 
+const ARR_DISTRICTS: Array[String] = ["%s Quarter", "%s Heights", "%s End", "%s Docks", "%s Cross", "%s Hill", "Old %s", "Little %s", "%s Yards",
+	"%s Point", "Lower %s", "Upper %s", "%s Green", "%s Circle"]
+
+
+## A district's name from a stable id, for the news: "Old Lantern", "Raven Heights".
+static func district_name(intId: int) -> String:
+	return ARR_DISTRICTS[CitySettings.hash_ints([intId, 4]) % ARR_DISTRICTS.size()] % ARR_FIRST[CitySettings.hash_ints([intId, 5]) % ARR_FIRST.size()]
+
+
 ## A street name for road class intClass (CityCellData.RoadClass) from a stable id.
 static func road_name(intId: int, intClass: int) -> String:
 	var strFirst: String = ARR_FIRST[CitySettings.hash_ints([intId, 1]) % ARR_FIRST.size()]

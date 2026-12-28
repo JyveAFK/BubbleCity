@@ -13,7 +13,7 @@ extends Node3D
 ## (hidden when the world starts; its list of keys is part of it).
 ## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
 ## car. M opens the full map (CityMapView). Tab holds up the phone (CityPhone), which also hides the minimap:
-## your orders, the map, your vehicles (and garages) and the factions; the game runs on behind it.
+## your orders, the map, your vehicles (and garages), the factions and the news; the game runs on behind it.
 ## The loading cover waits for the first ring of cells round the camera and the trees (CityLoading).
 
 const STR_TITLE_SCENE: String = "res://game/title.tscn"
@@ -28,6 +28,8 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var resWeather: WeatherSettings
 ## The traffic. Left empty: res://game/traffic/traffic_settings.tres.
 @export var resTraffic: TrafficSettings
+## The news events. Left empty: res://game/news/news_settings.tres.
+@export var resNews: NewsSettings
 ## The deliveries: distances, times, pay. Left empty: res://game/world/delivery_settings.tres.
 @export var resDelivery: DeliverySettings
 ## The factions, what crashes and driving cost, and what garages charge. Left empty: the .tres files of
@@ -49,7 +51,7 @@ const STR_SETTINGS_PATH: String = "res://game/city/city_settings.tres"
 @export var vc3StartLookAt: Vector3 = Vector3(0.0, 0.0, 0.0)
 @export_group("Debug")
 ## Tools for trying things out, not for the game itself. G: an order near you in your bag, with
-## the way to it on the map (CityDelivery).
+## the way to it on the map (CityDelivery). The phone's News: a button to start each kind of event.
 @export var bolDebugTools: bool = false
 
 var nodCamera: FlyCamera
@@ -78,6 +80,8 @@ var nodMap: CityMapView
 ## Where you are heading, and the orders.
 var nodWaypoint: CityWaypoint
 var nodDelivery: CityDelivery
+## What happens in the city tonight: late matches, jams, closed bridges and so on.
+var nodNews: CityNews
 ## How you stand with the factions, your vehicles' damage and fuel, and the garages.
 var objFactions: CityFactions
 var nodWear: VehicleWear
@@ -266,6 +270,14 @@ func _ready() -> void:
 	add_child(nodHome)
 	nodHome.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodNightClock, vc3StartPosition)
 	nodHome.break_ready.connect(_open_break)
+	if resNews == null:
+		resNews = NewsSettings.load_shared()
+	nodNews = CityNews.new()
+	nodNews.name = "News"
+	add_child(nodNews)
+	nodNews.setup(resNews, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodHome, nodNightClock)
+	nodNews.ended.connect(func(objEvent: NewsEvent) -> void: nodPlayer.say("Over: %s" % objEvent.title(), 5.0))
+	nodTraffic.nodNews = nodNews
 	if resDelivery == null:
 		resDelivery = DeliverySettings.load_shared()
 	nodDelivery = CityDelivery.new()
@@ -274,6 +286,7 @@ func _ready() -> void:
 	if resFactions == null:
 		resFactions = FactionSettings.load_shared()
 	objFactions = CityFactions.new(resFactions)
+	nodDelivery.nodNews = nodNews
 	nodDelivery.setup(resDelivery, objFactions, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodHome, nodNightClock)
 	if resWear == null:
 		resWear = WearSettings.load_shared()
@@ -286,6 +299,7 @@ func _ready() -> void:
 	nodGarages = GarageService.new()
 	nodGarages.name = "Garages"
 	add_child(nodGarages)
+	nodGarages.nodNews = nodNews
 	nodGarages.setup(resGarage, nodOrigin, nodStreamer, nodPlayer, nodDelivery, nodWear)
 	if not dicSaved.is_empty():
 		_teleport(float(dicSaved["x"]), float(dicSaved["z"]))
@@ -399,7 +413,11 @@ func _make_ui() -> void:
 	nodPhone.setup(nodPlayer, nodNightClock)
 	var nodOrders: OrdersLabel = OrdersLabel.new()
 	nodOrders.name = "Orders"
-	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone)
+	var nodNewsLabel: NewsLabel = NewsLabel.new()
+	nodNewsLabel.name = "NewsLine"
+	nodNewsLabel.setup(nodNews, nodPhone)
+	nodLayer.add_child(nodNewsLabel)
+	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone, nodNewsLabel)
 	nodLayer.add_child(nodOrders)
 	nodLayer.add_child(nodPhone)
 	nodMap = CityMapView.new()
@@ -408,6 +426,7 @@ func _make_ui() -> void:
 	nodMap.nodDelivery = nodDelivery
 	nodMap.nodWaypoint = nodWaypoint
 	nodMap.nodHome = nodHome
+	nodMap.nodNews = nodNews
 	nodLayer.add_child(nodMap) # After the phone: it draws the phone's map over it.
 	nodMap.closed.connect(_on_map_closed)
 	nodPhone.raised.connect(func(bolRaised: bool) -> void:
@@ -425,6 +444,15 @@ func _make_ui() -> void:
 	var nodFactionsApp: PhoneFactionsApp = PhoneFactionsApp.new()
 	nodFactionsApp.setup(objFactions, nodPlayer, nodOrigin)
 	nodPhone.add_app(nodFactionsApp)
+	var nodNewsApp: PhoneNewsApp = PhoneNewsApp.new()
+	nodNewsApp.setup(nodNews, nodDelivery, nodGarages, nodWear, func(objEvent: NewsEvent) -> void:
+		nodPhone.show_app(nodPhone.arrApps.find(nodMapApp))
+		nodMapApp.show_event(objEvent), bolDebugTools)
+	nodPhone.add_app(nodNewsApp)
+	var nodBanner: NewsBanner = NewsBanner.new()
+	nodBanner.name = "NewsBanner"
+	nodBanner.setup(nodNews, nodPhone)
+	nodLayer.add_child(nodBanner)
 	nodPlayer.make_ui(nodLayer)
 	nodTouch.setup(nodPlayer, nodCamera, nodTrains, nodPhone, _is_covered)
 	nodPause = PauseMenu.new()

@@ -11,6 +11,11 @@ var strName: String = "App"
 var nodHeader: Button = null
 
 
+## What its button says, looked at again now and then.
+func tab_text() -> String:
+	return strName
+
+
 ## It has come on the screen, or gone off it (another app, or the phone put away).
 func opened() -> void:
 	pass
