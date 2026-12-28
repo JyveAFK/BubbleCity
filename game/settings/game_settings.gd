@@ -25,6 +25,11 @@ const STR_TRAFFIC_NAMES: Array[String] = ["Off", "Fewer cars", "Normal"]
 ## How much the view shakes when you hit something, and what that leaves of JuiceSettings.fltShakeDeg.
 const STR_SHAKE_NAMES: Array[String] = ["Off", "Gentle", "Normal"]
 const ARR_SHAKES: Array[float] = [0.0, 0.45, 1.0]
+## How quickly a steering key builds up to the full turn, and what each leaves of a vehicle's own tap strength and
+## build-up time (VehicleHandling, "Steering keys").
+const STR_STEERING_NAMES: Array[String] = ["Gentle", "Normal", "Quick"]
+const ARR_STEER_TAPS: Array[float] = [0.6, 1.0, 2.0]
+const ARR_STEER_TIMES: Array[float] = [1.6, 1.0, 0.4]
 const STR_REFLECTION_NAMES: Array[String] = ["Off: fastest", "Low", "High: sharper, more signs"]
 ## Actions the player can rebind, with their names on the options screen.
 const DIC_ACTIONS: Dictionary[String, String] = {
@@ -75,6 +80,10 @@ static var bolMinimap: bool = true
 static var intTraffic: int = 2
 ## The screen shake (ARR_SHAKES): 0 off, 1 gentle, 2 normal.
 static var intShake: int = 2
+## The steering keys (STR_STEERING_NAMES).
+static var intSteering: int = 1
+## How forgiving crashes are: which of HitFeels, 0 the most forgiving.
+static var intCrashes: int = 0
 ## What a crash costs besides time: the pizzas you carry, and the vehicle (VehicleWear).
 static var bolCrashPizzas: bool = true
 static var bolCrashDamage: bool = true
@@ -157,6 +166,14 @@ static func view_distance() -> float:
 	return arrDistances[clampi(intDetail, 0, arrDistances.size() - 1)]
 
 
+static func steer_tap() -> float:
+	return ARR_STEER_TAPS[intSteering]
+
+
+static func steer_time() -> float:
+	return ARR_STEER_TIMES[intSteering]
+
+
 ## Whether the city is drawn the light way.
 static func is_light() -> bool:
 	if intQuality == Quality.AUTO:
@@ -200,6 +217,8 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "traffic", intTraffic)
 	objConfig.set_value("view", "minimap", bolMinimap)
 	objConfig.set_value("view", "shake", intShake)
+	objConfig.set_value("game", "steering", intSteering)
+	objConfig.set_value("game", "crashes", intCrashes)
 	objConfig.set_value("game", "crash_pizzas", bolCrashPizzas)
 	objConfig.set_value("game", "crash_damage", bolCrashDamage)
 	objConfig.set_value("game", "all_vehicles", bolAllVehicles)
@@ -234,6 +253,8 @@ static func load_settings() -> void:
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
 	intShake = clampi(int(objConfig.get_value("view", "shake", intShake)), 0, STR_SHAKE_NAMES.size() - 1)
 	bolMinimap = bool(objConfig.get_value("view", "minimap", bolMinimap))
+	intSteering = clampi(int(objConfig.get_value("game", "steering", intSteering)), 0, STR_STEERING_NAMES.size() - 1)
+	intCrashes = clampi(int(objConfig.get_value("game", "crashes", intCrashes)), 0, HitFeels.shared().arrFeels.size() - 1)
 	bolCrashPizzas = bool(objConfig.get_value("game", "crash_pizzas", bolCrashPizzas))
 	bolCrashDamage = bool(objConfig.get_value("game", "crash_damage", bolCrashDamage))
 	bolAllVehicles = bool(objConfig.get_value("game", "all_vehicles", bolAllVehicles))

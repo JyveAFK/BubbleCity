@@ -18,11 +18,6 @@ extends VehicleHandling
 ## Metres a second lost each second when it runs up a beach.
 @export_range(0.0, 100.0, 1.0, "or_greater") var fltAgroundDrag: float = 40.0
 
-@export_group("Walls")
-## Hitting a wall always takes off the speed going into it. This is how much it also slows along the
-## wall, as a share of that. 0: slides along freely. Higher: scrapes to a stop sooner.
-@export_range(0.0, 1.0, 0.01, "or_greater") var fltWallScrape: float = 0.3
-
 @export_group("Steering")
 ## How fast it turns, radians a second (3.14 is half a turn).
 @export_range(0.1, 6.0, 0.05, "or_greater") var fltTurnSpeed: float = 1.7

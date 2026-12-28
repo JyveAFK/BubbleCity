@@ -25,8 +25,8 @@ extends Node3D
 ##
 ## Your own models: the Models dock (ModelOverride, see OwnModels and docs/OWN_MODELS.md).
 
-## Something has knocked your vehicle (knock), changing its speed by this, metres a second.
-signal knocked(vc3Change: Vector3)
+## One of the traffic's cars has hit your vehicle, or you it (knock, nudge).
+signal knocked(objHit: VehicleHit)
 
 enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI, MICROLIGHT }
 
@@ -113,6 +113,7 @@ var nodFlood: NewsFlood = null
 var nodTrains: CityTrains
 ## The vehicles' damage and fuel, or null: they never wear.
 var nodWear: VehicleWear = null
+var objSteer: SteerRamp = SteerRamp.new()
 ## Which vehicles are yours, or null: all of them.
 var objKit: CourierKit = null
 
@@ -407,6 +408,20 @@ func body() -> Node3D:
 	return _body(intMode)
 
 
+## How a vehicle drives.
+func _handling(intWhich: int) -> VehicleHandling:
+	match intWhich:
+		Mode.BICYCLE:
+			return resBicycle
+		Mode.HOVERBIKE:
+			return resHoverbike
+		Mode.JETSKI:
+			return resJetski
+		Mode.MICROLIGHT:
+			return resMicrolight
+	return resCar
+
+
 ## Where you are, a scene position: the camera's while you fly, when body() is null until you have been on
 ## the ground once, and afterwards is where you left it.
 func where() -> Vector3:
@@ -534,10 +549,17 @@ func is_on_ball() -> bool:
 
 ## Something has hit your vehicle: its speed changes by vc3Change (m/s) and it spins (radians a second).
 ## (On foot and on the jetski nothing does this.)
-func knock(vc3Change: Vector3, fltSpin: float) -> void:
+func knock(vc3Change: Vector3, fltSpin: float, objHit: VehicleHit) -> void:
 	if not bolHeld and not bolWaiting and _body(intMode).has_method("knock"):
 		_body(intMode).call("knock", vc3Change, fltSpin)
-		knocked.emit(vc3Change)
+		knocked.emit(objHit)
+
+
+## The same for a lighter touch: its speed changes, but you keep control.
+func nudge(vc3Change: Vector3, objHit: VehicleHit) -> void:
+	if not bolHeld and not bolWaiting and _body(intMode).has_method("nudge"):
+		_body(intMode).call("nudge", vc3Change)
+		knocked.emit(objHit)
 
 
 ## True while you are on a vehicle and it is moving by itself: not being put somewhere, nor held.
@@ -606,10 +628,15 @@ func _drive() -> void:
 	var bolSlide: bool = false
 	if bolInputEnabled:
 		fltThrottle = Input.get_axis("move_back", "move_forward")
-		fltSteer = Input.get_axis("move_left", "move_right")
+		if intMode == Mode.FOOT:
+			fltSteer = Input.get_axis("move_left", "move_right")
+		else:
+			fltSteer = objSteer.steer("move_left", "move_right", _handling(intMode), get_physics_process_delta_time())
 		bolFast = Input.is_action_pressed("move_fast")
 		bolJump = Input.is_action_pressed("move_jump")
 		bolSlide = Input.is_action_pressed("move_slide")
+	if intMode == Mode.FOOT or not bolInputEnabled:
+		objSteer.reset()
 	if nodWear != null and intMode != Mode.FOOT:
 		fltThrottle = nodWear.drive(fltThrottle, bolFast, bolJump) if intMode != Mode.MICROLIGHT else fltThrottle
 		bolFast = bolFast and nodWear.can_boost(intMode)

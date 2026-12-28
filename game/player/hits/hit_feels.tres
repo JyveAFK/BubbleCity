@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="HitFeels" format=3]
+
+[ext_resource type="Script" path="res://game/player/hits/hit_feel.gd" id="1_cjkmo"]
+[ext_resource type="Resource" path="res://game/player/hits/forgiving.tres" id="2_5qtiv"]
+[ext_resource type="Resource" path="res://game/player/hits/normal.tres" id="3_ceyna"]
+[ext_resource type="Resource" path="res://game/player/hits/tough.tres" id="4_aw5nx"]
+[ext_resource type="Script" path="res://game/player/hits/hit_feels.gd" id="5_i4ndj"]
+
+[resource]
+script = ExtResource("5_i4ndj")
+arrFeels = Array[ExtResource("1_cjkmo")]([ExtResource("2_5qtiv"), ExtResource("3_ceyna"), ExtResource("4_aw5nx")])

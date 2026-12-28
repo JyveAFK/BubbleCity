@@ -4,3 +4,5 @@
 
 [resource]
 script = ExtResource("1_script")
+fltSteerTap = 0.35
+fltSteerBuild = 0.35

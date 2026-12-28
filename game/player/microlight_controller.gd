@@ -40,6 +40,10 @@ const FLT_WEDGED: float = 1.0
 const FLT_SPIN_SLOWS: float = 5.0
 const FLT_SLIDE_SLOWS: float = 8.0
 
+## It ran into something solid (once a wall, not for every tick it leans on it). What that does to its
+## speed is in HitFeel.
+signal hit_wall(objHit: VehicleHit)
+
 # In the game, handling/microlight.tres wins over the values below: change them there.
 @export_group("Speeds and glide")
 @export var fltStallSpeed: float = 9.0
@@ -124,6 +128,7 @@ var _vc3WedgedAt: Vector3 = Vector3.ZERO
 var _bolKnocked: bool = false
 var _fltKnockSpin: float = 0.0
 var _vc3KnockSlide: Vector3 = Vector3.ZERO
+var _objWall: WallTouch = WallTouch.new()
 
 
 func _ready() -> void:
@@ -193,6 +198,7 @@ func stop() -> void:
 	_bolBarHeld = false
 	_fltWedged = 0.0
 	_bolKnocked = false
+	_objWall.forget()
 	if nodWingShape != null:
 		nodWingShape.disabled = false
 	_pose()
@@ -212,11 +218,20 @@ func knock(vc3Change: Vector3, fltSpin: float) -> void:
 	_vc3KnockSlide = forward() * fltAirspeed + Vector3(vc3Change.x, 0.0, vc3Change.z)
 
 
+## Pushed aside by something, but not out of control: changes its speed by vc3Change (m/s). It can only go
+## the way it points, so the rest is just a shove.
+func nudge(vc3Change: Vector3) -> void:
+	if enmPhase != Phase.IN_WATER:
+		fltAirspeed += vc3Change.dot(forward())
+		move_and_collide(Vector3(vc3Change.x, 0.0, vc3Change.z) * 0.05)
+
+
 func is_knocked() -> bool:
 	return _bolKnocked
 
 
 func _physics_process(fltDelta: float) -> void:
+	_objWall.age(fltDelta)
 	bolEngineOn = bolEngine and fltFuel > 0.0 and enmPhase != Phase.IN_WATER
 	if bolEngineOn:
 		fltFuel = maxf(fltFuel - fltDelta, 0.0)
@@ -305,9 +320,12 @@ func _roll(fltDelta: float) -> void:
 	floor_snap_length = 0.35
 	velocity = Vector3(vc3Flat.x, velocity.y - 2.0 * FLT_G * fltDelta if not is_on_floor() else -0.5, vc3Flat.z)
 	move_and_slide()
-	if _in_the_way() != Vector3.ZERO:
-		var fltReal: float = get_real_velocity().dot(forward())
-		fltAirspeed = clampf(fltAirspeed, minf(fltReal, 0.0), maxf(fltReal, 0.0))
+	var vc3Wall: Vector3 = _in_the_way()
+	if vc3Wall != Vector3.ZERO:
+		var vc3Left: Vector3 = _run_into(vc3Wall, forward() * fltAirspeed)
+		fltAirspeed = vc3Left.length() * signf(fltAirspeed)
+		if fltAirspeed > 0.0:
+			_turn(HitFeel.current().swing(forward(), vc3Wall, fltAirspeed, fltSteer, fltDelta))
 	if bolPushed and fltAirspeed >= fltTakeoffSpeed and is_on_floor():
 		_leave_ground(fltBar > 0.05)
 		_fltAirborne = 0.0
@@ -402,13 +420,26 @@ func _bump(fltDelta: float) -> void:
 	if vc3Normal == Vector3.ZERO:
 		return
 	var fltInto: float = -forward().dot(vc3Normal)
-	var vc3Real: Vector3 = get_real_velocity()
-	fltAirspeed = clampf(Vector2(vc3Real.x, vc3Real.z).length(), minf(fltAirspeed, FLT_BUMP_SPEED), fltAirspeed)
+	fltAirspeed = clampf(_run_into(vc3Normal, forward() * fltAirspeed).length(), minf(fltAirspeed, FLT_BUMP_SPEED), fltAirspeed)
 	# Round the way it already leans off the wall; dead on, the way you steer (or right).
 	var fltSide: float = signf(forward().cross(vc3Normal).y)
 	if fltInto > 0.97:
 		fltSide = -signf(fltSteer) if absf(fltSteer) > 0.05 else -1.0
 	_turn(fltSide * (0.6 + 2.0 * fltInto) * fltDelta)
+
+
+## What is left of its level speed after running into something that faces vc3Normal; reports it too.
+func _run_into(vc3Normal: Vector3, vc3Flat: Vector3) -> Vector3:
+	for intI: int in range(get_slide_collision_count()):
+		var objTouch: KinematicCollision3D = get_slide_collision(intI)
+		if Vector3(objTouch.get_normal().x, 0.0, objTouch.get_normal().z).normalized().dot(vc3Normal) < 0.99:
+			continue
+		var vc3Moving: Vector3 = WallTouch.moving(objTouch)
+		var objHit: VehicleHit = _objWall.meet(HitFeel.current(), vc3Flat - vc3Moving, objTouch)
+		if objHit != null:
+			hit_wall.emit(objHit)
+		return HitFeel.current().slide(vc3Flat - vc3Moving, vc3Normal, objHit != null) + vc3Moving
+	return vc3Flat
 
 
 ## If only the wing rests on something, with the wheels in the air: which side, -1 left or 1 right.
