@@ -5,7 +5,7 @@ extends Control
 ## has fitted, and buys boxes; a vehicle you don't have yet shows what it costs. What is yours is in
 ## CourierKit. World opens it when a game begins, and after the break (BreakScreen).
 ##
-## The one picked has an arrow before its name.
+## The one picked has a star before its name.
 
 ## The vehicle to start on; its loadout is CourierKit.dicPicked.
 signal start_pressed(intVehicle: int)
@@ -16,7 +16,9 @@ signal back_pressed
 const COL_SOFT: Color = Color(0.68, 0.7, 0.82)
 const FLT_LEFT: float = 380.0
 const FLT_RIGHT: float = 640.0
-const STR_PICKED: String = "▶ "
+const STR_PICKED: String = "* "
+## As wide as STR_PICKED, for the others.
+const STR_NOT_PICKED: String = "   "
 ## How you go, by CityPlayer.Mode, for the start button.
 const STR_ON: Array[String] = ["on foot", "on the bicycle", "on the hoverbike", "in the car", "with the jetski", "in the microlight"]
 
@@ -134,7 +136,7 @@ func _process(_fltDelta: float) -> void:
 func _refresh() -> void:
 	nodMoney.text = "You have %d credits%s" % [nodDelivery.intCredits, "  ·  all vehicles and boxes are lent to you (Options)" if objKit.has_all() else ""]
 	for intWhich: int in dicVehicles:
-		dicVehicles[intWhich].text = "%s%s\n      %s" % [STR_PICKED if intWhich == intShown else "     ", _title_of(intWhich), _state_of(intWhich)]
+		dicVehicles[intWhich].text = "%s%s\n%s%s" % [STR_PICKED if intWhich == intShown else STR_NOT_PICKED, _title_of(intWhich), STR_NOT_PICKED, _state_of(intWhich)]
 	var bolMine: bool = objKit.owns(intShown)
 	var intPrice: int = objKit.price(intShown)
 	nodName.text = "Loadout for the %s" % CityPlayer.STR_NAMES[intShown] if bolMine else _title_of(intShown)
@@ -146,7 +148,7 @@ func _refresh() -> void:
 	for intI: int in range(arrLoadouts.size()):
 		var resIn: PizzaBox = objKit.box_in(intShown, intI)
 		arrLoadouts[intI].visible = bolMine
-		arrLoadouts[intI].text = "%sLoadout %d:  %s, %s" % [STR_PICKED if intI == intPicked else "     ", intI + 1, resIn.strName, resIn.about()]
+		arrLoadouts[intI].text = "%sLoadout %d:  %s, %s" % [STR_PICKED if intI == intPicked else STR_NOT_PICKED, intI + 1, resIn.strName, resIn.about()]
 	nodConfigure.visible = bolMine
 	nodConfigure.text = "Done" if bolConfiguring else "Configure loadout %d" % (intPicked + 1)
 	for intI: int in range(arrBoxRows.size()):
@@ -189,7 +191,7 @@ func _name_box(nodRow: Button, resBox: PizzaBox, bolShown: bool) -> void:
 		strDo = "Fitted"
 	elif not objKit.owns_box(resBox):
 		strDo = "Buy for %d credits and fit" % resBox.intPrice
-	nodRow.text = "%s%s:  %s, %s" % ["✓ " if bolFitted else "     ", strDo, resBox.strName, resBox.about()]
+	nodRow.text = "%s%s:  %s, %s" % [STR_PICKED if bolFitted else STR_NOT_PICKED, strDo, resBox.strName, resBox.about()]
 	nodRow.disabled = not objKit.owns_box(resBox) and nodDelivery.intCredits < resBox.intPrice
 
 

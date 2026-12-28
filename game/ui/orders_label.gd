@@ -1,7 +1,7 @@
 class_name OrdersLabel
 extends Label
-## The orders you carry while you drive, under the shift's time: number, time left and pizza, with an
-## arrow at the one you are heading for. Gone when you carry none, and behind the phone, which shows them.
+## The orders you carry while you drive, under the shift's time: number, time left and pizza, with a
+## star at the one you are heading for. Gone when you carry none, and behind the phone, which shows them.
 
 const FLT_TOP: float = 200.0
 
@@ -38,7 +38,7 @@ func _process(_fltDelta: float) -> void:
 	for intI: int in range(nodDelivery.arrOrders.size()):
 		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI]
 		if objOrder != null:
-			arrLines.append("%s%d:  %s  ·  pizza %.0f%%" % ["→ " if nodWaypoint.target() == objOrder.objAddress else "", intI + 1, objOrder.left_text(), objOrder.fltQuality])
+			arrLines.append("%s%d:  %s  ·  pizza %.0f%%" % ["* " if nodWaypoint.target() == objOrder.objAddress else "", intI + 1, objOrder.left_text(), objOrder.fltQuality])
 	var strNew: String = "\n".join(arrLines)
 	visible = strNew != "" and not nodPhone.bolUp
 	if strNew != text:
