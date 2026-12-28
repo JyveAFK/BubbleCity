@@ -1641,7 +1641,8 @@ Jyve's go 2026-12-26. Values in `game/world/weather_settings.tres`.
   lasts 40 to 80% of the night; then it is dry, and about one night in eight another kind comes in the early hours. It is
   rolled afresh each session, not from the seed. Frozen times roll a new plan every night's length. "Weather" on the
   title is Showers (the plan above), or fixes one kind: Dry, Drizzle or Rain (a downpour). Snow and
-  seasons are for later: a kind more, and a settings resource a season.
+  seasons are for later: a kind more, and a settings resource a season. The names are written once, in `city_weather.gd`,
+  and the title, the overlay and the log read them there; the title and the overlay show a translation if there is one.
 - **Rain** (`CityRain`, `rain.gdshader`): 14,000 streaks in one mesh in a 40 m box round the camera, moved by the shader
   with no simulation. The box divides the floating origin's 400 m steps, so a shift never shows. Streaks lean into
   the camera's speed. "Detail" sets how many fall.
