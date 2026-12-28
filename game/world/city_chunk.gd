@@ -68,6 +68,8 @@ var dicMeshes: Dictionary[String, ArrayMesh] = {}
 ## The collision triangles' corners, kept until the collision is made.
 var pckCollision: PackedVector3Array = PackedVector3Array()
 var nodBody: StaticBody3D
+## The meshes that stop being drawn some way off, and how far that is before fltRangeShare.
+var dicRanges: Dictionary[GeometryInstance3D, float] = {}
 ## Rough memory this chunk's meshes and collision hold, bytes (for the streamer's cache).
 var intBytes: int = 0
 
@@ -207,8 +209,22 @@ func _add_surface(strSurface: String, mshSurface: ArrayMesh) -> void:
 			nodMesh.visibility_range_end = FLT_VILLAGE_RANGE
 			nodMesh.visibility_range_end_margin = 200.0
 			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	nodMesh.visibility_range_end *= fltRangeShare
+	_set_range(nodMesh, nodMesh.visibility_range_end)
 	add_child(nodMesh)
+
+
+## fltRange: metres, 0 for a mesh that is always drawn.
+func _set_range(nodShape: GeometryInstance3D, fltRange: float) -> void:
+	if fltRange <= 0.0:
+		return
+	dicRanges[nodShape] = fltRange
+	nodShape.visibility_range_end = fltRange * fltRangeShare
+
+
+## fltRangeShare has changed.
+func follow_range_share() -> void:
+	for nodShape: GeometryInstance3D in dicRanges:
+		nodShape.visibility_range_end = dicRanges[nodShape] * fltRangeShare
 
 
 ## The borders and the cell's label (B shows them).
@@ -326,7 +342,7 @@ func _instances(dicBuffers: Dictionary) -> void:
 		if CityInstanceKinds.BUILDING.has(strKind):
 			nodKind.material_override = arrMatBuildings[Mat.METAL]
 		var vc2Range: Vector2 = CityInstanceKinds.RANGES[strKind]
-		nodKind.visibility_range_end = vc2Range.x * fltRangeShare
+		_set_range(nodKind, vc2Range.x)
 		nodKind.visibility_range_end_margin = vc2Range.y
 		nodKind.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(nodKind)

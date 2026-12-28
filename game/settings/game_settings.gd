@@ -78,6 +78,10 @@ static var intReflections: int = Reflections.LOW
 static var bolMinimap: bool = true
 ## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
 static var intTraffic: int = 2
+## The player has picked the row on the options card, so LiveQuality leaves it alone. Picking the Picture row's
+## Automatic hands both back to it.
+static var bolTrafficPicked: bool = false
+static var bolDetailPicked: bool = false
 ## The screen shake (ARR_SHAKES): 0 off, 1 gentle, 2 normal.
 static var intShake: int = 2
 ## The steering keys (STR_STEERING_NAMES).
@@ -215,6 +219,8 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "puddles", bolPuddles)
 	objConfig.set_value("view", "reflections", intReflections)
 	objConfig.set_value("view", "traffic", intTraffic)
+	objConfig.set_value("view", "traffic_picked", bolTrafficPicked)
+	objConfig.set_value("view", "detail_picked", bolDetailPicked)
 	objConfig.set_value("view", "minimap", bolMinimap)
 	objConfig.set_value("view", "shake", intShake)
 	objConfig.set_value("game", "steering", intSteering)
@@ -251,6 +257,9 @@ static func load_settings() -> void:
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
+	# Older versions did not save these: anything but the usual was picked.
+	bolTrafficPicked = bool(objConfig.get_value("view", "traffic_picked", intTraffic != 2))
+	bolDetailPicked = bool(objConfig.get_value("view", "detail_picked", intDetail != Detail.MEDIUM))
 	intShake = clampi(int(objConfig.get_value("view", "shake", intShake)), 0, STR_SHAKE_NAMES.size() - 1)
 	bolMinimap = bool(objConfig.get_value("view", "minimap", bolMinimap))
 	intSteering = clampi(int(objConfig.get_value("game", "steering", intSteering)), 0, STR_STEERING_NAMES.size() - 1)

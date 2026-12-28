@@ -166,7 +166,7 @@ func _exit_tree() -> void:
 
 ## The light picture again for a new window size (a phone turned round, a browser window dragged).
 func _fit_view() -> void:
-	GameSettings.light().apply_to_view(get_window())
+	GameSettings.light().apply_to_view(get_window(), LiveQuality.most_lines())
 
 
 func _ready() -> void:
@@ -348,6 +348,11 @@ func _ready() -> void:
 	add_child(nodFar)
 	nodFar.setup(objLayout, nodOrigin, nodCamera, nodStreamer)
 	_make_ui()
+	if bolLight:
+		var nodLiveQuality: LiveQuality = LiveQuality.new()
+		nodLiveQuality.name = "LiveQuality"
+		add_child(nodLiveQuality)
+		nodLiveQuality.setup(nodCover, nodStreamer, nodStreetThings, nodTraffic, nodRain)
 
 
 ## The scene's Sun and WorldEnvironment, set for the time of night.
