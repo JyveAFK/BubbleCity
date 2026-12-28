@@ -30,6 +30,7 @@
 // their_light, their_metal, their_struts, their_glow.
 
 #include "res://game/world/colour.gdshaderinc"
+#include "res://game/world/power.gdshaderinc"
 
 uniform float glow = 1.0;
 uniform float window_glow = 1.5;
@@ -105,6 +106,8 @@ varying flat vec4 their_struts;
 varying flat float is_people;
 varying flat float part;
 varying flat float neon;
+// How much light a blackout leaves here.
+varying flat float power;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -168,6 +171,7 @@ void vertex() {
 	// The chunk's own frame (chunks are never turned), unlike NORMAL in fragment(), which is
 	// in view space.
 	local_normal = NORMAL;
+	power = power_at((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, 5.0);
 	vec4 info = floor(CUSTOM0 * 255.0 + 0.5);
 	float people = floor(info.x / PEOPLE_STEP);
 	is_people = step(0.5, people);
@@ -536,5 +540,5 @@ void fragment() {
 		emit += source_light(textureGrad(glow_texture, own_uv, own_dx, own_dy).rgb) * light * (peoples ? amount : 1.0) * glow_strength * window_on * neon * own_left;
 	}
 	ALBEDO = scene_colour(ALBEDO);
-	EMISSION = scene_colour(emit);
+	EMISSION = scene_colour(emit * power);
 }

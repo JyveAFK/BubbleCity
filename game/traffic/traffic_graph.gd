@@ -89,6 +89,9 @@ class Edge:
 	var bolClosed: bool = false
 	var bolJam: bool = false
 	var bolRace: bool = false
+	## Its traffic lights are out, so for now it is a Sign.STOP; and it is under water.
+	var bolDark: bool = false
+	var bolFlood: bool = false
 	## The police checkpoints on it: metres along it, and the checkpoint.
 	var arrChecks: Array[Array] = []
 	## How many cars are on it, or about to be (CityTraffic counts them).
@@ -170,6 +173,8 @@ var arrEdges: Array[Edge] = []
 var arrJunctions: Array[Junction] = []
 ## 1, or -1 where the city drives on the left.
 var fltKeep: float = 1.0
+## The fastest through a flood (NewsRoads.fltFloodSpeed).
+var fltFloodSpeed: float = 3.5
 ## Edges by the squares they pass.
 var dicBuckets: Dictionary[Vector2i, PackedInt32Array] = {}
 ## The streets' whole length and the highways' (one way), metres.
@@ -221,13 +226,19 @@ func build(arrCells: Array[CityCellData], resSettings: TrafficSettings) -> void:
 	_dicGates.clear()
 
 
-## Notes which roads the news has closed or jammed, where its checkpoints are and which way a race goes.
+## Notes which roads the news has closed or jammed, where its checkpoints are, which way a race goes, and what is
+## flooded or has no traffic lights.
 func mark_news(objNews: NewsRoads) -> void:
+	fltFloodSpeed = objNews.fltFloodSpeed
 	for objEdge: Edge in arrEdges:
 		objEdge.bolClosed = false
 		objEdge.bolJam = false
 		objEdge.bolRace = false
 		objEdge.arrChecks = []
+		objEdge.bolFlood = false
+		if objEdge.bolDark:
+			objEdge.bolDark = false
+			objEdge.intSign = Sign.LIGHTS
 		if objEdge.bolHighway or objEdge.objRoad == null or objNews.is_quiet():
 			continue
 		var vc2Mid: Vector2 = objEdge.point(objEdge.fltLength * 0.5)
@@ -235,6 +246,11 @@ func mark_news(objNews: NewsRoads) -> void:
 		for intK: int in range(objEdge.pckP.size() - 1):
 			if not objEdge.bolClosed and objNews.is_closed(objEdge.pckP[intK], objEdge.pckP[intK + 1], fltBaseX, fltBaseZ, true):
 				objEdge.bolClosed = true
+		objEdge.bolFlood = objNews.is_flooded(fltBaseX + vc2Mid.x, fltBaseZ + vc2Mid.y)
+		var vc2Ends: Vector2 = objEdge.pckP[-1]
+		if objEdge.intSign == Sign.LIGHTS and objNews.is_dark(fltBaseX + vc2Ends.x, fltBaseZ + vc2Ends.y):
+			objEdge.bolDark = true
+			objEdge.intSign = Sign.STOP
 		if not objNews.arrRaces.is_empty():
 			objEdge.bolRace = objNews.is_race(fltBaseX + vc2Mid.x, fltBaseZ + vc2Mid.y, objEdge.way(objEdge.fltLength * 0.5))
 		for objClosure: NewsClosure in objNews.arrClosures:

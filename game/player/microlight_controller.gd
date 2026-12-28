@@ -95,6 +95,10 @@ var fltSteer: float = 0.0                       # -1 left .. 1 right
 var bolEngine: bool = false
 var bolRun: bool = false                        # rolls on the ground, like the bar forward
 
+## The wind (NewsWind): how it carries the microlight along, metres a second, and how fast it tips the wing, radians a second.
+var vc3Wind: Vector3 = Vector3.ZERO
+var fltGustRoll: float = 0.0
+
 # --- state ---
 var nodModel: Node3D
 var nodWingShape: CollisionShape3D
@@ -341,7 +345,7 @@ func _fly(fltDelta: float) -> void:
 	var fltMaxRoll: float = deg_to_rad(fltBankRateDeg)
 	var fltWantRoll: float = clampf((deg_to_rad(fltMaxBankDeg) * fltSteer - fltBank) * fltSettle, -fltMaxRoll, fltMaxRoll)
 	_fltRollRate = lerpf(_fltRollRate, fltWantRoll, _ease(fltBuildUp, fltDelta))
-	fltBank += _fltRollRate * fltDelta
+	fltBank += (_fltRollRate + fltGustRoll) * fltDelta
 	# So does the nose, drifting back to trim much more softly.
 	var bolReturning: bool = absf(fltPush) < 0.05
 	var fltWantPitch: float = FLT_TRIM_PITCH - deg_to_rad(fltMaxPitchDownDeg) * maxf(fltPush, 0.0) + deg_to_rad(fltMaxPitchUpDeg) * maxf(-fltPush, 0.0)
@@ -383,7 +387,7 @@ func _fly(fltDelta: float) -> void:
 	var vc3Flat: Vector3 = forward() * fltAirspeed * cos(fltDive)
 	floor_snap_length = 0.0
 	vc3Flat -= global_basis.x * _wing_caught() * FLT_SLIP
-	velocity = Vector3(vc3Flat.x, fltLift - fltSink + _fltEnergyRate, vc3Flat.z)
+	velocity = Vector3(vc3Flat.x, fltLift - fltSink + _fltEnergyRate, vc3Flat.z) + vc3Wind
 	move_and_slide()
 	_bump(fltDelta)
 	# Just after take-off it may still skim the ground, if nothing stops it.

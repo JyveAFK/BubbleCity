@@ -35,6 +35,8 @@ var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
 var nodHome: CityHome
 var nodClock: NightClock
+var nodFlood: NewsFlood
+var nodWind: NewsWind
 
 ## All that is still to come or on, in order.
 var arrEvents: Array[NewsEvent] = []
@@ -64,6 +66,18 @@ func setup(resNewSettings: NewsSettings, objLayoutIn: CityLayout, nodOriginIn: C
 	nodBarriers.name = "Barriers"
 	add_child(nodBarriers)
 	nodBarriers.setup(self)
+	var nodBlackout: NewsBlackout = NewsBlackout.new()
+	nodBlackout.name = "Blackout"
+	add_child(nodBlackout)
+	nodBlackout.setup(self)
+	nodFlood = NewsFlood.new()
+	nodFlood.name = "Flood"
+	add_child(nodFlood)
+	nodFlood.setup(self)
+	nodWind = NewsWind.new()
+	nodWind.name = "Wind"
+	add_child(nodWind)
+	nodWind.setup(self)
 
 
 # ---------------------------------------------------------------- the time
@@ -174,6 +188,14 @@ func is_strike() -> bool:
 	return false
 
 
+## Whether a flood needs its rain.
+func is_flood() -> bool:
+	for objEvent: NewsEvent in going_on():
+		if objEvent.resKind.bolFlood:
+			return true
+	return false
+
+
 ## How many racers there should be near you, while a race goes by.
 func racers() -> int:
 	var intOut: int = 0
@@ -259,12 +281,17 @@ func stop(objEvent: NewsEvent) -> void:
 func _tell_roads() -> void:
 	var objRoads: NewsRoads = NewsRoads.new()
 	objRoads.fltJamCost = resSettings.fltJamCost
+	objRoads.fltFloodSpeed = resSettings.fltFloodTraffic
 	for objEvent: NewsEvent in going_on():
 		objRoads.arrClosures.append_array(objEvent.arrClosures)
 		if objEvent.resKind.bolJam:
 			objRoads.arrJams.append(objEvent)
 		if objEvent.resKind.bolRace:
 			objRoads.arrRaces.append(objEvent)
+		if objEvent.resKind.bolBlackout:
+			objRoads.arrDark.append(objEvent)
+		if objEvent.resKind.bolFlood:
+			objRoads.arrFloods.append(objEvent)
 	NewsRoads.set_current(objRoads)
 
 

@@ -315,6 +315,8 @@ static func _wish(objCar: TrafficCar, objGraph: TrafficGraph) -> float:
 		if objCar.vc2At.distance_to(objCar.objChased.vc2At) < 22.0:
 			fltPace = minf(fltPace, objCar.objChased.fltPace)
 	var fltOut: float = objCar.objPath.fltSpeed * fltPace
+	if objCar.objPath.bolFlood:
+		fltOut = minf(fltOut, objGraph.fltFloodSpeed)
 	var fltFar: float = clampf(objCar.fltSpeed * objCar.fltSpeed / (2.0 * objCar.fltBrake) + 8.0, 12.0, 90.0)
 	fltOut = _bends(objCar, objCar.objPath, objCar.intStretch + 1, -objCar.fltS, fltFar, fltOut)
 	if objCar.bolTurning:

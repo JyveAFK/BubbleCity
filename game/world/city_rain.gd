@@ -41,6 +41,8 @@ var nodWeather: CityWeather
 ## The light picture (QualitySettings) has fewer streaks.
 var fltShare: float = GameSettings.light().fltRain if GameSettings.is_light() else 1.0
 var matRain: ShaderMaterial
+## The wind now: VC2_WIND, and more in high winds (NewsWind).
+var vc2Wind: Vector2 = VC2_WIND
 var arrFallen: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 ## The camera's world position last frame, to know its speed whatever the floating origin does.
 var fltLastX: float = 0.0
@@ -119,7 +121,7 @@ func _process(fltDelta: float) -> void:
 	var pckFallen: PackedVector3Array = PackedVector3Array()
 	var pckSpeed: PackedVector3Array = PackedVector3Array()
 	for intI: int in range(ARR_SPEEDS.size()):
-		var vc3Fall: Vector3 = Vector3(VC2_WIND.x, -lerpf(FLT_FALL.x, FLT_FALL.y, fltRain) * ARR_SPEEDS[intI], VC2_WIND.y)
+		var vc3Fall: Vector3 = Vector3(vc2Wind.x, -lerpf(FLT_FALL.x, FLT_FALL.y, fltRain) * ARR_SPEEDS[intI], vc2Wind.y)
 		arrFallen[intI] = (arrFallen[intI] + vc3Fall * fltDelta).posmodv(Vector3(INT_SIDE, FLT_BOX_HEIGHT, INT_SIDE))
 		pckFallen.append(arrFallen[intI])
 		pckSpeed.append(vc3Fall)

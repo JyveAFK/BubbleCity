@@ -33,6 +33,10 @@ const FLT_RACE_OUT: float = 330.0
 const FLT_RACE_LEAST: float = 1300.0
 const FLT_RACE_MOST: float = 5000.0
 
+## With no shore near, a flood is no further from home than this, metres, and the drains get the blame.
+const FLT_FLOOD_FAR: float = 700.0
+const STR_FLOOD_DRAINS: String = "The drains can't take the rain and the streets of {place} are under water. Cars crawl through it, a hoverbike glides over it, and a jetski can take the road."
+
 var objLayout: CityLayout
 ## The layouts there are already; the ones made here are added.
 var dicReady: Dictionary[Vector2i, CityCellData] = {}
@@ -61,6 +65,8 @@ func find(objEvent: NewsEvent) -> bool:
 		return true
 	if resKind.bolRace:
 		return _race(objEvent)
+	if resKind.bolFlood:
+		return _flood(objEvent)
 	for intTry: int in range(INT_TRIES * (5 if resKind.bolLockdown else 1)):
 		var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
 		var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 2]))
@@ -78,6 +84,8 @@ func find(objEvent: NewsEvent) -> bool:
 			continue
 		if resKind.bolFestival:
 			objEvent.intFaction = _most_common(_data(vc2iMiddle))
+		if resKind.bolBlackout:
+			objEvent.pckEdges = _edges(objLayout.voronoi(vc2iMiddle)[0])
 		objEvent.bolPlaced = true
 		return true
 	return false
@@ -436,6 +444,59 @@ static func _most_common(objData: CityCellData) -> int:
 		intAll += intCount
 	arrCounts[CityFactions.Faction.HUMAN] = ceili(float(intAll) * FLT_FEW)
 	return arrCounts.find(arrCounts.max())
+
+
+# ---------------------------------------------------------------- a blackout and a flood
+
+## A district's outline as edges to test against (NewsEvent.pckEdges).
+static func _edges(pckOutline: PackedVector2Array) -> PackedVector3Array:
+	var pckOut: PackedVector3Array = PackedVector3Array()
+	var vc2Middle: Vector2 = Vector2.ZERO
+	for vc2Corner: Vector2 in pckOutline:
+		vc2Middle += vc2Corner / float(pckOutline.size())
+	for intI: int in range(pckOutline.size()):
+		var vc2A: Vector2 = pckOutline[intI]
+		var vc2B: Vector2 = pckOutline[(intI + 1) % pckOutline.size()]
+		if vc2A.distance_to(vc2B) < 0.01:
+			continue
+		var vc2Out: Vector2 = (vc2B - vc2A).normalized().orthogonal()
+		if vc2Out.dot(vc2A - vc2Middle) < 0.0:
+			vc2Out = -vc2Out
+		pckOut.append(Vector3(vc2Out.x, vc2Out.y, vc2Out.dot(vc2A)))
+	return pckOut
+
+
+## A district by the water within reach, or any if there is none.
+func _flood(objEvent: NewsEvent) -> bool:
+	for bolShore: bool in [true, false]:
+		for intTry: int in range(INT_TRIES * (5 if bolShore else 1)):
+			var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
+			var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 2]))
+			if not bolShore:
+				fltOut = minf(fltOut, FLT_FLOOD_FAR)
+			var vc2iMiddle: Vector2i = objLayout.cell_at(fltHomeX + cos(fltAngle) * fltOut, fltHomeZ + sin(fltAngle) * fltOut)
+			if not objLayout.cell_builds(vc2iMiddle) or (bolShore and not _is_by_water(vc2iMiddle)):
+				continue
+			_take_area(objEvent, vc2iMiddle)
+			if not NewsFlood.make_shape(objEvent):
+				continue
+			if not bolShore:
+				objEvent.strWhatNow = STR_FLOOD_DRAINS
+			objEvent.bolPlaced = true
+			return true
+	return false
+
+
+func _is_by_water(vc2iCell: Vector2i) -> bool:
+	var pckEdge: PackedVector2Array = objLayout.voronoi(vc2iCell)[0]
+	var fltX: float = float(vc2iCell.x) * objLayout.fltCell
+	var fltZ: float = float(vc2iCell.y) * objLayout.fltCell
+	for intI: int in range(pckEdge.size()):
+		for fltAlong: float in [0.0, 0.5]:
+			var vc2At: Vector2 = pckEdge[intI].lerp(pckEdge[(intI + 1) % pckEdge.size()], fltAlong)
+			if objLayout.objRegion.is_water(fltX + float(vc2At.x), fltZ + float(vc2At.y)):
+				return true
+	return false
 
 
 # ---------------------------------------------------------------- a race

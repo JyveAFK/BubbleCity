@@ -100,7 +100,7 @@ func _choose() -> void:
 			var fltFar: float = vc3Glow.distance_to(vc3Local)
 			if fltFar >= FLT_REACH:
 				continue
-			var fltPower: float = pckGlows[intI + 6] * CityChunk.neon_of(int(pckGlows[intI + 7])) * smoothstep(FLT_REACH, FLT_REACH - FLT_FADE, fltFar)
+			var fltPower: float = pckGlows[intI + 6] * CityChunk.neon_of(int(pckGlows[intI + 7])) * CityChunk.power_at(nodChunk.position + vc3Glow) * smoothstep(FLT_REACH, FLT_REACH - FLT_FADE, fltFar)
 			if fltPower < 0.01:
 				continue
 			arrFound.append([fltPower / (fltFar + 10.0), "%d,%d,%d" % [vc2iCell.x, vc2iCell.y, intI], nodChunk.position + vc3Glow,

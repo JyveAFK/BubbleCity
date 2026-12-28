@@ -1506,7 +1506,7 @@ jammed roads ("News events"). Values in `game/traffic/traffic_settings.tres`.
 ### News events (as built, part 1)
 
 Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; all the numbers, and a switch for each kind, are in
-`game/news/news_settings.tres`. Part 2 is below; part 3 (blackout, flood, high winds) follows.
+`game/news/news_settings.tres`. Parts 2 and 3 are below.
 
 - **How many**: one or two a night at random (`intLeast`, `intMost`), planned from the night's own seed when the clock starts, never two at once.
   Each kind has its hours, how long it lasts, how far from the pizza place it may be and how often it comes up.
@@ -1546,6 +1546,20 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; all the number
 - **Megacorp lockdown**: in a corporate core district. A row of barriers across every street into it, with a gap at the kerb: no car gets in, a bike does,
   and the way on the map knows the difference. Two more orders than usual, most of them from there, at three times the price.
 - `NewsClosure.Kind` tells the three sorts of closed road apart: SHUT (nobody passes), ROW (no cars), CHECK (wait, then pass).
+
+### News events (as built, part 3)
+
+- **Blackout** (`NewsBlackout`): no warning. The windows, signs, neon and traffic lights of one district go out with a stutter, and come back the same
+  way. The shaders test each vertex against the district's edges (`power.gdshaderinc`), so nothing is built again and it costs nothing when there is none.
+  (Values per object would have been simpler, but the web build only has room for a few hundred.) Dead traffic lights
+  are all-way stops to the traffic. Vehicles and all that is underground keep their lights. A material of your own on the buildings stays lit unless its shader includes the file.
+- **Flash flood** (`NewsFlood`): no warning, and it brings a downpour unless the title fixed the weather. Up to half a metre of water over the streets of
+  a district by the shore, or of any near one if there is no shore within 1.5 km (then the drains get the blame). It rises and runs off over 25 seconds
+  and is shallower towards the edge. The traffic does 3.5 m/s in it, your car 5, the bicycle 4, and on foot you wade. The hoverbike glides
+  over it at its usual speed. The jetski can be called on foot in it and rides the streets.
+- **High winds** (`NewsWind`): about ten game minutes' notice, all over the city. A 9 m/s wind from one side, with gusts up to half as hard again: it carries
+  the microlight off its course, tips its wing and throws it up and down. Low between the houses there is about a third of it. The rain slants
+  and the wind is heard on the streets. Nothing on the ground is moved.
 
 ### Things on the streets (as built)
 
