@@ -282,9 +282,12 @@ func _want(matIn: Material, bolMany: bool, strUser: String = "the districts") ->
 
 func _want_particles(nodFrom: GPUParticles3D) -> void:
 	var matLook: Material = nodFrom.draw_pass_1.surface_get_material(0) if nodFrom.draw_pass_1 != null else null
-	if matLook == null or not _is_new("particles " + _key(matLook)):
+	if matLook == null or nodFrom.process_material == null:
 		return
-	for intMix: int in range(INT_MIXES):
+	# How they move is a program of its own, which no lamp touches: one mix will do for a new one of those.
+	var bolNewLook: bool = _is_new("particles " + _key(matLook))
+	var bolNewFlow: bool = _is_new("flow " + _key(nodFrom.process_material))
+	for intMix: int in range(INT_MIXES if bolNewLook else 1 if bolNewFlow else 0):
 		var nodOut: GPUParticles3D = GPUParticles3D.new()
 		nodOut.amount = 1
 		nodOut.process_material = nodFrom.process_material

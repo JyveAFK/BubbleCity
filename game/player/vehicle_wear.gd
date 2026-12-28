@@ -13,6 +13,9 @@ extends Node3D
 ## wheels, or a knock from the traffic (CityPlayer.knocked).
 
 signal crashed(fltHit: float)
+## Any knock against something solid or hard landing, also the small ones that cost nothing: the speed lost,
+## metres a second, where it touched, and the way it pushed you (GameJuice). The traffic's: CityTraffic.you_hit.
+signal bumped(fltHit: float, vc3At: Vector3, vc3Out: Vector3)
 
 ## Seconds after a crash before another counts, so that one wall is one crash.
 const FLT_QUIET: float = 0.6
@@ -24,6 +27,8 @@ const FLT_WALL_REACH: float = 0.8
 const ARR_ENGINE: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3(0.0, 0.2, -0.6), Vector3(0.0, 1.0, -1.7), Vector3(0.0, 0.5, 0.5),
 	Vector3(0.0, 1.0, 0.9)]
 const FLT_NONE: float = 0.0001
+## Losing this much speed at once against something solid is a bump, metres a second.
+const FLT_BUMP: float = 2.0
 
 var resSettings: WearSettings
 var nodPlayer: CityPlayer
@@ -182,33 +187,48 @@ func _feel(intMode: int) -> void:
 		return
 	var vc3Flat: Vector3 = Vector3(vc3Change.x, 0.0, vc3Change.z)
 	var fltHit: float = vc3Flat.length()
-	if fltHit < resSettings.fltHitFrom or not _is_against_wall(intMode, vc3Flat):
+	var varTouch: Variant = _wall_touched(intMode, vc3Flat) if fltHit >= minf(FLT_BUMP, resSettings.fltHitFrom) else null
+	if varTouch != null:
+		bumped.emit(fltHit, varTouch, vc3Flat.normalized())
+	if fltHit < resSettings.fltHitFrom or varTouch == null:
 		fltHit = 0.0
 	var fltLanding: float = maxf(vc3Change.y - resSettings.fltLandingFrom, 0.0) * resSettings.fltLandingShare
 	if intMode != CityPlayer.Mode.JETSKI: # Water gives.
 		fltHit += fltLanding
+		if fltLanding > 0.0:
+			bumped.emit(fltLanding, _underneath(intMode), nodPlayer.body().global_basis.z)
 	if fltHit > resSettings.fltHitFrom:
 		_crash(intMode, fltHit)
 
 
-## True if something solid, not just a kerb, has pushed the vehicle along vc3Push.
-func _is_against_wall(intMode: int, vc3Push: Vector3) -> bool:
+## The ground right under a vehicle.
+func _underneath(intMode: int) -> Vector3:
+	var nodCar: CarController = nodPlayer.body() as CarController
+	if nodCar != null:
+		return nodCar.nodBall.global_position + Vector3.DOWN * nodCar.fltBallRadius
+	return nodPlayer.body().global_position + (Vector3.DOWN * 0.4 if intMode == CityPlayer.Mode.HOVERBIKE else Vector3.ZERO)
+
+
+## Where something solid, not just a kerb, has pushed the vehicle along vc3Push, or null.
+func _wall_touched(intMode: int, vc3Push: Vector3) -> Variant:
 	var nodCar: CarController = nodPlayer.body() as CarController
 	if nodCar == null:
 		var nodBody: CharacterBody3D = nodPlayer.body() as CharacterBody3D
 		for intI: int in range(nodBody.get_slide_collision_count()):
 			if absf(nodBody.get_slide_collision(intI).get_normal().y) < 0.7:
-				return true
-		return intMode == CityPlayer.Mode.MICROLIGHT and nodBody.is_on_wall()
-	var vc3Foot: Vector3 = nodCar.nodBall.global_position + Vector3.DOWN * nodCar.fltBallRadius
+				return nodBody.get_slide_collision(intI).get_position()
+		if intMode == CityPlayer.Mode.MICROLIGHT and nodBody.is_on_wall():
+			return nodBody.global_position + Vector3.UP - vc3Push.normalized() * 1.5
+		return null
+	var vc3Foot: Vector3 = _underneath(intMode)
 	var vc3Reach: Vector3 = -vc3Push.normalized() * (nodCar.fltBallRadius + FLT_WALL_REACH)
 	for fltHeight: float in ARR_WALL_HEIGHTS:
 		var vc3From: Vector3 = vc3Foot + Vector3.UP * fltHeight
 		var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3From, vc3From + vc3Reach, 1 | TrafficDraw.INT_LAYER, [nodCar.nodBall.get_rid()])
 		var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(prmRay)
 		if not dicHit.is_empty() and absf((dicHit["normal"] as Vector3).y) < 0.7:
-			return true
-	return false
+			return dicHit["position"]
+	return null
 
 
 func _on_knocked(vc3Change: Vector3) -> void:

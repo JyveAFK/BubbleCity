@@ -11,6 +11,9 @@ extends Node3D
 ## A thing that is hit leaves its district's list, tumbles as a body of its own, and goes back into the
 ## list where it comes to rest. It is put right again when its district is next made.
 
+## A vehicle going at vc3Speed has sent something flying (GameJuice).
+signal knocked_over(vc3At: Vector3, vc3Speed: Vector3)
+
 ## The squares things are kept in, metres.
 const FLT_SQUARE: float = 40.0
 ## The camera moves this far before what is near it is looked up again, metres, and how many kinds a frame
@@ -300,6 +303,7 @@ func _send_flying(strKind: String, trnThing: Transform3D, colOwn: Color, vc3Spee
 	# It tips over away from what hit it.
 	objThing.nodBody.angular_velocity = Vector3.UP.cross(vc3Speed).normalized() * minf(fltFast, 9.0) + Vector3(0.0, randf_range(-4.0, 4.0), 0.0)
 	arrTumbling.append(objThing)
+	knocked_over.emit(trnThing.origin + Vector3.UP * 0.4, vc3Speed)
 
 
 ## Back into the list of the district it lies in, if that is still there and it has not gone into the water or off the edge of the world.

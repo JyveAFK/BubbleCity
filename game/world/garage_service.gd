@@ -336,6 +336,29 @@ func _part_of(objStop: Stop, vc3At: Vector3) -> int:
 	return Job.REPAIR if CityGarages.bay(objStop.objGarage).has_point(vc2Local) else Job.NONE
 
 
+## The end of the nearest pump's hose to a scene position, at the garage you are at (as CityGarageMesh and
+## CityPlaceholders.fuel_canopy build them).
+func pump_near(vc3At: Vector3) -> Vector3:
+	var arrPumps: Array[Vector3] = []
+	for intI: int in range(-1, 2):
+		if objHere.objGarage == null:
+			for fltRow: float in [-4.0, 4.0]:
+				arrPumps.append(Vector3(float(intI) * 5.0, 1.1, fltRow))
+		elif objHere.on_water():
+			for fltSide: float in [-1.0, 1.0]:
+				arrPumps.append(Vector3(fltSide * (CityGarages.FLT_PIER_WIDE * 0.5 - 0.38), 1.3,
+					CityGarages.FLT_DOCK * -0.5 + (CityGarages.FLT_HALL - CityGarages.FLT_DOCK) * 0.25 * float(intI) + 0.52))
+		else:
+			var vc2H: Vector2 = objHere.objGarage.vc2Size * 0.5
+			arrPumps.append(Vector3((vc2H.x - 5.0) * 0.36 * float(intI) + 0.52, 1.3, vc2H.y - CityGarages.FLT_PUMPS))
+	var trnHere: Transform3D = Transform3D(Basis(Vector3.UP, objHere.fltAngle), Vector3(nodOrigin.scene_x(objHere.fltX), _level(objHere), nodOrigin.scene_z(objHere.fltZ)))
+	var vc3Best: Vector3 = trnHere * arrPumps[0]
+	for vc3Pump: Vector3 in arrPumps:
+		if (trnHere * vc3Pump).distance_squared_to(vc3At) < vc3Best.distance_squared_to(vc3At):
+			vc3Best = trnHere * vc3Pump
+	return vc3Best
+
+
 ## The height its ground or deck is at.
 func _level(objStop: Stop) -> float:
 	return CityGarageMesh.Y_DECK if objStop.on_water() else CityGen.ground_height(objStop.fltX, objStop.fltZ) + CityGarageMesh.Y_SLAB

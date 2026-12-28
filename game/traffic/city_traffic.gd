@@ -11,6 +11,10 @@ extends Node3D
 ##
 ## Drop it in: call setup() once the streamer and player are.
 
+## You and one of them have run into each other: how fast you met, metres a second, where, and the way it pushed
+## you (GameJuice).
+signal you_hit(fltMeet: float, vc3At: Vector3, vc3Out: Vector3)
+
 ## Every driver thinks this often, seconds; those far off half as often.
 const FLT_THINK: float = 0.1
 const FLT_FAR: float = 170.0
@@ -301,6 +305,8 @@ func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: 
 		objDriver.fltHurt = randf_range(4.0, 7.0)
 		if nodPlayer.intMode != CityPlayer.Mode.FOOT:
 			_knock_both(objCar, vc2Touch, vc2Out, fltMeet, vc2Yours, vc2Theirs)
+			you_hit.emit(fltMeet, Vector3(nodOrigin.scene_x(objGraph.fltBaseX + vc2Touch.x), objCar.fltHeight + 0.6, nodOrigin.scene_z(objGraph.fltBaseZ + vc2Touch.y)),
+				Vector3(vc2Out.x, 0.0, vc2Out.y))
 			return
 	# Not on into you.
 	var fltInto: float = vc2Out.dot(objCar.vc2Way)

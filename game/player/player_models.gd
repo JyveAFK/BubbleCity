@@ -47,6 +47,8 @@ static func person() -> Node3D:
 	_box(nodRoot, "Body", Vector3(0.0, 1.17, 0.0), Vector3(0.44, 0.62, 0.26), COL_JACKET)
 	_box(nodRoot, "Head", Vector3(0.0, 1.62, 0.0), Vector3(0.22, 0.26, 0.24), COL_SKIN)
 	_box(nodRoot, "Cap", Vector3(0.0, 1.77, -0.04), Vector3(0.25, 0.08, 0.34), COL_CAP)
+	# The pizza bag on the back.
+	_box(nodRoot, "Delivery", Vector3(0.0, 1.2, 0.3), Vector3(0.44, 0.44, 0.3), COL_CAP.darkened(0.25))
 	for fltSide: float in [-1.0, 1.0]:
 		var strSide: String = "L" if fltSide < 0.0 else "R"
 		_limb(nodRoot, "Leg" + strSide, Vector3(fltSide * 0.11, 0.88, 0.0), Vector3(0.17, 0.88, 0.2), COL_TROUSERS)
@@ -85,6 +87,8 @@ static func hoverbike() -> Node3D:
 	for fltZ: float in [-0.75, 0.75]:
 		_box(nodRoot, "Pad", Vector3(0.0, -0.26, fltZ), Vector3(0.72, 0.12, 0.55), COL_METAL.darkened(0.4))
 		_box(nodRoot, "Glow", Vector3(0.0, -0.33, fltZ), Vector3(0.6, 0.03, 0.44), COL_GLOW, 3.0)
+	# The pizza box behind the seat.
+	_box(nodRoot, "Delivery", Vector3(0.0, 0.48, 0.92), Vector3(0.44, 0.34, 0.42), COL_JACKET)
 	_rider(nodRoot, Vector3(0.0, 0.32, 0.3), Vector3(0.3, 0.52, -0.46), -0.18)
 	_headlight(nodRoot, Vector3(0.0, 0.14, -1.2), 70.0, 6.0, 32.0)
 	_box(nodRoot, "Tail", Vector3(0.0, 0.08, 1.06), Vector3(0.34, 0.06, 0.03), COL_TAIL, 3.0)
