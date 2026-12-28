@@ -100,6 +100,9 @@ func _make(vc2iSquare: Vector2i) -> Community:
 	objOut.vc2Middle = Vector2(CitySettings.rand01([intHash, 2]), CitySettings.rand01([intHash, 3])) * objLayout.fltCell
 	objOut.fltReach = fltReach * fltSpread * lerpf(FLT_REACH_MIN, FLT_REACH_MAX, CitySettings.rand01([intHash, 4]))
 	objOut.intPeople = _pick(intStyle, CitySettings.rand01([intHash, 5]), CityPeople.Kind.HUMAN)
+	var intArea: int = objLayout.objRegion.area_people(float(vc2iSquare.x) * objLayout.fltCell + objOut.vc2Middle.x, float(vc2iSquare.y) * objLayout.fltCell + objOut.vc2Middle.y)
+	if intArea >= 0:
+		objOut.intPeople = intArea
 	return objOut
 
 
@@ -131,6 +134,9 @@ func people_at(vc2iCell: Vector2i, vc2Local: Vector2, fltRagged: float = 0.0) ->
 	var fltBest: float = 1.0 + FLT_RAGGED * fltRagged
 	if fltReach <= 0.0:
 		return intBest
+	var intArea: int = objLayout.objRegion.area_people(float(vc2iCell.x) * objLayout.fltCell + vc2Local.x, float(vc2iCell.y) * objLayout.fltCell + vc2Local.y)
+	if intArea >= 0:
+		return mini(intArea, arrPeoples.size() - 1)
 	# The square the spot is really in: a district's land runs over into the ones beside it.
 	var vc2iAt: Vector2i = vc2iCell + Vector2i(floori(vc2Local.x / objLayout.fltCell), floori(vc2Local.y / objLayout.fltCell))
 	for intZ: int in range(-intSquares, intSquares + 1):

@@ -61,6 +61,12 @@ const FLT_MERGE: float = 8.0
 ## Two roundabouts closer than this share of their radii together can't both stand: the lines
 ## between their lanes would cross (CityStreets.FLT_RING_LINE).
 const FLT_RING_APART: float = 0.71
+## The longest bridge on a placed road (CityRoadOverride), metres.
+const FLT_PLACED_SPAN: float = 5000.0
+## A seeded avenue nearer than this to a placed road, and running much the same way, is left out, metres.
+const FLT_PLACED_CLEAR: float = 90.0
+## A district that a placed road crosses on dry land is built: the road is looked at this often, metres.
+const FLT_PLACED_STEP: float = 10.0
 
 ## A roundabout the roads ask for (rings_near).
 class Ring extends RefCounted:
@@ -81,6 +87,9 @@ var intLayoutSeed: int = 0
 var fltCell: float = 400.0
 var fltMinDensity: float = 0.08
 var objMutex: Mutex = Mutex.new()
+## The preset's placed roads (CityRoadOverride), leg by leg: [start x, start z, end x, end z, avenue id], world metres.
+var arrPlacedLegs: Array[Array] = []
+var dicPlacedIds: Dictionary[int, bool] = {}
 ## Avenue id -> whether it is dropped for crossing another at a shallow angle (see _avenue_dropped).
 var dicAvenueDropped: Dictionary[int, bool] = {}
 ## Cell -> the roundabouts its roads ask for (see _rings_wanted).
@@ -114,6 +123,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	var resPreset: CityRegionPreset = resSettings.region_preset()
 	fltMinDensity = resPreset.fltMinCityDensity
 	objRegion = CityRegion.new(resPreset, intLayoutSeed, resSettings.arrWaterOverrides)
+	_place_roads(resPreset.arrRoadOverrides)
 	objHighways = CityHighways.new(self, resSettings, objRegion, intLayoutSeed)
 	objSubway = CitySubway.new(self, resSettings, intLayoutSeed)
 	objAirports = CityAirports.new(self, resSettings, intLayoutSeed)
@@ -317,13 +327,21 @@ func cell_terrain(vc2iCell: Vector2i) -> int:
 
 
 ## Where a district is sampled (local metres): its centre, its outline's corners (a little
-## inside) and the points halfway to them.
+## inside), the points halfway to them, and any placed road through it.
 func _sample_points(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Array[Vector2]:
 	var vc2Site: Vector2 = site_local(vc2iCell, vc2iCell)
 	var arrPoints: Array[Vector2] = [vc2Site]
 	for vc2P: Vector2 in pckPoly:
 		arrPoints.append(vc2P.lerp(vc2Site, 0.1))
 		arrPoints.append(vc2P.lerp(vc2Site, 0.5))
+	# Along the placed roads, so an island too small for the points above still gets its road.
+	for arrLeg: Array in placed_near(vc2iCell):
+		var pckIn: PackedVector2Array = CityGeom.clip_segment_convex(arrLeg[0], arrLeg[1], pckPoly)
+		if pckIn.size() < 2:
+			continue
+		var intSteps: int = ceili(pckIn[0].distance_to(pckIn[1]) / FLT_PLACED_STEP)
+		for intK: int in range(intSteps):
+			arrPoints.append(pckIn[0].lerp(pckIn[1], (float(intK) + 0.5) / float(intSteps)))
 	return arrPoints
 
 
@@ -347,10 +365,13 @@ func pick_style(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> int:
 
 ## The style a district gets from the region: towers where the city is
 ## densest, Eixample and gothic patches in the middle, fringe and parks where it thins, and
-## the waterfront on the shore.
+## the waterfront on the shore. The region preset's areas (CityAreaOverride) come first.
 func natural_style(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> int:
-	var fltDensity: float = _best_density(vc2iCell, pckPoly)
 	var arrSite: Array[float] = site_world(vc2iCell)
+	var intPlaced: int = objRegion.area_style(arrSite[0], arrSite[1])
+	if intPlaced >= 0:
+		return intPlaced
+	var fltDensity: float = _best_density(vc2iCell, pckPoly)
 	var fltStyle: float = objRegion.style_noise(arrSite[0], arrSite[1])
 	var fltRoll: float = CitySettings.rand01([intLayoutSeed, 3, vc2iCell.x, vc2iCell.y])
 	var bolShore: bool = false
@@ -635,7 +656,64 @@ func avenues_near(vc2iCell: Vector2i) -> Array:
 		if _avenue_dropped(arrAv, fltOx, fltOz):
 			continue
 		arrOut.append(arrAv)
+	arrOut.append_array(placed_near(vc2iCell))
 	return arrOut
+
+
+## The placed roads' legs that pass near a district, as avenues_near has them.
+func placed_near(vc2iCell: Vector2i) -> Array:
+	var arrOut: Array = []
+	var fltOx: float = float(vc2iCell.x) * fltCell
+	var fltOz: float = float(vc2iCell.y) * fltCell
+	var vc2Centre: Vector2 = Vector2(fltCell * 0.5, fltCell * 0.5)
+	for arrLeg: Array in arrPlacedLegs:
+		var vc2A: Vector2 = Vector2(float(arrLeg[0]) - fltOx, float(arrLeg[1]) - fltOz)
+		var vc2B: Vector2 = Vector2(float(arrLeg[2]) - fltOx, float(arrLeg[3]) - fltOz)
+		if CityGeom.closest_on_segment(vc2Centre, vc2A, vc2B).distance_to(vc2Centre) <= fltCell * 1.6:
+			arrOut.append([vc2A, vc2B, int(arrLeg[4])])
+	return arrOut
+
+
+## True if a spot (world metres) is within fltReach of the middle of a placed road or its bridge.
+func by_placed_road(fltX: float, fltZ: float, fltReach: float) -> bool:
+	for arrLeg: Array in arrPlacedLegs:
+		var vc2A: Vector2 = Vector2(float(arrLeg[0]) - fltX, float(arrLeg[1]) - fltZ)
+		var vc2B: Vector2 = Vector2(float(arrLeg[2]) - fltX, float(arrLeg[3]) - fltZ)
+		if CityGeom.closest_on_segment(Vector2.ZERO, vc2A, vc2B).length() < fltReach:
+			return true
+	return false
+
+
+## Reads the preset's placed roads into arrPlacedLegs.
+func _place_roads(arrRoads: Array[CityRoadOverride]) -> void:
+	for intI: int in range(arrRoads.size()):
+		if arrRoads[intI] == null:
+			continue
+		var pckPoints: PackedVector2Array = arrRoads[intI].pckPoints
+		for intK: int in range(pckPoints.size() - 1):
+			var intId: int = CitySettings.hash_ints([intLayoutSeed, 37, intI, intK])
+			arrPlacedLegs.append([pckPoints[intK].x, pckPoints[intK].y, pckPoints[intK + 1].x, pckPoints[intK + 1].y, intId])
+			dicPlacedIds[intId] = true
+
+
+## True if a seeded avenue ([start, end, id], metres from (fltOx, fltOz)) would get in a placed road's way:
+## running along it, or crossing it out over the water, where there is no junction.
+func _in_way_of_placed(arrAv: Array, fltOx: float, fltOz: float) -> bool:
+	var vc2A: Vector2 = arrAv[0]
+	var vc2B: Vector2 = arrAv[1]
+	var vc2DirX: Vector2 = (vc2B - vc2A).normalized()
+	for arrLeg: Array in arrPlacedLegs:
+		var vc2P: Vector2 = Vector2(float(arrLeg[0]) - fltOx, float(arrLeg[1]) - fltOz)
+		var vc2Q: Vector2 = Vector2(float(arrLeg[2]) - fltOx, float(arrLeg[3]) - fltOz)
+		if absf(vc2DirX.dot((vc2Q - vc2P).normalized())) > 0.9:
+			var pckGap: PackedVector2Array = Geometry2D.get_closest_points_between_segments(vc2A, vc2B, vc2P, vc2Q)
+			if pckGap[0].distance_to(pckGap[1]) < FLT_PLACED_CLEAR:
+				return true
+			continue
+		var varCross: Variant = CityGeom.segment_cross(vc2A, vc2B, vc2P, vc2Q)
+		if varCross != null and objRegion.is_water(fltOx + (varCross as Vector2).x, fltOz + (varCross as Vector2).y):
+			return true
+	return false
 
 
 ## Every avenue seeded by the regions within fltReach of (fltCx, fltCz), as [start, end, id]
@@ -680,7 +758,7 @@ func _avenue_dropped(arrAv: Array, fltOx: float, fltOz: float) -> bool:
 	var vc2Mid: Vector2 = (vc2A + vc2B) * 0.5
 	var fltReach: float = resSettings.fltAvenueLengthMax + maxf(resSettings.fltAvenueRegionSize, 500.0)
 	var vc2DirX: Vector2 = (vc2B - vc2A).normalized()
-	var bolDrop: bool = false
+	var bolDrop: bool = _in_way_of_placed(arrAv, fltOx, fltOz)
 	for varOther: Variant in _avenue_list(fltOx + vc2Mid.x, fltOz + vc2Mid.y, fltReach, fltOx, fltOz):
 		var arrOther: Array = varOther
 		if int(arrOther[2]) >= intId:
@@ -808,6 +886,8 @@ func cell_plan(vc2iCell: Vector2i, pckPoly: PackedVector2Array) -> Dictionary:
 	var arrSite: Array[float] = site_world(vc2iCell)
 	var fltAngle: float = objRegion.neighbourhood_angle(arrSite[0], arrSite[1]) \
 		+ deg_to_rad((CitySettings.rand01([intSeed, 4]) - 0.5) * 2.0 * resStyle.fltAngleJitterDegrees)
+	if not is_nan(objRegion.area_angle(arrSite[0], arrSite[1])):
+		fltAngle = objRegion.area_angle(arrSite[0], arrSite[1]) # Lined up, with no wobble.
 	if resOverride != null and resOverride.fltGridAngleDegrees >= 0.0:
 		fltAngle = deg_to_rad(resOverride.fltGridAngleDegrees)
 	var dicGrid: Dictionary = _grid_for(pckPoly, site_local(vc2iCell, vc2iCell), fltAngle, intSeed, resStyle)
@@ -1948,6 +2028,7 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 		vc2FullB = arrLine[1]
 		bolBridgeable = true
 		bolAvenue = true
+	var fltMaxSpan: float = FLT_PLACED_SPAN if bolAvenue and dicPlacedIds.has(objRoad.intRoadId) else objRegion.resPreset.fltBridgeMaxSpan
 	var fltFullLen: float = vc2FullA.distance_to(vc2FullB)
 	if fltFullLen < 1.0:
 		if not bolBridgesOnly:
@@ -1963,7 +2044,7 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 		fltU1 = fltSwap
 	# Bridges run on FLT_BRIDGE_LEAD past each shore, so the runs are looked up that much wider.
 	var arrRaw: Array[Vector3] = _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, maxf(fltU0 - FLT_BRIDGE_LEAD, 0.0),
-		minf(fltU1 + FLT_BRIDGE_LEAD, fltFullLen), bolBridgeable, bolAvenue)
+		minf(fltU1 + FLT_BRIDGE_LEAD, fltFullLen), bolBridgeable, bolAvenue, fltMaxSpan)
 	var arrRuns: Array[Vector3] = []
 	var arrShores: Array[Vector2] = [] # each run's true shores (from, to), aligned with arrRuns
 	for intR: int in range(arrRaw.size()):
@@ -1983,7 +2064,7 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 	var pckLandings: PackedFloat32Array = PackedFloat32Array()
 	if bolBridgeable:
 		for vc3Near: Vector3 in _wet_runs(objData, vc2FullA, vc2Dir, fltFullLen, maxf(fltU0 - FLT_BRIDGE_APPROACH - 12.0, 0.0),
-				minf(fltU1 + FLT_BRIDGE_APPROACH + 12.0, fltFullLen), true, bolAvenue):
+				minf(fltU1 + FLT_BRIDGE_APPROACH + 12.0, fltFullLen), true, bolAvenue, fltMaxSpan):
 			if int(vc3Near.z) > 0:
 				pckLandings.append(vc3Near.x)
 				pckLandings.append(vc3Near.y)
@@ -2161,9 +2242,8 @@ static func _add_stretch(arrOut: Array[Vector4], fltA: float, fltB: float, bolDe
 ## is tested every FLT_WATER_STEP metres from its start, so every cell sees the same
 ## stretches; a bridgeable stretch is followed past [fltU0, fltU1] to its true ends, and each
 ## end is found to about half a metre.
-func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFullLen: float, fltU0: float, fltU1: float, bolBridgeable: bool, bolAvenue: bool = false) -> Array[Vector3]:
+func _wet_runs(objData: CityCellData, vc2FullA: Vector2, vc2Dir: Vector2, fltFullLen: float, fltU0: float, fltU1: float, bolBridgeable: bool, bolAvenue: bool, fltMaxSpan: float) -> Array[Vector3]:
 	var fltStep: float = FLT_WATER_STEP
-	var fltMaxSpan: float = objRegion.resPreset.fltBridgeMaxSpan
 	var arrOut: Array[Vector3] = []
 	var intK0: int = floori(fltU0 / fltStep)
 	var intK1: int = ceili(fltU1 / fltStep)

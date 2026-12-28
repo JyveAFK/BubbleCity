@@ -7,7 +7,7 @@ extends SceneTree
 ##   --area=x,z,size   world metres: the middle and the width (default 0,0,4000)
 ##   --seed=N          the master seed (default: the city settings' own)
 ##   --preset=N        region preset by number, as on the title screen (1 Endless, 2 Seattle,
-##                     3 Lake and islands, 4 Sea with lakes, 5 Inland; default the settings')
+##                     3 Lake and islands, 4 Sea with lakes, 5 Inland, 6 Miami; default the settings')
 ##   --size=PX         the picture's width and height in pixels (default 1024)
 ##   --out=PATH        where to save (default user://city_map.png)
 ##   --ids=0           leave out the cell ids
@@ -115,8 +115,7 @@ func _run() -> void:
 			if objData.bolBuilt:
 				_draw_blocks(objData, bolLots)
 	for objData: CityCellData in arrCells:
-		if objData.bolBuilt:
-			_draw_roads(objData)
+		_draw_roads(objData) # A district of open water may still have a bridge.
 		_draw_m3(objData)
 	if bolPeoples:
 		_print_peoples()

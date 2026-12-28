@@ -179,6 +179,9 @@ static func _pillar(objA: Cut, objB: Cut, fltSide: float, fltWidth: float, fltTh
 	var fltBeam: float = 1.2
 	if fltUnder - fltBeam - fltBase < 2.5:
 		return
+	# None on a placed road (CityRoadOverride) or its bridge, which run on underneath.
+	if CityGen.objLayout.by_placed_road(objOut.objGround.vc2Origin.x + vc2C.x, objOut.objGround.vc2Origin.y + vc2C.y, CityGen.objLayout.resSettings.fltDiagonalWidth * 0.5 + 2.5):
+		return
 	var vc3Z: Vector3 = Vector3(objA.vc2N.x, 0.0, objA.vc2N.y)
 	var vc3X: Vector3 = Vector3(-objA.vc2N.y, 0.0, objA.vc2N.x)
 	var fltTop: float = fltUnder - fltBeam

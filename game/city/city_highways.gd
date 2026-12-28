@@ -41,12 +41,18 @@ extends RefCounted
 ##   the wall (its terminus): a cross street joins it to the frontage roads, and an avenue
 ##   carries on through the gate.
 ##
+## A region preset may name an area the highways keep out of (Miami: downtown, the bay and the
+## islands). All of it counts as one region, so no route runs inside it and one runs along its
+## edge, joined to the others by interchanges as usual.
+##
 ## Sideways distances are to the right of the way a route or link runs (x, z with z south:
 ## right of (dx, dz) is (-dz, dx)), unless said otherwise.
 
 enum Level { NONE, MAIN, DOWNTOWN }
 
 const VC2I_NONE: Vector2i = Vector2i(-2147483647, -2147483647)
+## The one region that is all of the area highways keep out of (CityRegion.highways_keep_out).
+const VC3I_KEEP_OUT: Vector3i = Vector3i(-2147483647, -2147483647, 0)
 ## Region sites move this far from their place in the honeycomb, as a share of the loop size.
 const FLT_SITE_JITTER: float = 0.1
 const FLT_ROW: float = 0.8660254
@@ -112,6 +118,8 @@ const FLT_RAMP_ZONE: float = 540.0
 ## A ramp site keeps this far from the ends of its route, and from the route's other sites.
 const FLT_RAMP_END: float = 1300.0
 const FLT_RAMP_GAP: float = 1120.0
+## Cross streets keep this far from a placed road (CityRoadOverride) under the same highway, metres.
+const FLT_PLACED_CROSS: float = 100.0
 
 ## Islands: land no bigger than this many lattice squares of FLT_ISLAND_STEP metres with water
 ## all round (3600 of 50 m: 9 square km). A set of ramps there needs dry land only for its
@@ -486,7 +494,10 @@ func split_of(vc2iR: Vector2i) -> int:
 		return intKnown
 	var arrSite: Array[float] = region_site(vc2iR)
 	var intOut: int = -1
-	for vc2Off: Vector2 in [Vector2.ZERO, Vector2(600.0, 0.0), Vector2(-600.0, 0.0), Vector2(0.0, 600.0), Vector2(0.0, -600.0)]:
+	var arrOffs: Array[Vector2] = [Vector2.ZERO, Vector2(600.0, 0.0), Vector2(-600.0, 0.0), Vector2(0.0, 600.0), Vector2(0.0, -600.0)]
+	if objRegion.highways_keep_out(arrSite[0], arrSite[1]):
+		arrOffs.clear() # What was left of the route would be a stump.
+	for vc2Off: Vector2 in arrOffs:
 		var vc4S: Vector4 = objRegion.sample_packed(arrSite[0] + vc2Off.x, arrSite[1] + vc2Off.y)
 		if vc4S.x < 0.5 and int(vc4S.y) == CityRegion.Band.CITY and vc4S.w >= resSettings.fltDowntownDensity:
 			intOut = CitySettings.hash_ints([intSeed, 77, vc2iR.x, vc2iR.y]) % 3
@@ -499,6 +510,8 @@ func split_of(vc2iR: Vector2i) -> int:
 
 ## The region of a world point: the nearest site, and which half if a downtown route cuts it.
 func region_at(fltX: float, fltZ: float) -> Vector3i:
+	if objRegion.highways_keep_out(fltX, fltZ):
+		return VC3I_KEEP_OUT
 	var fltS: float = _loop_size()
 	var intRow: int = roundi(fltZ / (fltS * FLT_ROW))
 	var vc2iBest: Vector2i = Vector2i.ZERO
@@ -1060,6 +1073,10 @@ func _survey(objRoute: Route) -> void:
 		if objRoute.bolMountain and pckRise[intK] > FLT_MOUNTAIN_LOW:
 			for intJ: int in range(maxi(intK - INT_CREST, 0), mini(intK + INT_CREST, intN) + 1):
 				fltLow = maxf(fltLow, objRoute.pckGround[intJ])
+		# Over a placed road (CityRoadOverride) and its bridges, with room for what drives there.
+		var arrOver: Array[float] = _world(objRoute.vc2iFrame, objRoute.pckC[intK])
+		if objLayout.by_placed_road(arrOver[0], arrOver[1], objRoute.fltHalf + resSettings.fltDiagonalWidth):
+			fltLow += resSettings.fltBridgeRise + resSettings.fltHighwayClearance + FLT_DECK_THICKNESS
 		objRoute.pckLow.append(fltLow + FLT_DECK_OVER)
 	# The deck starts and stops at a cut.
 	if objRoute.fltTerm0 >= 0.0:
@@ -1088,13 +1105,14 @@ func _profile(objRoute: Route) -> void:
 	pckTry.append_array(objRoute.pckRamps)
 	pckForce.append_array(objRoute.pckRamps)
 	var fltSpacing: float = resSettings.fltCrossingSpacing
+	var pckPlaced: PackedFloat32Array = _placed_crossings(objRoute)
 	if fltSpacing > 0.0:
 		fltSpacing = maxf(fltSpacing, 100.0)
 		var intX: int = 0
 		var fltAt: float = FLT_GATE + FLT_APPROACH + 160.0
 		while fltAt < objRoute.fltLength - FLT_GATE - FLT_APPROACH - 160.0:
 			var fltX: float = fltAt + (CitySettings.rand01([intSeed, 76, objRoute.intId, intX]) - 0.5) * fltSpacing * 0.3
-			if objRoute.ramp_u(fltX) > FLT_RAMP_ZONE + 40.0 and _on_city(objRoute, fltX):
+			if objRoute.ramp_u(fltX) > FLT_RAMP_ZONE + 40.0 and _gap_to(fltX, pckPlaced) > FLT_PLACED_CROSS and _on_city(objRoute, fltX):
 				pckTry.append(fltX)
 				if intX % 2 == 0:
 					pckForce.append(fltX)
@@ -1120,7 +1138,8 @@ func _profile(objRoute: Route) -> void:
 			var fltOver: float = INF
 			for intI: int in range(objRoute.pckRamps.size()):
 				fltOver = minf(fltOver, maxf(absf(objRoute.pckS[intK] - objRoute.pckRamps[intI]) - objRoute.ramp_reach(intI, FLT_RAMP_OUT), 0.0) * FLT_SLOPE)
-			pckH[intK] = minf(pckH[intK], objRoute.pckGround[intK] + fltClear + 0.2 + fltOver)
+			# But never into a bridge below it.
+			pckH[intK] = maxf(minf(pckH[intK], objRoute.pckGround[intK] + fltClear + 0.2 + fltOver), objRoute.pckLow[intK])
 	var bolLift0: bool = objRoute.fltTerm0 < 0.0
 	var bolLift1: bool = objRoute.fltTerm1 < 0.0
 	var fltH0: float = interchange_height(objRoute.arrStart) if bolLift0 else 0.0
@@ -1304,6 +1323,19 @@ func _corner_need(arrIds: Array[Vector2i]) -> float:
 
 # ---------------------------------------------------------------- ramps
 
+## Where the route passes over the placed roads (CityRoadOverride), metres along it. Those run on under it
+## (CityHighwayStreets), so there are no ramps or cross streets close by.
+func _placed_crossings(objRoute: Route) -> PackedFloat32Array:
+	var pckOut: PackedFloat32Array = PackedFloat32Array()
+	for arrLeg: Array in objLayout.arrPlacedLegs:
+		var vc2P: Vector2 = Vector2(float(arrLeg[0]) - float(objRoute.vc2iFrame.x) * fltCell, float(arrLeg[1]) - float(objRoute.vc2iFrame.y) * fltCell)
+		var vc2Q: Vector2 = Vector2(float(arrLeg[2]) - float(objRoute.vc2iFrame.x) * fltCell, float(arrLeg[3]) - float(objRoute.vc2iFrame.y) * fltCell)
+		for intK: int in range(objRoute.pckFine.size() - 1):
+			if CityGeom.segment_cross(objRoute.pckFine[intK], objRoute.pckFine[intK + 1], vc2P, vc2Q) != null:
+				pckOut.append(float(intK) * objRoute.fltFine)
+	return pckOut
+
+
 ## Puts the route's on/off ramps near its anchor, if the anchor survives the thinning and
 ## there is dry city for them, clear of any on islands.
 func _place_ramp(objRoute: Route, vc2iP: Vector2i, vc2iQ: Vector2i) -> void:
@@ -1311,19 +1343,24 @@ func _place_ramp(objRoute: Route, vc2iP: Vector2i, vc2iQ: Vector2i) -> void:
 	var vc3iB: Vector3i = region_of(vc2iQ)
 	var vc2iA: Vector2i = Vector2i(vc3iA.x, vc3iA.y)
 	var vc2iB: Vector2i = Vector2i(vc3iB.x, vc3iB.y)
-	if not _anchor_kept(vc2iA, vc2iB):
-		return
-	var arrAnchor: Array[float] = _anchor(vc2iA, vc2iB)
-	var vc2Anchor: Vector2 = Vector2(arrAnchor[0] - float(objRoute.vc2iFrame.x) * fltCell, arrAnchor[1] - float(objRoute.vc2iFrame.y) * fltCell)
+	var vc2Anchor: Vector2 = objRoute.pckFine[objRoute.pckFine.size() >> 1]
+	# Along the area highways keep out of: the route's middle will do.
+	if vc3iA != VC3I_KEEP_OUT and vc3iB != VC3I_KEEP_OUT:
+		if not _anchor_kept(vc2iA, vc2iB):
+			return
+		var arrAnchor: Array[float] = _anchor(vc2iA, vc2iB)
+		vc2Anchor = Vector2(arrAnchor[0] - float(objRoute.vc2iFrame.x) * fltCell, arrAnchor[1] - float(objRoute.vc2iFrame.y) * fltCell)
 	var intBest: int = 0
 	for intK: int in range(objRoute.pckFine.size()):
 		if objRoute.pckFine[intK].distance_squared_to(vc2Anchor) < objRoute.pckFine[intBest].distance_squared_to(vc2Anchor):
 			intBest = intK
 	# Whole metres, so it is the same number in 32-bit arrays (pckCross).
 	var fltNear: float = roundf(float(intBest) * objRoute.fltFine)
+	var pckPlaced: PackedFloat32Array = _placed_crossings(objRoute)
 	for intTry: int in range(21):
 		var fltS: float = fltNear + 100.0 * float((intTry + 1) >> 1) * (1.0 if intTry % 2 == 0 else -1.0)
-		if fltS < FLT_RAMP_END or fltS > objRoute.fltLength - FLT_RAMP_END or objRoute.ramp_u(fltS) < FLT_RAMP_GAP:
+		if fltS < FLT_RAMP_END or fltS > objRoute.fltLength - FLT_RAMP_END or objRoute.ramp_u(fltS) < FLT_RAMP_GAP \
+				or _gap_to(fltS, pckPlaced) < FLT_RAMP_ZONE:
 			continue
 		var bolGood: bool = true
 		for intK: int in range(-4, 5):
@@ -1414,12 +1451,13 @@ func _place_island_ramps(objRoute: Route) -> void:
 ## are; they keep their places when the route's length changes. False if there is no room.
 func _fit_island(objRoute: Route, fltMid: float, fltLong: float, pckSites: PackedVector2Array, fltRelief: float) -> bool:
 	var intSteps: int = ceili((fltLong * 0.5 + 100.0) / 20.0)
+	var pckPlaced: PackedFloat32Array = _placed_crossings(objRoute)
 	for intOff: int in range(0, 2 * roundi(FLT_ISLAND_BEND / 25.0) + 1):
 		var fltOff: float = 25.0 * float((intOff + 1) >> 1) * (1.0 if intOff % 2 == 0 else -1.0)
 		for intTry: int in range(intSteps * 2 + 1):
 			var fltS: float = fltMid + 20.0 * float((intTry + 1) >> 1) * (1.0 if intTry % 2 == 0 else -1.0)
 			var fltEnd: float = minf(fltS, objRoute.fltLength - fltS)
-			if fltEnd < FLT_ISLAND_END or objRoute.ramp_u(fltS) < FLT_RAMP_GAP:
+			if fltEnd < FLT_ISLAND_END or objRoute.ramp_u(fltS) < FLT_RAMP_GAP or _gap_to(fltS, pckPlaced) < FLT_RAMP_ZONE:
 				continue
 			# The bend starts and ends at the gate or FLT_ISLAND_REACH away, whichever is nearer.
 			var fltReach: float = minf(FLT_ISLAND_REACH, fltEnd - FLT_GATE)
@@ -1584,6 +1622,8 @@ func _anchor_kept(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
 				if _edge_key(vc2iR, vc2iO) == strKey or _anchor_rank(vc2iR, vc2iO) >= intMine:
 					continue
 				var arrTheirs: Array[float] = _anchor(vc2iR, vc2iO)
+				if objRegion.highways_keep_out(arrTheirs[0], arrTheirs[1]):
+					continue
 				if Vector2(arrTheirs[0] - arrMine[0], arrTheirs[1] - arrMine[1]).length() < fltSpacing \
 						and (vc2iR == vc2iO or not _border_split(vc2iR, vc2iO)):
 					bolKeep = false
