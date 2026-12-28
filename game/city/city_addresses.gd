@@ -64,6 +64,8 @@ static func assign(objData: CityCellData, objLayout: CityLayout) -> void:
 			if not has_building(objLot):
 				continue
 			_address(objData, objLayout, objLot, arrRoads, fltReach, dicUsed)
+			if objLot.intType == CityCellData.LotType.HOUSE:
+				CityHomes.settle(objData, objLot)
 	_mark_pizza_shop(objData, objLayout)
 
 
@@ -155,6 +157,9 @@ static func _mark_pizza_shop(objData: CityCellData, objLayout: CityLayout) -> vo
 				objBest = objLot
 	if objBest != null:
 		objBest.bolPizza = true
+		if objBest.intType == CityCellData.LotType.HOUSE:
+			# Among homes with no shop, one plot has a shop instead.
+			objBest.intType = CityCellData.LotType.SHOP
 
 
 # ---------------------------------------------------------------- asking for them

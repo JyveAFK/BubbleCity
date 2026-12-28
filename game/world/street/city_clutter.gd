@@ -17,6 +17,8 @@ const ARR_SHARES: Array[Array] = [
 	[0.6, 0.5, 0.8, 0.6, 0.6], # Open
 	[0.9, 1.0, 1.0, 0.9, 0.9], # Waterfront
 	[0.6, 1.6, 0.4, 1.2, 0.8], # Industrial
+	[0.45, 0.3, 0.3, 0.5, 0.6], # Suburb
+	[0.35, 0.3, 0.3, 0.5, 0.6], # Keys homes
 ]
 enum Share { KERB, TRASH, STALLS, WALLS, CARS }
 
@@ -35,6 +37,8 @@ const FLT_CARS_WIDTH: float = 9.5
 const FLT_CARS: float = 0.3
 const FLT_CAR_STEP: float = 6.1
 const FLT_CAR_LEAN: float = 0.085
+## How often a house's car is at home.
+const FLT_AT_HOME: float = 0.9
 const ARR_CARS: Array[int] = [TrafficModels.Kind.SALOON, TrafficModels.Kind.HATCHBACK, TrafficModels.Kind.SALOON, TrafficModels.Kind.VAN,
 	TrafficModels.Kind.HATCHBACK, TrafficModels.Kind.SPORTS]
 ## How often a side of a block has the pavement dug up.
@@ -73,6 +77,7 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMe
 			CityRoadSigns.build(objPlot)
 		_steam(objPlot)
 		if not _is_airport(objData):
+			_drives(objPlot)
 			_corners(objPlot)
 			_benches(objPlot)
 			_shore_benches(objPlot)
@@ -251,6 +256,35 @@ static func _parked(objPlot: StreetPlot, vc2A: Vector2, vc2D: Vector2, vc2N: Vec
 		fltS += FLT_CAR_STEP * 1.5
 
 
+## The cars that stand on the driveways of houses, or under the ones on stilts, and the pavement in front kept clear for them.
+static func _drives(objPlot: StreetPlot) -> void:
+	if not CityHomes.is_homes(objPlot.objData.intStyle):
+		return
+	var fltAmount: float = objPlot.resSettings.fltParkedCars * _share(objPlot, Share.CARS)
+	for objBlock: CityCellData.Block in objPlot.objData.arrBlocks:
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.intType != CityCellData.LotType.HOUSE:
+				continue
+			var objHome: CityHomes.Home = CityHomes.home(objPlot.objData, objLot)
+			if objHome == null or objHome.drive() == Vector2.ZERO:
+				continue
+			var vc2Drive: Vector2 = objHome.drive()
+			var fltMid: float = (vc2Drive.x + vc2Drive.y) * 0.5
+			objPlot.take(objHome.spot(fltMid, -2.0), (vc2Drive.y - vc2Drive.x) * 0.5 + 0.4)
+			if not objPlot.roll(FLT_AT_HOME, fltAmount):
+				continue
+			# On a wide drive it leaves room for a second one.
+			if vc2Drive.y - vc2Drive.x > 4.5:
+				fltMid += (vc2Drive.y - vc2Drive.x) * (0.25 if objPlot.rngRoll.randf() < 0.5 else -0.25)
+			var fltIn: float = objHome.fltFront + 2.7 if objHome.bolKeys else maxf(objHome.fltFront - 3.1, 2.6)
+			var vc2At: Vector2 = objHome.spot(fltMid, fltIn)
+			if not objPlot.is_free(vc2At + objHome.vc2Back * 1.4, 1.1) or not objPlot.is_free(vc2At - objHome.vc2Back * 1.4, 1.1):
+				continue
+			var intPaint: int = objPlot.rngRoll.randi() % TrafficModels.ARR_PAINT.size()
+			objPlot.put_leaning(StreetKinds.PARKED[ARR_CARS[objPlot.rngRoll.randi() % ARR_CARS.size()]], vc2At, CityHomesMesh.Y_DRIVE,
+				objHome.vc2Back * (1.0 if objPlot.rngRoll.randf() < 0.7 else -1.0), 0.0, TrafficModels.ARR_PAINT[intPaint].srgb_to_linear())
+
+
 ## A hole in the pavement between two barriers, cones along the kerb beside it, and the sign for whoever
 ## drives up to it.
 static func _roadworks(objPlot: StreetPlot, vc2At: Vector2, vc2D: Vector2, vc2N: Vector2) -> void:
@@ -336,7 +370,7 @@ static func _out_of_door(objData: CityCellData, vc2Door: Vector2) -> Vector2:
 static func is_plain(objLot: CityCellData.Lot) -> bool:
 	return objLot.fltHeight >= 5.0 and objLot.intPeople == CityPeople.Kind.HUMAN and objLot.intLandmark < 0 and objLot.intPart < 0 \
 		and objLot.intWalled < 0 and not objLot.bolTrench and not objLot.bolNightclub and not objLot.bolDragonTower \
-		and objLot.intType != CityCellData.LotType.KIOSK
+		and objLot.intType != CityCellData.LotType.KIOSK and objLot.intType != CityCellData.LotType.HOUSE
 
 
 static func _walls(objPlot: StreetPlot, objBlock: CityCellData.Block) -> void:
@@ -346,7 +380,7 @@ static func _walls(objPlot: StreetPlot, objBlock: CityCellData.Block) -> void:
 			arrAlleys.append(objRoad)
 	for intLot: int in range(objBlock.arrLots.size()):
 		var objLot: CityCellData.Lot = objBlock.arrLots[intLot]
-		if objLot.fltHeight <= 0.0 or objLot.bolTrench or objLot.intWalled >= 0:
+		if objLot.fltHeight <= 0.0 or objLot.bolTrench or objLot.intWalled >= 0 or objLot.intType == CityCellData.LotType.HOUSE:
 			continue
 		var bolPlain: bool = is_plain(objLot)
 		var pckWalls: PackedVector2Array = CityGeom.positive(objLot.pckPolygon)

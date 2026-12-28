@@ -966,7 +966,8 @@ func _outline_has(objData: CityCellData, bolWantWater: bool) -> bool:
 func _separate_walls(objData: CityCellData) -> void:
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
-			if objLot.fltHeight <= 0.0:
+			# A house stands back in its yard (CityHomes), so yards meet.
+			if objLot.fltHeight <= 0.0 or objLot.intType == CityCellData.LotType.HOUSE:
 				continue
 			var fltRoll: float = CitySettings.rand01([objData.intSeed, objBlock.vc2iBlock.x, objBlock.vc2iBlock.y, objBlock.intPiece, objLot.intIndex, 91])
 			var pckIn: PackedVector2Array = CityGeom.inset_convex(objLot.pckPolygon, FLT_WALL_LEAST + FLT_WALL_SPREAD * fltRoll)
@@ -1747,7 +1748,8 @@ func _make_lots(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: Dic
 	var intNv: int = maxi(1, roundi(rctInner.size.y / fltLotSize))
 	var fltDepth: float = resStyle.fltLotDepth
 	var intIndex: int = intFirst
-	var fltGap: float = FLT_LOT_INSET
+	# Yards meet at the fence.
+	var fltGap: float = 0.0 if CityHomes.is_homes(objData.intStyle) else FLT_LOT_INSET
 	# Cut back this much further on the sides with a neighbour, for the style's gap.
 	var fltBack: float = (resStyle.fltBuildingGap - FLT_WALL_LEAST * 2.0) * 0.5 - fltGap
 	for intA: int in range(intNu):
@@ -1783,7 +1785,11 @@ func _make_lots(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: Dic
 					fltV0 + fltGap + (fltBack if intB > 0 else 0.0), fltV1 - fltGap - (fltBack if intB < intNv - 1 else 0.0), 0.0)
 			objLot.fltLit = CitySettings.rand01([intBlockSeed, intIndex, 81])
 			var fltFull: float = (fltU1 - fltU0 - fltGap * 2.0) * (fltV1 - fltV0 - fltGap * 2.0)
-			if bolPartWet:
+			if CityHomes.is_homes(objData.intStyle) and (bolPartWet or fltArea < fltFull * 0.35):
+				# Among homes, what is left over is garden.
+				objLot.intType = CityCellData.LotType.PARK
+				objBlock.bolWet = objBlock.bolWet or bolPartWet
+			elif bolPartWet:
 				objLot.intType = CityCellData.LotType.PARKING if _road_reaches(objData, pckLot) else CityCellData.LotType.PARK
 				objBlock.bolWet = true
 			elif bolCourtyard:
@@ -1842,6 +1848,8 @@ func _pick_building(objData: CityCellData, resStyle: CityDistrictStyle, objLot: 
 					objLot.intType = CityCellData.LotType.CONTAINERS
 				else:
 					objLot.intType = CityCellData.LotType.WAREHOUSE if fltR < 0.85 else CityCellData.LotType.SHOP
+			CityDistrictStyle.Style.SUBURB, CityDistrictStyle.Style.KEYS:
+				objLot.intType = CityCellData.LotType.SHOP if fltR < 0.04 else CityCellData.LotType.HOUSE
 			_:
 				objLot.intType = CityCellData.LotType.MIDRISE
 		objLot.fltHeight = lerpf(fltHeightMin, fltHeightMax, fltRollHeight)
@@ -1862,6 +1870,8 @@ func _pick_building(objData: CityCellData, resStyle: CityDistrictStyle, objLot: 
 	if resOverride != null and not resOverride.arrLotTypes.is_empty():
 		objLot.intType = resOverride.arrLotTypes[CitySettings.hash_ints([intBlockSeed, objLot.intIndex, 85]) % resOverride.arrLotTypes.size()]
 	objLot.fltHeight *= _height_map_factor(objData, CityGeom.centroid(objLot.pckPolygon))
+	if objLot.intType == CityCellData.LotType.HOUSE:
+		objLot.fltHeight = CityHomes.lot_height(objData.intStyle)
 
 
 ## 1 + boost * brightness of the height texture under a spot (1 with no texture).

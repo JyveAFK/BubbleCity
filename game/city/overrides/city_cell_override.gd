@@ -10,7 +10,7 @@ extends Resource
 @export var vc2iCell: Vector2i = Vector2i.ZERO
 ## A CityDistrictStyle.Style (-1: as generated).
 @export_enum("As generated:-1", "Corporate core:0", "Eixample grid:1", "Gothic quarter:2", "Mixed fringe:3",
-	"Open / plaza:4", "Waterfront:5") var intStyle: int = -1
+	"Open / plaza:4", "Waterfront:5", "Industrial area:6", "Suburb:7", "Keys homes:8") var intStyle: int = -1
 ## Makes it a whole landmark district (CityLandmarkAreas.Area) or keeps it from being one; it
 ## then has that area's own style.
 @export_enum("As generated:-1", "None:-2", "Crooked timber lanes:0", "Walled slum:1", "Night fairground:2", "Shanty town:3",

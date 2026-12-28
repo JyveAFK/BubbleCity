@@ -114,6 +114,9 @@ static func _lots(objPlot: Plot) -> void:
 	for objBlock: CityCellData.Block in objPlot.objData.arrBlocks:
 		intBlock += 1
 		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.intType == CityCellData.LotType.HOUSE:
+				_yard(objPlot, objLot)
+				continue
 			if objLot.bolTrench or objLot.fltHeight > 0.0:
 				continue
 			if objLot.intType != CityCellData.LotType.PARK and objLot.intType != CityCellData.LotType.COURTYARD:
@@ -123,6 +126,39 @@ static func _lots(objPlot: Plot) -> void:
 			if objLot.intType == CityCellData.LotType.COURTYARD and intMix == Mix.FULL:
 				intMix = Mix.EDGES
 			_lot(objPlot, objBlock, objLot, intMix)
+
+
+## A house's yard: a tree or two in front, more at the back, and bushes under the front windows.
+static func _yard(objPlot: Plot, objLot: CityCellData.Lot) -> void:
+	var objHome: CityHomes.Home = CityHomes.home(objPlot.objData, objLot)
+	if objHome == null:
+		return
+	# [x, z, how far it keeps from the house and the drive, whether it is a bush].
+	var arrTry: Array[Array] = []
+	for intI: int in range(2):
+		arrTry.append([lerpf(objHome.fltX0 - 1.0, objHome.fltX1 + 1.0, objHome.roll(50 + intI)), lerpf(1.8, 3.2, objHome.roll(52 + intI)), 1.3, false])
+	for intI: int in range(3):
+		arrTry.append([lerpf(objHome.fltX0 - 1.0, objHome.fltX1 + 1.0, objHome.roll(54 + intI)), lerpf(objHome.fltRear + 1.9, objHome.depth() - 0.9, objHome.roll(57 + intI)), 1.5,
+			objHome.roll(60 + intI) < 0.35])
+	for fltX: float in [objHome.fltX0 - 1.9, objHome.fltX1 + 1.9]:
+		arrTry.append([fltX, lerpf(objHome.fltFront + 1.0, objHome.fltRear, objHome.roll(63)), 1.0, true])
+	for intI: int in range(4):
+		var fltBy: float = objHome.fltFront + (CityHomes.FLT_WING if not objHome.bolKeys else 0.0) - 0.9
+		arrTry.append([lerpf(objHome.fltX0, objHome.fltX1, (float(intI) + 0.5) / 4.0), minf(fltBy, objHome.fltFront - 0.8), 0.7, true])
+	var arrDone: Array[Vector2] = []
+	for arrOne: Array in arrTry:
+		var fltX: float = arrOne[0]
+		var fltZ: float = arrOne[1]
+		var bolBush: bool = arrOne[3]
+		var vc2At: Vector2 = objHome.spot(fltX, fltZ)
+		if not objHome.is_clear(fltX, fltZ, float(arrOne[2])) or objHome.roll(roundi(fltX * 10.0) + 1000) < 0.25:
+			continue
+		if arrDone.any(func(vc2Other: Vector2) -> bool: return vc2Other.distance_to(vc2At) < (1.6 if bolBush else 4.0)):
+			continue
+		if _in_any(vc2At, objPlot.arrHighways) or _on_hole(objPlot, vc2At):
+			continue
+		arrDone.append(vc2At)
+		_plant(objPlot, vc2At, CityBlockout.Y_SLAB + 0.05, bolBush)
 
 
 static func _lot(objPlot: Plot, objBlock: CityCellData.Block, objLot: CityCellData.Lot, intMix: Mix) -> void:

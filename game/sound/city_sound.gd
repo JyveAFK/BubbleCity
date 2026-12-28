@@ -13,7 +13,8 @@ extends Node
 const STR_BEDS: Array[String] = ["rain_light", "rain_heavy", "city_hum", "wind", "sea", "country", "birds", "drains", "subway",
 	"corporate", "eixample", "gothic", "fringe", "open", "waterfront", "industrial"]
 ## A district's bed, by CityDistrictStyle.Style.
-const STR_STYLE_BEDS: Array[String] = ["corporate", "eixample", "gothic", "fringe", "open", "waterfront", "industrial"]
+const STR_STYLE_BEDS: Array[String] = ["corporate", "eixample", "gothic", "fringe", "open", "waterfront", "industrial",
+	"open", "waterfront"]
 const STR_BUS: String = "City"
 const STR_RAIN_BUS: String = "Rain"
 ## Seconds between looks at where the camera is, and at each of the INT_POINTS spots round it (one at a

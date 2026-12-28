@@ -137,6 +137,8 @@ District styles (first pass, all placeholders):
 | Open / plaza | none or a few paths | one big lot | park, market hall, POI |
 | Waterfront (on the shore, 3.7) | waterfront road plus short streets down to the water | long, cut by the shoreline | piers, warehouses, port cranes, ferry terminal, the odd tower |
 | Industrial area (inland of the shore, 3.2) | wide plain grid | very large lots, 70 m | warehouses (8 to 14 m), the odd factory block (18 to 34 m), container yards; no towers. Picked within about 900 m of water in 3x3-district patches (so it sits behind the waterfronts), plus rare inland patches where the city is thin; never in the dense middle |
+| Suburb (placed only) | plain grid, streets 9 m | long and narrow, about 72 by 180 m, two plots deep | single-storey houses in yards with a garage and driveway, some pools and fences; about one plot in 25 a shop |
+| Keys homes (placed only) | the same, streets 8 m | about 51 by 130 m, small plots | small wooden homes on stilts, porch, outside stairs, the car underneath; about one plot in 25 a shop |
 
 ### 3.3 Roads
 
@@ -433,6 +435,19 @@ by values only; the seed still decides the districts, streets and buildings.
   as one region, so a loop runs along its edge and still meets the others at interchanges. Miami's
   covers downtown, the bay and the islands: its highways stay on the mainland, one passing
   behind downtown.
+
+**Homes (as built, 2026-12-28).** Two styles, Suburb and Keys homes, never picked by the generator:
+only a placed area or a district override gives them, so other regions are unchanged. On the Miami
+map the suburbs are the mainland south of downtown (with two patches of shops and flats) and the row
+of small islands; the big keys and the seven smaller ones have Keys homes.
+
+- A `LotType.HOUSE` lot is the whole yard, and yards meet at the fence. The address is at the yard's
+  edge by the pavement, so deliveries work as for any building; the house stands back from there
+  (`CityHomes`, worked out from the lot, so mesh, trees and cars agree).
+- Plots no house fits on, or with no street in front, are gardens. No alleys, towers, walled blocks or
+  buildings over the road.
+- The Keys homes' stairs and porch are solid, and so are the stilts: you can walk up to the door or
+  under the house.
 
 **What water does to the city.**
 
