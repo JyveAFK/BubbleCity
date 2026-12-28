@@ -1366,6 +1366,10 @@ Jyve's go 2026-12-26. Values in `game/world/night_settings.tres`.
 - **Dawn** (`CityNight.dawn_values`, 0 to 1): black, deep blue, a thin orange line in the east, the sun. The haze thins
   to under half. The moon fades out before the sun takes over the one DirectionalLight3D. After sunrise the city goes
   on into the morning. The look is set four times a second then, as each change remakes the sky's reflections.
+- **The moon** (Jyve, 2026-12-28: "FAR bigger") is 26 degrees across, about 50 times the real one, at midnight, through
+  the full night until it fades at dawn, and just before dawn. `night_sky.gdshader` draws it where the DirectionalLight3D
+  shines from, so shadows point away from it. It is not the light's own size (`light_angular_distance`), which would blur
+  every shadow. The rest of that shader is Godot's ProceduralSkyMaterial, and the looks without a moon came out the same.
 - **End of the session**: `NightClock.night_over` (World's `nodNightClock`), once, as the sun breaks the horizon.
   Nothing here acts on it: that is the delivery game's (M11).
 - **Clocks** on the gnomes' buildings all show the game's time (`NightClock.hour`; the frozen times stand still). The

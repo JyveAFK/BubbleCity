@@ -113,7 +113,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_weather.gd`: the night's weather: what falls and when, how hard it rains now, how far the puddles have grown (`rain()`, `wet()` for the game). `weather_settings.gd` (+ `weather_settings.tres`): how likely each kind is, how long and how hard it rains, the puddles.
 - `city_rain.gd` (+ `rain.gdshader`): the rain round the camera, and the map of what is under cover (rays down onto the city's collision), which the road's rings read too.
 - `city_sign_lights.gd`: the glow of nearby signs on the road, a few lamps handed round. `city_glows.gd`: where a cell's signs are, gathered while meshing (`CityCellData.pckGlows`).
-- Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_environment.tres`.
+- Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader`, `ground_grid.gdshader`; `night_sky.gdshader` (the sky, the sun and the big moon; its face is `materials/moon.png`), used by `night_environment.tres`.
 
 ## game/world/street/ (what stands on the streets and hangs on the walls)
 
@@ -188,6 +188,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change the traffic: `game/traffic/traffic_settings.tres`: how many cars, how it thins out, and the "Bands" list (when, how many, how fast, how well they drive).
 - Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.
 - Change the weather: `game/world/weather_settings.tres`. How the rain looks: the constants in `city_rain.gd`. Puddles and rings: `road.gdshader`. Mirrored streets: `CityNight.set_reflections`; how many signs glow: `ARR_LAMPS` in `city_sign_lights.gd`.
+- Change the moon: `game/world/night_environment.tres`, Sky, Sky Material, Shader Parameters: size in degrees, brightness, glow, your own picture. Which times have a moon: "moon" in `DIC_TIME_ARRAY` in `city_night.gd`; where it stands: "light" there.
 - Change the distance fog: `game/world/night_environment.tres`, "Fog" (where it starts and ends, how thick, its curve). How it follows the time, the rain and the height: `CityNight.set_fog`.
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its file in `game/player/handling/`, tried out in `game/player/test/vehicle_test.tscn`.
