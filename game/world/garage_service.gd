@@ -289,7 +289,7 @@ func _stop_at(dicNow: Dictionary[String, Stop], objData: CityCellData, vc2At: Ve
 
 
 func _you() -> Vector3:
-	return nodPlayer.body().global_position if nodPlayer.bolPlaying and nodPlayer.body() != null else nodPlayer.nodCamera.global_position
+	return nodPlayer.where()
 
 
 ## Whether you, or one of your vehicles beside you, are at a garage.

@@ -110,7 +110,7 @@ func _look_for_you() -> void:
 
 ## From you to the door, metres; 0 with no pizza place, as then anywhere will do.
 func distance() -> float:
-	return distance_from(nodPlayer.body().global_position) if objHome != null else 0.0
+	return distance_from(nodPlayer.where())
 
 
 ## The same from any scene position.
