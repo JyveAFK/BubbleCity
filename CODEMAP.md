@@ -31,6 +31,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_landmark_areas.gd`: whole landmark districts (M6): which districts are one (`area_of`, `find_area`, from the ids alone), their street grid (`adjust`) and the parts in their blocks (`plan`, in `make_cell`).
 - `city_garages.gd`: where garages stand and how their ground is split into pumps, shop and repair bay (`plan`, `pumps`, `bay`). Called near the end of `make_cell`; `city_addresses.gd` puts the pizza shop near it. `add_water_garages`: the ones for the jetski, on the piers `city_port.gd` made for them.
 - `city_airports.gd`: airports and skyports (M6): where they are from the seed alone (`site`, `near_cell`), the level ground (`level_ground`, asked by `CityGen.ground_height`), district styles by the runway, the road round the wall, and low buildings under the way in (`ceiling`).
+- `land_survey.gd` (`LandSurvey`): keeps the airport search out of the way of the start: saves what was found for each city in `user://surveys/` (known by `key()`: the settings that matter, the scripts and Godot's version), reads the ones shipped with an export, and has the title search ahead (`prepare`, `take`). Also makes the city settings from the title's choices (`settings_now`).
 - `city_country.gd`: outside the city (M6): service stations beside the highways and single-lane mountain roads to one lone place; finds their way (`lane_of_station`, `lane_of_village`) and fills cells with no city (`plan`). `CityHighways._place_station` picks the spot on the highway.
 - `city_finder.gd`: the nearest airport, skyport, landmark, whole landmark district, service station, mountain road, orc nightclub, a people's community, dragon tower, walled block, bridged blocks or gate tower to a spot, for the debug "Find nearest" (M6). Slow: worker thread only.
 - `city_route.gd`: the way along the streets between two spots, over the districts it is given (M6).
@@ -76,11 +77,12 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `own_models.gd`: gives the person, the vehicles (`player`), the traffic (`traffic`) and the things on the streets (through `StreetThings.own_mesh`) your model if there is one, else the placeholder. Their ids; turning parts, a borrowed rider and headlight; joining any id's model into one mesh for a MultiMesh (`mesh`), with paint and lights by material name for the traffic.
 - `model_showroom.tscn` (+ `model_showroom.gd`): look over all of them without the city (F6). Its ModelSlots put the ids in the Models dock.
 - `addons/model_override/`: Jyve's ModelOverride, an untouched copy (own repo). How to use it here: [docs/OWN_MODELS.md](docs/OWN_MODELS.md).
+- `addons/land_surveys/`: at every export, has `tools/make_surveys.gd` make the first seed's land surveys and puts them in the exported game.
 
 ## game/world/ (turning the city into 3D)
 
 - `world.gd` (+ `world.tscn`): world root, wires settings, streamer, origin, fly camera, pause and teleport.
-- `city_loading.gd`: the start behind the loading cover: surveys the land for airports on a worker thread with the world held still, and tells the cover how far the survey, the trees and the first districts are.
+- `city_loading.gd`: the start behind the loading cover: surveys the land for airports on a worker thread with the world held still, and tells the cover how far the survey, the trees and the first districts are. Saves the survey when it is done (`LandSurvey`).
 - `city_streamer.gd`: streams cells in a ring round the camera on worker threads (near cells first, then ahead of the camera heading, then sides, then behind), moves far ones into a cache (out of the scene, kept for reuse; freed by distance and the `CitySettings.cache_limit_mb()` limit: fixed, or a share of the machine's RAM) and swaps them back in when wanted again.
 - `city_pacer.gd`: holds `CitySettings.intTargetFps` (off, 30, 60): from the frame times it says how many cells may be made at once and how often finished ones are added (from NoisyTerrain); used by the streamer.
 - `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels.
@@ -168,7 +170,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## Everything else
 
-- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover (`ui/loading_cover.gd`, with the turning `ui/loading_pizza.gd`), the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap, the full map (M5) and the phone's map (`open_on`), with street names, pizza shops, landmarks, airports, service stations, the doors of the orders you carry and your waypoint (M6; click to set it); `ui/city_map_cell.gd`: one district drawn on it.
+- `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover (`ui/loading_cover.gd`, with the turning `ui/loading_pizza.gd`), the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/city_map_view.gd`: the minimap, the full map (M5) and the phone's map (`open_on`), with street names, pizza shops, landmarks, airports, service stations, the doors of the orders you carry and your waypoint (M6; click to set it); `ui/city_map_cell.gd`: one district drawn on it. The title also starts the land survey of the city picked in its menu (`_survey_ahead`).
 - `game/ui/dials.gd`: the dials for speed, fuel and height, and the damage plate.
 - `game/ui/start_screen.gd`: the start of a shift: pick a vehicle and a loadout, configure and buy; opened by `world.gd` (`_open_start`, `_start_shift`), and `CityPlayer.start_shift` puts you at the pizza place.
 - `game/ui/break_screen.gd`: the break between shifts. `ui/shift_label.gd`: the time and what is left of the shift, under the compass. `ui/orders_label.gd`: the orders you carry, under that.
@@ -185,6 +187,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/sounds/make_sounds.py`: makes the placeholder sounds from nothing; `stretch.gd` is its step inside JyveStretch, for the industrial, corporate and nightclub ones.
 - `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11); `--peoples` colours buildings by who lives there.
+- `tools/make_surveys.gd`: makes the land surveys that go with an export, one for every map, in `.godot/surveys/`.
 - `tools/check_highways.gd`: builds the real districts near a spot and drives a car's shape along every highway link, ramp, frontage road and street mouth, listing anything in the way. `--routes=1`: a whole highway end to end. `--walls`: gates, corners and highway ends at walls too.
 
 ## Where to start for common jobs

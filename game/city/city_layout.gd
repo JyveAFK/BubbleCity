@@ -1894,8 +1894,9 @@ func _make_water_bridges(objData: CityCellData) -> void:
 
 
 ## Every street bridge's deck in a district or on its borders, whichever district draws it, and
-## fltReach past them (for the sea wall's openings). In the district's local metres.
-func bridges_near(objData: CityCellData, fltReach: float) -> Array[CityCellData.Road]:
+## fltReach past them (for the sea wall's openings). In the district's local metres. bolPlan: the ground at their ends is
+## not levelled for airports. For what airports are placed by, or the airport search would ask for itself without end.
+func bridges_near(objData: CityCellData, fltReach: float, bolPlan: bool = false) -> Array[CityCellData.Road]:
 	var objScratch: CityCellData = CityCellData.new()
 	objScratch.vc2iCell = objData.vc2iCell
 	objScratch.fltOriginX = objData.fltOriginX
@@ -1914,7 +1915,7 @@ func bridges_near(objData: CityCellData, fltReach: float) -> Array[CityCellData.
 		objRoad.vc2B = objData.pckPolygon[(intI + 1) % intCount]
 		objRoad.intClass = CityCellData.RoadClass.ARTERIAL
 		objRoad.fltWidth = resSettings.fltArterialWidth
-		_split_at_water(objScratch, objRoad, {}, arrOut, true)
+		_split_at_water(objScratch, objRoad, {}, arrOut, true, bolPlan)
 	var arrGrown: Array[PackedVector2Array] = Geometry2D.offset_polygon(objData.pckPolygon, fltReach)
 	var dicAvenues: Dictionary = {}
 	for arrAvenue: Array in avenues_near(objData.vc2iCell):
@@ -1928,13 +1929,14 @@ func bridges_near(objData: CityCellData, fltReach: float) -> Array[CityCellData.
 		objRoad.intClass = CityCellData.RoadClass.DIAGONAL
 		objRoad.fltWidth = resSettings.fltDiagonalWidth
 		objRoad.intRoadId = int(arrAvenue[2])
-		_split_at_water(objScratch, objRoad, dicAvenues, arrOut, true)
+		_split_at_water(objScratch, objRoad, dicAvenues, arrOut, true, bolPlan)
 	return arrOut
 
 
 ## Splits one road into its dry pieces and bridge pieces, added to arrOut (bolBridgesOnly:
-## the dry pieces are left out).
-func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenues: Dictionary, arrOut: Array[CityCellData.Road], bolBridgesOnly: bool) -> void:
+## the dry pieces are left out; bolPlan: see bridges_near).
+func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenues: Dictionary, arrOut: Array[CityCellData.Road], bolBridgesOnly: bool,
+		bolPlan: bool = false) -> void:
 	# The road's whole line: a diagonal's whole avenue, otherwise the road itself.
 	var vc2FullA: Vector2 = objRoad.vc2A
 	var vc2FullB: Vector2 = objRoad.vc2B
@@ -2057,8 +2059,9 @@ func _split_at_water(objData: CityCellData, objRoad: CityCellData.Road, dicAvenu
 					objPiece.fltSpanLength = vc3Run.y - vc3Run.x
 					var vc2Start: Vector2 = vc2FullA + vc2Dir * vc3Run.x
 					var vc2End: Vector2 = vc2FullA + vc2Dir * vc3Run.y
-					objPiece.fltBaseStart = CityGen.ground_height(objData.fltOriginX + vc2Start.x, objData.fltOriginZ + vc2Start.y)
-					objPiece.fltBaseEnd = CityGen.ground_height(objData.fltOriginX + vc2End.x, objData.fltOriginZ + vc2End.y)
+					var clbGround: Callable = CityGen.natural_height if bolPlan else CityGen.ground_height
+					objPiece.fltBaseStart = clbGround.call(objData.fltOriginX + vc2Start.x, objData.fltOriginZ + vc2Start.y)
+					objPiece.fltBaseEnd = clbGround.call(objData.fltOriginX + vc2End.x, objData.fltOriginZ + vc2End.y)
 					break
 			objPiece.fltRamp = minf(FLT_BRIDGE_RAMP, objPiece.fltSpanLength * 0.5)
 			if objPiece.intDeck == CityCellData.Deck.BRIDGE:

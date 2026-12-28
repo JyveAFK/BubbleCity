@@ -20,7 +20,7 @@ window/handheld/orientation=4
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/model_override/plugin.cfg")
+enabled=PackedStringArray("res://addons/land_surveys/plugin.cfg", "res://addons/model_override/plugin.cfg")
 
 [physics]
 

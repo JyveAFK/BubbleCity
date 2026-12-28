@@ -46,6 +46,9 @@ var objTween: Tween
 var arrToLoad: Array[String] = []
 var arrLoaded: Array[Resource] = []
 var bolStarting: bool = false
+## The city picked in the menu, as last seen, and the seconds until its land is surveyed (LandSurvey).
+var arrPicked: Array[int] = []
+var fltSurveyWait: float = 0.0
 
 
 func _ready() -> void:
@@ -95,8 +98,8 @@ func _ready() -> void:
 
 func _process(fltDelta: float) -> void:
 	fltTime += fltDelta
-	if not bolStarting:
-		_load_some(INT_LOAD_MS)
+	if not bolStarting and _load_some(INT_LOAD_MS):
+		_survey_ahead(fltDelta)
 	if intShownTime != GameSettings.intTimeOfNight:
 		_apply_time_of_night(intShownTime < 0)
 	elif intShownTime == CityNight.TimeOfNight.CLOCK and (objTween == null or not objTween.is_running()):
@@ -151,6 +154,10 @@ func _on_start() -> void:
 	while not _load_some(INT_LOAD_MS_STARTING):
 		await get_tree().process_frame
 	LoadTimings.files_loaded()
+	# If it is still on a city picked before.
+	if not LandSurvey.is_for_now():
+		while not LandSurvey.stop():
+			await get_tree().process_frame
 	get_tree().change_scene_to_packed(arrLoaded.back() as PackedScene)
 
 
@@ -162,6 +169,29 @@ func _load_some(intMs: int) -> bool:
 	while not arrToLoad.is_empty() and Time.get_ticks_msec() < intUntil:
 		arrLoaded.append(load(arrToLoad.pop_front()))
 	return arrToLoad.is_empty()
+
+
+## Has the land of the city picked in the menu surveyed meanwhile, once the choice has stood for a moment.
+func _survey_ahead(fltDelta: float) -> void:
+	LandSurvey.keep()
+	var arrNow: Array[int] = [GameSettings.intCitySeed, GameSettings.intRegionPreset, GameSettings.intRouteKind]
+	if arrNow != arrPicked:
+		arrPicked = arrNow
+		fltSurveyWait = LandSurvey.FLT_SETTLE
+	if fltSurveyWait <= 0.0:
+		return
+	fltSurveyWait -= fltDelta
+	if fltSurveyWait > 0.0 or LandSurvey.is_for_now():
+		return
+	if LandSurvey.stop():
+		LandSurvey.prepare()
+	else:
+		fltSurveyWait = 0.001 # The old search is ending: again next frame.
+
+
+func _exit_tree() -> void:
+	if not bolStarting:
+		LandSurvey.drop()
 
 
 ## The game's scripts and then the world's scene.

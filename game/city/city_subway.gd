@@ -309,11 +309,28 @@ func station(vc2iId: Vector2i) -> Station:
 	return objNew
 
 
-func _make_station(vc2iId: Vector2i) -> Station:
+## Where in its square a station would like to be, world metres [x, z] (64-bit).
+func _wished(vc2iId: Vector2i) -> Array[float]:
 	var fltJx: float = (CitySettings.rand01([intSeed, 1, vc2iId.x, vc2iId.y]) - 0.5) * 2.0 * FLT_STATION_JITTER
 	var fltJz: float = (CitySettings.rand01([intSeed, 2, vc2iId.x, vc2iId.y]) - 0.5) * 2.0 * FLT_STATION_JITTER
-	var fltPx: float = (float(vc2iId.x) + 0.5 + fltJx) * fltSpacing
-	var fltPz: float = (float(vc2iId.y) + 0.5 + fltJz) * fltSpacing
+	return [(float(vc2iId.x) + 0.5 + fltJx) * fltSpacing, (float(vc2iId.y) + 0.5 + fltJz) * fltSpacing]
+
+
+## Every spot the station of a square may be at, world metres [x, z] each: the corners of one district. Finding which one,
+## if any (station()), needs the highways there, which is slow; this is quick.
+func possible_spots(vc2iId: Vector2i) -> Array[Array]:
+	var arrWish: Array[float] = _wished(vc2iId)
+	var vc2iCell: Vector2i = objLayout.cell_at(arrWish[0], arrWish[1])
+	var arrOut: Array[Array] = []
+	for vc2P: Vector2 in objLayout.voronoi(vc2iCell)[0]:
+		arrOut.append([float(vc2iCell.x) * objLayout.fltCell + vc2P.x, float(vc2iCell.y) * objLayout.fltCell + vc2P.y])
+	return arrOut
+
+
+func _make_station(vc2iId: Vector2i) -> Station:
+	var arrWish: Array[float] = _wished(vc2iId)
+	var fltPx: float = arrWish[0]
+	var fltPz: float = arrWish[1]
 	var vc2iCell: Vector2i = objLayout.cell_at(fltPx, fltPz)
 	var arrVor: Array = objLayout.voronoi(vc2iCell)
 	var pckPoly: PackedVector2Array = arrVor[0]
@@ -377,7 +394,7 @@ func _near_highway(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i, fltX: floa
 		return false
 	for vc2iCell: Vector2i in [vc2iA, vc2iB, vc2iC]:
 		var vc2At: Vector2 = Vector2(fltX - float(vc2iCell.x) * objLayout.fltCell, fltZ - float(vc2iCell.y) * objLayout.fltCell)
-		var dicNear: Dictionary = objHighways.near(vc2iCell, objLayout.voronoi(vc2iCell)[0])
+		var dicNear: Dictionary = objHighways.near(vc2iCell, objLayout.voronoi(vc2iCell)[0], true)
 		for arrRoute: Array in dicNear["routes"]:
 			var objRoute: CityHighways.Route = arrRoute[0]
 			var vc2Shift: Vector2 = arrRoute[1]

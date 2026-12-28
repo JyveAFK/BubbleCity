@@ -131,7 +131,9 @@ static func particle(matIn: Material) -> Material:
 
 ## The same for a see-through material of one colour.
 static func plain(matFrom: StandardMaterial3D) -> Material:
-	return _effect(INT_PLAIN, matFrom) if is_on() else matFrom
+	if is_on():
+		return _effect(INT_PLAIN, matFrom)
+	return matFrom
 
 
 static func _effect(intLook: int, matFrom: StandardMaterial3D) -> ShaderMaterial:

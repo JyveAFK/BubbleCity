@@ -6,11 +6,12 @@ extends Node
 ## and the sounds ready (CityWarmup, CitySound.prepare_next), and building the first ring of
 ## districts (CityStreamer).
 ##
-## The survey takes seconds, so it is done on a worker thread, and the world is held still until
-## it is in: the camera and the streamer ask for the ground's height, and would otherwise do the
-## same search themselves on the main thread, freezing the screen. The 3D view, which the cover
-## hides anyway, is not drawn until the trees are in either: baking them takes some 70 drawn frames,
-## which is long on a slow machine if each also draws the city. Added last by world.gd. Prints how long
+## The survey takes seconds, unless LandSurvey has it from an earlier start or the title has got it going. So
+## it is done on a worker thread, and the world is held still until it is in: the camera and the streamer
+## ask for the ground's height, and would otherwise do the same search themselves on the main thread,
+## freezing the screen. The 3D view, which the cover hides anyway, is not drawn until the trees are in
+## either: baking them takes some 70 drawn frames, which is long on a slow machine if each also draws the
+## city. Added last by world.gd. Prints how long
 ## each step took (LoadTimings).
 
 ## How much of the bar each step fills.
@@ -56,23 +57,7 @@ func setup(nodWorldIn: Node, nodCoverIn: LoadingCover, nodStreamerIn: CityStream
 	if nodWarmup != null:
 		nodCover.fltSettle = FLT_SETTLE
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_add_searches(0.0, 0.0) # CityStreamer measures the camera's height from here.
-	_add_searches(fltX, fltZ)
-	var fltCell: float = objLayout.fltCell
-	var fltReach: float = objLayout.resSettings.fltFirstRing
-	var intReach: int = ceili(fltReach / fltCell)
-	for intDz: int in range(-intReach, intReach + 1):
-		for intDx: int in range(-intReach, intReach + 1):
-			_add_searches(fltX + clampf(float(intDx) * fltCell, -fltReach, fltReach), fltZ + clampf(float(intDz) * fltCell, -fltReach, fltReach))
-
-
-func _add_searches(fltX: float, fltZ: float) -> void:
-	for intKind: int in [CityAirports.Kind.AIRPORT, CityAirports.Kind.SKYPORT]:
-		if objAirports.arrSquare[intKind] <= 0:
-			continue
-		var arrSearch: Array = [intKind, objAirports.square_at(intKind, fltX, fltZ)]
-		if not arrSearches.has(arrSearch):
-			arrSearches.append(arrSearch)
+	arrSearches = LandSurvey.squares_round(objLayout, fltX, fltZ)
 
 
 func _ready() -> void:
@@ -99,6 +84,7 @@ func _process(_fltDelta: float) -> void:
 	if intTask >= 0 and WorkerThreadPool.is_task_completed(intTask):
 		WorkerThreadPool.wait_for_task_completion(intTask)
 		intTask = -1
+		LandSurvey.save(objAirports)
 		nodWorld.process_mode = Node.PROCESS_MODE_INHERIT
 	# Drawn while the districts come in, so what the graphics card must get ready for them is done
 	# behind the cover. Also if the cover has given up waiting.
