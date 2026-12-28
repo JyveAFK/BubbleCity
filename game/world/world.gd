@@ -455,7 +455,7 @@ func _make_ui() -> void:
 		nodMap.bolPhoneUp = bolRaised
 		nodCamera.bolLooking = false)
 	nodOrdersApp = PhoneOrdersApp.new()
-	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome)
+	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome, nodCamera)
 	nodPhone.add_app(nodOrdersApp)
 	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
 	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery, nodHome)

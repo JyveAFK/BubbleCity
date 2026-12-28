@@ -45,9 +45,7 @@ func setup(nodNewCamera: Node3D, nodNewOrigin: CityOrigin) -> void:
 func _process(_fltDelta: float) -> void:
 	if nodCamera == null or nodOrigin == null:
 		return
-	# From the camera's right, which stays level even when it looks straight up or down.
-	var vc3Right: Vector3 = nodCamera.global_transform.basis.x
-	var fltNewHeading: float = atan2(vc3Right.z, vc3Right.x)
+	var fltNewHeading: float = heading_of(nodCamera)
 	# The true world position, not the scene's: the floating origin moves the scene.
 	var fltToX: float = -nodOrigin.world_x(nodCamera.global_position.x)
 	var fltToZ: float = -nodOrigin.world_z(nodCamera.global_position.z)
@@ -62,6 +60,13 @@ func _process(_fltDelta: float) -> void:
 	vc2ToStart = vc2New
 	strDistance = strNew
 	queue_redraw()
+
+
+## The way a camera faces, clockwise from north, radians. From its right, which stays level even when it
+## looks straight up or down.
+static func heading_of(nodFrom: Node3D) -> float:
+	var vc3Right: Vector3 = nodFrom.global_transform.basis.x
+	return atan2(vc3Right.z, vc3Right.x)
 
 
 func _draw() -> void:
