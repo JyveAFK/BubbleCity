@@ -63,6 +63,11 @@ func _gather() -> void:
 			if objLot.bolPizza:
 				# Room to stop, and for the sign and the bay in front.
 				take(objLot.vc2Door, 9.0)
+			elif objLot.intPart == CityLandmarkAreas.Part.GRAVE_GATE:
+				# The way in across the pavement, and the kerb in front of it: no parked cars.
+				var vc2Half: Vector2 = Vector2(objLot.vc2Front.y, -objLot.vc2Front.x) * (CityGraveyard.FLT_OPENING * 0.5 + 0.6)
+				keep(PackedVector2Array([objLot.vc2Door - vc2Half, objLot.vc2Door + vc2Half,
+					objLot.vc2Door + vc2Half + objLot.vc2Front * 9.0, objLot.vc2Door - vc2Half + objLot.vc2Front * 9.0]))
 			elif objLot.strAddress != "":
 				take(objLot.vc2Door, 1.7)
 

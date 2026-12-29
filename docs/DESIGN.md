@@ -1261,6 +1261,22 @@ airports, service stations and single-lane mountain roads, then whole landmark d
   `CityGen.ground_height` all use it.
 - **Maps**: fairways, ponds, paths and clubhouse are drawn, with the club's name on a gold diamond.
 
+**Graveyards** (Jyve, 2026-12-29; `city_graveyard.gd`, `city_graveyard_mesh.gd`; tested in Godot in the cloud):
+
+- **How many and where**: 6 in 100 of the gothic districts and those in an Undead community (`CitySettings.fltGraveyards`,
+  0 for none), which comes to about one district in 70 to 125. Each is a whole district with no street through it, one more
+  of the whole landmark districts (`CityLandmarkAreas.Area.GRAVEYARD`), so a cell override can ask for one too.
+- **In it**: a stone wall with iron railings, up to four gates with lanterns, two avenues (3.6 m) that cross at the
+  mausoleum in the middle, narrower paths (2.6 m) every 46 m, a chapel beside the main gate, up to 64 tombs along the paths,
+  rows of headstones, bare trees and lanterns.
+- **Getting in**: the gates are 2.6 m wide between stone piers. A bicycle or hoverbike rides in, a car or van doesn't.
+  Nothing stands or parks in front of them.
+- **Orders**: tombs, chapel and mausoleum are addresses of the Undead ("Tomb 12, ..."). With one mausoleum among dozens of
+  doors, it seldom orders. Missions leave these doors out, as a lent vehicle may not fit.
+- **Mist** is the vents' steam, slow, wide and low (`StreetModels.DIC_MIST`), so browsers have no new shader to prepare. How
+  much: `StreetSettings.fltMist` (0 for none); headstones: `fltGraves`. Both are lowered on the web and phones.
+- **Maps and Find nearest** show and find them; Find nearest goes to the main gate. Its list now runs from A to Z.
+
 **Service stations and mountain roads** (`city_country.gd`; not run in Godot when written):
 
 - **Service stations** (`fltServiceStations`, 0.35 of the highways that run through open country): one on

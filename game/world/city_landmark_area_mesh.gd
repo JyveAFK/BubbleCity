@@ -36,6 +36,9 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, objSlabs: Cit
 	if objLot.intPart == CityLandmarkAreas.Part.LANE:
 		_lane(objLot, objSlabs)
 		return
+	if objLot.intPart == CityLandmarkAreas.Part.GRAVE_PATH:
+		CityGraveyardMesh.path(objLot, objSlabs)
+		return
 	var objSite: CityLandmarkMesh.Site = CityLandmarkMesh.Site.new()
 	var vc2F: Vector2 = objLot.vc2Front
 	var vc2Mid: Vector2 = objLot.vc2Door - vc2F * objLot.vc2Size.y * 0.5
@@ -58,6 +61,16 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, objSlabs: Cit
 	match objLot.intPart:
 		CityLandmarkAreas.Part.CLUBHOUSE:
 			CityGolfMesh.clubhouse(objSite)
+		CityLandmarkAreas.Part.GRAVE_WALL:
+			CityGraveyardMesh.wall(objSite)
+		CityLandmarkAreas.Part.GRAVE_GATE:
+			CityGraveyardMesh.gate(objSite)
+		CityLandmarkAreas.Part.TOMB:
+			CityGraveyardMesh.tomb(objSite)
+		CityLandmarkAreas.Part.CHAPEL:
+			CityGraveyardMesh.chapel(objSite)
+		CityLandmarkAreas.Part.MAUSOLEUM:
+			CityGraveyardMesh.mausoleum(objSite)
 		CityLandmarkAreas.Part.TIMBER_HOUSE:
 			_timber_house(objSite)
 		CityLandmarkAreas.Part.SLUM_TOWER:

@@ -225,13 +225,18 @@ front to its back; the front faces **-Z**. Origins are on the ground in the midd
 | `street/wall_pipe` | 0.2 x 3.0 x 0.2 | a wall; stacked every 3.0 m; origin at its foot |
 | `street/poster_gig`, `street/poster_noodles`, `street/poster_wanted` | about 0.8 x 1.1 x 0.03 | a wall; origin at its middle |
 | `street/parked_saloon`, `street/parked_hatchback`, `street/parked_sports_car`, `street/parked_van` | as the traffic's | half on the kerb. Without a model here they use yours for `traffic/saloon` and so on |
+| `street/headstone`, `street/headstone_cross` | 0.8 x 1.0 x 0.3, 0.7 x 1.4 x 0.4 | rows in a graveyard, some leaning; a slab may lie in front |
+| `street/grave_slab` | 1.0 x 0.3 x 2.0 | in front of a headstone |
+| `street/grave_railing` | 2.5 x 1.7 x 0.05 | on the graveyard's stone wall, end to end; origin on the wall's top |
+| `street/grave_lantern` | 0.4 x 2.9 x 0.4 | beside a graveyard's paths |
+| `street/tree_bare` | about 6 m high | a graveyard's lawns |
 | `street/sign_` with `stop_all_way`, `give_way`, `roundabout`, `left_only`, `right_only`, `left_or_right`, `no_left_turn`, `no_right_turn`, `do_not_enter`, `one_way`, `dead_end`, `no_passing`, `road_work` | about 0.9 x 2.9 x 0.1 m | the kerb, front to the traffic |
 
 Each is drawn many at a time as one still mesh, like the traffic. Keep near these sizes: the solid ones (dumpsters, benches, bus shelters, hydrants,
 bollards, booths, cabinets, vending machines, stalls, parked cars) keep the placeholder's shape to bump into, in
 `game/world/street/street_kinds.gd` (the shelter's is in `game/city/city_bus_stops.gd`). Bins, bags, boxes, pallets, newspaper boxes, cones, barriers and signs fly when a vehicle hits them, in the
 size of your model. The placeholders' colours vary (dumpsters, vending machines, stalls, cars); yours take that on too if their material
-uses vertex colours as albedo. The steam can't be swapped.
+uses vertex colours as albedo. The steam and the graveyards' mist can't be swapped.
 
 ## Exporting the game
 

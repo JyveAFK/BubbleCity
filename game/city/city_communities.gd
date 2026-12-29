@@ -157,6 +157,8 @@ func people_at(vc2iCell: Vector2i, vc2Local: Vector2, fltRagged: float = 0.0) ->
 ## Whose community a block is in (CityPeople.Kind), a district's override first.
 func block_people(objData: CityCellData, objBlock: CityCellData.Block, resOverride: CityCellOverride) -> int:
 	var intForced: int = resOverride.intPeople if resOverride != null else -1
+	if objData.intArea == CityLandmarkAreas.Area.GRAVEYARD:
+		return CityPeople.Kind.UNDEAD
 	if intForced >= 0:
 		return mini(intForced, arrPeoples.size() - 1)
 	return people_at(objData.vc2iCell, CityGeom.centroid(objBlock.pckPolygon), CitySettings.rand01([_block_hash(objData, objBlock), 1]) * 2.0 - 1.0)

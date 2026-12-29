@@ -361,7 +361,7 @@ func _find_landmark(objLayout: CityLayout, intKind: int, fltX: float, fltZ: floa
 	return arrBest
 
 
-## The nearest whole landmark district of a kind: the street nearest its middle.
+## The nearest whole landmark district of a kind: the street nearest its middle, or a graveyard's main gate.
 func _find_area(objLayout: CityLayout, intArea: int, fltX: float, fltZ: float) -> Array:
 	var vc2iBest: Vector2i = Vector2i.ZERO
 	var fltBest: float = INF
@@ -384,6 +384,11 @@ func _find_area(objLayout: CityLayout, intArea: int, fltX: float, fltZ: float) -
 	var objData: CityCellData = objLayout.make_cell(vc2iBest)
 	var vc2At: Vector2 = objData.vc2Site
 	var fltNear: float = INF
+	var objGate: CityCellData.Lot = CityGraveyard.main_gate(objData) if intArea == CityLandmarkAreas.Area.GRAVEYARD else null
+	if objGate != null:
+		# On the pavement in front of it, not in a street round the back.
+		vc2At = objGate.vc2Door + objGate.vc2Front * 1.5
+		fltNear = 0.0
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		var vc2Q: Vector2 = CityGeom.closest_on_segment(objData.vc2Site, objRoad.vc2A, objRoad.vc2B)
 		if objRoad.intDeck == CityCellData.Deck.GROUND and vc2Q.distance_to(objData.vc2Site) < fltNear:

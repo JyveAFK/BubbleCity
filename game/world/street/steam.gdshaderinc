@@ -7,6 +7,11 @@ uniform float glow : hint_range(0.0, 1.0) = 0.25;
 uniform float rise = 3.2;
 uniform float seconds = 4.5;
 uniform vec2 wind = vec2(0.5, 0.25);
+// For mist (StreetModels.DIC_MIST): how much wider each puff is, its height as a share of its width, and how high over
+// the ground it has faded in, metres (0: it doesn't fade), so that the ground cuts no line across it.
+uniform float spread = 1.0;
+uniform float squash = 1.0;
+uniform float foot = 0.0;
 
 float hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -35,7 +40,12 @@ vec3 steam_corner(vec2 corner_in, vec2 life, vec3 from, float high, vec3 right, 
 	at.xz += wind * life.x * life.x * 2.0 + vec2(sin(life.y * 6.3 + life.x * 3.0), cos(life.y * 9.1 + life.x * 2.0)) * 0.25 * life.x;
 	float a = (life.y - 0.5) * 3.0 + life.x * (life.y > 0.5 ? 0.6 : -0.6);
 	vec2 corner = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * corner_in * size;
-	return at + right * corner.x + up * corner.y;
+	return at + (right * corner.x + up * corner.y * squash) * spread;
+}
+
+// How much of it shows high metres over where it comes from.
+float steam_foot(float high) {
+	return foot > 0.0 ? smoothstep(0.0, foot, high) : 1.0;
 }
 
 float steam_alpha(vec2 uv, vec2 life) {

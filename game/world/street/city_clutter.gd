@@ -88,6 +88,7 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMe
 				objPlot.bolInAlleys = false
 			_manholes(objPlot)
 		CityGolfMesh.cars(objPlot)
+		CityGraveyardMesh.furnish(objPlot)
 	objData.arrApproaches.clear()
 	objData.arrStretches.clear()
 
@@ -381,7 +382,8 @@ static func _walls(objPlot: StreetPlot, objBlock: CityCellData.Block) -> void:
 			arrAlleys.append(objRoad)
 	for intLot: int in range(objBlock.arrLots.size()):
 		var objLot: CityCellData.Lot = objBlock.arrLots[intLot]
-		if objLot.fltHeight <= 0.0 or objLot.bolTrench or objLot.intWalled >= 0 or objLot.intType == CityCellData.LotType.HOUSE:
+		if objLot.fltHeight <= 0.0 or objLot.bolTrench or objLot.intWalled >= 0 or objLot.intType == CityCellData.LotType.HOUSE \
+				or objLot.intType == CityCellData.LotType.GRAVES or CityGraveyard.is_part(objLot):
 			continue
 		var bolPlain: bool = is_plain(objLot)
 		var pckWalls: PackedVector2Array = CityGeom.positive(objLot.pckPolygon)

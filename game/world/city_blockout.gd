@@ -47,6 +47,7 @@ const COL_LOTS: Dictionary[int, Color] = {
 	CityCellData.LotType.CONTAINERS: Color(0.22, 0.22, 0.24, 0.02),
 	CityCellData.LotType.EMPTY: Color(0.2, 0.2, 0.2, 0.0),
 	CityCellData.LotType.HOUSE: Color(0.13, 0.3, 0.12, 0.0),
+	CityCellData.LotType.GRAVES: Color(0.085, 0.12, 0.075, 0.0),
 }
 ## UV that marks natural ground (hills, mountains, fields): blockout.gdshader draws it rough, not wet.
 const VC2_UV_DRY: Vector2 = Vector2(-1.0, 0.0)
@@ -211,7 +212,7 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 					for pckDry: PackedVector2Array in CityStreets.on_land(objData, objLot.pckPolygon):
 						objSlabs.flat(pckDry, Y_SLAB + 0.05, colLot)
 				else:
-					objSlabs.flat(objLot.pckPolygon, Y_SLAB + 0.05, colLot)
+					objSlabs.flat(objLot.pckPolygon, Y_SLAB + 0.05, colLot, VC2_UV_DRY if objLot.intType == CityCellData.LotType.GRAVES else Vector2.ZERO)
 				if objLot.intWalled == CityWalledBlocks.Role.YARD:
 					CityWalledMesh.yard(objLot, objDetails)
 				if objLot.intType == CityCellData.LotType.CONTAINERS:

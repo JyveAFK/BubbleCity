@@ -32,6 +32,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_landmark_areas.gd`: whole landmark districts (M6): which districts are one (`area_of`, `find_area`, from the ids alone), their street grid (`adjust`) and the parts in their blocks (`plan`, in `make_cell`).
 - `city_garages.gd`: where garages stand and how their ground is split into pumps, shop and repair bay (`plan`, `pumps`, `bay`). Called near the end of `make_cell`; `city_addresses.gd` puts the pizza shop near it. `add_water_garages`: the ones for the jetski, on the piers `city_port.gd` made for them.
 - `city_airports.gd`: airports, skyports and golf courses (M6): where they are from the seed, or by the spot a region preset gives (`site`, `near_cell`), the level ground (`level_ground`, asked by `CityGen.ground_height`), district styles by the runway, the road round the wall, and low buildings under the way in (`ceiling`).
+- `city_graveyard.gd` (`CityGraveyard`): the Undead's graveyards, one of the whole landmark districts: which districts are one (`here`), walls, gates, paths, mausoleum, chapel and tombs (`fill`), their addresses and the main gate; no drawing.
 - `city_golf.gd` (`CityGolf`): what is where on one golf course, from its seed: holes, ponds, bunkers, cart paths, driving range, clubhouse, the shape of the ground and where trees stand. `of(site)` gives a course; no drawing.
 - `land_survey.gd` (`LandSurvey`): keeps the airport search out of the way of the start: saves what was found for each city in `user://surveys/` (known by `key()`: the settings that matter, the scripts and Godot's version), reads the ones shipped with an export, and has the title search ahead (`prepare`, `take`). Also makes the city settings from the title's choices (`settings_now`).
 - `city_country.gd`: outside the city (M6): service stations beside the highways and single-lane mountain roads to one lone place; finds their way (`lane_of_station`, `lane_of_village`) and the villages near a spot (`villages_near`) and fills cells with no city (`plan`). `CityHighways._place_station` picks the spot on the highway.
@@ -145,6 +146,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_landmark_area_mesh.gd`: builds the parts of the whole landmark districts (timber houses, slum towers, fairground rides, container homes, refinery plant), one function each (M6).
 - `city_homes_mesh.gd`: builds the houses in yards (`game/city/city_homes.gd`): the suburb's single-storey ones with a garage, the Keys homes on stilts; yard, driveway, fence and collision too. Called by `city_blockout.gd`. Their trees are `CityFlora._yard`, the cars at home `CityClutter._drives`.
 - `city_garage_mesh.gd`: builds the garages: canopy, pumps, tall sign, shop and the open repair bay. Called by `city_blockout.gd`. Water garages too, pier and all (`_build_on_water`).
+- `city_graveyard_mesh.gd` (`CityGraveyardMesh`): builds a graveyard's wall, gates, tombs, chapel and mausoleum (called by `city_landmark_area_mesh.gd`), its bare trees (`trees`, by `city_flora.gd`) and its headstones, railings, lanterns and mist (`furnish`, by `city_clutter.gd`).
 - `city_golf_mesh.gd` (`CityGolfMesh`): builds each district's part of a golf course: ground, ponds, paths, hedge and pavement, clubhouse with carts, driving range, flags, lit tee signs, trees; also the cars on its forecourt.
 - `city_airport_mesh.gd`: builds each district's part of an airport or skyport (M6): runway, taxiways, wall and gates, terminal, hangars, control tower, landing pads, lights.
 - `city_waypoint.gd`: where you are heading (a spot clicked on a map, or an address): the beam (`waypoint_beam.gdshader`), and the route and pin for the maps.
@@ -168,7 +170,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_road_signs.gd`: which sign each approach to a junction gets, from what can really be driven there (`ways_on`), and signs along the road.
 - `street_plot.gd`: one district while those two fill it: what must stay clear (`is_free`), and putting things down (`put`). Stored in `CityCellData.dicStreet`, by 40 m square.
 - `street_things.gd`: draws the ones near the camera (one MultiMesh per kind, refilled as you move), and lets vehicles knock the loose ones over.
-- `street_models.gd`: the placeholders. `sign_face.gd`: flat shapes, arrows and letters for signs. `steam.gdshader` (+ `steam.gdshaderinc`): the steam.
+- `street_models.gd`: the placeholders. `sign_face.gd`: flat shapes, arrows and letters for signs. `steam.gdshader` (+ `steam.gdshaderinc`): the steam, and the graveyards' mist (`DIC_MIST`).
 - `street_settings.gd` (+ `street_settings.tres`): how much of everything, how far it is drawn, on phones too, and the knocking over.
 
 ## game/news/ (news events)

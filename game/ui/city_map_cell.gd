@@ -116,7 +116,15 @@ func _city(objData: CityCellData) -> void:
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		if objBlock.bolWet:
 			continue # Partly in the water: the land under it shows.
-		_fan(objBlock.pckPolygon, COL_PARK if objBlock.intType == CityCellData.BlockType.PARK else colBlock)
+		var bolGraves: bool = objData.intArea == CityLandmarkAreas.Area.GRAVEYARD
+		_fan(objBlock.pckPolygon, COL_PARK if objBlock.intType == CityCellData.BlockType.PARK or bolGraves else colBlock)
+		if not bolGraves:
+			continue
+		# A graveyard's paths, then what stands by them.
+		for bolPaths: bool in [true, false]:
+			for objLot: CityCellData.Lot in objBlock.arrLots:
+				if objLot.intPart >= 0 and (objLot.intPart == CityLandmarkAreas.Part.GRAVE_PATH) == bolPaths:
+					_fan(objLot.pckPolygon, COL_APRON if bolPaths else COL_BUILDING)
 
 
 ## The part of an airport or skyport (M6) in this district: its walled ground, runway, taxiway,
