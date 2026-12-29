@@ -42,8 +42,12 @@ static func load_shared() -> LoadoutSettings:
 	return resOut
 
 
-## Credits for a vehicle (CityPlayer.Mode), its parts added up if that is its price. INT_EARNED if it isn't for sale.
+## Credits for a vehicle (CityPlayer.Mode), its parts added up if that is its price, as it is for yours from the vehicle editor.
+## INT_EARNED if it isn't for sale.
 func price(intWhich: int) -> int:
+	if PlayerVehicles.is_own(intWhich):
+		var resOwn: VehicleRecipe = PlayerVehicles.recipe(intWhich)
+		return VehicleKit.cost(resOwn) if resOwn.bolForSale else INT_EARNED
 	var intPrice: int = pckPrices[intWhich] if intWhich < pckPrices.size() else INT_EARNED
 	if intPrice != INT_PARTS:
 		return intPrice

@@ -19,6 +19,8 @@ var nodDrive: OptionButton
 var nodHandling: OptionButton
 var arrHandling: Array[VehicleHandling] = []
 var nodLift: SpinBox
+var nodForSale: CheckBox
+var nodGoodFor: LineEdit
 var nodTraffic: CheckBox
 var nodEra: OptionButton
 var nodWhere: OptionButton
@@ -183,6 +185,19 @@ func _make_vehicle(nodColumn: VBoxContainer) -> void:
 	_note(nodColumn, "A pizza is 1 unit. The big box adds a quarter.")
 	nodCooling = _number(nodColumn, "Pizzas cool", spin(0.0, 2.0, 0.05, "times as fast"), func(fltValue: float) -> void: nodEditor.resRecipe.fltCooling = fltValue, true)
 	nodColumn.add_child(HSeparator.new())
+	nodForSale = CheckBox.new()
+	nodForSale.toggled.connect(func(bolOn: bool) -> void:
+		if not bolFilling:
+			nodEditor.resRecipe.bolForSale = bolOn
+			nodEditor.changed("", true))
+	nodColumn.add_child(nodForSale)
+	nodGoodFor = LineEdit.new()
+	nodGoodFor.placeholder_text = "Your own design."
+	nodGoodFor.text_changed.connect(func(strText: String) -> void:
+		nodEditor.resRecipe.strGoodFor = strText
+		nodEditor.changed("good for", true))
+	nodColumn.add_child(EditorPanel.row("Shop says", nodGoodFor, FLT_LABEL))
+	nodColumn.add_child(HSeparator.new())
 	nodTraffic = CheckBox.new()
 	nodTraffic.text = "In the city's traffic, once saved"
 	nodTraffic.toggled.connect(func(bolOn: bool) -> void:
@@ -321,6 +336,7 @@ func refresh() -> void:
 		var vc3Size: Vector3 = VehicleKit.measure(resRecipe)
 		nodSize.text = "%.2f m wide, %.2f m high, %.2f m long" % [vc3Size.x, vc3Size.y, vc3Size.z]
 	var bolCar: bool = resRecipe.intDrive == VehicleRecipe.Drive.CAR
+	_fill_shop(resRecipe)
 	nodTraffic.disabled = not bolCar
 	nodTraffic.text = "In the city's traffic, once saved" if bolCar else "Not for the traffic: only cars drive there"
 	nodTraffic.button_pressed = resRecipe.bolInTraffic and bolCar
@@ -338,6 +354,23 @@ func refresh() -> void:
 	arrColours[4].fill(resRecipe.bolOwnSecond, resRecipe.colSecond)
 	nodStripes.selected = resRecipe.intStripes + 1
 	bolFilling = false
+
+
+## Whether the shop has it, for how much, or why it can't.
+func _fill_shop(resRecipe: VehicleRecipe) -> void:
+	var bolGames: bool = nodEditor.strPath.begins_with(KitLibrary.STR_KIT) and KitLibrary.is_games(resRecipe.strName)
+	var bolCan: bool = PlayerVehicles.can_lend(resRecipe) and not bolGames
+	nodForSale.disabled = not bolCan
+	nodForSale.button_pressed = resRecipe.bolForSale and bolCan
+	nodGoodFor.editable = bolCan
+	if nodGoodFor.text != resRecipe.strGoodFor:
+		nodGoodFor.text = resRecipe.strGoodFor
+	if bolGames:
+		nodForSale.text = "The game's own: save a copy to sell it"
+	elif not bolCan:
+		nodForSale.text = "Not for the shop: no jetskis or microlights"
+	else:
+		nodForSale.text = "In the shop for %d credits, once saved" % VehicleKit.cost(resRecipe)
 
 
 func _fill_list(resRecipe: VehicleRecipe) -> void:

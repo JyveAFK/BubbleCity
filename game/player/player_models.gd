@@ -235,7 +235,8 @@ static func _kit_mesh(nodParent: Node3D, strName: String, mshOf: ArrayMesh, intP
 ## The paint one of those has under its stripes.
 static func paint_of(intMode: int) -> Color:
 	if PlayerVehicles.has(intMode):
-		return PlayerVehicles.recipe(intMode).colPaint
+		var resRecipe: VehicleRecipe = PlayerVehicles.recipe(intMode)
+		return resRecipe.colPaint if resRecipe.bolOwnPaint else TrafficModels.ARR_STRIPED[0] # As make() paints it.
 	return TrafficModels.ARR_STRIPED[ARR_STRIPED_PAINT[CityPlayer.DIC_STRIPED.keys().find(intMode)]]
 
 

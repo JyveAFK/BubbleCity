@@ -57,7 +57,7 @@ var fltPull: float = 0.0
 
 func _init() -> void:
 	for arrOf: Array[float] in [arrDamage, arrFuel, arrSmoke]:
-		arrOf.resize(CityPlayer.Mode.size())
+		arrOf.resize(PlayerVehicles.count())
 	arrDamage.fill(0.0)
 	arrFuel.fill(1.0)
 	arrSmoke.fill(0.0)
@@ -75,6 +75,8 @@ func setup(resNewSettings: WearSettings, nodPlayerIn: CityPlayer, nodDeliveryIn:
 # ---------------------------------------------------------------- for the dials, the phone and the garages
 
 static func has_engine(intMode: int) -> bool:
+	if PlayerVehicles.is_own(intMode) and PlayerVehicles.recipe(intMode).intDrive == VehicleRecipe.Drive.BICYCLE:
+		return false
 	return intMode != CityPlayer.Mode.FOOT and intMode != CityPlayer.Mode.BICYCLE
 
 
@@ -134,12 +136,23 @@ func can_boost(intMode: int) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"damage": arrDamage.duplicate(), "fuel": arrFuel.duplicate()}
+	# Yours from the vehicle editor by their files: their numbers change.
+	var dicOwn: Dictionary = {}
+	var dicFiles: Dictionary[int, String] = PlayerVehicles.own_files()
+	for intMode: int in dicFiles:
+		dicOwn[dicFiles[intMode]] = [arrDamage[intMode], arrFuel[intMode]]
+	return {"damage": arrDamage.slice(0, CityPlayer.Mode.size()), "fuel": arrFuel.slice(0, CityPlayer.Mode.size()), "own": dicOwn}
 
 
 func restore(dicSaved: Dictionary) -> void:
 	_read(dicSaved.get("damage", []), arrDamage, 100.0)
 	_read(dicSaved.get("fuel", []), arrFuel, 1.0)
+	var dicOwn: Dictionary = dicSaved.get("own", {})
+	for varFile: Variant in dicOwn:
+		var intMode: int = PlayerVehicles.own_by_file(str(varFile))
+		if intMode >= 0:
+			arrDamage[intMode] = clampf(float(dicOwn[varFile][0]), 0.0, 100.0)
+			arrFuel[intMode] = clampf(float(dicOwn[varFile][1]), 0.0, 1.0)
 
 
 static func _read(arrFrom: Array, arrInto: Array[float], fltMost: float) -> void:
@@ -168,7 +181,7 @@ func _physics_process(fltDelta: float) -> void:
 		nodPlayer.nodMicrolight.fltFuel = arrFuel[CityPlayer.Mode.MICROLIGHT] * nodPlayer.nodMicrolight.fltFuelSeconds
 		fltClimb = nodPlayer.nodMicrolight.fltEngineClimb
 		fltPull = nodPlayer.nodMicrolight.fltEngineSpeed
-		for intVehicle: int in CityPlayer.ARR_VEHICLES:
+		for intVehicle: int in CityPlayer.vehicles():
 			if nodPlayer._body(intVehicle) != null:
 				nodPlayer._body(intVehicle).connect("hit_wall", _on_hit_wall)
 		nodPlayer.vehicle_made.connect(func(intMade: int) -> void: nodPlayer._body(intMade).connect("hit_wall", _on_hit_wall))
@@ -276,7 +289,7 @@ func _crash(intMode: int, objHit: VehicleHit, bolTraffic: bool = false) -> void:
 func _process(fltDelta: float) -> void:
 	if nodPlayer == null or nodPlayer.nodWalker == null:
 		return
-	for intMode: int in CityPlayer.ARR_VEHICLES:
+	for intMode: int in CityPlayer.vehicles():
 		if nodPlayer._body(intMode) == null:
 			continue
 		if arrSmoke[intMode] <= 0.0 and not dicPuffs.has(intMode):
