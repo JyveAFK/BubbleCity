@@ -13,6 +13,8 @@ const FLT_SOLID: float = 45.0
 const FLT_TALL: float = 4.0
 ## The physics layer they are on (3): your vehicles run into it (CityPlayer), and nothing else does.
 const INT_LAYER: int = 4
+## For the car material's lamps: a crushed car, dark all over.
+const INT_WRECKED: int = 16
 ## Real headlights only this near, metres.
 const FLT_LIT: float = 90.0
 ## Out on the roads whatever the "Road vehicles" option says (TrafficModels.Kind).
@@ -124,6 +126,8 @@ func show_car(objCar: TrafficCar, fltSideways: float) -> void:
 
 ## Which of its lamps are lit, as traffic.gdshader has them.
 func _lamps(objCar: TrafficCar) -> int:
+	if objCar.bolWreck:
+		return INT_WRECKED
 	var intLamps: int = 1 if objCar.fltAccel < -0.8 or objCar.fltSpeed < 0.2 else 0
 	var intSide: int = 0
 	if objCar.fltHurt > 0.0:
@@ -146,6 +150,8 @@ func _show(objCar: TrafficCar, fltSideways: float, intLamps: int) -> void:
 		return
 	var trnAt: Transform3D = objCar.placed(fltSideways)
 	_arrPlaced[objCar] = trnAt
+	if objCar.bolWreck:
+		trnAt.basis = trnAt.basis.scaled_local(StreetThings.VC3_CRUSHED)
 	var mmsKind: MultiMesh = arrMulti[objCar.intKind]
 	if mmsKind.mesh == null:
 		_make_mesh(objCar.intKind)
@@ -166,7 +172,7 @@ func finish(fltDelta: float) -> void:
 		_pick()
 	for intI: int in range(arrLights.size()):
 		var objCar: TrafficCar = _arrLit[intI] if intI < _arrLit.size() else null
-		arrLights[intI].visible = objCar != null and _arrPlaced.has(objCar)
+		arrLights[intI].visible = objCar != null and _arrPlaced.has(objCar) and not objCar.bolWreck
 		if arrLights[intI].visible:
 			arrLights[intI].transform = _arrPlaced[objCar] * Transform3D(Basis.from_euler(Vector3(-0.09, 0.0, 0.0)), Vector3(0.0, 0.8, -objCar.fltHalf - 0.05))
 			arrLights[intI].light_energy = 5.0 * objCar.fltShown
@@ -178,7 +184,7 @@ func _pick() -> void:
 	var vc2Camera: Vector2 = nodTraffic.camera_at()
 	var arrNear: Array[TrafficCar] = []
 	for objCar: TrafficCar in nodTraffic.arrCars:
-		if objCar.vc2At.distance_to(vc2Camera) < FLT_LIT and not objCar.bolLeaving:
+		if objCar.vc2At.distance_to(vc2Camera) < FLT_LIT and not objCar.bolLeaving and not objCar.bolWreck:
 			arrNear.append(objCar)
 	arrNear.sort_custom(func(objA: TrafficCar, objB: TrafficCar) -> bool:
 		return objA.vc2At.distance_squared_to(vc2Camera) < objB.vc2At.distance_squared_to(vc2Camera))
@@ -221,7 +227,7 @@ func _physics_process(_fltDelta: float) -> void:
 		var objCar: TrafficCar = arrBodyOf[intI]
 		if objCar == null:
 			continue
-		if objCar.bolGone or objCar.bolLeaving:
+		if objCar.bolGone or objCar.bolLeaving or objCar.bolWreck:
 			arrBodyOf[intI] = null
 			_shape(intI).disabled = true
 			continue

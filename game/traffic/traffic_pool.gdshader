@@ -10,7 +10,7 @@ uniform float strength = 0.1;
 varying flat float there;
 
 void vertex() {
-	there = INSTANCE_CUSTOM.z;
+	there = int(INSTANCE_CUSTOM.y + 0.5) >= 16 ? 0.0 : INSTANCE_CUSTOM.z; // A crushed car has none.
 }
 
 void fragment() {

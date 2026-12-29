@@ -3,7 +3,7 @@ shader_type spatial;
 // which part it is (TrafficModels.Part): painted parts take the car's paint instead, unless COLOR.a is 0: then
 // the vehicle has a paint of its own, in COLOR (KitColours).
 // The instance's custom data: which paint; the brake lights (1) plus the indicators (2 left, 4 right)
-// plus the police lights (8); how much of the car is there (it fades in and out in dots); its stripes (CarStripes.Kind).
+// plus the police lights (8), or a crushed car, black and with no lights (16); how much of the car is there (it fades in and out in dots); its stripes (CarStripes.Kind).
 
 #include "res://game/world/colour.gdshaderinc"
 #include "res://game/traffic/car_stripes.gdshaderinc"
@@ -48,6 +48,10 @@ void fragment() {
 	if ((part == 1 || part == 8) && stripe == 0 && COLOR.a < 0.5) {
 		body = to_linear(COLOR.rgb);
 	}
+	bool wrecked = (lamps & 16) != 0;
+	if (wrecked) {
+		body *= 0.3;
+	}
 	ALBEDO = scene_colour(body);
 	ROUGHNESS = 0.35;
 	METALLIC = part == 1 && stripe == 0 ? 0.3 : 0.0;
@@ -73,7 +77,7 @@ void fragment() {
 	} else if (part >= 10) {
 		lit = inside_glow;
 	}
-	EMISSION = scene_colour(body * lit);
+	EMISSION = wrecked ? vec3(0.0) : scene_colour(body * lit);
 	if (there < 0.99) {
 		vec2 at = floor(FRAGCOORD.xy);
 		if (fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))) > there) {

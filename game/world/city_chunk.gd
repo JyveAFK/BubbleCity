@@ -57,6 +57,9 @@ static var fltRangeShare: float = 1.0
 ## The wet road's parameters by name (set_wet, set_rain_cover), for the material once it is made.
 static var dicWet: Dictionary[String, Variant] = {}
 
+## A thing's solid box has its middle this near to where it stands, along the ground, metres: a car's leans with the kerb.
+const FLT_SAME_SPOT: float = 0.4
+
 var vc2iCell: Vector2i
 var objData: CityCellData
 var nodDebug: Node3D
@@ -68,6 +71,8 @@ var dicMeshes: Dictionary[String, ArrayMesh] = {}
 ## The collision triangles' corners, kept until the collision is made.
 var pckCollision: PackedVector3Array = PackedVector3Array()
 var nodBody: StaticBody3D
+## What is solid about the things on the streets (CityCellData.pckStreetSolid), once the collision is made.
+var shpStreet: ConcavePolygonShape3D
 ## The meshes that stop being drawn some way off, and how far that is before fltRangeShare.
 var dicRanges: Dictionary[GeometryInstance3D, float] = {}
 ## Rough memory this chunk's meshes and collision hold, bytes (for the streamer's cache).
@@ -108,7 +113,7 @@ func setup(objDataIn: CityCellData, dicSurfacesIn: Dictionary) -> void:
 	make_materials()
 	if dicSurfacesIn.has("collision"):
 		pckCollision = dicSurfacesIn["collision"]
-	intBytes = dicSurfacesIn["bytes"]
+	intBytes = int(dicSurfacesIn["bytes"]) + objData.pckStreetSolid.size() * 24
 	dicSurfaces = dicSurfacesIn
 	dicMeshes = dicSurfaces["meshes"]
 	arrSteps.assign(dicMeshes.keys())
@@ -255,7 +260,7 @@ func _add_debug() -> void:
 
 ## True once the collision is made (or if the cell has none).
 func has_collision() -> bool:
-	return nodBody != null or pckCollision.is_empty()
+	return nodBody != null or (pckCollision.is_empty() and objData.pckStreetSolid.is_empty())
 
 
 ## Makes the cell's collision: one static body with the roads, kerbs, islands, seawall and
@@ -263,16 +268,40 @@ func has_collision() -> bool:
 func make_collision() -> void:
 	if has_collision():
 		return
-	var shpFaces: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
-	shpFaces.backface_collision = true
-	shpFaces.set_faces(pckCollision)
 	nodBody = StaticBody3D.new()
 	nodBody.name = "Collision"
+	if not pckCollision.is_empty():
+		_add_faces(pckCollision)
+	if not objData.pckStreetSolid.is_empty():
+		shpStreet = _add_faces(objData.pckStreetSolid)
+	add_child(nodBody)
+	pckCollision = PackedVector3Array()
+
+
+func _add_faces(pckFaces: PackedVector3Array) -> ConcavePolygonShape3D:
+	var shpFaces: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+	shpFaces.backface_collision = true
+	shpFaces.set_faces(pckFaces)
 	var nodShape: CollisionShape3D = CollisionShape3D.new()
 	nodShape.shape = shpFaces
 	nodBody.add_child(nodShape)
-	add_child(nodBody)
-	pckCollision = PackedVector3Array()
+	return shpFaces
+
+
+## Something on the streets that stood at vc3At, from the cell's corner, has been wrecked: it is no longer solid.
+func clear_solid(vc3At: Vector3) -> void:
+	var pckAll: PackedVector3Array = objData.pckStreetSolid
+	for intI: int in range(0, pckAll.size(), StreetPlot.INT_BOX):
+		var vc3Mid: Vector3 = Vector3.ZERO
+		for intK: int in range(StreetPlot.INT_BOX):
+			vc3Mid += pckAll[intI + intK]
+		vc3Mid /= float(StreetPlot.INT_BOX)
+		if Vector2(vc3Mid.x - vc3At.x, vc3Mid.z - vc3At.z).length_squared() > FLT_SAME_SPOT * FLT_SAME_SPOT:
+			continue
+		objData.pckStreetSolid = pckAll.slice(0, intI) + pckAll.slice(intI + StreetPlot.INT_BOX)
+		if shpStreet != null:
+			shpStreet.set_faces(objData.pckStreetSolid)
+		return
 
 
 ## A rough size of the surface arrays (and the collision, which is built from them).

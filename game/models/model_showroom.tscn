@@ -753,6 +753,11 @@ script = ExtResource("2_slot")
 strModelId = "kit/body_tanker"
 bolAllowOverride = false
 
+[node name="KitBodyTank" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/body_tank"
+bolAllowOverride = false
+
 [node name="KitBodyBigWheelBike" type="Node3D" parent="Slots"]
 script = ExtResource("2_slot")
 strModelId = "kit/body_big_wheel_bike"

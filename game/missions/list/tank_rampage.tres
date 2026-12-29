@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "tank_rampage"
+fltWeight = 0.7
+fltHourFrom = 22.0
+fltHourTo = 4.5
+strShort = "Borrow a tank"
+strWhat = "The Greenskins have a tank out in {place}. Only what is wrecked in here goes on the bill."
+intReach = 1
+vc2Far = Vector2(300, 900)
+intComes = 2
+intFaction = 3
+intNeeds = 1
+intJob = 3
+intPickup = 2
+intBill = 12000
+fltMinutes = 6.0
+intLend = 23
+strLend = "res://game/kit/recipes/tank.tres"
+fltVehicleDamage = 0.1
+fltCaused = 2.0
+bolWrecks = true
+intBonus = 400
+intStanding = 5
+strJobTitle = "Borrow our tank"
+strAsk = "The landlords of {place} won't pay us, so we are sending them a bill of our own. You get the tank, you flatten the place. Everyone has been told to stay indoors."
+strLoaded = "Bring the tank with your phone and drive it through {place}. Go right over the cars. Everything you wreck goes on the bill."
+strDone = "Paid in full"
