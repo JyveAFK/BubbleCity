@@ -91,7 +91,7 @@ static func _side_view(intKind: int) -> ArrayMesh:
 			pckFlat.append(Vector2(pckPoints[intI].z, -pckPoints[intI].y))
 			var bolPainted: bool = roundi(pckParts[intI].x) == TrafficModels.Part.PAINT
 			pckUvs.append(pckSpots[intI] if bolPainted and roundi(pckParts[intI].y) == 1 else Vector2(-1.0, -9.0))
-			pckLook.append(Color(pckColours[intI], 0.5 if bolPainted else 1.0))
+			pckLook.append(Color(pckColours[intI], 1.0 if not bolPainted else 0.5 if pckColours[intI].a > 0.5 else 0.25))
 	var arrOut: Array = []
 	arrOut.resize(Mesh.ARRAY_MAX)
 	arrOut[Mesh.ARRAY_VERTEX] = pckFlat

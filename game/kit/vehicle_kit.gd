@@ -4,20 +4,26 @@ extends RefCounted
 ## body has mounts, named spots where they go. The bodies are in KitBodies, the rest in KitParts, and any of them can be
 ## your own model (OwnModels: ids "kit/body_coupe", "kit/wheel_road"...). How to make your own: docs/OWN_MODELS.md.
 ##
+## What a part costs is in KitCosts, and a vehicle's total is cost() here. Which vehicles and parts there are: KitLibrary.
+##
 ## All of it becomes one mesh for each recipe, once, while loading, so the traffic costs as much to draw as before.
 
 const STR_ID: String = "kit/"
 const STR_BODY: String = "body_"
 ## In your own body, empties with this in front are the mounts: "Mount_Engine".
 const STR_MOUNT: String = "Mount_"
-const STR_MOUNTS: String = "Hood,Engine,Roof,Roof_Front,Rack,Back_Window,Porthole,Wing,Side,Bumper_Front,Bumper_Back,Mirror,Lamp,Tail,Indicator_Front,Indicator_Back,Sign"
+const STR_MOUNTS: String = "Hood,Engine,Roof,Roof_Front,Rack,Back_Window,Porthole,Wing,Side,Bumper_Front,Bumper_Back,Mirror,Lamp,Tail,Indicator_Front,Indicator_Back,Sign,Nose,Seat,Bars,Exhaust,Glow,Pad_Front,Pad_Back,Sail,Propeller"
 ## The axles, front to back, for up to eight wheels. A motorbike's have no "_R" and "_L".
 const STR_AXLES: Array[String] = ["Wheel_Front", "Wheel_Mid", "Wheel_Mid2", "Wheel_Back"]
+
+## On the microlight the sail stays put while all below it swings, and the propeller turns.
+enum Moves { ALL, STILL, SAIL, PROPELLER }
 
 const TRN_MIRROR: Transform3D = Transform3D(Basis(Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0)), Vector3.ZERO)
 
 ## Measured once for each recipe.
 static var dicSizes: Dictionary[VehicleRecipe, Vector3] = {}
+static var dicWarned: Dictionary[String, bool] = {}
 
 
 # ---------------------------------------------------------------- whole vehicles
@@ -30,31 +36,65 @@ static func mesh(resRecipe: VehicleRecipe, matCar: Material) -> ArrayMesh:
 	return _joined(arrAll)
 
 
-## All of it but the wheels.
-static func body(resRecipe: VehicleRecipe, matCar: Material) -> ArrayMesh:
-	var dicMounts: Dictionary[String, Transform3D] = mounts(resRecipe.strBody)
+## All of it but the wheels, or only what moves together in it (Moves).
+static func body(resRecipe: VehicleRecipe, matCar: Material, intOnly: int = Moves.ALL) -> ArrayMesh:
 	var arrAll: Array[ArrayMesh] = []
+	for arrPiece: Array in pieces(resRecipe, matCar):
+		if intOnly == Moves.ALL or intOnly == moves_of(resRecipe, arrPiece[0]):
+			arrAll.append(moved(arrPiece[1], arrPiece[2]))
+	return _joined(arrAll)
+
+
+## Which of Moves a piece belongs to, by its number in pieces().
+static func moves_of(resRecipe: VehicleRecipe, intFitting: int) -> int:
+	if intFitting >= 0 and resRecipe.arrFittings[intFitting].strPart.begins_with("sail"):
+		return Moves.SAIL
+	if intFitting >= 0 and resRecipe.arrFittings[intFitting].strPart.begins_with("propeller"):
+		return Moves.PROPELLER
+	return Moves.STILL
+
+
+## The body and each part on it: [which of arrFittings (-1: the body), its mesh, where it is]. A part on both sides comes twice.
+static func pieces(resRecipe: VehicleRecipe, matCar: Material) -> Array[Array]:
+	var dicMounts: Dictionary[String, Transform3D] = mounts(resRecipe.strBody)
+	var trnLift: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, resRecipe.fltLift, 0.0))
+	var arrOut: Array[Array] = []
 	var mshBody: ArrayMesh = part(STR_BODY + resRecipe.strBody, matCar)
 	if mshBody != null:
-		arrAll.append(mshBody)
-	for resFitting: KitFitting in resRecipe.arrFittings:
+		arrOut.append([-1, KitColours.of_recipe(mshBody, resRecipe), trnLift])
+	for intI: int in range(resRecipe.arrFittings.size()):
+		var resFitting: KitFitting = resRecipe.arrFittings[intI]
 		if resFitting == null or resFitting.strPart == "":
 			continue
-		var mshPart: ArrayMesh = part(resFitting.strPart, matCar)
 		var arrSpots: Array[Transform3D] = spots(dicMounts, resFitting.strMount)
 		if arrSpots.is_empty():
-			push_warning("[VehicleKit] %s: the body %s has no mount %s for its %s" % [resRecipe.strName, resRecipe.strBody, resFitting.strMount, resFitting.strPart])
+			_warn("%s: the body %s has no mount %s for its %s" % [resRecipe.strName, resRecipe.strBody, resFitting.strMount, resFitting.strPart])
+			continue
+		var mshPart: ArrayMesh = part(resFitting.strPart, matCar)
 		if mshPart == null:
 			continue
-		for trnSpot: Transform3D in arrSpots:
-			arrAll.append(moved(mshPart, trnSpot * resFitting.placed()))
-	return moved(_joined(arrAll), Transform3D(Basis.IDENTITY, Vector3(0.0, resRecipe.fltLift, 0.0)))
+		mshPart = KitColours.of_part(mshPart, resFitting.colOwn) if resFitting.bolOwnColour else KitColours.of_recipe(mshPart, resRecipe)
+		for trnAt: Transform3D in places(resFitting, arrSpots):
+			arrOut.append([intI, mshPart, trnLift * trnAt])
+	return arrOut
+
+
+## Where a fitting's parts are, on the spots of its mount.
+static func places(resFitting: KitFitting, arrSpots: Array[Transform3D]) -> Array[Transform3D]:
+	var arrOut: Array[Transform3D] = []
+	for trnSpot: Transform3D in arrSpots:
+		arrOut.append(resFitting.placed_on(trnSpot))
+	if resFitting.bolBothSides and arrOut.size() == 1:
+		arrOut.append(TRN_MIRROR * arrOut[0])
+	return arrOut
 
 
 ## Its wheels: [name ("WheelFrontL"), where the hub is, its mesh round the hub].
 static func wheels(resRecipe: VehicleRecipe, matCar: Material) -> Array[Array]:
 	var dicMounts: Dictionary[String, Transform3D] = mounts(resRecipe.strBody)
 	var arrOut: Array[Array] = []
+	if resRecipe.strWheel == "":
+		return arrOut
 	for strAxle: String in STR_AXLES:
 		var bolFront: bool = strAxle == STR_AXLES[0]
 		var strWheel: String = resRecipe.strWheel if bolFront or resRecipe.strBackWheel == "" else resRecipe.strBackWheel
@@ -63,6 +103,7 @@ static func wheels(resRecipe: VehicleRecipe, matCar: Material) -> Array[Array]:
 		var mshWheel: ArrayMesh = part(strWheel, matCar)
 		if mshWheel == null:
 			continue
+		mshWheel = KitColours.of_part(mshWheel, resRecipe.colRims) if resRecipe.bolOwnRims else KitColours.of_recipe(mshWheel, resRecipe)
 		var fltAcross: float = fltRadius * 2.0 / KitParts.FLT_WHEEL_ACROSS
 		var basSize: Basis = Basis.from_scale(Vector3(fltWide / KitParts.FLT_WHEEL_WIDE, fltAcross, fltAcross))
 		var arrSpots: Array[Transform3D] = spots(dicMounts, strAxle)
@@ -78,16 +119,49 @@ static func wheels(resRecipe: VehicleRecipe, matCar: Material) -> Array[Array]:
 ## Its width, height and length, metres. The width is without the mirrors and what else sticks out.
 static func size(resRecipe: VehicleRecipe) -> Vector3:
 	if not dicSizes.has(resRecipe):
-		var mshAll: ArrayMesh = mesh(resRecipe, null)
-		var aabbAll: AABB = mshAll.get_aabb()
-		var fltHalf: float = 0.0
-		var mshBody: ArrayMesh = part(STR_BODY + resRecipe.strBody, null)
-		if mshBody != null:
-			fltHalf = mshBody.get_aabb().size.x * 0.5
-		for arrWheel: Array in wheels(resRecipe, null):
-			fltHalf = maxf(fltHalf, absf((arrWheel[1] as Vector3).x) + (arrWheel[2] as ArrayMesh).get_aabb().size.x * 0.5)
-		dicSizes[resRecipe] = Vector3(fltHalf * 2.0, aabbAll.end.y, maxf(aabbAll.end.z, -aabbAll.position.z) * 2.0)
+		dicSizes[resRecipe] = measure(resRecipe)
 	return dicSizes[resRecipe]
+
+
+## The same, measured now: for one that is being changed.
+static func measure(resRecipe: VehicleRecipe) -> Vector3:
+	var aabbAll: AABB = mesh(resRecipe, null).get_aabb()
+	var fltHalf: float = 0.0
+	var mshBody: ArrayMesh = part(STR_BODY + resRecipe.strBody, null)
+	if mshBody != null:
+		fltHalf = mshBody.get_aabb().size.x * 0.5
+	for arrWheel: Array in wheels(resRecipe, null):
+		fltHalf = maxf(fltHalf, absf((arrWheel[1] as Vector3).x) + (arrWheel[2] as ArrayMesh).get_aabb().size.x * 0.5)
+	return Vector3(fltHalf * 2.0, aabbAll.end.y, maxf(aabbAll.end.z, -aabbAll.position.z) * 2.0)
+
+
+# ---------------------------------------------------------------- what it costs
+
+## How many of each part it has: {"wheel_road": 4, "body_coupe": 1}. A part on both sides is two.
+static func count_parts(resRecipe: VehicleRecipe) -> Dictionary[String, int]:
+	var dicOut: Dictionary[String, int] = {STR_BODY + resRecipe.strBody: 1}
+	var dicMounts: Dictionary[String, Transform3D] = mounts(resRecipe.strBody)
+	for resFitting: KitFitting in resRecipe.arrFittings:
+		if resFitting != null and resFitting.strPart != "":
+			var arrPlaces: Array[Transform3D] = places(resFitting, spots(dicMounts, resFitting.strMount))
+			if not arrPlaces.is_empty():
+				dicOut[resFitting.strPart] = dicOut.get(resFitting.strPart, 0) + arrPlaces.size()
+	if resRecipe.strWheel != "":
+		for strAxle: String in STR_AXLES:
+			var intWheels: int = spots(dicMounts, strAxle).size()
+			var strWheel: String = resRecipe.strWheel if strAxle == STR_AXLES[0] or resRecipe.strBackWheel == "" else resRecipe.strBackWheel
+			if intWheels > 0:
+				dicOut[strWheel] = dicOut.get(strWheel, 0) + intWheels
+	return dicOut
+
+
+## All its parts together, credits (KitCosts).
+static func cost(resRecipe: VehicleRecipe) -> int:
+	var intTotal: int = 0
+	var dicParts: Dictionary[String, int] = count_parts(resRecipe)
+	for strPart: String in dicParts:
+		intTotal += KitCosts.shared().cost_of(strPart) * dicParts[strPart]
+	return intTotal
 
 
 # ---------------------------------------------------------------- parts and mounts
@@ -99,10 +173,17 @@ static func part(strPart: String, matCar: Material) -> ArrayMesh:
 		return mshOut
 	mshOut = kit_part(strPart)
 	if mshOut == null:
-		push_warning("[VehicleKit] There is no part %s, in the kit or among your models (user_models/scenes/%s%s.glb)" % [strPart, STR_ID, strPart])
+		_warn("There is no part %s, in the kit or among your models (user_models/scenes/%s%s.glb)" % [strPart, STR_ID, strPart])
 		return null
 	mshOut.surface_set_material(0, matCar)
 	return mshOut
+
+
+## Says something once: the vehicle editor puts the same vehicle together over and over.
+static func _warn(strText: String) -> void:
+	if not dicWarned.has(strText):
+		dicWarned[strText] = true
+		push_warning("[VehicleKit] " + strText)
 
 
 ## The kit's own part, or null if there is none by this name.
@@ -114,6 +195,8 @@ static func kit_part(strPart: String) -> ArrayMesh:
 		KitBodies.build(objTool, strPart.trim_prefix(STR_BODY))
 		objTool.generate_normals()
 		return objTool.commit()
+	if strPart.begins_with(STR_BODY) and KitCraft.DIC_MOUNTS.has(strPart.trim_prefix(STR_BODY)):
+		return KitCraft.make(strPart.trim_prefix(STR_BODY))
 	return KitParts.make(strPart)
 
 
@@ -121,6 +204,8 @@ static func kit_part(strPart: String) -> ArrayMesh:
 static func part_names() -> PackedStringArray:
 	var pckOut: PackedStringArray = PackedStringArray()
 	for strBody: String in KitBodies.DIC_SHAPES:
+		pckOut.append(STR_BODY + strBody)
+	for strBody: String in KitCraft.DIC_MOUNTS:
 		pckOut.append(STR_BODY + strBody)
 	pckOut.append_array(KitParts.names())
 	return pckOut
@@ -131,6 +216,8 @@ static func mounts(strBody: String) -> Dictionary[String, Transform3D]:
 	var dicOut: Dictionary[String, Transform3D] = {}
 	if KitBodies.DIC_SHAPES.has(strBody):
 		dicOut = KitBodies.mounts(strBody)
+	elif KitCraft.DIC_MOUNTS.has(strBody):
+		dicOut = KitCraft.mounts(strBody)
 	var nodOwn: Node3D = ModelOverride.instantiate_override(STR_ID + STR_BODY + strBody)
 	if nodOwn == null:
 		return dicOut
@@ -150,6 +237,9 @@ static func mounts(strBody: String) -> Dictionary[String, Transform3D]:
 ## one is the right one's if the body has only that, and the other way round.
 static func spots(dicMounts: Dictionary[String, Transform3D], strMount: String) -> Array[Transform3D]:
 	var arrOut: Array[Transform3D] = []
+	if strMount == "":
+		arrOut.append(Transform3D.IDENTITY)
+		return arrOut
 	if dicMounts.has(strMount):
 		arrOut.append(dicMounts[strMount] * TRN_MIRROR if strMount.ends_with("_L") else dicMounts[strMount])
 		return arrOut

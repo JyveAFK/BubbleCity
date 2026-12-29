@@ -602,7 +602,7 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 			continue
 		var objCar: TrafficCar = _make_car(intBand, resBand, intKind)
 		if TrafficModels.has_recipe(objCar.intKind):
-			objCar.intStripes = CarStripes.pick(objGraph.fltBaseX + vc2Spot.x, objGraph.fltBaseZ + vc2Spot.y)
+			objCar.intStripes = TrafficModels.stripes_of(objCar.intKind, objGraph.fltBaseX + vc2Spot.x, objGraph.fltBaseZ + vc2Spot.y)
 		objCar.objChased = objChased
 		objCar.bolRacing = bolRace
 		objCar.intLane = intLane

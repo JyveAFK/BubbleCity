@@ -1,0 +1,55 @@
+# The vehicle editor
+
+Puts vehicles together from the parts of the vehicle kit and your own, and saves them to use later. Open
+`game/kit/editor/vehicle_editor.tscn` in Godot and press **F6**. Nothing in the game leads to it.
+
+## Making a vehicle
+
+1. **New** and pick what drives it, or **Open** one there is.
+2. Click parts on the left. A body or a set of wheels takes the place of the one there is; anything else goes on its usual mount, or on top if the
+   body has none for it.
+3. Click a part on the vehicle (or in the list on the right) to choose it. Drag it, or drag one of its arrows, marked right, up and back. A part
+   on both sides moves on both. The **Part** tab has the same in numbers, with turning, size, colour, and which mount it is on.
+4. Give it a name in the **Vehicle** tab and press **Save**.
+
+Drag the background to look round, use the wheel to come closer, and the buttons at the bottom to see it from the side, front, back or top. Seen from the
+side a part moves back and up, from above right and back.
+
+| Keys | |
+| --- | --- |
+| Ctrl+Z, Ctrl+Y | undo, redo |
+| Ctrl+D | another of the chosen part |
+| Delete | remove it |
+| Ctrl+S | save |
+
+**Save** writes `game/kit/vehicles/<name>.tres`. With a new name it makes a new file and keeps the old one. **Save a copy** adds a number to the name.
+Saving one of the game's own (the coupe, say) asks first, as it changes it in the traffic and the shop. To delete one of yours, delete its file in Godot.
+
+## What drives it
+
+**Driven as** picks the controller: car, hoverbike, jetski, microlight, bicycle or motorbike. **Drives like** picks another handling file for the same
+controller, such as `wedge.tres` for a car. The motorbike is the bicycle's controller with its own, `game/player/handling/motorbike.tres`.
+
+Any body goes with any controller, so a coupe without wheels driven as a hoverbike is a flying car. Raise or lower it with **Raised by**.
+
+**Drive** takes it to the test track as it is, saved or not. **Esc** there comes back.
+
+**In the city's traffic** adds a saved car to the ordinary traffic, as often as **How common** says. Only cars: the rest have nobody to drive them there.
+
+## Costs
+
+Every part has one cost in credits, wherever it is used, so changing it changes every vehicle that has it. Change it in the **Part** tab, or all of them in
+**Costs**, which also adds up every saved vehicle. They are saved at once, in `game/kit/kit_costs.tres`. A part on both sides counts twice, and four wheels
+four times. A part of yours says "no cost yet" until you give it one.
+
+Nothing in the game uses these totals yet: what the start of a shift asks for a vehicle is still in `game/loadout/loadout_settings.tres`.
+
+## Colours
+
+Paint, trim, headlights and rims for the whole vehicle, and a colour for any one part, each picked by name or from the picker and shown in words and as a
+number. "As it comes" leaves it alone. A stripe pattern can be fixed too, or left to the traffic.
+
+## Your own parts
+
+Files in `user_models/scenes/kit/` show up by themselves the next time the editor runs, sorted by how their names start: `body_`, `wheel_`, `engine_`,
+`lamp_`, `rack_`, `wing_`, `bumper_`, `seat_` and so on. How to make them: [OWN_MODELS.md](OWN_MODELS.md).

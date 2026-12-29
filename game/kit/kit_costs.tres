@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="KitCosts" format=3]
+
+[ext_resource type="Script" path="res://game/kit/kit_costs.gd" id="1_21p3a"]
+
+[resource]
+script = ExtResource("1_21p3a")
+dicCosts = Dictionary[String, int]({
+"body_bicycle": 25,
+"body_coupe": 910,
+"body_cruiser_van": 1110,
+"body_fastback": 805,
+"body_hoverbike": 1835,
+"body_jetski": 995,
+"body_lifted_van": 1160,
+"body_microlight": 1405,
+"body_motorbike": 510,
+"body_two_door": 330,
+"body_wagon": 410,
+"body_wedge": 2750,
+"bumper": 30,
+"bumper_chrome": 45,
+"bumper_heavy": 70,
+"cowl": 60,
+"engine_block": 350,
+"exhaust": 45,
+"fairing": 70,
+"glow_strip": 25,
+"handlebars": 20,
+"hover_pad": 300,
+"indicator": 5,
+"lamp_square": 20,
+"lamp_tail": 15,
+"lamp_twin": 30,
+"light_bar": 80,
+"mirror": 10,
+"porthole": 35,
+"propeller": 120,
+"rack_cargo": 90,
+"rack_rails": 60,
+"saddle": 10,
+"sail": 900,
+"scoop_hood": 40,
+"scoop_side": 35,
+"seat": 40,
+"slats": 45,
+"wheel_offroad": 75,
+"wheel_race": 90,
+"wheel_road": 40,
+"wheel_spoked": 15,
+"wing_lip": 40,
+"wing_posts": 80,
+"wing_race": 150
+})

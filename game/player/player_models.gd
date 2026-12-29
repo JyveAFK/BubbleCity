@@ -140,33 +140,86 @@ static func car() -> Node3D:
 	return nodRoot
 
 
-## The coupe, the wedge and the vans, from the vehicle kit (VehicleKit), with wheels that turn and the pizza sign on
-## the roof. Body and wheels are MultiMeshes of one, because that is how traffic.gdshader is told the paint and the stripes.
+## The coupe, the wedge and the vans, from the vehicle kit (VehicleKit), with wheels that turn and the pizza sign on the roof.
 static func striped(intMode: int) -> Node3D:
-	var intKind: int = CityPlayer.DIC_STRIPED[intMode]
-	var resRecipe: VehicleRecipe = TrafficModels.recipe(intKind)
-	var matCar: ShaderMaterial = TrafficDraw.make_car_material()
-	var nodRoot: Node3D = Node3D.new()
-	nodRoot.name = CityPlayer.title_of(intMode).to_pascal_case()
 	var intPaint: int = TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size() + ARR_STRIPED_PAINT[CityPlayer.DIC_STRIPED.keys().find(intMode)]
-	_kit_mesh(nodRoot, "Body", VehicleKit.body(resRecipe, matCar), intPaint)
+	var nodRoot: Node3D = from_recipe(TrafficModels.recipe(CityPlayer.DIC_STRIPED[intMode]), intPaint)
+	nodRoot.name = CityPlayer.title_of(intMode).to_pascal_case()
+	fit_stripes(nodRoot, CarStripes.Kind.CLASSIC)
+	return nodRoot
+
+
+## Any vehicle of the kit to drive, with the parts its controller moves: wheels that turn, and on a microlight the sail over
+## the swinging pod and the propeller. A rider and a pizza box if the body has a place for them, the pizza sign if it is a car.
+## The meshes are MultiMeshes of one, because that is how traffic.gdshader is told the paint and the stripes.
+## intPaint: which of the traffic's paints, for one without its own.
+static func from_recipe(resRecipe: VehicleRecipe, intPaint: int) -> Node3D:
+	var matCar: ShaderMaterial = TrafficDraw.make_car_material()
+	var dicMounts: Dictionary[String, Transform3D] = VehicleKit.mounts(resRecipe.strBody)
+	var vc3Lift: Vector3 = Vector3(0.0, resRecipe.fltLift, 0.0)
+	var nodRoot: Node3D = Node3D.new()
+	nodRoot.name = "KitVehicle"
+	var nodHolder: Node3D = nodRoot
+	if resRecipe.intDrive == VehicleRecipe.Drive.MICROLIGHT:
+		var vc3Hang: Vector3 = (dicMounts["Sail"].origin if dicMounts.has("Sail") else KitCraft.VC3_HANG) + vc3Lift
+		var nodTrike: Node3D = Node3D.new()
+		nodTrike.name = "Trike"
+		nodTrike.position = vc3Hang
+		nodRoot.add_child(nodTrike)
+		nodHolder = Node3D.new()
+		nodHolder.name = "Pod"
+		nodHolder.position = -vc3Hang
+		nodTrike.add_child(nodHolder)
+		_kit_mesh(nodRoot, "Wing", VehicleKit.body(resRecipe, matCar, VehicleKit.Moves.SAIL), intPaint)
+		_kit_mesh(nodHolder, "Body", VehicleKit.body(resRecipe, matCar, VehicleKit.Moves.STILL), intPaint)
+		_kit_propellers(nodHolder, resRecipe, matCar, intPaint)
+	else:
+		_kit_mesh(nodRoot, "Body", VehicleKit.body(resRecipe, matCar), intPaint)
 	for arrWheel: Array in VehicleKit.wheels(resRecipe, matCar):
 		var nodWheel: Node3D = Node3D.new()
 		nodWheel.name = arrWheel[0]
 		nodWheel.position = arrWheel[1]
-		nodRoot.add_child(nodWheel)
+		nodHolder.add_child(nodWheel)
 		_kit_mesh(nodWheel, "Mesh", arrWheel[2], intPaint)
-	fit_stripes(nodRoot, CarStripes.Kind.CLASSIC)
-	var vc3Size: Vector3 = TrafficModels.size_of(intKind)
-	var vc3Sign: Vector3 = Vector3(0.0, vc3Size.y, 0.3)
-	for trnSign: Transform3D in VehicleKit.spots(VehicleKit.mounts(resRecipe.strBody), "Sign"):
-		vc3Sign = trnSign.origin + Vector3(0.0, 0.11 + resRecipe.fltLift, 0.0)
-	_box(nodRoot, "Sign", vc3Sign, Vector3(0.7, 0.22, 0.2), COL_CAP, 1.5)
-	_headlight(nodRoot, Vector3(0.0, 0.75, -vc3Size.z * 0.5 - 0.1), 75.0, 7.0, 34.0)
+	fit_stripes(nodRoot, maxi(resRecipe.intStripes, CarStripes.Kind.NONE))
+	var vc3Size: Vector3 = VehicleKit.size(resRecipe)
+	if resRecipe.intDrive == VehicleRecipe.Drive.CAR:
+		var vc3Sign: Vector3 = Vector3(0.0, vc3Size.y, 0.3)
+		for trnSign: Transform3D in VehicleKit.spots(dicMounts, "Sign"):
+			vc3Sign = trnSign.origin + Vector3(0.0, 0.11, 0.0) + vc3Lift
+		_box(nodRoot, "Sign", vc3Sign, Vector3(0.7, 0.22, 0.2), COL_CAP, 1.5)
+	if dicMounts.has("Delivery"):
+		_box(nodHolder, "Delivery", dicMounts["Delivery"].origin + vc3Lift, Vector3(0.44, 0.34, 0.42), COL_JACKET)
+	if dicMounts.has("Rider"):
+		var vc3Seat: Vector3 = dicMounts["Rider"].origin + vc3Lift
+		var vc3Hand: Vector3 = (dicMounts["Hands_R"].origin + vc3Lift) if dicMounts.has("Hands_R") else vc3Seat + Vector3(0.28, 0.15, -0.65)
+		_rider(nodHolder, vc3Seat, vc3Hand, dicMounts["Feet"].origin.y + resRecipe.fltLift if dicMounts.has("Feet") else vc3Seat.y - 0.55)
+	var vc3Light: Vector3 = (dicMounts["Headlight"].origin + vc3Lift) if dicMounts.has("Headlight") else Vector3(0.0, 0.75, -vc3Size.z * 0.5 - 0.1)
+	if resRecipe.intDrive == VehicleRecipe.Drive.BICYCLE:
+		_headlight(nodHolder, vc3Light, 32.0, 3.0, 30.0)
+	else:
+		_headlight(nodHolder, vc3Light, 75.0, 7.0, 34.0)
 	return nodRoot
 
 
+## The propellers of a microlight, each on a pivot. MicrolightController turns the first.
+static func _kit_propellers(nodParent: Node3D, resRecipe: VehicleRecipe, matCar: ShaderMaterial, intPaint: int) -> void:
+	for arrPiece: Array in VehicleKit.pieces(resRecipe, matCar):
+		if VehicleKit.moves_of(resRecipe, arrPiece[0]) != VehicleKit.Moves.PROPELLER:
+			continue
+		var trnAt: Transform3D = arrPiece[2]
+		var nodPropeller: Node3D = Node3D.new()
+		nodPropeller.name = "Propeller"
+		nodPropeller.transform = Transform3D(Basis(trnAt.basis.get_rotation_quaternion()), trnAt.origin)
+		nodParent.add_child(nodPropeller)
+		var mshBlades: ArrayMesh = VehicleKit.moved(arrPiece[1], nodPropeller.transform.affine_inverse() * trnAt)
+		_kit_mesh(nodPropeller, "Blades", mshBlades, intPaint)
+		_blur(nodPropeller, mshBlades.get_aabb().size.x * 0.505)
+
+
 static func _kit_mesh(nodParent: Node3D, strName: String, mshOf: ArrayMesh, intPaint: int) -> void:
+	if mshOf.get_surface_count() == 0:
+		return
 	var nodMesh: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	nodMesh.name = strName
 	nodMesh.multimesh = TrafficDraw.make_copies(mshOf, 1)
@@ -241,21 +294,7 @@ static func microlight() -> Node3D:
 	nodPropeller.position = Vector3(0.0, 1.05, 0.78)
 	nodPod.add_child(nodPropeller)
 	_box(nodPropeller, "Blades", Vector3.ZERO, Vector3(1.7, 0.13, 0.04), COL_DARK.lightened(0.15))
-	# What is seen of it spinning fast: MicrolightController fades it in.
-	var mshBlur: CylinderMesh = CylinderMesh.new()
-	mshBlur.top_radius = 0.86
-	mshBlur.bottom_radius = 0.86
-	mshBlur.height = 0.005
-	var matBlur: StandardMaterial3D = StandardMaterial3D.new()
-	matBlur.albedo_color = Color(0.85, 0.85, 0.85, 0.0)
-	matBlur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mshBlur.material = matBlur
-	var nodBlur: MeshInstance3D = MeshInstance3D.new()
-	nodBlur.name = "PropellerBlur"
-	nodBlur.mesh = mshBlur
-	nodBlur.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-	nodBlur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	nodPropeller.add_child(nodBlur)
+	_blur(nodPropeller, 0.86)
 	_rider(nodPod, Vector3(0.0, 0.95, -0.1), Vector3(0.3, vc3Bar.y, vc3Bar.z), 0.5)
 	_headlight(nodPod, Vector3(0.0, 0.7, -1.75), 90.0, 7.0, 34.0)
 	_box(nodPod, "Lamp", Vector3(0.0, 0.66, -1.68), Vector3(0.3, 0.1, 0.04), COL_HEADLIGHT, 4.0)
@@ -375,6 +414,24 @@ static func _wheel(nodParent: Node3D, strName: String, vc3At: Vector3, fltRadius
 	for intI: int in range(3):
 		var nodSpoke: MeshInstance3D = _box(nodWheel, "Spoke", Vector3.ZERO, Vector3(fltWidth * 0.5, fltRadius * 1.7, 0.04), COL_METAL)
 		nodSpoke.rotation = Vector3(PI * float(intI) / 3.0, 0.0, 0.0)
+
+
+## What is seen of a propeller spinning fast: MicrolightController fades it in.
+static func _blur(nodPropeller: Node3D, fltRadius: float) -> void:
+	var mshBlur: CylinderMesh = CylinderMesh.new()
+	mshBlur.top_radius = fltRadius
+	mshBlur.bottom_radius = fltRadius
+	mshBlur.height = 0.005
+	var matBlur: StandardMaterial3D = StandardMaterial3D.new()
+	matBlur.albedo_color = Color(0.85, 0.85, 0.85, 0.0)
+	matBlur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mshBlur.material = matBlur
+	var nodBlur: MeshInstance3D = MeshInstance3D.new()
+	nodBlur.name = "PropellerBlur"
+	nodBlur.mesh = mshBlur
+	nodBlur.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	nodBlur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nodPropeller.add_child(nodBlur)
 
 
 ## A sitting rider: hips at vc3Seat, hands at vc3Hand (mirrored), feet at height fltFootY.

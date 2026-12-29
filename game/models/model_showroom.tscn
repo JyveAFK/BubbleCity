@@ -552,3 +552,83 @@ bolAllowOverride = false
 script = ExtResource("2_slot")
 strModelId = "kit/wing_race"
 bolAllowOverride = false
+
+[node name="KitWheelSpoked" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/wheel_spoked"
+bolAllowOverride = false
+
+[node name="KitCowl" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/cowl"
+bolAllowOverride = false
+
+[node name="KitExhaust" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/exhaust"
+bolAllowOverride = false
+
+[node name="KitFairing" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/fairing"
+bolAllowOverride = false
+
+[node name="KitGlowStrip" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/glow_strip"
+bolAllowOverride = false
+
+[node name="KitHandlebars" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/handlebars"
+bolAllowOverride = false
+
+[node name="KitHoverPad" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/hover_pad"
+bolAllowOverride = false
+
+[node name="KitPropeller" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/propeller"
+bolAllowOverride = false
+
+[node name="KitSaddle" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/saddle"
+bolAllowOverride = false
+
+[node name="KitSail" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/sail"
+bolAllowOverride = false
+
+[node name="KitSeat" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/seat"
+bolAllowOverride = false
+
+[node name="KitBodyHoverbike" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/body_hoverbike"
+bolAllowOverride = false
+
+[node name="KitBodyJetski" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/body_jetski"
+bolAllowOverride = false
+
+[node name="KitBodyMicrolight" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/body_microlight"
+bolAllowOverride = false
+
+[node name="KitBodyBicycle" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/body_bicycle"
+bolAllowOverride = false
+
+[node name="KitBodyMotorbike" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/body_motorbike"
+bolAllowOverride = false

@@ -14,11 +14,16 @@ extends Node3D
 ## Hits work the same way: open Hits on the top node, then one of the three in its list, and drag the points of its
 ## two graphs (HitFeel). Bump into a wall and the top right shows the angle, the speed and what came of it.
 ##
+## The vehicle editor's Drive button comes here too, with its vehicle (resTry) as one more: = changes to it, Esc goes back.
+##
 ## Everything in the scene can be moved, copied or deleted in the editor. The road is a Path3D (drag
 ## its points); the lake is the Water node, whose flat mesh says where there is water.
 
 ## The key for each, by CityPlayer.Mode less one: 6 and 7 are the crashes and the steering.
-const ARR_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_8, KEY_9, KEY_0, KEY_MINUS]
+const ARR_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL]
+## The vehicle editor's vehicle, after the CityPlayer.Modes; and which of those each VehicleRecipe.Drive is like.
+const INT_TRY: int = 10
+const ARR_LIKE: Array[int] = [CityPlayer.Mode.CAR, CityPlayer.Mode.HOVERBIKE, CityPlayer.Mode.JETSKI, CityPlayer.Mode.MICROLIGHT, CityPlayer.Mode.BICYCLE, CityPlayer.Mode.BICYCLE]
 ## How often the files are looked at for changes, seconds.
 const FLT_LOOK_EVERY: float = 0.5
 ## Below this height it has fallen off the edge, metres.
@@ -48,11 +53,15 @@ const FLT_CAM_PITCH: float = -0.2
 @export var nodStartWater: Marker3D
 @export var nodWater: MeshInstance3D
 
-## By CityPlayer.Mode; nothing on foot.
-var arrBodies: Array[Node3D] = [null, null, null, null, null, null, null, null, null, null]
-var arrHandling: Array[VehicleHandling] = [null, null, null, null, null, null, null, null, null, null]
+## The vehicle editor's vehicle, or null.
+static var resTry: VehicleRecipe = null
+
+## By CityPlayer.Mode, then INT_TRY; nothing on foot.
+var arrBodies: Array[Node3D] = [null, null, null, null, null, null, null, null, null, null, null]
+var arrHandling: Array[VehicleHandling] = [null, null, null, null, null, null, null, null, null, null, null]
 ## When each file was last saved.
-var arrSaved: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var arrSaved: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var arrVehicles: Array[int] = CityPlayer.ARR_VEHICLES.duplicate()
 var intMode: int = CityPlayer.Mode.CAR
 var fltFastest: float = 0.0
 var fltLookWait: float = 0.0
@@ -81,8 +90,12 @@ func _ready() -> void:
 	for resFeel: HitFeel in resHits.arrFeels:
 		arrHitsSaved.append(_file_time(resFeel.resource_path))
 	HitFeels.resShared = resHits
-	arrHandling = [null, resBicycle, resHoverbike, resCar, resJetski, resMicrolight, resCoupe, resWedge, resBigVan, resOffRoader]
-	for intI: int in CityPlayer.ARR_VEHICLES:
+	arrHandling = [null, resBicycle, resHoverbike, resCar, resJetski, resMicrolight, resCoupe, resWedge, resBigVan, resOffRoader, null]
+	if resTry != null:
+		arrHandling[INT_TRY] = resTry.handling()
+		arrVehicles.append(INT_TRY)
+		intStartIn = INT_TRY
+	for intI: int in arrVehicles:
 		_make_vehicle(intI)
 	nodCamera = Camera3D.new()
 	nodCamera.far = 2000.0
@@ -92,9 +105,18 @@ func _ready() -> void:
 	drive(intStartIn)
 
 
+## The CityPlayer.Mode a vehicle is driven as and looked at like: its own, or what the editor's vehicle is like.
+func _like(intWhich: int) -> int:
+	return ARR_LIKE[resTry.intDrive] if intWhich == INT_TRY else intWhich
+
+
+func _title(intWhich: int) -> String:
+	return resTry.strName if intWhich == INT_TRY else CityPlayer.title_of(intWhich)
+
+
 func _make_vehicle(intWhich: int) -> void:
 	var nodBody: Node3D = null
-	match intWhich:
+	match _like(intWhich):
 		CityPlayer.Mode.BICYCLE:
 			nodBody = BicycleController.new()
 		CityPlayer.Mode.HOVERBIKE:
@@ -108,23 +130,48 @@ func _make_vehicle(intWhich: int) -> void:
 			(nodBody as MicrolightController).cbWaterHeight = water_height
 		_:
 			nodBody = CarController.new()
-	nodBody.name = CityPlayer.title_of(intWhich).to_pascal_case()
+	nodBody.name = "FromTheEditor" if intWhich == INT_TRY else CityPlayer.title_of(intWhich).to_pascal_case()
 	var nodRolling: CarController = nodBody as CarController
 	if nodRolling != null:
 		nodRolling.bolMakeCamera = false
 		nodRolling.bolPlayerControlled = false
 		nodRolling.bolUseOverride = true
 	if arrHandling[intWhich] == null:
-		push_error("[VehicleTest] No settings file for the %s" % CityPlayer.STR_NAMES[intWhich])
+		push_error("[VehicleTest] No settings file for the %s" % _title(intWhich))
 	else:
 		arrHandling[intWhich].apply_to(nodBody)
 		arrSaved[intWhich] = _saved_at(intWhich)
-	nodBody.add_child(OwnModels.player(intWhich))
+	if intWhich == INT_TRY:
+		nodBody.add_child(_dress(nodBody))
+	else:
+		nodBody.add_child(OwnModels.player(intWhich))
 	nodBody.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	arrBodies[intWhich] = nodBody
 	nodBody.connect("hit_wall", _on_hit_wall)
 	add_child(nodBody)
+	if intWhich == INT_TRY and nodBody is HoverBikeController and _is_big():
+		(nodBody as HoverBikeController).nodShape.position.y = VehicleKit.size(resTry).y * 0.5
 	_away(intWhich)
+
+
+## The editor's vehicle has a body well beyond the size of what its controller is made for: a car on the hoverbike's, say.
+func _is_big() -> bool:
+	return VehicleKit.size(resTry).x > 1.4
+
+
+## The model of the editor's vehicle, and its controller told how big it is.
+func _dress(nodBody: Node3D) -> Node3D:
+	var vc3Size: Vector3 = VehicleKit.size(resTry)
+	if nodBody is CarController:
+		(nodBody as CarController).fltWheelRadius = resTry.fltWheelRadius
+	elif not nodBody is MicrolightController and _is_big():
+		nodBody.set("vc3Size", vc3Size)
+	var nodModel: Node3D = PlayerModels.from_recipe(resTry, TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size())
+	for strPart: String in ["Rider", "Headlight"]:
+		var nodPart: Node3D = nodModel.find_child(strPart, true, false) as Node3D
+		if nodPart != null:
+			nodPart.visible = strPart == "Rider"
+	return nodModel
 
 
 ## Out of sight, and nothing bumps into it (a body that isn't processed leaves the physics).
@@ -139,17 +186,17 @@ func drive(intWhich: int) -> void:
 	intMode = intWhich
 	arrBodies[intMode].visible = true
 	arrBodies[intMode].process_mode = Node.PROCESS_MODE_INHERIT
-	if intMode == CityPlayer.Mode.JETSKI:
+	if _like(intMode) == CityPlayer.Mode.JETSKI:
 		(arrBodies[intMode] as JetskiController).set_live(true)
 	restart()
 
 
 ## Back to the start, stopped.
 func restart() -> void:
-	var trnStart: Transform3D = (nodStartWater if intMode == CityPlayer.Mode.JETSKI else nodStart).global_transform
+	var trnStart: Transform3D = (nodStartWater if _like(intMode) == CityPlayer.Mode.JETSKI else nodStart).global_transform
 	arrBodies[intMode].call("teleport", trnStart)
 	fltCamYaw = trnStart.basis.get_euler().y
-	fltCamDistance = CityPlayer.ARR_CAM_DISTANCE[intMode]
+	fltCamDistance = _cam_distance()
 	fltFastest = 0.0
 	objSteer.reset()
 
@@ -166,7 +213,7 @@ func _physics_process(fltDelta: float) -> void:
 	var fltThrottle: float = Input.get_axis("move_back", "move_forward")
 	var fltSteer: float = objSteer.steer("move_left", "move_right", arrHandling[intMode], fltDelta)
 	var bolFast: bool = Input.is_action_pressed("move_fast")
-	match intMode:
+	match _like(intMode):
 		CityPlayer.Mode.HOVERBIKE:
 			var nodHoverbike: HoverBikeController = arrBodies[intMode] as HoverBikeController
 			nodHoverbike.fltThrottle = fltThrottle
@@ -205,7 +252,7 @@ func _unhandled_key_input(evInput: InputEvent) -> void:
 	if evKey == null or not evKey.pressed or evKey.echo:
 		return
 	var intSlot: int = ARR_KEYS.find(evKey.physical_keycode)
-	if intSlot >= 0:
+	if intSlot >= 0 and arrVehicles.has(intSlot + 1):
 		drive(intSlot + 1)
 	elif evKey.physical_keycode == KEY_6:
 		GameSettings.intCrashes = (GameSettings.intCrashes + 1) % resHits.arrFeels.size() # Not saved.
@@ -214,7 +261,11 @@ func _unhandled_key_input(evInput: InputEvent) -> void:
 	elif evInput.is_action_pressed("city_unstick"):
 		restart()
 	elif evInput.is_action_pressed("city_pause"):
-		get_tree().quit()
+		if resTry == null:
+			get_tree().quit()
+		else:
+			resTry = null
+			get_tree().change_scene_to_file(VehicleEditor.STR_SCENE)
 
 
 # ---------------------------------------------------------------- the settings files
@@ -229,7 +280,7 @@ static func _file_time(strPath: String) -> int:
 
 ## Reads a file again if it has been saved since, and passes it on to the vehicle.
 func _look_for_changes() -> void:
-	for intI: int in CityPlayer.ARR_VEHICLES:
+	for intI: int in arrVehicles:
 		if arrHandling[intI] == null:
 			continue
 		var intSaved: int = _saved_at(intI)
@@ -282,15 +333,21 @@ func _process(fltDelta: float) -> void:
 	_update_ui(fltDelta)
 
 
+## Further off behind something long.
+func _cam_distance() -> float:
+	var fltUsual: float = CityPlayer.ARR_CAM_DISTANCE[_like(intMode)]
+	return maxf(fltUsual, VehicleKit.size(resTry).z * 1.3 + 2.0) if intMode == INT_TRY else fltUsual
+
+
 ## The game's chase camera, without looking round: the same distances and heights.
 func _follow(fltDelta: float) -> void:
 	var trnBody: Transform3D = arrBodies[intMode].get_global_transform_interpolated()
 	var fltTop: float = arrBodies[intMode].get("fltMaxSpeed")
 	var fltShare: float = clampf(velocity().length() / maxf(fltTop, 0.1), 0.0, 1.0)
 	fltCamYaw = lerp_angle(fltCamYaw, atan2(trnBody.basis.z.x, trnBody.basis.z.z), 1.0 - exp(-4.0 * fltDelta))
-	fltCamDistance = lerpf(fltCamDistance, CityPlayer.ARR_CAM_DISTANCE[intMode] + CityPlayer.ARR_CAM_FAST[intMode] * fltShare,
+	fltCamDistance = lerpf(fltCamDistance, _cam_distance() + CityPlayer.ARR_CAM_FAST[_like(intMode)] * fltShare,
 		1.0 - exp(-3.0 * fltDelta))
-	var vc3Target: Vector3 = trnBody.origin + Vector3.UP * CityPlayer.ARR_CAM_HEIGHT[intMode]
+	var vc3Target: Vector3 = trnBody.origin + Vector3.UP * CityPlayer.ARR_CAM_HEIGHT[_like(intMode)]
 	var basView: Basis = Basis.from_euler(Vector3(FLT_CAM_PITCH, fltCamYaw, 0.0))
 	nodCamera.global_transform = Transform3D(basView, vc3Target + basView.z * fltCamDistance)
 
@@ -325,9 +382,10 @@ func _update_ui(fltDelta: float) -> void:
 	var fltSide: float = absf(vc3Velocity.dot(arrBodies[intMode].global_basis.x))
 	nodSpeed.text = "%.0f km/h  (%.1f m/s)\nfastest %.0f km/h  ·  sliding sideways %.0f km/h" % [vc3Velocity.length() * 3.6,
 		vc3Velocity.length(), fltFastest * 3.6, fltSide * 3.6]
-	var strExtra: String = "\nSpace: thruster   Ctrl: slide" if intMode == CityPlayer.Mode.HOVERBIKE else ""
-	if intMode == CityPlayer.Mode.MICROLIGHT:
+	var strExtra: String = "\nSpace: thruster   Ctrl: slide" if _like(intMode) == CityPlayer.Mode.HOVERBIKE else ""
+	if _like(intMode) == CityPlayer.Mode.MICROLIGHT:
 		strExtra = " (the engine)\nS: nose up, brake   W: nose down, roll"
-	nodInfo.text = "%s  (%s)\n1 bicycle   2 hoverbike   3 car   4 jetski   5 microlight\n8 coupe   9 wedge   0 big van   - 4WD van\nW A S D: drive   Shift: boost%s\n6: crashes, now %s   7: steering keys, now %s\nBackspace: back to the start   Esc: quit\n\n%s" % [
-		CityPlayer.title_of(intMode), arrHandling[intMode].resource_path.get_file() if arrHandling[intMode] != null else "no file",
-		strExtra, HitFeel.current().strName, GameSettings.STR_STEERING_NAMES[GameSettings.intSteering], strMessage if fltMessage > 0.0 else ""]
+	nodInfo.text = "%s  (%s)\n1 bicycle   2 hoverbike   3 car   4 jetski   5 microlight\n8 coupe   9 wedge   0 big van   - 4WD van\nW A S D: drive   Shift: boost%s\n6: crashes, now %s   7: steering keys, now %s\nBackspace: back to the start   Esc: %s\n\n%s" % [
+		_title(intMode), arrHandling[intMode].resource_path.get_file() if arrHandling[intMode] != null else "no file",
+		strExtra, HitFeel.current().strName, GameSettings.STR_STEERING_NAMES[GameSettings.intSteering],
+		"quit" if resTry == null else "back to the vehicle editor   =: the one from there", strMessage if fltMessage > 0.0 else ""]

@@ -39,8 +39,8 @@ const STR_PATH: String = "res://game/traffic/traffic_settings.tres"
 @export_range(1.0, 60.0, 1.0) var fltFadeMinutes: float = 10.0
 @export var arrBands: Array[TrafficBand] = []
 
-## More kinds of ordinary car and van, made from the vehicle kit: duplicate a recipe in game/kit/recipes/, change it
-## and add it here (VehicleRecipe).
+## More kinds of ordinary car and van, made from the vehicle kit (VehicleRecipe). The ones you make in the vehicle editor
+## don't need to be here: tick "In the city's traffic" there.
 @export var arrMoreVehicles: Array[VehicleRecipe] = []
 
 @export_group("Looks")
