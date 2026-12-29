@@ -7,9 +7,10 @@ extends Resource
 const STR_PATH: String = "res://game/world/delivery_settings.tres"
 
 @export_group("Orders")
-## How many orders wait at the pizza place to choose from: as many as your box holds, if that is more
-## (PizzaBox.intCarries).
+## How many orders wait at the pizza place to choose from: as many as you have room for (CourierKit.room), but at least
+## the first number and at most the second. Others come in as you take them.
 @export_range(1, 6) var intOffers: int = 4
+@export_range(1, 20) var intMostOffers: int = 8
 ## How far from the pizza place an address may be, metres in a straight line.
 @export var fltNear: float = 250.0
 @export var fltFar: float = 1500.0
@@ -69,5 +70,5 @@ func pay_now(objOrder: DeliveryOrder) -> Vector2i:
 ## a box that keeps it warm (PizzaBox.fltCooling).
 func age(objOrder: DeliveryOrder, fltDelta: float, fltShare: float = 1.0) -> void:
 	objOrder.fltTaken += fltDelta
-	if objOrder.fltQuality > fltColdest:
+	if objOrder.resItem.bolCools and objOrder.fltQuality > fltColdest:
 		objOrder.fltQuality = maxf(objOrder.fltQuality - fltCooling * fltShare * fltDelta / 60.0, fltColdest)

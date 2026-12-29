@@ -26,7 +26,7 @@ const STR_ON: Array[String] = ["on foot", "on the bicycle", "on the hoverbike", 
 	"in the coupe", "in the wedge", "in the big van", "in the 4WD van"]
 ## What each is good for, by CityPlayer.Mode, "" for the ones that need no words.
 const STR_GOOD_FOR: Array[String] = ["", "", "", "", "", "", "A quicker car.", "The fastest car, with little room.",
-	"Slower, with the most room.", "Off-road: hills, kerbs and floods."]
+	"Slower, with plenty of room.", "Off-road: hills, kerbs and floods."]
 const FLT_LIST: float = 414.0
 ## The list on the right while configuring, or picking trinkets.
 const FLT_LONG_LIST: float = 392.0
@@ -252,7 +252,7 @@ func _fitted_text(intLoadout: int, resIn: PizzaBox) -> String:
 		var resFitted: VehicleUpgrade = objKit.upgrade_in(intShown, intLoadout, intPlace)
 		if resFitted != null:
 			strOut += ", %s" % resFitted.strName.to_lower()
-	return strOut if strOut != "" else ", %s" % resIn.about(objKit.resSettings.extra(intShown))
+	return strOut if strOut != "" else ", %s" % resIn.about(objKit.resSettings.room_on(intShown, resIn))
 
 
 func _name_upgrades(bolShown: bool) -> void:
@@ -315,8 +315,7 @@ func _state_of(intWhich: int) -> String:
 
 
 func _about(bolMine: bool) -> String:
-	var intExtra: int = objKit.resSettings.extra(intShown)
-	var strRoom: String = " Room for %d %s than the box holds." % [absi(intExtra), "more" if intExtra > 0 else "fewer"] if intExtra != 0 else ""
+	var strRoom: String = " Carries %s; a pizza is 1." % CargoItem.units_text(objKit.resSettings.carries(intShown))
 	return ("%s%s\n%s" % [PlayerVehicles.good_for(intShown) if PlayerVehicles.has(intShown) else STR_GOOD_FOR[intShown], strRoom, _terms(bolMine)]).strip_edges()
 
 
@@ -340,7 +339,7 @@ func _name_box(nodRow: Button, resBox: PizzaBox, bolShown: bool) -> void:
 		return
 	var bolFitted: bool = objKit.box_in(intShown, objKit.dicPicked[intShown]) == resBox
 	var strGap: String = ", " if resBox.intPeople < 0 else "\n" + STR_NOT_PICKED
-	nodRow.text = "%s%s:  %s%s%s" % [STR_PICKED if bolFitted else STR_NOT_PICKED, _do_text(bolFitted, objKit.owns_box(resBox), resBox.intPeople, resBox.intPrice), resBox.strName, strGap, resBox.about(objKit.resSettings.extra(intShown))]
+	nodRow.text = "%s%s:  %s%s%s" % [STR_PICKED if bolFitted else STR_NOT_PICKED, _do_text(bolFitted, objKit.owns_box(resBox), resBox.intPeople, resBox.intPrice), resBox.strName, strGap, resBox.about(objKit.resSettings.room_on(intShown, resBox))]
 	nodRow.disabled = not objKit.owns_box(resBox) and (not objKit.is_open(resBox.intPeople) or nodDelivery.intCredits < resBox.intPrice)
 
 

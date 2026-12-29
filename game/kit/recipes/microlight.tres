@@ -50,3 +50,4 @@ fltBackWidth = 0.12
 bolOwnPaint = true
 colPaint = Color(0.1, 0.55, 0.6, 1)
 fltWeight = 220.0
+intCarries = 4

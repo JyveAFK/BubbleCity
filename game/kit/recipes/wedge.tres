@@ -53,6 +53,7 @@ script = ExtResource("1_recipe")
 strName = "wedge"
 strBody = "wedge"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("bumper_on_bumper_front"), SubResource("bumper_on_bumper_back"), SubResource("mirror_on_mirror"), SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("scoop_side_on_side"), SubResource("wing_race_on_wing")])
+intCarries = 8
 strWheel = "wheel_race"
 fltWheelRadius = 0.31
 fltWheelWidth = 0.26

@@ -1,13 +1,13 @@
 class_name PizzaBox
 extends Resource
-## One kind of pizza box to fit to a vehicle: how many orders it holds and how fast they cool in it.
+## One kind of pizza box to fit to a vehicle: how much room it adds to the vehicle's and how fast pizzas cool in it.
 ## The kinds there are stand in game/loadout/loadout_settings.tres (LoadoutSettings.arrBoxes).
 
 ## What the saved game calls it: don't change it once there are saves.
 @export var strId: String = ""
 @export var strName: String = ""
-## Orders it holds.
-@export_range(1, 9) var intCarries: int = 3
+## The vehicle's room with this box, as a multiple of its own (VehicleRecipe.carries): 1.25 is a quarter more.
+@export_range(0.25, 4.0, 0.05) var fltRoom: float = 1.0
 ## How fast a pizza cools in it, as a multiple of DeliverySettings.fltCooling.
 @export_range(0.0, 2.0, 0.05) var fltCooling: float = 1.0
 ## Credits, once: then it can go in any loadout of any vehicle. 0: yours from the start.
@@ -19,11 +19,11 @@ extends Resource
 @export var bolBands: bool = false
 
 
-## "holds 4, pizzas cool 50% slower". intExtra: how many more the vehicle has room for (LoadoutSettings.extra).
-func about(intExtra: int = 0) -> String:
+## "holds 5 units, pizzas cool 50% slower". intHolds: the vehicle's room with it (LoadoutSettings.room_on).
+func about(intHolds: int) -> String:
 	var strCools: String = "pizzas cool as usual"
 	if fltCooling < 1.0:
 		strCools = "pizzas cool %.0f%% slower" % ((1.0 - fltCooling) * 100.0)
 	elif fltCooling > 1.0:
 		strCools = "pizzas cool %.0f%% faster" % ((fltCooling - 1.0) * 100.0)
-	return "holds %d, %s" % [maxi(intCarries + intExtra, 1), strCools]
+	return "holds %s, %s" % [CargoItem.units_text(intHolds), strCools]

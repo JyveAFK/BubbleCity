@@ -60,6 +60,7 @@ strName = "fat tyre bike"
 strBody = "street_fat"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_twin_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("seat_on_seat"), SubResource("handlebars_on_bars"), SubResource("engine_block_on_engine"), SubResource("exhaust_on_exhaust"), SubResource("mirror_on_mirror")])
 intDrive = 5
+intCarries = 8
 strWheel = "wheel_offroad"
 fltWheelRadius = 0.38
 fltWheelWidth = 0.22

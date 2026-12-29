@@ -60,6 +60,7 @@ script = ExtResource("1_recipe")
 strName = "desert hauler"
 strBody = "desert_hauler"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("engine_bare_on_engine"), SubResource("antenna_on_antenna"), SubResource("exhaust_on_roof"), SubResource("bumper_heavy_on_bumper_front")])
+intCarries = 60
 strWheel = "wheel_tractor"
 fltWheelRadius = 0.78
 fltWheelWidth = 0.58

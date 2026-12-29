@@ -51,6 +51,7 @@ script = ExtResource("1_recipe")
 strName = "long buggy"
 strBody = "long_buggy"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("antenna_on_antenna"), SubResource("tank_side_on_side"), SubResource("engine_block_on_engine"), SubResource("scoop_hood_on_roof")])
+intCarries = 12
 strWheel = "wheel_tractor"
 fltWheelRadius = 0.64
 fltWheelWidth = 0.46

@@ -29,6 +29,7 @@ strName = "bicycle"
 strBody = "bicycle"
 arrFittings = Array[ExtResource("1_mjoyh")]([SubResource("Resource_ohs3k"), SubResource("Resource_7js8r"), SubResource("Resource_7u384"), SubResource("Resource_gb6u0")])
 intDrive = 4
+intCarries = 4
 strWheel = "wheel_spoked"
 fltWheelRadius = 0.34
 fltWheelWidth = 0.05

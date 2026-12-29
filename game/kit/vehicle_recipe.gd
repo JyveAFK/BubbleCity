@@ -19,6 +19,8 @@ const STR_DRIVES: Array[String] = ["Car", "Hoverbike", "Jetski", "Microlight", "
 const STR_HANDLING: Array[String] = ["car", "hoverbike", "jetski", "microlight", "bicycle", "motorbike"]
 const STR_BODIES: String = "coupe,cruiser_van,fastback,lifted_van,two_door,wagon,wedge,hoverbike,jetski,microlight,bicycle,motorbike,fat_sports,long_buggy,hauler,armoured_truck,crew_pickup,offroad_coupe,small_truck,armoured_carrier,six_wheel_van,rover_buggy,giant_camper,tiny_car,interceptor,open_buggy,salt_racer,armoured_coupe,long_hood,stretched_van,raised_camper,engine_racer,dragster,desert_hauler,tanker,big_wheel_bike,street_fat,scrambler,sleek_bike,light_bike,jet_bike,jet_pod"
 const STR_HANDLING_FOLDER: String = "res://game/player/handling/"
+## The units each kind of vehicle has room for unless intCarries says otherwise, in the order of Drive.
+const INT_USUAL_ROOM: Array[int] = [20, 6, 6, 4, 4, 6]
 ## intStripes: whatever the traffic or the player picks.
 const INT_ANY_STRIPES: int = -1
 
@@ -34,6 +36,8 @@ const INT_ANY_STRIPES: int = -1
 @export var intDrive: Drive = Drive.CAR
 ## How it drives, for the same kind of controller: coupe.tres, say. Empty: the usual one for intDrive.
 @export var resHandling: VehicleHandling = null
+## The units it has room for with an ordinary box: a pizza takes 1 (CargoItem). 0: the usual for intDrive (carries).
+@export_range(0, 1000) var intCarries: int = 0
 
 @export_group("Wheels")
 ## Empty: none.
@@ -87,6 +91,11 @@ func copy() -> VehicleRecipe:
 			arrOwn.append(resFitting.duplicate() as KitFitting)
 	resOut.arrFittings = arrOwn
 	return resOut
+
+
+## The units it has room for, before its box adds any.
+func carries() -> int:
+	return intCarries if intCarries > 0 else INT_USUAL_ROOM[intDrive]
 
 
 ## How it drives: its own choice if that suits its controller, else the usual one.

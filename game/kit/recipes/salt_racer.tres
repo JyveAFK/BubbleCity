@@ -45,6 +45,7 @@ script = ExtResource("1_recipe")
 strName = "salt racer"
 strBody = "salt_racer"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_twin_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("antenna_on_antenna"), SubResource("engine_block_on_side"), SubResource("scoop_hood_on_roof")])
+intCarries = 4
 strWheel = "wheel_disc"
 fltWheelRadius = 0.52
 fltWheelWidth = 0.34

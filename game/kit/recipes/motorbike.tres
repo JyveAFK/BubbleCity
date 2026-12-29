@@ -59,6 +59,7 @@ strName = "motorbike"
 strBody = "motorbike"
 arrFittings = Array[ExtResource("1_q188a")]([SubResource("Resource_8wo2c"), SubResource("Resource_06k07"), SubResource("Resource_7cc14"), SubResource("Resource_qdt45"), SubResource("Resource_5wdy3"), SubResource("Resource_utq5u"), SubResource("Resource_dqd0i"), SubResource("Resource_lp627"), SubResource("Resource_qoiqd"), SubResource("Resource_ykwkc")])
 intDrive = 5
+intCarries = 6
 strWheel = "wheel_race"
 fltWheelWidth = 0.13
 fltBackWidth = 0.19
