@@ -9,11 +9,11 @@ extends RefCounted
 
 ## HEAD is only a heading, and has no key. RANGE is a Vector2: at least and at most. NEWS picks missions with news, VEHICLE a vehicle (with
 ## "yours": also those from the vehicle editor), TRINKET a trinket. LONG is a text of a few lines. GOODS has no key: it fills in the settings
-## of what you carry from one of the goods (CargoItem).
-enum Kind { HEAD, TICK, PICK, NUMBER, RANGE, HOUR, TEXT, LONG, NEWS, VEHICLE, TRINKET, GOODS }
+## of what you carry from one of the goods (CargoItem). PARTS picks the missions a whole shift is made of, in order.
+enum Kind { HEAD, TICK, PICK, NUMBER, RANGE, HOUR, TEXT, LONG, NEWS, VEHICLE, TRINKET, GOODS, PARTS }
 
 const STR_TABS: Array[String] = ["When", "The city", "The job", "Reward", "Words"]
-const STR_COMES: Array[String] = ["By itself, as one of the night's news", "When other news is on", "By phone: somebody rings"]
+const STR_COMES: Array[String] = ["By itself, as one of the night's news", "When other news is on", "By phone: somebody rings", "As a shift begins, for all of it", "Only as part of a whole shift"]
 const STR_REACHES: Array[String] = ["The whole city", "One district", "A district and those next to it", "Two districts out", "Three districts out"]
 
 const ARR_ROWS: Array[Dictionary] = [
@@ -67,6 +67,8 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 1, "kind": Kind.NUMBER, "key": "fltFuel", "name": "Fuel costs", "from": 0.0, "to": 10.0, "by": 0.1, "unit": "times the usual"},
 	{"tab": 1, "kind": Kind.NUMBER, "key": "fltDry", "name": "Pumps run dry", "from": 0.0, "to": 1.0, "by": 0.05, "unit": "of them (0.5 is half)"},
 
+	{"tab": 2, "kind": Kind.PARTS, "key": "arrParts", "name": "Its jobs, in order", "if": "whole",
+		"help": "Missions that come \"Only as part of a whole shift\". There is time for them until the shift ends, about 15 minutes of work in all."},
 	{"tab": 2, "kind": Kind.PICK, "key": "intJob", "name": "The job", "names": ["None: only news", "Take things somewhere", "Knock things about"]},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "intKnocks", "name": "How many", "from": 1.0, "to": 500.0, "by": 1.0, "unit": "cars and street things", "if": "knock", "help": "Only those in the area count."},
 	{"tab": 2, "kind": Kind.HEAD, "name": "What you carry", "if": "deliver"},
@@ -109,6 +111,8 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 3, "kind": Kind.TICK, "key": "bolLikeStops", "name": "Each place likes you", "if": "deliver", "help": "As for a quick delivery to whoever lives there."},
 	{"tab": 3, "kind": Kind.TRINKET, "key": "strTrinket", "name": "A trinket", "if": "job", "help": "Once you have it the mission doesn't come again."},
 	{"tab": 3, "kind": Kind.VEHICLE, "key": "intKeep", "name": "A vehicle to keep", "if": "job", "help": "Once you have it the mission doesn't come again."},
+	{"tab": 3, "kind": Kind.NUMBER, "key": "fltKeepChance", "name": "How likely that is", "from": 0.05, "to": 1.0, "by": 0.05, "unit": "(1 is always, 0.5 is half the time)", "if": "keeps",
+		"help": "Every time you don't get it, it is 0.3 likelier the next time."},
 
 	{"tab": 4, "kind": Kind.HEAD, "name": "{place} is the district and {who} whoever asks. News also knows {road}, {faction} and {rival}."},
 	{"tab": 4, "kind": Kind.HEAD, "name": "In the news", "if": "in the news"},
@@ -122,6 +126,8 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 4, "kind": Kind.TEXT, "key": "strDone", "name": "When it's done", "if": "job", "help": "Empty: Well done."},
 	{"tab": 4, "kind": Kind.TEXT, "key": "strHow", "name": "How to get it", "if": "keeps", "help": "For the vehicle to keep, on the phone and at the start of a shift."},
 ]
+## What means nothing for a mission that takes a whole shift, besides all of the tabs "The city" and "The job".
+const ARR_NOT_WHOLE: Array[String] = ["Where", "intReach", "intArea", "vc2Far", "intPay", "bolLikeStops", "strLoaded"]
 ## Settings that are on the screen somewhere else, or not at all.
 const ARR_ELSEWHERE: Array[String] = ["strId", "strShort", "strLend"]
 
@@ -152,6 +158,8 @@ static func rows() -> Array[Dictionary]:
 
 ## Whether a line means anything for this mission, by its "if".
 static func is_shown(resMission: Mission, dicRow: Dictionary) -> bool:
+	if resMission.is_whole() and ((int(dicRow["tab"]) == 2 and dicRow.get("key", "") != "arrParts") or int(dicRow["tab"]) == 1 or ARR_NOT_WHOLE.has(dicRow.get("key", dicRow["name"]))):
+		return false # Its parts say all that.
 	var bolJob: bool = resMission.has_job()
 	var bolDeliver: bool = resMission.intJob == Mission.Job.DELIVER
 	var bolNews: bool = resMission.intComes == Mission.Comes.NEWS
@@ -160,6 +168,8 @@ static func is_shown(resMission: Mission, dicRow: Dictionary) -> bool:
 			return bolNews
 		"news, not a shift":
 			return bolNews and not resMission.bolWholeShift
+		"whole":
+			return resMission.is_whole()
 		"with news":
 			return resMission.intComes == Mission.Comes.WITH_NEWS
 		"area":

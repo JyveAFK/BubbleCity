@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "midsummer_lanterns"
+strShort = "The midsummer feast, 2: lanterns on the roofs"
+intComes = 4
+fltHourFrom = 18.0
+fltHourTo = 6.0
+intReach = 0
+vc2Far = Vector2(200, 800)
+intFaction = 2
+intJob = 1
+intPickup = 1
+intWhere = 1
+vc2ToFar = Vector2(120, 420)
+intStops = 2
+intEnough = 2
+fltPace = 11.0
+fltEach = 15.0
+fltExtra = 10.0
+intLend = 5
+fltCargoDamage = 0.0
+intPay = 30
+bolLikeStops = true
+strOne = "lantern"
+strMany = "lanterns"
+vc2FromFar = Vector2(80, 400)
+strAsk = "Now the lanterns. They belong up high, where else."
+strLoaded = "Bring the microlight with your phone, and fly over the roof with the beam of light on it."
+strDone = "They can be seen from the hills"

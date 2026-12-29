@@ -3,7 +3,7 @@
 Makes and changes the missions: the news, the jobs that come with it, and the jobs by phone. Open
 `game/missions/editor/mission_editor.tscn` in Godot and press **F6**. Nothing in the game leads to it.
 
-All of the game's missions are in it already: 16 kinds of news, the jobs for the jetski, microlight and hoverbike, and the nine odd requests that bring
+All of the game's missions are in it already: 16 kinds of news, the jobs for the jetski, microlight and hoverbike, six that take a whole shift, and the nine odd requests that bring
 trinkets. **Office catering**, **Crates for the bars** and **Wedding cake** need a vehicle with room. **Make some noise** is an example of what the damage settings can do; it is switched off until you turn it on.
 
 ## Making a mission
@@ -23,19 +23,28 @@ number after its name. To delete one, delete its file in Godot, or just untick *
 
 ## The tabs
 
-- **When**: whether it comes by itself as news, together with other news, or by phone; how often; between which hours; in which weather; how big the area is, what kind of
+- **When**: whether it comes by itself as news, together with other news, by phone, or for a whole shift; how often; between which hours; in which weather; how big the area is, what kind of
   district and how far off; and whose it is. **Faction neutral** is a faction too: then anybody may ask.
 - **The city**: everything the news can change, in any mix: traffic, jams, closed bridges, checkpoints, shut streets, a race, a strike, a blackout, a flood, wind, what orders
   pay, standing, a quarrel, a festival, fuel.
 - **The job**: nothing, taking things somewhere, or knocking things about. What you carry, how many and how many units of room each takes (a pizza is 1, a bicycle holds 4); from where to where (**a village out past the city** has its own **Village up to**, how far off it may be; with none that near it goes to doors as far off as **They are** says); the time; a vehicle that is lent to
   you; and the damage.
-- **Reward**: credits, standing, a trinket, a vehicle to keep.
+- **Reward**: credits, standing, a trinket, a vehicle to keep, and how likely you are to get it. Each time you don't, it is 0.3 likelier the next time.
 - **Words**: the headline and what they say on the phone. `{place}` is filled in with the district and `{who}` with whoever asks.
 
 **What you carry**: **Fill in from** sets it from one of the goods in `game/loadout/items/`, or write your own. **Places** is how many it goes to, and **For each place** how many
 each gets: more than one is a bulk job. A job is only offered while you ride something with room for all of it, or it lends you that.
 
 For a job that comes with other news or by phone, what **The city** changes begins when you say yes and ends with the job.
+
+## A whole shift
+
+1. Make each of its jobs: **New**, **A job that is part of a whole shift**. It is a job like any other, but its time goes by the shift's clock, and it never comes by itself. **Try it** works on one alone.
+2. Then the mission itself: **New**, **A whole shift**. On the tab **The job** pick the jobs, in order, up to six. A new line comes as you fill the last; **None** takes one out.
+3. On **Reward** set what all of it brings. What each job pays is set in that job.
+
+It is only offered if all of its jobs fit in the shift: about 15 minutes of work. If **Try it** says there is no place for it, make the way shorter or take out a stop. Lend a vehicle in every job, or it can't be done
+from the bicycle.
 
 ## Damage
 

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://game/kit/vehicle_recipe.gd" id="1_recipe"]
 [ext_resource type="Script" path="res://game/kit/kit_fitting.gd" id="2_fitting"]
+[ext_resource type="Resource" path="res://game/player/handling/rover_buggy.tres" id="handling"]
 
 [sub_resource type="Resource" id="lamp_square_on_lamp"]
 script = ExtResource("2_fitting")
@@ -52,7 +53,8 @@ script = ExtResource("1_recipe")
 strName = "rover buggy"
 strBody = "rover_buggy"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("light_bar_on_roof"), SubResource("antenna_on_roof"), SubResource("bull_bar_on_bumper_front"), SubResource("wing_posts_on_wing")])
-intCarries = 10
+resHandling = ExtResource("handling")
+intCarries = 14
 strWheel = "wheel_tractor"
 fltWheelRadius = 0.58
 fltWheelWidth = 0.44

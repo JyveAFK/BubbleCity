@@ -48,7 +48,7 @@ const FLT_CAM_PITCH: float = -0.2
 
 @export_group("Scene")
 ## The vehicle to start in.
-@export_enum("Bicycle:1", "Hoverbike:2", "Car:3", "Jetski:4", "Microlight:5", "Coupe:6", "Wedge:7", "Big van:8", "4WD van:9", "Long buggy:10", "Small truck:11", "Six wheel van:12", "Giant camper:13", "Tiny jet car:14", "Stretched van:15", "Scrambler:16", "Fat tyre bike:17", "Big wheel bike:18", "Sleek bike:19", "Light bike:20", "Jet bike:21", "Jet pod:22", "Hearse:24", "Hauler:25", "Tanker:26") var intStartIn: int = CityPlayer.Mode.CAR
+@export_enum("Bicycle:1", "Hoverbike:2", "Car:3", "Jetski:4", "Microlight:5", "Coupe:6", "Wedge:7", "Big van:8", "4WD van:9", "Long buggy:10", "Small truck:11", "Six wheel van:12", "Giant camper:13", "Tiny jet car:14", "Stretched van:15", "Scrambler:16", "Fat tyre bike:17", "Big wheel bike:18", "Sleek bike:19", "Light bike:20", "Jet bike:21", "Jet pod:22", "Hearse:24", "Hauler:25", "Tanker:26", "Interceptor:27", "Dragster:28", "Salt racer:29", "Engine racer:30", "Armoured coupe:31", "Rover buggy:32") var intStartIn: int = CityPlayer.Mode.CAR
 ## Where the vehicles start, facing along the marker's -Z; the jetski has its own.
 @export var nodStart: Marker3D
 @export var nodStartWater: Marker3D

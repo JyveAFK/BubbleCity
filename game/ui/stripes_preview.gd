@@ -8,8 +8,8 @@ const FLT_HIGH: float = 122.0
 const FLT_EDGE: float = 6.0
 const COL_BEHIND: Color = Color(0.36, 0.38, 0.48)
 
-## By CityPlayer.Mode: each vehicle's shape, made when it is first shown.
-var dicMeshes: Dictionary[int, ArrayMesh] = {}
+## By CityPlayer.Mode and whose paint it is in (CityFactions.Faction, -1 for its own): each vehicle's shape, made when it is first shown.
+var dicMeshes: Dictionary[Vector2i, ArrayMesh] = {}
 var matLook: ShaderMaterial = ShaderMaterial.new()
 var nodPicture: MeshInstance2D
 
@@ -26,10 +26,12 @@ func _init() -> void:
 	resized.connect(_place)
 
 
-func open(intWhich: int, intStripes: int) -> void:
-	if not dicMeshes.has(intWhich):
-		dicMeshes[intWhich] = _side_view(CityPlayer.recipe_of(intWhich))
-	nodPicture.mesh = dicMeshes[intWhich]
+## intPaint: the faction whose paint it wears, for those of PlayerVehicles, or -1.
+func open(intWhich: int, intStripes: int, intPaint: int = -1) -> void:
+	var vc2iKey: Vector2i = Vector2i(intWhich, intPaint)
+	if not dicMeshes.has(vc2iKey):
+		dicMeshes[vc2iKey] = _side_view(CityPlayer.recipe_of(intWhich) if intPaint < 0 else PlayerModels.painted(intWhich, intPaint))
+	nodPicture.mesh = dicMeshes[vc2iKey]
 	matLook.set_shader_parameter("paint", PlayerModels.paint_of(intWhich))
 	matLook.set_shader_parameter("kind", intStripes)
 	_place()

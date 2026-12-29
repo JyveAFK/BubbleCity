@@ -335,6 +335,32 @@ static func fit_livery(nodModel: Node3D, intFaction: int) -> void:
 				(nodEach as MeshInstance3D).material_override = TrinketLooks.cloth(intFaction) if intFaction >= 0 else null
 
 
+## The same for one made from the vehicle kit (PlayerVehicles): its body is made again in the faction's paint, with its stripes over it.
+static func fit_paint(nodModel: Node3D, intMode: int, intFaction: int) -> void:
+	var nodBody: MultiMeshInstance3D = nodModel.get_node_or_null("Body") as MultiMeshInstance3D
+	if nodBody == null or not nodBody.has_meta("paint") or int(nodBody.get_meta("faction", -1)) == intFaction:
+		return
+	nodBody.set_meta("faction", intFaction)
+	var resPainted: VehicleRecipe = painted(intMode, intFaction)
+	nodBody.multimesh.mesh = VehicleKit.body(resPainted, TrafficDraw.make_car_material())
+	fit_stripes(nodModel, maxi(resPainted.intStripes, CarStripes.Kind.NONE))
+
+
+## The recipe of one of PlayerVehicles in the paint and stripes of a faction (CityFactions.Faction), or as it comes for -1 and for the
+## faction whose stripes it was made with.
+static func painted(intMode: int, intFaction: int) -> VehicleRecipe:
+	var resOut: VehicleRecipe = PlayerVehicles.recipe(intMode)
+	if intFaction < 0 or resOut.intStripes == CarStripes.of_faction(intFaction):
+		return resOut
+	resOut = resOut.copy()
+	resOut.bolOwnPaint = true
+	resOut.colPaint = TrinketLooks.ARR_CLOTH[intFaction]
+	resOut.bolOwnSecond = true
+	resOut.colSecond = TrinketLooks.ARR_THREAD[intFaction]
+	resOut.intStripes = CarStripes.of_faction(intFaction)
+	return resOut
+
+
 # ---------------------------------------------------------------- parts
 
 ## A hang glider's sail: bands of two colours out to the tips, on a keel and two leading edges.

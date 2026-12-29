@@ -34,14 +34,17 @@ signal vehicle_made(intWhich: int)
 ## The numbers are in saved games and in the missions' files: put a new one at the end.
 enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI, MICROLIGHT, COUPE, WEDGE, BIG_VAN, OFF_ROADER,
 	LONG_BUGGY, SMALL_TRUCK, SIX_WHEEL_VAN, GIANT_CAMPER, TINY_JET_CAR, STRETCHED_VAN, SCRAMBLER, FAT_TYRE_BIKE,
-	BIG_WHEEL_BIKE, SLEEK_BIKE, LIGHT_BIKE, JET_BIKE, JET_POD, LENT, HEARSE, HAULER, TANKER }
+	BIG_WHEEL_BIKE, SLEEK_BIKE, LIGHT_BIKE, JET_BIKE, JET_POD, LENT, HEARSE, HAULER, TANKER,
+	INTERCEPTOR, DRAGSTER, SALT_RACER, ENGINE_RACER, ARMOURED_COUPE, ROVER_BUGGY }
 
 const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car", "jetski", "microlight", "coupe", "wedge", "big van", "4WD van",
 	"long buggy", "small truck", "six wheel van", "giant camper", "tiny jet car", "stretched van", "scrambler", "fat tyre bike",
-	"big wheel bike", "sleek bike", "light bike", "jet bike", "jet pod", "lent vehicle", "hearse", "hauler", "tanker"]
+	"big wheel bike", "sleek bike", "light bike", "jet bike", "jet pod", "lent vehicle", "hearse", "hauler", "tanker",
+	"interceptor", "dragster", "salt racer", "engine racer", "armoured coupe", "rover buggy"]
 const ARR_VEHICLES: Array[int] = [Mode.BICYCLE, Mode.HOVERBIKE, Mode.CAR, Mode.COUPE, Mode.WEDGE, Mode.BIG_VAN, Mode.OFF_ROADER, Mode.HEARSE, Mode.JETSKI, Mode.MICROLIGHT,
 	Mode.SCRAMBLER, Mode.FAT_TYRE_BIKE, Mode.BIG_WHEEL_BIKE, Mode.SLEEK_BIKE, Mode.LIGHT_BIKE, Mode.LONG_BUGGY,
-	Mode.SMALL_TRUCK, Mode.SIX_WHEEL_VAN, Mode.GIANT_CAMPER, Mode.TINY_JET_CAR, Mode.STRETCHED_VAN, Mode.HAULER, Mode.TANKER, Mode.JET_BIKE, Mode.JET_POD, Mode.LENT]
+	Mode.SMALL_TRUCK, Mode.SIX_WHEEL_VAN, Mode.GIANT_CAMPER, Mode.TINY_JET_CAR, Mode.STRETCHED_VAN, Mode.HAULER, Mode.TANKER, Mode.JET_BIKE, Mode.JET_POD,
+	Mode.INTERCEPTOR, Mode.DRAGSTER, Mode.SALT_RACER, Mode.ENGINE_RACER, Mode.ARMOURED_COUPE, Mode.ROVER_BUGGY, Mode.LENT]
 ## The ones with stripes to pick (CourierKit.stripes), and which of the traffic's models each is.
 const DIC_STRIPED: Dictionary[int, int] = {Mode.COUPE: TrafficModels.Kind.COUPE, Mode.WEDGE: TrafficModels.Kind.WEDGE,
 	Mode.BIG_VAN: TrafficModels.Kind.CRUISER_VAN, Mode.OFF_ROADER: TrafficModels.Kind.LIFTED_VAN}
@@ -521,6 +524,7 @@ func make_vehicle(intWhich: int) -> void:
 		PlayerModels.fit_box(arrModels[intWhich], objKit.resBox)
 	if objKit != null:
 		TrinketLooks.dress(arrModels[intWhich], objKit.objTrinkets)
+		_wear_livery(intWhich)
 	for strPart: String in ["Rider", "Headlight"]:
 		var nodPart: Node3D = arrModels[intWhich].find_child(strPart, true, false) as Node3D
 		if nodPart != null:
@@ -545,11 +549,18 @@ func _dress(intWhich: int) -> void:
 	_solid(intWhich, false)
 
 
-## Puts the vehicles earned or lent in the colours of whoever they are from.
+## Puts the vehicles earned or lent in the colours of whoever they are from, or whoever's you painted them in.
 func wear_liveries() -> void:
-	for intI: int in [Mode.HOVERBIKE, Mode.JETSKI, Mode.MICROLIGHT]:
-		if objKit != null and intI < arrModels.size():
-			PlayerModels.fit_livery(arrModels[intI], objKit.livery(intI))
+	for intI: int in range(arrModels.size()):
+		if objKit != null and arrModels[intI] != null:
+			_wear_livery(intI)
+
+
+func _wear_livery(intWhich: int) -> void:
+	if [Mode.HOVERBIKE, Mode.JETSKI, Mode.MICROLIGHT].has(intWhich):
+		PlayerModels.fit_livery(arrModels[intWhich], objKit.livery(intWhich))
+	elif PlayerVehicles.has(intWhich) and intWhich != Mode.LENT:
+		PlayerModels.fit_paint(arrModels[intWhich], intWhich, objKit.livery(intWhich))
 
 
 ## Puts the stripes picked for each vehicle on it.

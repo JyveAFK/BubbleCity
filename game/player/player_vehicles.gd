@@ -1,6 +1,7 @@
 class_name PlayerVehicles
 extends RefCounted
-## The player's vehicles that come from the vehicle kit's cyberpunk set (the two trucks too), and the hearse, one row each, in the order of CityPlayer.Mode from
+## The player's vehicles that come from the vehicle kit's cyberpunk set (the two trucks too), the hearse, and the six rare ones only a whole-shift
+## mission can bring, one row each, in the order of CityPlayer.Mode from
 ## INT_FIRST on (LENT has none here): their recipe (game/kit/recipes/) and what is particular to driving them. The ten before them have their numbers
 ## where they are used. How each drives is its recipe's handling (game/player/handling/), its price what its parts cost
 ## (LoadoutSettings), and its room for pizzas is in game/loadout/loadout_settings.tres.
@@ -47,6 +48,18 @@ const ARR_ROWS: Array[Dictionary] = [
 		"good": "A nine metre truck for the biggest orders. Slow, and wide in the corners."},
 	{"recipe": "tanker", "half": Vector2(1.38, 4.66), "tall": 3.2, "cam": Vector3(14.8, 3.6, 3.1), "minutes": 26.0, "rough": true,
 		"good": "As much room as the hauler and more fuel. The heaviest there is."},
+	{"recipe": "interceptor", "half": Vector2(1.2, 2.45), "tall": 1.35, "cam": Vector3(7.8, 5.2, 1.5), "minutes": 9.0,
+		"good": "Rare. Low and very fast, with room for little."},
+	{"recipe": "dragster", "half": Vector2(1.22, 2.55), "tall": 1.7, "cam": Vector3(8.6, 6.0, 1.7), "minutes": 7.0,
+		"good": "Rare. Nothing on wheels boosts harder. Lazy in the corners."},
+	{"recipe": "salt_racer", "half": Vector2(1.15, 2.5), "tall": 1.6, "cam": Vector3(8.4, 4.8, 1.6), "minutes": 10.0,
+		"good": "Rare. Fast, and it turns like nothing else."},
+	{"recipe": "engine_racer", "half": Vector2(1.2, 2.4), "tall": 1.5, "cam": Vector3(8.0, 4.8, 1.6), "minutes": 8.0,
+		"good": "Rare. Quick off the mark, loud, and it slides. Takes kerbs."},
+	{"recipe": "armoured_coupe", "half": Vector2(1.22, 2.35), "tall": 1.65, "cam": Vector3(8.0, 4.6, 1.6), "minutes": 13.0, "rough": true,
+		"good": "Rare. A fast car for bad roads, with room for a round."},
+	{"recipe": "rover_buggy", "half": Vector2(1.23, 2.65), "tall": 1.85, "cam": Vector3(9.2, 4.6, 1.9), "minutes": 13.0, "rough": true,
+		"good": "Rare. Made for another moon: floats over kerbs, hills and bumps."},
 ]
 ## Longer than this, half of it, metres, and its nose, tail and sides meet walls too (CarController.fltHalfLength), not only the ball it
 ## rolls on; and it stands further out at the pizza place, clear of the awning.

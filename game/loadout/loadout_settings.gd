@@ -15,11 +15,11 @@ const DIC_ROOM_RECIPES: Dictionary[int, String] = {CityPlayer.Mode.BICYCLE: "bic
 
 ## Credits for each vehicle, in the order of CityPlayer.Mode (on foot, bicycle, hoverbike, car, jetski,
 ## microlight, coupe, wedge, big van, 4WD van). 0: yours from the start. -1: not for sale, it has to be earned.
-## The rest follow in the same order (PlayerVehicles); after the jet pod come the one a mission lends, the hearse, the hauler and the tanker.
+## The rest follow in the same order (PlayerVehicles); after the jet pod come the one a mission lends, the hearse, the hauler, the tanker and the six rare ones.
 ## -2: what its parts cost together, from the vehicle editor; only for the coupe and those after it, which are made from parts.
 @export var pckPrices: PackedInt32Array = PackedInt32Array([0, 0, -1, 600, -1, -1, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS,
 	INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_EARNED, INT_EARNED,
-	INT_PARTS, INT_PARTS])
+	INT_PARTS, INT_PARTS, INT_EARNED, INT_EARNED, INT_EARNED, INT_EARNED, INT_EARNED, INT_EARNED])
 ## The units the car has room for (a pizza is 1, CargoItem). The other vehicles' room is "Carries" in the vehicle editor.
 @export_range(1, 1000) var intCarCarries: int = 20
 ## How many loadouts each vehicle has.

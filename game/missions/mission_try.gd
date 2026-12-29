@@ -30,6 +30,8 @@ static func start_at(resNight: NightSettings) -> float:
 	var fltShift: float = resNight.fltShiftMinutes * 60.0
 	var fltAt: float = fltInto / fltHours * resNight.night_minutes() * 60.0
 	var fltLeft: float = fltShift - fposmod(fltAt, fltShift)
+	if resTry.is_whole(): # It wants all of one.
+		return floorf(fltAt / fltShift) * fltShift
 	if fltLeft < FLT_ROOM * 60.0:
 		# The next one, or back a little in the last.
 		fltAt += fltLeft if fltAt + fltLeft < resNight.night_minutes() * 60.0 - 1.0 else fltLeft - FLT_ROOM * 60.0
@@ -126,7 +128,7 @@ func _process(fltDelta: float) -> void:
 
 
 func _start() -> void:
-	if resTry.intComes == Mission.Comes.PHONE:
+	if [Mission.Comes.PHONE, Mission.Comes.SHIFT, Mission.Comes.PART].has(resTry.intComes):
 		arrRunners[1].start([resTry], null)
 		return
 	var resNews: Mission = resTry

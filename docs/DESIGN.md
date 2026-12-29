@@ -1675,6 +1675,30 @@ Jyve's go 2026-12-29 for stage 4 of the vehicle plan; tested in Godot in the clo
   box does. 101 km/h, 141 with boost. It is not in the traffic.
 - **Lent, not earned**: a vehicle that goes back is in nobody's colours again, also in a saved game (`CourierKit.unpaint`).
 
+### Whole-shift missions, rare vehicles and repainting (as built)
+
+Jyve's go 2026-12-29 for stage 5 of the vehicle plan, the last; tested in Godot in the cloud. The stories, vehicles, numbers and words are Claude's picks.
+
+| Whole shift | Who asks | The four jobs, and what is lent for each | The rare vehicle | Top speed, with boost | Room, units |
+|---|---|---|---|---|---|
+| The merger | Humans | trays to offices (big van), contracts (coupe), pizza on roofs (microlight), sealed envelopes (interceptor) | Interceptor | 158 km/h, 238 | 10 |
+| The long dig | Shorts | crates (small truck), crews in the drains, or at doors with the sewers off (hoverbike), a glass valve (car), hot rivets (dragster) | Dragster | 130 km/h, 246 | 6 |
+| The midsummer feast | Elves | flowers (stretched van), lanterns on roofs (microlight), letters (jet bike), gifts (salt racer) | Salt racer | 148 km/h, 221 | 8 |
+| The big fight | Greenskins | a stack of pizzas further off (4WD van), 12 things knocked about (six wheel van), a belt (scrambler), pizza (engine racer) | Engine racer | 137 km/h, 219 | 8 |
+| The long procession | Undead | trays in a Gothic quarter (hearse), an urn (hearse), candles (big wheel bike), keys (armoured coupe) | Armoured coupe | 130 km/h, 188 | 18 |
+| The stars are right | Others | the drains (hoverbike), mirrors on roofs (microlight), a humming box (tiny jet car), stones (rover buggy) | Rover buggy | 119 km/h, 178 | 14 |
+
+- **When**: once a faction trusts you (30 of 50), half the shifts begin with one of them phoning (`fltWholeShift` in `mission_settings.tres`). You have two and a half minutes to answer. Nobody else asks you for
+  anything until it is over, but ordinary orders go on.
+- **One clock**: all four jobs have until the end of the shift, and every stop counts. All of them are found before you are asked, and it is only offered if about 1.1 times the time they take fits: they come to 11 to 16
+  minutes of the 20. What breaks is fetched again, which costs time but not the mission.
+- **The reward**: each stop pays, and the end brings 600 credits and 8 standing, and a chance of the vehicle, in the faction's colours: 40% the first time, 70% the second, always the third (`fltKeepChance`, `Mission.FLT_LUCK`).
+  Once you have it that mission doesn't come again. If the shift ends first you keep what the stops paid, and they ask again another time.
+- **The six rare ones** were in the traffic already and can't be bought. The first look is the faction's paint and stripes on the kit's body (`PlayerModels.painted`).
+- **Repainting** is free, at the start of a shift, for any vehicle a mission brought you: once whoever gave it **and** their rival have both trusted you, it can wear the colours of any faction that has trusted you.
+  Trust counts for good, even if standing drops later. The 4WD van and the others with stripes to pick keep that button instead, free from the start.
+- **In the mission editor** a whole shift is a mission too, and its jobs are missions that come only as part of one: docs/MISSION_EDITOR.md.
+
 ### The mission editor (as built)
 
 Jyve's go 2026-12-29; tested in Godot in the cloud. How to use it: [MISSION_EDITOR.md](MISSION_EDITOR.md).

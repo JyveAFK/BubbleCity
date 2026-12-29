@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://game/kit/vehicle_recipe.gd" id="1_recipe"]
 [ext_resource type="Script" path="res://game/kit/kit_fitting.gd" id="2_fitting"]
+[ext_resource type="Resource" path="res://game/player/handling/interceptor.tres" id="handling"]
 
 [sub_resource type="Resource" id="lamp_square_on_lamp"]
 script = ExtResource("2_fitting")
@@ -51,6 +52,8 @@ script = ExtResource("1_recipe")
 strName = "interceptor"
 strBody = "interceptor"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("antenna_on_antenna"), SubResource("beacons_on_roof"), SubResource("wing_race_on_wing")])
+resHandling = ExtResource("handling")
+intCarries = 10
 strWheel = "wheel_slick"
 fltWheelRadius = 0.4
 fltWheelWidth = 0.34

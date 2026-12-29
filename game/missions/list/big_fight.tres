@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "big_fight"
+strShort = "Whole shift: the big fight"
+intComes = 3
+fltHourFrom = 18.0
+fltHourTo = 6.0
+intReach = 0
+intFaction = 3
+intNeeds = 2
+arrParts = Array[String](["big_fight_far", "big_fight_word", "big_fight_belt", "big_fight_crowd"])
+intBonus = 600
+intStanding = 8
+intKeep = 30
+fltKeepChance = 0.4
+strJobTitle = "The Greenskins: the big fight"
+strAsk = "Fight night. Biggest of the year. There are fighters to feed, a crowd to wake and a belt to fetch, and we want one pair of wheels on all of it, start to finish. The whole shift. Our cousins built a car that is mostly engine. You might get to keep it, if you're still standing."
+strDone = "What a fight"
+strHow = "The Greenskins may let one go for a whole shift's work, once they trust you"

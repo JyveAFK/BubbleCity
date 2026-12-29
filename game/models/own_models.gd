@@ -11,7 +11,8 @@ const STR_PLAYER_IDS: Array[String] = ["player/person", "player/bicycle", "playe
 	"player/coupe", "player/wedge", "player/big_van", "player/4wd_van",
 	"player/long_buggy", "player/small_truck", "player/six_wheel_van", "player/giant_camper", "player/tiny_jet_car", "player/stretched_van", "player/scrambler",
 	"player/fat_tyre_bike", "player/big_wheel_bike", "player/sleek_bike", "player/light_bike", "player/jet_bike", "player/jet_pod",
-	"", "player/hearse", "player/hauler", "player/tanker"] # The lent one is made from its recipe.
+	"", "player/hearse", "player/hauler", "player/tanker",
+	"player/interceptor", "player/dragster", "player/salt_racer", "player/engine_racer", "player/armoured_coupe", "player/rover_buggy"] # The lent one is made from its recipe.
 ## The parts the game turns by themselves (the wheels are CarController's).
 const STR_TURNED: Array[String] = ["LegL", "LegR", "ArmL", "ArmR", "Trike", "Propeller"]
 ## The parts taken from the placeholder when yours has none of that name.

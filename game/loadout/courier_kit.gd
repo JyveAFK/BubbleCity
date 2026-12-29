@@ -27,6 +27,10 @@ var arrLent: Array[int] = []
 var dicHow: Dictionary[int, String] = {}
 ## Whose colours a vehicle from a mission is in (CityFactions.Faction).
 var dicLiveries: Dictionary[int, int] = {}
+## Whose a vehicle from a mission was, whatever colours you put it in since.
+var dicGivers: Dictionary[int, int] = {}
+## How often you have done a mission without getting the vehicle it had a chance of, by Mission.strId. The next time is likelier.
+var dicMisses: Dictionary[String, int] = {}
 var arrBoxes: Array[String] = []
 ## The upgrades you own (VehicleUpgrade.strId), and the factions that have trusted you (CityFactions.Faction).
 var arrUpgrades: Array[String] = []
@@ -109,6 +113,41 @@ func paint(intWhich: int, intFaction: int) -> void:
 	dicLiveries[intWhich] = intFaction
 	if dicStripes.has(intWhich):
 		dicStripes[intWhich] = CarStripes.of_faction(intFaction)
+
+
+## A mission gives you this vehicle for good, in the colours of whoever it is from; below 0 in its own.
+func earn(intWhich: int, intFaction: int) -> void:
+	arrLent.erase(intWhich)
+	if not arrVehicles.has(intWhich):
+		arrVehicles.append(intWhich)
+	if intFaction >= 0:
+		dicGivers[intWhich] = intFaction
+		paint(intWhich, intFaction)
+
+
+## Whose this vehicle was before it was yours, or -1. An older save only knows its colours, which were still theirs.
+func giver(intWhich: int) -> int:
+	return dicGivers.get(intWhich, livery(intWhich)) if arrVehicles.has(intWhich) else -1
+
+
+## Whose colours a vehicle from a mission can be painted in: none until both whoever gave it and their rival have trusted you, then those
+## of everybody who has. Those with stripes to pick (CityPlayer.DIC_STRIPED) need none of this.
+func paints(intWhich: int) -> Array[int]:
+	var arrOut: Array[int] = []
+	var intFrom: int = giver(intWhich)
+	if intFrom < 0 or dicStripes.has(intWhich) or not arrOpened.has(intFrom) or not arrOpened.has(CityFactions.ARR_RIVALS[intFrom]):
+		return arrOut
+	for intFaction: int in range(CityFactions.STR_NAMES.size()):
+		if arrOpened.has(intFaction):
+			arrOut.append(intFaction)
+	return arrOut
+
+
+## Puts it in the next of those colours.
+func paint_next(intWhich: int) -> void:
+	var arrCan: Array[int] = paints(intWhich)
+	if not arrCan.is_empty():
+		paint(intWhich, arrCan[(arrCan.find(livery(intWhich)) + 1) % arrCan.size()])
 
 
 ## A vehicle that went back is in nobody's colours: if you buy one after all it is a plain one, and a mission can still paint it.
@@ -265,7 +304,8 @@ func to_save() -> Dictionary:
 	return {"vehicles": arrVehicles.duplicate(), "boxes": arrBoxes.duplicate(), "loadouts": dicLoadouts.duplicate(true), "picked": dicPicked.duplicate(),
 		"vehicle": intVehicle, "stripes": dicStripes.duplicate(), "upgrades": arrUpgrades.duplicate(), "opened": arrOpened.duplicate(),
 		"engines": arrFitted[VehicleUpgrade.Place.ENGINE].duplicate(true), "gadgets": arrFitted[VehicleUpgrade.Place.GADGET].duplicate(true),
-		"trinkets": objTrinkets.to_save(), "liveries": dicLiveries.duplicate()}
+		"trinkets": objTrinkets.to_save(), "liveries": dicLiveries.duplicate(),
+		"givers": dicGivers.duplicate(), "misses": dicMisses.duplicate()}
 
 
 ## An older save has none of this: then you have what everybody starts with.
@@ -291,6 +331,12 @@ func restore(dicSaved: Dictionary) -> void:
 	var dicPlaces: Dictionary = dicSaved.get("liveries", {})
 	for varWhich: Variant in dicPlaces:
 		dicLiveries[int(varWhich)] = clampi(int(dicPlaces[varWhich]), 0, CityFactions.STR_NAMES.size() - 1)
+	var dicFrom: Dictionary = dicSaved.get("givers", {})
+	for varWhich: Variant in dicFrom:
+		dicGivers[int(varWhich)] = clampi(int(dicFrom[varWhich]), 0, CityFactions.STR_NAMES.size() - 1)
+	var dicTimes: Dictionary = dicSaved.get("misses", {})
+	for varId: Variant in dicTimes:
+		dicMisses[str(varId)] = int(dicTimes[varId])
 	objTrinkets.restore(dicSaved.get("trinkets", {}))
 	var dicFitted: Dictionary = dicSaved.get("loadouts", {})
 	var dicLast: Dictionary = dicSaved.get("picked", {})

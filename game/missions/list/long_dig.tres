@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "long_dig"
+strShort = "Whole shift: the long dig"
+intComes = 3
+fltHourFrom = 18.0
+fltHourTo = 6.0
+intReach = 0
+intFaction = 1
+intNeeds = 2
+arrParts = Array[String](["long_dig_crates", "long_dig_crews", "long_dig_valve", "long_dig_heat"])
+intBonus = 600
+intStanding = 8
+intKeep = 28
+fltKeepChance = 0.4
+strJobTitle = "The Shorts: the long dig"
+strAsk = "A new tunnel, one night to break through, and every crew we have is down there. They need feeding, and parts, and somebody who doesn't stop halfway. The whole shift. The workshop has built something loud and quite unreasonable, and you'd be the one to try it."
+strDone = "We are through"
+strHow = "The Shorts may let one go for a whole shift's work, once they trust you"

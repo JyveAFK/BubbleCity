@@ -10,6 +10,10 @@ extends Node
 ## The news a job belongs to stays on for as long as you are at it. What a job by itself changes in the city, and the area it is in, are
 ## an event of their own in the news (CityNews.begin) from when you say yes until it is over.
 ##
+## A mission for a whole shift (Mission.Comes.SHIFT) comes by phone too, as the shift begins. Its parts are missions of their own, all of them
+## found before you are asked, and run one after another as any job, but with the shift's clock for all of them: objPlan is the part at
+## hand, resWhole the whole of it. While it is on nobody else asks you for anything.
+##
 ## Others ask vehicle_damage_times() and caused_times() what a crash does while a job is on.
 
 ## Something about it has changed.
@@ -36,9 +40,10 @@ const FLT_FRONT: float = 7.0
 ## Drain stops are within this far of the way down, and the way down within this many districts.
 const FLT_DRAIN_FAR: float = 400.0
 const INT_DRAIN_REACH: int = 2
-## This many random spots are tried for a door, and this many times a whole job.
+## This many random spots are tried for a door, and this many times a whole job, or all the jobs of a whole shift, which has to fit in it.
 const INT_TRIES: int = 60
 const INT_JOB_TRIES: int = 3
+const INT_WHOLE_TRIES: int = 8
 const FLT_LOOK: float = 1.0
 ## Seconds until it is tried again where there was nowhere for a job.
 const FLT_NONE: float = 45.0
@@ -85,6 +90,14 @@ class Plan:
 	## Seconds to fetch it, and for the rest.
 	var fltFetch: float = 0.0
 	var fltLimit: float = 0.0
+	## In the first part of a mission for a whole shift: that mission, and the parts after this one.
+	var resWhole: Mission = null
+	var arrAfter: Array[Plan] = []
+
+
+	## Seconds for all of it.
+	func time_needed() -> float:
+		return arrAfter.reduce(func(fltSum: float, objPart: Plan) -> float: return fltSum + objPart.fltFetch + objPart.fltLimit, fltFetch + fltLimit)
 
 
 ## What the worker needs to know, taken down before it starts.
@@ -101,15 +114,21 @@ class Search:
 	var arrLiked: Array[int] = []
 	var arrTrusted: Array[int] = []
 	var arrEarned: Array[String] = []
+	## Seconds left of the shift.
+	var fltShift: float = INF
 
 
 ## Those with a job under way.
 static var arrRunning: Array[MissionRunner] = []
+## The one with a mission for a whole shift under way, or null.
+static var nodWhole: MissionRunner = null
 
 var resSettings: MissionSettings
 ## Its jobs come by phone, not with the news.
 var bolPhone: bool = false
 var arrMissions: Array[Mission] = []
+## The parts of those for a whole shift, by id.
+var dicParts: Dictionary[String, Mission] = {}
 var objKit: CourierKit
 var objFactions: CityFactions
 var objLayout: CityLayout
@@ -126,6 +145,10 @@ var nodWeather: CityWeather
 
 var intState: int = State.NONE
 var objPlan: Plan = null
+## The mission for a whole shift that is asked or under way, or null; the parts still to come, and which one this is (0: the first).
+var resWhole: Mission = null
+var arrAfter: Array[Plan] = []
+var intPart: int = 0
 ## Seconds left of what is going on now.
 var fltLeft: float = 0.0
 ## How many are there, or have been knocked about, and how whole what you carry is, percent.
@@ -136,6 +159,8 @@ var bolThere: bool = false
 var bolToldFull: bool = false
 ## The vehicle this has lent you, or Mission.INT_NO_VEHICLE.
 var intLent: int = Mission.INT_NO_VEHICLE
+## Lent for a part before this one, and you are still on it.
+var arrGoingBack: Array[int] = []
 var fltTouch: float = 0.0
 var fltKnock: float = 0.0
 ## The events that have had their job, whatever came of it.
@@ -143,7 +168,7 @@ var arrTried: Array[NewsEvent] = []
 var fltLook: float = 0.0
 ## Seconds of play until somebody phones.
 var fltNext: float = 0.0
-## The shift that has been looked at for news: night, shift.
+## The shift that has been looked at for news: night, shift. And by phone, for a mission for all of it.
 var vc2iAsked: Vector2i = Vector2i(-1, -1)
 var intTask: int = -1
 ## Only read once the task is done.
@@ -167,7 +192,10 @@ func setup(resNewSettings: MissionSettings, bolByPhone: bool, nodDeliveryIn: Cit
 	nodNews = nodDelivery.nodNews
 	nodClock = nodDelivery.nodClock
 	for resMission: Mission in MissionLibrary.all():
-		if (resMission.intComes == Mission.Comes.PHONE) != bolPhone or not resMission.has_job():
+		if resMission.intComes == Mission.Comes.PART:
+			dicParts[resMission.strId] = resMission
+			continue
+		if (resMission.intComes == Mission.Comes.PHONE or resMission.is_whole()) != bolPhone or not resMission.has_job():
 			continue
 		arrMissions.append(resMission)
 		if resMission.intKeep != Mission.INT_NO_VEHICLE and resMission.strHow != "" and resMission.bolOn:
@@ -216,16 +244,18 @@ func is_busy() -> bool:
 
 
 func title() -> String:
-	var strTitle: String = objPlan.resMission.strJobTitle
-	return _fill(strTitle if strTitle != "" else objPlan.resMission.strShort)
+	var resFrom: Mission = resWhole if resWhole != null else objPlan.resMission
+	return _fill(resFrom.strJobTitle if resFrom.strJobTitle != "" else resFrom.strShort)
 
 
 ## What they say, or where things stand.
 func words() -> String:
 	var resMission: Mission = objPlan.resMission
+	if resWhole != null and intState == State.OFFERED:
+		return _fill(resWhole.strAsk)
 	if intState == State.RUN and resMission.strLoaded != "":
 		return _fill(resMission.strLoaded)
-	if intState == State.FETCH and resMission.intPickup == Mission.Pickup.PIZZA_PLACE:
+	if intState == State.FETCH and resMission.intPickup == Mission.Pickup.PIZZA_PLACE and resWhole == null:
 		return "Pick up %s at your pizza place." % _what()
 	return _fill(resMission.strAsk)
 
@@ -234,6 +264,9 @@ func words() -> String:
 func terms() -> String:
 	if intState != State.OFFERED:
 		return line()
+	if resWhole != null:
+		return "It takes the whole shift: %d jobs, one after another, all done before it ends. For you: %s." % [arrAfter.size() + 1,
+			resWhole.reward_text(false, objKit.dicMisses.get(resWhole.strId, 0) if objKit != null else 0)]
 	var resMission: Mission = objPlan.resMission
 	var arrOut: Array[String] = []
 	var intAll: int = objPlan.arrStops.size()
@@ -272,6 +305,12 @@ func _what() -> String:
 ## One line under the orders while you drive, or "".
 func line() -> String:
 	var strLeft: String = "%s left" % DeliveryOrder.time_text(fltLeft)
+	if resWhole != null and intState != State.OFFERED:
+		return "Job %d of %d.  %s" % [intPart + 1, intPart + arrAfter.size() + 1, _line_now(strLeft)]
+	return _line_now(strLeft)
+
+
+func _line_now(strLeft: String) -> String:
 	match intState:
 		State.OFFERED:
 			return "%s: see your phone" % (title() if bolPhone else "Mission")
@@ -303,6 +342,8 @@ func target() -> CityAddresses.Address:
 
 ## How many have to be there in time.
 func enough() -> int:
+	if resWhole != null and objPlan.resMission.intJob == Mission.Job.DELIVER: # They all count.
+		return _all()
 	return objPlan.resMission.intKnocks if objPlan.resMission.intJob == Mission.Job.KNOCK else mini(objPlan.resMission.intEnough, _all())
 
 
@@ -319,22 +360,31 @@ func _fill(strText: String) -> String:
 func accept() -> void:
 	if intState != State.OFFERED:
 		return
-	var fltAll: float = objPlan.fltFetch + objPlan.fltLimit + FLT_AFTER
+	if resWhole != null:
+		nodWhole = self
+		print("[MissionRunner] %s: %d jobs" % [resWhole.strId, arrAfter.size() + 1])
+	_set_out()
+
+
+## On the way to fetch what the job at hand is about, or to do it at once if there is nothing to fetch.
+func _set_out(strFirst: String = "") -> void:
+	var fltAll: float = (objPlan.fltFetch + objPlan.fltLimit if resWhole == null else nodClock.shift_left()) + FLT_AFTER
 	if objPlan.objNews != null:
 		# The news goes on until this is over.
 		objPlan.objNews.fltTo = maxf(objPlan.objNews.fltTo, nodNews.now() + fltAll)
 	for objEvent: NewsEvent in _own_events():
-		nodNews.begin(objEvent, fltAll)
+		if not nodNews.arrEvents.has(objEvent):
+			nodNews.begin(objEvent, fltAll)
 	if objPlan.resMission.intPickup == Mission.Pickup.NOTHING:
 		_load()
 		return
 	intState = State.FETCH
-	fltLeft = objPlan.fltFetch
+	fltLeft = objPlan.fltFetch if resWhole == null else nodClock.shift_left()
 	if objPlan.objFrom != null:
 		nodWaypoint.go_to(objPlan.objFrom)
 	elif nodHome.objHome != null:
 		nodHome.go_home()
-	nodPlayer.say("Fetch %s from %s" % [_what(), _pickup_text()], 6.0)
+	nodPlayer.say("%sFetch %s from %s" % [strFirst, _what(), _pickup_text()], 6.0 if strFirst == "" else 9.0)
 	changed.emit()
 
 
@@ -346,7 +396,7 @@ func refuse() -> void:
 
 ## The next shift is about to begin: what isn't done by now isn't done, but for a parcel that needs nothing else.
 func end_shift() -> void:
-	if intState != State.NONE and (not bolPhone or objPlan.resMission.lends() or objPlan.objArea != null or objPlan.objOwn != null):
+	if intState != State.NONE and (not bolPhone or resWhole != null or objPlan.resMission.lends() or objPlan.objArea != null or objPlan.objOwn != null):
 		_over("")
 	if intState == State.NONE:
 		_take_back(true)
@@ -378,6 +428,9 @@ func _process(fltDelta: float) -> void:
 	fltKnock -= fltDelta
 	if intState != State.NONE:
 		fltLeft -= fltDelta
+		if resWhole != null and intState != State.OFFERED:
+			fltLeft = nodClock.shift_left() if not nodClock.bolWaiting else -1.0
+	_see_off()
 	match intState:
 		State.NONE:
 			_take_back(false)
@@ -387,15 +440,29 @@ func _process(fltDelta: float) -> void:
 				fltLook = FLT_LOOK
 				_look()
 		State.OFFERED:
-			if fltLeft < 0.0 or (objPlan.objNews != null and not objPlan.objNews.is_on()) or (not bolPhone and nodClock.bolWaiting):
+			if fltLeft < 0.0 or (objPlan.objNews != null and not objPlan.objNews.is_on()) or ((not bolPhone or resWhole != null) and nodClock.bolWaiting):
 				_over("")
 		State.FETCH:
+			if resWhole != null and intLent != objPlan.resMission.intLend:
+				_take_back(false)
 			if fltLeft < 0.0:
-				_over("Too late: they have sent somebody else")
+				_over("Too late: they have sent somebody else" if resWhole == null else _shift_gone())
 			elif (nodDelivery.is_handing_over(objPlan.objFrom) if objPlan.objFrom != null else nodDelivery.at_counter() or nodHome.objHome == null) and _has_room():
 				_load()
 		State.RUN:
 			_run()
+
+
+## What was lent for a part before this one goes back once you are off it.
+func _see_off() -> void:
+	for intWhich: int in arrGoingBack.duplicate():
+		if nodPlayer.intMode == intWhich:
+			continue
+		arrGoingBack.erase(intWhich)
+		if objKit.owns(intWhich):
+			continue # Lent again since.
+		objKit.unpaint(intWhich)
+		nodPlayer._put_away(intWhich)
 
 
 ## A lent vehicle goes back once you are off it, or at once.
@@ -431,8 +498,14 @@ func _load() -> void:
 	bolThere = false
 	arrRunning.append(self)
 	nodDelivery.intJobUnits += resMission.units_needed(objPlan.arrStops.size())
+	if resWhole != null:
+		fltLeft = nodClock.shift_left()
+		if intLent != Mission.INT_NO_VEHICLE and intLent != resMission.intLend:
+			objKit.arrLent.erase(intLent)
+			arrGoingBack.append(intLent)
+			intLent = Mission.INT_NO_VEHICLE
 	# Trying it out, everything is there anyway, but it should be as it will be.
-	if resMission.lends() and (MissionTry.is_on() or not objKit.owns(resMission.intLend)):
+	if resMission.lends() and intLent != resMission.intLend and (MissionTry.is_on() or not objKit.owns(resMission.intLend)):
 		_lend()
 	var strSay: String = words()
 	if resMission.strLoaded == "" and resMission.intJob == Mission.Job.DELIVER:
@@ -462,7 +535,10 @@ func _lend() -> void:
 
 func _run() -> void:
 	if fltLeft < 0.0:
-		_finish()
+		if resWhole != null:
+			_over(_shift_gone())
+		else:
+			_finish()
 		return
 	if objPlan.resMission.intJob == Mission.Job.KNOCK:
 		if not bolThere and _is_inside():
@@ -581,6 +657,11 @@ func _harm(fltPercent: float) -> void:
 		var resMission: Mission = objPlan.resMission
 		var bolOne: bool = objPlan.arrStops.size() * resMission.intAtEach == 1
 		var strWhat: String = resMission.strOne if bolOne else resMission.strMany
+		if resWhole != null and resMission.intPickup != Mission.Pickup.NOTHING:
+			# There is time to fetch another, if you hurry.
+			_let_go()
+			_set_out("Broken! They have more. ")
+			return
 		_over("%s %s broken: nobody will want %s now" % [strWhat.left(1).to_upper() + strWhat.substr(1), "is" if bolOne else "are", "it" if bolOne else "them"])
 
 
@@ -597,12 +678,43 @@ func _finish() -> void:
 		_over("Time's up: %d of %d%s" % [intDone, resMission.intKnocks if resMission.intJob == Mission.Job.KNOCK else _all(), strBack])
 		return
 	print("[MissionRunner] %s: done" % resMission.strId)
+	if resWhole != null and not arrAfter.is_empty():
+		_next_part()
+		return
 	_over(_reward())
+
+
+## The part at hand is done: on to the next.
+func _next_part() -> void:
+	var arrGot: Array[String] = _got(objPlan.resMission)
+	var strDone: String = objPlan.resMission.strDone if objPlan.resMission.strDone != "" else "Done"
+	var strSay: String = "%s%s. " % [_fill(strDone), ": %s" % ", ".join(arrGot) if not arrGot.is_empty() else ""]
+	_let_go()
+	_clear_up()
+	objPlan = arrAfter.pop_front()
+	intPart += 1
+	intDone = 0
+	bolToldFull = false
+	_set_out(strSay)
+
+
+func _shift_gone() -> String:
+	return "The shift is over: %d of %d jobs done. They will ask again another time" % [intPart, intPart + arrAfter.size() + 1]
 
 
 ## Hands over what it brings, and says so.
 func _reward() -> String:
 	var resMission: Mission = objPlan.resMission
+	var arrGot: Array[String] = _got(resMission)
+	if resWhole != null:
+		arrGot = _got(resWhole)
+		resMission = resWhole
+	var strSay: String = _fill(resMission.strDone) if resMission.strDone != "" else "Well done"
+	return strSay if arrGot.is_empty() else "%s: %s" % [strSay, ", ".join(arrGot)]
+
+
+## Hands over what a mission, a whole one or a part, brings at its end. In words.
+func _got(resMission: Mission) -> Array[String]:
 	var arrGot: Array[String] = []
 	var intCredits: int = resMission.intBonus + (resMission.intPay if resMission.intJob == Mission.Job.DELIVER else resMission.intPay * intDone)
 	if resMission.intBonus > 0:
@@ -616,24 +728,25 @@ func _reward() -> String:
 		print("[MissionRunner] Earned %s" % objPlan.strTrinket)
 		arrGot.append("%s. Wear it from your pizza place (phone, Trinkets)" % objKit.objTrinkets.name_of(objPlan.strTrinket))
 	if resMission.intKeep != Mission.INT_NO_VEHICLE:
-		arrGot.push_front(_keep())
-	var strSay: String = _fill(resMission.strDone) if resMission.strDone != "" else "Well done"
-	return strSay if arrGot.is_empty() else "%s: %s" % [strSay, ", ".join(arrGot)]
+		var intMisses: int = objKit.dicMisses.get(resMission.strId, 0)
+		if randf() < resMission.keep_chance(intMisses):
+			objKit.dicMisses.erase(resMission.strId)
+			arrGot.push_front(_keep(resMission.intKeep))
+		else:
+			objKit.dicMisses[resMission.strId] = intMisses + 1
+			print("[MissionRunner] No %s this time" % CityPlayer.name_of(resMission.intKeep))
+			arrGot.append("they hold on to the %s for now, but next time the chance is %.0f%%" % [CityPlayer.name_of(resMission.intKeep), resMission.keep_chance(intMisses + 1) * 100.0])
+	return arrGot
 
 
-func _keep() -> String:
-	var intVehicle: int = objPlan.resMission.intKeep
-	objKit.arrLent.erase(intVehicle)
+func _keep(intVehicle: int) -> String:
 	if intLent == intVehicle:
 		intLent = Mission.INT_NO_VEHICLE
-	var strYours: String = "your %s is" % CityPlayer.STR_NAMES[intVehicle]
-	if not objKit.arrVehicles.has(intVehicle):
-		objKit.arrVehicles.append(intVehicle)
-		strYours = "the %s is yours to keep," % CityPlayer.STR_NAMES[intVehicle]
-	print("[MissionRunner] Earned the %s" % CityPlayer.STR_NAMES[intVehicle])
+	var strYours: String = "your %s is" % CityPlayer.name_of(intVehicle) if objKit.arrVehicles.has(intVehicle) else "the %s is yours to keep," % CityPlayer.name_of(intVehicle)
+	print("[MissionRunner] Earned the %s" % CityPlayer.name_of(intVehicle))
+	objKit.earn(intVehicle, objPlan.intAsker)
 	if objPlan.intAsker < 0:
-		return "the %s is yours to keep" % CityPlayer.STR_NAMES[intVehicle]
-	objKit.paint(intVehicle, objPlan.intAsker)
+		return "the %s is yours to keep" % CityPlayer.name_of(intVehicle)
 	nodPlayer.wear_liveries()
 	nodPlayer.wear_stripes()
 	return "%s in the colours of the %s" % [strYours, CityFactions.STR_NAMES[objPlan.intAsker]]
@@ -642,19 +755,16 @@ func _keep() -> String:
 ## It is over, one way or another, and this is said about it.
 func _over(strSay: String) -> void:
 	var bolWasGoing: bool = intState != State.OFFERED
-	if intState == State.RUN:
-		nodDelivery.intJobUnits -= objPlan.resMission.units_needed(objPlan.arrStops.size())
+	_let_go()
 	if bolWasGoing:
-		var arrMine: Array[CityAddresses.Address] = objPlan.arrStops.duplicate()
-		arrMine.append_array([objPlan.objFrom, objPlan.objDown, objPlan.objMiddle])
-		if nodWaypoint.target() != null and arrMine.has(nodWaypoint.target()):
-			nodWaypoint.clear()
-		for objEvent: NewsEvent in _own_events():
-			if nodNews.arrEvents.has(objEvent):
-				nodNews.stop(objEvent)
-	arrRunning.erase(self)
+		_clear_up()
+	if nodWhole == self:
+		nodWhole = null
 	intState = State.NONE
 	objPlan = null
+	resWhole = null
+	arrAfter = []
+	intPart = 0
 	intDone = 0
 	bolToldFull = false
 	_wait(resSettings.vc2NextMinutes)
@@ -665,12 +775,34 @@ func _over(strSay: String) -> void:
 	changed.emit()
 
 
+## You no longer have what the job at hand is about.
+func _let_go() -> void:
+	if intState == State.RUN:
+		nodDelivery.intJobUnits -= objPlan.resMission.units_needed(objPlan.arrStops.size())
+	arrRunning.erase(self)
+
+
+## The job at hand leaves nothing behind: its waypoint and its news go.
+func _clear_up() -> void:
+	var arrMine: Array[CityAddresses.Address] = objPlan.arrStops.duplicate()
+	arrMine.append_array([objPlan.objFrom, objPlan.objDown, objPlan.objMiddle])
+	if nodWaypoint.target() != null and arrMine.has(nodWaypoint.target()):
+		nodWaypoint.clear()
+	for objEvent: NewsEvent in _own_events():
+		if nodNews.arrEvents.has(objEvent):
+			nodNews.stop(objEvent)
+
+
 # ---------------------------------------------------------------- which one
 
 func _look() -> void:
 	if MissionTry.is_on() or nodClock.bolWaiting or not nodPlayer.bolPlaying or intTask >= 0 or not nodStreamer.first_ring_ready():
 		return
 	if bolPhone:
+		if vc2iAsked != _shift_now():
+			vc2iAsked = _shift_now()
+			if _ask_for_shift():
+				return
 		if fltNext <= 0.0 and nodClock.shift_left() > FLT_SHIFT_LEAST:
 			look_now()
 		return
@@ -684,10 +816,29 @@ func _look() -> void:
 			arrTried.append(objEvent)
 			start([_pick(arrFor)], objEvent)
 			return
-	var vc2iNow: Vector2i = Vector2i(nodClock.intNight, nodClock.intShift)
-	if vc2iAsked != vc2iNow:
-		vc2iAsked = vc2iNow
+	if vc2iAsked != _shift_now():
+		vc2iAsked = _shift_now()
 		ask_for_news()
+
+
+func _shift_now() -> Vector2i:
+	return Vector2i(nodClock.intNight, nodClock.intShift)
+
+
+## The shift has just begun: perhaps somebody who trusts you wants all of it. True if one is being looked for.
+func _ask_for_shift() -> bool:
+	if nodClock.shift_left() < nodClock.resSettings.fltShiftMinutes * 60.0 - resSettings.fltWholeWithin * 60.0 or randf() >= resSettings.fltWholeShift:
+		return false
+	return ask_whole()
+
+
+## Somebody asks for the whole shift now, if anybody could.
+func ask_whole() -> bool:
+	var arrOpen: Array[Mission] = arrMissions.filter(func(resMission: Mission) -> bool: return resMission.is_whole() and is_open(resMission))
+	if intTask >= 0 or arrOpen.is_empty():
+		return false
+	start(_in_turn(arrOpen), null)
+	return true
 
 
 ## Whether it comes with this news: its own, or one it waits for.
@@ -697,9 +848,11 @@ static func is_of(resMission: Mission, objEvent: NewsEvent) -> bool:
 
 ## Whether you could have it now, news aside.
 func is_open(resMission: Mission) -> bool:
-	if not resMission.bolOn or resMission.fltWeight <= 0.0 or not is_wanted(resMission):
+	if not resMission.bolOn or resMission.fltWeight <= 0.0 or not is_wanted(resMission) or nodWhole != null:
 		return false
 	if resMission.intFaction >= 0 and objFactions.arrStanding[resMission.intFaction] < _least(resMission):
+		return false
+	if resMission.is_whole() and (resMission.arrParts.is_empty() or not resMission.arrParts.all(func(strId: String) -> bool: return dicParts.has(strId) and _is_part_open(dicParts[strId]))):
 		return false
 	# With what you ride now, or what it lends.
 	if resMission.units_needed(resMission.intStops) > maxi(objKit.room(), resMission.lent_room(objKit.resBox)):
@@ -710,6 +863,11 @@ func is_open(resMission: Mission) -> bool:
 	if bolPhone and resMission.changes_city() and not nodNews.shown().is_empty():
 		return false
 	return resMission.is_hour(nodClock.hour()) and resMission.is_weather(nodWeather.kind_at(nodClock.share()))
+
+
+## Whether you could do this part of a whole shift: with what you ride now, or what it lends.
+func _is_part_open(resPart: Mission) -> bool:
+	return is_wanted(resPart) and resPart.units_needed(resPart.intStops) <= maxi(objKit.room(), resPart.lent_room(objKit.resBox))
 
 
 ## Whether what it brings is still to be had, and what it lends is free.
@@ -743,15 +901,21 @@ static func _pick(arrFrom: Array[Mission]) -> Mission:
 
 ## Somebody phones, whatever the time since the last: one of those you could have, or the next if there is no place for that.
 func look_now() -> void:
-	var arrOpen: Array[Mission] = arrMissions.filter(is_open)
+	var arrOpen: Array[Mission] = arrMissions.filter(func(resMission: Mission) -> bool: return not resMission.is_whole() and is_open(resMission))
 	if intTask >= 0 or arrOpen.is_empty():
 		fltNext = FLT_NONE
 		return
+	start(_in_turn(arrOpen), null)
+
+
+## All of them, the likeliest probably first.
+static func _in_turn(arrFrom: Array[Mission]) -> Array[Mission]:
+	var arrLeft: Array[Mission] = arrFrom.duplicate()
 	var arrOrder: Array[Mission] = []
-	while not arrOpen.is_empty():
-		arrOrder.append(_pick(arrOpen))
-		arrOpen.erase(arrOrder[-1])
-	start(arrOrder, null)
+	while not arrLeft.is_empty():
+		arrOrder.append(_pick(arrLeft))
+		arrLeft.erase(arrOrder[-1])
+	return arrOrder
 
 
 ## Some news for a job you could have, if this shift has none and luck is with you.
@@ -784,16 +948,45 @@ func start(arrFor: Array[Mission], objEvent: NewsEvent) -> void:
 		if objFactions.arrStanding[intFaction] >= objFactions.resSettings.intTrusted:
 			objSearch.arrTrusted.append(intFaction)
 	objSearch.arrEarned = objKit.objTrinkets.arrEarned.duplicate()
+	objSearch.fltShift = nodClock.shift_left()
 	intTask = WorkerThreadPool.add_task(_work.bind(objSearch, arrFor, objEvent), false, "Mission")
 
 
 ## On a worker thread. The news's place no longer changes.
 func _work(objSearch: Search, arrFor: Array[Mission], objEvent: NewsEvent) -> void:
 	for resMission: Mission in arrFor:
-		for intTry: int in range(INT_JOB_TRIES):
-			objFound = _plan(objSearch, resMission, objEvent)
+		for intTry: int in range(INT_WHOLE_TRIES if resMission.is_whole() else INT_JOB_TRIES):
+			objFound = _plan_whole(objSearch, resMission) if resMission.is_whole() else _plan(objSearch, resMission, objEvent)
 			if objFound != null:
 				return
+
+
+## All the parts of a mission for a whole shift, each from where the last one ends; null if one has no place or there is no time for all.
+func _plan_whole(objSearch: Search, resMission: Mission) -> Plan:
+	var arrYouAre: Array[float] = objSearch.arrYou
+	var arrPlans: Array[Plan] = []
+	var fltHave: float = (objSearch.fltShift - resSettings.fltAnswerMinutes * 60.0) / resSettings.fltWholeSpare
+	for strId: String in resMission.arrParts:
+		var objPart: Plan = null
+		for intTry: int in range(INT_JOB_TRIES):
+			if objPart == null and dicParts.has(strId):
+				objPart = _plan(objSearch, dicParts[strId], null)
+		if objPart != null:
+			fltHave -= objPart.time_needed()
+		if objPart == null or fltHave < 0.0:
+			break
+		objPart.intAsker = resMission.intFaction
+		arrPlans.append(objPart)
+		var objEnd: CityAddresses.Address = objPart.arrStops[-1] if not objPart.arrStops.is_empty() else objPart.objMiddle
+		if objEnd != null:
+			objSearch.arrYou = [objEnd.fltX, objEnd.fltZ]
+	objSearch.arrYou = arrYouAre
+	if arrPlans.is_empty() or arrPlans.size() < resMission.arrParts.size():
+		return null
+	var objOut: Plan = arrPlans.pop_front()
+	objOut.resWhole = resMission
+	objOut.arrAfter = arrPlans
+	return objOut
 
 
 func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
@@ -823,6 +1016,8 @@ func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
 	var arrAt: Array[float] = objSearch.arrHome if resMission.intPickup == Mission.Pickup.PIZZA_PLACE else objSearch.arrYou
 	if resMission.intPickup == Mission.Pickup.THEIR_DOOR:
 		objOut.objFrom = _door(objSearch, objSearch.arrYou, resMission.vc2FromFar, [], func(objDoor: CityAddresses.Address) -> bool: return _can_ask(objSearch, resMission, objDoor))
+		if objOut.objFrom == null and resMission.intComes == Mission.Comes.PART: # None of their own lives near: a friend of theirs has it.
+			objOut.objFrom = _door(objSearch, objSearch.arrYou, resMission.vc2FromFar, [], func(_objDoor: CityAddresses.Address) -> bool: return true)
 		if objOut.objFrom == null:
 			return null
 		arrAt = [objOut.objFrom.fltX, objOut.objFrom.fltZ]
@@ -1130,6 +1325,8 @@ static func _spot(strCalled: String, objData: CityCellData, vc2At: Vector2, fltR
 func _shift_needed(objNew: Plan) -> float:
 	if not bolPhone:
 		return objNew.fltLimit * 0.5 + 60.0
+	if objNew.resWhole != null:
+		return objNew.time_needed()
 	return objNew.fltFetch + objNew.fltLimit if objNew.resMission.lends() else 0.0
 
 
@@ -1144,7 +1341,12 @@ func _show(objNew: Plan) -> void:
 		fltNext = FLT_NONE
 		return
 	objPlan = objNew
+	resWhole = objNew.resWhole
+	arrAfter = objNew.arrAfter
+	intPart = 0
 	intState = State.OFFERED
+	if resWhole != null:
+		print("[MissionRunner] %s: %d jobs, about %s in all" % [resWhole.strId, arrAfter.size() + 1, DeliveryOrder.time_text(objNew.time_needed())])
 	fltLeft = resSettings.fltAnswerMinutes * 60.0 if bolPhone else INF
 	print("[MissionRunner] %s in %s: %s, %d stops, %s, %s" % [objNew.resMission.strId, objNew.strPlace, Mission.Job.keys()[objNew.resMission.intJob], objNew.arrStops.size(),
 		DeliveryOrder.time_text(objNew.fltLimit), Mission.Where.keys()[objNew.intWhere]])
@@ -1160,6 +1362,8 @@ func _show(objNew: Plan) -> void:
 
 func _exit_tree() -> void:
 	arrRunning.erase(self)
+	if nodWhole == self:
+		nodWhole = null
 	if intTask >= 0:
 		WorkerThreadPool.wait_for_task_completion(intTask)
 		intTask = -1
