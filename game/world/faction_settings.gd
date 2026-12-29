@@ -12,7 +12,10 @@ const STR_PATH: String = "res://game/world/faction_settings.tres"
 ## What a delivery to a faction adds to your standing with it, and takes from that with its rival.
 @export var intDelivery: int = 2
 @export var intRivalLoses: int = 1
-## From this up they like you, and from this trust you; the same below 0 for disliked and hated.
+## A fast one adds this instead: handed over with at least this share of its time left.
+@export var intFastDelivery: int = 3
+@export_range(0.0, 1.0, 0.05) var fltFast: float = 0.5
+## From this up they like you, and from this trust you, which opens their upgrades (CourierKit.arrOpened); the same below 0 for disliked and hated.
 @export var intLiked: int = 10
 @export var intTrusted: int = 30
 

@@ -50,6 +50,7 @@ Getting around (M5):
 | Look round | mouse | right stick |
 | Board / leave a subway train | R | X |
 | Phone: map, calling your vehicles, minimap on or off | Tab | D-pad up |
+| The gadget fitted to your vehicle, if it has a key (night sight, side step) | X | D-pad right |
 | Lock the view while driving | V | R3 |
 | Back on the nearest road, if stuck | Backspace | |
 | Full map | M | Back |

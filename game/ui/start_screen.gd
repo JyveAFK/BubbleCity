@@ -2,7 +2,7 @@ class_name StartScreen
 extends Control
 ## The start of a shift, with the game paused: pick a vehicle, then one of its loadouts, and go. The
 ## ones from last time are picked already, so one press starts. "Configure" changes what the loadout
-## has fitted, and buys boxes. The coupe, the wedge, the big van and the 4WD van are shown from the side
+## has fitted (box, engine part, gadget), and buys them; "Trinkets" is where you put on what you wear (CourierTrinkets). The coupe, the wedge, the big van and the 4WD van are shown from the side
 ## (StripesPreview), and a button changes their stripes. A vehicle you don't have yet shows what it costs.
 ## What is yours is in CourierKit. World opens it when a game begins, and after the break (BreakScreen).
 ##
@@ -16,7 +16,7 @@ signal back_pressed
 
 const COL_SOFT: Color = Color(0.68, 0.7, 0.82)
 const FLT_LEFT: float = 380.0
-const FLT_RIGHT: float = 640.0
+const FLT_RIGHT: float = 710.0
 const STR_PICKED: String = "* "
 ## As wide as STR_PICKED, for the others.
 const STR_NOT_PICKED: String = "   "
@@ -26,7 +26,9 @@ const STR_ON: Array[String] = ["on foot", "on the bicycle", "on the hoverbike", 
 ## What each is good for, by CityPlayer.Mode, "" for the ones that need no words.
 const STR_GOOD_FOR: Array[String] = ["", "", "", "", "", "", "A quicker car.", "The fastest there is, with little room.",
 	"Slower, with the most room.", "Off-road: hills, kerbs and floods."]
-const FLT_LIST: float = 480.0
+const FLT_LIST: float = 414.0
+## The list on the right while configuring, or picking trinkets.
+const FLT_LONG_LIST: float = 392.0
 
 var objKit: CourierKit
 var nodDelivery: CityDelivery
@@ -34,6 +36,7 @@ var nodHome: CityHome
 ## The vehicle looked at: maybe not one of yours.
 var intShown: int = CityPlayer.Mode.BICYCLE
 var bolConfiguring: bool = false
+var bolTrinkets: bool = false
 var bolAfterBreak: bool = false
 var strShift: String = ""
 
@@ -49,6 +52,16 @@ var nodPreview: StripesPreview
 var nodStripes: Button
 ## One for each of LoadoutSettings.arrBoxes.
 var arrBoxRows: Array[Button] = []
+## By place (VehicleUpgrade.Place): its heading, "nothing", and one for each of LoadoutSettings.arrUpgrades that goes there.
+var arrPlaceTitles: Array[Label] = []
+var arrNothing: Array[Button] = []
+var dicUpgradeRows: Dictionary[String, Button] = {}
+## What is fitted, and buying it, in a list that scrolls; and the same for the trinkets, by id.
+var nodFitting: ScrollContainer
+var nodWearing: ScrollContainer
+var dicTrinketRows: Dictionary[String, Button] = {}
+var nodTrinkets: Button
+var nodNoTrinkets: Label
 var nodGo: Button
 var nodBack: Button
 
@@ -89,6 +102,7 @@ func _ready() -> void:
 	nodScroll.add_child(nodList)
 	for intWhich: int in CityPlayer.ARR_VEHICLES:
 		dicVehicles[intWhich] = _choice(nodList, _show_vehicle.bind(intWhich), 60.0)
+	nodTrinkets = _choice(nodLeft, _open_trinkets, 60.0)
 	var nodRight: VBoxContainer = _side(nodSides, FLT_RIGHT)
 	# The same height whatever is shown, so that nothing jumps about.
 	nodRight.custom_minimum_size.y = 524.0
@@ -104,17 +118,53 @@ func _ready() -> void:
 	for intI: int in range(objKit.resSettings.intLoadouts):
 		arrLoadouts.append(_choice(nodRight, _pick_loadout.bind(intI), 46.0))
 	nodStripes = _choice(nodRight, _next_stripes, 46.0)
-	nodConfigure = Ui.button("", func() -> void:
-		bolConfiguring = not bolConfiguring
-		_refresh(), 46.0)
+	_make_fitting(nodRight)
+	_make_wearing(nodRight)
+	nodConfigure = Ui.button("", _press_configure, 46.0)
 	nodRight.add_child(nodConfigure)
-	for resBox: PizzaBox in objKit.resSettings.arrBoxes:
-		arrBoxRows.append(_choice(nodRight, _press_box.bind(resBox), 46.0))
 	nodGo = Ui.button("", _go, 62.0)
 	nodColumn.add_child(nodGo)
 	nodBack = Ui.button("", func() -> void: back_pressed.emit(), 46.0)
 	nodColumn.add_child(nodBack)
 	hide()
+
+
+func _list(nodParent: Control) -> ScrollContainer:
+	var nodScroll: ScrollContainer = ScrollContainer.new()
+	nodScroll.custom_minimum_size = Vector2(FLT_RIGHT, FLT_LONG_LIST)
+	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nodScroll.follow_focus = true
+	nodParent.add_child(nodScroll)
+	var nodRows: VBoxContainer = VBoxContainer.new()
+	nodRows.name = "Rows"
+	nodRows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nodRows.add_theme_constant_override("separation", 6)
+	nodScroll.add_child(nodRows)
+	return nodScroll
+
+
+func _make_fitting(nodParent: Control) -> void:
+	nodFitting = _list(nodParent)
+	var nodRows: Control = nodFitting.get_node("Rows") as Control
+	nodRows.add_child(Ui.text("Pizza box", 20))
+	for resBox: PizzaBox in objKit.resSettings.arrBoxes:
+		arrBoxRows.append(_choice(nodRows, _press_box.bind(resBox), 60.0 if resBox.intPeople >= 0 else 46.0))
+	for intPlace: int in range(VehicleUpgrade.STR_PLACES.size()):
+		arrPlaceTitles.append(Ui.text(VehicleUpgrade.STR_PLACES[intPlace], 20))
+		nodRows.add_child(arrPlaceTitles[intPlace])
+		arrNothing.append(_choice(nodRows, _press_upgrade.bind(intPlace, null), 40.0))
+		for resUpgrade: VehicleUpgrade in objKit.resSettings.arrUpgrades:
+			if resUpgrade.intPlace == intPlace:
+				dicUpgradeRows[resUpgrade.strId] = _choice(nodRows, _press_upgrade.bind(intPlace, resUpgrade), 60.0)
+
+
+func _make_wearing(nodParent: Control) -> void:
+	nodWearing = _list(nodParent)
+	var nodRows: Control = nodWearing.get_node("Rows") as Control
+	nodNoTrinkets = Ui.text("None yet. Now and then someone sends an odd request to your phone\nwhile you are out: do it well and you get one.", 18)
+	nodRows.add_child(nodNoTrinkets)
+	for strId: String in objKit.objTrinkets.resSettings.all_ids():
+		dicTrinketRows[strId] = _choice(nodRows, _press_trinket.bind(strId), 80.0)
 
 
 func _side(nodParent: Control, fltWide: float) -> VBoxContainer:
@@ -138,6 +188,7 @@ func open(strNewShift: String, strHours: String, bolFromBreak: bool) -> void:
 	strShift = strNewShift
 	bolAfterBreak = bolFromBreak
 	bolConfiguring = false
+	bolTrinkets = false
 	intShown = objKit.last_vehicle()
 	nodTitle.text = "%s  ·  %s" % [strNewShift, strHours]
 	nodBack.text = "Back" if bolFromBreak else "Back to title"
@@ -154,19 +205,26 @@ func _process(_fltDelta: float) -> void:
 # ---------------------------------------------------------------- what it shows
 
 func _refresh() -> void:
-	nodMoney.text = "You have %d credits%s" % [nodDelivery.intCredits, "  ·  all vehicles and boxes are lent to you (Options)" if objKit.has_all() else ""]
+	nodMoney.text = "You have %d credits%s" % [nodDelivery.intCredits, "  ·  everything is lent to you (Options)" if objKit.has_all() else ""]
 	for intWhich: int in dicVehicles:
-		dicVehicles[intWhich].text = "%s%s\n%s%s" % [STR_PICKED if intWhich == intShown else STR_NOT_PICKED, _title_of(intWhich), STR_NOT_PICKED, _state_of(intWhich)]
+		dicVehicles[intWhich].text = "%s%s\n%s%s" % [STR_PICKED if intWhich == intShown and not bolTrinkets else STR_NOT_PICKED, _title_of(intWhich), STR_NOT_PICKED, _state_of(intWhich)]
+	nodTrinkets.text = "%sTrinkets\n%s%s" % [STR_PICKED if bolTrinkets else STR_NOT_PICKED, STR_NOT_PICKED, "Wearing: %s" % objKit.objTrinkets.worn_text()]
+	nodTrinkets.clip_text = true
+	_refresh_trinkets()
 	var bolMine: bool = objKit.owns(intShown)
 	var intPrice: int = objKit.price(intShown)
 	nodName.text = "Loadout for the %s" % CityPlayer.STR_NAMES[intShown] if bolMine else _title_of(intShown)
 	nodAbout.text = _about(bolMine)
-	nodBuy.visible = not bolMine and intPrice >= 0
+	nodAbout.visible = not bolConfiguring
+	if bolTrinkets:
+		nodName.text = "Trinkets: wearing %d of %d" % [objKit.objTrinkets.worn().size(), objKit.objTrinkets.resSettings.intWorn]
+		nodAbout.text = "Each helps you with some and costs you with others."
+	nodBuy.visible = not bolMine and intPrice >= 0 and not bolTrinkets
 	nodBuy.disabled = nodDelivery.intCredits < intPrice
 	nodBuy.text = "Buy the %s: %d credits" % [CityPlayer.STR_NAMES[intShown], intPrice]
 	var intStripes: int = objKit.stripes(intShown)
 	# A whole model of yours keeps its looks.
-	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown])
+	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown])
 	nodPreview.visible = bolStriped
 	if bolStriped:
 		nodPreview.open(intShown, intStripes)
@@ -175,13 +233,72 @@ func _refresh() -> void:
 	var intPicked: int = objKit.dicPicked[intShown]
 	for intI: int in range(arrLoadouts.size()):
 		var resIn: PizzaBox = objKit.box_in(intShown, intI)
-		arrLoadouts[intI].visible = bolMine
-		arrLoadouts[intI].text = "%sLoadout %d:  %s, %s" % [STR_PICKED if intI == intPicked else STR_NOT_PICKED, intI + 1, resIn.strName, resIn.about(objKit.resSettings.extra(intShown))]
-	nodConfigure.visible = bolMine
-	nodConfigure.text = "Done" if bolConfiguring else "Configure loadout %d" % (intPicked + 1)
+		arrLoadouts[intI].visible = bolMine and not bolConfiguring and not bolTrinkets
+		arrLoadouts[intI].text = "%sLoadout %d:  %s%s" % [STR_PICKED if intI == intPicked else STR_NOT_PICKED, intI + 1, resIn.strName, _fitted_text(intI, resIn)]
+	nodFitting.visible = bolMine and bolConfiguring
+	nodConfigure.visible = bolMine or bolTrinkets
+	nodConfigure.text = "Done" if bolConfiguring or bolTrinkets else "Configure loadout %d" % (intPicked + 1)
 	for intI: int in range(arrBoxRows.size()):
 		_name_box(arrBoxRows[intI], objKit.resSettings.arrBoxes[intI], bolMine and bolConfiguring)
+	_name_upgrades(bolMine and bolConfiguring)
 	_name_go()
+
+
+## What a loadout has besides its box, or how much the box holds if that is all.
+func _fitted_text(intLoadout: int, resIn: PizzaBox) -> String:
+	var strOut: String = ""
+	for intPlace: int in range(VehicleUpgrade.STR_PLACES.size()):
+		var resFitted: VehicleUpgrade = objKit.upgrade_in(intShown, intLoadout, intPlace)
+		if resFitted != null:
+			strOut += ", %s" % resFitted.strName.to_lower()
+	return strOut if strOut != "" else ", %s" % resIn.about(objKit.resSettings.extra(intShown))
+
+
+func _name_upgrades(bolShown: bool) -> void:
+	if not bolShown:
+		return
+	for intPlace: int in range(VehicleUpgrade.STR_PLACES.size()):
+		var resIn: VehicleUpgrade = objKit.upgrade_in(intShown, objKit.dicPicked[intShown], intPlace)
+		var bolAny: bool = false
+		for resUpgrade: VehicleUpgrade in objKit.resSettings.arrUpgrades:
+			if resUpgrade.intPlace != intPlace:
+				continue
+			var nodRow: Button = dicUpgradeRows[resUpgrade.strId]
+			nodRow.visible = resUpgrade.fits(intShown)
+			bolAny = bolAny or nodRow.visible
+			nodRow.disabled = not objKit.owns_upgrade(resUpgrade) and (not objKit.is_open(resUpgrade.intPeople) or nodDelivery.intCredits < resUpgrade.intPrice)
+			nodRow.text = "%s%s:  %s\n%s%s" % [STR_PICKED if resUpgrade == resIn else STR_NOT_PICKED, _do_text(resUpgrade == resIn, objKit.owns_upgrade(resUpgrade), resUpgrade.intPeople, resUpgrade.intPrice),
+				resUpgrade.strName, STR_NOT_PICKED, resUpgrade.strAbout.format({"key": GameSettings.prompt_text("city_gadget")})]
+		arrPlaceTitles[intPlace].visible = bolAny
+		arrNothing[intPlace].visible = bolAny
+		arrNothing[intPlace].text = "%sNothing" % (STR_PICKED if resIn == null else STR_NOT_PICKED)
+
+
+## "Fitted", "Fit", "Buy for 300 credits and fit", or whose trust it takes.
+func _do_text(bolFitted: bool, bolOwned: bool, intPeople: int, intPrice: int) -> String:
+	if bolFitted:
+		return "Fitted"
+	if bolOwned:
+		return "Fit"
+	if not objKit.is_open(intPeople):
+		return "%s: once the %s trust you" % [CityPeople.STR_NAMES[intPeople], CityFactions.STR_NAMES[CityFactions.of_people(intPeople)]]
+	return "Buy for %d credits and fit" % intPrice
+
+
+func _refresh_trinkets() -> void:
+	nodWearing.visible = bolTrinkets
+	if not bolTrinkets:
+		return
+	var objTrinkets: CourierTrinkets = objKit.objTrinkets
+	var arrOwned: Array[String] = objTrinkets.owned()
+	var arrWorn: Array[String] = objTrinkets.worn()
+	nodNoTrinkets.visible = arrOwned.is_empty()
+	for strId: String in dicTrinketRows:
+		var bolWorn: bool = arrWorn.has(strId)
+		dicTrinketRows[strId].visible = arrOwned.has(strId)
+		dicTrinketRows[strId].disabled = not bolWorn and not objTrinkets.can_wear(strId)
+		dicTrinketRows[strId].text = "%s%s:  %s\n%s+ %s\n%s- %s" % [STR_PICKED if bolWorn else STR_NOT_PICKED, "Wearing" if bolWorn else "Wear", objTrinkets.name_of(strId),
+			STR_NOT_PICKED, objTrinkets.resSettings.by_id(strId).strPro, STR_NOT_PICKED, objTrinkets.con_of(strId)]
 
 
 static func _title_of(intWhich: int) -> String:
@@ -221,13 +338,9 @@ func _name_box(nodRow: Button, resBox: PizzaBox, bolShown: bool) -> void:
 	if not bolShown:
 		return
 	var bolFitted: bool = objKit.box_in(intShown, objKit.dicPicked[intShown]) == resBox
-	var strDo: String = "Fit"
-	if bolFitted:
-		strDo = "Fitted"
-	elif not objKit.owns_box(resBox):
-		strDo = "Buy for %d credits and fit" % resBox.intPrice
-	nodRow.text = "%s%s:  %s, %s" % [STR_PICKED if bolFitted else STR_NOT_PICKED, strDo, resBox.strName, resBox.about(objKit.resSettings.extra(intShown))]
-	nodRow.disabled = not objKit.owns_box(resBox) and nodDelivery.intCredits < resBox.intPrice
+	var strGap: String = ", " if resBox.intPeople < 0 else "\n" + STR_NOT_PICKED
+	nodRow.text = "%s%s:  %s%s%s" % [STR_PICKED if bolFitted else STR_NOT_PICKED, _do_text(bolFitted, objKit.owns_box(resBox), resBox.intPeople, resBox.intPrice), resBox.strName, strGap, resBox.about(objKit.resSettings.extra(intShown))]
+	nodRow.disabled = not objKit.owns_box(resBox) and (not objKit.is_open(resBox.intPeople) or nodDelivery.intCredits < resBox.intPrice)
 
 
 func _name_go() -> void:
@@ -246,6 +359,7 @@ func _name_go() -> void:
 func _show_vehicle(intWhich: int) -> void:
 	intShown = intWhich
 	bolConfiguring = false
+	bolTrinkets = false
 	_refresh()
 
 
@@ -277,6 +391,34 @@ func _press_box(resBox: PizzaBox) -> void:
 	_refresh()
 
 
+## Fits an engine part or a gadget (null: takes it out), buying it first if it isn't yours.
+func _press_upgrade(intPlace: int, resUpgrade: VehicleUpgrade) -> void:
+	if resUpgrade != null and not objKit.owns_upgrade(resUpgrade) and not objKit.buy_upgrade(resUpgrade, nodDelivery):
+		return
+	objKit.fit_upgrade(intShown, objKit.dicPicked[intShown], intPlace, resUpgrade)
+	kit_changed.emit()
+	_refresh()
+
+
+func _open_trinkets() -> void:
+	bolTrinkets = true
+	bolConfiguring = false
+	_refresh()
+
+
+func _press_trinket(strId: String) -> void:
+	if objKit.objTrinkets.toggle(strId):
+		kit_changed.emit()
+	_refresh()
+
+
+## "Configure", or "Done" with that or with the trinkets.
+func _press_configure() -> void:
+	bolConfiguring = not bolConfiguring and not bolTrinkets
+	bolTrinkets = false
+	_refresh()
+
+
 func _go() -> void:
 	start_pressed.emit(intShown)
 
@@ -285,8 +427,9 @@ func _unhandled_input(evInput: InputEvent) -> void:
 	if not visible or not evInput.is_action_pressed("city_pause"):
 		return
 	get_viewport().set_input_as_handled()
-	if bolConfiguring:
+	if bolConfiguring or bolTrinkets:
 		bolConfiguring = false
+		bolTrinkets = false
 		_refresh()
 		nodConfigure.grab_focus()
 	elif bolAfterBreak:

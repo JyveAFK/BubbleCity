@@ -53,6 +53,7 @@ var nodPlayer: CityPlayer
 var nodCamera: FlyCamera
 var nodTrains: CityTrains
 var nodPhone: CityPhone
+var nodGadget: GadgetKey
 ## Returns true while a menu or the full map covers the game.
 var cbCovered: Callable
 
@@ -71,11 +72,12 @@ var strMode: String = ""
 var vc2Shown: Vector2 = Vector2.ZERO
 
 
-func setup(nodPlayerIn: CityPlayer, nodCameraIn: FlyCamera, nodTrainsIn: CityTrains, nodPhoneIn: CityPhone, cbCoveredIn: Callable) -> void:
+func setup(nodPlayerIn: CityPlayer, nodCameraIn: FlyCamera, nodTrainsIn: CityTrains, nodPhoneIn: CityPhone, nodGadgetIn: GadgetKey, cbCoveredIn: Callable) -> void:
 	nodPlayer = nodPlayerIn
 	nodCamera = nodCameraIn
 	nodTrains = nodTrainsIn
 	nodPhone = nodPhoneIn
+	nodGadget = nodGadgetIn
 	cbCovered = cbCoveredIn
 
 
@@ -119,7 +121,7 @@ func _mode() -> String:
 	if nodPlayer.bolWaiting:
 		return "wait"
 	if nodPlayer.intMode != CityPlayer.Mode.FOOT:
-		return "ride %d" % nodPlayer.intMode
+		return "ride %d%s" % [nodPlayer.intMode, " gadget" if nodGadget.is_useful() else ""]
 	if nodPlayer.nearest_vehicle() != CityPlayer.Mode.FOOT:
 		return "foot use"
 	return "foot board" if nodTrains.can_board() else "foot"
@@ -159,6 +161,8 @@ func _lay_out() -> void:
 			arrTop.append(["city_unstick", "To road"])
 		if intRide >= 0:
 			arrTop.append(["city_view_lock", "Lock view"])
+		if strMode.ends_with("gadget"):
+			arrTop.append(["city_gadget", "Gadget"])
 	for intI: int in range(arrTop.size()):
 		var vc2At: Vector2 = Vector2(size.x - (VC2_TOP.x + FLT_TOP_STEP * float(intI)) * _unit(), VC2_TOP.y * _unit())
 		if strMode == "phone":

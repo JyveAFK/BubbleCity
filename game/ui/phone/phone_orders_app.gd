@@ -3,6 +3,8 @@ extends PhoneApp
 ## The phone's orders: the ones you carry, with the time left, the pizza and what they pay now, and a
 ## Go button that sets the way there; and at your pizza place the ones waiting, with a Take button.
 ## At the pizza place each has an arrow with the rough way there from it (DirectionArrow), to see which go together.
+## An odd request (OddRequests) has a card of its own above the rest. With the mindflayers' foresight you see the waiting orders
+## anywhere, but still take them there.
 ## The list scrolls when the news brings more orders than usual. Away from it, how far it is and the way back. The orders themselves are CityDelivery's.
 
 const FLT_ROW: float = 62.0
@@ -17,12 +19,20 @@ var nodBagTitle: Label
 var nodWaitingTitle: Label
 var nodNote: Label
 var nodGoHome: Button
+var nodRequests: OddRequests
+## The odd request: its card, words, what it is about now, and its two buttons.
+var nodOdd: PanelContainer
+var nodOddWords: Label
+var nodOddState: Label
+var nodOddYes: Button
+var nodOddNo: Button
 ## Each row: [card, first line, second line, button, arrow, third line (only when it says something)].
 var arrBag: Array[Array] = []
 var arrWaiting: Array[Array] = []
 
 
-func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodCameraIn: Node3D) -> void:
+func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodCameraIn: Node3D, nodRequestsIn: OddRequests) -> void:
+	nodRequests = nodRequestsIn
 	strName = "Orders"
 	nodDelivery = nodDeliveryIn
 	nodWaypoint = nodWaypointIn
@@ -42,6 +52,7 @@ func _ready() -> void:
 	nodCredits = CityPhone.line("", 18)
 	add_child(nodCredits)
 	add_child(nodScroll)
+	_make_odd()
 	nodBagTitle = CityPhone.line("", 15)
 	nodList.add_child(nodBagTitle)
 	for intI: int in range(nodDelivery.objKit.resSettings.most_carry()):
@@ -56,6 +67,67 @@ func _ready() -> void:
 		nodHome.go_home()
 		refresh())
 	add_child(nodGoHome)
+
+
+func _make_odd() -> void:
+	nodOdd = PanelContainer.new()
+	var resFace: StyleBoxFlat = CityPhone.box(Color(1.0, 1.0, 1.0, 0.1), Ui.COL_ACCENT, 12.0)
+	resFace.set_border_width_all(2)
+	nodOdd.add_theme_stylebox_override("panel", resFace)
+	nodOdd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nodList.add_child(nodOdd)
+	var nodColumn: VBoxContainer = VBoxContainer.new()
+	nodColumn.add_theme_constant_override("separation", 4)
+	nodOdd.add_child(nodColumn)
+	nodColumn.add_child(CityPhone.line("Odd request", 17))
+	nodOddWords = Ui.text("", 15)
+	nodOddWords.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nodOddWords.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nodColumn.add_child(nodOddWords)
+	nodOddState = Ui.text("", 14)
+	nodOddState.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nodOddState.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nodColumn.add_child(nodOddState)
+	var nodButtons: HBoxContainer = HBoxContainer.new()
+	nodButtons.add_theme_constant_override("separation", 6)
+	nodColumn.add_child(nodButtons)
+	nodOddYes = CityPhone.button("", _odd_yes)
+	nodOddNo = CityPhone.button("", _odd_no)
+	for nodButton: Button in [nodOddYes, nodOddNo]:
+		nodButton.custom_minimum_size = Vector2(0.0, 40.0)
+		nodButton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nodButtons.add_child(nodButton)
+
+
+func _refresh_odd() -> void:
+	nodOdd.visible = nodRequests.intState != OddRequests.State.NONE
+	if not nodOdd.visible:
+		return
+	nodOddWords.text = nodRequests.words()
+	var objTo: CityAddresses.Address = nodRequests.door()
+	if nodRequests.intState == OddRequests.State.SHOWN:
+		nodOddState.text = "Fetch the %s from %s, take it on from there, and there is something odd in it for you." % [nodRequests.trinket().strParcel, objTo.strAddress]
+		nodOddYes.text = "I'll do it"
+		nodOddYes.disabled = false
+		nodOddNo.text = "No thanks"
+		return
+	nodOddState.text = "%s\n%s %s" % [nodRequests.line(), "To" if nodRequests.intState == OddRequests.State.BRING else "At", objTo.strAddress]
+	nodOddYes.disabled = nodWaypoint.target() == objTo
+	nodOddYes.text = "Going" if nodOddYes.disabled else "Go"
+	nodOddNo.text = "Give up"
+
+
+func _odd_yes() -> void:
+	if nodRequests.intState == OddRequests.State.SHOWN:
+		nodRequests.accept()
+	elif nodRequests.intState != OddRequests.State.NONE:
+		nodWaypoint.go_to(nodRequests.door())
+	refresh()
+
+
+func _odd_no() -> void:
+	nodRequests.refuse()
+	refresh()
 
 
 func _row(strButton: String, cbOnPress: Callable) -> Array:
@@ -90,8 +162,13 @@ func _row(strButton: String, cbOnPress: Callable) -> Array:
 	return [nodCard, nodFirst, nodSecond, nodButton, nodArrow, nodThird]
 
 
+## A mark on the button while a request waits for an answer.
+func tab_text() -> String:
+	return "%s !" % strName if nodRequests.intState == OddRequests.State.SHOWN else strName
+
+
 func refresh() -> void:
-	var resNumbers: DeliverySettings = nodDelivery.resSettings
+	_refresh_odd()
 	nodCredits.text = "%d credits  ·  %d this shift" % [nodDelivery.intCredits, nodDelivery.intShiftCredits]
 	nodBagTitle.text = "%s, %s: you carry %d of %d" % [CityPlayer.title_of(nodDelivery.objKit.intRiding), nodDelivery.objKit.resBox.strName.to_lower(), nodDelivery.carried(), nodDelivery.room()]
 	for intI: int in range(arrBag.size()):
@@ -100,7 +177,7 @@ func refresh() -> void:
 		if objOrder == null:
 			continue
 		var bolHeading: bool = nodWaypoint.target() == objOrder.objAddress
-		var vc2iPay: Vector2i = resNumbers.pay_now(objOrder)
+		var vc2iPay: Vector2i = nodDelivery.pay_now(objOrder)
 		arrBag[intI][1].text = "%d: %s" % [intI + 1, objOrder.objAddress.strAddress]
 		arrBag[intI][2].text = "%s  ·  pizza %.0f%%  ·  %s" % [objOrder.left_text(), objOrder.fltQuality,
 			"%d cr" % vc2iPay.x if vc2iPay.y == 0 else "%d + %d cr" % [vc2iPay.x, vc2iPay.y]]
@@ -108,13 +185,15 @@ func refresh() -> void:
 		arrBag[intI][3].disabled = bolHeading
 		_point(arrBag[intI][4], objOrder)
 	var strWhy: String = nodDelivery.why_not()
-	nodWaitingTitle.visible = strWhy == ""
-	nodWaitingTitle.text = "Waiting for you" if not nodDelivery.arrOffers.is_empty() else "Waiting for orders to come in..."
+	var bolSees: bool = strWhy == "" or nodDelivery.objKit.sees_orders()
+	nodWaitingTitle.visible = bolSees
+	nodWaitingTitle.text = ("Waiting for you" if strWhy == "" else "Waiting at the pizza place") if not nodDelivery.arrOffers.is_empty() else "Waiting for orders to come in..."
 	for intI: int in range(arrWaiting.size()):
-		var bolThere: bool = strWhy == "" and intI < nodDelivery.arrOffers.size()
+		var bolThere: bool = bolSees and intI < nodDelivery.arrOffers.size()
 		arrWaiting[intI][0].visible = bolThere
 		if bolThere:
 			var objOffer: DeliveryOrder = nodDelivery.arrOffers[intI]
+			arrWaiting[intI][3].disabled = strWhy != ""
 			arrWaiting[intI][1].text = objOffer.objAddress.strAddress
 			var strNote: String = "" if objOffer.strNote == "" else "! %s" % objOffer.strNote
 			arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s  ·  %s" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay,

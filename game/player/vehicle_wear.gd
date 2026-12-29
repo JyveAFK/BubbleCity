@@ -10,6 +10,8 @@ extends Node3D
 ## CityPlayer passes the throttle through drive(), so the controllers know nothing of this; only the
 ## microlight keeps its own fuel, and has its engine's pull turned down here.
 ##
+## What is fitted to the vehicle (VehicleUpgrade) can make crashes milder and a tank last longer.
+##
 ## A crash is a hit against something solid that the vehicle reports (hit_wall), one with the traffic
 ## (CityPlayer.knocked), or coming down too fast.
 
@@ -90,6 +92,12 @@ func fill(intMode: int, fltShare: float) -> void:
 		nodPlayer.nodMicrolight.fltFuel = arrFuel[intMode] * nodPlayer.nodMicrolight.fltFuelSeconds
 
 
+## The microlight's tank has another size now (CityPlayer.fit_upgrades): as full as it was.
+func fit_tank() -> void:
+	if bolSynced:
+		nodPlayer.nodMicrolight.fltFuel = arrFuel[CityPlayer.Mode.MICROLIGHT] * nodPlayer.nodMicrolight.fltFuelSeconds
+
+
 func mend(intMode: int, fltPercent: float) -> void:
 	arrDamage[intMode] = maxf(arrDamage[intMode] - fltPercent, 0.0)
 	if arrDamage[intMode] <= FLT_NONE:
@@ -167,7 +175,8 @@ func _burn(intMode: int, fltDelta: float) -> void:
 		nodMicrolight.fltEngineClimb = fltClimb * power(intMode)
 		nodMicrolight.fltEngineSpeed = fltPull * power(intMode)
 	elif has_engine(intMode) and resSettings.pckMinutes[intMode] > 0.0:
-		arrFuel[intMode] = maxf(fltWas - fltWorking * fltDelta / (resSettings.pckMinutes[intMode] * 60.0), 0.0)
+		var resEngine: VehicleUpgrade = nodPlayer.engine_on(intMode)
+		arrFuel[intMode] = maxf(fltWas - fltWorking * (resEngine.fltBurns if resEngine != null else 1.0) * fltDelta / (resSettings.pckMinutes[intMode] * 60.0), 0.0)
 	if fltWas > FLT_NONE and arrFuel[intMode] <= FLT_NONE:
 		nodPlayer.say("Out of fuel: running on the last drops. Find a garage", 6.0)
 	elif fltWas * 100.0 > resSettings.fltLow and arrFuel[intMode] * 100.0 <= resSettings.fltLow:
@@ -217,21 +226,24 @@ func _underneath(intMode: int) -> Vector3:
 func _on_knocked(objHit: VehicleHit) -> void:
 	intLast = -1 # That change of speed has been counted.
 	if fltQuiet <= 0.0 and objHit.fltHardness >= HitFeel.FLT_CRASH and nodPlayer.is_driving():
-		_crash(nodPlayer.intMode, objHit)
+		_crash(nodPlayer.intMode, objHit, true)
 
 
-func _crash(intMode: int, objHit: VehicleHit) -> void:
+## bolTraffic: with one of the other cars, which a ram bar takes.
+func _crash(intMode: int, objHit: VehicleHit, bolTraffic: bool = false) -> void:
 	fltQuiet = FLT_QUIET
 	var resFeel: HitFeel = HitFeel.current()
 	var arrWords: Array[String] = []
+	var resGadget: VehicleUpgrade = nodPlayer.gadget_on(intMode)
+	var fltShare: float = resGadget.fltRam if resGadget != null and bolTraffic else 1.0
 	if GameSettings.bolCrashDamage:
-		arrDamage[intMode] = minf(arrDamage[intMode] + resFeel.fltDamageMost * objHit.fltHardness, 100.0)
-		fltStall = resFeel.stall_from(objHit.fltHardness)
+		arrDamage[intMode] = minf(arrDamage[intMode] + resFeel.fltDamageMost * objHit.fltHardness * fltShare * (resGadget.fltDamage if resGadget != null else 1.0), 100.0)
+		fltStall = resFeel.stall_from(objHit.fltHardness) if fltShare >= 1.0 else 0.0
 		if has_engine(intMode) and arrDamage[intMode] > resSettings.fltSmokeFrom:
 			arrSmoke[intMode] = resSettings.fltSmoke
 		arrWords.append("%s damage %.0f%%" % [CityPlayer.STR_NAMES[intMode], arrDamage[intMode]])
 	if GameSettings.bolCrashPizzas and nodDelivery != null:
-		var fltSpoilt: float = resFeel.fltPizzaMost * objHit.fltHardness
+		var fltSpoilt: float = resFeel.fltPizzaMost * objHit.fltHardness * fltShare
 		if nodDelivery.spoil(fltSpoilt) > 0:
 			arrWords.append("pizza -%.0f%%" % fltSpoilt)
 	print("[Wear] Crash at %.0f km/h, %.0f degrees, hardness %.2f, on the %s: damage %.0f%%" % [objHit.fltSpeed * 3.6, objHit.fltAngle, objHit.fltHardness,

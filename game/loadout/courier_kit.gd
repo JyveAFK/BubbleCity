@@ -5,10 +5,14 @@ extends RefCounted
 ## comes, and CityDelivery how much you carry, how fast it cools and how far the orders are. The prices
 ## and the boxes are in LoadoutSettings. What you buy is kept for good (SavedGame).
 ##
-## A loadout is only a box so far. The box picked at the start of the shift goes with you onto whatever
+## A loadout is a box, an engine part and a gadget (VehicleUpgrade). The engine part and the gadget work on the vehicle they
+## are fitted to, in the loadout picked for it. The box picked at the start of the shift goes with you onto whatever
 ## you ride, but how much goes in it depends on that: a van has room for more, the wedge for less (room_on).
 ##
-## "All vehicles and boxes" on the options card (GameSettings.bolAllVehicles) lends you everything, and
+## The upgrades are for sale once their faction has trusted you, and stay so whatever it thinks of you later (arrOpened).
+## What you wear is in objTrinkets.
+##
+## "All vehicles, boxes and trinkets" on the options card (GameSettings.bolAllVehicles) lends you everything, and
 ## changes nothing you own.
 
 var resSettings: LoadoutSettings
@@ -19,9 +23,15 @@ var bolNoShifts: bool = false
 ## The vehicles you own (CityPlayer.Mode), and the boxes (PizzaBox.strId).
 var arrVehicles: Array[int] = []
 var arrBoxes: Array[String] = []
+## The upgrades you own (VehicleUpgrade.strId), and the factions that have trusted you (CityFactions.Faction).
+var arrUpgrades: Array[String] = []
+var arrOpened: Array[int] = []
+var objTrinkets: CourierTrinkets
 ## By vehicle: the box id in each of its loadouts, and which loadout was picked last.
 var dicLoadouts: Dictionary[int, Array] = {}
 var dicPicked: Dictionary[int, int] = {}
+## The same for the engine part and the gadget in each loadout ("" for none), by VehicleUpgrade.Place.
+var arrFitted: Array[Dictionary] = [{}, {}]
 ## The vehicle picked last.
 var intVehicle: int = CityPlayer.Mode.BICYCLE
 ## By vehicle, the ones in CityPlayer.DIC_STRIPED: the stripes on it (CarStripes.Kind). Only for looks.
@@ -35,9 +45,11 @@ var resBox: PizzaBox
 var bolNearby: bool = false
 
 
-func _init(resNewSettings: LoadoutSettings, bolHasShifts: bool) -> void:
+func _init(resNewSettings: LoadoutSettings, resTrinkets: TrinketSettings, bolHasShifts: bool) -> void:
 	resSettings = resNewSettings
 	bolNoShifts = not bolHasShifts
+	objTrinkets = CourierTrinkets.new(resTrinkets)
+	objTrinkets.cbHasAll = has_all
 	resBox = resSettings.arrBoxes[0]
 	for intWhich: int in CityPlayer.ARR_VEHICLES:
 		dicPrices[intWhich] = resSettings.price(intWhich)
@@ -47,6 +59,10 @@ func _init(resNewSettings: LoadoutSettings, bolHasShifts: bool) -> void:
 		for intI: int in range(resSettings.intLoadouts):
 			arrIds.append(resSettings.arrBoxes[0].strId)
 		dicLoadouts[intWhich] = arrIds
+		for dicPlace: Dictionary in arrFitted:
+			var arrNone: Array[String] = []
+			arrNone.resize(resSettings.intLoadouts)
+			dicPlace[intWhich] = arrNone
 		dicPicked[intWhich] = 0
 	for intWhich: int in CityPlayer.DIC_STRIPED:
 		dicStripes[intWhich] = CarStripes.Kind.CLASSIC
@@ -86,10 +102,36 @@ func buy_vehicle(intWhich: int, nodDelivery: CityDelivery) -> bool:
 
 
 func buy_box(resWhich: PizzaBox, nodDelivery: CityDelivery) -> bool:
-	if owns_box(resWhich) or not nodDelivery.spend(resWhich.intPrice):
+	if owns_box(resWhich) or not is_open(resWhich.intPeople) or not nodDelivery.spend(resWhich.intPrice):
 		return false
 	arrBoxes.append(resWhich.strId)
 	return true
+
+
+func owns_upgrade(resWhich: VehicleUpgrade) -> bool:
+	return has_all() or arrUpgrades.has(resWhich.strId)
+
+
+## Whether the things of one of a people (CityPeople.Kind) are for sale to you; -1 for nobody's.
+func is_open(intPeople: int) -> bool:
+	return has_all() or intPeople < 0 or arrOpened.has(CityFactions.of_people(intPeople))
+
+
+func buy_upgrade(resWhich: VehicleUpgrade, nodDelivery: CityDelivery) -> bool:
+	if owns_upgrade(resWhich) or not is_open(resWhich.intPeople) or not nodDelivery.spend(resWhich.intPrice):
+		return false
+	arrUpgrades.append(resWhich.strId)
+	return true
+
+
+## Opens the upgrades of every faction that trusts you now. Returns those that are new.
+func open_trusted(objFactions: CityFactions) -> Array[int]:
+	var arrNew: Array[int] = []
+	for intFaction: int in range(objFactions.arrStanding.size()):
+		if objFactions.arrStanding[intFaction] >= objFactions.resSettings.intTrusted and not arrOpened.has(intFaction):
+			arrOpened.append(intFaction)
+			arrNew.append(intFaction)
+	return arrNew
 
 
 # ---------------------------------------------------------------- the loadouts
@@ -102,6 +144,42 @@ func box_in(intWhich: int, intLoadout: int) -> PizzaBox:
 
 func fit(intWhich: int, intLoadout: int, resWhich: PizzaBox) -> void:
 	dicLoadouts[intWhich][intLoadout] = resWhich.strId
+
+
+## The engine part or gadget (VehicleUpgrade.Place) in a loadout, or null.
+func upgrade_in(intWhich: int, intLoadout: int, intPlace: int) -> VehicleUpgrade:
+	if not arrFitted[intPlace].has(intWhich):
+		return null
+	var resFitted: VehicleUpgrade = resSettings.upgrade_by_id(arrFitted[intPlace][intWhich][intLoadout])
+	return resFitted if resFitted != null and owns_upgrade(resFitted) and resFitted.fits(intWhich) else null
+
+
+## resWhich null: takes out what is in that place.
+func fit_upgrade(intWhich: int, intLoadout: int, intPlace: int, resWhich: VehicleUpgrade) -> void:
+	arrFitted[intPlace][intWhich][intLoadout] = resWhich.strId if resWhich != null else ""
+
+
+## What a vehicle has in the loadout picked for it, or null.
+func engine_on(intWhich: int) -> VehicleUpgrade:
+	return upgrade_in(intWhich, dicPicked.get(intWhich, 0), VehicleUpgrade.Place.ENGINE)
+
+
+func gadget_on(intWhich: int) -> VehicleUpgrade:
+	return upgrade_in(intWhich, dicPicked.get(intWhich, 0), VehicleUpgrade.Place.GADGET)
+
+
+## The gadget at hand: the one of the vehicle you ride, or on foot of the last.
+func gadget() -> VehicleUpgrade:
+	return gadget_on(intRiding)
+
+
+func sees_orders() -> bool:
+	return gadget() != null and gadget().bolSeesOrders
+
+
+## What share of the usual time a checkpoint holds you: 0 with a pass.
+func check_times() -> float:
+	return 0.0 if gadget() != null and gadget().bolPolicePass else objTrinkets.check_times()
 
 
 ## The vehicle to offer first: the last one, if it is still yours.
@@ -151,7 +229,9 @@ func reach(fltUsual: float) -> float:
 
 func to_save() -> Dictionary:
 	return {"vehicles": arrVehicles.duplicate(), "boxes": arrBoxes.duplicate(), "loadouts": dicLoadouts.duplicate(true), "picked": dicPicked.duplicate(),
-		"vehicle": intVehicle, "stripes": dicStripes.duplicate()}
+		"vehicle": intVehicle, "stripes": dicStripes.duplicate(), "upgrades": arrUpgrades.duplicate(), "opened": arrOpened.duplicate(),
+		"engines": arrFitted[VehicleUpgrade.Place.ENGINE].duplicate(true), "gadgets": arrFitted[VehicleUpgrade.Place.GADGET].duplicate(true),
+		"trinkets": objTrinkets.to_save()}
 
 
 ## An older save has none of this: then you have what everybody starts with.
@@ -162,6 +242,19 @@ func restore(dicSaved: Dictionary) -> void:
 	for varId: Variant in dicSaved.get("boxes", []):
 		if not arrBoxes.has(str(varId)):
 			arrBoxes.append(str(varId))
+	for varId: Variant in dicSaved.get("upgrades", []):
+		if not arrUpgrades.has(str(varId)):
+			arrUpgrades.append(str(varId))
+	for varFaction: Variant in dicSaved.get("opened", []):
+		if not arrOpened.has(int(varFaction)):
+			arrOpened.append(int(varFaction))
+	for intPlace: int in range(arrFitted.size()):
+		var dicPlace: Dictionary = dicSaved.get(["engines", "gadgets"][intPlace], {})
+		for intWhich: int in arrFitted[intPlace]:
+			var arrSaved: Array = dicPlace.get(intWhich, [])
+			for intI: int in range(mini(arrSaved.size(), resSettings.intLoadouts)):
+				arrFitted[intPlace][intWhich][intI] = str(arrSaved[intI])
+	objTrinkets.restore(dicSaved.get("trinkets", {}))
 	var dicFitted: Dictionary = dicSaved.get("loadouts", {})
 	var dicLast: Dictionary = dicSaved.get("picked", {})
 	for intWhich: int in CityPlayer.ARR_VEHICLES:

@@ -1515,7 +1515,7 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
 - **When**: a full night opens at the start-of-shift screen once the city has loaded (a new game and Continue), and again after each break. The game is
   paused. Last time's vehicle and loadout are picked already, so one press starts.
 - **The screen** (`StartScreen`): pick a vehicle, then one of its three loadouts. "Configure" changes the loadout's box, and buys one you don't have.
-  A star (`*`) marks what is picked. A loadout is only a box so far: engine and gadget places come with the faction upgrades (stage 2).
+  A star (`*`) marks what is picked. A loadout is a box, an engine part and a gadget; see the next part for the last two and for "Trinkets".
 - **Starting**: you stand in the pizza place's bay on your vehicle, near enough to take orders at once. The microlight waits on the road, for its wings; with the
   jetski you start on foot. A vehicle you came back on but didn't pick is put away; the phone brings it.
 - **What is yours** (`CourierKit`): the bicycle, from the start. The car costs 600 credits. The hoverbike, jetski and microlight are not for sale: missions
@@ -1524,10 +1524,57 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
   in any loadout of any vehicle. The box picked at the start stays with you all shift, whatever you ride. The placeholders show it: a big box is
   taller, an insulated one has bands (not on the car). Carrying more than a smaller box holds, you keep them, but take no more until there is room.
 - **Nearby deliveries**: a shift begun on the bicycle gets orders up to 700 m off in a straight line, any other up to 1.5 km. The food critic's order keeps its own limit.
-- **"All vehicles and boxes (for testing)"** on the options card lends you everything at once, also in the middle of a shift, and changes nothing you own.
+- **"All vehicles, boxes and trinkets (for testing)"** on the options card lends you everything at once, also in the middle of a shift, and changes nothing you own.
 - **Nights without shifts** (frozen times, machine time) have no start screen and nothing to earn: every vehicle can be called, as before, with the standard box.
 - **Saved**: vehicles, boxes, loadouts and what was picked, at the break, at every purchase and as a shift starts. A new game writes nothing until its first
   break. An older save starts with the bicycle and keeps its credits.
+
+### Faction upgrades and trinkets (as built)
+
+Jyve's go 2026-12-29 for stage 2 of the vehicle plan; tested in Godot in the cloud. `game/loadout/` (upgrades), `game/trinkets/`. Every price and number is in
+`game/loadout/loadout_settings.tres` and `game/trinkets/trinket_settings.tres`, and all of them are Claude's picks.
+
+- **Standing**: a delivery with at least half its time left is a fast one, +3 instead of +2 (`faction_settings.tres`). At Trusted (30 of 50) a faction's
+  upgrades go on sale, for good: they stay so if it likes you less later.
+- **Upgrades** are bought once and fitted at the start of a shift, in any loadout of a vehicle they fit. One engine part and one gadget each:
+
+| Whose | Upgrade | Place | What it does | Credits |
+|---|---|---|---|---|
+| Gnomes | Turbo | engine | boost 25% faster | 500 |
+| High elves | Fuel saver | engine | a tank lasts twice as long | 350 |
+| Goblins | Burn-anything tank | engine | half-price fuel, even from dry pumps | 300 |
+| Trolls | Off-road grip | engine | more grip, higher kerbs, faster through a flood | 450 |
+| Elves | Trim | engine | the microlight sinks and stalls later, and wind moves it less | 400 |
+| Dwarves | Reinforced frame | gadget | crashes do half the damage | 400 |
+| Orcs | Ram bar | gadget | hits with other cars do a quarter of the harm | 400 |
+| Dark elves | Night sight | gadget, key | the city glows in ultraviolet | 350 |
+| Humans | Police pass | gadget | checkpoints lift their arm as you come | 350 |
+| Mindflayers | Foresight | gadget | the waiting orders on your phone, from anywhere | 300 |
+| Otherworlders | Side step | gadget, key | 250 m along your way at once, once a shift | 600 |
+| Undead | Everwarm box | box | holds 3, pizzas hardly cool | 450 |
+
+  The gadget key is X, right on the D-pad, or "Gadget" on a touch screen. The Dark order has nothing to offer yet.
+- **Trinkets** (`CourierTrinkets`) are yours, not the vehicle's: at most two at a time, each with something for and something against, and one suit at a time.
+  Change them on the start-of-shift screen, or with the phone's Trinkets app at the pizza place, where the shift's clock runs on. Away from there the app
+  only shows them.
+
+| Trinket | For | Against |
+|---|---|---|
+| Day of the Dead mask | Undead +2 standing a delivery | Humans 2 less |
+| "I support police" flag | checkpoints three times as fast | Greenskins tip half |
+| Dwarven beer badge | Shorts +2 | Others 2 less |
+| Elven silver leaf | Elves tip 60% more for a pizza of 85% or better | nothing for one under 60% |
+| Corporate lanyard | lockdown barriers open for your car, and routes go through | 1 less a delivery outside the corporate core |
+| Rival chain's cap | 2 more orders wait | everything pays 10% less |
+| Goblin goggles | Greenskins +2 | Elves 2 less |
+| Odd glowing eye | Others +2 | Shorts 2 less |
+| Nice suit, one for each faction | tips in the corporate core 75% higher | a crash or a minute of hard rain ruins it for the shift |
+
+- **Shown** (`TrinketLooks`) on the placeholder person and riders; a car flies the flag from its roof. Each faction's suit has a pattern of its own (pinstripes, slanted
+  bars, long curves, zigzags, checks, rings) as well as its colours. Your own models don't show them.
+- **Odd requests** (`OddRequests`) earn them: however the factions feel, now and then somebody asks for something on the phone's Orders app. Say yes, fetch the parcel at
+  their door, and bring it to another in time and at least 60% whole. It takes no room from pizzas. Refused or failed, that trinket can come round again. A suit's
+  comes only from a corporate door of a faction that likes you.
 
 ### Striped cars and vans, and the vehicle kit (as built)
 

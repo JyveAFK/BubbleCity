@@ -35,6 +35,8 @@ const STR_TITLE_SCENE: String = "res://game/title.tscn"
 @export var resDelivery: DeliverySettings
 ## Vehicle prices, pizza boxes, loadouts. Left empty: res://game/loadout/loadout_settings.tres.
 @export var resLoadout: LoadoutSettings
+## The trinkets and the odd requests. Left empty: res://game/trinkets/trinket_settings.tres.
+@export var resTrinkets: TrinketSettings
 ## The factions, what crashes and driving cost, and what garages charge. Left empty: the .tres files of
 ## the same names in game/world and game/player.
 @export var resFactions: FactionSettings
@@ -85,6 +87,10 @@ var nodMap: CityMapView
 ## Where you are heading, and the orders.
 var nodWaypoint: CityWaypoint
 var nodDelivery: CityDelivery
+## Somebody wants something odd: how you get trinkets.
+var nodRequests: OddRequests
+## Night sight and the side step.
+var nodGadget: GadgetKey
 ## What happens in the city tonight: late matches, jams, closed bridges and so on.
 var nodNews: CityNews
 ## How you stand with the factions, your vehicles' damage and fuel, and the garages.
@@ -296,7 +302,9 @@ func _ready() -> void:
 	objFactions = CityFactions.new(resFactions)
 	if resLoadout == null:
 		resLoadout = LoadoutSettings.load_shared()
-	objKit = CourierKit.new(resLoadout, nodNightClock.has_shifts())
+	if resTrinkets == null:
+		resTrinkets = TrinketSettings.load_shared()
+	objKit = CourierKit.new(resLoadout, resTrinkets, nodNightClock.has_shifts())
 	nodPlayer.objKit = objKit
 	nodDelivery.nodNews = nodNews
 	nodDelivery.setup(resDelivery, objKit, objFactions, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodHome, nodNightClock)
@@ -306,6 +314,16 @@ func _ready() -> void:
 	nodWear.name = "Wear"
 	add_child(nodWear)
 	nodWear.setup(resWear, nodPlayer, nodDelivery, nodOrigin)
+	nodWear.crashed.connect(func(_objHit: VehicleHit) -> void: _spoil_suit(objKit.objTrinkets.crash()))
+	objKit.objTrinkets.changed.connect(nodPlayer.wear_trinkets)
+	nodRequests = OddRequests.new()
+	nodRequests.name = "OddRequests"
+	add_child(nodRequests)
+	nodRequests.setup(resTrinkets, nodDelivery, nodWear)
+	nodGadget = GadgetKey.new()
+	nodGadget.name = "Gadget"
+	add_child(nodGadget)
+	nodGadget.setup(objKit, nodPlayer, nodWaypoint, nodOrigin, nodNightClock)
 	if resGarage == null:
 		resGarage = GarageSettings.load_shared()
 	nodGarages = GarageService.new()
@@ -325,6 +343,7 @@ func _ready() -> void:
 		objKit.restore(dicSaved["kit"])
 		nodDelivery.restore(int(dicSaved["credits"]), dicSaved["orders"])
 		objFactions.restore(dicSaved["standing"])
+		objKit.open_trusted(objFactions) # An older save has the trust, but not what it opened.
 		nodWear.restore(dicSaved["wear"])
 	print("[World] City seed %d (layout sub-seed %d), %s, region %s" % [resCitySettings.intMasterSeed, objLayout.intLayoutSeed,
 		CityNight.short_name(GameSettings.intTimeOfNight), objLayout.objRegion.resPreset.strName])
@@ -444,7 +463,7 @@ func _make_ui() -> void:
 	nodNewsLabel.name = "NewsLine"
 	nodNewsLabel.setup(nodNews, nodPhone)
 	nodLayer.add_child(nodNewsLabel)
-	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone, nodNewsLabel)
+	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone, nodNewsLabel, nodRequests)
 	nodLayer.add_child(nodOrders)
 	nodLayer.add_child(nodPhone)
 	nodMap = CityMapView.new()
@@ -460,7 +479,7 @@ func _make_ui() -> void:
 		nodMap.bolPhoneUp = bolRaised
 		nodCamera.bolLooking = false)
 	nodOrdersApp = PhoneOrdersApp.new()
-	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome, nodCamera)
+	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome, nodCamera, nodRequests)
 	nodPhone.add_app(nodOrdersApp)
 	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
 	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery, nodHome)
@@ -471,6 +490,9 @@ func _make_ui() -> void:
 	var nodFactionsApp: PhoneFactionsApp = PhoneFactionsApp.new()
 	nodFactionsApp.setup(objFactions, nodPlayer, nodOrigin)
 	nodPhone.add_app(nodFactionsApp)
+	var nodTrinketsApp: PhoneTrinketsApp = PhoneTrinketsApp.new()
+	nodTrinketsApp.setup(objKit, nodDelivery)
+	nodPhone.add_app(nodTrinketsApp)
 	var nodNewsApp: PhoneNewsApp = PhoneNewsApp.new()
 	nodNewsApp.setup(nodNews, nodDelivery, nodGarages, nodWear, func(objEvent: NewsEvent) -> void:
 		nodPhone.show_app(nodPhone.arrApps.find(nodMapApp))
@@ -481,7 +503,7 @@ func _make_ui() -> void:
 	nodBanner.setup(nodNews, nodPhone)
 	nodLayer.add_child(nodBanner)
 	nodPlayer.make_ui(nodLayer)
-	nodTouch.setup(nodPlayer, nodCamera, nodTrains, nodPhone, _is_covered)
+	nodTouch.setup(nodPlayer, nodCamera, nodTrains, nodPhone, nodGadget, _is_covered)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
 	nodLayer.add_child(nodPause)
@@ -573,6 +595,8 @@ func _process(fltDelta: float) -> void:
 	_update_time(fltDelta)
 	_update_clocks()
 	_update_weather_look()
+	if nodPlayer.bolPlaying and nodNightClock.bolRunning and not nodPlayer.bolRiding and not CityPlayer.is_car(nodPlayer.intMode):
+		_spoil_suit(objKit.objTrinkets.get_wet(nodWeather.rain(), fltDelta))
 	LandSurvey.save(objLayout.objAirports) # Those found on the way, if any.
 	if nodHud == null or nodCamera == null:
 		return
@@ -614,6 +638,11 @@ func _update_headlamp(fltDelta: float) -> void:
 	var vc3At: Vector3 = nodCamera.global_position
 	var fltGround: float = CityGen.ground_height(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z))
 	nodHeadlamp.visible = vc3At.y < fltGround - 2.5
+
+
+func _spoil_suit(bolSpoilt: bool) -> void:
+	if bolSpoilt:
+		nodPlayer.say("Your suit is ruined: no more corporate tips this shift", 6.0)
 
 
 func _hud_text() -> String:
@@ -684,6 +713,8 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodPlayer.toggle_play()
 	elif evInput.is_action_pressed("city_address") and bolDebugTools:
 		nodDelivery.pick()
+	elif evInput.is_action_pressed("city_gadget"):
+		nodGadget.use()
 	elif evInput.is_action_pressed("city_borders"):
 		bolBorders = not bolBorders
 		nodStreamer.set_debug(bolBorders)
@@ -799,6 +830,7 @@ func _start_shift(intVehicle: int) -> void:
 	nodStart.hide()
 	get_tree().paused = false
 	objKit.begin(intVehicle)
+	objKit.objTrinkets.freshen()
 	if nodNightClock.bolWaiting:
 		nodNightClock.next_shift()
 	else:
