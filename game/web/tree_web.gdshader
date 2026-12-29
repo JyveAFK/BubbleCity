@@ -16,8 +16,12 @@ varying flat vec4 cells;
 varying flat vec2 cell2;
 varying flat vec3 weights;
 varying vec3 local;
+varying flat vec3 axis_x; // The tree's own axes: in fragment() MODEL_MATRIX leaves out the turn of each tree.
+varying flat vec3 axis_y;
 
 void vertex() {
+	axis_x = MODEL_MATRIX[0].xyz;
+	axis_y = MODEL_MATRIX[1].xyz;
 	share = tree_model_share(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	cells = vec4(0.0);
 	cell2 = vec2(0.0);
@@ -58,7 +62,7 @@ void fragment() {
 		leaf *= t.rgb / max(t.a, 0.001);
 		shine = leaf_glow;
 		if (impostor_normals) {
-			NORMAL = imp_view_normal(imp_normal(local, cells, cell2, weights), MODEL_MATRIX, VIEW_MATRIX);
+			NORMAL = imp_view_normal(imp_normal(local, cells, cell2, weights), axis_x, axis_y, VIEW_MATRIX);
 		}
 	}
 	ALBEDO = scene_colour(leaf);
