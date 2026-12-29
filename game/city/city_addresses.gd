@@ -34,6 +34,8 @@ class Address:
 	## The door, world metres, and the way out of it (x, z).
 	var fltX: float = 0.0
 	var fltZ: float = 0.0
+	## How far over the ground it is, for a roof or a spot in the drains (VehicleMissions).
+	var fltRise: float = 0.0
 	var vc2Out: Vector2 = Vector2.RIGHT
 	var intLotType: int = 0
 	var bolPizza: bool = false

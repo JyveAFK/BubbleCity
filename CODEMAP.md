@@ -83,7 +83,12 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `courier_trinkets.gd`: the trinkets you have earned, the two you wear and what they do (`standing_more`, `tip_times`, `pay_times`, `more_orders`, `check_times`, `opens_lockdown`); a suit's rain and crashes; saving.
 - `trinket_settings.gd` (+ `trinket_settings.tres`): every trinket (`trinket.gd`), how many at once, and how often, far and long the odd requests are.
 - `odd_requests.gd`: the errands on the phone that earn them: finding two doors, fetching, bringing, time and breakage.
-- `trinket_looks.gd`: shows them on the placeholder person and riders, the flag on a car, and the factions' suits.
+- `trinket_looks.gd`: shows them on the placeholder person and riders, the flag on a car, and the factions' suits (`cloth`, also for the vehicles' liveries).
+
+## game/missions/ (earning a vehicle)
+
+- `vehicle_missions.gd`: the missions for the jetski, microlight and hoverbike: offering one when the news fits (or asking `CityNews.bring` for some), finding the stops, lending the vehicle, the time, earning it.
+- `mission_settings.gd` (+ `mission_settings.tres`): every mission (`vehicle_mission.gd`: whose, which vehicle and news, where the stops are, times, words), and how often news for them comes.
 
 ## game/kit/ (vehicles from shared parts)
 
@@ -212,7 +217,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/web/*_web.gdshader`: those shaders. `building_web` (stone, metal, struts), `surface_web` (the city's plain surfaces, the far ground, flood water), `tree_web` (tree and impostor), `effects_web` (smoke, spray, foam, steam, fuel drops). Desktop uses the separate ones; what both draw is in the `.gdshaderinc` next to those, so change the look there (trees: in both files).
 - `game/world/colour.gdshaderinc`: makes the shaders' colours come out the same in the web's renderer (Compatibility) as on desktop. Every shader of ours that sets ALBEDO or EMISSION from a linear colour goes through it.
 - `game/settings/saved_game.gd`: the one saved game (written at the break, carried on by the title's Continue).
-- `game/ui/phone/`: the phone (Tab), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_orders_app.gd` (taking orders, answering an odd request, the ones you carry, and the arrows with the rough way to each), `phone_map_app.gd`, `phone_vehicles_app.gd` (bringing vehicles, their fuel and damage, paying at a garage, the way to one), `phone_factions_app.gd` (the bar graph of your standing), `phone_trinkets_app.gd` (what you have earned and wear; changing it at the pizza place).
+- `game/ui/phone/`: the phone (Tab), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_orders_app.gd` (taking orders, answering an odd request or a vehicle mission on a `phone_errand_card.gd`, the ones you carry, and the arrows with the rough way to each), `phone_map_app.gd`, `phone_vehicles_app.gd` (bringing vehicles, their fuel and damage, paying at a garage, the way to one), `phone_factions_app.gd` (the bar graph of your standing), `phone_trinkets_app.gd` (what you have earned and wear; changing it at the pizza place).
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/sounds/make_sounds.py`: makes the placeholder sounds from nothing; `stretch.gd` is its step inside JyveStretch, for the industrial, corporate and nightclub ones.
@@ -225,6 +230,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
+- Change or add a mission that earns a vehicle: `game/missions/mission_settings.tres`.
 - Change or add an upgrade: `game/loadout/loadout_settings.tres`. A trinket, or how often odd requests come: `game/trinkets/trinket_settings.tres`.
 - Change what the coupe, wedge or vans cost: the parts' costs, in the vehicle editor. The car's price, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
 - Clock faces on buildings: `_clock` in `city_people_mesh_others.gd` (rim and dial), `clock_hand` in `building.gdshaderinc` (the hands), `_update_clocks` in `world.gd` (the time).

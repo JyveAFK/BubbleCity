@@ -412,7 +412,8 @@ func _lock_down(objEvent: NewsEvent) -> bool:
 				continue
 			var objRow: NewsClosure = _on_road(objData, objRoad, fltS if intEnd == 0 else objRoad.length() - fltS, 2.0)
 			objRow.intKind = NewsClosure.Kind.ROW
-			objRow.strSign = "LOCKDOWN"
+			objRow.strSign = resKind.strSign
+			objRow.bolFires = resKind.bolFires
 			objEvent.arrClosures.append(objRow)
 	return objEvent.arrClosures.size() >= 3
 

@@ -299,6 +299,18 @@ func _deliver(intWhich: int) -> void:
 		nodWaypoint.clear()
 	_head_on()
 	delivered.emit(objOrder, vc2iPay, strStanding)
+	_open_trusted()
+
+
+## Somebody of a people got what they wanted (VehicleMissions): credits, and they like you better for it.
+func thank(intPeople: int, intPay: int) -> void:
+	intCredits += intPay
+	intShiftCredits += intPay
+	objFactions.delivered_to(intPeople, Vector2.ONE, true)
+	_open_trusted()
+
+
+func _open_trusted() -> void:
 	for intFaction: int in objKit.open_trusted(objFactions):
 		nodPlayer.say("%s trust you: their upgrades are for sale at the start of a shift" % CityFactions.STR_NAMES[intFaction], 8.0)
 

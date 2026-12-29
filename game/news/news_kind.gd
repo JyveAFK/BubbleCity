@@ -47,6 +47,9 @@ extends Resource
 @export var bolChecks: bool = false
 ## Every street into it is shut, but for a gap a bike fits through. Only in a corporate district.
 @export var bolLockdown: bool = false
+## What the signs on those barriers say, and whether fires burn beside them.
+@export var strSign: String = "LOCKDOWN"
+@export var bolFires: bool = false
 ## A street race on a set route, and how many racers of it are near you at once.
 @export var bolRace: bool = false
 @export_range(0, 20) var intRacers: int = 0
