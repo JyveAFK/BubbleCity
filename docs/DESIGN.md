@@ -1464,7 +1464,12 @@ Jyve's go 2026-12-29, after NoisyRacer's: carrying on takes one press, and the s
 - **Without one** it is Play, with the map and kind of game as last set, which the line under it names.
 - **New game** (`NewGameMenu`): the map, Night shifts or Explore, the weather, and behind "More" the big loops, subway and
   sewers. Night shifts is the full night; Explore is every other time of night, asked for only then, as only the full night
-  has shifts and is saved. With a saved game it says that the new one replaces it at the first break: there is one slot.
+  has shifts and is saved. If the picked city has a saved game it says that a new one replaces it at the first break.
+- **A save for each city** (Jyve's go 2026-12-29). A city is a map and its city number, and has one saved game with its own
+  nights, credits, vehicles and standing; the loops, subway, sewers and weather are kept in it, not part of which city it is.
+  Continue carries on in the city saved last; "Your other cities" (`SavesMenu`), there once two have one, carries on in
+  another. Change map says whether the city looked at has one. They are `user://saves/<map>_<number>.cfg`; the one saved game
+  of older versions (`user://night.cfg`) becomes its city's by itself, and stays as `night.cfg.bak`.
 - **Change map** (`MapsMenu`): the regions, each with a picture, and the city number (the seed). Only "Use this map" changes
   anything, so looking round never sets off the land survey.
 - **The pictures** (`RegionPicture`) are worked out from the region and seed on a worker, 26 km across: city by density, water
@@ -1509,8 +1514,8 @@ Jyve's go 2026-12-27. Only on a full night: machine time can't wait, and the fro
 - **The pizza place** (`CityHome`) is the pizza shop nearest the start, with a placeholder sign, awning and bay. The maps show
   it as a house with an H, "Home (pizza place)"; the phone's map has a Home button. After a shift, with no waypoint
   set, the way there is set for you.
-- **The break** (`BreakScreen`): stop within 14 m of the door. The game pauses and saves (`SavedGame`, one slot,
-  `user://night.cfg`). Then get ready for the next shift (`StartScreen`, see "The start of a shift"), or stay out, or back to the title, where Continue carries on from there. After the
+- **The break** (`BreakScreen`): stop within 14 m of the door. The game pauses and saves (`SavedGame`, one for
+  each city). Then get ready for the next shift (`StartScreen`, see "The start of a shift"), or stay out, or back to the title, where Continue carries on from there. After the
   third shift comes the next night, with its own weather and bands.
 - **Not saved**: where your vehicles are.
 
