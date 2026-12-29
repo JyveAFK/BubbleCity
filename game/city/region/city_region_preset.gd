@@ -35,6 +35,13 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 @export var arrWaterOverrides: Array[CityWaterOverride] = []
 ## No random water nearer the start than this, metres.
 @export var fltStartClearRadius: float = 300.0
+@export_group("Beaches")
+## How much of the open sea's coast is beach (0: none, all seawall; 1: all of it). A bay, river or lake never is.
+@export_range(0.0, 1.0, 0.01) var fltBeachChance: float = 0.0
+## The dry sand from the footpath to the water, about, metres.
+@export_range(10.0, 90.0, 1.0) var fltBeachWidth: float = 50.0
+## How far out the water must run for the coast to be on the open sea, metres.
+@export var fltBeachSea: float = 3000.0
 @export_group("Placed areas and roads")
 ## What stands where, by value: district kinds, peoples, density, street angle.
 @export var arrAreaOverrides: Array[CityAreaOverride] = []

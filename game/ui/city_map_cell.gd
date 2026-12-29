@@ -55,6 +55,8 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 	else:
 		_country(objData)
 		arrLandmarks.append_array(objData.arrPlaces)
+	for pckSand: PackedVector2Array in CityBeach.dry_sand(objData):
+		_fan(pckSand, COL_BEACH)
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		_road(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth,
 			COL_ROADS[objRoad.intClass] if objRoad.intDeck == CityCellData.Deck.GROUND else COL_BRIDGE)

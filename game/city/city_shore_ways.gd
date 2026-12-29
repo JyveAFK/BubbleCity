@@ -251,6 +251,9 @@ static func _fits(objData: CityCellData, objLayout: CityLayout, objWay: WayOut, 
 		if not CityGeom.contains_convex(objData.pckPolygon, vc2P):
 			return false
 	var pckWide: PackedVector2Array = CityGeom.positive(Geometry2D.offset_polygon(objWay.pckPolygon, FLT_CLEAR)[0])
+	# On a beach (CityBeach) there is a way out all along it.
+	if CityBeach.touches(objData, pckWide):
+		return false
 	for objOther: WayOut in objData.arrWaysOut:
 		if CityGeom.clip_convex(pckWide, objOther.pckPolygon).size() >= 3:
 			return false
@@ -350,8 +353,11 @@ static func _paved(objData: CityCellData, vc2P: Vector2) -> bool:
 	return false
 
 
-## The parts of the shoreline segment P to Q that keep their parapet, as shares from and to.
-static func kept_spans(objData: CityCellData, vc2P: Vector2, vc2Q: Vector2) -> Array[Vector2]:
+## The parts of the shoreline segment P to Q that keep their parapet, as shares from and to. intAt: where P
+## is in pckShore, to leave the parapet out along beaches as well (CityBeach).
+static func kept_spans(objData: CityCellData, vc2P: Vector2, vc2Q: Vector2, intAt: int = -1) -> Array[Vector2]:
+	if intAt >= 0 and not objData.pckBeachShore.is_empty() and objData.pckBeachShore[intAt >> 1] == 1:
+		return []
 	var arrOut: Array[Vector2] = [Vector2(0.0, 1.0)]
 	for objWay: WayOut in objData.arrWaysOut:
 		var vc2A: Vector2 = objWay.to_frame(vc2P)

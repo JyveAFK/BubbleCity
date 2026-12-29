@@ -39,6 +39,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront, and the ones for water garages.
 - `city_shore_ways.gd`: ways out of the water along the waterfront: boat ramps, stairs and beaches where the parapet opens (`plan`, near the end of `make_cell`; `kept_spans` tells `CityStreets` where the parapet stays). Stored in `CityCellData.arrWaysOut`.
+- `city_beach.gd`: long beaches on the open sea's coast (Miami): which shore is beach (`amount`: open sea in front, and a slow roll along the coast), and a district's sand (`plan`, after `CityShore.build`; `CityCellData.pckSand`, `pckBeachShore`). `touches()` keeps piers and ways out off it. Drawn by `world/city_beach_mesh.gd`.
 - `city_bus_stops.gd`: bus stops along the main roads: where (`plan`, at the end of `make_cell`; `CityCellData.arrBusStops`), the shelter, painted bay, bench and collision (`build`, `make_shelter`). Anything put on the pavement keeps clear with `near()`.
 - `city_villages.gd`: villages and farms in the farmland and plains bands.
 - `city_highways.gd`: the big loops, as highways or giant walls: regions (or a preset's own closer loops, `loop_region_at`), whole routes (curve, height, ramps, crossings), interchanges and their one-way links, steeper and winding round the sides in the mountains; where walls stand, their gates and corners, and where downtown highways end at one; `near()` gives what reaches a district, `road_below()` the lane under a spot (docs/DESIGN.md "Highways and walls").
@@ -108,6 +109,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
 - `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
 - `city_shore_ways_mesh.gd`: meshes the ramps, stairs and beaches of `city_shore_ways.gd`, and their lamps, with collision.
+- `city_beach_mesh.gd`: the sand of `city_beach.gd` (surface "ground"), its collision, and the lamps along the footpath.
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
 - `city_highway_mesh.gd`: meshes the highways in a district (decks, barriers, lines, lamps, pillars, ramps, interchange links) into the roads, markings, "highway" and collision surfaces.
 - `city_wall_mesh.gd`: meshes the giant walls (sides, walkway, buttresses, towers, gates) and the sea wall into the "highway" and collision surfaces; called by `city_highway_mesh.gd`.
@@ -228,6 +230,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change how traffic takes roundabouts: `FLT_RING_...` and `_go_round` in `traffic_graph.gd` (which lane, the path), `_ring_clear` in `traffic_driver.gd` (giving way).
 - Change the traffic: `game/traffic/traffic_settings.tres`: how many cars, how it thins out, and the "Bands" list (when, how many, how fast, how well they drive).
 - Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.
+- Change the beaches: `fltBeachChance`, `fltBeachWidth` and `fltBeachSea` in a region preset, "Beaches"; the shape of the sand, the constants in `city_beach.gd`; its colours and lamps, `city_beach_mesh.gd`.
 - Change the weather: `game/world/weather_settings.tres`. How the rain looks: the constants in `city_rain.gd`. Puddles and rings: `road.gdshader`. Mirrored streets: `CityNight.set_reflections`; how many signs glow: `ARR_LAMPS` in `city_sign_lights.gd`.
 - Change the moon: `game/world/night_environment.tres`, Sky, Sky Material, Shader Parameters: size in degrees, brightness, glow, your own picture. Which times have a moon: "moon" in `DIC_TIME_ARRAY` in `city_night.gd`; where it stands: "light" there.
 - Change the distance fog: `game/world/night_environment.tres`, "Fog" (where it starts and ends, how thick, its curve). How it follows the time, the rain and the height: `CityNight.set_fog`.

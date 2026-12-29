@@ -115,6 +115,9 @@ func _run() -> void:
 			if objData.bolBuilt:
 				_draw_blocks(objData, bolLots)
 	for objData: CityCellData in arrCells:
+		for pckSand: PackedVector2Array in CityBeach.dry_sand(objData):
+			_fill(objData, pckSand, Color(0.9, 0.8, 0.5))
+	for objData: CityCellData in arrCells:
 		_draw_roads(objData) # A district of open water may still have a bridge.
 		_draw_m3(objData)
 	if bolPeoples:

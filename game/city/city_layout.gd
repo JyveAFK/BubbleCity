@@ -106,6 +106,8 @@ var imgHeightMap: Image
 var objHighways: CityHighways
 ## The subway's stations and loop lines (CitySubway).
 var objSubway: CitySubway
+## Beaches on the open coast.
+var objBeach: CityBeach
 ## Airports and skyports (M6).
 var objAirports: CityAirports
 ## Service stations and mountain roads outside the city (M6).
@@ -126,6 +128,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	_place_roads(resPreset.arrRoadOverrides)
 	objHighways = CityHighways.new(self, resSettings, objRegion, intLayoutSeed)
 	objSubway = CitySubway.new(self, resSettings, intLayoutSeed)
+	objBeach = CityBeach.new(self, intLayoutSeed)
 	objAirports = CityAirports.new(self, resSettings, intLayoutSeed)
 	objCountry = CityCountry.new(self, resSettings, intLayoutSeed)
 	objCommunities = CityCommunities.new(self, resSettings)
@@ -172,6 +175,7 @@ func add_water_override(resOverride: CityWaterOverride) -> void:
 	objMutex.unlock()
 	objAirports.clear()
 	objCountry.clear()
+	objBeach.clear()
 	var arrIds: Array[Vector2i] = []
 	cells_changed.emit(arrIds)
 
@@ -836,7 +840,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	CityHighwayStreets.apply(objData, objHighways)
 	objAirports.apply(objData)
 	if objData.bolShore:
-		CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, maxf(resSettings.fltShoreParkWidth, 0.0))
+		objBeach.plan(objData, CityShore.build(objData, objRegion, resSettings.fltShoreStep, maxf(resSettings.fltShoreParkWidth, 0.0)))
 		CityPort.plan(objData, objRegion, resSettings.fltWaterGarages)
 		CityAirports.clear_piers(objData)
 		CityHighwayStreets.clear_piers(objData, objHighways)
@@ -927,8 +931,9 @@ func _trace_coast(objData: CityCellData) -> void:
 	if not bolWater and not bolLand:
 		return
 	if not (bolWater and bolLand) and not _outline_has(objData, not bolWater):
+		objBeach.plan(objData, null) # The land may be next door.
 		return
-	CityShore.build(objData, objRegion, maxf(resSettings.fltShoreStep, 8.0), 4, 0.0)
+	objBeach.plan(objData, CityShore.build(objData, objRegion, resSettings.fltShoreStep, 0.0))
 	objData.bolCoast = true
 	for pckPiece: PackedVector2Array in objData.arrLandPieces:
 		var vc2C: Vector2 = CityGeom.centroid(pckPiece)
