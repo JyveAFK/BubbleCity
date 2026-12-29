@@ -42,6 +42,7 @@ strName = "sleek bike"
 strBody = "sleek_bike"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_round_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("seat_on_seat"), SubResource("handlebars_on_bars"), SubResource("engine_block_on_engine")])
 intDrive = 5
+intCarries = 5
 strWheel = "wheel_disc"
 fltWheelRadius = 0.42
 fltWheelWidth = 0.16

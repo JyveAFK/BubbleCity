@@ -1,10 +1,12 @@
 class_name DeliveryOrder
 extends RefCounted
-## One pizza order: where it goes, how far that is, what it pays and how long you have; and once you
+## One order, for a pizza unless resItem says otherwise: where it goes, how far that is, what it pays and how long you have; and once you
 ## carry it, how long you have had it and how good the pizza still is. CityDelivery keeps them,
 ## DeliverySettings does the sums.
 
 var objAddress: CityAddresses.Address
+## What it is, and so how much room it takes.
+var resItem: CargoItem = CargoItem.pizza()
 ## Metres by road from where it is picked up.
 var fltRoad: float = 0.0
 ## Credits, without the tip.
@@ -50,7 +52,7 @@ func to_save() -> Dictionary:
 	return {"cell": objAddress.vc2iCell, "block": objAddress.vc2iBlock, "piece": objAddress.intPiece, "lot": objAddress.intLot,
 		"address": objAddress.strAddress, "district": objAddress.strDistrict, "x": objAddress.fltX, "z": objAddress.fltZ, "out": objAddress.vc2Out, "people": objAddress.intPeople,
 		"road": fltRoad, "pay": intPay, "limit": fltLimit, "taken": fltTaken, "quality": fltQuality,
-		"tip_times": fltTipTimes, "bonus": fltBonusTimes, "perfect": fltPerfect, "note": strNote}
+		"tip_times": fltTipTimes, "bonus": fltBonusTimes, "perfect": fltPerfect, "note": strNote, "item": resItem.strId}
 
 
 static func from_save(dicSaved: Dictionary) -> DeliveryOrder:
@@ -75,4 +77,5 @@ static func from_save(dicSaved: Dictionary) -> DeliveryOrder:
 	objOut.fltBonusTimes = float(dicSaved.get("bonus", 0.0))
 	objOut.fltPerfect = float(dicSaved.get("perfect", 0.0))
 	objOut.strNote = str(dicSaved.get("note", ""))
+	objOut.resItem = CargoItem.by_id(str(dicSaved.get("item", CargoItem.STR_PIZZA)))
 	return objOut

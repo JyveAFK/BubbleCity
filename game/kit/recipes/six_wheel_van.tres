@@ -78,6 +78,7 @@ script = ExtResource("1_recipe")
 strName = "six wheel van"
 strBody = "six_wheel_van"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_round_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("antenna_on_antenna"), SubResource("rack_cargo_on_rack"), SubResource("cases_on_rack"), SubResource("spare_wheel_on_rack"), SubResource("lamps_roof_on_roof_front"), SubResource("lamps_roof_on_nose"), SubResource("bumper_heavy_on_bumper_front")])
+intCarries = 70
 strWheel = "wheel_offroad"
 fltWheelRadius = 0.5
 fltWheelWidth = 0.34

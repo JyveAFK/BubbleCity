@@ -73,6 +73,7 @@ script = ExtResource("1_recipe")
 strName = "tanker"
 strBody = "tanker"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("tank_big_on_tank"), SubResource("light_bar_on_roof_front"), SubResource("antenna_on_roof"), SubResource("lamps_roof_on_nose"), SubResource("bumper_heavy_on_bumper_front"), SubResource("lamp_tail_on_ground")])
+intCarries = 150
 strWheel = "wheel_offroad"
 fltWheelRadius = 0.72
 fltWheelWidth = 0.5

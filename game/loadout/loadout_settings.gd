@@ -9,6 +9,9 @@ const STR_PATH: String = "res://game/loadout/loadout_settings.tres"
 const INT_EARNED: int = -1
 ## In pckPrices: what its parts cost together (KitCosts), for the ones made from the vehicle kit.
 const INT_PARTS: int = -2
+## The ones whose looks don't come from the vehicle kit (PlayerModels), but their room does: their recipes in it.
+const DIC_ROOM_RECIPES: Dictionary[int, String] = {CityPlayer.Mode.BICYCLE: "bicycle", CityPlayer.Mode.HOVERBIKE: "hoverbike",
+	CityPlayer.Mode.JETSKI: "jetski", CityPlayer.Mode.MICROLIGHT: "microlight"}
 
 ## Credits for each vehicle, in the order of CityPlayer.Mode (on foot, bicycle, hoverbike, car, jetski,
 ## microlight, coupe, wedge, big van, 4WD van). 0: yours from the start. -1: not for sale, it has to be earned.
@@ -16,8 +19,8 @@ const INT_PARTS: int = -2
 ## -2: what its parts cost together, from the vehicle editor; only for the coupe and those after it, which are made from parts.
 @export var pckPrices: PackedInt32Array = PackedInt32Array([0, 0, -1, 600, -1, -1, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS,
 	INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS])
-## How many more orders than its box holds each vehicle has room for, in the same order. Below 0: fewer.
-@export var pckRoom: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, -2, 3, 1, 0, 1, 2, 3, -1, 2, 0, 0, 0, 0, 0, 0, 0])
+## The units the car has room for (a pizza is 1, CargoItem). The other vehicles' room is "Carries" in the vehicle editor.
+@export_range(1, 1000) var intCarCarries: int = 20
 ## How many loadouts each vehicle has.
 @export_range(1, 5) var intLoadouts: int = 3
 ## A shift begun on the bicycle gets orders no further off than this, metres in a straight line. The
@@ -58,22 +61,17 @@ func sells_by_parts(resRecipe: VehicleRecipe) -> bool:
 	return false
 
 
-## The most orders there is ever room for: the phone has a row for each.
-func most_carry() -> int:
-	var intOut: int = 1
-	for resBox: PizzaBox in arrBoxes:
-		for intWhich: int in range(CityPlayer.STR_NAMES.size()):
-			intOut = maxi(intOut, room_on(intWhich, resBox))
-	return intOut
-
-
-## How many orders a vehicle (CityPlayer.Mode) has room for with this box: always one at least.
+## The units a vehicle (CityPlayer.Mode) has room for with this box: always one at least.
 func room_on(intWhich: int, resBox: PizzaBox) -> int:
-	return maxi(resBox.intCarries + extra(intWhich), 1)
+	return maxi(roundi(float(carries(intWhich)) * resBox.fltRoom), 1)
 
 
-func extra(intWhich: int) -> int:
-	return pckRoom[intWhich] if intWhich < pckRoom.size() else 0
+## The units it has room for by itself, from its recipe.
+func carries(intWhich: int) -> int:
+	var resRecipe: VehicleRecipe = CityPlayer.recipe_of(intWhich)
+	if resRecipe == null and DIC_ROOM_RECIPES.has(intWhich):
+		resRecipe = load(KitLibrary.STR_KIT + DIC_ROOM_RECIPES[intWhich] + ".tres") as VehicleRecipe
+	return resRecipe.carries() if resRecipe != null else intCarCarries
 
 
 ## The box with this id, or the first.

@@ -49,6 +49,7 @@ script = ExtResource("1_recipe")
 strName = "dragster"
 strBody = "dragster"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("antenna_on_antenna"), SubResource("engine_turbine_on_side"), SubResource("fin_on_fin"), SubResource("engine_bare_on_engine")])
+intCarries = 4
 strWheel = "wheel_offroad"
 fltWheelRadius = 0.33
 fltWheelWidth = 0.24

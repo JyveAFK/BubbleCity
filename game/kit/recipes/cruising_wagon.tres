@@ -53,6 +53,7 @@ script = ExtResource("1_recipe")
 strName = "cruising wagon"
 strBody = "wagon"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("bumper_chrome_on_bumper_front"), SubResource("bumper_chrome_on_bumper_back"), SubResource("mirror_on_mirror"), SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("rack_rails_on_rack"), SubResource("porthole_on_porthole")])
+intCarries = 30
 strWheel = "wheel_road"
 fltWheelRadius = 0.33
 fltWheelWidth = 0.24

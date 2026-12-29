@@ -46,6 +46,7 @@ strName = "hoverbike"
 strBody = "hoverbike"
 arrFittings = Array[ExtResource("1_xws2q")]([SubResource("Resource_mrb2i"), SubResource("Resource_upacc"), SubResource("Resource_vpbxy"), SubResource("Resource_jefbj"), SubResource("Resource_6na40"), SubResource("Resource_y3w22"), SubResource("Resource_8chl3")])
 intDrive = 1
+intCarries = 6
 strWheel = ""
 bolOwnPaint = true
 colPaint = Color(0.22, 0.2, 0.32, 1)

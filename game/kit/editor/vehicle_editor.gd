@@ -322,7 +322,7 @@ func ask_open() -> void:
 ## A saved vehicle in one line.
 static func describe(resOf: VehicleRecipe) -> String:
 	var bolKit: bool = resOf.resource_path.begins_with(KitLibrary.STR_KIT)
-	return "%s  ·  %s  ·  %d credits%s" % [resOf.strName, VehicleRecipe.STR_DRIVES[resOf.intDrive].to_lower(), VehicleKit.cost(resOf),
+	return "%s  ·  %s  ·  carries %d  ·  %d credits%s" % [resOf.strName, VehicleRecipe.STR_DRIVES[resOf.intDrive].to_lower(), resOf.carries(), VehicleKit.cost(resOf),
 		"  ·  the game's own, and its price in the shop" if bolKit and LoadoutSettings.load_shared().sells_by_parts(resOf) else "  ·  the game's own" if bolKit else "  ·  yours, in traffic" if resOf.bolInTraffic and resOf.intDrive == VehicleRecipe.Drive.CAR else "  ·  yours"]
 
 

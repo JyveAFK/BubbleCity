@@ -58,8 +58,6 @@ func _ready() -> void:
 	nodList.add_child(nodOdd)
 	nodBagTitle = CityPhone.line("", 15)
 	nodList.add_child(nodBagTitle)
-	for intI: int in range(nodDelivery.objKit.resSettings.most_carry()):
-		arrBag.append(_row("Go", _go.bind(intI)))
 	nodWaitingTitle = CityPhone.line("", 15)
 	nodList.add_child(nodWaitingTitle)
 	for intI: int in range(nodDelivery.most_offers()):
@@ -162,7 +160,11 @@ func refresh() -> void:
 	_refresh_mission()
 	_refresh_odd()
 	nodCredits.text = "%d credits  ·  %d this shift" % [nodDelivery.intCredits, nodDelivery.intShiftCredits]
-	nodBagTitle.text = "%s, %s: you carry %d of %d" % [CityPlayer.title_of(nodDelivery.objKit.intRiding), nodDelivery.objKit.resBox.strName.to_lower(), nodDelivery.carried(), nodDelivery.room()]
+	nodBagTitle.text = "%s, %s: %s used" % [CityPlayer.title_of(nodDelivery.objKit.intRiding), nodDelivery.objKit.resBox.strName.to_lower(), nodDelivery.room_text()]
+	while arrBag.size() < nodDelivery.arrOrders.size():
+		var arrRow: Array = _row("Go", _go.bind(arrBag.size()))
+		nodList.move_child(arrRow[0], nodBagTitle.get_index() + arrBag.size() + 1)
+		arrBag.append(arrRow)
 	for intI: int in range(arrBag.size()):
 		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI] if intI < nodDelivery.arrOrders.size() else null
 		arrBag[intI][0].visible = objOrder != null
@@ -171,8 +173,10 @@ func refresh() -> void:
 		var bolHeading: bool = nodWaypoint.target() == objOrder.objAddress
 		var vc2iPay: Vector2i = nodDelivery.pay_now(objOrder)
 		arrBag[intI][1].text = "%d: %s" % [intI + 1, objOrder.objAddress.strAddress]
-		arrBag[intI][2].text = "%s  ·  pizza %.0f%%  ·  %s" % [objOrder.left_text(), objOrder.fltQuality,
+		arrBag[intI][2].text = "%s  ·  %s %.0f%%  ·  %s" % [objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality,
 			"%d cr" % vc2iPay.x if vc2iPay.y == 0 else "%d + %d cr" % [vc2iPay.x, vc2iPay.y]]
+		arrBag[intI][5].text = "Takes %s" % CargoItem.units_text(objOrder.resItem.intUnits)
+		arrBag[intI][5].visible = objOrder.resItem.intUnits > 1
 		arrBag[intI][3].text = "Going" if bolHeading else "Go"
 		arrBag[intI][3].disabled = bolHeading
 		_point(arrBag[intI][4], objOrder)
@@ -185,8 +189,8 @@ func refresh() -> void:
 		arrWaiting[intI][0].visible = bolThere
 		if bolThere:
 			var objOffer: DeliveryOrder = nodDelivery.arrOffers[intI]
-			arrWaiting[intI][3].disabled = strWhy != ""
-			arrWaiting[intI][1].text = objOffer.objAddress.strAddress
+			arrWaiting[intI][3].disabled = strWhy != "" or not nodDelivery.has_room(objOffer.resItem.intUnits)
+			arrWaiting[intI][1].text = objOffer.objAddress.strAddress if objOffer.resItem.intUnits == 1 else "%s: %s, %s" % [objOffer.objAddress.strAddress, objOffer.resItem.strName, CargoItem.units_text(objOffer.resItem.intUnits)]
 			var strNote: String = "" if objOffer.strNote == "" else "! %s" % objOffer.strNote
 			arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s  ·  %s" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay,
 				DeliveryOrder.time_text(objOffer.fltLimit), CityFactions.STR_NAMES[CityFactions.of_people(objOffer.objAddress.intPeople)]]

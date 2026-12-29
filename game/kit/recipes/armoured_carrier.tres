@@ -63,6 +63,7 @@ script = ExtResource("1_recipe")
 strName = "armoured carrier"
 strBody = "armoured_carrier"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("turret_on_roof"), SubResource("lamps_roof_on_roof_front"), SubResource("antenna_on_roof"), SubResource("tank_side_on_side"), SubResource("beacons_on_roof")])
+intCarries = 80
 strWheel = "wheel_tractor"
 fltWheelRadius = 0.8
 fltWheelWidth = 0.5

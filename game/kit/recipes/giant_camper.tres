@@ -66,6 +66,7 @@ script = ExtResource("1_recipe")
 strName = "giant camper"
 strBody = "giant_camper"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_round_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("rack_rails_on_rack"), SubResource("light_bar_on_roof_front"), SubResource("scoop_hood_on_rack"), SubResource("antenna_on_antenna"), SubResource("bull_bar_on_bumper_front")])
+intCarries = 80
 strWheel = "wheel_disc"
 fltWheelRadius = 0.8
 fltWheelWidth = 0.52
