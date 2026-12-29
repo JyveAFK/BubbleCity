@@ -1,8 +1,8 @@
 class_name NewsSettings
 extends Resource
-## The news events: how many a night, the kinds of them (NewsKind), and the numbers a few of them need. The
-## values in use are in game/news/news_settings.tres: open it in the inspector to change them, or to
-## switch a kind off. On a kind, fltWeight is how often it comes up.
+## The news events: how many a night, and the numbers a few of them need. The values in use are in
+## game/news/news_settings.tres: open it in the inspector to change them. The events themselves are missions, one file
+## each (MissionLibrary), made and switched on and off in the mission editor.
 
 const STR_PATH: String = "res://game/news/news_settings.tres"
 
@@ -12,7 +12,6 @@ const STR_PATH: String = "res://game/news/news_settings.tres"
 @export_range(0, 8) var intMost: int = 2
 ## None starts in the first few minutes of a night, minutes on the game's clock.
 @export_range(0.0, 120.0, 1.0) var fltQuietMinutes: float = 25.0
-@export var arrKinds: Array[NewsKind] = []
 
 @export_group("Banner")
 ## How long it stays, seconds.

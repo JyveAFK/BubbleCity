@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "microlight_riot"
+strShort = "Microlight: pizza for the top floors"
+intLend = 5
+intKeep = 5
+intFaction = 0
+arrNews = Array[String](["riot"])
+intWhere = 1
+fltPace = 9.0
+fltEach = 35.0
+fltExtra = 90.0
+intPay = 60
+strJobTitle = "The Humans: pizza for the top floors"
+strAsk = "The streets round {place} are full of rioters and the boards are stuck on the top floors, hungry. Take our microlight and drop it on the roofs. Do it well and you can keep it."
+strLoaded = "Bring the microlight with your phone, and fly over the roof with the beam of light on it."
+strHow = "The Humans lend one in a riot, once they like you"
+intComes = 1
+fltHourFrom = 21.0
+fltHourTo = 6.0
+intNeeds = 1
+intJob = 1
+intPickup = 0
+intStops = 4
+intEnough = 3
+fltFetchMinutes = 5.0
+fltCargoDamage = 0.0
+bolLikeStops = true
+intReach = 0

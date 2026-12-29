@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "blackout"
+strShort = "Blackout"
+strTitle = "Blackout in {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.5
+fltNoticeMinutes = 0.0
+vc2LastsMinutes = Vector2(40, 70)
+strBanner = "No windows, no neon, no traffic lights."
+strWhat = "The power is out all over {place}. No windows, no signs, and the traffic lights are dead: every junction is an all-way stop, so look before you cross."
+intReach = 0
+vc2Far = Vector2(150, 700)
+bolBlackout = true

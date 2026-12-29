@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "fuel_shortage"
+strShort = "Fuel shortage"
+strTitle = "Fuel shortage across the city"
+fltWeight = 0.8
+fltHourFrom = 21.5
+fltHourTo = 3.5
+vc2LastsMinutes = Vector2(100, 150)
+strBanner = "Prices jump and some pumps run dry. Fill up now."
+strWhat = "No tankers tonight. Fuel costs two and a half times as much, and some garages have none at all: those are crossed out on the map. A bicycle needs none."
+intReach = -1
+fltFuel = 2.5
+fltDry = 0.4

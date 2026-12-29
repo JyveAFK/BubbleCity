@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "keg"
+strShort = "Small keg"
+strJobTitle = "Odd request"
+strTrinket = "beer_badge"
+strAsk = "A keg has to be at a cousin's before the singing starts. It has been shaken once already tonight. Don't shake it."
+strOne = "small keg"
+strMany = "small keg"
+intFaction = 1
+intComes = 2
+fltHourFrom = 21.0
+fltHourTo = 6.0
+intJob = 1
+intPickup = 1
+intWhere = 3
+intReach = 0

@@ -47,6 +47,8 @@ var arrOrders: Array[DeliveryOrder] = []
 ## The orders waiting at the pizza place.
 var arrOffers: Array[DeliveryOrder] = []
 var intCredits: int = 0
+## The room that what you carry for a job takes (MissionRunner), next to the orders.
+var intJobUnits: int = 0
 ## This shift's box, and how far off its orders are.
 var objKit: CourierKit
 ## How you stand with the peoples you deliver to.
@@ -73,7 +75,7 @@ func setup(resNewSettings: DeliverySettings, objNewKit: CourierKit, objNewFactio
 		nodPlayerIn: CityPlayer, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodClockIn: NightClock) -> void:
 	resSettings = resNewSettings
 	objKit = objNewKit
-	objKit.cbCarried = carried
+	objKit.cbCarried = load_now
 	objFactions = objNewFactions
 	objLayout = objLayoutIn
 	nodOrigin = nodOriginIn
@@ -101,13 +103,18 @@ func carried() -> int:
 	return arrOrders.size() - arrOrders.count(null)
 
 
+## How much of your room is taken: the orders, and what you carry for a job.
+func load_now() -> int:
+	return carried() + intJobUnits
+
+
 ## How many you can carry.
 func room() -> int:
 	return objKit.room()
 
 
 func has_room() -> bool:
-	return carried() < room()
+	return load_now() < room()
 
 
 ## The box is another one (a shift begins): room for as many as it holds. What you still carry stays
@@ -302,10 +309,22 @@ func _deliver(intWhich: int) -> void:
 	_open_trusted()
 
 
-## Somebody of a people got what they wanted (VehicleMissions): credits, and they like you better for it.
-func thank(intPeople: int, intPay: int) -> void:
+## Credits for something else than an order (MissionRunner).
+func earn(intPay: int) -> void:
 	intCredits += intPay
 	intShiftCredits += intPay
+
+
+## A faction likes you this much better for a job (MissionRunner). Returns how far it really moved.
+func like(intFaction: int, intBy: int) -> int:
+	var intMoved: int = objFactions.reward(intFaction, intBy)
+	_open_trusted()
+	return intMoved
+
+
+## Somebody of a people got what they wanted (MissionRunner): credits, and they like you better for it.
+func thank(intPeople: int, intPay: int) -> void:
+	earn(intPay)
 	objFactions.delivered_to(intPeople, Vector2.ONE, true)
 	_open_trusted()
 

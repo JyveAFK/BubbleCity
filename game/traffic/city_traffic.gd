@@ -58,6 +58,8 @@ const FLT_LONGEST: float = 16.0
 const INT_BUS_PAINT: int = 5
 ## A truck that keeps to the highways fades out this far before one ends, metres.
 const FLT_HIGHWAY_ENDS: float = 90.0
+## However much more damage a mission has you do, a car is knocked no harder than this many times as usual.
+const FLT_FORCE_MOST: float = 3.0
 ## Your weight by CityPlayer.Mode, kg (theirs: TrafficModels.weight_of): the lighter one is thrown more.
 const ARR_YOUR_WEIGHTS: Array[float] = [80.0, 90.0, 300.0, 1300.0, 400.0, 350.0, 1250.0, 950.0, 2300.0, 2100.0]
 
@@ -369,12 +371,12 @@ func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: 
 				Vector3(nodOrigin.scene_x(objGraph.fltBaseX + vc2Touch.x), objCar.fltHeight + 0.6, nodOrigin.scene_z(objGraph.fltBaseZ + vc2Touch.y)))
 			objHit.bolTraffic = true
 			if objHit.fltHardness >= HitFeel.current().fltSpinFrom:
-				objDriver.fltHurt = randf_range(4.0, 7.0)
+				objDriver.fltHurt = _hurt(4.0, 7.0)
 				_knock_both(objCar, vc2Touch, vc2Out, fltMeet, vc2Yours, vc2Theirs, objHit)
 				you_hit.emit(objHit)
 				return
 			if vc2Theirs.dot(vc2Out) > FLT_NUDGE_STOPS:
-				objDriver.fltHurt = randf_range(1.5, 3.0)
+				objDriver.fltHurt = _hurt(1.5, 3.0)
 			else: # You ran into it: that pushes it on, and it drives away.
 				objDriver.fltSpeed += maxf(-vc2Out.dot(objCar.vc2Way), 0.0) * fltMeet * (1.0 - _your_share(objCar))
 			_nudge(objCar, vc2Out, vc2Yours, vc2Used, vc2Against, objHit)
@@ -387,10 +389,17 @@ func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: 
 		objDriver.fltSpeed = clampf(objCar.fltSpeed, minf(vc2Yours.dot(objCar.vc2Way), 0.0), maxf(vc2Yours.dot(objCar.vc2Way), 0.0))
 
 
-## Your share of a knock between you and a car: the lighter has the most of it.
+## How long a car stands after you ran into it, seconds: longer or shorter in a mission that changes the damage you do.
+static func _hurt(fltLeast: float, fltMost: float) -> float:
+	return randf_range(fltLeast, fltMost) * MissionRunner.caused_times()
+
+
+## Your share of a knock between you and a car: the lighter has the most of it. In a mission you can count as heavier
+## than you are (Mission.fltCaused).
 func _your_share(objCar: TrafficCar) -> float:
 	var fltTheirs: float = TrafficModels.weight_of(objCar.intKind)
-	return fltTheirs / (fltTheirs + (PlayerVehicles.weight(nodPlayer.intMode) if PlayerVehicles.has(nodPlayer.intMode) else ARR_YOUR_WEIGHTS[nodPlayer.intMode]))
+	var fltYours: float = PlayerVehicles.weight(nodPlayer.intMode) if PlayerVehicles.has(nodPlayer.intMode) else ARR_YOUR_WEIGHTS[nodPlayer.intMode]
+	return fltTheirs / (fltTheirs + fltYours * MissionRunner.caused_times())
 
 
 ## A light touch: you go on along its side, as along a wall that moves with it, or are pushed off a little.
@@ -418,7 +427,8 @@ func _knock_both(objCar: TrafficCar, vc2Touch: Vector2, vc2Out: Vector2, fltMeet
 		# Too heavy to be thrown about: it only loses the speed.
 		objCar.driver().fltSpeed = maxf(objCar.fltSpeed + (fltCarAfter - vc2Theirs.dot(vc2Out)) * vc2Out.dot(objCar.vc2Way), 0.0)
 		return
-	objCar.knock(vc2Out * (fltCarAfter - vc2Theirs.dot(vc2Out)), fltCarSpin)
+	# Harder than its weight makes it, in a mission that says so.
+	objCar.knock(vc2Out * (fltCarAfter - vc2Theirs.dot(vc2Out)) * clampf(MissionRunner.caused_times(), 1.0, FLT_FORCE_MOST), fltCarSpin)
 
 
 ## How fast a push along vc2Push at vc2At from the middle sets something spinning, radians a second,

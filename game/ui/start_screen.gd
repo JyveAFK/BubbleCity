@@ -102,6 +102,8 @@ func _ready() -> void:
 	nodList.add_theme_constant_override("separation", 6)
 	nodScroll.add_child(nodList)
 	for intWhich: int in CityPlayer.ARR_VEHICLES:
+		if intWhich == CityPlayer.Mode.LENT:
+			continue
 		dicVehicles[intWhich] = _choice(nodList, _show_vehicle.bind(intWhich), 60.0)
 	nodTrinkets = _choice(nodLeft, _open_trinkets, 60.0)
 	var nodRight: VBoxContainer = _side(nodSides, FLT_RIGHT)

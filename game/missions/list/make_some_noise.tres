@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "make_some_noise"
+bolOn = false
+fltHourFrom = 22.0
+fltHourTo = 4.0
+strShort = "Make some noise"
+strWhat = "Somebody wants this part of town woken up. Only what is knocked about in here counts."
+intReach = 1
+vc2Far = Vector2(300, 900)
+fltTraffic = 1.5
+intComes = 2
+intJob = 2
+intPickup = 2
+intKnocks = 40
+fltMinutes = 6.0
+intLend = 23
+strLend = "res://game/kit/recipes/armoured_carrier.tres"
+fltVehicleDamage = 0.2
+fltCaused = 3.0
+intPay = 5
+intBonus = 150
+strJobTitle = "Make some noise"
+strAsk = "Never mind who we are. Take our armoured carrier through {place} and leave nothing standing at the kerb. Bins, signs, cars, we are not fussy."
+strLoaded = "Bring the armoured carrier with your phone and drive it through {place}. Hit things."
+strDone = "They heard that across town"

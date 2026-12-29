@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "turf_dispute"
+strShort = "Turf dispute"
+strTitle = "Turf dispute: {faction} against {rival}"
+fltNoticeMinutes = 0.0
+bolWholeShift = true
+strBanner = "Pick a side: a delivery to one costs you more with the other."
+strWhat = "{faction} and {rival} are at each other's throats this shift, and both watch who you deliver to. A delivery to either costs you four times as much standing as usual with the other."
+intReach = -1
+fltDispute = 4.0

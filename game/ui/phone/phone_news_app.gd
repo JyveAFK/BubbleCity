@@ -52,7 +52,7 @@ func _ready() -> void:
 	var nodGrid: GridContainer = GridContainer.new()
 	nodGrid.columns = 2
 	nodAll.add_child(nodGrid)
-	for resKind: NewsKind in nodNews.resSettings.arrKinds:
+	for resKind: Mission in nodNews.arrKinds:
 		var nodStart: Button = CityPhone.button(resKind.strShort, nodNews.start_now.bind(resKind))
 		nodStart.add_theme_font_size_override("font_size", 14)
 		nodGrid.add_child(nodStart)

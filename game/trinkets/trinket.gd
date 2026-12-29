@@ -1,7 +1,7 @@
 class_name Trinket
 extends Resource
 ## One kind of trinket: something you wear that changes how the factions and customers take to you, always for better
-## and for worse. You get them from odd requests on the phone (OddRequests). What it does is one or more of the
+## and for worse. Missions bring them (Mission.strTrinket). What it does is one or more of the
 ## fields below, which CourierTrinkets adds up for whoever asks. All of them are in
 ## game/trinkets/trinket_settings.tres.
 
@@ -16,14 +16,7 @@ const INT_NOBODY: int = -1
 @export var strCon: String = ""
 @export var intLook: Look = Look.NONE
 
-@export_group("Getting it")
-## Who asks (CityFactions.Faction), or INT_NOBODY for anyone.
-@export_range(-1, 5) var intFrom: int = INT_NOBODY
-## What they say. {who} is whose building it is.
-@export_multiline var strOdd: String = ""
-## What you carry for them.
-@export var strParcel: String = "parcel"
-## There is one from each faction (id "suit:2"). Only those who like you ask, from a corporate district.
+## There is one from each faction (id "suit:2"): you get the one of whoever asked.
 @export var bolOneEach: bool = false
 
 @export_group("Standing")

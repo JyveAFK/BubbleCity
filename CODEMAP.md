@@ -82,14 +82,17 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/trinkets/ (what you wear)
 
 - `courier_trinkets.gd`: the trinkets you have earned, the two you wear and what they do (`standing_more`, `tip_times`, `pay_times`, `more_orders`, `check_times`, `opens_lockdown`); a suit's rain and crashes; saving.
-- `trinket_settings.gd` (+ `trinket_settings.tres`): every trinket (`trinket.gd`), how many at once, and how often, far and long the odd requests are.
-- `odd_requests.gd`: the errands on the phone that earn them: finding two doors, fetching, bringing, time and breakage.
+- `trinket_settings.gd` (+ `trinket_settings.tres`): every trinket (`trinket.gd`) and how many at once. The missions that bring them: `game/missions/list/`.
 - `trinket_looks.gd`: shows them on the placeholder person and riders, the flag on a car, and the factions' suits (`cloth`, also for the vehicles' liveries).
 
-## game/missions/ (earning a vehicle)
+## game/missions/ (news and jobs, and their editor)
 
-- `vehicle_missions.gd`: the missions for the jetski, microlight and hoverbike: offering one when the news fits (or asking `CityNews.bring` for some), finding the stops, lending the vehicle, the time, earning it.
-- `mission_settings.gd` (+ `mission_settings.tres`): every mission (`vehicle_mission.gd`: whose, which vehicle and news, where the stops are, times, words), and how often news for them comes.
+- `mission.gd`: everything about one mission: when, the job, damage, reward, words. Extends `game/news/news_kind.gd`, which is what it changes in the city.
+- `list/`: every mission, one file each. `mission_library.gd`: finds, loads and saves them.
+- `mission_runner.gd`: runs the jobs: which are open to you, finding the places on a worker, offering, fetching, lending, time, cargo damage, the reward. `World` has one for jobs with the news and one for jobs by phone. `vehicle_damage_times()`, `caused_times()`: asked by `vehicle_wear.gd`, `city_traffic.gd` and `street_things.gd`.
+- `mission_settings.gd` (+ `mission_settings.tres`): how often jobs come, and how long you have to answer.
+- `mission_try.gd`: Try it: `World` starts straight into one mission, and saves nothing.
+- `editor/mission_editor.tscn` (+ `mission_editor.gd`): the mission editor, F6, not in the game (docs/MISSION_EDITOR.md). `mission_fields.gd`: a line for each setting on the screen. `mission_form.gd`: the tabs made from those. `mission_checks.gd`: what can't work, and a mission in plain words.
 
 ## game/kit/ (vehicles from shared parts)
 
@@ -170,7 +173,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/news/ (news events)
 
 - `city_news.gd`: the news itself: plans the night's events, announces, starts and ends them (`announced`, `started`, `ended`), and answers what they do to traffic, orders and fuel (`traffic_times`, `more_orders`, `critic`, `is_dry`...). `start_now(kind)` by hand.
-- `news_settings.gd` (+ `news_settings.tres`): how many a night, every number, and the list of kinds (`news_kind.gd`: hours, words, effects).
+- `news_settings.gd` (+ `news_settings.tres`): how many a night, and the numbers a few kinds need. The kinds are missions (`game/missions/list/`); `news_kind.gd`: their hours, words and effects.
 - `news_event.gd`: one event of tonight. `news_place.gd`: finds where it is, on a worker (`find`): areas, jammed roads, bridges, checkpoints, lockdowns, a race's route.
 - `news_roads.gd`: which roads are closed or jammed just now, safe to read from workers (`NewsRoads.current()`); `CityRoute` and `TrafficGraph` ask it. `news_closure.gd`: one closed stretch, row of barriers or checkpoint (`Kind`). `news_barriers.gd`: the barriers, boards, police cars, armoured trucks and arms, and letting you through a checkpoint; the police pass and the lanyard.
 - `news_blackout.gd`: takes the power from a district (`CityChunk.set_dark`; `game/world/power.gdshaderinc` in the shaders). `news_flood.gd` (+ `flood.gdshader`, `flood.gdshaderinc`): the water over the streets, `surface()` for who is in it. `news_wind.gd`: high winds on the microlight, the rain and the sound.
@@ -220,7 +223,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/web/*_web.gdshader`: those shaders. `building_web` (stone, metal, struts), `surface_web` (the city's plain surfaces, the far ground, flood water), `tree_web` (tree and impostor), `effects_web` (smoke, spray, foam, steam, fuel drops). Desktop uses the separate ones; what both draw is in the `.gdshaderinc` next to those, so change the look there (trees: in both files).
 - `game/world/colour.gdshaderinc`: makes the shaders' colours come out the same in the web's renderer (Compatibility) as on desktop. Every shader of ours that sets ALBEDO or EMISSION from a linear colour goes through it.
 - `game/settings/saved_game.gd`: the one saved game (written at the break, carried on by the title's Continue).
-- `game/ui/phone/`: the phone (Tab), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_orders_app.gd` (taking orders, answering an odd request or a vehicle mission on a `phone_errand_card.gd`, the ones you carry, and the arrows with the rough way to each), `phone_map_app.gd`, `phone_vehicles_app.gd` (bringing vehicles, their fuel and damage, paying at a garage, the way to one), `phone_factions_app.gd` (the bar graph of your standing), `phone_trinkets_app.gd` (what you have earned and wear; changing it at the pizza place).
+- `game/ui/phone/`: the phone (Tab), with the game running on behind it. `city_phone.gd`: raising it, its row of apps, the pad, the shared look. `phone_app.gd`: what an app is. `phone_orders_app.gd` (taking orders, answering a mission's job on a `phone_errand_card.gd`, the ones you carry, and the arrows with the rough way to each), `phone_map_app.gd`, `phone_vehicles_app.gd` (bringing vehicles, their fuel and damage, paying at a garage, the way to one), `phone_factions_app.gd` (the bar graph of your standing), `phone_trinkets_app.gd` (what you have earned and wear; changing it at the pizza place).
 - `game/settings/game_settings.gd`: saved options (view, volumes, fly camera, time of night). `city_controls.gd`: input actions.
 - `game/camera/fly_camera.gd`: the free-fly camera (U: underground mode, no ground floor; `world.gd` adds a lamp below the ground).
 - `tools/sounds/make_sounds.py`: makes the placeholder sounds from nothing; `stretch.gd` is its step inside JyveStretch, for the industrial, corporate and nightclub ones.
@@ -233,8 +236,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
-- Change or add a mission that earns a vehicle: `game/missions/mission_settings.tres`.
-- Change or add an upgrade: `game/loadout/loadout_settings.tres`. A trinket, or how often odd requests come: `game/trinkets/trinket_settings.tres`.
+- Change or add a mission, news event or phone request: the mission editor, `game/missions/editor/mission_editor.tscn`. A new setting for them: docs/MISSION_EDITOR.md, "Adding a setting".
+- Change or add an upgrade: `game/loadout/loadout_settings.tres`. A trinket: `game/trinkets/trinket_settings.tres`. How often jobs come by phone: `game/missions/mission_settings.tres`.
 - Change what the coupe, wedge or vans cost: the parts' costs, in the vehicle editor. The car's price, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
 - Clock faces on buildings: `_clock` in `city_people_mesh_others.gd` (rim and dial), `clock_hand` in `building.gdshaderinc` (the hands), `_update_clocks` in `world.gd` (the time).
 - Change the night's length, the shifts, the dawn's or machine time's hours: `game/world/night_settings.tres`. The dawn's colours: `DIC_TIME_ARRAY` and `ARR_DAWN_KEYS` in `city_night.gd`. Which street's neon goes off when: `CityMeshBuilder.street_turn`, `neon` in `building.gdshaderinc`.
@@ -261,7 +264,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
 - Change the buses, big trucks and bus stops: how many (`intBuses`, `intLorries`) and how long a bus waits (`vc2StopSeconds`), `traffic_settings.tres`; how many stops and benches, `fltBusStops`, `fltBusStopEvery` and `fltBusStopBenches` in `city_settings.gd`, "Roads"; where they fit and how the shelter looks, `city_bus_stops.gd`.
 - Swap in your own models, or give a new kind of thing an id: [docs/OWN_MODELS.md](docs/OWN_MODELS.md); `OwnModels` and a ModelSlot in `model_showroom.tscn`.
-- Change the news events (how many, when, what they do, their words): `game/news/news_settings.tres`. A new kind: add a `NewsKind` there; a new effect: a value in `news_kind.gd` and where it is felt, asked of `CityNews`.
+- Change how many news events a night has: `game/news/news_settings.tres`. The events themselves, or a new one: the mission editor. A new effect: a value in `news_kind.gd` and where it is felt, asked of `CityNews`.
 - Add a screen to the phone: extend `PhoneApp` (`ui/phone/phone_app.gd`) and add it with `nodPhone.add_app` in `World._make_ui`.
 - Add an option: `game_settings.gd`, `ui/options_menu.gd`, and where it is read.
 - Place something by kind of land past the city (e.g. only in the mountains): `CityGen.terrain_at` / `cell_terrain` (`region/city_terrain_type.gd`).

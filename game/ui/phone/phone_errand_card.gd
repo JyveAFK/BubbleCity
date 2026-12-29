@@ -1,6 +1,6 @@
 class_name PhoneErrandCard
 extends PanelContainer
-## A card in the phone's Orders app for somebody's errand (OddRequests, VehicleMissions): a title, what they say, how things stand,
+## A card in the phone's Orders app for somebody's errand (MissionRunner): a title, what they say, how things stand,
 ## and two buttons, for yes or go and for no.
 
 var nodTitle: Label

@@ -327,7 +327,7 @@ static func fit_box(nodModel: Node3D, resBox: PizzaBox) -> void:
 		(nodBand as MeshInstance3D).visible = resBox.bolBands
 
 
-## Paints a placeholder from a mission (VehicleMissions) in a faction's colours and pattern, or back in its own (-1).
+## Paints a placeholder from a mission (MissionRunner) in a faction's colours and pattern, or back in its own (-1).
 static func fit_livery(nodModel: Node3D, intFaction: int) -> void:
 	for strPart: String in ["Hull", "Nose", "Hood", "Deck", "BowL", "BowR"]:
 		for nodEach: Node in nodModel.find_children(strPart, "MeshInstance3D", true, false):

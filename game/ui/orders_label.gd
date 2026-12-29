@@ -1,7 +1,7 @@
 class_name OrdersLabel
 extends Label
 ## The orders you carry while you drive, under the shift's time: number, time left and pizza, with a
-## star at the one you are heading for, and a vehicle mission and the odd request under them. Gone when you carry none, and behind the phone, which shows them.
+## star at the one you are heading for, and the jobs you have (MissionRunner) under them. Gone when you carry none, and behind the phone, which shows them.
 
 const FLT_TOP: float = 200.0
 
@@ -10,13 +10,11 @@ var nodWaypoint: CityWaypoint
 var nodPhone: CityPhone
 ## The news, whose lines are above it.
 var nodNews: NewsLabel
-var nodRequests: OddRequests
-var nodMissions: VehicleMissions
+var arrRunners: Array[MissionRunner] = []
 
 
-func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodPhoneIn: CityPhone, nodNewsIn: NewsLabel, nodRequestsIn: OddRequests, nodMissionsIn: VehicleMissions) -> void:
-	nodMissions = nodMissionsIn
-	nodRequests = nodRequestsIn
+func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodPhoneIn: CityPhone, nodNewsIn: NewsLabel, arrRunnersIn: Array[MissionRunner]) -> void:
+	arrRunners = arrRunnersIn
 	nodNews = nodNewsIn
 	nodDelivery = nodDeliveryIn
 	nodWaypoint = nodWaypointIn
@@ -43,10 +41,9 @@ func _process(_fltDelta: float) -> void:
 		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI]
 		if objOrder != null:
 			arrLines.append("%s%d:  %s  ·  pizza %.0f%%" % ["* " if nodWaypoint.target() == objOrder.objAddress else "", intI + 1, objOrder.left_text(), objOrder.fltQuality])
-	if nodMissions.line() != "":
-		arrLines.append(nodMissions.line())
-	if nodRequests.line() != "":
-		arrLines.append(nodRequests.line())
+	for nodRunner: MissionRunner in arrRunners:
+		if nodRunner.line() != "":
+			arrLines.append(nodRunner.line())
 	var strNew: String = "\n".join(arrLines)
 	visible = strNew != "" and not nodPhone.bolUp
 	if strNew != text:

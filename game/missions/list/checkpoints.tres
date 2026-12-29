@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "checkpoints"
+strShort = "Police checks"
+strTitle = "Police checkpoints round {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.5
+fltNoticeMinutes = 0.0
+vc2LastsMinutes = Vector2(50, 80)
+strBanner = "Cars are held at the arms. A bike slips past."
+strWhat = "A VIP is in {place}, or someone the police want. Checkpoints stand on the main roads round it (P on the map): every car waits at the arm until it is waved through. A bike slips past at the kerb."
+intReach = 0
+vc2Far = Vector2(250, 800)
+fltTraffic = 1.25
+bolChecks = true

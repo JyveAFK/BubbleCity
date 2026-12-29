@@ -298,6 +298,8 @@ func _send_flying(strKind: String, trnThing: Transform3D, colOwn: Color, vc3Spee
 	add_child(objThing.nodBody)
 	objThing.nodBody.global_transform = trnThing.translated(Vector3.UP * 0.05)
 	objThing.nodBody.reset_physics_interpolation()
+	# Further than usual, in a mission that says so.
+	vc3Speed *= clampf(MissionRunner.caused_times(), 0.2, 3.0)
 	var fltFast: float = vc3Speed.length()
 	var vc3Side: Vector3 = vc3Speed.cross(Vector3.UP) * randf_range(-0.35, 0.35)
 	objThing.nodBody.linear_velocity = vc3Speed * randf_range(0.7, 1.15) + vc3Side + Vector3.UP * minf(fltFast * 0.25, 5.0) * randf_range(0.6, 1.2)

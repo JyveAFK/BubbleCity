@@ -1573,14 +1573,14 @@ Jyve's go 2026-12-29 for stage 2 of the vehicle plan; tested in Godot in the clo
 
 - **Shown** (`TrinketLooks`) on the placeholder person and riders; a car flies the flag from its roof. Each faction's suit has a pattern of its own (pinstripes, slanted
   bars, long curves, zigzags, checks, rings) as well as its colours. Your own models don't show them.
-- **Odd requests** (`OddRequests`) earn them: however the factions feel, now and then somebody asks for something on the phone's Orders app. Say yes, fetch the parcel at
+- **Odd requests** (missions that come by phone, `MissionRunner`) earn them: however the factions feel, now and then somebody asks for something on the phone's Orders app. Say yes, fetch the parcel at
   their door, and bring it to another in time and at least 60% whole. It takes no room from pizzas. Refused or failed, that trinket can come round again. A suit's
   comes only from a corporate door of a faction that likes you.
 
 ### Vehicle missions (as built)
 
-Jyve's go 2026-12-29 for stage 3 of the vehicle plan; tested in Godot in the cloud. `game/missions/`; all the numbers and words are in
-`game/missions/mission_settings.tres`, and all of them are Claude's picks.
+Jyve's go 2026-12-29 for stage 3 of the vehicle plan; tested in Godot in the cloud. All the numbers and words are
+Claude's picks. They are now three of the missions in `game/missions/list/`, to change in the mission editor (below).
 
 | Vehicle | Who asks | With this news | Where the pizzas go | In time |
 |---|---|---|---|---|
@@ -1598,6 +1598,21 @@ Jyve's go 2026-12-29 for stage 3 of the vehicle plan; tested in Godot in the clo
 - **Earned**: three or more in time and it is yours for good, in the colours and pattern of whoever gave it (`PlayerModels.fit_livery`, the suits' cloth; placeholders only). Each pizza pays, and counts as a fast
   delivery to those people. Too few, and it goes back once you get off it; the next such news brings another try. A mission not done when the next shift begins is over.
 - **Riot** (`NewsKind` "riot"): like the lockdown, every street into a corporate district is shut to cars, with burning drums beside the barriers and no triple pay. No rioters yet.
+
+### The mission editor (as built)
+
+Jyve's go 2026-12-29; tested in Godot in the cloud. How to use it: [MISSION_EDITOR.md](MISSION_EDITOR.md).
+
+- **One thing, a mission** (`Mission`): news, a job, or both, one file each in `game/missions/list/`. It has what a news event had (`NewsKind`) and a job on top. The 16 news events, three
+  vehicle missions and nine odd requests were moved over with their numbers and words as they were.
+- **Three ways to come**: as one of the night's news; with other news (a shift in which you could have such a job, but with no news for it, gets some 60% of the time); or by phone, now and then through the
+  shift. One job of the first two kinds and one by phone can be under way at once (`MissionRunner`, two of them).
+- **Any mix of effects** in one mission, where the city has a place for it; the editor says which can't go together. A phone job that changes the city only comes when nothing is in the news.
+- **Damage**: three modifiers, felt while the job is under way. What you carry: above 1 light touches hurt it too. Your vehicle. And what you cause: how hard cars and street things are knocked about (at most 3
+  times the usual) and how long the cars stand. Nothing in the city can be wrecked: that, and a tank with a gun, would be a build of its own.
+- **Knocking things about** is a job of its own kind: so many cars and street things in one area, in a time.
+- **Lent vehicles** can be any land or hover vehicle of the kit or the vehicle editor (`CityPlayer.Mode.LENT`, measured from its recipe). They are never yours to keep: only the game's own are.
+- **Try it** (`MissionTry`) starts the world with the mission under way and saves nothing.
 
 ### Striped cars and vans, and the vehicle kit (as built)
 
@@ -1776,8 +1791,8 @@ jammed roads ("News events"). Values in `game/traffic/traffic_settings.tres`.
 
 ### News events (as built, part 1)
 
-Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; all the numbers, and a switch for each kind, are in
-`game/news/news_settings.tres`. Parts 2 and 3 are below.
+Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; each kind, with a switch, is a mission in
+`game/missions/list/` (mission editor), and the rest of the numbers are in `game/news/news_settings.tres`. Parts 2 and 3 are below.
 
 - **How many**: one or two a night at random (`intLeast`, `intMost`), planned from the night's own seed when the clock starts, never two at once.
   Each kind has its hours, how long it lasts, how far from the pizza place it may be and how often it comes up.

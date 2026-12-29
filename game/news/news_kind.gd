@@ -2,7 +2,7 @@ class_name NewsKind
 extends Resource
 ## One kind of news event: when it can happen, what the news says about it, and everything it changes. Each
 ## effect is a field of its own, so a kind can mix them: whoever is affected (the traffic, the orders,
-## the garages...) asks CityNews for its number. All kinds are in game/news/news_settings.tres.
+## the garages...) asks CityNews for its number. It is one half of a Mission, and only ever used as one.
 ##
 ## In the words, {place} is the district, {road} the closed road, {faction} and {rival} whose event it is.
 
@@ -87,6 +87,13 @@ extends Resource
 ## Fuel costs this many times as much, and this share of the pumps is dry.
 @export_range(0.0, 10.0, 0.1) var fltFuel: float = 1.0
 @export_range(0.0, 1.0, 0.05) var fltDry: float = 0.0
+
+
+## Whether anything in the city is different while it is on.
+func changes_city() -> bool:
+	return fltTraffic != 1.0 or intBuses > 0 or bolJam or bolCloses or bolChecks or bolLockdown or bolRace or bolStrike or bolBlackout or bolFlood \
+		or fltWind > 0.0 or fltPay != 1.0 or fltTip != 1.0 or intOrders > 0 or fltShare > 0.0 or bolCritic or fltStanding != 1.0 or fltDispute > 0.0 \
+		or bolFestival or fltFuel != 1.0 or fltDry > 0.0
 
 
 func is_city_wide() -> bool:

@@ -28,6 +28,8 @@ func setup(nodNewsIn: CityNews, nodPhoneIn: CityPhone) -> void:
 	nodNews.announced.connect(func(objEvent: NewsEvent) -> void:
 		show_news(objEvent.title(), "%s. %s" % [nodNews.when_text(objEvent), objEvent.banner()]))
 	nodNews.started.connect(func(objEvent: NewsEvent) -> void:
+		if objEvent.bolJob and objEvent.banner() == "":
+			return # The phone has told you all about it.
 		show_news(objEvent.title(), "%s. %s" % [nodNews.when_text(objEvent), objEvent.banner()]))
 
 

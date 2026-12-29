@@ -6,7 +6,11 @@ extends Control
 signal resume_pressed
 signal restart_pressed
 signal title_pressed
+## Trying out a mission: from the start.
+signal again_pressed
 
+## A mission is being tried out (MissionTry): the way out leads to the mission editor. Set it before adding this.
+var bolTrying: bool = false
 var nodMenu: PanelContainer
 var nodOptions: OptionsMenu
 var nodResume: Button
@@ -29,7 +33,9 @@ func _ready() -> void:
 		nodMenu.visible = false
 		nodOptions.visible = true, 46.0))
 	nodColumn.add_child(Ui.button("Back to the start", func() -> void: restart_pressed.emit(), 46.0))
-	nodColumn.add_child(Ui.button("Back to title", func() -> void: title_pressed.emit(), 46.0))
+	if bolTrying:
+		nodColumn.add_child(Ui.button("Start the mission again", func() -> void: again_pressed.emit(), 46.0))
+	nodColumn.add_child(Ui.button("Back to the mission editor" if bolTrying else "Back to title", func() -> void: title_pressed.emit(), 46.0))
 	nodMenu.custom_minimum_size = Vector2(380, 0)
 	nodOptions = OptionsMenu.new()
 	nodOptions.visible = false

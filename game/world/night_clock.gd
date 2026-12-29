@@ -54,6 +54,12 @@ func restore(intSavedNight: int, intSavedShift: int, intSavedSeed: int) -> void:
 	fltElapsed = float(intShift) * _shift_seconds()
 
 
+## Begins this many seconds into the night, somewhere in a shift.
+func skip_to(fltSeconds: float) -> void:
+	fltElapsed = fltSeconds
+	intShift = clampi(floori(fltSeconds / _shift_seconds()), 0, resSettings.intShifts - 1)
+
+
 func start() -> void:
 	bolRunning = true
 

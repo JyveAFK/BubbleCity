@@ -59,7 +59,8 @@ const DIC_PART_COLOURS: Dictionary[int, Color] = {
 
 ## The model for a CityPlayer.Mode: yours, else scnSlot's, else the placeholder.
 static func player(intMode: int, scnSlot: PackedScene = null) -> Node3D:
-	var nodOwn: Node3D = ModelOverride.instantiate_override(STR_PLAYER_IDS[intMode])
+	# The one a mission lends you from the vehicle editor has no id: its parts have theirs.
+	var nodOwn: Node3D = ModelOverride.instantiate_override(STR_PLAYER_IDS[intMode]) if intMode < STR_PLAYER_IDS.size() else null
 	if nodOwn != null:
 		return _fit(nodOwn, intMode)
 	if scnSlot != null:
