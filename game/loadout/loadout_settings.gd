@@ -15,10 +15,10 @@ const DIC_ROOM_RECIPES: Dictionary[int, String] = {CityPlayer.Mode.BICYCLE: "bic
 
 ## Credits for each vehicle, in the order of CityPlayer.Mode (on foot, bicycle, hoverbike, car, jetski,
 ## microlight, coupe, wedge, big van, 4WD van). 0: yours from the start. -1: not for sale, it has to be earned.
-## The rest follow in the same order (PlayerVehicles).
+## The rest follow in the same order (PlayerVehicles); the last two are the one a mission lends and the hearse.
 ## -2: what its parts cost together, from the vehicle editor; only for the coupe and those after it, which are made from parts.
 @export var pckPrices: PackedInt32Array = PackedInt32Array([0, 0, -1, 600, -1, -1, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS,
-	INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS])
+	INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_EARNED, INT_EARNED])
 ## The units the car has room for (a pizza is 1, CargoItem). The other vehicles' room is "Carries" in the vehicle editor.
 @export_range(1, 1000) var intCarCarries: int = 20
 ## How many loadouts each vehicle has.
@@ -72,6 +72,12 @@ func carries(intWhich: int) -> int:
 	if resRecipe == null and DIC_ROOM_RECIPES.has(intWhich):
 		resRecipe = load(KitLibrary.STR_KIT + DIC_ROOM_RECIPES[intWhich] + ".tres") as VehicleRecipe
 	return resRecipe.carries() if resRecipe != null else intCarCarries
+
+
+## How fast pizzas cool in a vehicle, as times the usual, before its box.
+func cools(intWhich: int) -> float:
+	var resRecipe: VehicleRecipe = CityPlayer.recipe_of(intWhich)
+	return resRecipe.fltCooling if resRecipe != null else 1.0
 
 
 ## The box with this id, or the first.

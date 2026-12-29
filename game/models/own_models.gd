@@ -10,7 +10,8 @@ extends RefCounted
 const STR_PLAYER_IDS: Array[String] = ["player/person", "player/bicycle", "player/hoverbike", "player/car", "player/jetski", "player/microlight",
 	"player/coupe", "player/wedge", "player/big_van", "player/4wd_van",
 	"player/long_buggy", "player/small_truck", "player/six_wheel_van", "player/giant_camper", "player/tiny_jet_car", "player/stretched_van", "player/scrambler",
-	"player/fat_tyre_bike", "player/big_wheel_bike", "player/sleek_bike", "player/light_bike", "player/jet_bike", "player/jet_pod"]
+	"player/fat_tyre_bike", "player/big_wheel_bike", "player/sleek_bike", "player/light_bike", "player/jet_bike", "player/jet_pod",
+	"", "player/hearse"] # The lent one is made from its recipe.
 ## The parts the game turns by themselves (the wheels are CarController's).
 const STR_TURNED: Array[String] = ["LegL", "LegR", "ArmL", "ArmR", "Trike", "Propeller"]
 ## The parts taken from the placeholder when yours has none of that name.
@@ -60,7 +61,7 @@ const DIC_PART_COLOURS: Dictionary[int, Color] = {
 ## The model for a CityPlayer.Mode: yours, else scnSlot's, else the placeholder.
 static func player(intMode: int, scnSlot: PackedScene = null) -> Node3D:
 	# The one a mission lends you from the vehicle editor has no id: its parts have theirs.
-	var nodOwn: Node3D = ModelOverride.instantiate_override(STR_PLAYER_IDS[intMode]) if intMode < STR_PLAYER_IDS.size() else null
+	var nodOwn: Node3D = ModelOverride.instantiate_override(STR_PLAYER_IDS[intMode]) if STR_PLAYER_IDS[intMode] != "" else null
 	if nodOwn != null:
 		return _fit(nodOwn, intMode)
 	if scnSlot != null:

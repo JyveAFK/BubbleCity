@@ -96,7 +96,26 @@ func price(intWhich: int) -> int:
 func how_to_get(intWhich: int) -> String:
 	if price(intWhich) == LoadoutSettings.INT_EARNED:
 		return dicHow.get(intWhich, "This one has to be earned")
-	return "%d credits, at the start of a shift" % price(intWhich)
+	return "%d credits, at the start of a shift%s" % [price(intWhich), ". Or: %s" % dicHow[intWhich] if dicHow.has(intWhich) else ""]
+
+
+## Whether a mission can still bring you this vehicle: it isn't yours, or you bought it and it isn't in anybody's colours yet.
+func can_earn(intWhich: int) -> bool:
+	return not owns(intWhich) or (not has_all() and arrVehicles.has(intWhich) and price(intWhich) > 0 and livery(intWhich) < 0)
+
+
+## A vehicle from a mission wears the colours of whoever it is from (CityFactions.Faction), or the stripes if it takes those.
+func paint(intWhich: int, intFaction: int) -> void:
+	dicLiveries[intWhich] = intFaction
+	if dicStripes.has(intWhich):
+		dicStripes[intWhich] = CarStripes.of_faction(intFaction)
+
+
+## A vehicle that went back is in nobody's colours: if you buy one after all it is a plain one, and a mission can still paint it.
+func unpaint(intWhich: int) -> void:
+	dicLiveries.erase(intWhich)
+	if dicStripes.has(intWhich):
+		dicStripes[intWhich] = CarStripes.Kind.CLASSIC
 
 
 func buy_vehicle(intWhich: int, nodDelivery: CityDelivery) -> bool:
@@ -216,6 +235,11 @@ func room_on(intWhich: int) -> int:
 	return resSettings.room_on(intWhich, resBox)
 
 
+## How fast what you carry cools now, as times the usual: the box, and what you ride.
+func cooling() -> float:
+	return resBox.fltCooling * resSettings.cools(intRiding)
+
+
 ## You carry more than fits on this vehicle. Not if it has no less room than the last one: what you carry already
 ## stays with you.
 func is_too_full(intWhich: int) -> bool:
@@ -282,3 +306,7 @@ func restore(dicSaved: Dictionary) -> void:
 	var dicPainted: Dictionary = dicSaved.get("stripes", {})
 	for intWhich: int in dicStripes:
 		dicStripes[intWhich] = clampi(int(dicPainted.get(intWhich, dicStripes[intWhich])), 0, CarStripes.STR_NAMES.size() - 1)
+	# Saved while it was only lent.
+	for intWhich: int in dicLiveries.keys():
+		if not arrVehicles.has(intWhich):
+			unpaint(intWhich)

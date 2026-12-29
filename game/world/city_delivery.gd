@@ -272,7 +272,7 @@ func _carry_on(fltDelta: float) -> void:
 		if objOrder == null:
 			continue
 		var fltBefore: float = objOrder.left()
-		resSettings.age(objOrder, fltDelta, objKit.resBox.fltCooling)
+		resSettings.age(objOrder, fltDelta, objKit.cooling())
 		if is_handing_over(objOrder.objAddress):
 			_deliver(intI)
 			continue

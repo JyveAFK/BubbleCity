@@ -230,7 +230,7 @@ func _refresh() -> void:
 	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown])
 	nodPreview.visible = bolStriped or (PlayerVehicles.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown]))
 	if nodPreview.visible:
-		nodPreview.open(intShown, intStripes if bolStriped else 0)
+		nodPreview.open(intShown, intStripes if bolStriped else maxi(PlayerVehicles.recipe(intShown).intStripes, 0))
 	nodStripes.visible = bolStriped and bolMine
 	nodStripes.text = "%sStripes %d of %d:  %s, %s" % [STR_NOT_PICKED, intStripes + 1, CarStripes.STR_NAMES.size(), CarStripes.STR_NAMES[intStripes], CarStripes.STR_SHAPES[intStripes]]
 	var intPicked: int = objKit.dicPicked[intShown]
@@ -326,8 +326,9 @@ func _terms(bolMine: bool) -> String:
 	if not bolMine:
 		if objKit.price(intShown) < 0:
 			return "It isn't for sale. %s." % objKit.how_to_get(intShown)
-		return "Deliveries all over town, not only nearby. Once bought it is yours for good." if nodDelivery.intCredits >= objKit.price(intShown) \
-			else "Deliveries all over town, not only nearby. You need %d more credits." % (objKit.price(intShown) - nodDelivery.intCredits)
+		var strFree: String = "\nOr for nothing: %s." % objKit.dicHow[intShown] if objKit.dicHow.has(intShown) else ""
+		return ("Deliveries all over town, not only nearby. Once bought it is yours for good." if nodDelivery.intCredits >= objKit.price(intShown) \
+			else "Deliveries all over town, not only nearby. You need %d more credits." % (objKit.price(intShown) - nodDelivery.intCredits)) + strFree
 	if intShown == CityPlayer.Mode.JETSKI:
 		return "You start on foot: call it with your phone once you are at the water."
 	if intShown == CityPlayer.Mode.BICYCLE:

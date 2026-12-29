@@ -334,6 +334,22 @@ func _village(intGx: int, intGz: int) -> Variant:
 	return CityVillages.village_at(objLayout.objRegion, intVillageSeed, intGx, intGz, resPreset.fltVillageSpacing, maxf(resPreset.fltVillageSize, 60.0))
 
 
+## The villages no further than this from a spot, nearest first: world x, world z, and the angle of the main lane.
+func villages_near(fltX: float, fltZ: float, fltFar: float) -> Array[Vector3]:
+	var arrOut: Array[Vector3] = []
+	var fltSpacing: float = objLayout.objRegion.resPreset.fltVillageSpacing
+	if fltSpacing <= 0.0:
+		return arrOut
+	for intGz: int in range(floori((fltZ - fltFar) / fltSpacing), floori((fltZ + fltFar) / fltSpacing) + 1):
+		for intGx: int in range(floori((fltX - fltFar) / fltSpacing), floori((fltX + fltFar) / fltSpacing) + 1):
+			var varVillage: Variant = _village(intGx, intGz)
+			if varVillage != null and Vector2((varVillage as Vector3).x - fltX, (varVillage as Vector3).y - fltZ).length() <= fltFar:
+				arrOut.append(varVillage)
+	arrOut.sort_custom(func(vc3A: Vector3, vc3B: Vector3) -> bool:
+		return Vector2(vc3A.x - fltX, vc3A.y - fltZ).length_squared() < Vector2(vc3B.x - fltX, vc3B.y - fltZ).length_squared())
+	return arrOut
+
+
 ## The mountain roads that come into a box, world metres.
 func lanes_in(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> Array[Lane]:
 	var arrOut: Array[Lane] = []
