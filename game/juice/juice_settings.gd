@@ -19,6 +19,8 @@ const STR_PATH: String = "res://game/juice/juice_settings.tres"
 @export_range(0.0, 8.0, 0.1) var fltShakeDeg: float = 2.2
 @export var fltShakeSpeed: float = 17.0
 @export_range(0.1, 3.0, 0.05) var fltShakeSeconds: float = 0.7
+## Driving right over a car shakes the view this much, 0 to 1.
+@export_range(0.0, 1.0, 0.05) var fltCrushShake: float = 0.45
 
 @export_group("Speed")
 ## The view widens by this much, degrees, between these two speeds, metres a second (0 degrees: never).

@@ -10,10 +10,13 @@ const FLT_SQUARE: float = 6.0
 const FLT_SINK: float = 0.02
 ## An alley is kept clear this far past its ends too, metres: it can meet the kerb at a slant.
 const FLT_MOUTH: float = 1.5
+## The corners of one solid box (CityMeshBuilder.box_xf): six sides of two triangles.
+const INT_BOX: int = 36
 
 var objData: CityCellData
 ## Any of the cell's builders that follows the ground: instances go through it.
 var objOut: CityMeshBuilder
+## Only for what put_at() finds solid: CityChunk.clear_solid takes it apart again.
 var objCol: CityMeshBuilder
 var resSettings: StreetSettings
 var rngRoll: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -140,7 +143,7 @@ func roll(fltChance: float, fltAmount: float = 1.0) -> bool:
 
 
 ## Puts one down at vc2At, fltY over the ground, its front facing vc2Front, and takes fltR metres round it (0: none). What is
-## solid about it (StreetKinds) goes into the district's collision. bolLean: it leans with the ground.
+## solid about it (StreetKinds) goes into the district's own collision for these (CityCellData.pckStreetSolid). bolLean: it leans with the ground.
 func put(strKind: String, vc2At: Vector2, fltY: float, vc2Front: Vector2, colIn: Color = Color.WHITE, fltR: float = 0.0,
 		bolLean: bool = true) -> void:
 	var basAt: Basis = Basis(Vector3(-vc2Front.y, 0.0, vc2Front.x), Vector3.UP, Vector3(-vc2Front.x, 0.0, -vc2Front.y))
@@ -163,7 +166,7 @@ func put_leaning(strKind: String, vc2At: Vector2, fltY: float, vc2Front: Vector2
 func put_at(strKind: String, xfAt: Transform3D, colIn: Color = Color.WHITE) -> void:
 	objOut.instance(strKind, xfAt, colIn)
 	var vc3Solid: Vector3 = StreetKinds.solid(strKind)
-	if vc3Solid != Vector3.ZERO:
+	if vc3Solid != Vector3.ZERO: # INT_BOX corners, for CityChunk.clear_solid.
 		objCol.set_pad_at(Vector2(xfAt.origin.x, xfAt.origin.z))
 		objCol.box_xf(xfAt * Transform3D(Basis(), Vector3(0.0, vc3Solid.y * 0.5, 0.0)), vc3Solid, Color.WHITE)
 		objCol.clear_pad()

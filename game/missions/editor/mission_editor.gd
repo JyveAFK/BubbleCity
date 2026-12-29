@@ -218,7 +218,7 @@ func _show_samples() -> void:
 		for intI: int in range(resMission.intStops):
 			objPlan.arrStops.append(CityAddresses.Address.new())
 			objPlan.arrStops[intI].strAddress = "7 Chromebridge Street"
-	var intEach: int = resMission.intKnocks if resMission.intJob == Mission.Job.KNOCK else resMission.intStops
+	var intEach: int = resMission.rampage_stops() if resMission.is_rampage() else resMission.intStops
 	objPlan.fltLimit = resMission.fltMinutes * 60.0 if resMission.fltMinutes > 0.0 else FLT_SAMPLE_FAR / resMission.fltPace + float(intEach) * resMission.fltEach + resMission.fltExtra
 	nodSample.objPlan = objPlan
 	nodSample.resWhole = resMission if resMission.is_whole() else null

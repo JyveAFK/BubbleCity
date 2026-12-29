@@ -24,6 +24,7 @@ var nodDelivery: CityDelivery
 var nodOrigin: CityOrigin
 var nodCamera: FlyCamera
 var nodBursts: JuiceBursts
+var nodFires: WreckFires
 var nodTrail: RideTrail
 var nodGarageShow: GarageShow
 var nodNearMiss: NearMiss
@@ -49,6 +50,10 @@ func setup(resNewSettings: JuiceSettings, nodPlayerIn: CityPlayer, nodCameraIn: 
 	nodBursts.name = "Bursts"
 	add_child(nodBursts)
 	nodBursts.setup(fltShare)
+	nodFires = WreckFires.new()
+	nodFires.name = "WreckFires"
+	add_child(nodFires)
+	nodFires.setup(fltShare)
 	nodTrail = RideTrail.new()
 	nodTrail.name = "Trail"
 	add_child(nodTrail)
@@ -74,6 +79,10 @@ func setup(resNewSettings: JuiceSettings, nodPlayerIn: CityPlayer, nodCameraIn: 
 	nodWear.bumped.connect(hit)
 	nodTraffic.you_hit.connect(hit)
 	nodThings.knocked_over.connect(_on_knocked_over)
+	nodThings.wrecked.connect(func(vc3At: Vector3, vc3Speed: Vector3, _intPrice: int, bolCar: bool) -> void:
+		if bolCar:
+			_on_crushed(vc3At, vc3Speed))
+	nodTraffic.you_wrecked.connect(func(vc3At: Vector3, vc3Speed: Vector3, _intPrice: int) -> void: _on_crushed(vc3At, vc3Speed))
 	nodDelivery.delivered.connect(_on_delivered)
 	nodOrigin.origin_shifted.connect(_on_origin_shifted)
 
@@ -109,6 +118,15 @@ func hit(objHit: VehicleHit) -> void:
 ## A bin or a cone sent flying: a few bits, no shake.
 func _on_knocked_over(vc3At: Vector3, vc3Speed: Vector3) -> void:
 	nodBursts.play(JuiceBursts.Kind.BITS, vc3At, vc3Speed, 0.35)
+
+
+## You have driven right over a car: sparks, bits and a shake, and it burns.
+func _on_crushed(vc3At: Vector3, vc3Speed: Vector3) -> void:
+	nodNearMiss.cancel()
+	nodView.shake(resSettings.fltCrushShake)
+	nodBursts.play(JuiceBursts.Kind.SPARKS, vc3At, vc3Speed, 1.0)
+	nodBursts.play(JuiceBursts.Kind.BITS, vc3At, vc3Speed, 1.0)
+	nodFires.burn(vc3At + Vector3.DOWN * 0.25)
 
 
 # ---------------------------------------------------------------- deliveries
@@ -150,4 +168,5 @@ func _process(fltDelta: float) -> void:
 func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	vc3Door -= vc3Offset
 	nodBursts.shift(vc3Offset)
+	nodFires.shift(vc3Offset)
 	nodGarageShow.shift(vc3Offset)

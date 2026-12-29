@@ -176,6 +176,7 @@ Make every part for the **right-hand** side, facing **-Z** (so its outer side is
 | `kit/propeller` | 1.7 x 0.16 x 0.1; it turns about the line from front to back | the hub |
 | `kit/sail` | 10.5 x 0.4 x 3.7 | where the pod hangs from it |
 | `kit/body_hoverbike`, `body_jetski`, `body_microlight`, `body_bicycle`, `body_motorbike` | the vehicle's; see it in `model_showroom.tscn` | the hoverbike's in its middle, the jetski's in its middle at the waterline, the others' on the ground |
+| `kit/body_tank` | 3.4 x 2.6 x 6.8 m, turret, gun and tracks in one; its road wheels are `wheel_disc` | on the ground, in the middle |
 | `kit/body_coupe`, `body_lifted_van`, `body_fastback`, `body_two_door`, `body_wagon`, `body_cruiser_van`, `body_wedge`, `body_hearse`, and the cyberpunk set's `body_long_buggy` and so on | the vehicle's; see it in `model_showroom.tscn` | on the ground, in the middle |
 
 **The mounts of your own body** are empties named `Mount_` and one of these. Without any, a body that replaces one of mine keeps that one's mounts.

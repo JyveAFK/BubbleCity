@@ -120,6 +120,8 @@ var bolPassing: bool = false
 var fltPassing: float = 0.0
 ## Seconds it still stands with its hazard lights on after being hit.
 var fltHurt: float = 0.0
+## Crushed (CityTraffic._wreck): it lies where it is, no longer solid, until fltHurt is over and it is towed away.
+var bolWreck: bool = false
 ## After knock(): sliding (fltSpeed may be below 0: backwards) and spinning, until both have died away.
 var bolKnocked: bool = false
 var fltSlide: float = 0.0

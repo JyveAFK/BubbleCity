@@ -1728,10 +1728,26 @@ Jyve's go 2026-12-29; tested in Godot in the cloud. How to use it: [MISSION_EDIT
   shift. One job of the first two kinds and one by phone can be under way at once (`MissionRunner`, two of them).
 - **Any mix of effects** in one mission, where the city has a place for it; the editor says which can't go together. A phone job that changes the city only comes when nothing is in the news.
 - **Damage**: three modifiers, felt while the job is under way. What you carry: above 1 light touches hurt it too. Your vehicle. And what you cause: how hard cars and street things are knocked about (at most 3
-  times the usual) and how long the cars stand. Nothing in the city can be wrecked: that, and a tank with a gun, would be a build of its own.
+  times the usual) and how long the cars stand. What can be wrecked, and by what: "The tank and the damage bill".
 - **Knocking things about** is a job of its own kind: so many cars and street things in one area, in a time.
 - **Lent vehicles** can be any land or hover vehicle of the kit or the vehicle editor (`CityPlayer.Mode.LENT`, measured from its recipe). They are never yours to keep that way, but the shop can sell them (below).
 - **Try it** (`MissionTry`) starts the world with the mission under way and saves nothing.
+
+### The tank and the damage bill (as built)
+
+Jyve's go 2026-12-29 (the idea: "'modifier to caused damage' as driving around in a tank in a certain area might be the mission"); tested in Godot in the cloud. The numbers are
+Claude's picks.
+
+- **"Borrow a tank"** (`game/missions/list/tank_rampage.tres`): the Greenskins phone once they like you, between 10 pm and 4:30 am. You are lent a tank and have six minutes to do 12,000
+  credits of damage in one part of the city, 300 to 900 m from your pizza place. It pays 400 credits and 5 standing, and the tank goes back.
+- **A new kind of job**, `Mission.Job.WRECK`: a damage bill. Every wrecked thing adds its price: a saloon about 400, a van 600, a phone booth 250, a bin 15
+  (`game/missions/wreck_settings.tres`; cars go by their weight). A dent in something too big to crush is 50, leaning on it nothing, and nothing counts twice.
+- **You flatten things** (`Mission.bolWrecks`, on by itself for a damage bill) can be ticked for any job. Cars up to 4000 kg, parked or driving, are crushed and lie there dark, some of them burning; those that were
+  driving are towed away after 30 seconds. Booths, hydrants, benches and the like are torn off and fly, and are not in the way any more. Each car takes 12% of your speed. Buses and big trucks still stop you.
+  Buildings can't be damaged. A crushed district is whole again once you have been far away.
+- **The tank** is a recipe of the vehicle kit (body `tank`): 54 km/h, 68 with boost, turns nearly on the spot, and takes a tenth of the usual damage in this mission. The gun is only for show. It is not for sale and never in
+  the traffic.
+- **Solid street things** have a collision shape of their own for each district, apart from its buildings', so that one box can be taken out (`CityChunk.clear_solid`).
 
 ### Striped cars and vans, and the vehicle kit (as built)
 
