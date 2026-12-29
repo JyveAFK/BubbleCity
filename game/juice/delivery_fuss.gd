@@ -1,6 +1,6 @@
 class_name DeliveryFuss
 extends Control
-## The big moment: a card in the upper middle of the screen when you deliver a pizza, with rays turning
+## The big moment: a card in the upper middle of the screen when you deliver an order, with rays turning
 ## behind it, coins flying up into it from the door, and your credits counting up as they land. It says in
 ## words how you did. GameJuice calls show_for(), and sets off the confetti and fireworks in the street.
 ##
@@ -39,9 +39,9 @@ func show_for(objOrder: DeliveryOrder, vc2iPay: Vector2i, strStanding: String, f
 	intCredits = vc2iPay.x + vc2iPay.y
 	strTitle = title_for(objOrder, fltHot)
 	if bolInTime:
-		strHow = "In time, %s  ·  %s %.0f%%  ·  %d + %d tip" % [objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality, vc2iPay.x, vc2iPay.y]
+		strHow = "In time, %s  ·  %s %.0f%%  ·  %d + %d tip" % [objOrder.left_text(), objOrder.what(), objOrder.fltQuality, vc2iPay.x, vc2iPay.y]
 	else:
-		strHow = "%s  ·  %s %.0f%%  ·  no tip" % [objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality]
+		strHow = "%s  ·  %s %.0f%%  ·  no tip" % [objOrder.left_text(), objOrder.what(), objOrder.fltQuality]
 	strPraise = strStanding
 	if bolInTime and intLate == 0 and intDone >= 2:
 		strPraise = "%d out of %d in time this shift!  ·  %s" % [intDone, intDone, strStanding]
@@ -56,6 +56,8 @@ static func title_for(objOrder: DeliveryOrder, fltHot: float) -> String:
 		return "DELIVERED LATE"
 	if objOrder.left() < 15.0:
 		return "JUST IN TIME!"
+	if not objOrder.resItem.bolCools:
+		return "IN ONE PIECE!" if objOrder.fltQuality >= fltHot else "DELIVERED!"
 	return "PIPING HOT!" if objOrder.fltQuality >= fltHot else "DELIVERED!"
 
 

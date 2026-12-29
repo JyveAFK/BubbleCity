@@ -4,7 +4,7 @@ Makes and changes the missions: the news, the jobs that come with it, and the jo
 `game/missions/editor/mission_editor.tscn` in Godot and press **F6**. Nothing in the game leads to it.
 
 All of the game's missions are in it already: 16 kinds of news, the jobs for the jetski, microlight and hoverbike, and the nine odd requests that bring
-trinkets. **Wedding cake** and **Make some noise** are examples of what the damage settings can do. Those two are switched off until you turn them on.
+trinkets. **Office catering**, **Crates for the bars** and **Wedding cake** need a vehicle with room. **Make some noise** is an example of what the damage settings can do; it is switched off until you turn it on.
 
 ## Making a mission
 
@@ -31,6 +31,9 @@ number after its name. To delete one, delete its file in Godot, or just untick *
   you; and the damage.
 - **Reward**: credits, standing, a trinket, a vehicle to keep.
 - **Words**: the headline and what they say on the phone. `{place}` is filled in with the district and `{who}` with whoever asks.
+
+**What you carry**: **Fill in from** sets it from one of the goods in `game/loadout/items/`, or write your own. **Places** is how many it goes to, and **For each place** how many
+each gets: more than one is a bulk job. A job is only offered while you ride something with room for all of it, or it lends you that.
 
 For a job that comes with other news or by phone, what **The city** changes begins when you say yes and ends with the job.
 

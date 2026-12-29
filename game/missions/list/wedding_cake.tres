@@ -5,7 +5,6 @@
 [resource]
 script = ExtResource("1_mission")
 strId = "wedding_cake"
-bolOn = false
 fltHourFrom = 21.0
 fltHourTo = 1.0
 strShort = "Wedding cake"
@@ -16,7 +15,7 @@ strOne = "wedding cake"
 strMany = "wedding cakes"
 intPickup = 1
 intWhere = 3
-intUnits = 3
+intUnits = 12
 fltPace = 5.0
 fltExtra = 90.0
 fltCargoDamage = 20.0

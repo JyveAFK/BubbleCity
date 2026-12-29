@@ -17,6 +17,11 @@ const STR_PATH: String = "res://game/world/delivery_settings.tres"
 ## An order nobody took is swapped for another after this many minutes, while you are out.
 @export var fltStaleMinutes: float = 4.0
 
+@export_group("Larger goods")
+## This share of new orders is for something larger than a pizza, or for many at once: the files in game/loadout/items/ say what, how
+## many and what each is worth. One your vehicle has no room for is a pizza after all, so a bicycle gets few and a van the lot.
+@export_range(0.0, 1.0, 0.05) var fltGoods: float = 0.4
+
 @export_group("Time")
 ## You have this many seconds, and more for the way there at this speed (metres a second by road).
 @export var fltTimeBase: float = 90.0
@@ -53,6 +58,23 @@ func time_for(fltRoad: float) -> float:
 
 func pay_for(fltRoad: float) -> int:
 	return roundi(fltPayBase + fltRoad * 0.01 * fltPayPer100)
+
+
+## Makes an order one for some of these goods, or leaves it a pizza: rolls from 0 to 1, and the room of your vehicle.
+func fill(objOrder: DeliveryOrder, arrGoods: Array[CargoItem], intRoom: int, fltRoll: float, fltCountRoll: float) -> void:
+	var fltPick: float = fltRoll / maxf(fltGoods, 0.001)
+	if fltPick >= 1.0:
+		return
+	fltPick *= arrGoods.reduce(func(fltSum: float, resEach: CargoItem) -> float: return fltSum + resEach.fltOften, 0.0)
+	for resEach: CargoItem in arrGoods:
+		fltPick -= resEach.fltOften
+		if fltPick < 0.0:
+			if resEach.fits(intRoom):
+				objOrder.resItem = resEach
+				objOrder.intCount = resEach.count_for(intRoom, fltCountRoll)
+				objOrder.intPay += resEach.intWorth * objOrder.intCount
+				objOrder.fltLimit *= resEach.fltTime
+			return
 
 
 ## What an order pays if it is handed over now: the pay, and the tip with the critic's bonus in it (0 when it is late).

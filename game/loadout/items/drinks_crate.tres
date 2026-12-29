@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CargoItem" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/loadout/cargo_item.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+strId = "drinks_crate"
+strName = "drinks crate"
+strNames = "drinks crates"
+intUnits = 10
+bolCools = false
+fltDamage = 0.5
+fltWhole = 0.0
+fltOften = 1.2
+intLeast = 1
+intMost = 15
+intWorth = 18
+fltTime = 1.0

@@ -8,8 +8,9 @@ extends RefCounted
 ## "unit"; for PICK "names" and the value of the first of them, "first" (0 unless it says otherwise).
 
 ## HEAD is only a heading, and has no key. RANGE is a Vector2: at least and at most. NEWS picks missions with news, VEHICLE a vehicle (with
-## "yours": also those from the vehicle editor), TRINKET a trinket. LONG is a text of a few lines.
-enum Kind { HEAD, TICK, PICK, NUMBER, RANGE, HOUR, TEXT, LONG, NEWS, VEHICLE, TRINKET }
+## "yours": also those from the vehicle editor), TRINKET a trinket. LONG is a text of a few lines. GOODS has no key: it fills in the settings
+## of what you carry from one of the goods (CargoItem).
+enum Kind { HEAD, TICK, PICK, NUMBER, RANGE, HOUR, TEXT, LONG, NEWS, VEHICLE, TRINKET, GOODS }
 
 const STR_TABS: Array[String] = ["When", "The city", "The job", "Reward", "Words"]
 const STR_COMES: Array[String] = ["By itself, as one of the night's news", "When other news is on", "By phone: somebody rings"]
@@ -69,10 +70,12 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 2, "kind": Kind.PICK, "key": "intJob", "name": "The job", "names": ["None: only news", "Take things somewhere", "Knock things about"]},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "intKnocks", "name": "How many", "from": 1.0, "to": 500.0, "by": 1.0, "unit": "cars and street things", "if": "knock", "help": "Only those in the area count."},
 	{"tab": 2, "kind": Kind.HEAD, "name": "What you carry", "if": "deliver"},
+	{"tab": 2, "kind": Kind.GOODS, "name": "Fill in from", "if": "deliver", "help": "Sets the names, the room each takes and the damage below. Change them afterwards as you like."},
 	{"tab": 2, "kind": Kind.TEXT, "key": "strOne", "name": "One is called", "if": "deliver"},
 	{"tab": 2, "kind": Kind.TEXT, "key": "strMany", "name": "More are called", "if": "deliver"},
-	{"tab": 2, "kind": Kind.NUMBER, "key": "intStops", "name": "How many", "from": 1.0, "to": 12.0, "by": 1.0, "unit": "(one for each place)", "if": "deliver"},
-	{"tab": 2, "kind": Kind.NUMBER, "key": "intEnough", "name": "Needed", "from": 1.0, "to": 12.0, "by": 1.0, "unit": "of them in time to earn it", "if": "deliver"},
+	{"tab": 2, "kind": Kind.NUMBER, "key": "intStops", "name": "Places", "from": 1.0, "to": 12.0, "by": 1.0, "unit": "to take it to", "if": "deliver"},
+	{"tab": 2, "kind": Kind.NUMBER, "key": "intAtEach", "name": "For each place", "from": 1.0, "to": 200.0, "by": 1.0, "unit": "of them", "if": "deliver", "help": "More than one for a bulk order. The room it all takes is places x this x the room each takes."},
+	{"tab": 2, "kind": Kind.NUMBER, "key": "intEnough", "name": "Needed", "from": 1.0, "to": 12.0, "by": 1.0, "unit": "places in time to earn it", "if": "deliver"},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "intUnits", "name": "Room each takes", "from": 0.0, "to": 1000.0, "by": 1.0, "unit": "units", "if": "deliver", "help": "A pizza is 1, a bicycle holds 4. 0: none, your orders stay as they are."},
 	{"tab": 2, "kind": Kind.HEAD, "name": "From where to where", "if": "job"},
 	{"tab": 2, "kind": Kind.PICK, "key": "intPickup", "name": "Start at", "names": ["Your pizza place", "The door of whoever asks", "Where you are"], "if": "job"},

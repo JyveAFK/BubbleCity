@@ -1541,7 +1541,7 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
   vehicle editor (`VehicleRecipe.intCarries`; 0 is the usual for what drives it, `INT_USUAL_ROOM`). The bicycle, hoverbike, jetski and microlight take theirs from
   their recipes in the kit too, the car from `intCarCarries` in `loadout_settings.tres`. What there is to carry is a `CargoItem`, a file each in `game/loadout/items/`,
   with the units one takes; so far only the pizza. The phone and the list of orders show the units used, "3 / 4 units". That list has eight orders at most, those with the least time left, and
-  counts the rest. Bigger items and bulk orders: not yet.
+  counts the rest. Larger goods and bulk orders: the next part.
 - **Boxes**: standard, free; big, a quarter more room than the vehicle has (`PizzaBox.fltRoom`; bicycle 4 to 5), 150 credits; insulated, no more room but pizzas cool half as fast, 250 credits. Bought once, a box can go
   in any loadout of any vehicle. The box picked at the start stays with you all shift, whatever you ride. The placeholders show it: a big box is
   taller, an insulated one has bands (not on the car). Carrying more than there is room for with another box, you keep them, but take no more until there is room.
@@ -1550,6 +1550,26 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
 - **Nights without shifts** (frozen times, machine time) have no start screen and nothing to earn: every vehicle can be called, as before, with the standard box.
 - **Saved**: vehicles, boxes, loadouts and what was picked, at the break, at every purchase and as a shift starts. A new game writes nothing until its first
   break. An older save starts with the bicycle and keeps its credits.
+
+### Larger goods and bulk orders (as built)
+
+Jyve's go 2026-12-29 ("1 and 3 please"); tested in Godot in the cloud. Every number is Claude's pick. A file each in `game/loadout/items/` (`CargoItem`), picked up at the pizza place:
+
+| Goods | Units each | In one order | Credits each, on top of the way | |
+|---|---|---|---|---|
+| Party pizza | 3 | 1 | 8 | cools |
+| Catering trays | 2 | 5 to 30 | 4 | cool |
+| Wedding cake | 12 | 1 | 90 | fragile; half as much time again |
+| Drinks crates | 10 | 1 to 15 | 18 | a crash takes half as much off them |
+
+- **How often**: 4 orders in 10 (`fltGoods` in `delivery_settings.tres`) are for one of these, if the vehicle you ride has room for it; otherwise for a pizza. An order is never larger than all the room
+  you have, so a van gets the big ones and a bicycle only a party pizza now and then. When a shift begins with another room than the waiting orders were made for, new ones come in.
+- **Fragile**: the wedding cake follows Jyve's words for the mission ("the slightest nudge and you get nothing"): 20 times the damage, and light touches count, from about 7 km/h into something. Under 90% whole
+  the order is lost and you are told so. With "Crashes spoil pizzas" off, nothing happens to it.
+- **On the phone** an order says what it is, the units, and if it is fragile; one that doesn't fit says how much room is left. The start of a shift says which goods each vehicle gets orders for.
+- **In missions**: "Fill in from" in the mission editor sets what you carry from any of the goods, and "For each place" makes it a bulk job. New: Office catering (5 trays to each of 3 offices) and Crates for
+  the bars (4 crates to one district). The wedding cake is switched on, with 12 units. A job is only offered while you ride, or are lent, something with room for it.
+- **Not built**: the goods aren't seen on the vehicle. The two trucks with 150 units can't be bought; the most a vehicle for sale has is 80.
 
 ### Faction upgrades and trinkets (as built)
 

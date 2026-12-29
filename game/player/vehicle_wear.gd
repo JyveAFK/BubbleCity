@@ -261,8 +261,9 @@ func _crash(intMode: int, objHit: VehicleHit, bolTraffic: bool = false) -> void:
 		arrWords.append("%s damage %.0f%%" % [CityPlayer.name_of(intMode), arrDamage[intMode]])
 	if GameSettings.bolCrashPizzas and nodDelivery != null:
 		var fltSpoilt: float = resFeel.fltPizzaMost * objHit.fltHardness * fltShare
-		if nodDelivery.spoil(fltSpoilt) > 0:
-			arrWords.append("pizza -%.0f%%" % fltSpoilt)
+		var strSpoilt: String = nodDelivery.spoil(fltSpoilt, objHit)
+		if strSpoilt != "":
+			arrWords.append(strSpoilt)
 	print("[Wear] Crash at %.0f km/h, %.0f degrees, hardness %.2f, on the %s: damage %.0f%%" % [objHit.fltSpeed * 3.6, objHit.fltAngle, objHit.fltHardness,
 		CityPlayer.name_of(intMode), arrDamage[intMode]])
 	if not arrWords.is_empty():

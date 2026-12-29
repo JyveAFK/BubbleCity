@@ -323,6 +323,8 @@ func _ready() -> void:
 	nodWear.name = "Wear"
 	add_child(nodWear)
 	nodWear.setup(resWear, nodPlayer, nodDelivery, nodOrigin)
+	nodWear.bumped.connect(nodDelivery.touch)
+	nodPlayer.knocked.connect(nodDelivery.touch)
 	nodWear.crashed.connect(func(_objHit: VehicleHit) -> void: _spoil_suit(objKit.objTrinkets.crash()))
 	objKit.objTrinkets.changed.connect(nodPlayer.wear_trinkets)
 	if resMissions == null:
@@ -338,7 +340,7 @@ func _ready() -> void:
 		nodTry = MissionTry.new()
 		nodTry.name = "Try"
 		add_child(nodTry)
-		nodTry.setup(arrRunners, nodDelivery, _start_shift.bind(int(CityPlayer.Mode.CAR)))
+		nodTry.setup(arrRunners, nodDelivery, _start_shift.bind(MissionTry.vehicle()))
 	nodGadget = GadgetKey.new()
 	nodGadget.name = "Gadget"
 	add_child(nodGadget)

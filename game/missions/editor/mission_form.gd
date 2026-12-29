@@ -151,6 +151,8 @@ func _make_line(nodColumn: VBoxContainer, dicRow: Dictionary) -> void:
 		MissionFields.Kind.VEHICLE:
 			nodControl = _vehicle_list(dicRow)
 			cbFill = func(resNow: Mission) -> void: _fill_vehicle(nodControl as OptionButton, resNow, dicRow)
+		MissionFields.Kind.GOODS:
+			nodControl = _goods_list()
 		MissionFields.Kind.TRINKET:
 			var arrIds: Array[String] = [""]
 			var arrTitles: Array[String] = [STR_NONE]
@@ -208,6 +210,23 @@ func _add_news(nodNews: Control, resNow: Mission, strId: String, strText: String
 			arrNew.erase(strId)
 		# Not while the tick box is still at it: filling in makes new ones.
 		_set_to.call_deferred("arrNews", arrNew))
+
+
+## The goods there are. Picking one fills in what you carry, and the list goes back to its first line.
+func _goods_list() -> OptionButton:
+	var arrGoods: Array[CargoItem] = CargoItem.all()
+	var arrTitles: Array[String] = ["Pick one of the goods..."]
+	for resEach: CargoItem in arrGoods:
+		arrTitles.append("%s%s: %s%s" % [resEach.strName.left(1).to_upper(), resEach.strName.substr(1), CargoItem.units_text(resEach.intUnits), ", fragile" if resEach.fltDamage > 1.0 else ""])
+	var nodPick: OptionButton = OptionButton.new()
+	for strTitle: String in arrTitles:
+		nodPick.add_item(strTitle)
+	nodPick.item_selected.connect(func(intLine: int) -> void:
+		nodPick.selected = 0
+		if intLine > 0:
+			resMission.carry(arrGoods[intLine - 1])
+			_set_to("strOne", resMission.strOne))
+	return nodPick
 
 
 ## None, the game's vehicles, those from the vehicle editor, and the traffic's.

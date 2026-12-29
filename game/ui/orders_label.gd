@@ -43,7 +43,7 @@ func _process(_fltDelta: float) -> void:
 		arrLines.append(nodDelivery.room_text())
 	for intI: int in _shown():
 		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI]
-		arrLines.append("%s%d:  %s  ·  %s %.0f%%" % ["* " if nodWaypoint.target() == objOrder.objAddress else "", intI + 1, objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality])
+		arrLines.append("%s%d:  %s  ·  %s %.0f%%" % ["* " if nodWaypoint.target() == objOrder.objAddress else "", intI + 1, objOrder.left_text(), objOrder.what(), objOrder.fltQuality])
 	if nodDelivery.carried() > INT_MOST:
 		arrLines.append("and %d more on your phone" % (nodDelivery.carried() - INT_MOST))
 	for nodRunner: MissionRunner in arrRunners:

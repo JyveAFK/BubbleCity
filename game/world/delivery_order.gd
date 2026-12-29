@@ -1,12 +1,13 @@
 class_name DeliveryOrder
 extends RefCounted
-## One order, for a pizza unless resItem says otherwise: where it goes, how far that is, what it pays and how long you have; and once you
+## One order, for a pizza unless resItem and intCount say otherwise: where it goes, how far that is, what it pays and how long you have; and once you
 ## carry it, how long you have had it and how good the pizza still is. CityDelivery keeps them,
 ## DeliverySettings does the sums.
 
 var objAddress: CityAddresses.Address
-## What it is, and so how much room it takes.
+## What it is, and how many of them.
 var resItem: CargoItem = CargoItem.pizza()
+var intCount: int = 1
 ## Metres by road from where it is picked up.
 var fltRoad: float = 0.0
 ## Credits, without the tip.
@@ -23,6 +24,30 @@ var fltTipTimes: float = 1.0
 var fltBonusTimes: float = 0.0
 var fltPerfect: float = 0.0
 var strNote: String = ""
+
+
+## The room it takes, all of it.
+func units() -> int:
+	return resItem.intUnits * intCount
+
+
+## What it is, counted: "pizza", "12 catering trays".
+func what() -> String:
+	return resItem.count_text(intCount)
+
+
+## "12 catering trays, 24 units", with what to look out for; "" for a single pizza, which needs no words.
+func load_text() -> String:
+	if units() <= 1:
+		return ""
+	var strCare: String = resItem.care_text()
+	return "%s, %s%s" % [what().left(1).to_upper() + what().substr(1), CargoItem.units_text(units()), "" if strCare == "" else "\n! %s" % strCare]
+
+
+## A crash or a touch takes this much off it, percent. False if nobody will want it now.
+func harm(fltPercent: float) -> bool:
+	fltQuality = maxf(fltQuality - fltPercent * resItem.fltDamage, 0.0)
+	return fltQuality >= resItem.fltWhole
 
 
 ## Seconds left; below 0 it is late.
@@ -52,7 +77,7 @@ func to_save() -> Dictionary:
 	return {"cell": objAddress.vc2iCell, "block": objAddress.vc2iBlock, "piece": objAddress.intPiece, "lot": objAddress.intLot,
 		"address": objAddress.strAddress, "district": objAddress.strDistrict, "x": objAddress.fltX, "z": objAddress.fltZ, "out": objAddress.vc2Out, "people": objAddress.intPeople,
 		"road": fltRoad, "pay": intPay, "limit": fltLimit, "taken": fltTaken, "quality": fltQuality,
-		"tip_times": fltTipTimes, "bonus": fltBonusTimes, "perfect": fltPerfect, "note": strNote, "item": resItem.strId}
+		"tip_times": fltTipTimes, "bonus": fltBonusTimes, "perfect": fltPerfect, "note": strNote, "item": resItem.strId, "count": intCount}
 
 
 static func from_save(dicSaved: Dictionary) -> DeliveryOrder:
@@ -78,4 +103,5 @@ static func from_save(dicSaved: Dictionary) -> DeliveryOrder:
 	objOut.fltPerfect = float(dicSaved.get("perfect", 0.0))
 	objOut.strNote = str(dicSaved.get("note", ""))
 	objOut.resItem = CargoItem.by_id(str(dicSaved.get("item", CargoItem.STR_PIZZA)))
+	objOut.intCount = maxi(int(dicSaved.get("count", 1)), 1)
 	return objOut

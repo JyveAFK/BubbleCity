@@ -317,8 +317,18 @@ func _state_of(intWhich: int) -> String:
 
 
 func _about(bolMine: bool) -> String:
-	var strRoom: String = " Carries %s; a pizza is 1." % CargoItem.units_text(objKit.resSettings.carries(intShown))
+	var strRoom: String = " Carries %s; a pizza is 1.%s" % [CargoItem.units_text(objKit.resSettings.carries(intShown)), _goods_text()]
 	return ("%s%s\n%s" % [PlayerVehicles.good_for(intShown) if PlayerVehicles.has(intShown) else STR_GOOD_FOR[intShown], strRoom, _terms(bolMine)]).strip_edges()
+
+
+## The larger orders there are for a vehicle with this much room.
+func _goods_text() -> String:
+	var intRoom: int = objKit.resSettings.room_on(intShown, objKit.box_in(intShown, objKit.dicPicked[intShown]))
+	var arrNames: Array[String] = []
+	for resEach: CargoItem in nodDelivery.arrGoods:
+		if resEach.fits(intRoom):
+			arrNames.append(resEach.strNames)
+	return " Also gets orders for %s." % ", ".join(arrNames) if not arrNames.is_empty() else ""
 
 
 ## Whose it is, and where its orders come from.
