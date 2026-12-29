@@ -1509,7 +1509,7 @@ without real names or logos.
 - **Stripes** (`CarStripes`, `car_stripes.gdshaderinc`): every faction has its own shape as well as its own colours, so they can be told apart
   without the colours: humans, lines that kick up at the back; Shorts, three slanted blocks; elves, a sweeping curve; greenskins, a zigzag; undead,
   chequers; the others, rings. Besides those, three thin classic lines, or none. In the traffic, most wear those of the faction whose district they come out in.
-- **Yours to buy** at the start of a shift, with the stripes picked there for free (only looks: factions don't mind yet):
+- **Yours to buy** at the start of a shift, with the stripes picked there for free (only looks: factions don't mind yet). All but the car cost what their parts do (`kit_costs.tres`), at first:
 
 | | Credits | Top speed, with boost | Room | |
 | --- | --- | --- | --- | --- |
@@ -1535,7 +1535,7 @@ Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDIT
   `motorbike.tres`: 130 km/h, 181 with boost). The kit got a body and parts for each. The game's own bikes, jetski and microlight are still
   `PlayerModels`' placeholders.
 - **Costs** (`kit_costs.tres`): one per part, and a vehicle's is their total. The first numbers are placeholders, set so the coupe, wedge and vans come to
-  their shop prices. The shop doesn't read them.
+  the shop prices there were. Since then the shop asks those totals for these four (Jyve, 2026-12-29): -2 in `pckPrices`, `loadout_settings.tres`.
 - **Colours** are part of the mesh, so a vehicle of its own colour is still one draw in the traffic.
 - **Not yet**: buying an editor-made vehicle in the game, motorbikes in the traffic or for sale.
 

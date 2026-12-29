@@ -73,7 +73,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/loadout/ (what you ride and carry with)
 
 - `courier_kit.gd`: what you own (vehicles, boxes), each vehicle's loadouts, each striped vehicle's stripes, and this shift's box, room and range (`owns`, `begin`, `room_on`, `is_too_full`, `reach`, buying, saving). The screen for it is `game/ui/start_screen.gd`.
-- `loadout_settings.gd` (+ `loadout_settings.tres`): vehicle prices, how many more or fewer orders each has room for, the boxes (`pizza_box.gd`: how many it holds, how fast they cool, price), how many loadouts, how far bicycle orders are.
+- `loadout_settings.gd` (+ `loadout_settings.tres`): vehicle prices (-2: what its parts cost), how many more or fewer orders each has room for, the boxes (`pizza_box.gd`: how many it holds, how fast they cool, price), how many loadouts, how far bicycle orders are.
 
 ## game/kit/ (vehicles from shared parts)
 
@@ -81,7 +81,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `vehicle_recipe.gd` with `kit_fitting.gd`: what a recipe says: body, wheels, parts, colours, which controller drives it (`Drive`, `handling`). `recipes/*.tres`: the seven cars and vans in use, and a hoverbike, jetski, microlight, bicycle and motorbike to start from in the editor. Yours are saved in `vehicles/`.
 - `editor/vehicle_editor.tscn` (+ `vehicle_editor.gd`): the vehicle editor, F6, not in the game: undo, saving, costs table, Drive (to `vehicle_test.tscn` and back). `editor_view.gd`: its 3D side (picking, dragging, arrows, camera). `editor_panel.gd`: its right-hand side. `part_pictures.gd`: the parts' little pictures. How to use it: [docs/VEHICLE_EDITOR.md](docs/VEHICLE_EDITOR.md).
 - `kit_library.gd`: all parts (the kit's and yours) by group, which mount a part goes on, the saved vehicles, saving, and which of yours are in the traffic (`in_traffic`).
-- `kit_costs.gd` (+ `kit_costs.tres`): what each part costs. Nothing in the game reads it yet.
+- `kit_costs.gd` (+ `kit_costs.tres`): what each part costs. The shop asks the total for the coupe, wedge and vans (`LoadoutSettings.price`).
 - `kit_colours.gd`: a recipe's and a part's own colours put into the mesh (own paint: vertex colour with alpha 0, see `traffic.gdshader`), and colours in words.
 - `kit_craft.gd`: the bodies that aren't cars: hoverbike, jetski, microlight, bicycle, motorbike, and their mounts.
 - `kit_bodies.gd`: the seven car and van bodies as cross-sections, and where their mounts are. `kit_parts.gd`: the wheels, lamps, bumpers, racks, wings, engine and the rest. A new part needs its name in `STR_PARTS` and a ModelSlot in `model_showroom.tscn`.
@@ -213,7 +213,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change what is generated (streets, lots, water, bands): `city_layout.gd`, `city_cell_data.gd`, then the matching `region/` or `city_*.gd` helper.
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
-- Change vehicle prices, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
+- Change what the coupe, wedge or vans cost: the parts' costs, in the vehicle editor. The car's price, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
 - Clock faces on buildings: `_clock` in `city_people_mesh_others.gd` (rim and dial), `clock_hand` in `building.gdshaderinc` (the hands), `_update_clocks` in `world.gd` (the time).
 - Change the night's length, the shifts, the dawn's or machine time's hours: `game/world/night_settings.tres`. The dawn's colours: `DIC_TIME_ARRAY` and `ARR_DAWN_KEYS` in `city_night.gd`. Which street's neon goes off when: `CityMeshBuilder.street_turn`, `neon` in `building.gdshaderinc`.
 - Your own building textures: load them into `game/world/materials/building_stone.tres`, `building_metal.tres`, `building_struts.tres` (or point `city_settings.tres`, "Materials", at others). Each group's tint and glow: `city_people.gd`. UV1 is in metres on every building face: `CityMeshBuilder.arrays_building()` (what the vertex data holds) and `CityMeshBuilder.Part` (what each part is made of, which picks its material).

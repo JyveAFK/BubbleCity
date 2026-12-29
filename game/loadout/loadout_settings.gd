@@ -7,10 +7,13 @@ extends Resource
 const STR_PATH: String = "res://game/loadout/loadout_settings.tres"
 ## In pckPrices: not for sale.
 const INT_EARNED: int = -1
+## In pckPrices: what its parts cost together (KitCosts), for the ones made from the vehicle kit.
+const INT_PARTS: int = -2
 
 ## Credits for each vehicle, in the order of CityPlayer.Mode (on foot, bicycle, hoverbike, car, jetski,
 ## microlight, coupe, wedge, big van, 4WD van). 0: yours from the start. -1: not for sale, it has to be earned.
-@export var pckPrices: PackedInt32Array = PackedInt32Array([0, 0, -1, 600, -1, -1, 1400, 3500, 1600, 1800])
+## -2: what its parts cost together, from the vehicle editor; only for the last four, which are made from parts.
+@export var pckPrices: PackedInt32Array = PackedInt32Array([0, 0, -1, 600, -1, -1, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS])
 ## How many more orders than its box holds each vehicle has room for, in the same order. Below 0: fewer.
 @export var pckRoom: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, -2, 3, 1])
 ## How many loadouts each vehicle has.
@@ -29,6 +32,26 @@ static func load_shared() -> LoadoutSettings:
 	if resOut.arrBoxes.is_empty():
 		resOut.arrBoxes.append(PizzaBox.new())
 	return resOut
+
+
+## Credits for a vehicle (CityPlayer.Mode), its parts added up if that is its price. INT_EARNED if it isn't for sale.
+func price(intWhich: int) -> int:
+	var intPrice: int = pckPrices[intWhich] if intWhich < pckPrices.size() else INT_EARNED
+	if intPrice != INT_PARTS:
+		return intPrice
+	if not CityPlayer.DIC_STRIPED.has(intWhich):
+		push_warning("The %s isn't made from parts, so it needs a price of its own in %s" % [CityPlayer.STR_NAMES[intWhich], STR_PATH])
+		return INT_EARNED
+	return VehicleKit.cost(TrafficModels.recipe(CityPlayer.DIC_STRIPED[intWhich]))
+
+
+## Whether the shop asks what this vehicle's parts cost, for the vehicle editor.
+func sells_by_parts(resRecipe: VehicleRecipe) -> bool:
+	for intWhich: int in CityPlayer.DIC_STRIPED:
+		if intWhich < pckPrices.size() and pckPrices[intWhich] == INT_PARTS \
+				and TrafficModels.recipe(CityPlayer.DIC_STRIPED[intWhich]).resource_path == resRecipe.resource_path:
+			return true
+	return false
 
 
 ## The most orders there is ever room for: the phone has a row for each.
