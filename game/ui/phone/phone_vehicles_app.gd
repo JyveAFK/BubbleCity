@@ -122,8 +122,8 @@ func refresh() -> void:
 	else:
 		_refresh_away()
 	for intWhich: int in dicButtons:
-		# The cyberpunk ones are only listed once you have them, or the list would be mostly those you haven't.
-		dicCards[intWhich].visible = nodPlayer.owns(intWhich) or not (PlayerVehicles.has(intWhich) or intWhich == CityPlayer.Mode.LENT)
+		# The cyberpunk ones are only listed once you have them, or the list would be mostly those you haven't. One to earn is.
+		dicCards[intWhich].visible = nodPlayer.owns(intWhich) or not (PlayerVehicles.has(intWhich) or intWhich == CityPlayer.Mode.LENT) or nodPlayer.objKit.dicHow.has(intWhich)
 		if not dicCards[intWhich].visible:
 			continue
 		var strWhy: String = nodPlayer.why_not(intWhich)

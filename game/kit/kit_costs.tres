@@ -22,6 +22,7 @@ dicCosts = Dictionary[String, int]({
 "body_fat_sports": 2285,
 "body_giant_camper": 2725,
 "body_hauler": 8240,
+"body_hearse": 1650,
 "body_hoverbike": 1835,
 "body_interceptor": 3425,
 "body_jet_bike": 2605,

@@ -42,7 +42,9 @@ Any body goes with any controller, so a coupe without wheels driven as a hoverbi
 **Carries**, in the **Vehicle** tab, is how much room it has, in units. A pizza is 1 unit. The big box adds a quarter to it, the others nothing. A vehicle nobody has given a number
 has the usual for what drives it: car 20, hoverbike, jetski and motorbike 6, bicycle and microlight 4.
 
-For the game's own vehicles it counts in the game from the next start: open `bicycle`, `hoverbike`, `jetski`, `microlight` or any of the cars, vans and bikes to buy, change it and save. Only the car
+**Pizzas cool**, under it, is how fast they do in this vehicle: 1 as usual, 0.15 in the hearse, which is one big warm box. It counts on top of the pizza box you have.
+
+For the game's own vehicles it counts in the game from the next start: open `bicycle`, `hoverbike`, `jetski`, `microlight`, `hearse` or any of the cars, vans and bikes to buy, change it and save. Only the car
 isn't made from parts: its number is "Car Carries" in `game/loadout/loadout_settings.tres`.
 
 ## Costs
