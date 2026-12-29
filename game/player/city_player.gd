@@ -324,6 +324,7 @@ func start_shift(intWhich: int, fltX: float, fltZ: float, vc2Out: Vector2) -> vo
 		wear_stripes()
 		fit_upgrades()
 		wear_trinkets()
+		wear_liveries()
 	var intOn: int = Mode.FOOT if intWhich == Mode.JETSKI else intWhich
 	var vc3At: Vector3 = _body(intMode).global_position
 	if bolWas and not bolWaiting and intMode == intOn and Vector2(nodOrigin.world_x(vc3At.x) - fltX, nodOrigin.world_z(vc3At.z) - fltZ).length() < CityHome.FLT_THERE:
@@ -538,6 +539,13 @@ func _dress(intWhich: int) -> void:
 	_set_live(intWhich, false)
 	nodBody.visible = false
 	_solid(intWhich, false)
+
+
+## Puts the vehicles earned or lent in the colours of whoever they are from.
+func wear_liveries() -> void:
+	for intI: int in [Mode.HOVERBIKE, Mode.JETSKI, Mode.MICROLIGHT]:
+		if objKit != null and intI < arrModels.size():
+			PlayerModels.fit_livery(arrModels[intI], objKit.livery(intI))
 
 
 ## Puts the stripes picked for each vehicle on it.
@@ -1124,7 +1132,8 @@ func _float_at(vc3Surface: Vector3) -> Vector3:
 	return varBed if varBed != null else vc3Surface + Vector3.DOWN * nodWalker.fltSwimDepth
 
 
-## The jetski to the swimmer's side (or ahead or behind, if there is no room there).
+## The jetski to the swimmer's side (or ahead or behind, or further off, if there is no room there), clear of the
+## vehicles left there: in a flood that is mostly the one you just got off.
 ## False if there is no room at all.
 func _bring_jetski(fltWater: float) -> bool:
 	var vc3Here: Vector3 = Vector3(nodWalker.global_position.x, fltWater, nodWalker.global_position.z)
@@ -1132,11 +1141,14 @@ func _bring_jetski(fltWater: float) -> bool:
 	var basHeading: Basis = Basis(Vector3.UP, fltHeading)
 	var resBox: BoxShape3D = BoxShape3D.new()
 	resBox.size = nodJetski.vc3Size + Vector3(0.2, 0.0, 0.2)
-	for vc3Way: Vector3 in [basHeading.x * 1.7, -basHeading.x * 1.7, -basHeading.z * 2.6, basHeading.z * 2.6]:
+	for vc3Way: Vector3 in [basHeading.x * 1.7, -basHeading.x * 1.7, -basHeading.z * 2.6, basHeading.z * 2.6,
+			basHeading.x * 3.4, -basHeading.x * 3.4, -basHeading.z * 4.2, basHeading.z * 4.2]:
 		var vc3Spot: Vector3 = vc3Here + vc3Way
 		if is_nan(_or_flood(vc3Spot, _water_under(vc3Spot))) or not _ray(vc3Here + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 0.3).is_empty():
 			continue
 		if not _is_clear(resBox, Transform3D(basHeading, vc3Spot + Vector3.UP * (nodJetski.vc3Size.y * 0.5 - nodJetski.fltDraught + 0.05))):
+			continue
+		if not _is_free_of_vehicles(Mode.JETSKI, vc3Spot):
 			continue
 		_set_live(Mode.JETSKI, false)
 		_put(Mode.JETSKI, vc3Spot, fltHeading)

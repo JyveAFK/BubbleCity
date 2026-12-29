@@ -324,7 +324,7 @@ func _about(bolMine: bool) -> String:
 func _terms(bolMine: bool) -> String:
 	if not bolMine:
 		if objKit.price(intShown) < 0:
-			return "It isn't for sale: it has to be earned."
+			return "It isn't for sale. %s." % objKit.how_to_get(intShown)
 		return "Deliveries all over town, not only nearby. Once bought it is yours for good." if nodDelivery.intCredits >= objKit.price(intShown) \
 			else "Deliveries all over town, not only nearby. You need %d more credits." % (objKit.price(intShown) - nodDelivery.intCredits)
 	if intShown == CityPlayer.Mode.JETSKI:

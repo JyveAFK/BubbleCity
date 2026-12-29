@@ -1519,7 +1519,7 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
 - **Starting**: you stand in the pizza place's bay on your vehicle, near enough to take orders at once. The microlight waits on the road, for its wings; with the
   jetski you start on foot. A vehicle you came back on but didn't pick is put away; the phone brings it.
 - **What is yours** (`CourierKit`): the bicycle, from the start. The car costs 600 credits. The hoverbike, jetski and microlight are not for sale: missions
-  for them are stage 3, so until then only the option below gives them. The phone greys out what isn't yours. Any vehicle you own can still be called in the middle of a shift.
+  earn them ("Vehicle missions"), or the option below lends them. The phone greys out what isn't yours. Any vehicle you own can still be called in the middle of a shift.
 - **Boxes**: standard, holds 3, free; big, holds 5, 150 credits; insulated, holds 4 and pizzas cool half as fast, 250 credits. Bought once, a box can go
   in any loadout of any vehicle. The box picked at the start stays with you all shift, whatever you ride. The placeholders show it: a big box is
   taller, an insulated one has bands (not on the car). Carrying more than a smaller box holds, you keep them, but take no more until there is room.
@@ -1575,6 +1575,28 @@ Jyve's go 2026-12-29 for stage 2 of the vehicle plan; tested in Godot in the clo
 - **Odd requests** (`OddRequests`) earn them: however the factions feel, now and then somebody asks for something on the phone's Orders app. Say yes, fetch the parcel at
   their door, and bring it to another in time and at least 60% whole. It takes no room from pizzas. Refused or failed, that trinket can come round again. A suit's
   comes only from a corporate door of a faction that likes you.
+
+### Vehicle missions (as built)
+
+Jyve's go 2026-12-29 for stage 3 of the vehicle plan; tested in Godot in the cloud. `game/missions/`; all the numbers and words are in
+`game/missions/mission_settings.tres`, and all of them are Claude's picks.
+
+| Vehicle | Who asks | With this news | Where the pizzas go | In time |
+|---|---|---|---|---|
+| Jetski | Elves | flash flood | doors in the flooded streets | 3 of 4 |
+| Microlight | Humans | riot (new) | over the roofs of the towers in the corporate core | 3 of 4 |
+| Hoverbike | Shorts | jammed main roads, lockdown or riot | crews down in the storm drains | 3 of 4 |
+
+- **Asked**: once the faction likes you (10 of 50) and such news is on, the mission is on the phone's Orders app until the news is over. A shift in which you could have a mission,
+  but with no news for it, gets some 60% of the time (`fltNewsChance`). The option that lends you everything turns the missions off: there is nothing left to earn.
+- **Doing it**: fetch the pizzas at your pizza place (5 minutes; they take no room in your box), and the vehicle is lent to you, full and mended: bring it with the phone. The time is for the
+  whole round. Only what you bring on that vehicle counts. The news stays on until you are done.
+- **The stops**: the beam of light stands at the nearest one. A roof counts from 12 m under to 55 m over its top, within 38 m, so you can drop it in passing; towers are at most 180 m tall. In the drains
+  the beam first shows a way down, then the spots in the tunnels; ride past within 6 m.
+- **Without drains** (the title's "Sewers" is off by default) the hoverbike's stops are ordinary doors among the jammed or shut streets.
+- **Earned**: three or more in time and it is yours for good, in the colours and pattern of whoever gave it (`PlayerModels.fit_livery`, the suits' cloth; placeholders only). Each pizza pays, and counts as a fast
+  delivery to those people. Too few, and it goes back once you get off it; the next such news brings another try. A mission not done when the next shift begins is over.
+- **Riot** (`NewsKind` "riot"): like the lockdown, every street into a corporate district is shut to cars, with burning drums beside the barriers and no triple pay. No rioters yet.
 
 ### Striped cars and vans, and the vehicle kit (as built)
 

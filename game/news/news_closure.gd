@@ -18,6 +18,8 @@ const FLT_ARM_UP: float = 4.0
 var intKind: int = Kind.SHUT
 ## The sign on it.
 var strSign: String = "ROAD CLOSED"
+## Fires burn in drums beside it.
+var bolFires: bool = false
 ## A checkpoint's two arms, the one for those who go vc2Way's way first: seconds each still stays up. Only for the
 ## main thread, unlike the rest.
 var pckUp: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])

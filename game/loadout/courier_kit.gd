@@ -22,6 +22,11 @@ var dicPrices: Dictionary[int, int] = {}
 var bolNoShifts: bool = false
 ## The vehicles you own (CityPlayer.Mode), and the boxes (PizzaBox.strId).
 var arrVehicles: Array[int] = []
+## Lent to you for a mission (VehicleMissions), and how to earn the ones that aren't for sale, by CityPlayer.Mode.
+var arrLent: Array[int] = []
+var dicHow: Dictionary[int, String] = {}
+## Whose colours a vehicle from a mission is in (CityFactions.Faction).
+var dicLiveries: Dictionary[int, int] = {}
 var arrBoxes: Array[String] = []
 ## The upgrades you own (VehicleUpgrade.strId), and the factions that have trusted you (CityFactions.Faction).
 var arrUpgrades: Array[String] = []
@@ -75,7 +80,7 @@ func has_all() -> bool:
 
 
 func owns(intWhich: int) -> bool:
-	return has_all() or arrVehicles.has(intWhich)
+	return has_all() or arrVehicles.has(intWhich) or arrLent.has(intWhich)
 
 
 func owns_box(resWhich: PizzaBox) -> bool:
@@ -90,7 +95,7 @@ func price(intWhich: int) -> int:
 ## How to get a vehicle that isn't yours, for the phone.
 func how_to_get(intWhich: int) -> String:
 	if price(intWhich) == LoadoutSettings.INT_EARNED:
-		return "This one has to be earned"
+		return dicHow.get(intWhich, "This one has to be earned")
 	return "%d credits, at the start of a shift" % price(intWhich)
 
 
@@ -182,6 +187,11 @@ func check_times() -> float:
 	return 0.0 if gadget() != null and gadget().bolPolicePass else objTrinkets.check_times()
 
 
+## Whose colours a vehicle is in, or -1 for its own.
+func livery(intWhich: int) -> int:
+	return dicLiveries.get(intWhich, -1) if arrVehicles.has(intWhich) or arrLent.has(intWhich) else -1
+
+
 ## The vehicle to offer first: the last one, if it is still yours.
 func last_vehicle() -> int:
 	return intVehicle if owns(intVehicle) else int(CityPlayer.Mode.BICYCLE)
@@ -231,7 +241,7 @@ func to_save() -> Dictionary:
 	return {"vehicles": arrVehicles.duplicate(), "boxes": arrBoxes.duplicate(), "loadouts": dicLoadouts.duplicate(true), "picked": dicPicked.duplicate(),
 		"vehicle": intVehicle, "stripes": dicStripes.duplicate(), "upgrades": arrUpgrades.duplicate(), "opened": arrOpened.duplicate(),
 		"engines": arrFitted[VehicleUpgrade.Place.ENGINE].duplicate(true), "gadgets": arrFitted[VehicleUpgrade.Place.GADGET].duplicate(true),
-		"trinkets": objTrinkets.to_save()}
+		"trinkets": objTrinkets.to_save(), "liveries": dicLiveries.duplicate()}
 
 
 ## An older save has none of this: then you have what everybody starts with.
@@ -254,6 +264,9 @@ func restore(dicSaved: Dictionary) -> void:
 			var arrSaved: Array = dicPlace.get(intWhich, [])
 			for intI: int in range(mini(arrSaved.size(), resSettings.intLoadouts)):
 				arrFitted[intPlace][intWhich][intI] = str(arrSaved[intI])
+	var dicPlaces: Dictionary = dicSaved.get("liveries", {})
+	for varWhich: Variant in dicPlaces:
+		dicLiveries[int(varWhich)] = clampi(int(dicPlaces[varWhich]), 0, CityFactions.STR_NAMES.size() - 1)
 	objTrinkets.restore(dicSaved.get("trinkets", {}))
 	var dicFitted: Dictionary = dicSaved.get("loadouts", {})
 	var dicLast: Dictionary = dicSaved.get("picked", {})

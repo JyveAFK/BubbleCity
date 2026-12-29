@@ -246,6 +246,8 @@ func _make(objClosure: NewsClosure) -> Node3D:
 		_add_row(nodMiddle, -fltOut, fltOut, 0.0)
 		_add_solid(nodOut, "Solid", -fltOut, fltOut)
 		_add_board(nodMiddle, objClosure.strSign, 0.0)
+		if objClosure.bolFires:
+			_add_fires(nodMiddle, fltOut)
 		if _is_armoured(objClosure):
 			_add_police(nodOut, TrafficModels.Kind.ARMOURED_CARRIER, fltHalf + fltPavement * 0.5)
 		return nodOut
@@ -309,6 +311,24 @@ func _add_arm(nodOut: Node3D, intArm: int, fltSide: float, fltOut: float) -> voi
 		nodStripe.mesh = _box(Vector3(fltStripe, 0.14, 0.08), arrArmMats[intI % 2])
 		nodStripe.position = Vector3(fltSide * fltStripe * (float(intI) + 0.5), 0.0, 0.0)
 		nodArm.add_child(nodStripe)
+
+
+## A drum with a fire in it towards each side, in front of the row.
+func _add_fires(nodOut: Node3D, fltOut: float) -> void:
+	for fltSide: float in [-0.7, 0.7]:
+		var nodDrum: MeshInstance3D = MeshInstance3D.new()
+		nodDrum.mesh = _box(Vector3(0.6, 0.85, 0.6), arrArmMats[1])
+		nodDrum.position = Vector3(fltSide * fltOut, 0.42, -1.6)
+		nodOut.add_child(nodDrum)
+		for intI: int in range(3):
+			var nodFlame: MeshInstance3D = MeshInstance3D.new()
+			var mshFlame: PrismMesh = PrismMesh.new()
+			mshFlame.size = Vector3(0.5, 1.1 - 0.25 * float(intI), 0.12)
+			mshFlame.material = matBoard
+			nodFlame.mesh = mshFlame
+			nodFlame.position = nodDrum.position + Vector3(0.0, 0.42 + mshFlame.size.y * 0.5, 0.0)
+			nodFlame.rotation.y = PI * float(intI) / 3.0
+			nodOut.add_child(nodFlame)
 
 
 static func _box(vc3Size: Vector3, matFace: Material) -> BoxMesh:

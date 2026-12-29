@@ -37,6 +37,8 @@ const STR_TITLE_SCENE: String = "res://game/title.tscn"
 @export var resLoadout: LoadoutSettings
 ## The trinkets and the odd requests. Left empty: res://game/trinkets/trinket_settings.tres.
 @export var resTrinkets: TrinketSettings
+## The missions that earn a vehicle. None: game/missions/mission_settings.tres.
+@export var resMissions: MissionSettings
 ## The factions, what crashes and driving cost, and what garages charge. Left empty: the .tres files of
 ## the same names in game/world and game/player.
 @export var resFactions: FactionSettings
@@ -91,6 +93,8 @@ var nodDelivery: CityDelivery
 var nodRequests: OddRequests
 ## Night sight and the side step.
 var nodGadget: GadgetKey
+## The missions that earn a vehicle.
+var nodMissions: VehicleMissions
 ## What happens in the city tonight: late matches, jams, closed bridges and so on.
 var nodNews: CityNews
 ## How you stand with the factions, your vehicles' damage and fuel, and the garages.
@@ -320,6 +324,12 @@ func _ready() -> void:
 	nodRequests.name = "OddRequests"
 	add_child(nodRequests)
 	nodRequests.setup(resTrinkets, nodDelivery, nodWear)
+	if resMissions == null:
+		resMissions = MissionSettings.load_shared()
+	nodMissions = VehicleMissions.new()
+	nodMissions.name = "Missions"
+	add_child(nodMissions)
+	nodMissions.setup(resMissions, nodDelivery, nodWear)
 	nodGadget = GadgetKey.new()
 	nodGadget.name = "Gadget"
 	add_child(nodGadget)
@@ -463,7 +473,7 @@ func _make_ui() -> void:
 	nodNewsLabel.name = "NewsLine"
 	nodNewsLabel.setup(nodNews, nodPhone)
 	nodLayer.add_child(nodNewsLabel)
-	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone, nodNewsLabel, nodRequests)
+	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone, nodNewsLabel, nodRequests, nodMissions)
 	nodLayer.add_child(nodOrders)
 	nodLayer.add_child(nodPhone)
 	nodMap = CityMapView.new()
@@ -479,7 +489,7 @@ func _make_ui() -> void:
 		nodMap.bolPhoneUp = bolRaised
 		nodCamera.bolLooking = false)
 	nodOrdersApp = PhoneOrdersApp.new()
-	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome, nodCamera, nodRequests)
+	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome, nodCamera, nodRequests, nodMissions)
 	nodPhone.add_app(nodOrdersApp)
 	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
 	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery, nodHome)
@@ -818,6 +828,7 @@ func _begin() -> void:
 func _open_start() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
+	nodMissions.end_shift()
 	nodPlayer.nodPrompt.text = "" # The hint to press F, or that the shift is over.
 	var intShift: int = int(_coming_shift()["shift"])
 	var fltShifts: float = float(resNight.intShifts)
