@@ -1743,6 +1743,12 @@ jammed roads ("News events"). Values in `game/traffic/traffic_settings.tres`.
   the roads ask for near a district and keeps one where several would cross (`FLT_RING_APART`): one at a district corner first, then the
   bigger. Every district round it gets the same answer, so blocks keep clear of it too. Whatever else meets on its ring is part of it
   and gets no lights; one left out that is further off gets lights.
+- **No street on top of a bigger road** (Jyve 2026-12-29; tested in Godot in the cloud): a district's grid knew nothing of an avenue or
+  border road running the same way, so a small street could lie half on it, and its cars drove against that road's traffic.
+  `CityLayout._lost_streets` finds each stretch of grid street, from one cross street to the next, that lies along on a bigger road
+  (`FLT_ALONG`, `FLT_SLANTS`) and leaves it out; the block on its far side grows over the strip, up to the bigger road. The cross streets
+  carry on to it as before. Neighbours work out the same answer (`border_stubs`). Not covered: a street that meets a highway's
+  frontage road at a narrow angle (e.g. seed 11440 Seattle, x 69 z 736).
 - **Buses and big trucks** (Jyve's go 2026-12-27; tested in Godot in the cloud): up to five of each near you at the busiest (`intBuses`,
   `intLorries`), part of the 60 and thinning out with them. They choose arterials, avenues and highways (`Edge.bolWide`); where no wide road goes on
   they take the straightest way out, so now and then one crosses a narrow street. Except round a roundabout, they never turn back the way they came.

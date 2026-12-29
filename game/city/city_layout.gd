@@ -67,6 +67,15 @@ const FLT_PLACED_SPAN: float = 5000.0
 const FLT_PLACED_CLEAR: float = 90.0
 ## A district that a placed road crosses on dry land is built: the road is looked at this often, metres.
 const FLT_PLACED_STEP: float = 10.0
+## A district's own street runs along a bigger road if the angle between them is less than this (its cosine: about 14
+## degrees), and is left out from one cross street to the next where more than this much of it lies on that road, metres.
+const FLT_ALONG: float = 0.97
+const FLT_ALONG_LEAST: float = 5.0
+## At a wider angle, up to this one (about 26 degrees), only where more than this share of it does.
+const FLT_SLANTS: float = 0.9
+const FLT_SLANTS_SHARE: float = 0.4
+## The shortest street there is, metres.
+const FLT_STREET_LEAST: float = 20.0
 
 ## A roundabout the roads ask for (rings_near).
 class Ring extends RefCounted:
@@ -830,6 +839,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	var dicAvenues: Dictionary = {}
 	var arrDiagonals: Array = _make_diagonals(objData, dicAvenues)
 	var dicGrid: Dictionary = dicPlan["grid"]
+	dicGrid["lost"] = _lost_streets(vc2iCell, objData.pckPolygon, objData.arrNeighbours, dicGrid)
 	_make_streets(objData, resStyle, dicGrid)
 	_make_virtual_roads(objData, dicAvenues)
 	_finish_near_junctions(objData)
@@ -1204,7 +1214,7 @@ func _grid_for(pckPoly: PackedVector2Array, vc2Site: Vector2, fltAngle: float, i
 		fltUMax = maxf(fltUMax, vc2D.dot(vc2U))
 		fltVMin = minf(fltVMin, vc2D.dot(vc2V))
 		fltVMax = maxf(fltVMax, vc2D.dot(vc2V))
-	return {"u": vc2U, "v": vc2V, "origin": vc2Site,
+	return {"u": vc2U, "v": vc2V, "origin": vc2Site, "street": resStyle.fltStreetWidth,
 		"u_lines": _grid_lines(intSeed, 61, fltUMin, fltUMax, resStyle.fltBlockSize, resStyle.fltBlockJitter),
 		"v_lines": _grid_lines(intSeed, 62, fltVMin, fltVMax, resStyle.block_size_v(), resStyle.fltBlockJitter)}
 
@@ -1247,25 +1257,32 @@ func _make_streets(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: 
 		objRoad.strName = CityNames.road_name(objRoad.intRoadId, objRoad.intClass)
 		objData.arrRoads.append(objRoad)
 		var arrTypes: Array = dicLine["types"]
-		_add_junction(objData, objRoad.vc2A, int(arrTypes[0]), 0.0, 3)
-		_add_junction(objData, objRoad.vc2B, int(arrTypes[1]), 0.0, 3)
+		if int(arrTypes[0]) >= 0:
+			_add_junction(objData, objRoad.vc2A, int(arrTypes[0]), 0.0, 3)
+		if int(arrTypes[1]) >= 0:
+			_add_junction(objData, objRoad.vc2B, int(arrTypes[1]), 0.0, 3)
 	# Street crossings inside the district.
 	var pckInner: PackedVector2Array = CityGeom.inset_convex(pckPoly, 8.0)
 	var intCross: int = CityCellData.JunctionType.ALL_WAY_STOP if objData.intStyle == CityDistrictStyle.Style.EIXAMPLE else CityCellData.JunctionType.GIVE_WAY
+	var dicLost: Dictionary = dicGrid["lost"]
 	for varKu: Variant in dicU:
 		for varKv: Variant in dicV:
+			var intArms: int = _arms_left(dicLost, int(varKu), int(varKv))
+			if intArms < 3:
+				continue # A bend, a road straight on, or nothing.
 			var vc2At: Vector2 = _grid_point(dicGrid, dicU[varKu], dicV[varKv])
 			if CityGeom.contains_convex(pckInner, vc2At):
 				var objJunction: CityCellData.Junction = CityCellData.Junction.new()
 				objJunction.vc2Position = vc2At
 				objJunction.intType = intCross
-				objJunction.intArms = 4
+				objJunction.intArms = intArms
 				objData.arrJunctions.append(objJunction)
 
 
 ## A district's grid streets clipped to its outline: a list of {a, b, axis, k, types (the
-## junction at each end), edges (the outline edge each end is on)}. From the district's own
-## values only, so a neighbour can ask it about this district too.
+## junction at each end), edges (the outline edge each end is on)}. A street with stretches left out
+## (dicGrid's "lost", _lost_streets) comes in pieces; where one ends at a cross street its type and edge are -1.
+## From the district's own values only, so a neighbour can ask it about this district too.
 func _street_lines(vc2iCell: Vector2i, intSeed: int, pckPoly: PackedVector2Array, arrNeighbours: Array[Vector2i], dicGrid: Dictionary) -> Array[Dictionary]:
 	var arrOut: Array[Dictionary] = []
 	var dicU: Dictionary = dicGrid["u_lines"]
@@ -1277,20 +1294,165 @@ func _street_lines(vc2iCell: Vector2i, intSeed: int, pckPoly: PackedVector2Array
 			var fltPos: float = dicLines[varK]
 			var vc2P0: Vector2 = _grid_point(dicGrid, fltPos, 0.0) if intAxis == 0 else _grid_point(dicGrid, 0.0, fltPos)
 			var pckSeg: PackedVector2Array = CityGeom.clip_line_convex(vc2P0, vc2Dir, pckPoly)
-			if pckSeg.size() < 2 or pckSeg[0].distance_to(pckSeg[1]) < 20.0:
+			if pckSeg.size() < 2 or pckSeg[0].distance_to(pckSeg[1]) < FLT_STREET_LEAST:
 				continue
-			var arrTypes: Array[int] = []
-			var arrEdges: Array[int] = []
-			for intEnd: int in range(2):
-				var intEdge: int = _nearest_edge(pckPoly, pckSeg[intEnd])
-				var bolArterial: bool = edge_is_arterial(vc2iCell, arrNeighbours[intEdge])
-				var intType: int = CityCellData.JunctionType.GIVE_WAY
-				if bolArterial and CitySettings.rand01([intSeed, 64, intAxis, int(varK), intEnd]) < resSettings.fltStreetLightsChance:
-					intType = CityCellData.JunctionType.LIGHTS
-				arrTypes.append(intType)
-				arrEdges.append(intEdge)
-			arrOut.append({"a": pckSeg[0], "b": pckSeg[1], "axis": intAxis, "k": int(varK), "types": arrTypes, "edges": arrEdges})
+			var fltFrom: float = (pckSeg[0] - vc2P0).dot(vc2Dir)
+			var fltTo: float = (pckSeg[1] - vc2P0).dot(vc2Dir)
+			for vc2Piece: Vector2 in _pieces_left(dicGrid, intAxis, int(varK), fltFrom, fltTo):
+				var arrEnds: Array[Vector2] = [pckSeg[0] if vc2Piece.x <= fltFrom else vc2P0 + vc2Dir * vc2Piece.x,
+					pckSeg[1] if vc2Piece.y >= fltTo else vc2P0 + vc2Dir * vc2Piece.y]
+				var arrTypes: Array[int] = [-1, -1]
+				var arrEdges: Array[int] = [-1, -1]
+				for intEnd: int in range(2):
+					if (vc2Piece.x > fltFrom) if intEnd == 0 else (vc2Piece.y < fltTo):
+						continue
+					var intEdge: int = _nearest_edge(pckPoly, arrEnds[intEnd])
+					var intType: int = CityCellData.JunctionType.GIVE_WAY
+					if edge_is_arterial(vc2iCell, arrNeighbours[intEdge]) \
+							and CitySettings.rand01([intSeed, 64, intAxis, int(varK), intEnd]) < resSettings.fltStreetLightsChance:
+						intType = CityCellData.JunctionType.LIGHTS
+					arrTypes[intEnd] = intType
+					arrEdges[intEnd] = intEdge
+				arrOut.append({"a": arrEnds[0], "b": arrEnds[1], "axis": intAxis, "k": int(varK), "types": arrTypes, "edges": arrEdges})
 	return arrOut
+
+
+## What is left of one grid street between fltFrom and fltTo (metres along it from the grid's axis):
+## Vector2(from, to) for each piece.
+static func _pieces_left(dicGrid: Dictionary, intAxis: int, intLine: int, fltFrom: float, fltTo: float) -> Array[Vector2]:
+	var dicLost: Dictionary = dicGrid["lost"]
+	var dicAcross: Dictionary = dicGrid["v_lines"] if intAxis == 0 else dicGrid["u_lines"]
+	var arrOut: Array[Vector2] = []
+	var fltStart: float = fltFrom
+	var bolOpen: bool = true
+	for varK: Variant in dicAcross: # In order along the street.
+		var fltAt: float = dicAcross[varK]
+		if fltAt >= fltTo:
+			break
+		var bolLost: bool = dicLost.has(Vector3i(intAxis, intLine, int(varK)))
+		if bolLost and bolOpen and fltAt > fltFrom:
+			arrOut.append(Vector2(fltStart, fltAt))
+		elif not bolLost and not bolOpen:
+			fltStart = fltAt
+		bolOpen = not bolLost
+	if bolOpen:
+		arrOut.append(Vector2(fltStart, fltTo))
+	return arrOut
+
+
+## The stretches of a district's grid streets, each from one cross street to the next, that would lie along on a
+## bigger road (an avenue, or the road round the district), and so are left out: their cars would drive against
+## that road's (Jyve, 2026-12-29). Vector3i(axis, line, the cross line the stretch starts from) -> which side of it
+## that road is on, 1 or -1: the block on the other side takes over the street's strip (_make_blocks).
+## Also what that leaves of a street that is too short, or leads nowhere. From the district's own values only.
+func _lost_streets(vc2iCell: Vector2i, pckPoly: PackedVector2Array, arrNeighbours: Array[Vector2i], dicGrid: Dictionary) -> Dictionary:
+	var dicLost: Dictionary = {}
+	# The bigger roads: [start, end, half the width].
+	var arrBig: Array[Array] = []
+	for arrAvenue: Array in avenues_near(vc2iCell):
+		arrBig.append([arrAvenue[0], arrAvenue[1], resSettings.fltDiagonalWidth * 0.5])
+	for intI: int in range(pckPoly.size()):
+		arrBig.append([pckPoly[intI], pckPoly[(intI + 1) % pckPoly.size()],
+			(resSettings.fltArterialWidth if edge_is_arterial(vc2iCell, arrNeighbours[intI]) else resSettings.fltBorderStreetWidth) * 0.5])
+	# Every stretch there is: its key -> its length inside the district.
+	var dicThere: Dictionary = {}
+	for intAxis: int in range(2):
+		var dicLines: Dictionary = dicGrid["u_lines"] if intAxis == 0 else dicGrid["v_lines"]
+		var dicAcross: Dictionary = dicGrid["v_lines"] if intAxis == 0 else dicGrid["u_lines"]
+		var vc2Dir: Vector2 = dicGrid["v"] if intAxis == 0 else dicGrid["u"]
+		var vc2Side: Vector2 = dicGrid["u"] if intAxis == 0 else dicGrid["v"]
+		for varLine: Variant in dicLines:
+			var vc2P0: Vector2 = _grid_point(dicGrid, dicLines[varLine], 0.0) if intAxis == 0 else _grid_point(dicGrid, 0.0, dicLines[varLine])
+			var pckSeg: PackedVector2Array = CityGeom.clip_line_convex(vc2P0, vc2Dir, pckPoly)
+			if pckSeg.size() < 2 or pckSeg[0].distance_to(pckSeg[1]) < FLT_STREET_LEAST:
+				continue
+			var fltFrom: float = (pckSeg[0] - vc2P0).dot(vc2Dir)
+			var fltTo: float = (pckSeg[1] - vc2P0).dot(vc2Dir)
+			for varK: Variant in dicAcross:
+				if not dicAcross.has(int(varK) + 1):
+					continue
+				var fltA: float = maxf(dicAcross[varK], fltFrom)
+				var fltB: float = minf(dicAcross[int(varK) + 1], fltTo)
+				if fltB <= fltA:
+					continue
+				var vc3iKey: Vector3i = Vector3i(intAxis, int(varLine), int(varK))
+				dicThere[vc3iKey] = fltB - fltA
+				for arrRoad: Array in arrBig:
+					var vc2On: Vector2 = _lies_along(vc2P0, vc2Dir, fltA, fltB, arrRoad, float(dicGrid["street"]) * 0.5)
+					var bolAlong: bool = absf(vc2Dir.dot(((arrRoad[1] as Vector2) - (arrRoad[0] as Vector2)).normalized())) >= FLT_ALONG
+					if vc2On.y - vc2On.x > (FLT_ALONG_LEAST if bolAlong else maxf((fltB - fltA) * FLT_SLANTS_SHARE, FLT_ALONG_LEAST)):
+						var vc2Mid: Vector2 = vc2P0 + vc2Dir * (vc2On.x + vc2On.y) * 0.5
+						var vc2Big: Vector2 = CityGeom.closest_on_segment(vc2Mid, arrRoad[0], arrRoad[1])
+						dicLost[vc3iKey] = 1 if (vc2Big - vc2Mid).dot(vc2Side) > 0.0 else -1
+						break
+	if dicLost.is_empty():
+		return dicLost
+	# Then whatever that leaves too short, or ending where no other street is, until all is well.
+	var bolMore: bool = true
+	while bolMore:
+		bolMore = false
+		for vc3iKey: Vector3i in dicThere:
+			if not dicLost.has(vc3iKey) and _leads_nowhere(dicThere, dicLost, vc3iKey):
+				dicLost[vc3iKey] = 1
+				bolMore = true
+	return dicLost
+
+
+## The part of a line from vc2P0 along vc2Dir, between fltA and fltB metres, where a street with this half width
+## lies on a road ([start, end, half width]) that runs much the same way: Vector2(from, to), or no length.
+static func _lies_along(vc2P0: Vector2, vc2Dir: Vector2, fltA: float, fltB: float, arrRoad: Array, fltHalf: float) -> Vector2:
+	var vc2C: Vector2 = arrRoad[0]
+	var fltLong: float = vc2C.distance_to(arrRoad[1])
+	if fltLong < 1.0:
+		return Vector2.ZERO
+	var vc2Road: Vector2 = ((arrRoad[1] as Vector2) - vc2C) / fltLong
+	var fltAlike: float = vc2Dir.dot(vc2Road)
+	if absf(fltAlike) < FLT_SLANTS:
+		return Vector2.ZERO
+	# Where it is beside the road's length, then where it is near enough to its middle.
+	var fltAt: float = (vc2P0 - vc2C).dot(vc2Road)
+	var fltS: float = (0.0 - fltAt) / fltAlike
+	var fltE: float = (fltLong - fltAt) / fltAlike
+	var fltFrom: float = maxf(fltA, minf(fltS, fltE))
+	var fltTo: float = minf(fltB, maxf(fltS, fltE))
+	var fltReach: float = float(arrRoad[2]) + fltHalf
+	var fltOff: float = vc2Road.cross(vc2P0 - vc2C)
+	var fltRate: float = vc2Road.cross(vc2Dir)
+	if absf(fltRate) < 0.0001:
+		return Vector2(fltFrom, fltTo) if absf(fltOff) < fltReach and fltTo > fltFrom else Vector2.ZERO
+	fltS = (-fltReach - fltOff) / fltRate
+	fltE = (fltReach - fltOff) / fltRate
+	fltFrom = maxf(fltFrom, minf(fltS, fltE))
+	fltTo = minf(fltTo, maxf(fltS, fltE))
+	return Vector2(fltFrom, fltTo) if fltTo > fltFrom else Vector2.ZERO
+
+
+## Whether a stretch of street, next to one that is left out, ends at a crossing with nothing else at it, or is too
+## short to be a street of its own.
+static func _leads_nowhere(dicThere: Dictionary, dicLost: Dictionary, vc3iKey: Vector3i) -> bool:
+	var bolCut: bool = false
+	var fltLeft: float = dicThere[vc3iKey]
+	for intWay: int in [-1, 1]:
+		var vc3iNext: Vector3i = vc3iKey + Vector3i(0, 0, intWay)
+		if not dicThere.has(vc3iNext):
+			continue
+		if dicLost.has(vc3iNext):
+			bolCut = true
+			# The two stretches of the cross street at that end.
+			var intCross: int = vc3iKey.z + (1 if intWay > 0 else 0)
+			var vc3iOver: Vector3i = Vector3i(1 - vc3iKey.x, intCross, vc3iKey.y)
+			var vc3iUnder: Vector3i = vc3iOver - Vector3i(0, 0, 1)
+			if not (dicThere.has(vc3iOver) and not dicLost.has(vc3iOver)) and not (dicThere.has(vc3iUnder) and not dicLost.has(vc3iUnder)):
+				return true
+		else:
+			fltLeft += float(dicThere[vc3iNext])
+	return bolCut and fltLeft < FLT_STREET_LEAST
+
+
+## How many streets are left at the crossing of two grid lines, 0 to 4.
+static func _arms_left(dicLost: Dictionary, intKu: int, intKv: int) -> int:
+	return 4 - int(dicLost.has(Vector3i(0, intKu, intKv))) - int(dicLost.has(Vector3i(0, intKu, intKv - 1))) \
+		- int(dicLost.has(Vector3i(1, intKv, intKu))) - int(dicLost.has(Vector3i(1, intKv, intKu - 1)))
 
 
 ## The roads this cell doesn't draw that meet the ones it does (for markings and stop lines):
@@ -1343,11 +1505,12 @@ func border_stubs(objData: CityCellData, vc2iOther: Vector2i, arrJunctions: Arra
 	var dicPlan: Dictionary = cell_plan(vc2iOther, pckOther)
 	var resStyle: CityDistrictStyle = dicPlan["res_style"]
 	var vc2Shift: Vector2 = Vector2(vc2iOther - objData.vc2iCell) * fltCell
+	dicPlan["grid"]["lost"] = _lost_streets(vc2iOther, pckOther, arrOtherNeighbours, dicPlan["grid"])
 	for dicLine: Dictionary in _street_lines(vc2iOther, int(dicPlan["seed"]), pckOther, arrOtherNeighbours, dicPlan["grid"]):
 		var arrEdges: Array = dicLine["edges"]
 		var arrTypes: Array = dicLine["types"]
 		for intEnd: int in range(2):
-			if arrOtherNeighbours[int(arrEdges[intEnd])] != objData.vc2iCell:
+			if int(arrEdges[intEnd]) < 0 or arrOtherNeighbours[int(arrEdges[intEnd])] != objData.vc2iCell:
 				continue
 			var vc2End: Vector2 = (dicLine["a"] if intEnd == 0 else dicLine["b"]) + vc2Shift
 			var vc2Far: Vector2 = (dicLine["b"] if intEnd == 0 else dicLine["a"]) + vc2Shift
@@ -1415,6 +1578,7 @@ func _make_blocks(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: D
 	var fltHalfStreet: float = resStyle.fltStreetWidth * 0.5
 	var arrUKeys: Array = dicU.keys()
 	var arrVKeys: Array = dicV.keys()
+	var dicLost: Dictionary = dicGrid["lost"]
 	# Roundabouts' rings (and their pavement) are kept clear of blocks.
 	var arrCircles: Array[Vector3] = []
 	for objJunction: CityCellData.Junction in objData.arrNearJunctions:
@@ -1432,6 +1596,18 @@ func _make_blocks(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: D
 			var fltV1: float = float(dicV[arrVKeys[intIv + 1]]) - fltHalfStreet
 			if fltU1 - fltU0 < 8.0 or fltV1 - fltV0 < 8.0:
 				continue
+			# Over the strip of a street that is left out, up to the bigger road there.
+			var fltU0Was: float = fltU0
+			var fltU1Was: float = fltU1
+			if dicLost.get(Vector3i(0, intKu, intKv), 0) == -1:
+				fltU0 -= fltHalfStreet * 2.0
+			if dicLost.get(Vector3i(0, intKu + 1, intKv), 0) == 1:
+				fltU1 += fltHalfStreet * 2.0
+			# Both ways only if no street is left at the corner.
+			if dicLost.get(Vector3i(1, intKv, intKu), 0) == -1 and _corner_free(dicLost, fltU0 < fltU0Was, fltU1 > fltU1Was, intKu, intKv, true):
+				fltV0 -= fltHalfStreet * 2.0
+			if dicLost.get(Vector3i(1, intKv + 1, intKu), 0) == 1 and _corner_free(dicLost, fltU0 < fltU0Was, fltU1 > fltU1Was, intKu, intKv + 1, false):
+				fltV1 += fltHalfStreet * 2.0
 			var pckRect: PackedVector2Array = _grid_rect(dicGrid, fltU0, fltU1, fltV0, fltV1, resStyle.fltChamfer)
 			var pckClipped: PackedVector2Array = CityGeom.clip_convex(pckRect, pckInner)
 			if pckClipped.size() < 3:
@@ -1463,6 +1639,19 @@ func _make_blocks(objData: CityCellData, resStyle: CityDistrictStyle, dicGrid: D
 					continue
 				_make_block(objData, resStyle, dicGrid, Vector2i(intKu, intKv), intPiece, pckPiece,
 					Rect2(fltU0, fltV0, fltU1 - fltU0, fltV1 - fltV0))
+
+
+## Whether a block that has grown over its street at u line intKu (bolLow) or the next one (bolHigh) can grow over the
+## one at v line intKv too (bolBelow: that is its lower one): no street is left at the corners it would take in, nor
+## does the block across the corner take that in.
+static func _corner_free(dicLost: Dictionary, bolLow: bool, bolHigh: bool, intKu: int, intKv: int, bolBelow: bool) -> bool:
+	if bolLow and _arms_left(dicLost, intKu, intKv) > 0:
+		return false
+	if not bolHigh:
+		return true
+	var bolTaken: bool = dicLost.get(Vector3i(0, intKu + 1, intKv - 1 if bolBelow else intKv), 0) == -1 \
+		and dicLost.get(Vector3i(1, intKv, intKu + 1), 0) == (1 if bolBelow else -1)
+	return not bolTaken and _arms_left(dicLost, intKu + 1, intKv) == 0
 
 
 ## A rectangle in grid metres (u, v) as a polygon in local metres, its corners cut by
