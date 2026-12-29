@@ -1,6 +1,6 @@
 class_name PlayerVehicles
 extends RefCounted
-## The player's vehicles that come from the vehicle kit's cyberpunk set, and the hearse, one row each, in the order of CityPlayer.Mode from
+## The player's vehicles that come from the vehicle kit's cyberpunk set (the two trucks too), and the hearse, one row each, in the order of CityPlayer.Mode from
 ## INT_FIRST on (LENT has none here): their recipe (game/kit/recipes/) and what is particular to driving them. The ten before them have their numbers
 ## where they are used. How each drives is its recipe's handling (game/player/handling/), its price what its parts cost
 ## (LoadoutSettings), and its room for pizzas is in game/loadout/loadout_settings.tres.
@@ -43,7 +43,14 @@ const ARR_ROWS: Array[Dictionary] = [
 		"good": "Hovers, over water too. The fastest there is, and slow to turn."},
 	{"recipe": "hearse", "half": Vector2(1.0, 3.02), "tall": 1.95, "cam": Vector3(9.8, 4.0, 2.0), "minutes": 14.0,
 		"good": "Long, smooth and warm: pizzas hardly cool in it."},
+	{"recipe": "hauler", "half": Vector2(1.36, 4.57), "tall": 3.0, "cam": Vector3(14.5, 3.6, 3.0), "minutes": 22.0, "rough": true,
+		"good": "A nine metre truck for the biggest orders. Slow, and wide in the corners."},
+	{"recipe": "tanker", "half": Vector2(1.38, 4.66), "tall": 3.2, "cam": Vector3(14.8, 3.6, 3.1), "minutes": 26.0, "rough": true,
+		"good": "As much room as the hauler and more fuel. The heaviest there is."},
 ]
+## Longer than this, half of it, metres, and its nose, tail and sides meet walls too (CarController.fltHalfLength), not only the ball it
+## rolls on; and it stands further out at the pizza place, clear of the awning.
+const FLT_LONG: float = 4.0
 ## A rider's weight, added to a bike's, kg.
 const FLT_RIDER: float = 80.0
 
@@ -124,12 +131,19 @@ static func make_body(intMode: int, cbWaterHeight: Callable) -> Node3D:
 	nodRolling.bolPlayerControlled = false
 	nodRolling.bolUseOverride = true
 	nodRolling.fltWheelRadius = recipe(intMode).fltWheelRadius
+	if is_long(intMode):
+		nodRolling.fltHalfLength = half(intMode).y
+		nodRolling.fltHalfWidth = half(intMode).x
 	return nodRolling
 
 
 ## Half the width and length, metres.
 static func half(intMode: int) -> Vector2:
 	return _row(intMode)["half"]
+
+
+static func is_long(intMode: int) -> bool:
+	return has(intMode) and half(intMode).y > FLT_LONG
 
 
 static func tall(intMode: int) -> float:

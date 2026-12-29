@@ -53,7 +53,7 @@ Every part has one cost in credits, wherever it is used, so changing it changes 
 **Costs**, which also adds up every saved vehicle. They are saved at once, in `game/kit/kit_costs.tres`. A part on both sides counts twice, and four wheels
 four times. A part of yours says "no cost yet" until you give it one.
 
-**The shop follows them**: at the start of a shift the coupe, wedge, big van, 4WD van and the 13 cyberpunk vehicles cost what their parts add up to, so changing a part's cost, or
+**The shop follows them**: at the start of a shift the coupe, wedge, big van, 4WD van and the 15 cyberpunk vehicles cost what their parts add up to, so changing a part's cost, or
 putting another part on one of them, changes its price. **Costs** says which ones those are. To give one a fixed price instead, type it over its -2 in
 "Prices" in `game/loadout/loadout_settings.tres`. The car isn't made from parts, so its 600 stays there.
 

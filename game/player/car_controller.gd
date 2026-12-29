@@ -68,6 +68,11 @@ const FLT_KERB_MEET: float = 0.05
 ## Knocked (knock()): how fast its spin and its slide die away, radians and metres a second squared.
 const FLT_SPIN_SLOWS: float = 5.0
 const FLT_SLIDE_SLOWS: float = 8.0
+## A nose, tail or side in a wall is pushed out this fast for every metre it is in, and at most this fast (m/s).
+const FLT_END_PUSH: float = 6.0
+const FLT_END_MOST: float = 3.0
+## They feel for walls this high over the ground, metres.
+const FLT_END_HEIGHT: float = 1.3
 ## It is up on the kerb within this long, seconds.
 const FLT_KERB_TIME: float = 0.2
 
@@ -108,6 +113,10 @@ const FLT_KERB_TIME: float = 0.2
 @export var fltAirDrag: float = 0.2
 @export var fltGroundReach: float = 1.0         # still counts as on the ground this far up (m)
 @export var fltKerbHeight: float = 0.35         # rolls up onto steps this high without being thrown up (m)
+## Half the length and width of a long vehicle, which sticks out far past the ball: its nose, tail and sides meet walls too.
+## 0: only the ball does. (Not in VehicleControllers.)
+@export var fltHalfLength: float = 0.0
+@export var fltHalfWidth: float = 1.0
 @export_flags_3d_physics var intGroundMask: int = 1
 @export_flags_3d_physics var intBallLayer: int = 1 | 2
 @export_flags_3d_physics var intBallMask: int = 1
@@ -170,6 +179,7 @@ var _nodEngineSound: AudioStreamPlayer3D
 var _nodSkidSound: AudioStreamPlayer3D
 var _nodImpactSound: AudioStreamPlayer3D
 var _prmGroundRay: PhysicsRayQueryParameters3D
+var _prmEndRay: PhysicsRayQueryParameters3D
 var _trnModelRest: Transform3D = Transform3D.IDENTITY
 var _vc3LastVelocity: Vector3 = Vector3.ZERO
 var _fltPitch: float = 0.0
@@ -377,6 +387,7 @@ func _make_ball() -> void:
 		if nodBody is PhysicsBody3D:
 			nodBall.add_collision_exception_with(nodBody)
 	_prmGroundRay = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.DOWN, intGroundMask, arrOwnRids)
+	_prmEndRay = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.FORWARD, intGroundMask, arrOwnRids)
 
 
 func _make_sounds() -> void:
@@ -473,6 +484,8 @@ func _make_camera() -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	_find_wall()
+	if fltHalfLength > fltBallRadius:
+		_feel_ends()
 	_stop_wall_climb()
 	_stop_kerb_hop(fltDelta)
 	_run_into_wall(fltDelta)
@@ -516,6 +529,53 @@ func _find_wall() -> void:
 			_vc3WallAt = objState.get_contact_collider_position(intI)
 			_bolWallTraffic = WallTouch.is_traffic(objState.get_contact_collider_object(intI))
 			_vc3WallMoving = WallTouch.level(objState.get_contact_collider_velocity_at_position(intI)) if _bolWallTraffic else Vector3.ZERO
+
+
+## A long vehicle's nose, tail and sides in a wall: pushes them out, and if the ball touches none itself, the
+## first of them that does is the wall it has run into.
+func _feel_ends() -> void:
+	var vc3Ahead: Vector3 = -global_basis.z
+	var vc3Right: Vector3 = global_basis.x
+	for fltWay: float in [1.0, -1.0]:
+		var arrFrom: Array[Vector3] = []
+		for fltSide: float in [-1.0, 0.0, 1.0]:
+			arrFrom.append(vc3Right * fltSide * (fltHalfWidth - 0.15))
+		_feel(arrFrom, vc3Ahead * fltWay, fltHalfLength)
+		arrFrom.clear()
+		for fltAlong: float in [0.55, 0.75, 0.95]:
+			for fltEnd: float in [1.0, -1.0]:
+				arrFrom.append(vc3Ahead * fltHalfLength * fltAlong * fltEnd)
+		_feel(arrFrom, vc3Right * fltWay, fltHalfWidth)
+
+
+## One side of it: how deep it is in a wall, looking vc3Way for fltFar metres from each of these places (from its middle).
+func _feel(arrFrom: Array[Vector3], vc3Way: Vector3, fltFar: float) -> void:
+	var vc3Middle: Vector3 = nodBall.global_position + vc3Up * (FLT_END_HEIGHT - fltBallRadius)
+	var fltDeepest: float = 0.0
+	var dicDeepest: Dictionary = {}
+	for vc3From: Vector3 in arrFrom:
+		_prmEndRay.from = vc3Middle + vc3From
+		_prmEndRay.to = _prmEndRay.from + vc3Way * fltFar
+		var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_prmEndRay)
+		if dicHit.is_empty() or absf((dicHit["normal"] as Vector3).y) > 0.5:
+			continue
+		var fltDeep: float = fltFar - _prmEndRay.from.distance_to(dicHit["position"])
+		if fltDeep > fltDeepest:
+			fltDeepest = fltDeep
+			dicDeepest = dicHit
+	if dicDeepest.is_empty():
+		return
+	var vc3Out: Vector3 = WallTouch.level(dicDeepest["normal"]).normalized()
+	if _vc3Wall == Vector3.ZERO:
+		_vc3Wall = vc3Out
+		_vc3WallAt = dicDeepest["position"]
+		_vc3WallMoving = Vector3.ZERO
+		_bolWallTraffic = false
+		_bolWallEdge = false
+	var fltPush: float = minf(fltDeepest * FLT_END_PUSH, FLT_END_MOST) - nodBall.linear_velocity.dot(vc3Out)
+	if fltPush > 0.0:
+		nodBall.linear_velocity += vc3Out * fltPush
+		nodBall.angular_velocity += Vector3.UP.cross(vc3Out) * fltPush / fltBallRadius # Rolling along with it.
 
 
 ## The ball's spin grips a wall as well as it does the road, and would roll the car up it. This takes

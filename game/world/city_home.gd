@@ -18,6 +18,8 @@ const FLT_AWAY: float = 30.0
 const FLT_STOPPED: float = 2.5
 ## The bay's middle, out from the door, metres.
 const FLT_BAY: float = 2.0
+## Where the middle of a nine metre truck stands instead: clear of the awning, along the kerb.
+const FLT_BAY_LONG: float = 3.4
 ## This long before a shift ends you are told, seconds.
 const FLT_NOTICE: float = 180.0
 const STR_LABEL: String = "Home (pizza place)"
