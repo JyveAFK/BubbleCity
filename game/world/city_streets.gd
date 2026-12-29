@@ -731,7 +731,7 @@ static func _signal(objRoad: CityCellData.Road, fltS: float, intSign: int, fltSi
 
 ## Along the shoreline: the seawall's face down into the water, and (except where bridges
 ## land) a footpath on top of the shore park with a stone parapet at the edge, open where there is a
-## way out of the water (CityShoreWays).
+## way out of the water (CityShoreWays) or a beach (CityBeach).
 static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var fltLow: float = objData.fltWaterLevel - 2.5
 	var fltWalk: float = minf(FLT_FOOTPATH, objData.fltShoreParkWidth)
@@ -779,7 +779,7 @@ static func _shore(objData: CityCellData, objSlabs: CityMeshBuilder, objStreet: 
 			# And where a ramp comes down across the shore.
 			continue
 		# And at boat ramps, stairs and beaches.
-		for vc2Span: Vector2 in CityShoreWays.kept_spans(objData, vc2P, vc2Q):
+		for vc2Span: Vector2 in CityShoreWays.kept_spans(objData, vc2P, vc2Q, intI):
 			var vc2WallA: Vector2 = vc2P + vc2D * vc2Span.x - vc2Dir * (0.05 if vc2Span.x <= 0.0 else 0.0) + vc2In * 0.25
 			var vc2WallB: Vector2 = vc2P + vc2D * vc2Span.y + vc2Dir * (0.05 if vc2Span.y >= 1.0 else 0.0) + vc2In * 0.25
 			objStreet.wall(vc2WallA, vc2WallB, fltTop, fltTop, 0.9, 0.4, COL_STONE)

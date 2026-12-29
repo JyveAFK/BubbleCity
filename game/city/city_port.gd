@@ -178,6 +178,8 @@ static func _has_room(objData: CityCellData, objRegion: CityRegion, objPier: Cit
 	for objOther: CityCellData.Pier in objData.arrPiers:
 		if CityGeom.clip_convex(pckRoom, objOther.pckPolygon).size() >= 3:
 			return false
+	if CityBeach.touches(objData, pckRoom):
+		return false
 	for pckCrane: PackedVector2Array in arrCranes:
 		if CityGeom.clip_convex(pckRoom, pckCrane).size() >= 3:
 			return false
@@ -249,6 +251,9 @@ static func _fits(objData: CityCellData, objRegion: CityRegion, objPier: CityCel
 			return false
 	var vc2Past: Vector2 = objPier.vc2Root + objPier.vc2Dir * (objPier.fltLength + 8.0)
 	if not CityGeom.contains_convex(pckInside, vc2Past):
+		return false
+	# Nor over a beach's sand: a jetski or a ship couldn't get to it.
+	if CityBeach.touches(objData, objPier.pckPolygon):
 		return false
 	for vc2B: Vector2 in objData.pckBridgeEnds:
 		if CityGeom.closest_on_segment(vc2B, objPier.vc2Root, objPier.vc2Root + objPier.vc2Dir * objPier.fltLength).distance_to(vc2B) \

@@ -18,9 +18,17 @@ extends RefCounted
 ## smooth curve rather than steps. It leaves a gap where a bridge lands.
 
 
-## Fills objData.arrLandPieces, objData.arrParkPieces and objData.pckShore.
-static func build(objData: CityCellData, objRegion: CityRegion, fltCoarse: float, intSub: int, fltParkWidth: float) -> void:
-	var fltFine: float = fltCoarse / float(intSub)
+## The coast tracer for a district, on the grid build() uses. fltStep: CitySettings.fltShoreStep.
+static func tracer(objData: CityCellData, objRegion: CityRegion, fltStep: float) -> Tracer:
+	return Tracer.new(objData, objRegion, maxf(fltStep, 8.0) / float(INT_SUB), INT_SUB)
+
+
+## Fills objData.arrLandPieces, objData.arrParkPieces and objData.pckShore. Gives back the tracer, with all it
+## has asked of the region, for CityBeach.
+static func build(objData: CityCellData, objRegion: CityRegion, fltStep: float, fltParkWidth: float) -> Tracer:
+	var objTracer: Tracer = tracer(objData, objRegion, fltStep)
+	var intSub: int = objTracer.intSub
+	var fltCoarse: float = maxf(fltStep, 8.0)
 	var pckPoly: PackedVector2Array = objData.pckPolygon
 	var rctBox: Rect2 = Rect2(pckPoly[0], Vector2.ZERO)
 	for vc2P: Vector2 in pckPoly:
@@ -29,7 +37,6 @@ static func build(objData: CityCellData, objRegion: CityRegion, fltCoarse: float
 	var intX1: int = floori((objData.fltOriginX + rctBox.end.x) / fltCoarse)
 	var intZ0: int = floori((objData.fltOriginZ + rctBox.position.y) / fltCoarse)
 	var intZ1: int = floori((objData.fltOriginZ + rctBox.end.y) / fltCoarse)
-	var objTracer: Tracer = Tracer.new(objData, objRegion, fltFine, intSub)
 	# Coarse squares out past the outline by the band's width too: their shoreline (only)
 	# feeds the band, so it doesn't stop short at the district's edge.
 	var intPad: int = ceili(maxf(fltParkWidth, 0.0) / fltCoarse)
@@ -57,6 +64,7 @@ static func build(objData: CityCellData, objRegion: CityRegion, fltCoarse: float
 		_make_band(objData, objTracer.pckAllShore, fltParkWidth)
 		if not objData.arrCorridors.is_empty():
 			_cut_band(objData)
+	return objTracer
 
 
 ## Takes the highways' corridors out of the park band, so its kerb never crosses a frontage
@@ -145,6 +153,8 @@ static func _make_band(objData: CityCellData, pckSegments: PackedVector2Array, f
 							objData.arrParkPieces.append(pckPart)
 
 
+## Small squares along each side of a coarse one.
+const INT_SUB: int = 4
 ## Bucket size for finding land pieces near a band shape, metres.
 const FLT_BUCKET: float = 24.0
 ## No park band within this distance of where a bridge lands (the road goes on there).

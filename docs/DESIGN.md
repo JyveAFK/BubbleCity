@@ -459,6 +459,21 @@ of small islands; the big keys and the seven smaller ones have Keys homes.
 - The Keys homes' stairs and porch are solid, and so are the stilts: you can walk up to the door or
   under the house.
 
+**Beaches (as built, 2026-12-29; tested in Godot in the cloud).** On a region preset with `fltBeachChance` over 0
+(only Miami, 0.85) part of the open sea's coast is beach instead of seawall (`CityBeach`):
+
+- Open sea: from the shore, at least about four of five ways out (straight out, 25 and 50 degrees to each side) must run
+  on over water for `fltBeachSea` metres (3,000; Miami 5,000, as its bay is up to 4 km wide). Bays, rivers and lakes keep the seawall.
+- The chance is rolled from slow noise along the coast (about 1.5 km), so a beach runs on through several districts.
+- The sand is added over the water: no land, street or building changes. About 50 m (`fltBeachWidth`, 35 to 65 along the
+  shore) slope down to the water, then on down to 2.2 m under it.
+- Its height depends only on the spot, the seed and the preset, so districts agree at their borders, also districts of open water.
+- No parapet along it: the footpath is a kerb's step above the sand, with a lamp every 36 m. Where a beach ends,
+  and within 75 m of a bridge, the sand sinks away under the water and the seawall shows again.
+- Piers, water garages and the ways out of the water keep off the sand. With the giant sea wall there are no beaches.
+- You can walk, cycle and drive on it. The jetski grounds on it and can back off. A car more than about a metre down in the
+  water is put back on the road.
+
 **What water does to the city.**
 
 - A district cell entirely in water is not built. Blocks in cells on the shore are cut at the
