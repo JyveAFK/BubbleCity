@@ -55,6 +55,8 @@ const INT_ANY_AREA: int = -1
 ## How many there are, one for each stop, and how many have to get there.
 @export_range(1, 12) var intStops: int = 1
 @export_range(1, 12) var intEnough: int = 1
+## So many of them go to each stop.
+@export_range(1, 200) var intAtEach: int = 1
 ## The room each takes among your pizzas while you carry it (0: none).
 @export_range(0, 1000) var intUnits: int = 0
 ## KNOCK: this many cars and street things.
@@ -147,9 +149,23 @@ func lent_room(resBox: PizzaBox) -> int:
 	return roundi(float(resRecipe.carries()) * resBox.fltRoom) if resRecipe != null else LoadoutSettings.load_shared().room_on(intLend, resBox)
 
 
-## What you carry, counted: "4 pizzas".
-func cargo_text(intCount: int) -> String:
-	return "%d %s" % [intCount, strOne if intCount == 1 else strMany]
+## What you carry for this many stops, counted: "4 pizzas".
+func cargo_text(intPlaces: int) -> String:
+	return "%d %s" % [intPlaces * intAtEach, strOne if intPlaces * intAtEach == 1 else strMany]
+
+
+## What you carry is this from now on: its names, its room, and what hurts it.
+func carry(resItem: CargoItem) -> void:
+	strOne = resItem.strName
+	strMany = resItem.strNames
+	intUnits = resItem.intUnits
+	fltCargoDamage = resItem.fltDamage
+	fltWhole = resItem.fltWhole if resItem.fltWhole > 0.0 else 60.0
+
+
+## The room what goes to this many stops takes.
+func units_needed(intPlaces: int) -> int:
+	return intUnits * intAtEach * intPlaces if intJob == Job.DELIVER else 0
 
 
 ## What it does to what you carry, your vehicle and everything else, in words; none for the usual.
@@ -174,7 +190,7 @@ static func _times(fltTimes: float) -> String:
 func reward_text(bolNamed: bool) -> String:
 	var arrOut: Array[String] = []
 	if intPay > 0:
-		arrOut.append("%d credits each" % intPay if intJob == Job.KNOCK or intStops > 1 else "%d credits" % (intPay + intBonus))
+		arrOut.append(("%d credits each" if intAtEach == 1 or intJob == Job.KNOCK else "%d credits at each place") % intPay if intJob == Job.KNOCK or intStops > 1 else "%d credits" % (intPay + intBonus))
 	if intBonus > 0 and (intPay == 0 or intJob == Job.KNOCK or intStops > 1):
 		arrOut.append("%d credits%s" % [intBonus, " at the end" if intPay > 0 else ""])
 	if intStanding > 0 and (intFaction >= 0 or intPickup == Pickup.THEIR_DOOR):

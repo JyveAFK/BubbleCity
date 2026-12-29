@@ -237,15 +237,16 @@ func terms() -> String:
 		if resMission.intPickup != Mission.Pickup.NOTHING:
 			arrOut.append("Come to %s first." % _pickup_text())
 	else:
-		var strTo: String = "take it on from there" if intAll == 1 else "take one to each of %d places" % intAll
+		var bolOne: bool = intAll * resMission.intAtEach == 1
+		var strTo: String = "take %s on from there" % ("it" if bolOne else "them") if intAll == 1 else "take %s to each of %d places" % ["one" if resMission.intAtEach == 1 else str(resMission.intAtEach), intAll]
 		if resMission.intPickup == Mission.Pickup.NOTHING:
 			arrOut.append("Take %s to %s, in %s." % [resMission.cargo_text(intAll), objPlan.arrStops[0].strAddress if intAll == 1 else "%d places" % intAll,
 				DeliveryOrder.time_text(objPlan.fltLimit)])
 		else:
-			arrOut.append("Fetch %s from %s and %s: %s once you have %s." % [resMission.cargo_text(intAll) if intAll > 1 else "the %s" % resMission.strOne, _pickup_text(), strTo,
-				DeliveryOrder.time_text(objPlan.fltLimit), "it" if intAll == 1 else "them"])
+			arrOut.append("Fetch %s from %s and %s: %s once you have %s." % ["the %s" % resMission.strOne if bolOne else resMission.cargo_text(intAll), _pickup_text(), strTo,
+				DeliveryOrder.time_text(objPlan.fltLimit), "it" if bolOne else "them"])
 		if enough() < intAll:
-			arrOut.append("%d there in time is enough." % enough())
+			arrOut.append(("%d there in time is enough." if resMission.intAtEach == 1 else "%d of the places in time is enough.") % enough())
 	arrOut.append_array(resMission.risk_lines())
 	arrOut.append("For you: %s." % resMission.reward_text(false))
 	return " ".join(arrOut)
@@ -260,7 +261,7 @@ func _what() -> String:
 	var resMission: Mission = objPlan.resMission
 	if resMission.intJob == Mission.Job.KNOCK:
 		return "the %s" % resMission.lent_name() if resMission.lends() else "what they have for you"
-	return "the %s" % resMission.strOne if objPlan.arrStops.size() == 1 else "their %s" % resMission.cargo_text(objPlan.arrStops.size())
+	return "the %s" % resMission.strOne if objPlan.arrStops.size() * resMission.intAtEach == 1 else "their %s" % resMission.cargo_text(objPlan.arrStops.size())
 
 
 ## One line under the orders while you drive, or "".
@@ -277,7 +278,7 @@ func line() -> String:
 				return "%d of %d knocked about%s,  %s" % [intDone, resMission.intKnocks, "" if _is_inside() else " (only in %s)" % objPlan.strPlace, strLeft]
 			var strWhole: String = "  ·  %.0f%% whole" % fltWhole if resMission.fltCargoDamage > 0.0 else ""
 			if _all() == 1:
-				return "%s:  %s%s" % [resMission.strOne.left(1).to_upper() + resMission.strOne.substr(1), strLeft, strWhole]
+				return "%s:  %s%s" % [resMission.strOne.left(1).to_upper() + resMission.strOne.substr(1) if resMission.intAtEach == 1 else resMission.cargo_text(1), strLeft, strWhole]
 			return "Mission: %d of %d there%s,  %s%s" % [intDone, _all(), " (%d needed)" % enough() if enough() < _all() else "", strLeft, strWhole]
 	return ""
 
@@ -405,7 +406,7 @@ func _take_back(bolNow: bool) -> void:
 ## Room among your pizzas for what it takes, on the vehicle that is lent for it if there is one.
 func _has_room() -> bool:
 	var resMission: Mission = objPlan.resMission
-	var intNeeds: int = resMission.intUnits * objPlan.arrStops.size()
+	var intNeeds: int = resMission.units_needed(objPlan.arrStops.size())
 	var intRoom: int = maxi(objKit.room(), resMission.lent_room(objKit.resBox))
 	if intNeeds == 0 or nodDelivery.units() + intNeeds <= intRoom:
 		return true
@@ -422,7 +423,7 @@ func _load() -> void:
 	fltWhole = 100.0
 	bolThere = false
 	arrRunning.append(self)
-	nodDelivery.intJobUnits += resMission.intUnits * objPlan.arrStops.size()
+	nodDelivery.intJobUnits += resMission.units_needed(objPlan.arrStops.size())
 	# Trying it out, everything is there anyway, but it should be as it will be.
 	if resMission.lends() and (MissionTry.is_on() or not objKit.owns(resMission.intLend)):
 		_lend()
@@ -512,7 +513,7 @@ func _drop(objStop: CityAddresses.Address) -> void:
 	var bolHeading: bool = nodWaypoint.target() == objStop
 	objPlan.arrStops.erase(objStop)
 	intDone += 1
-	nodDelivery.intJobUnits -= resMission.intUnits
+	nodDelivery.intJobUnits -= resMission.units_needed(1)
 	if resMission.bolLikeStops:
 		nodDelivery.thank(objStop.intPeople, resMission.intPay)
 	else:
@@ -522,7 +523,8 @@ func _drop(objStop: CityAddresses.Address) -> void:
 		_finish()
 		return
 	var strPay: String = ".  +%d credits" % resMission.intPay if resMission.intPay > 0 else ""
-	nodPlayer.say("%s %d of %d is there%s" % [resMission.strOne.left(1).to_upper() + resMission.strOne.substr(1), intDone, _all(), strPay], 4.0)
+	nodPlayer.say("%s %d of %d is %s%s" % [resMission.strOne.left(1).to_upper() + resMission.strOne.substr(1) if resMission.intAtEach == 1 else "Place", intDone, _all(),
+		"there" if resMission.intAtEach == 1 else "done", strPay], 4.0)
 	# The nearest of the others next.
 	_sort(objPlan.arrStops, _here()[0], _here()[1])
 	if bolHeading or nodWaypoint.target() == null:
@@ -547,7 +549,7 @@ func _count_knock() -> void:
 func _on_crashed(objHit: VehicleHit) -> void:
 	var fltPercent: float = HitFeel.current().fltPizzaMost * objHit.fltHardness
 	if intState == State.RUN and objPlan.resMission.fltCargoDamage > 1.0: # Never less than a mere touch.
-		fltPercent = maxf(fltPercent, _touch(objHit))
+		fltPercent = maxf(fltPercent, touch_from(objHit))
 	_harm(fltPercent)
 
 
@@ -555,10 +557,11 @@ func _on_crashed(objHit: VehicleHit) -> void:
 func _on_touched(objHit: VehicleHit) -> void:
 	if fltTouch <= 0.0 and objHit.fltHardness < HitFeel.FLT_CRASH and intState == State.RUN and objPlan.resMission.fltCargoDamage > 1.0:
 		fltTouch = FLT_TOUCH_REST
-		_harm(_touch(objHit))
+		_harm(touch_from(objHit))
 
 
-static func _touch(objHit: VehicleHit) -> float:
+## What a touch takes off something fragile, percent, before its own times (CityDelivery asks too).
+static func touch_from(objHit: VehicleHit) -> float:
 	return FLT_TOUCH * minf(objHit.into(), FLT_TOUCH_MOST)
 
 
@@ -567,8 +570,10 @@ func _harm(fltPercent: float) -> void:
 		return
 	fltWhole = maxf(fltWhole - fltPercent * objPlan.resMission.fltCargoDamage, 0.0)
 	if fltWhole < objPlan.resMission.fltWhole:
-		_over("%s %s broken: nobody will want %s now" % [objPlan.resMission.strOne.left(1).to_upper() + objPlan.resMission.strOne.substr(1) if objPlan.arrStops.size() == 1 \
-			else objPlan.resMission.strMany.left(1).to_upper() + objPlan.resMission.strMany.substr(1), "is" if objPlan.arrStops.size() == 1 else "are", "it" if objPlan.arrStops.size() == 1 else "them"])
+		var resMission: Mission = objPlan.resMission
+		var bolOne: bool = objPlan.arrStops.size() * resMission.intAtEach == 1
+		var strWhat: String = resMission.strOne if bolOne else resMission.strMany
+		_over("%s %s broken: nobody will want %s now" % [strWhat.left(1).to_upper() + strWhat.substr(1), "is" if bolOne else "are", "it" if bolOne else "them"])
 
 
 func _head_on() -> void:
@@ -627,7 +632,7 @@ func _keep() -> String:
 func _over(strSay: String) -> void:
 	var bolWasGoing: bool = intState != State.OFFERED
 	if intState == State.RUN:
-		nodDelivery.intJobUnits -= objPlan.resMission.intUnits * objPlan.arrStops.size()
+		nodDelivery.intJobUnits -= objPlan.resMission.units_needed(objPlan.arrStops.size())
 	if bolWasGoing:
 		var arrMine: Array[CityAddresses.Address] = objPlan.arrStops.duplicate()
 		arrMine.append_array([objPlan.objFrom, objPlan.objDown, objPlan.objMiddle])
@@ -684,6 +689,9 @@ func is_open(resMission: Mission) -> bool:
 	if not resMission.bolOn or resMission.fltWeight <= 0.0 or not is_wanted(resMission):
 		return false
 	if resMission.intFaction >= 0 and objFactions.arrStanding[resMission.intFaction] < _least(resMission):
+		return false
+	# With what you ride now, or what it lends.
+	if resMission.units_needed(resMission.intStops) > maxi(objKit.room(), resMission.lent_room(objKit.resBox)):
 		return false
 	if resMission.intComes == Mission.Comes.NEWS: # Its news has looked at the rest.
 		return true

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "bar_crates"
+strShort = "Crates for the bars"
+fltHourFrom = 21.0
+fltHourTo = 4.0
+intReach = 0
+vc2Far = Vector2(300, 1500)
+intComes = 2
+intJob = 1
+strOne = "drinks crate"
+strMany = "drinks crates"
+intPickup = 0
+intWhere = 0
+intStops = 4
+intEnough = 3
+intUnits = 10
+fltPace = 7.0
+fltEach = 20.0
+fltCargoDamage = 0.5
+intPay = 60
+intBonus = 80
+strWhat = "The bars down here are waiting for their crates."
+strJobTitle = "Crates for the bars"
+strAsk = "The bars at {place} have run dry and the night is young. Four crates, one for each. Bring something with room in the back."
+strLoaded = "One crate to each bar at {place}."
+strDone = "The bars are pouring again"

@@ -145,10 +145,10 @@ func refresh() -> void:
 		var bolHeading: bool = nodWaypoint.target() == objOrder.objAddress
 		var vc2iPay: Vector2i = nodDelivery.pay_now(objOrder)
 		arrBag[intI][1].text = "%d: %s" % [intI + 1, objOrder.objAddress.strAddress]
-		arrBag[intI][2].text = "%s  ·  %s %.0f%%  ·  %s" % [objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality,
+		arrBag[intI][2].text = "%s  ·  %s%.0f%%  ·  %s" % [objOrder.left_text(), "" if objOrder.load_text() != "" else "%s " % objOrder.what(), objOrder.fltQuality,
 			"%d cr" % vc2iPay.x if vc2iPay.y == 0 else "%d + %d cr" % [vc2iPay.x, vc2iPay.y]]
-		arrBag[intI][5].text = "Takes %s" % CargoItem.units_text(objOrder.resItem.intUnits)
-		arrBag[intI][5].visible = objOrder.resItem.intUnits > 1
+		arrBag[intI][5].text = objOrder.load_text()
+		arrBag[intI][5].visible = arrBag[intI][5].text != ""
 		arrBag[intI][3].text = "Going" if bolHeading else "Go"
 		arrBag[intI][3].disabled = bolHeading
 		_point(arrBag[intI][4], objOrder)
@@ -161,16 +161,20 @@ func refresh() -> void:
 		arrWaiting[intI][0].visible = bolThere
 		if bolThere:
 			var objOffer: DeliveryOrder = nodDelivery.arrOffers[intI]
-			arrWaiting[intI][3].disabled = strWhy != "" or not nodDelivery.has_room(objOffer.resItem.intUnits)
-			arrWaiting[intI][1].text = objOffer.objAddress.strAddress if objOffer.resItem.intUnits == 1 else "%s: %s, %s" % [objOffer.objAddress.strAddress, objOffer.resItem.strName, CargoItem.units_text(objOffer.resItem.intUnits)]
+			arrWaiting[intI][3].disabled = strWhy != "" or not nodDelivery.has_room(objOffer.units())
+			arrWaiting[intI][1].text = objOffer.objAddress.strAddress
 			var strNote: String = "" if objOffer.strNote == "" else "! %s" % objOffer.strNote
 			arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s  ·  %s" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay,
 				DeliveryOrder.time_text(objOffer.fltLimit), CityFactions.STR_NAMES[CityFactions.of_people(objOffer.objAddress.intPeople)]]
 			if objOffer.fltBonusTimes > 0.0:
 				arrWaiting[intI][2].text = "%s  ·  %d cr  ·  %s" % [CityWaypoint.metres_text(objOffer.fltRoad), objOffer.intPay, strNote]
 				strNote = "+ %d cr if in time and pizza %.0f%%" % [roundi(float(objOffer.intPay) * objOffer.fltBonusTimes), objOffer.fltPerfect]
-			arrWaiting[intI][5].text = strNote
-			arrWaiting[intI][5].visible = strNote != ""
+			var arrMore: Array[String] = [objOffer.load_text(), strNote]
+			if strWhy == "" and not nodDelivery.has_room(objOffer.units()):
+				arrMore.append("No room: only %d of %d units free" % [maxi(nodDelivery.room() - nodDelivery.units(), 0), nodDelivery.room()])
+			arrMore = arrMore.filter(func(strPart: String) -> bool: return strPart != "")
+			arrWaiting[intI][5].text = "\n".join(arrMore)
+			arrWaiting[intI][5].visible = not arrMore.is_empty()
 			_point(arrWaiting[intI][4], objOffer)
 	nodNote.visible = strWhy != ""
 	nodNote.text = strWhy

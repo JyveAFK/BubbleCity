@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "office_catering"
+strShort = "Office catering"
+fltHourFrom = 21.0
+fltHourTo = 3.0
+intReach = 0
+intComes = 2
+intJob = 1
+strOne = "catering tray"
+strMany = "catering trays"
+intPickup = 0
+intWhere = 3
+vc2ToFar = Vector2(300, 1100)
+intStops = 3
+intAtEach = 5
+intEnough = 2
+intUnits = 2
+fltPace = 7.0
+fltEach = 20.0
+intPay = 70
+intBonus = 60
+strJobTitle = "Office catering"
+strAsk = "Three offices are working through the night and every one of them is hungry. Five trays each, and they were promised it hot."
+strLoaded = "Five trays to each office, while they are hot."
+strDone = "The night shift is fed"

@@ -13,6 +13,9 @@ extends Node
 ##
 ## The news (CityNews) can bring more orders, better tips and the food critic's order.
 ##
+## Some orders are for larger goods or many at once (DeliverySettings.fill), if the vehicle you ride has room for them. What is fragile
+## (CargoItem.fltDamage) can be lost on the way: spoil() and touch().
+##
 ## With World.bolDebugTools on, G hands you an order near you, wherever you are.
 
 ## One handed over: the order, its pay and tip, and what it did to your standing, in words. DeliveryFuss shows it.
@@ -67,6 +70,12 @@ var intTask: int = -1
 var bolGo: bool = false
 ## The event of the food critic whose order the worker is finding, or null.
 var objCritic: NewsEvent = null
+## The room of the vehicle that the orders waiting were made for.
+var intMadeFor: int = 0
+## What may be ordered besides pizzas.
+var arrGoods: Array[CargoItem] = []
+## Seconds until a light touch counts again.
+var fltTouch: float = 0.0
 ## What the worker found.
 var arrFound: Array[DeliveryOrder] = []
 
@@ -74,6 +83,7 @@ var arrFound: Array[DeliveryOrder] = []
 func setup(resNewSettings: DeliverySettings, objNewKit: CourierKit, objNewFactions: CityFactions, objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D, nodStreamerIn: CityStreamer,
 		nodPlayerIn: CityPlayer, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodClockIn: NightClock) -> void:
 	resSettings = resNewSettings
+	arrGoods = CargoItem.goods()
 	objKit = objNewKit
 	objKit.cbUnits = units
 	objFactions = objNewFactions
@@ -113,7 +123,7 @@ func units() -> int:
 	var intOut: int = intJobUnits
 	for objOrder: DeliveryOrder in arrOrders:
 		if objOrder != null:
-			intOut += objOrder.resItem.intUnits
+			intOut += objOrder.units()
 	return intOut
 
 
@@ -127,7 +137,8 @@ func has_room(intUnits: int = 1) -> bool:
 	return units() + intUnits <= room()
 
 
-## The box is another one (a shift begins). What you still carry stays with you, even if that is more than there is room for. Orders waiting too far off for this shift go.
+## The box is another one (a shift begins). What you still carry stays with you, even if that is more than there is room for. Orders waiting too far off for this shift go, and all
+## of them if they were made for a vehicle with more or less room.
 func fit_box() -> void:
 	var arrKept: Array[DeliveryOrder] = []
 	for objOrder: DeliveryOrder in arrOrders:
@@ -137,7 +148,7 @@ func fit_box() -> void:
 	if nodHome.objHome == null:
 		return
 	for objOrder: DeliveryOrder in arrOffers.duplicate():
-		if objOrder.fltBonusTimes <= 0.0 and _crow_metres(objOrder.objAddress, nodHome.objHome.fltX, nodHome.objHome.fltZ) > reach():
+		if objOrder.fltBonusTimes <= 0.0 and (intMadeFor != room() or _crow_metres(objOrder.objAddress, nodHome.objHome.fltX, nodHome.objHome.fltZ) > reach()):
 			arrOffers.erase(objOrder)
 
 
@@ -188,19 +199,53 @@ func why_not() -> String:
 
 ## Takes one of arrOffers; false if you can't now.
 func take(objOrder: DeliveryOrder) -> bool:
-	if why_not() != "" or not arrOffers.has(objOrder) or not has_room(objOrder.resItem.intUnits):
+	if why_not() != "" or not arrOffers.has(objOrder) or not has_room(objOrder.units()):
 		return false
 	arrOffers.erase(objOrder)
 	_carry(objOrder)
 	return true
 
 
-## A crash: what you carry loses this much (percent). Returns how many pizzas that was.
-func spoil(fltPercent: float) -> int:
-	for objOrder: DeliveryOrder in arrOrders:
-		if objOrder != null:
-			objOrder.fltQuality = maxf(objOrder.fltQuality - fltPercent, 0.0)
-	return carried()
+## A crash: a pizza loses this much (percent), other goods their own share of it (CargoItem.fltDamage). Returns what that did, in words, or "".
+func spoil(fltPercent: float, objHit: VehicleHit) -> String:
+	if carried() == 0:
+		return ""
+	var bolPizzas: bool = arrOrders.any(func(objOrder: DeliveryOrder) -> bool: return objOrder != null and objOrder.resItem.fltDamage == 1.0)
+	var arrOut: Array[String] = []
+	if bolPizzas:
+		arrOut.append("pizza -%.0f%%" % fltPercent if arrOrders.all(func(objOrder: DeliveryOrder) -> bool: return objOrder == null or objOrder.units() == 1) else "food -%.0f%%" % fltPercent)
+	for objLost: DeliveryOrder in _harm_all(fltPercent, objHit, false):
+		arrOut.append("%s ruined" % objLost.what())
+	return ", ".join(arrOut)
+
+
+## A touch lighter than a crash: only what is fragile feels it.
+func touch(objHit: VehicleHit) -> void:
+	if fltTouch > 0.0 or objHit.fltHardness >= HitFeel.FLT_CRASH or not GameSettings.bolCrashPizzas:
+		return
+	fltTouch = MissionRunner.FLT_TOUCH_REST
+	for objLost: DeliveryOrder in _harm_all(0.0, objHit, true):
+		nodPlayer.say("That was one knock too many: the %s for %s is ruined" % [objLost.what(), objLost.objAddress.strAddress], 6.0)
+
+
+## Takes it off everything you carry, or only off what is fragile, and gives back the orders that are lost by it.
+func _harm_all(fltPercent: float, objHit: VehicleHit, bolOnlyFragile: bool) -> Array[DeliveryOrder]:
+	var arrLost: Array[DeliveryOrder] = []
+	for intI: int in range(arrOrders.size()):
+		var objOrder: DeliveryOrder = arrOrders[intI]
+		if objOrder == null or (bolOnlyFragile and objOrder.resItem.fltDamage <= 1.0):
+			continue
+		# Never less than a mere touch, for what is fragile.
+		if objOrder.harm(maxf(fltPercent, MissionRunner.touch_from(objHit)) if objOrder.resItem.fltDamage > 1.0 else fltPercent):
+			continue
+		arrLost.append(objOrder)
+		arrOrders[intI] = null
+		print("[CityDelivery] %s: %s lost, %.0f%% whole" % [objOrder.objAddress.strAddress, objOrder.what(), objOrder.fltQuality])
+		if nodWaypoint.target() == objOrder.objAddress:
+			nodWaypoint.clear()
+	if not arrLost.is_empty():
+		_head_on()
+	return arrLost
 
 
 func to_save() -> Array:
@@ -233,6 +278,7 @@ func shift_text() -> String:
 func _process(fltDelta: float) -> void:
 	if objLayout == null:
 		return
+	fltTouch -= fltDelta
 	if intTask >= 0 and WorkerThreadPool.is_task_completed(intTask):
 		WorkerThreadPool.wait_for_task_completion(intTask)
 		intTask = -1
@@ -308,7 +354,7 @@ func _deliver(intWhich: int) -> void:
 	intShiftDone += 1
 	if objOrder.is_late():
 		intShiftLate += 1
-	print("[CityDelivery] %s: %s, pizza %.0f%%, %d + %d credits, %s" % [objOrder.objAddress.strAddress, objOrder.left_text(), objOrder.fltQuality,
+	print("[CityDelivery] %s: %s, %s %.0f%%, %d + %d credits, %s" % [objOrder.objAddress.strAddress, objOrder.left_text(), objOrder.what(), objOrder.fltQuality,
 		vc2iPay.x, vc2iPay.y, strStanding])
 	if nodWaypoint.target() == objOrder.objAddress:
 		nodWaypoint.clear()
@@ -425,6 +471,8 @@ func pick() -> void:
 
 func _start(intCount: int, bolForYou: bool) -> void:
 	bolGo = bolForYou
+	if not bolForYou:
+		intMadeFor = room()
 	arrFound = []
 	var arrNews: Array[NewsEvent] = []
 	if nodNews != null:
@@ -438,15 +486,15 @@ func _start(intCount: int, bolForYou: bool) -> void:
 	for objOrder: DeliveryOrder in arrOffers + arrOrders:
 		if objOrder != null:
 			dicTaken[objOrder.objAddress.id()] = true
-	intTask = WorkerThreadPool.add_task(_work.bind(CityWaypoint.ready_layouts(nodStreamer), fltX, fltZ, intCount, randi(), dicTaken, arrNews, reach()), false, "Delivery orders")
+	intTask = WorkerThreadPool.add_task(_work.bind(CityWaypoint.ready_layouts(nodStreamer), fltX, fltZ, intCount, randi(), dicTaken, arrNews, reach(), room() - units() if bolForYou else room()), false, "Delivery orders")
 
 
 ## On a worker thread: arrFound is only read once the task is done.
 func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intCount: int, intRoll: int, dicTaken: Dictionary[String, bool],
-		arrNews: Array[NewsEvent], fltReach: float) -> void:
+		arrNews: Array[NewsEvent], fltReach: float, intRoom: int) -> void:
 	var arrOut: Array[DeliveryOrder] = []
 	for intI: int in range(intCount):
-		var objOrder: DeliveryOrder = _random_order(dicReady, fltX, fltZ, CitySettings.hash_ints([intRoll, intI]), dicTaken, arrNews, fltReach)
+		var objOrder: DeliveryOrder = _random_order(dicReady, fltX, fltZ, CitySettings.hash_ints([intRoll, intI]), dicTaken, arrNews, fltReach, intRoom)
 		if objOrder == null:
 			break
 		dicTaken[objOrder.objAddress.id()] = true
@@ -457,7 +505,7 @@ func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: floa
 ## An order for an address you can get to by road, from a few tries at random spots; null if there is
 ## none round here.
 func _random_order(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intRoll: int, dicTaken: Dictionary[String, bool],
-		arrNews: Array[NewsEvent], fltReach: float) -> DeliveryOrder:
+		arrNews: Array[NewsEvent], fltReach: float, intRoom: int) -> DeliveryOrder:
 	for intTry: int in range(INT_TRIES):
 		var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
 		var fltOut: float = lerpf(minf(resSettings.fltNear, fltReach), fltReach, CitySettings.rand01([intRoll, intTry, 2]))
@@ -485,6 +533,8 @@ func _random_order(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fl
 		objOrder.fltRoad = fltRoad
 		objOrder.intPay = resSettings.pay_for(fltRoad)
 		objOrder.fltLimit = resSettings.time_for(fltRoad)
+		if objCritic == null: # The critic wants a pizza.
+			resSettings.fill(objOrder, arrGoods, intRoom, CitySettings.rand01([intRoll, intTry, 6]), CitySettings.rand01([intRoll, intTry, 7]))
 		_mark(objOrder, arrNews)
 		return objOrder
 	return null
@@ -521,17 +571,19 @@ func _finish() -> void:
 		if arrFound.is_empty():
 			print("[CityDelivery] Nowhere near enough for the critic's order")
 			return
+	elif not bolGo and intMadeFor != room():
+		return # You have changed vehicles since: others, in a moment.
 	if arrFound.is_empty():
 		fltWait = FLT_NONE
 		if bolGo:
 			nodPlayer.say("No addresses near here", 4.0)
 		return
 	for objOrder: DeliveryOrder in arrFound:
-		print("[CityDelivery] Order: %s (%s) at %.1f, %.1f, %.0f m, %d credits, %s" % [objOrder.objAddress.strAddress, objOrder.objAddress.id(),
+		print("[CityDelivery] Order: %s to %s (%s) at %.1f, %.1f, %.0f m, %d credits, %s" % [objOrder.what(), objOrder.objAddress.strAddress, objOrder.objAddress.id(),
 			objOrder.objAddress.fltX, objOrder.objAddress.fltZ, objOrder.fltRoad, objOrder.intPay, DeliveryOrder.time_text(objOrder.fltLimit)])
 		if not bolGo:
 			arrOffers.append(objOrder)
-		elif has_room(objOrder.resItem.intUnits):
+		elif has_room(objOrder.units()):
 			_carry(objOrder)
 			nodWaypoint.go_to(objOrder.objAddress)
 			nodPlayer.say("Deliver to %s, %s" % [objOrder.objAddress.strAddress, objOrder.objAddress.strDistrict], 12.0)

@@ -72,7 +72,7 @@ static func _job_problems(resMission: Mission, arrOut: Array[String]) -> void:
 	var bolDeliver: bool = resMission.intJob == Mission.Job.DELIVER
 	if resMission.strAsk.strip_edges() == "":
 		arrOut.append("Nobody says anything on the phone: write what they ask (Words).")
-	if bolDeliver and (resMission.strOne.strip_edges() == "" or (resMission.intStops > 1 and resMission.strMany.strip_edges() == "")):
+	if bolDeliver and (resMission.strOne.strip_edges() == "" or (resMission.intStops * resMission.intAtEach > 1 and resMission.strMany.strip_edges() == "")):
 		arrOut.append("What you carry has no name.")
 	if bolDeliver and resMission.intEnough > resMission.intStops:
 		arrOut.append("%d have to be there, but there are only %d." % [resMission.intEnough, resMission.intStops])
@@ -84,8 +84,8 @@ static func _job_problems(resMission: Mission, arrOut: Array[String]) -> void:
 			arrOut.append("%s can't be lent: of what swims or flies only the game's own can." % resRecipe.strName)
 	if resMission.intLend == CityPlayer.Mode.JETSKI and not (resMission.bolFlood or _news_all(resMission, "bolFlood")) and resMission.bolOnIt:
 		arrOut.append("It only counts on the jetski, but nothing floods the streets there.")
-	if resMission.lends() and resMission.bolOnIt and bolDeliver and resMission.intUnits > 0 and room_of(resMission) < resMission.intUnits * resMission.intStops:
-		arrOut.append("What you carry needs %d units of room, but the %s has %d." % [resMission.intUnits * resMission.intStops, resMission.lent_name(), room_of(resMission)])
+	if resMission.lends() and resMission.bolOnIt and bolDeliver and room_of(resMission) < resMission.units_needed(resMission.intStops):
+		arrOut.append("What you carry needs %d units of room, but the %s has %d." % [resMission.units_needed(resMission.intStops), resMission.lent_name(), room_of(resMission)])
 	if bolDeliver and resMission.intWhere == Mission.Where.ROOFS and resMission.lends() and resMission.bolOnIt and resMission.intLend != CityPlayer.Mode.MICROLIGHT:
 		arrOut.append("Only the microlight gets to the roofs, but it only counts on the %s." % resMission.lent_name())
 	if resMission.intJob == Mission.Job.KNOCK and resMission.fltCaused <= 0.0:
@@ -126,8 +126,8 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("The drains are only there with \"Sewers\" on, on the title screen. Without them it goes to doors.")
 	if resMission.intStanding > 0 and resMission.has_job() and resMission.intFaction < 0 and resMission.intPickup != Mission.Pickup.THEIR_DOOR:
 		arrOut.append("Nobody in particular asks, so nobody likes you better for it. Pick a faction, or start at the door of whoever asks.")
-	if resMission.has_job() and resMission.intJob == Mission.Job.DELIVER and not resMission.lends() and resMission.intUnits * resMission.intStops > 4:
-		arrOut.append("It takes %d units of room, and a bicycle has 4. Lend a vehicle with room for it, perhaps." % (resMission.intUnits * resMission.intStops))
+	if resMission.has_job() and resMission.intJob == Mission.Job.DELIVER and not resMission.lends() and resMission.units_needed(resMission.intStops) > 4:
+		arrOut.append("It takes %d units of room, and a bicycle has 4. It only comes while you ride something with room for it, unless you lend one." % resMission.units_needed(resMission.intStops))
 	if resMission.intJob == Mission.Job.KNOCK and not resMission.lends():
 		arrOut.append("On a bicycle there is little to knock about. Lend something heavy, perhaps.")
 	if resMission.has_job() and resMission.reward_text(true) == "their thanks" and not resMission.bolLikeStops:
@@ -196,7 +196,7 @@ static func _job(resMission: Mission) -> String:
 		strOut = "The job: start %s and knock %d cars and street things about in the area" % ["where you are" if resMission.intPickup == Mission.Pickup.NOTHING else "at %s" % strFrom, resMission.intKnocks]
 	else:
 		var strTo: String = ["doors in the area", "roofs in the area", "the drains under it", "doors %.0f to %.0f m away" % [resMission.vc2ToFar.x, resMission.vc2ToFar.y]][resMission.intWhere]
-		strOut = "The job: take %s from %s to %s" % [resMission.cargo_text(resMission.intStops) if resMission.intStops > 1 else "the %s" % resMission.strOne, strFrom, strTo if resMission.intStops > 1 else strTo.replace("doors", "a door").replace("roofs", "a roof")]
+		strOut = "The job: take %s from %s to %s" % [resMission.cargo_text(resMission.intStops) if resMission.intStops * resMission.intAtEach > 1 else "the %s" % resMission.strOne, strFrom, strTo if resMission.intStops > 1 else strTo.replace("doors", "a door").replace("roofs", "a roof")]
 		if resMission.intEnough < resMission.intStops:
 			strOut += "; %d in time is enough" % resMission.intEnough
 	strOut += ", in %s." % (DeliveryOrder.time_text(resMission.fltMinutes * 60.0) if resMission.fltMinutes > 0.0 else "a time that goes by how far it is")

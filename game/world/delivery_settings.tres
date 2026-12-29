@@ -9,6 +9,7 @@ intMostOffers = 8
 fltNear = 250.0
 fltFar = 1500.0
 fltStaleMinutes = 4.0
+fltGoods = 0.4
 fltTimeBase = 90.0
 fltTimeSpeed = 6.0
 fltWarning = 60.0

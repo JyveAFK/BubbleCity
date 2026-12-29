@@ -58,7 +58,7 @@ func heat() -> float:
 	var fltAll: float = 0.0
 	var intCount: int = 0
 	for objOrder: DeliveryOrder in nodDelivery.arrOrders:
-		if objOrder != null:
+		if objOrder != null and objOrder.resItem.bolCools:
 			fltAll += objOrder.fltQuality
 			intCount += 1
 	return resSettings.steam_share(fltAll / float(intCount)) if intCount > 0 else 0.0
