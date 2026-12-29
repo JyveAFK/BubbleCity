@@ -190,6 +190,25 @@ intOrders = 2
 fltShare = 0.9
 bolLockdown = true
 
+[sub_resource type="Resource" id="riot"]
+script = ExtResource("2_kind")
+strId = "riot"
+fltWeight = 0.7
+strShort = "Riot"
+strTitle = "Riots round {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.0
+vc2LastsMinutes = Vector2(70, 110)
+strBanner = "Streets blocked. Stay out, or get over it."
+strWhat = "Rioters have shut every street into {place} with barriers and fires. No car gets in, but a bike fits past at the kerb. The people at the top of the towers can't get out to eat."
+intReach = 0
+vc2Far = Vector2(300, 2200)
+fltTraffic = 0.3
+fltPay = 1.5
+bolLockdown = true
+strSign = "NO WAY IN"
+bolFires = true
+
 [sub_resource type="Resource" id="blackout"]
 script = ExtResource("2_kind")
 strId = "blackout"
@@ -236,5 +255,5 @@ fltWind = 9.0
 
 [resource]
 script = ExtResource("1_settings")
-arrKinds = Array[ExtResource("2_kind")]([SubResource("late_match"), SubResource("jam"), SubResource("closed_bridge"), SubResource("fuel_shortage"), SubResource("rival_closed"), SubResource("food_critic"), SubResource("checkpoints"), SubResource("subway_strike"), SubResource("street_race"), SubResource("festival"), SubResource("turf_dispute"), SubResource("lockdown"), SubResource("blackout"), SubResource("flash_flood"), SubResource("high_winds")])
+arrKinds = Array[ExtResource("2_kind")]([SubResource("late_match"), SubResource("jam"), SubResource("closed_bridge"), SubResource("fuel_shortage"), SubResource("rival_closed"), SubResource("food_critic"), SubResource("checkpoints"), SubResource("subway_strike"), SubResource("street_race"), SubResource("festival"), SubResource("turf_dispute"), SubResource("lockdown"), SubResource("riot"), SubResource("blackout"), SubResource("flash_flood"), SubResource("high_winds")])
 sndChime = ExtResource("3_chime")

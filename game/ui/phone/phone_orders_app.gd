@@ -3,7 +3,7 @@ extends PhoneApp
 ## The phone's orders: the ones you carry, with the time left, the pizza and what they pay now, and a
 ## Go button that sets the way there; and at your pizza place the ones waiting, with a Take button.
 ## At the pizza place each has an arrow with the rough way there from it (DirectionArrow), to see which go together.
-## An odd request (OddRequests) has a card of its own above the rest. With the mindflayers' foresight you see the waiting orders
+## A vehicle mission (VehicleMissions) and an odd request (OddRequests) each have a card of their own (PhoneErrandCard) above the rest. With the mindflayers' foresight you see the waiting orders
 ## anywhere, but still take them there.
 ## The list scrolls when the news brings more orders than usual. Away from it, how far it is and the way back. The orders themselves are CityDelivery's.
 
@@ -20,18 +20,16 @@ var nodWaitingTitle: Label
 var nodNote: Label
 var nodGoHome: Button
 var nodRequests: OddRequests
-## The odd request: its card, words, what it is about now, and its two buttons.
-var nodOdd: PanelContainer
-var nodOddWords: Label
-var nodOddState: Label
-var nodOddYes: Button
-var nodOddNo: Button
+var nodMissions: VehicleMissions
+var nodOdd: PhoneErrandCard
+var nodMission: PhoneErrandCard
 ## Each row: [card, first line, second line, button, arrow, third line (only when it says something)].
 var arrBag: Array[Array] = []
 var arrWaiting: Array[Array] = []
 
 
-func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodCameraIn: Node3D, nodRequestsIn: OddRequests) -> void:
+func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodCameraIn: Node3D, nodRequestsIn: OddRequests, nodMissionsIn: VehicleMissions) -> void:
+	nodMissions = nodMissionsIn
 	nodRequests = nodRequestsIn
 	strName = "Orders"
 	nodDelivery = nodDeliveryIn
@@ -52,7 +50,12 @@ func _ready() -> void:
 	nodCredits = CityPhone.line("", 18)
 	add_child(nodCredits)
 	add_child(nodScroll)
-	_make_odd()
+	nodMission = PhoneErrandCard.new()
+	nodMission.setup(_mission_yes, _mission_no)
+	nodList.add_child(nodMission)
+	nodOdd = PhoneErrandCard.new()
+	nodOdd.setup(_odd_yes, _odd_no)
+	nodList.add_child(nodOdd)
 	nodBagTitle = CityPhone.line("", 15)
 	nodList.add_child(nodBagTitle)
 	for intI: int in range(nodDelivery.objKit.resSettings.most_carry()):
@@ -69,52 +72,40 @@ func _ready() -> void:
 	add_child(nodGoHome)
 
 
-func _make_odd() -> void:
-	nodOdd = PanelContainer.new()
-	var resFace: StyleBoxFlat = CityPhone.box(Color(1.0, 1.0, 1.0, 0.1), Ui.COL_ACCENT, 12.0)
-	resFace.set_border_width_all(2)
-	nodOdd.add_theme_stylebox_override("panel", resFace)
-	nodOdd.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nodList.add_child(nodOdd)
-	var nodColumn: VBoxContainer = VBoxContainer.new()
-	nodColumn.add_theme_constant_override("separation", 4)
-	nodOdd.add_child(nodColumn)
-	nodColumn.add_child(CityPhone.line("Odd request", 17))
-	nodOddWords = Ui.text("", 15)
-	nodOddWords.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nodOddWords.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nodColumn.add_child(nodOddWords)
-	nodOddState = Ui.text("", 14)
-	nodOddState.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nodOddState.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nodColumn.add_child(nodOddState)
-	var nodButtons: HBoxContainer = HBoxContainer.new()
-	nodButtons.add_theme_constant_override("separation", 6)
-	nodColumn.add_child(nodButtons)
-	nodOddYes = CityPhone.button("", _odd_yes)
-	nodOddNo = CityPhone.button("", _odd_no)
-	for nodButton: Button in [nodOddYes, nodOddNo]:
-		nodButton.custom_minimum_size = Vector2(0.0, 40.0)
-		nodButton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nodButtons.add_child(nodButton)
-
-
 func _refresh_odd() -> void:
 	nodOdd.visible = nodRequests.intState != OddRequests.State.NONE
 	if not nodOdd.visible:
 		return
-	nodOddWords.text = nodRequests.words()
 	var objTo: CityAddresses.Address = nodRequests.door()
 	if nodRequests.intState == OddRequests.State.SHOWN:
-		nodOddState.text = "Fetch the %s from %s, take it on from there, and there is something odd in it for you." % [nodRequests.trinket().strParcel, objTo.strAddress]
-		nodOddYes.text = "I'll do it"
-		nodOddYes.disabled = false
-		nodOddNo.text = "No thanks"
+		nodOdd.ask("Odd request", nodRequests.words(), "Fetch the %s from %s, take it on from there, and there is something odd in it for you." % [nodRequests.trinket().strParcel, objTo.strAddress])
 		return
-	nodOddState.text = "%s\n%s %s" % [nodRequests.line(), "To" if nodRequests.intState == OddRequests.State.BRING else "At", objTo.strAddress]
-	nodOddYes.disabled = nodWaypoint.target() == objTo
-	nodOddYes.text = "Going" if nodOddYes.disabled else "Go"
-	nodOddNo.text = "Give up"
+	nodOdd.follow("Odd request", nodRequests.words(), "%s\n%s %s" % [nodRequests.line(), "To" if nodRequests.intState == OddRequests.State.BRING else "At", objTo.strAddress],
+		nodWaypoint.target() == objTo)
+
+
+func _refresh_mission() -> void:
+	nodMission.visible = nodMissions.intState != VehicleMissions.State.NONE
+	if not nodMission.visible:
+		return
+	if nodMissions.intState == VehicleMissions.State.OFFERED:
+		nodMission.ask(nodMissions.title(), nodMissions.words(), nodMissions.terms())
+		return
+	var objTo: CityAddresses.Address = nodMissions.target()
+	nodMission.follow(nodMissions.title(), nodMissions.words(), "%s\nNext: %s" % [nodMissions.terms(), objTo.strAddress if objTo != null else ""], objTo == null or nodWaypoint.target() == objTo)
+
+
+func _mission_yes() -> void:
+	if nodMissions.intState == VehicleMissions.State.OFFERED:
+		nodMissions.accept()
+	elif nodMissions.intState != VehicleMissions.State.NONE:
+		nodWaypoint.go_to(nodMissions.target())
+	refresh()
+
+
+func _mission_no() -> void:
+	nodMissions.refuse()
+	refresh()
 
 
 func _odd_yes() -> void:
@@ -162,12 +153,13 @@ func _row(strButton: String, cbOnPress: Callable) -> Array:
 	return [nodCard, nodFirst, nodSecond, nodButton, nodArrow, nodThird]
 
 
-## A mark on the button while a request waits for an answer.
+## A mark on the button while a request or mission waits for an answer.
 func tab_text() -> String:
-	return "%s !" % strName if nodRequests.intState == OddRequests.State.SHOWN else strName
+	return "%s !" % strName if nodRequests.intState == OddRequests.State.SHOWN or nodMissions.intState == VehicleMissions.State.OFFERED else strName
 
 
 func refresh() -> void:
+	_refresh_mission()
 	_refresh_odd()
 	nodCredits.text = "%d credits  ·  %d this shift" % [nodDelivery.intCredits, nodDelivery.intShiftCredits]
 	nodBagTitle.text = "%s, %s: you carry %d of %d" % [CityPlayer.title_of(nodDelivery.objKit.intRiding), nodDelivery.objKit.resBox.strName.to_lower(), nodDelivery.carried(), nodDelivery.room()]

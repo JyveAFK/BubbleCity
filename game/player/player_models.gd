@@ -105,7 +105,7 @@ static func jetski() -> Node3D:
 	_box(nodRoot, "Deck", Vector3(0.0, 0.26, 0.2), Vector3(0.86, 0.18, 2.24), COL_JETSKI)
 	# The bow: narrower and tipped up.
 	for fltSide: float in [-1.0, 1.0]:
-		var nodCheek: MeshInstance3D = _box(nodRoot, "Bow", Vector3(fltSide * 0.2, 0.2, -1.12), Vector3(0.42, 0.34, 0.95), COL_JETSKI)
+		var nodCheek: MeshInstance3D = _box(nodRoot, "BowL" if fltSide < 0.0 else "BowR", Vector3(fltSide * 0.2, 0.2, -1.12), Vector3(0.42, 0.34, 0.95), COL_JETSKI)
 		nodCheek.rotation = Vector3(0.2, fltSide * 0.3, 0.0)
 	var nodHood: MeshInstance3D = _box(nodRoot, "Hood", Vector3(0.0, 0.5, -0.62), Vector3(0.52, 0.34, 0.9), COL_JACKET)
 	nodHood.rotation = Vector3(-0.35, 0.0, 0.0)
@@ -319,6 +319,14 @@ static func fit_box(nodModel: Node3D, resBox: PizzaBox) -> void:
 			_box(nodBox, "Band", Vector3(0.0, fltUp * vc3Size.y, 0.0), Vector3(vc3Size.x + 0.02, vc3Size.y * 0.16, vc3Size.z + 0.02), COL_BAND, 0.6)
 	for nodBand: Node in nodBox.find_children("Band*", "", false, false):
 		(nodBand as MeshInstance3D).visible = resBox.bolBands
+
+
+## Paints a placeholder from a mission (VehicleMissions) in a faction's colours and pattern, or back in its own (-1).
+static func fit_livery(nodModel: Node3D, intFaction: int) -> void:
+	for strPart: String in ["Hull", "Nose", "Hood", "Deck", "BowL", "BowR"]:
+		for nodEach: Node in nodModel.find_children(strPart, "MeshInstance3D", true, false):
+			if (nodEach as MeshInstance3D).mesh is BoxMesh:
+				(nodEach as MeshInstance3D).material_override = TrinketLooks.cloth(intFaction) if intFaction >= 0 else null
 
 
 # ---------------------------------------------------------------- parts

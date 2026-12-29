@@ -204,7 +204,7 @@ func _place_beam() -> void:
 	# A little out from the wall, so it stands on the pavement.
 	var fltX: float = objTarget.fltX + float(objTarget.vc2Out.x) * 1.5
 	var fltZ: float = objTarget.fltZ + float(objTarget.vc2Out.y) * 1.5
-	nodBeam.position = Vector3(nodOrigin.scene_x(fltX), CityGen.ground_height(fltX, fltZ) - 0.1, nodOrigin.scene_z(fltZ))
+	nodBeam.position = Vector3(nodOrigin.scene_x(fltX), CityGen.ground_height(fltX, fltZ) + objTarget.fltRise - 0.1, nodOrigin.scene_z(fltZ))
 	nodBeam.visible = true
 
 

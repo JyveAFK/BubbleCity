@@ -306,6 +306,32 @@ func start_now(resKind: NewsKind) -> void:
 	arrEvents.append(objEvent)
 
 
+## Brings news of one of these kinds (NewsKind.strId), to start between two moments on the clock and be over by a third, unless some
+## is coming in that time already. False if there is no room for it.
+func bring(arrIds: Array[String], fltEarliest: float, fltLatest: float, fltOver: float) -> bool:
+	for objEvent: NewsEvent in arrEvents:
+		if arrIds.has(objEvent.resKind.strId) and objEvent.fltFrom < fltOver:
+			return true
+	var arrKinds: Array[NewsKind] = []
+	for resKind: NewsKind in resSettings.arrKinds:
+		if resKind.bolOn and arrIds.has(resKind.strId) and not (resKind.bolJam and GameSettings.intTraffic == 0):
+			arrKinds.append(resKind)
+	for intTry: int in range(20):
+		if arrKinds.is_empty():
+			return false
+		var objNew: NewsEvent = NewsEvent.new()
+		objNew.resKind = arrKinds[randi() % arrKinds.size()]
+		objNew.intRoll = randi()
+		objNew.fltFrom = randf_range(fltEarliest, fltLatest)
+		objNew.fltTo = objNew.fltFrom + randf_range(objNew.resKind.vc2LastsMinutes.x, objNew.resKind.vc2LastsMinutes.y) * minute()
+		objNew.fltSaid = maxf(objNew.fltFrom - objNew.resKind.fltNoticeMinutes * minute(), now())
+		if objNew.fltTo <= fltOver and _is_clear(objNew, arrEvents):
+			arrEvents.append(objNew)
+			print("[News] Also tonight: %s, %s to %s" % [objNew.short_name(), time_text(objNew.fltFrom), time_text(objNew.fltTo)])
+			return true
+	return false
+
+
 # ---------------------------------------------------------------- the night's plan
 
 ## Picks the night's events. Those already over by now (a saved game) are left out.
