@@ -4,8 +4,9 @@ extends Control
 ## with km ("1000km, -20km"), or a cell id "cell 12, -3", then Enter. Emits teleport_to with
 ## world metres (64-bit floats); Esc or Cancel closes it.
 ##
-## With World's bolDebugTools on (add_finder), a row to find the nearest airport, skyport,
+## With World's bolDebugTools on (add_finder), a list to find the nearest airport, skyport,
 ## golf course, beach, landmark, service station or mountain road (CityFinder) and fill its coordinates in; Go then takes you there.
+## Type in the box over its list to narrow that down; Enter there looks for the one picked, and Enter again goes.
 
 signal teleport_to(fltX: float, fltZ: float)
 signal teleport_to_cell(vc2iCell: Vector2i)
@@ -19,9 +20,13 @@ var fltFromX: float = 0.0
 var fltFromZ: float = 0.0
 
 var _objLayout: CityLayout
-var _nodFindRow: HBoxContainer
+var _nodFindPart: VBoxContainer
+var _nodFilter: LineEdit
+var _nodKinds: ItemList
 var _nodFind: Button
+## What is picked in the list, as CityFinder numbers it, or -1; and what is being looked for.
 var _intWhat: int = 0
+var _intAsked: int = 0
 var _objFinder: CityFinder
 var _intTask: int = -1
 ## The search's answer, written by the worker and read once its task is done.
@@ -45,10 +50,10 @@ func _ready() -> void:
 	nodNote = Ui.text("", 16)
 	nodNote.add_theme_color_override("font_color", Ui.COL_EDGE)
 	nodColumn.add_child(nodNote)
-	_nodFindRow = HBoxContainer.new()
-	_nodFindRow.add_theme_constant_override("separation", 12)
-	_nodFindRow.hide()
-	nodColumn.add_child(_nodFindRow)
+	_nodFindPart = VBoxContainer.new()
+	_nodFindPart.add_theme_constant_override("separation", 8)
+	_nodFindPart.hide()
+	nodColumn.add_child(_nodFindPart)
 	var nodButtons: HBoxContainer = HBoxContainer.new()
 	nodButtons.add_theme_constant_override("separation", 12)
 	var nodGo: Button = Ui.button("Go", _submit, 44.0)
@@ -61,24 +66,69 @@ func _ready() -> void:
 	hide()
 
 
-## Debug: adds the "Find nearest" row.
+## Debug: adds the "Find nearest" list, with a box to narrow it down.
 func add_finder(objLayoutIn: CityLayout) -> void:
 	_objLayout = objLayoutIn
-	var nodWhat: OptionButton = Ui.options(CityFinder.names(), 0, func(intItem: int) -> void: _intWhat = intItem)
-	nodWhat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_nodFindRow.add_child(nodWhat)
+	var nodRow: HBoxContainer = HBoxContainer.new()
+	nodRow.add_theme_constant_override("separation", 12)
+	_nodFindPart.add_child(nodRow)
+	_nodFilter = LineEdit.new()
+	_nodFilter.placeholder_text = "Type to narrow the list, e.g. golf"
+	_nodFilter.clear_button_enabled = true
+	_nodFilter.keep_editing_on_text_submit = true
+	_nodFilter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_nodFilter.text_changed.connect(_narrow)
+	_nodFilter.text_submitted.connect(func(strText: String) -> void:
+		_narrow(strText)
+		_start_find())
+	nodRow.add_child(_nodFilter)
 	_nodFind = Ui.button("Find nearest", _start_find, 44.0)
-	_nodFindRow.add_child(_nodFind)
-	_nodFindRow.show()
+	nodRow.add_child(_nodFind)
+	_nodKinds = ItemList.new()
+	_nodKinds.custom_minimum_size = Vector2(0, 200)
+	_nodKinds.item_selected.connect(func(intRow: int) -> void: _intWhat = _nodKinds.get_item_metadata(intRow))
+	_nodKinds.item_activated.connect(func(_intRow: int) -> void: _start_find())
+	_nodFindPart.add_child(_nodKinds)
+	_narrow("")
+	_nodFindPart.show()
+
+
+## Lists only the kinds with every typed word in their name, in any order. What was picked stays picked
+## while it is still there; otherwise the first one is.
+func _narrow(strTyped: String) -> void:
+	var pckWords: PackedStringArray = strTyped.to_lower().split(" ", false)
+	var arrNames: Array[String] = CityFinder.names()
+	var intPick: int = 0
+	_nodKinds.clear()
+	for intKind: int in range(arrNames.size()):
+		var strName: String = arrNames[intKind].to_lower()
+		var bolFits: bool = true
+		for strWord: String in pckWords:
+			bolFits = bolFits and strName.contains(strWord)
+		if not bolFits:
+			continue
+		var intRow: int = _nodKinds.add_item(arrNames[intKind])
+		_nodKinds.set_item_metadata(intRow, intKind)
+		if intKind == _intWhat:
+			intPick = intRow
+	var bolAny: bool = _nodKinds.item_count > 0
+	_intWhat = _nodKinds.get_item_metadata(intPick) if bolAny else -1
+	if bolAny:
+		_nodKinds.select(intPick)
+		_nodKinds.ensure_current_is_visible.call_deferred()
+	_nodFind.disabled = not bolAny or _intTask >= 0
+	if _intTask < 0:
+		nodNote.text = "" if bolAny else "Nothing in the list is called that"
 
 
 func _start_find() -> void:
-	if _intTask >= 0:
+	if _intTask >= 0 or _intWhat < 0:
 		return
 	_nodFind.disabled = true
 	nodNote.text = "Looking..."
+	_intAsked = _intWhat
 	_objFinder = CityFinder.new()
-	_intTask = WorkerThreadPool.add_task(_find.bind(_objFinder, _intWhat, fltFromX, fltFromZ), false, "Find nearest")
+	_intTask = WorkerThreadPool.add_task(_find.bind(_objFinder, _intAsked, fltFromX, fltFromZ), false, "Find nearest")
 
 
 ## On a worker thread.
@@ -91,15 +141,16 @@ func _process(_fltDelta: float) -> void:
 		return
 	WorkerThreadPool.wait_for_task_completion(_intTask)
 	_intTask = -1
-	_nodFind.disabled = false
+	_nodFind.disabled = _intWhat < 0
 	if _objFinder.bolStop:
 		nodNote.text = ""
 		return
 	if _arrFound.is_empty():
-		nodNote.text = "This map has no beaches" if _intWhat == CityFinder.INT_BEACH and not _objLayout.objBeach.enabled() else "None found within reach"
+		nodNote.text = "This map has no beaches" if _intAsked == CityFinder.INT_BEACH and not _objLayout.objBeach.enabled() else "None found within reach"
 		return
 	nodEntry.text = "%.0f, %.0f" % [_arrFound[1], _arrFound[2]]
 	nodNote.text = "%s, %.1f km away. Press Go." % [_arrFound[0], float(_arrFound[3]) / 1000.0]
+	nodEntry.grab_focus()
 	print("[TeleportPopup] Nearest: %s at %.0f, %.0f" % [_arrFound[0], _arrFound[1], _arrFound[2]])
 
 

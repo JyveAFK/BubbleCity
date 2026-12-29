@@ -1243,7 +1243,8 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - **A skyport** is 160 by 120 m inside one district: three landing pads, a small terminal, a fence, one gate.
 - **Maps**: the ground, runway and buildings are drawn, with the name on a gold diamond.
 - **Find nearest** (debug): with `bolDebugTools` ticked on the World node, the teleport card (T) can look for
-  the nearest airport, skyport, golf course, beach or any landmark and fill in the coordinates.
+  the nearest airport, skyport, golf course, beach or any landmark and fill in the coordinates. Typing in the box over the
+  list narrows it down (every word typed must be in the name).
 
 **Golf courses** (Jyve, 2026-12-28; `city_golf.gd`, `city_golf_mesh.gd`, placed by `city_airports.gd`; tested in Godot in the cloud):
 
