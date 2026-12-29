@@ -170,6 +170,9 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var intAirportCells: int = 1000
 ## About one skyport in this many districts (25 or more). 0: none.
 @export var intSkyportCells: int = 200
+## About one golf course in this many districts (64 or more; fewer where no place fits). Each takes two or
+## three districts (CityGolf). 0: none.
+@export var intGolfCells: int = 200
 ## Share of the highways that run through open land that have a service station beside them
 ## (CityCountry; needs bolRamps, none in a walled city). 0: none.
 @export_range(0.0, 1.0, 0.01) var fltServiceStations: float = 0.35

@@ -671,6 +671,7 @@ static func carve(objData: CityCellData, arrPolys: Array[PackedVector2Array]) ->
 	if objData.objSewer != null:
 		arrCuts.append_array(objData.objSewer.arrEntrances)
 	arrCuts.append_array(objData.arrSubwayHoles)
+	arrCuts.append_array(objData.arrSiteHoles)
 	if arrCuts.is_empty():
 		return arrPolys
 	var arrOut: Array[PackedVector2Array] = arrPolys

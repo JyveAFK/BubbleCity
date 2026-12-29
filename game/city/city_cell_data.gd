@@ -430,6 +430,9 @@ var arrLowRamps: Array[PackedVector2Array] = []
 ## Airports and skyports (M6) that are in this district or keep its buildings low
 ## (CityAirports.Site; Site.dicCells says which are in it).
 var arrLowSites: Array = []
+## Holes in the ground where something lays its own instead (a golf course): CitySewer.Entrance, only
+## for its rectangle.
+var arrSiteHoles: Array = []
 ## Kerbed ground under and beside the decks (any shape, inside the cell), and which of them
 ## is grass (1) rather than paving (0).
 var arrVerges: Array[PackedVector2Array] = []

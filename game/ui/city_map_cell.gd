@@ -20,6 +20,7 @@ const COL_PARK: Color = Color(0.12, 0.27, 0.15)
 const COL_PIER: Color = Color(0.45, 0.45, 0.46)
 const COL_BEACH: Color = Color(0.62, 0.55, 0.38)
 const COL_AIRPORT: Color = Color(0.1, 0.2, 0.13)
+const COL_FAIRWAY: Color = Color(0.24, 0.45, 0.24)
 const COL_RUNWAY: Color = Color(0.72, 0.74, 0.78)
 const COL_APRON: Color = Color(0.36, 0.37, 0.4)
 const COL_BUILDING: Color = Color(0.95, 0.75, 0.45)
@@ -124,7 +125,9 @@ func _airports(objData: CityCellData) -> void:
 			continue
 		var vc2H: Vector2 = objSite.vc2Half
 		_site_box(objData, objSite, -vc2H.x, vc2H.x, -vc2H.y, vc2H.y, COL_AIRPORT)
-		if objSite.intKind == CityAirports.Kind.AIRPORT:
+		if objSite.intKind == CityAirports.Kind.GOLF:
+			_golf(objData, objSite)
+		elif objSite.intKind == CityAirports.Kind.AIRPORT:
 			var fltRun: float = CityAirports.FLT_RUNWAY_HALF
 			var fltT: float = CityAirports.FLT_BUILDING_T
 			_site_box(objData, objSite, -fltRun, fltRun, CityAirportMesh.FLT_TAXI_T - 10.0, CityAirportMesh.FLT_TAXI_T + 10.0, COL_APRON)
@@ -140,6 +143,24 @@ func _airports(objData: CityCellData) -> void:
 		var vc2Mid: Vector2 = objSite.in_cell(objData, Vector2.ZERO)
 		if CityGeom.contains_convex(objData.pckPolygon, vc2Mid):
 			arrLandmarks.append([objSite.strName, vc2Mid])
+
+
+## A golf course's ponds, holes, cart paths and clubhouse.
+func _golf(objData: CityCellData, objSite: CityAirports.Site) -> void:
+	var objCourse: CityGolf = CityGolf.of(objSite)
+	for objPond: CityGolf.Oval in objCourse.arrPonds:
+		var pckPond: PackedVector2Array = PackedVector2Array()
+		for intI: int in range(12):
+			pckPond.append(objSite.in_cell(objData, objPond.vc2Mid + objPond.vc2Half * Vector2.RIGHT.rotated(TAU * float(intI) / 12.0)))
+		_fan(CityGeom.clip_convex(CityGeom.positive(pckPond), objData.pckPolygon), COL_WATER)
+	for objHole: CityGolf.Hole in objCourse.arrHoles:
+		for intI: int in range(2, objHole.pckLine.size() - 1):
+			_road_inside(objData, objSite.in_cell(objData, objHole.pckLine[intI]), objSite.in_cell(objData, objHole.pckLine[intI + 1]), CityGolf.FLT_FAIRWAY * 2.0, COL_FAIRWAY)
+	for pckPath: PackedVector2Array in objCourse.arrPaths:
+		for intI: int in range(pckPath.size() - 1):
+			_road_inside(objData, objSite.in_cell(objData, pckPath[intI]), objSite.in_cell(objData, pckPath[intI + 1]), CityGolf.FLT_PATH, COL_APRON)
+	var fltClub: float = CityGolf.FLT_CLUB_AT
+	_site_box(objData, objSite, fltClub - CityGolf.VC2_CLUB.x * 0.5, fltClub + CityGolf.VC2_CLUB.x * 0.5, CityGolf.FLT_CLUB_FRONT - CityGolf.VC2_CLUB.y, CityGolf.FLT_CLUB_FRONT, COL_BUILDING)
 
 
 ## A rectangle in a site's own frame, cut to this district.

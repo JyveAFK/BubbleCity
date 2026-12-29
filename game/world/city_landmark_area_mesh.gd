@@ -56,6 +56,8 @@ static func build(objData: CityCellData, objLot: CityCellData.Lot, objSlabs: Cit
 	CityBuildings._plinth(objLot.pckPolygon, fltLevel, objBig)
 	objCol.prism(objLot.pckPolygon, -CityBuildings.FLT_SOLID_FOOT, CityLandmarkMesh.Y_SLAB + 0.07, Color.WHITE, Color.WHITE, false, 0.0)
 	match objLot.intPart:
+		CityLandmarkAreas.Part.CLUBHOUSE:
+			CityGolfMesh.clubhouse(objSite)
 		CityLandmarkAreas.Part.TIMBER_HOUSE:
 			_timber_house(objSite)
 		CityLandmarkAreas.Part.SLUM_TOWER:

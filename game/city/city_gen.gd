@@ -30,7 +30,7 @@ static func cell_size() -> float:
 
 
 ## The ground's height (metres) at world x, z: 0 until the world loads, then the region's
-## ground plus hills (CityTerrainSettings), levelled for airports. Safe on worker threads.
+## ground plus hills (CityTerrainSettings), levelled for airports and shaped for golf courses. Safe on worker threads.
 static func ground_height(fltX: float, fltZ: float) -> float:
 	var fltNatural: float = natural_height(fltX, fltZ)
 	if objTerrain == null or objLayout == null:
@@ -66,13 +66,14 @@ static func mountain_lake_at(fltX: float, fltZ: float, fltMargin: float = 0.0) -
 
 
 ## The surface height (metres) of the water at world x, z: the sea and lakes at the region's water
-## level, the mountain lakes at their own; NAN on land.
+## level, the mountain lakes and golf courses' ponds at their own; NAN on land.
 static func water_height(fltX: float, fltZ: float) -> float:
 	if objLayout == null:
 		return NAN
 	if objLayout.objRegion.is_water(fltX, fltZ):
 		return objLayout.objRegion.resPreset.fltWaterLevel
-	return mountain_lake_at(fltX, fltZ)
+	var fltPond: float = objLayout.objAirports.pond_at(fltX, fltZ)
+	return fltPond if not is_nan(fltPond) else mountain_lake_at(fltX, fltZ)
 
 
 ## A people's values (CityPeople.Kind): null for humans, whose buildings keep their own look, and
