@@ -17,7 +17,7 @@ const SHD_CARD: Shader = preload("res://game/world/trees/city_tree_card.gdshader
 ## Where a kind's baked impostor is kept between starts.
 const STR_SAVED: String = "user://baked_%s.res"
 ## Raise this when the baker or its shaders change, so the saved ones are baked again.
-const INT_BAKE_VERSION: int = 1
+const INT_BAKE_VERSION: int = 2
 ## Pixels up a flat card's side view.
 const INT_CARD_HEIGHT: int = 256
 

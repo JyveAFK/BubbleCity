@@ -66,11 +66,9 @@ func bake(mesh: Mesh, host: Node) -> TreeImpostor:
 	for layout: Dictionary in imp.layouts:
 		layout["texture"] = ImageTexture.create_from_image(layout["image"])
 		layout.erase("image")
-	image.generate_mipmaps()
-	imp.atlas = ImageTexture.create_from_image(image)
+	imp.atlas = ImageTexture.create_from_image(await _add_colour_mipmaps(image, host))
 	if _normal_image != null:
-		_normal_image.generate_mipmaps()
-		imp.normal_atlas = ImageTexture.create_from_image(_normal_image)
+		imp.normal_atlas = ImageTexture.create_from_image(await _add_mipmaps(_normal_image, host))
 		_normal_image = null
 	imp.bake_seconds = float(Time.get_ticks_msec() - started) / 1000.0
 	progress.emit(1.0)
@@ -171,6 +169,60 @@ func _render_views(ports: Array[SubViewport], cameras: Array[Camera3D], imp: Tre
 			tile.convert(Image.FORMAT_RGBA8)
 			image.blit_rect(tile, Rect2i(0, 0, t, t), Vector2i(i * t, j * t))
 	return image
+
+
+## In Compatibility the colours are baked as light already (see city_tree_impostor.gdshader), so there the plain average is right.
+func _add_colour_mipmaps(image: Image, host: Node) -> Image:
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		image.generate_mipmaps()
+		return image
+	return await _add_mipmaps(image, host)
+
+
+## The atlas with its smaller copies. Image.generate_mipmaps() averages sRGB values, which gives small impostors dark
+## rims, so these are drawn with impostor_mips.gdshader. In Compatibility the atlas itself is drawn again too, because its
+## smoothed edges are too dark as well.
+func _add_mipmaps(image: Image, host: Node) -> Image:
+	var compatibility: bool = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var atlas: ImageTexture = ImageTexture.create_from_image(image)
+	var holder: Node = Node.new()
+	holder.name = "ImpostorMipmaps"
+	host.add_child(holder)
+	var ports: Array[SubViewport] = []
+	var level: int = 0 if compatibility else 1
+	while level == 0 or mini(image.get_width(), image.get_height()) >> level >= 4:
+		var size: Vector2i = Vector2i(image.get_width() >> level, image.get_height() >> level)
+		var port: SubViewport = SubViewport.new()
+		port.size = size
+		port.disable_3d = true
+		port.transparent_bg = true
+		port.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var material: ShaderMaterial = ShaderMaterial.new()
+		material.shader = load("res://game/world/trees/impostor_mips.gdshader")
+		material.set_shader_parameter("atlas", atlas)
+		material.set_shader_parameter("size_here", Vector2(size))
+		material.set_shader_parameter("reads", 1 << level)
+		material.set_shader_parameter("blended_as_srgb", compatibility)
+		var sheet: ColorRect = ColorRect.new()
+		sheet.size = Vector2(size)
+		sheet.material = material
+		port.add_child(sheet)
+		holder.add_child(port)
+		ports.append(port)
+		level += 1
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var data: PackedByteArray = PackedByteArray()
+	if not compatibility:
+		data = image.get_data()
+	for i: int in ports.size():
+		var copy: Image = ports[i].get_texture().get_image()
+		copy.convert(Image.FORMAT_RGBA8)
+		if i == ports.size() - 1:
+			copy.generate_mipmaps() # The last few, of a pixel or two, mix all the views anyway.
+		data.append_array(copy.get_data())
+	holder.queue_free()
+	return Image.create_from_data(image.get_width(), image.get_height(), true, Image.FORMAT_RGBA8, data)
 
 
 ## Swaps every surface to the normal pass, keeping its face culling and any alpha cut-out.
