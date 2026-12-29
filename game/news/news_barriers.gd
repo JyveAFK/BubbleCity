@@ -5,8 +5,11 @@ extends Node3D
 ## that a bike fits through; and police checkpoints, which have those gaps too, an arm for each way that goes
 ## up for a car once it has waited, and a police car or an armoured truck beside it. They are solid, and high enough that nothing
 ## hops over. Some lockdown rows have an armoured carrier behind them. The barriers are the streets' own (StreetKinds.BARRIER)
-## and the police vehicles are the traffic's, so your models of them show here too. The options card's "Vehicles on the road"
+## and the police vehicles are the traffic's, so your models of them show here too. The options card's "Road vehicles"
 ## decides on the armoured ones: always there with futuristic vehicles, at about half with a mix, never otherwise.
+##
+## A police pass (VehicleUpgrade) has the arms lifted as you come, and the corporate lanyard (Trinket) has a lockdown's row
+## taken away while you are near it.
 ##
 ## None is put down on top of you, nor while you are on the closed stretch: you can always drive out.
 
@@ -24,6 +27,10 @@ const FLT_LOOK: float = 0.4
 ## You have to stop this near a checkpoint's arm to be let through, metres, slower than this, metres a second.
 const FLT_STOP_NEAR: float = 9.0
 const FLT_STOPPED: float = 1.5
+## With a pass the arm goes up from here on, and with the lanyard a row is away between these, metres.
+const FLT_PASS: float = 34.0
+const FLT_LIFT: float = 34.0
+const FLT_LIFT_KEEP: float = 42.0
 ## You are told about it from here on, metres.
 const FLT_TELL: float = 60.0
 ## The arms' height, metres, and how fast they go up and down, radians a second.
@@ -84,6 +91,7 @@ func _process(fltDelta: float) -> void:
 	if nodNews == null:
 		return
 	_work_checks(fltDelta)
+	_work_rows()
 	fltLook -= fltDelta
 	if fltLook > 0.0:
 		return
@@ -148,6 +156,7 @@ func _put_in_place() -> void:
 func _work_checks(fltDelta: float) -> void:
 	var nodPlayer: CityPlayer = nodNews.nodPlayer
 	var bolCar: bool = nodPlayer.bolPlaying and (CityPlayer.is_car(nodPlayer.intMode) or nodPlayer.intMode == CityPlayer.Mode.MICROLIGHT)
+	var fltHeld: float = nodPlayer.objKit.check_times() if nodPlayer.objKit != null else 1.0
 	var vc3You: Vector3 = _you()
 	var objNear: NewsClosure = null
 	for objClosure: NewsClosure in dicStanding:
@@ -158,7 +167,8 @@ func _work_checks(fltDelta: float) -> void:
 		var fltAway: float = Vector2(vc3At.x, vc3At.z).length()
 		if nodPlayer.bolPlaying and fltAway < FLT_TELL and objTold != objClosure:
 			objTold = objClosure
-			nodPlayer.say("Police checkpoint: stop at the arm and wait" if bolCar else "Police checkpoint: you fit past at the kerb", 5.0)
+			if not (bolCar and fltHeld <= 0.0):
+				nodPlayer.say("Police checkpoint: stop at the arm and wait" if bolCar else "Police checkpoint: you fit past at the kerb", 5.0)
 		var intMine: int = 0 if vc3At.x * _keep() < 0.0 else 1
 		for intArm: int in range(2):
 			# It never comes down on you.
@@ -170,14 +180,39 @@ func _work_checks(fltDelta: float) -> void:
 			nodArm.set_meta("up", fltUp)
 			nodArm.rotation.z = fltUp * float(nodArm.get_meta("side"))
 			(nodCheck.get_node("Solid%d/Shape" % intArm) as CollisionShape3D).disabled = fltUp > 0.5
-		if bolCar and absf(vc3At.z) < FLT_STOP_NEAR and absf(vc3At.x) < objClosure.fltWide * 0.5 and nodPlayer.velocity().length() < FLT_STOPPED:
+		if bolCar and fltHeld <= 0.0 and absf(vc3At.z) < FLT_PASS and absf(vc3At.x) < objClosure.fltWide * 0.5:
+			if objClosure.pckUp[intMine] <= 0.0 and vc3At.z * nodPlayer.velocity().dot(nodCheck.global_basis.z) <= 0.0:
+				nodPlayer.say("Your pass is good: drive on", 3.0)
+			objClosure.pckUp[intMine] = NewsClosure.FLT_ARM_UP
+		elif bolCar and absf(vc3At.z) < FLT_STOP_NEAR and absf(vc3At.x) < objClosure.fltWide * 0.5 and nodPlayer.velocity().length() < FLT_STOPPED:
 			objNear = objClosure
 			fltWaited = fltWaited + fltDelta if objWaiting == objClosure else 0.0
-			if fltWaited > nodNews.resSettings.fltCheckSeconds and objClosure.pckUp[intMine] <= 0.0:
+			if fltWaited > nodNews.resSettings.fltCheckSeconds * fltHeld and objClosure.pckUp[intMine] <= 0.0:
 				fltWaited = 0.0
 				objClosure.pckUp[intMine] = NewsClosure.FLT_ARM_UP * 1.5
 				nodPlayer.say("Papers in order. Drive on", 3.0)
 	objWaiting = objNear
+
+
+## Takes a lockdown's row away while you come up to it in a car with the lanyard on, and puts it back behind you.
+func _work_rows() -> void:
+	var nodPlayer: CityPlayer = nodNews.nodPlayer
+	var bolOpens: bool = nodPlayer.bolPlaying and CityPlayer.is_car(nodPlayer.intMode) and nodPlayer.objKit != null and nodPlayer.objKit.objTrinkets.opens_lockdown()
+	for objClosure: NewsClosure in dicStanding:
+		if objClosure.intKind != NewsClosure.Kind.ROW or dicStanding[objClosure][0] == null:
+			continue
+		var nodRow: Node3D = dicStanding[objClosure][0]
+		var vc3To: Vector3 = _you() - nodRow.global_position
+		var fltAway: float = Vector2(vc3To.x, vc3To.z).length()
+		var bolAway: bool = bool(nodRow.get_meta("away", false))
+		var bolNow: bool = fltAway < (FLT_LIFT_KEEP if bolAway else FLT_LIFT) and (bolOpens or (bolAway and fltAway < FLT_CLEAR))
+		if bolNow == bolAway:
+			continue
+		nodRow.set_meta("away", bolNow)
+		(nodRow.get_node("Middle") as Node3D).visible = not bolNow
+		(nodRow.get_node("Solid/Shape") as CollisionShape3D).disabled = bolNow
+		if bolNow:
+			nodPlayer.say("Your lanyard is good: the barriers are away", 4.0)
 
 
 ## 1 where traffic keeps right, -1 where it keeps left.
@@ -205,9 +240,12 @@ func _make(objClosure: NewsClosure) -> Node3D:
 		_add_solid(nodOut, "Pavement%d" % int(fltSide), pckEnds[0], pckEnds[1])
 	var fltOut: float = maxf(fltHalf - NewsClosure.FLT_GAP, 0.8)
 	if objClosure.intKind == NewsClosure.Kind.ROW:
-		_add_row(nodOut, -fltOut, fltOut, 0.0)
+		var nodMiddle: Node3D = Node3D.new()
+		nodMiddle.name = "Middle"
+		nodOut.add_child(nodMiddle)
+		_add_row(nodMiddle, -fltOut, fltOut, 0.0)
 		_add_solid(nodOut, "Solid", -fltOut, fltOut)
-		_add_board(nodOut, objClosure.strSign, 0.0)
+		_add_board(nodMiddle, objClosure.strSign, 0.0)
 		if _is_armoured(objClosure):
 			_add_police(nodOut, TrafficModels.Kind.ARMOURED_CARRIER, fltHalf + fltPavement * 0.5)
 		return nodOut

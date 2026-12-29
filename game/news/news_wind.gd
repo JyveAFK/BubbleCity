@@ -72,6 +72,9 @@ func _physics_process(fltDelta: float) -> void:
 	var vc3At: Vector3 = nodMicrolight.global_position
 	var fltOver: float = vc3At.y - CityGen.ground_height(nodNews.nodOrigin.world_x(vc3At.x), nodNews.nodOrigin.world_z(vc3At.z))
 	var fltHere: float = lerpf(FLT_SHELTER, 1.0, smoothstep(FLT_LOW, FLT_HIGH, fltOver))
+	var resEngine: VehicleUpgrade = nodPlayer.engine_on(CityPlayer.Mode.MICROLIGHT)
+	if resEngine != null:
+		fltHere *= resEngine.fltWind
 	nodMicrolight.vc3Wind = Vector3(vc2Now.x, vc2Full.length() * fltShare * 0.3 * gust(0.45, 2), vc2Now.y) * fltHere
 	nodMicrolight.fltGustRoll = deg_to_rad(nodNews.resSettings.fltWindRollDeg) * fltShare * fltHere * gust(0.6, 3)
 	if not bolTold and nodPlayer.bolPlaying and nodPlayer.intMode == CityPlayer.Mode.MICROLIGHT and nodMicrolight.is_flying():

@@ -128,7 +128,7 @@ The easiest way to put parts together is the vehicle editor: [VEHICLE_EDITOR.md]
 **A vehicle is a recipe**: a file in `game/kit/recipes/`, such as `wedge.tres`. Click it and the Inspector shows the body, the wheels (their size
 too, and different ones at the back if you like), how far the body is lifted, and **Fittings**: a part and the mount it goes on, moved,
 turned or stretched if you want. To make a new kind of car: duplicate a recipe, give it a new name, change it, then open
-`game/traffic/traffic_settings.tres` and add it to **More Vehicles**. Its **Era** and **Where** say which choice of the option "Vehicles on the road" it goes
+`game/traffic/traffic_settings.tres` and add it to **More Vehicles**. Its **Era** and **Where** say which choice of the option "Road vehicles" it goes
 with, and whether it keeps to highways, to the roads outside the city, or never comes out by itself.
 
 **Swap a part**: pick its id in the Models dock, or name your file after it: `user_models/scenes/kit/wheel_road.glb`.

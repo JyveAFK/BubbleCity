@@ -98,7 +98,7 @@ func add_app(nodApp: PhoneApp) -> void:
 	arrApps.append(nodApp)
 	var nodTab: Button = button(nodApp.strName, show_app.bind(intIndex))
 	nodTab.custom_minimum_size = Vector2(0.0, 48.0)
-	nodTab.add_theme_font_size_override("font_size", 14)
+	nodTab.add_theme_font_size_override("font_size", 13)
 	nodDock.add_child(nodTab)
 	arrTabs.append(nodTab)
 

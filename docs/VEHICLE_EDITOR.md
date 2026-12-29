@@ -35,7 +35,7 @@ Any body goes with any controller, so a coupe without wheels driven as a hoverbi
 **Drive** takes it to the test track as it is, saved or not. **Esc** there comes back.
 
 **In the city's traffic** adds a saved car to the ordinary traffic, as often as **How common** says. Only cars: the rest have nobody to drive them there.
-**Looks** is old, contemporary or futuristic, for the option "Vehicles on the road". **Drives** is any road, highways only, or outside the city only.
+**Looks** is old, contemporary or futuristic, for the option "Road vehicles". **Drives** is any road, highways only, or outside the city only.
 
 ## Costs
 

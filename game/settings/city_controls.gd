@@ -30,6 +30,7 @@ extends RefCounted
 ##   Tab          your phone: the map, the minimap on / off, and calling your vehicles (D-pad up). With it up, the D-pad
 ##                picks a button, X presses it and Start puts the phone away.
 ##   V            in a vehicle, lock the view where you have turned it, or let it go (R3)
+##   X            your gadget, if it has something to do: night sight, or the side step (D-pad right)
 ##   Backspace    back on the nearest road, if stuck
 ##   M            the full map (Back)
 
@@ -68,6 +69,7 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"city_unstick": [KEY_BACKSPACE],
 	"city_map": [KEY_M],
 	"city_address": [KEY_G],
+	"city_gadget": [KEY_X],
 }
 const DIC_BUTTONS: Dictionary[String, Array] = {
 	"fly_up": [JOY_BUTTON_RIGHT_SHOULDER],
@@ -79,6 +81,7 @@ const DIC_BUTTONS: Dictionary[String, Array] = {
 	"city_phone": [JOY_BUTTON_DPAD_UP],
 	"city_view_lock": [JOY_BUTTON_RIGHT_STICK],
 	"city_map": [JOY_BUTTON_BACK],
+	"city_gadget": [JOY_BUTTON_DPAD_RIGHT],
 	"move_fast": [JOY_BUTTON_RIGHT_SHOULDER],
 	"move_jump": [JOY_BUTTON_A],
 	"move_slide": [JOY_BUTTON_B],

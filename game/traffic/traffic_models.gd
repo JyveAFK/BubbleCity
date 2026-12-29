@@ -121,7 +121,7 @@ static func where_of(intKind: int) -> int:
 	return recipe(intKind).intWhere if has_recipe(intKind) else int(VehicleRecipe.Where.ANYWHERE)
 
 
-## Whether the "Vehicles on the road" option (GameSettings.intVehicleEra) lets it out.
+## Whether the "Road vehicles" option (GameSettings.intVehicleEra) lets it out.
 static func is_wanted(intKind: int) -> bool:
 	return GameSettings.intVehicleEra == 0 or era_of(intKind) == GameSettings.intVehicleEra - 1
 

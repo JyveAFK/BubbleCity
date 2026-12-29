@@ -68,7 +68,7 @@ const INT_ANY_STRIPES: int = -1
 @export_group("In the traffic")
 ## One of yours (KitLibrary.STR_YOURS) joins the city's traffic with this on, if it drives as a car.
 @export var bolInTraffic: bool = false
-## How old it looks. The "Vehicles on the road" option picks by it.
+## How old it looks. The "Road vehicles" option picks by it.
 @export var intEra: Era = Era.OLD
 ## Where the traffic has it.
 @export var intWhere: Where = Where.ANYWHERE

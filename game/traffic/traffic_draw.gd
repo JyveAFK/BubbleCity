@@ -15,7 +15,7 @@ const FLT_TALL: float = 4.0
 const INT_LAYER: int = 4
 ## Real headlights only this near, metres.
 const FLT_LIT: float = 90.0
-## Out on the roads whatever the "Vehicles on the road" option says (TrafficModels.Kind).
+## Out on the roads whatever the "Road vehicles" option says (TrafficModels.Kind).
 const ARR_ALWAYS: Array[int] = [TrafficModels.Kind.POLICE, TrafficModels.Kind.BUS, TrafficModels.Kind.LORRY, TrafficModels.Kind.TRAILER]
 
 var nodTraffic: CityTraffic
@@ -83,7 +83,7 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 	nodTraffic.nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: bolShifted = true)
 
 
-## The model for a kind. The ones the "Vehicles on the road" option leaves out wait until one is about after all.
+## The model for a kind. The ones the "Road vehicles" option leaves out wait until one is about after all.
 func _make_mesh(intKind: int) -> void:
 	var arrSlots: Array[Mesh] = nodTraffic.resSettings.arrMeshes
 	arrMulti[intKind].mesh = OwnModels.traffic(intKind, matCar, matPool, arrSlots[intKind] if intKind < arrSlots.size() else null,

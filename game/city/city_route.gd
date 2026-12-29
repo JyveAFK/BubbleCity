@@ -19,6 +19,8 @@ const FLT_ALLEY_COST: float = 3.0
 ## empty: as they are now.
 var objNews: NewsRoads = null
 var bolCar: bool = false
+## A lockdown's barriers are lifted for you (CourierTrinkets.opens_lockdown).
+var bolPasses: bool = false
 ## Off: the alleys are left out (for traffic, TrafficGraph).
 var bolAlleys: bool = true
 ## On: the lanes of the villages out in the country as well (for traffic). Not the single-track roads up the mountains.
@@ -166,7 +168,7 @@ func _connect_piece(intI: int) -> void:
 	var fltLast: float = 0.0
 	for fltS: float in pckCuts:
 		var intP: int = _point(vc2A + vc2D * fltS)
-		if intLast >= 0 and intP != intLast and not objNews.is_closed(vc2A + vc2D * fltLast, vc2A + vc2D * fltS, fltBaseX, fltBaseZ, bolCar):
+		if intLast >= 0 and intP != intLast and not objNews.is_closed(vc2A + vc2D * fltLast, vc2A + vc2D * fltS, fltBaseX, fltBaseZ, bolCar and not bolPasses):
 			objStar.connect_points(intLast, intP)
 		intLast = intP
 		fltLast = fltS

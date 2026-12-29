@@ -119,7 +119,7 @@ func why_not(intWhich: int) -> String:
 		return "No repairs here"
 	if _amount(intWhich) <= 0.0:
 		return "Tank is full" if intWhich == Job.FUEL else "No damage"
-	if intWhich == Job.FUEL and is_dry(objHere):
+	if intWhich == Job.FUEL and is_dry(objHere) and not _burns_anything():
 		return "The pumps are dry"
 	if intWhich == Job.FUEL and not bolAtPumps:
 		return "Stop at the pumps"
@@ -131,6 +131,11 @@ func why_not(intWhich: int) -> String:
 ## Whether a garage has no fuel just now.
 func is_dry(objStop: Stop) -> bool:
 	return nodNews != null and nodNews.is_dry(objStop.fltX, objStop.fltZ)
+
+
+## A burn-anything tank fills up on whatever there is.
+func _burns_anything() -> bool:
+	return nodPlayer.engine_on(vehicle()) != null and nodPlayer.engine_on(vehicle()).bolBurnsAnything
 
 
 func start_job(intWhich: int) -> void:
@@ -199,6 +204,11 @@ func _amount(intWhich: int) -> float:
 func _unit_price(intWhich: int) -> float:
 	var fltTimes: float = objFactions.price_times(objHere.intFaction) if objHere != null else 1.0
 	if intWhich == Job.FUEL:
+		var resEngine: VehicleUpgrade = nodPlayer.engine_on(vehicle())
+		if resEngine != null:
+			fltTimes *= resEngine.fltFuelPrice
+		if _burns_anything():
+			return resSettings.fltFuelPrice * fltTimes
 		return resSettings.fltFuelPrice * fltTimes * (nodNews.fuel_times() if nodNews != null else 1.0)
 	return resSettings.fltRepairPrice * 0.01 * fltTimes * (resSettings.fltBicycle if vehicle() == CityPlayer.Mode.BICYCLE else 1.0)
 

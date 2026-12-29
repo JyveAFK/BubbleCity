@@ -322,6 +322,8 @@ func start_shift(intWhich: int, fltX: float, fltZ: float, vc2Out: Vector2) -> vo
 			if nodModel != null:
 				PlayerModels.fit_box(nodModel, objKit.resBox)
 		wear_stripes()
+		fit_upgrades()
+		wear_trinkets()
 	var intOn: int = Mode.FOOT if intWhich == Mode.JETSKI else intWhich
 	var vc3At: Vector3 = _body(intMode).global_position
 	if bolWas and not bolWaiting and intMode == intOn and Vector2(nodOrigin.world_x(vc3At.x) - fltX, nodOrigin.world_z(vc3At.z) - fltZ).length() < CityHome.FLT_THERE:
@@ -440,6 +442,61 @@ func make_bodies() -> void:
 	for intI: int in range(PlayerVehicles.INT_FIRST):
 		_dress(intI)
 	wear_stripes()
+	fit_upgrades()
+	wear_trinkets()
+
+
+## Every vehicle as its handling file has it, with what the engine part fitted to it changes.
+func fit_upgrades() -> void:
+	if objKit == null or nodWalker == null:
+		return
+	for intI: int in ARR_VEHICLES:
+		if _body(intI) != null:
+			_fit(intI)
+	if nodWear != null:
+		nodWear.fit_tank()
+
+
+## The same for one vehicle that has a body.
+func _fit(intWhich: int) -> void:
+	_handling(intWhich).apply_to(_body(intWhich))
+	if intWhich == Mode.MICROLIGHT:
+		nodMicrolight.fltRefuelSeconds = 0.0 # Here a garage fills it up.
+	var resEngine: VehicleUpgrade = engine_on(intWhich)
+	if resEngine == null:
+		return
+	var nodRolling: CarController = _rolling(intWhich)
+	if nodRolling != null:
+		nodRolling.fltBoostMultiplier *= resEngine.fltBoost
+		nodRolling.fltGrip *= resEngine.fltGrip
+		nodRolling.fltSideGrip *= resEngine.fltGrip
+		nodRolling.fltKerbHeight *= resEngine.fltKerb
+	elif is_hover(intWhich):
+		_hovering(intWhich).fltBoostMultiplier *= resEngine.fltBoost
+	elif intWhich == Mode.JETSKI:
+		nodJetski.fltBoostMultiplier *= resEngine.fltBoost
+	elif intWhich == Mode.MICROLIGHT:
+		nodMicrolight.fltMinSink *= resEngine.fltSink
+		nodMicrolight.fltStallSpeed *= resEngine.fltStall
+		nodMicrolight.fltFuelSeconds /= maxf(resEngine.fltBurns, 0.01)
+
+
+## The engine part and the gadget on a vehicle, or null.
+func engine_on(intWhich: int) -> VehicleUpgrade:
+	return objKit.engine_on(intWhich) if objKit != null else null
+
+
+func gadget_on(intWhich: int) -> VehicleUpgrade:
+	return objKit.gadget_on(intWhich) if objKit != null else null
+
+
+## Shows what you wear on you and on the riders.
+func wear_trinkets() -> void:
+	if objKit == null:
+		return
+	for nodModel: Node3D in arrModels:
+		if nodModel != null:
+			TrinketLooks.dress(nodModel, objKit.objTrinkets)
 
 
 ## Makes one of PlayerVehicles, out of sight, if it isn't there yet. Not all at the start: they would take a second or two together.
@@ -453,10 +510,12 @@ func make_vehicle(intWhich: int) -> void:
 		dicCars[intWhich] = nodBody
 		dicCars[intWhich].intBallMask |= TrafficDraw.INT_LAYER
 	nodBody.name = title_of(intWhich).to_pascal_case()
-	_handling(intWhich).apply_to(nodBody)
+	_fit(intWhich)
 	_dress(intWhich)
 	if objKit != null and objKit.resBox != null:
 		PlayerModels.fit_box(arrModels[intWhich], objKit.resBox)
+	if objKit != null:
+		TrinketLooks.dress(arrModels[intWhich], objKit.objTrinkets)
 	for strPart: String in ["Rider", "Headlight"]:
 		var nodPart: Node3D = arrModels[intWhich].find_child(strPart, true, false) as Node3D
 		if nodPart != null:
@@ -1488,6 +1547,24 @@ func _is_clear(resShape: Shape3D, trnAt: Transform3D) -> bool:
 	prmRoom.exclude = _own_rids()
 	prmRoom.transform = trnAt
 	return get_world_3d().direct_space_state.intersect_shape(prmRoom, 1).is_empty()
+
+
+## Why the side step can't take you now, or "".
+func why_no_jump() -> String:
+	if not bolPlaying or bolWaiting or bolHeld or bolRiding:
+		return "Not now"
+	if in_water():
+		return "Not from the water"
+	if intMode == Mode.MICROLIGHT and not _grounded(intMode):
+		return "Not in the air"
+	return "Not underground" if where().y < CityGen.ground_height(nodOrigin.world_x(where().x), nodOrigin.world_z(where().z)) - FLT_UNDERGROUND else ""
+
+
+## Puts you, and what you ride, on the road nearest to world x, z, not far off.
+func jump_to(fltX: float, fltZ: float) -> void:
+	# The city is only solid near the camera, and it stays here until you are there.
+	nodCamera.global_position = Vector3(nodOrigin.scene_x(fltX), nodCamera.global_position.y, nodOrigin.scene_z(fltZ))
+	place_at(fltX, fltZ, NAN, true)
 
 
 ## Backspace: back on the nearest road, if stuck.
