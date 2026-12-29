@@ -1,3 +1,5 @@
+#ifndef CITY_COLOUR
+#define CITY_COLOUR
 // Colours that come out the same in every renderer.
 //
 // Forward+ takes ALBEDO and EMISSION as linear light, and turns source_color uniforms and textures into
@@ -25,4 +27,5 @@ vec3 source_light(vec3 c) {
 vec3 scene_colour(vec3 light) {
 	return light;
 }
+#endif
 #endif
