@@ -2,8 +2,8 @@ class_name KitCosts
 extends Resource
 ## What each part of the vehicle kit costs, credits: the kit's and your own, all in game/kit/kit_costs.tres. A part has one
 ## cost wherever it is used, so changing it changes the total of every vehicle with it (VehicleKit.cost). Change them in the
-## vehicle editor (Costs, or the part itself), or here in the Inspector. Nothing in the game reads them yet: what the start of a
-## shift asks for a vehicle is in game/loadout/loadout_settings.tres.
+## vehicle editor (Costs, or the part itself), or here in the Inspector. The start of a shift asks these
+## totals for the coupe, the wedge and the vans (LoadoutSettings.price).
 
 const STR_PATH: String = "res://game/kit/kit_costs.tres"
 

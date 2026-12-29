@@ -12,6 +12,8 @@ extends RefCounted
 ## changes nothing you own.
 
 var resSettings: LoadoutSettings
+## What each vehicle costs, by CityPlayer.Mode: added up once, as the parts' costs don't change while you play.
+var dicPrices: Dictionary[int, int] = {}
 ## No shifts tonight (a frozen time or machine time), so nothing to earn: every vehicle is there.
 var bolNoShifts: bool = false
 ## The vehicles you own (CityPlayer.Mode), and the boxes (PizzaBox.strId).
@@ -38,6 +40,7 @@ func _init(resNewSettings: LoadoutSettings, bolHasShifts: bool) -> void:
 	bolNoShifts = not bolHasShifts
 	resBox = resSettings.arrBoxes[0]
 	for intWhich: int in CityPlayer.ARR_VEHICLES:
+		dicPrices[intWhich] = resSettings.price(intWhich)
 		if price(intWhich) == 0:
 			arrVehicles.append(intWhich)
 		var arrIds: Array[String] = []
@@ -65,7 +68,7 @@ func owns_box(resWhich: PizzaBox) -> bool:
 
 ## Credits for a vehicle; LoadoutSettings.INT_EARNED if it isn't for sale.
 func price(intWhich: int) -> int:
-	return resSettings.pckPrices[intWhich] if intWhich < resSettings.pckPrices.size() else LoadoutSettings.INT_EARNED
+	return dicPrices.get(intWhich, LoadoutSettings.INT_EARNED)
 
 
 ## How to get a vehicle that isn't yours, for the phone.

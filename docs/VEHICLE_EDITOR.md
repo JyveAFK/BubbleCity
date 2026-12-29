@@ -42,7 +42,9 @@ Every part has one cost in credits, wherever it is used, so changing it changes 
 **Costs**, which also adds up every saved vehicle. They are saved at once, in `game/kit/kit_costs.tres`. A part on both sides counts twice, and four wheels
 four times. A part of yours says "no cost yet" until you give it one.
 
-Nothing in the game uses these totals yet: what the start of a shift asks for a vehicle is still in `game/loadout/loadout_settings.tres`.
+**The shop follows them**: at the start of a shift the coupe, wedge, big van and 4WD van cost what their parts add up to, so changing a part's cost, or
+putting another part on one of them, changes its price. **Costs** says which ones those are. To give one a fixed price instead, type it over its -2 in
+"Prices" in `game/loadout/loadout_settings.tres`. The car isn't made from parts, so its 600 stays there.
 
 ## Colours
 
