@@ -56,9 +56,8 @@ const FLT_SPIN_SHARE: float = 0.76
 ## (TrafficModels.ARR_PAINT).
 const FLT_LONGEST: float = 16.0
 const INT_BUS_PAINT: int = 5
-## Weights by TrafficModels.Kind, and yours by CityPlayer.Mode, kg: the lighter one is thrown more.
-const ARR_WEIGHTS: Array[float] = [1300.0, 1100.0, 1300.0, 2000.0, 6000.0, 1500.0, 250.0, 13000.0, 9000.0, 15000.0]
-const ARR_YOUR_WEIGHTS: Array[float] = [80.0, 90.0, 300.0, 1300.0, 400.0, 350.0]
+## Your weight by CityPlayer.Mode, kg (theirs: TrafficModels.weight_of): the lighter one is thrown more.
+const ARR_YOUR_WEIGHTS: Array[float] = [80.0, 90.0, 300.0, 1300.0, 400.0, 350.0, 1250.0, 950.0, 2300.0, 2100.0]
 
 var resSettings: TrafficSettings
 var nodOrigin: CityOrigin
@@ -252,6 +251,10 @@ func _watch_you(fltDelta: float) -> void:
 		_:
 			objYou.fltHalf = 1.1
 			objYou.fltHalfWide = 0.5
+	if CityPlayer.DIC_STRIPED.has(nodPlayer.intMode):
+		var vc3Size: Vector3 = TrafficModels.size_of(CityPlayer.DIC_STRIPED[nodPlayer.intMode])
+		objYou.fltHalf = vc3Size.z * 0.5
+		objYou.fltHalfWide = vc3Size.x * 0.5
 
 
 ## Your outlines from above, in metres to your right and behind you, each with the heights over your
@@ -270,9 +273,14 @@ func _your_shapes() -> Array[Array]:
 			var vc3Wing: Vector3 = MicrolightController.VC3_WING_SIZE
 			return [[_box(1.0, 1.7), 0.0, 2.0], [_box(vc3Wing.x * 0.5, vc3Wing.z * 0.5),
 				MicrolightController.FLT_WING_HEIGHT - vc3Wing.y * 0.5, MicrolightController.FLT_WING_HEIGHT + vc3Wing.y * 0.5]]
-	# The car: its body, and the ball it rides on, which is wider than that.
-	return [[PackedVector2Array([Vector2(-1.0, -2.1), Vector2(1.0, -2.1), Vector2(1.5, -0.6), Vector2(1.5, 0.6), Vector2(1.0, 2.1),
-		Vector2(-1.0, 2.1), Vector2(-1.5, 0.6), Vector2(-1.5, -0.6)]), 0.0, 1.5]]
+	# A car or van: its body, and the ball it rides on, which is wider than that.
+	var fltWide: float = 1.0
+	var fltLong: float = 2.1
+	if CityPlayer.DIC_STRIPED.has(nodPlayer.intMode):
+		fltLong = TrafficModels.size_of(CityPlayer.DIC_STRIPED[nodPlayer.intMode]).z * 0.5
+	var fltBall: float = (nodPlayer.body() as CarController).fltBallRadius
+	return [[PackedVector2Array([Vector2(-fltWide, -fltLong), Vector2(fltWide, -fltLong), Vector2(fltBall, -0.6), Vector2(fltBall, 0.6), Vector2(fltWide, fltLong),
+		Vector2(-fltWide, fltLong), Vector2(-fltBall, 0.6), Vector2(-fltBall, -0.6)]), 0.0, 1.5]]
 
 
 static func _box(fltHalfX: float, fltHalfZ: float) -> PackedVector2Array:
@@ -283,7 +291,7 @@ static func _box(fltHalfX: float, fltHalfZ: float) -> PackedVector2Array:
 ## spins, and so does the car, which then stands with its hazard lights on for a while. A lighter touch only
 ## pushes you aside. And none drives over you, or pushes you along: it stops dead instead.
 func _check_hit(objCar: TrafficCar) -> void:
-	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
+	var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
 	var fltReach: float = vc3Size.z * 0.5 + 8.0
 	if objCar.bolLeaving or (objYou.vc2At - objCar.vc2At).length_squared() > fltReach * fltReach:
 		return
@@ -319,7 +327,7 @@ func _check_hit(objCar: TrafficCar) -> void:
 
 ## They touch at vc2Touch, going at these speeds, and overlap by fltAcross across the car.
 func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: Vector2, vc2Theirs: Vector2, fltAcross: float) -> void:
-	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
+	var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
 	var vc2On: Vector2 = trnCar.affine_inverse() * vc2Touch / Vector2(vc3Size.x * 0.5, vc3Size.z * 0.5)
 	# What you did a moment ago counts too: by now the physics may have stopped you against it.
 	var vc2Before: Vector2 = objYou.vc2Way * objYou.fltSpeed
@@ -370,7 +378,7 @@ func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: 
 
 ## Your share of a knock between you and a car: the lighter has the most of it.
 func _your_share(objCar: TrafficCar) -> float:
-	var fltTheirs: float = ARR_WEIGHTS[objCar.intKind]
+	var fltTheirs: float = TrafficModels.weight_of(objCar.intKind)
 	return fltTheirs / (fltTheirs + ARR_YOUR_WEIGHTS[nodPlayer.intMode])
 
 
@@ -593,6 +601,8 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 		if fltAway < fltLeast or fltAway > (resSettings.fltReachHighway if objEdge.bolHighway else resSettings.fltReach) or not _is_free(vc2Spot, objEdge.height(fltS, 0.0), 18.0 if intKind < 0 else 18.0 + FLT_LONGEST * 0.5):
 			continue
 		var objCar: TrafficCar = _make_car(intBand, resBand, intKind)
+		if TrafficModels.has_recipe(objCar.intKind):
+			objCar.intStripes = CarStripes.pick(objGraph.fltBaseX + vc2Spot.x, objGraph.fltBaseZ + vc2Spot.y)
 		objCar.objChased = objChased
 		objCar.bolRacing = bolRace
 		objCar.intLane = intLane
@@ -663,13 +673,15 @@ func _make_car(intBand: int, resBand: TrafficBand, intKind: int = -1) -> Traffic
 		objCar.intKind = _common_kind()
 	elif not resBand.arrKinds.is_empty():
 		objCar.intKind = resBand.arrKinds[randi() % resBand.arrKinds.size()]
-	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
+	var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
 	objCar.fltHalf = vc3Size.z * 0.5
 	objCar.fltHalfWide = vc3Size.x * 0.5
 	objCar.fltTail = objCar.fltHalf
 	var intQuiet: int = TrafficModels.ARR_PAINT.size()
 	var intLoud: int = TrafficModels.ARR_LOUD.size()
 	objCar.intPaint = intQuiet + randi() % intLoud if objCar.intKind == TrafficModels.Kind.SPORTS else randi() % intQuiet
+	if TrafficModels.has_recipe(objCar.intKind):
+		objCar.intPaint = intQuiet + intLoud + randi() % TrafficModels.ARR_STRIPED.size()
 	if objCar.intKind == TrafficModels.Kind.POLICE:
 		objCar.intPaint = 1
 	if objCar.intKind == TrafficModels.Kind.BUS:
@@ -685,7 +697,7 @@ func _make_car(intBand: int, resBand: TrafficBand, intKind: int = -1) -> Traffic
 
 ## Gives a lorry its trailer.
 func _hitch(objLorry: TrafficCar) -> void:
-	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[TrafficModels.Kind.TRAILER]
+	var vc3Size: Vector3 = TrafficModels.size_of(TrafficModels.Kind.TRAILER)
 	var objTrailer: TrafficCar = TrafficCar.new()
 	objTrailer.intKind = TrafficModels.Kind.TRAILER
 	objTrailer.intPaint = randi() % TrafficModels.ARR_PAINT.size()
@@ -725,11 +737,11 @@ func _set_off(objCar: TrafficCar, fltPace: float) -> void:
 
 static func _common_kind() -> int:
 	var fltTotal: float = 0.0
-	for fltShare: float in TrafficModels.ARR_COMMON:
-		fltTotal += fltShare
+	for intEach: int in range(TrafficModels.count()):
+		fltTotal += TrafficModels.common_of(intEach)
 	var fltPick: float = randf() * fltTotal
-	for intKind: int in range(TrafficModels.ARR_COMMON.size()):
-		fltPick -= TrafficModels.ARR_COMMON[intKind]
+	for intKind: int in range(TrafficModels.count()):
+		fltPick -= TrafficModels.common_of(intKind)
 		if fltPick <= 0.0:
 			return intKind
 	return TrafficModels.Kind.SALOON

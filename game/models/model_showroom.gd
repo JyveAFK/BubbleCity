@@ -1,6 +1,7 @@
 extends Node3D
 ## A place to look over your own models without the city: run model_showroom.tscn (F6). Left and Right (or A
-## and D) go through the person, the vehicles, the traffic and the things on the streets, each as the game will show it.
+## and D) go through the person, the vehicles, the traffic, the parts
+## of the vehicle kit and the things on the streets, each as the game will show it.
 ##
 ## Its ModelSlots are also what puts these ids in the Models dock, which reads them from the scene file. They
 ## stay empty: the game makes these models with OwnModels, and so does this.
@@ -39,15 +40,16 @@ func _process(fltDelta: float) -> void:
 	fltTime += fltDelta
 	if mmsTraffic != null:
 		var intStep: int = int(fltTime / FLT_PAINT_TIME)
-		var intPaints: int = TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size()
-		mmsTraffic.set_instance_custom_data(0, Color(float(intStep % intPaints), float(ARR_LAMPS[intStep % ARR_LAMPS.size()]), 1.0, 0.0))
+		var intPaints: int = TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size() + TrafficModels.ARR_STRIPED.size()
+		mmsTraffic.set_instance_custom_data(0, Color(float(intStep % intPaints), float(ARR_LAMPS[intStep % ARR_LAMPS.size()]), 1.0, float(intStep % CarStripes.STR_NAMES.size())))
 
 
 func _show(intWanted: int) -> void:
 	var intPlayers: int = OwnModels.STR_PLAYER_IDS.size()
-	var intTraffic: int = TrafficModels.STR_NAMES.size()
+	var intTraffic: int = TrafficModels.count()
 	var arrStreet: Array[String] = StreetKinds.own_kinds() + CityInstanceKinds.OWN_IDS.keys()
-	intShown = posmod(intWanted, intPlayers + intTraffic + arrStreet.size())
+	var arrParts: PackedStringArray = VehicleKit.part_names()
+	intShown = posmod(intWanted, intPlayers + intTraffic + arrStreet.size() + arrParts.size())
 	mmsTraffic = null
 	for nodOld: Node in nodStand.get_children():
 		nodOld.free()
@@ -64,6 +66,15 @@ func _show(intWanted: int) -> void:
 			var nodPart: Node3D = nodModel.find_child(strPart, true, false) as Node3D
 			if nodPart != null:
 				nodPart.visible = true
+	elif intShown >= intPlayers + intTraffic + arrStreet.size():
+		var strPart: String = arrParts[intShown - intPlayers - intTraffic - arrStreet.size()]
+		strId = VehicleKit.STR_ID + strPart
+		vc3Usual = VehicleKit.kit_part(strPart).get_aabb().size
+		mmsTraffic = TrafficDraw.make_copies(VehicleKit.part(strPart, TrafficDraw.make_car_material()), 1)
+		mmsTraffic.set_instance_transform(0, Transform3D.IDENTITY)
+		var nodKit: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		nodKit.multimesh = mmsTraffic
+		nodModel = nodKit
 	elif intShown >= intPlayers + intTraffic:
 		var strKind: String = arrStreet[intShown - intPlayers - intTraffic]
 		if CityInstanceKinds.OWN_IDS.has(strKind):
@@ -76,12 +87,12 @@ func _show(intWanted: int) -> void:
 	else:
 		var intKind: int = intShown - intPlayers
 		strId = OwnModels.traffic_id(intKind)
-		vc3Usual = TrafficModels.ARR_SIZES[intKind]
+		vc3Usual = TrafficModels.size_of(intKind)
 		nodModel = _traffic(intKind)
 	nodStand.add_child(nodModel)
-	var aabbAll: AABB = _bounds(nodModel)
+	var aabbAll: AABB = _bounds(nodModel) if not strId.begins_with(VehicleKit.STR_ID) else mmsTraffic.mesh.get_aabb()
 	nodStand.position.y = -minf(aabbAll.position.y, 0.0) # The hoverbike's and jetski's origins are in their middles.
-	var fltAway: float = maxf(aabbAll.size.length(), 3.3)
+	var fltAway: float = maxf(aabbAll.size.length(), 1.0 if strId.begins_with(VehicleKit.STR_ID) else 3.3)
 	nodCamera.position = Vector3(0.0, fltAway * 0.45, fltAway * 1.1)
 	nodCamera.look_at(Vector3(0.0, aabbAll.get_center().y + nodStand.position.y, 0.0))
 	nodText.text = "%s\nUsing: %s\nWidth, height, length: %s m\nThe placeholder's: %s m\n\nLeft / Right: the others" % [strId,
@@ -134,6 +145,8 @@ static func _bounds(nodModel: Node3D) -> AABB:
 		var aabbEach: AABB = OwnModels.within(nodEach, nodModel) * (nodEach as MeshInstance3D).get_aabb()
 		aabbOut = aabbEach if bolFirst else aabbOut.merge(aabbEach)
 		bolFirst = false
+	for nodEach: Node in nodModel.find_children("*", "MultiMeshInstance3D", true, false): # Made from the kit.
+		aabbOut = aabbOut.merge(OwnModels.within(nodEach, nodModel) * (nodEach as MultiMeshInstance3D).multimesh.mesh.get_aabb())
 	return aabbOut
 
 

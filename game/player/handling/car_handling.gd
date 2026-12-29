@@ -1,6 +1,6 @@
 class_name CarHandling
 extends VehicleHandling
-## How the car (car.tres) or the bicycle (bicycle.tres) drives: a hidden ball rolls along the ground
+## How a car or van (car.tres, coupe.tres, wedge.tres, big_van.tres, off_roader.tres) or the bicycle (bicycle.tres) drives: a hidden ball rolls along the ground
 ## and the vehicle rides on it (CarController).
 
 @export_group("Speed")
@@ -42,6 +42,8 @@ extends VehicleHandling
 @export_range(0.2, 3.0, 0.05, "or_greater") var fltBallRadius: float = 1.5
 ## Still counts as on the ground this far above it, metres.
 @export_range(0.0, 3.0, 0.05, "or_greater") var fltGroundReach: float = 1.0
+## Rolls up onto steps this high without being thrown up, metres.
+@export_range(0.0, 1.0, 0.05, "or_greater") var fltKerbHeight: float = 0.35
 
 @export_group("Looks")
 ## How far it leans in a turn, degrees. Below 0: leans out of it.

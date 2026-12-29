@@ -23,7 +23,8 @@ const INT_KINDS_A_FRAME: int = 6
 ## A square is drawn if its middle is this much further off than its things are, metres.
 const FLT_MARGIN: float = 24.0
 ## Half the width and length that each vehicle knocks things over with, by CityPlayer.Mode, metres.
-const ARR_BUMPERS: Array[Vector2] = [Vector2.ZERO, Vector2(0.35, 0.95), Vector2(0.45, 1.2), Vector2(1.0, 2.25), Vector2(0.6, 1.6), Vector2(0.9, 1.5)]
+const ARR_BUMPERS: Array[Vector2] = [Vector2.ZERO, Vector2(0.35, 0.95), Vector2(0.45, 1.2), Vector2(1.0, 2.25), Vector2(0.6, 1.6), Vector2(0.9, 1.5),
+	Vector2(1.0, 2.35), Vector2(1.05, 2.3), Vector2(1.1, 2.8), Vector2(1.05, 2.55)]
 const FLT_THING: float = 0.25
 ## Only things up to this high over the vehicle's wheels, and this far under them, are hit, metres.
 const FLT_HIGH: float = 1.2

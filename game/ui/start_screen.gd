@@ -2,8 +2,9 @@ class_name StartScreen
 extends Control
 ## The start of a shift, with the game paused: pick a vehicle, then one of its loadouts, and go. The
 ## ones from last time are picked already, so one press starts. "Configure" changes what the loadout
-## has fitted, and buys boxes; a vehicle you don't have yet shows what it costs. What is yours is in
-## CourierKit. World opens it when a game begins, and after the break (BreakScreen).
+## has fitted, and buys boxes. The coupe, the wedge, the big van and the 4WD van are shown from the side
+## (StripesPreview), and a button changes their stripes. A vehicle you don't have yet shows what it costs.
+## What is yours is in CourierKit. World opens it when a game begins, and after the break (BreakScreen).
 ##
 ## The one picked has a star before its name.
 
@@ -20,7 +21,12 @@ const STR_PICKED: String = "* "
 ## As wide as STR_PICKED, for the others.
 const STR_NOT_PICKED: String = "   "
 ## How you go, by CityPlayer.Mode, for the start button.
-const STR_ON: Array[String] = ["on foot", "on the bicycle", "on the hoverbike", "in the car", "with the jetski", "in the microlight"]
+const STR_ON: Array[String] = ["on foot", "on the bicycle", "on the hoverbike", "in the car", "with the jetski", "in the microlight",
+	"in the coupe", "in the wedge", "in the big van", "in the 4WD van"]
+## What each is good for, by CityPlayer.Mode, "" for the ones that need no words.
+const STR_GOOD_FOR: Array[String] = ["", "", "", "", "", "", "A quicker car.", "The fastest there is, with little room.",
+	"Slower, with the most room.", "Off-road: hills, kerbs and floods."]
+const FLT_LIST: float = 480.0
 
 var objKit: CourierKit
 var nodDelivery: CityDelivery
@@ -39,6 +45,8 @@ var nodAbout: Label
 var nodBuy: Button
 var arrLoadouts: Array[Button] = []
 var nodConfigure: Button
+var nodPreview: StripesPreview
+var nodStripes: Button
 ## One for each of LoadoutSettings.arrBoxes.
 var arrBoxRows: Array[Button] = []
 var nodGo: Button
@@ -70,20 +78,32 @@ func _ready() -> void:
 	nodColumn.add_child(nodSides)
 	var nodLeft: VBoxContainer = _side(nodSides, FLT_LEFT)
 	nodLeft.add_child(Ui.text("Vehicle", 26))
+	var nodScroll: ScrollContainer = ScrollContainer.new()
+	nodScroll.custom_minimum_size = Vector2(FLT_LEFT, FLT_LIST)
+	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nodScroll.follow_focus = true
+	nodLeft.add_child(nodScroll)
+	var nodList: VBoxContainer = VBoxContainer.new()
+	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nodList.add_theme_constant_override("separation", 6)
+	nodScroll.add_child(nodList)
 	for intWhich: int in CityPlayer.ARR_VEHICLES:
-		dicVehicles[intWhich] = _choice(nodLeft, _show_vehicle.bind(intWhich), 68.0)
+		dicVehicles[intWhich] = _choice(nodList, _show_vehicle.bind(intWhich), 60.0)
 	var nodRight: VBoxContainer = _side(nodSides, FLT_RIGHT)
 	# The same height whatever is shown, so that nothing jumps about.
-	nodRight.custom_minimum_size.y = 480.0
+	nodRight.custom_minimum_size.y = 524.0
 	nodName = Ui.text("", 26)
 	nodRight.add_child(nodName)
 	nodAbout = Ui.text("", 18)
 	nodAbout.add_theme_color_override("font_color", COL_SOFT)
 	nodRight.add_child(nodAbout)
+	nodPreview = StripesPreview.new()
+	nodRight.add_child(nodPreview)
 	nodBuy = Ui.button("", _buy_vehicle, 56.0)
 	nodRight.add_child(nodBuy)
 	for intI: int in range(objKit.resSettings.intLoadouts):
 		arrLoadouts.append(_choice(nodRight, _pick_loadout.bind(intI), 46.0))
+	nodStripes = _choice(nodRight, _next_stripes, 46.0)
 	nodConfigure = Ui.button("", func() -> void:
 		bolConfiguring = not bolConfiguring
 		_refresh(), 46.0)
@@ -144,11 +164,19 @@ func _refresh() -> void:
 	nodBuy.visible = not bolMine and intPrice >= 0
 	nodBuy.disabled = nodDelivery.intCredits < intPrice
 	nodBuy.text = "Buy the %s: %d credits" % [CityPlayer.STR_NAMES[intShown], intPrice]
+	var intStripes: int = objKit.stripes(intShown)
+	# A whole model of yours keeps its looks.
+	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown])
+	nodPreview.visible = bolStriped
+	if bolStriped:
+		nodPreview.open(intShown, intStripes)
+	nodStripes.visible = bolStriped and bolMine
+	nodStripes.text = "%sStripes %d of %d:  %s, %s" % [STR_NOT_PICKED, intStripes + 1, CarStripes.STR_NAMES.size(), CarStripes.STR_NAMES[intStripes], CarStripes.STR_SHAPES[intStripes]]
 	var intPicked: int = objKit.dicPicked[intShown]
 	for intI: int in range(arrLoadouts.size()):
 		var resIn: PizzaBox = objKit.box_in(intShown, intI)
 		arrLoadouts[intI].visible = bolMine
-		arrLoadouts[intI].text = "%sLoadout %d:  %s, %s" % [STR_PICKED if intI == intPicked else STR_NOT_PICKED, intI + 1, resIn.strName, resIn.about()]
+		arrLoadouts[intI].text = "%sLoadout %d:  %s, %s" % [STR_PICKED if intI == intPicked else STR_NOT_PICKED, intI + 1, resIn.strName, resIn.about(objKit.resSettings.extra(intShown))]
 	nodConfigure.visible = bolMine
 	nodConfigure.text = "Done" if bolConfiguring else "Configure loadout %d" % (intPicked + 1)
 	for intI: int in range(arrBoxRows.size()):
@@ -157,7 +185,7 @@ func _refresh() -> void:
 
 
 static func _title_of(intWhich: int) -> String:
-	return CityPlayer.STR_NAMES[intWhich].capitalize()
+	return CityPlayer.title_of(intWhich)
 
 
 func _state_of(intWhich: int) -> String:
@@ -169,6 +197,13 @@ func _state_of(intWhich: int) -> String:
 
 
 func _about(bolMine: bool) -> String:
+	var intExtra: int = objKit.resSettings.extra(intShown)
+	var strRoom: String = " Room for %d %s than the box holds." % [absi(intExtra), "more" if intExtra > 0 else "fewer"] if intExtra != 0 else ""
+	return ("%s%s\n%s" % [STR_GOOD_FOR[intShown], strRoom, _terms(bolMine)]).strip_edges()
+
+
+## Whose it is, and where its orders come from.
+func _terms(bolMine: bool) -> String:
 	if not bolMine:
 		if objKit.price(intShown) < 0:
 			return "It isn't for sale: it has to be earned."
@@ -191,7 +226,7 @@ func _name_box(nodRow: Button, resBox: PizzaBox, bolShown: bool) -> void:
 		strDo = "Fitted"
 	elif not objKit.owns_box(resBox):
 		strDo = "Buy for %d credits and fit" % resBox.intPrice
-	nodRow.text = "%s%s:  %s, %s" % [STR_PICKED if bolFitted else STR_NOT_PICKED, strDo, resBox.strName, resBox.about()]
+	nodRow.text = "%s%s:  %s, %s" % [STR_PICKED if bolFitted else STR_NOT_PICKED, strDo, resBox.strName, resBox.about(objKit.resSettings.extra(intShown))]
 	nodRow.disabled = not objKit.owns_box(resBox) and nodDelivery.intCredits < resBox.intPrice
 
 
@@ -216,6 +251,12 @@ func _show_vehicle(intWhich: int) -> void:
 
 func _pick_loadout(intWhich: int) -> void:
 	objKit.dicPicked[intShown] = intWhich
+	_refresh()
+
+
+func _next_stripes() -> void:
+	objKit.dicStripes[intShown] = (objKit.stripes(intShown) + 1) % CarStripes.STR_NAMES.size()
+	kit_changed.emit()
 	_refresh()
 
 

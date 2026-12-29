@@ -93,7 +93,7 @@ func _row(strButton: String, cbOnPress: Callable) -> Array:
 func refresh() -> void:
 	var resNumbers: DeliverySettings = nodDelivery.resSettings
 	nodCredits.text = "%d credits  ·  %d this shift" % [nodDelivery.intCredits, nodDelivery.intShiftCredits]
-	nodBagTitle.text = "%s: you carry %d of %d" % [nodDelivery.objKit.resBox.strName, nodDelivery.carried(), nodDelivery.room()]
+	nodBagTitle.text = "%s, %s: you carry %d of %d" % [CityPlayer.title_of(nodDelivery.objKit.intRiding), nodDelivery.objKit.resBox.strName.to_lower(), nodDelivery.carried(), nodDelivery.room()]
 	for intI: int in range(arrBag.size()):
 		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI] if intI < nodDelivery.arrOrders.size() else null
 		arrBag[intI][0].visible = objOrder != null

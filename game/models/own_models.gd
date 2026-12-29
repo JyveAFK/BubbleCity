@@ -1,21 +1,28 @@
 class_name OwnModels
 extends RefCounted
 ## Your own models in place of the placeholders, by ModelOverride (addons/model_override): the
-## person, the five vehicles and the traffic. Each has an id, listed in the editor's Models
+## person, the nine vehicles, the traffic and the parts of the vehicle kit (VehicleKit). Each has an id, listed in the editor's Models
 ## dock because game/models/model_showroom.tscn has a ModelSlot for it. What a model needs: docs/OWN_MODELS.md.
 ##
 ## Without a model of yours for an id, everything is as before: the placeholder made in code.
 
 ## By CityPlayer.Mode.
-const STR_PLAYER_IDS: Array[String] = ["player/person", "player/bicycle", "player/hoverbike", "player/car", "player/jetski", "player/microlight"]
+const STR_PLAYER_IDS: Array[String] = ["player/person", "player/bicycle", "player/hoverbike", "player/car", "player/jetski", "player/microlight",
+	"player/coupe", "player/wedge", "player/big_van", "player/4wd_van"]
 ## The parts the game turns by themselves (the wheels are CarController's).
 const STR_TURNED: Array[String] = ["LegL", "LegR", "ArmL", "ArmR", "Trike", "Propeller"]
 ## The parts taken from the placeholder when yours has none of that name.
 const STR_BORROWED: Array[String] = ["Rider", "Headlight"]
-## Materials with these names, in the traffic, are painted and lit by traffic.gdshader. Capitals, spaces and
+const STR_CAR_SHADER: String = "res://game/traffic/traffic.gdshader"
+## Paint that takes a faction's stripes (CarStripes), and where on your model they fit.
+const STR_STRIPED_PAINT: String = "stripedpaint"
+const FLT_SILL: float = 0.18
+const FLT_WINDOWS: float = 0.62
+## Materials with these names, in the traffic and the vehicle kit, are painted and lit by traffic.gdshader. Capitals, spaces and
 ## anything after the letters ("Paint.001") don't matter.
 const DIC_PARTS: Dictionary[String, int] = {
 	"paint": TrafficModels.Part.PAINT,
+	STR_STRIPED_PAINT: TrafficModels.Part.PAINT,
 	"headlight": TrafficModels.Part.HEADLIGHT,
 	"taillight": TrafficModels.Part.TAIL,
 	"indicatorleft": TrafficModels.Part.LEFT,
@@ -25,6 +32,9 @@ const DIC_PARTS: Dictionary[String, int] = {
 	"underglow": TrafficModels.Part.UNDERGLOW,
 	"inside": TrafficModels.Part.INSIDE,
 	"blind": TrafficModels.Part.BLIND,
+	"stripea": TrafficModels.Part.STRIPE_A,
+	"stripeb": TrafficModels.Part.STRIPE_B,
+	"stripec": TrafficModels.Part.STRIPE_C,
 }
 const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.PAINT: Color.WHITE,
@@ -37,6 +47,9 @@ const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.UNDERGLOW: Color.WHITE,
 	TrafficModels.Part.INSIDE: TrafficModels.COL_INSIDE,
 	TrafficModels.Part.BLIND: TrafficModels.COL_BLIND,
+	TrafficModels.Part.STRIPE_A: Color.WHITE,
+	TrafficModels.Part.STRIPE_B: Color.WHITE,
+	TrafficModels.Part.STRIPE_C: Color.WHITE,
 }
 
 
@@ -56,7 +69,7 @@ static func player(intMode: int, scnSlot: PackedScene = null) -> Node3D:
 ## and would lose the ones from the Models dock, and gives it what it lacks.
 static func _fit(nodOwn: Node3D, intMode: int) -> Node3D:
 	var nodRoot: Node3D = Node3D.new()
-	nodRoot.name = CityPlayer.STR_NAMES[intMode].to_pascal_case()
+	nodRoot.name = CityPlayer.title_of(intMode).to_pascal_case()
 	nodRoot.add_child(nodOwn)
 	for nodCamera: Node in nodOwn.find_children("*", "Camera3D", true, false):
 		nodCamera.free()
@@ -134,7 +147,7 @@ static func within(nodAt: Node, nodRoot: Node) -> Transform3D:
 
 ## The id of a TrafficModels.Kind: "traffic/sports_car".
 static func traffic_id(intKind: int) -> String:
-	return "traffic/" + TrafficModels.STR_NAMES[intKind].replace(" ", "_")
+	return "traffic/" + TrafficModels.name_of(intKind).replace(" ", "_")
 
 
 ## The mesh for a TrafficModels.Kind: yours, else mshSlot, else the placeholder. matCar and matPool are the
@@ -147,6 +160,11 @@ static func traffic(intKind: int, matCar: Material, matPool: Material, mshSlot: 
 		return mshOwn
 	if mshSlot != null:
 		return mshSlot
+	if TrafficModels.has_recipe(intKind):
+		var mshKit: ArrayMesh = VehicleKit.mesh(TrafficModels.recipe(intKind), matCar)
+		TrafficModels.add_pool(mshKit, intKind)
+		mshKit.surface_set_material(mshKit.get_surface_count() - 1, matPool)
+		return mshKit
 	var mshOut: ArrayMesh = TrafficModels.make(intKind, bolLeft)
 	mshOut.surface_set_material(0, matCar)
 	mshOut.surface_set_material(1, matPool)
@@ -159,7 +177,7 @@ static func mesh(strId: String, matCar: Material = null) -> ArrayMesh:
 	var nodOwn: Node3D = ModelOverride.instantiate_override(strId)
 	if nodOwn == null:
 		return null
-	var mshOwn: ArrayMesh = _merge(nodOwn, matCar)
+	var mshOwn: ArrayMesh = merge(nodOwn, matCar)
 	nodOwn.free()
 	if mshOwn.get_surface_count() == 0:
 		push_warning("[OwnModels] Your model for %s has no meshes in it, using the placeholder." % strId)
@@ -171,15 +189,52 @@ static func mesh(strId: String, matCar: Material = null) -> ArrayMesh:
 static func part_of(matIn: Material) -> int:
 	if matIn == null:
 		return TrafficModels.Part.FIXED
+	return DIC_PARTS.get(letters_of(matIn), TrafficModels.Part.FIXED)
+
+
+## A material's name in small letters, without spaces, numbers or a last s.
+static func letters_of(matIn: Material) -> String:
 	var strLetters: String = ""
 	for strOne: String in matIn.resource_name.to_lower():
 		if strOne >= "a" and strOne <= "z":
 			strLetters += strOne
-	return DIC_PARTS.get(strLetters.trim_suffix("s"), TrafficModels.Part.FIXED)
+	return strLetters.trim_suffix("s")
 
 
-## All of a model's meshes as one, with a surface for each material.
-static func _merge(nodModel: Node3D, matCar: Material) -> ArrayMesh:
+## The size of everything about to be joined.
+static func _bounds(dicTools: Dictionary[Material, SurfaceTool]) -> AABB:
+	var aabbOut: AABB = AABB()
+	var bolFirst: bool = true
+	for matEach: Material in dicTools:
+		var aabbEach: AABB = dicTools[matEach].get_aabb()
+		aabbOut = aabbEach if bolFirst else aabbOut.merge(aabbEach)
+		bolFirst = false
+	return aabbOut
+
+
+## Tells car_stripes.gdshaderinc where on the vehicle each point of your paint is, as KitBodies does for its own: the faces
+## that look sideways are the sides and those that look up are the bonnet and roof. The stripes fit between the sill and
+## the windows, taken to be FLT_SILL and FLT_WINDOWS of the way up.
+static func _place_stripes(arrData: Array, aabbAll: AABB, pckParts: PackedVector2Array, pckSpots: PackedVector2Array) -> void:
+	var pckPoints: PackedVector3Array = arrData[Mesh.ARRAY_VERTEX]
+	var pckNormals: PackedVector3Array = arrData[Mesh.ARRAY_NORMAL]
+	var fltSill: float = aabbAll.position.y + aabbAll.size.y * FLT_SILL
+	for intV: int in range(pckPoints.size()):
+		var bolTop: bool = pckNormals[intV].y > 0.7
+		if bolTop or absf(pckNormals[intV].x) > 0.5:
+			pckParts[intV].y = 2.0 if bolTop else 1.0
+		pckSpots[intV] = Vector2((pckPoints[intV].z - aabbAll.position.z) / maxf(aabbAll.size.z, 0.01),
+			pckPoints[intV].x if bolTop else (pckPoints[intV].y - fltSill) / maxf(aabbAll.size.y * (FLT_WINDOWS - FLT_SILL), 0.01))
+
+
+## Drawn by the traffic's material (TrafficDraw.make_car_material), so UV.x says what its parts are.
+static func is_car_surface(mshIn: Mesh, intSurface: int) -> bool:
+	var matUsed: ShaderMaterial = mshIn.surface_get_material(intSurface) as ShaderMaterial
+	return matUsed != null and matUsed.shader != null and matUsed.shader.resource_path == STR_CAR_SHADER
+
+
+## All of a model's meshes as one, with a surface for each material. With matCar, the materials named in DIC_PARTS are swapped for it.
+static func merge(nodModel: Node3D, matCar: Material) -> ArrayMesh:
 	var dicTools: Dictionary[Material, SurfaceTool] = {}
 	var arrMeshNodes: Array[Node] = nodModel.find_children("*", "MeshInstance3D", true, false)
 	if nodModel is MeshInstance3D:
@@ -196,10 +251,8 @@ static func _merge(nodModel: Node3D, matCar: Material) -> ArrayMesh:
 			if not dicTools.has(matUsed):
 				dicTools[matUsed] = SurfaceTool.new()
 				dicTools[matUsed].begin(Mesh.PRIMITIVE_TRIANGLES)
-			if trnAt.basis.determinant() < 0.0: # Mirrored, which would turn its faces inside out.
-				dicTools[matUsed].append_from(_flipped(nodMesh.mesh, intI), 0, trnAt)
-			else:
-				dicTools[matUsed].append_from(nodMesh.mesh, intI, trnAt)
+			# Mirrored, its faces would be inside out.
+			dicTools[matUsed].append_from(_indexed(nodMesh.mesh, intI, trnAt.basis.determinant() < 0.0), 0, trnAt)
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	var objParts: SurfaceTool = null # All the painted and lit parts, which share a material.
 	for matEach: Material in dicTools:
@@ -216,6 +269,11 @@ static func _merge(nodModel: Node3D, matCar: Material) -> ArrayMesh:
 		var pckParts: PackedVector2Array = PackedVector2Array()
 		pckParts.resize(intCount)
 		pckParts.fill(Vector2(float(intPart), 0.0))
+		var pckSpots: PackedVector2Array = PackedVector2Array()
+		pckSpots.resize(intCount)
+		if letters_of(matEach) == STR_STRIPED_PAINT:
+			_place_stripes(arrData, _bounds(dicTools), pckParts, pckSpots)
+		arrData[Mesh.ARRAY_TEX_UV2] = pckSpots
 		arrData[Mesh.ARRAY_COLOR] = pckColours
 		arrData[Mesh.ARRAY_TEX_UV] = pckParts
 		var mshPart: ArrayMesh = ArrayMesh.new()
@@ -230,15 +288,26 @@ static func _merge(nodModel: Node3D, matCar: Material) -> ArrayMesh:
 	return mshOut
 
 
-## One surface with its triangles the other way round.
-static func _flipped(mshIn: Mesh, intSurface: int) -> ArrayMesh:
+## The same triangles in the same order, each facing the other way.
+static func turned_over(pckIndices: PackedInt32Array) -> PackedInt32Array:
+	for intI: int in range(0, pckIndices.size() - 2, 3):
+		var intFirst: int = pckIndices[intI]
+		pckIndices[intI] = pckIndices[intI + 2]
+		pckIndices[intI + 2] = intFirst
+	return pckIndices
+
+
+## One surface, with its triangles the other way round if bolFlipped. It always has indices: SurfaceTool leaves out
+## the meshes without any when it joins them to one that has.
+static func _indexed(mshIn: Mesh, intSurface: int, bolFlipped: bool) -> ArrayMesh:
 	var arrData: Array = mshIn.surface_get_arrays(intSurface)
 	var pckIndices: PackedInt32Array = PackedInt32Array()
 	if arrData[Mesh.ARRAY_INDEX] != null:
 		pckIndices = arrData[Mesh.ARRAY_INDEX]
 	if pckIndices.is_empty():
 		pckIndices = PackedInt32Array(range((arrData[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
-	pckIndices.reverse()
+	if bolFlipped:
+		pckIndices = turned_over(pckIndices)
 	arrData[Mesh.ARRAY_INDEX] = pckIndices
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrData)

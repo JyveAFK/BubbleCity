@@ -8,11 +8,15 @@ extends Node3D
 ## Where the steam comes from in each vehicle's own frame, by CityPlayer.Mode, if its model has no part
 ## named "Delivery" (the pizza box): that part's top is used otherwise.
 const ARR_BOX: Array[Vector3] = [Vector3(0.0, 1.5, 0.3), Vector3(0.0, 1.15, 0.62), Vector3(0.0, 0.7, 0.85), Vector3(0.0, 1.7, 0.3), Vector3(0.0, 0.72, 1.18),
-	Vector3(0.0, 0.85, 0.55)]
+	Vector3(0.0, 0.85, 0.55), Vector3(0.0, 1.55, 0.7), Vector3(0.0, 1.35, 0.6), Vector3(0.0, 2.4, 0.6), Vector3(0.0, 2.7, 0.6)]
 ## The wheels that throw water, on the ground, by CityPlayer.Mode.
 const DIC_WHEELS: Dictionary[int, Array] = {
 	CityPlayer.Mode.BICYCLE: [Vector3(0.0, 0.08, 0.7)],
 	CityPlayer.Mode.CAR: [Vector3(-0.84, 0.1, 1.65), Vector3(0.84, 0.1, 1.65)],
+	CityPlayer.Mode.COUPE: [Vector3(-0.84, 0.1, 1.65), Vector3(0.84, 0.1, 1.65)],
+	CityPlayer.Mode.WEDGE: [Vector3(-0.9, 0.1, 1.7), Vector3(0.9, 0.1, 1.7)],
+	CityPlayer.Mode.BIG_VAN: [Vector3(-0.92, 0.1, 1.95), Vector3(0.92, 0.1, 1.95)],
+	CityPlayer.Mode.OFF_ROADER: [Vector3(-0.86, 0.1, 1.8), Vector3(0.86, 0.1, 1.8)],
 }
 ## Below the ground by this much there is no rain on the road, metres.
 const FLT_UNDER: float = 2.0

@@ -17,11 +17,11 @@ extends Resource
 @export var bolBands: bool = false
 
 
-## "holds 4, pizzas cool 50% slower".
-func about() -> String:
+## "holds 4, pizzas cool 50% slower". intExtra: how many more the vehicle has room for (LoadoutSettings.extra).
+func about(intExtra: int = 0) -> String:
 	var strCools: String = "pizzas cool as usual"
 	if fltCooling < 1.0:
 		strCools = "pizzas cool %.0f%% slower" % ((1.0 - fltCooling) * 100.0)
 	elif fltCooling > 1.0:
 		strCools = "pizzas cool %.0f%% faster" % ((fltCooling - 1.0) * 100.0)
-	return "holds %d, %s" % [intCarries, strCools]
+	return "holds %d, %s" % [maxi(intCarries + intExtra, 1), strCools]

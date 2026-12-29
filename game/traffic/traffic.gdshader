@@ -2,11 +2,14 @@ shader_type spatial;
 // The traffic's cars (TrafficModels, drawn by TrafficDraw). COLOR is a part's own colour, and UV.x says
 // which part it is (TrafficModels.Part): painted parts take the car's paint instead.
 // The instance's custom data: which paint; the brake lights (1) plus the indicators (2 left, 4 right)
-// plus the police lights (8); how much of the car is there (it fades in and out in dots); unused.
+// plus the police lights (8); how much of the car is there (it fades in and out in dots); its stripes (CarStripes.Kind).
 
 #include "res://game/world/colour.gdshaderinc"
+#include "res://game/traffic/car_stripes.gdshaderinc"
 
 uniform vec3 paints[16] : source_color;
+// Three for each kind of stripes.
+uniform vec3 stripes[24] : source_color;
 uniform float headlight_glow = 5.0;
 uniform float tail_glow = 1.3;
 uniform float brake_glow = 6.0;
@@ -20,6 +23,7 @@ uniform float city_shine = 0.22;
 varying flat vec3 paint;
 varying flat int lamps;
 varying flat float there;
+varying flat int striped;
 
 vec3 to_linear(vec3 c) {
 	return mix(pow((c + vec3(0.055)) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
@@ -29,14 +33,20 @@ void vertex() {
 	paint = paints[int(INSTANCE_CUSTOM.x + 0.5)];
 	lamps = int(INSTANCE_CUSTOM.y + 0.5);
 	there = INSTANCE_CUSTOM.z;
+	striped = int(INSTANCE_CUSTOM.w + 0.5);
 }
 
 void fragment() {
 	int part = int(UV.x + 0.5);
-	vec3 body = part == 1 || part == 8 ? source_light(paint) : to_linear(COLOR.rgb);
+	int stripe = part == 1 ? car_stripe(striped, int(UV.y + 0.5), UV2) : 0;
+	if (part >= 12) { // On a model of your own.
+		stripe = striped > 0 ? part - 11 : 0;
+		part = 1;
+	}
+	vec3 body = part == 1 || part == 8 ? source_light(stripe > 0 ? stripes[striped * 3 + stripe - 1] : paint) : to_linear(COLOR.rgb);
 	ALBEDO = scene_colour(body);
 	ROUGHNESS = 0.35;
-	METALLIC = part == 1 ? 0.3 : 0.0;
+	METALLIC = part == 1 && stripe == 0 ? 0.3 : 0.0;
 	bool blink = fract(TIME * 1.4) < 0.5;
 	// Quick flashes on one side, then on the other.
 	float beat = fract(TIME * 1.8);

@@ -66,6 +66,10 @@ func _most() -> float:
 			return 280.0
 		CityPlayer.Mode.MICROLIGHT:
 			return 120.0
+		CityPlayer.Mode.COUPE:
+			return 200.0
+		CityPlayer.Mode.WEDGE:
+			return 240.0
 	return 160.0
 
 

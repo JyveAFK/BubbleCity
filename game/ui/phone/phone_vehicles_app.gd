@@ -40,10 +40,19 @@ func setup(nodPlayerIn: CityPlayer, nodWearIn: VehicleWear, nodGaragesIn: Garage
 func _ready() -> void:
 	add_theme_constant_override("separation", 6)
 	_make_garage_card()
+	var nodScroll: ScrollContainer = ScrollContainer.new()
+	nodScroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nodScroll.follow_focus = true
+	add_child(nodScroll)
+	var nodList: VBoxContainer = VBoxContainer.new()
+	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nodList.add_theme_constant_override("separation", 6)
+	nodScroll.add_child(nodList)
 	for intWhich: int in CityPlayer.ARR_VEHICLES:
 		var nodRow: HBoxContainer = HBoxContainer.new()
 		nodRow.add_theme_constant_override("separation", 10)
-		_card(FLT_ROW).add_child(nodRow)
+		_card(nodList, FLT_ROW).add_child(nodRow)
 		var nodWords: VBoxContainer = VBoxContainer.new()
 		nodWords.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nodWords.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -63,19 +72,19 @@ func _ready() -> void:
 		dicButtons[intWhich] = nodButton
 
 
-func _card(fltHigh: float) -> PanelContainer:
+func _card(nodInto: Control, fltHigh: float) -> PanelContainer:
 	var nodCard: PanelContainer = PanelContainer.new()
 	nodCard.add_theme_stylebox_override("panel", CityPhone.box(Color(1.0, 1.0, 1.0, 0.06), Color.TRANSPARENT, 12.0))
 	nodCard.custom_minimum_size = Vector2(0.0, fltHigh)
 	nodCard.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(nodCard)
+	nodInto.add_child(nodCard)
 	return nodCard
 
 
 func _make_garage_card() -> void:
 	var nodColumn: VBoxContainer = VBoxContainer.new()
 	nodColumn.add_theme_constant_override("separation", 4)
-	_card(0.0).add_child(nodColumn)
+	_card(self, 0.0).add_child(nodColumn)
 	nodPlace = CityPhone.line("", 18)
 	nodColumn.add_child(nodPlace)
 	nodTerms = CityPhone.line("", 14)
@@ -117,7 +126,7 @@ func refresh() -> void:
 		var strWhere: String = strWhy
 		if strWhy == "":
 			strWhere = "Ready" if is_nan(fltFar) else "%s away" % CityWaypoint.metres_text(fltFar)
-		dicNames[intWhich].text = "%s  ·  %s" % [CityPlayer.STR_NAMES[intWhich].capitalize(), strWhere]
+		dicNames[intWhich].text = "%s  ·  %s" % [CityPlayer.title_of(intWhich), strWhere]
 		dicNotes[intWhich].text = _state_text(intWhich) if nodPlayer.owns(intWhich) else nodPlayer.objKit.how_to_get(intWhich)
 
 

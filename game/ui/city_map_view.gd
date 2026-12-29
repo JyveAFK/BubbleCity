@@ -353,7 +353,7 @@ func _draw_vehicles(trnMap: Transform2D, rctSeen: Rect2, vc2You: Vector2) -> voi
 			if absf(vc2Other.x - vc2Name.x) < 80.0 and absf(vc2Other.y - vc2Name.y) < 16.0:
 				vc2Name.y = vc2Other.y + 16.0
 		arrNamed.append(vc2Name)
-		_draw_label(vc2Name, CityPlayer.STR_NAMES[intI].capitalize(), 14, Ui.COL_ACCENT)
+		_draw_label(vc2Name, CityPlayer.title_of(intI), 14, Ui.COL_ACCENT)
 
 
 ## Text with a dark edge, to be read over the streets.
