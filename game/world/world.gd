@@ -109,7 +109,7 @@ var nodBreak: BreakScreen
 ## Setting up at the start of a shift, and what you own and have fitted.
 var nodStart: StartScreen
 var objKit: CourierKit
-## There is a saved game of this night, to bring up to date with what you buy.
+## This city's saved game is of this night, to bring up to date with what you buy.
 var bolHasSave: bool = false
 var nodPhone: CityPhone
 var nodOrdersApp: PhoneOrdersApp
@@ -190,6 +190,7 @@ func _ready() -> void:
 	elif SavedGame.bolContinue and nodNightClock.has_shifts():
 		dicSaved = SavedGame.night()
 	SavedGame.bolContinue = false
+	PlayerVehicles.load_own(CourierKit.bought_files(dicSaved.get("kit", {})))
 	if not dicSaved.is_empty():
 		nodNightClock.restore(int(dicSaved["night"]), int(dicSaved["shift"]), int(dicSaved["seed"]))
 	nodNightClock.shift_started.connect(_on_shift_started)

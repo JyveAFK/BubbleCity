@@ -41,6 +41,13 @@ const INT_ANY_STRIPES: int = -1
 ## How fast a pizza cools in it, as times the usual, on top of what the box does (PizzaBox.fltCooling). The hearse is warm.
 @export_range(0.0, 2.0, 0.05) var fltCooling: float = 1.0
 
+@export_group("In the shop")
+## One of yours (KitLibrary.STR_YOURS) is for sale at the start of a shift with this on, for what its parts cost. Not those for the
+## water or the air (PlayerVehicles.can_lend).
+@export var bolForSale: bool = false
+## What it is good for, in a few words, on the start screen. Empty: that it is your own design.
+@export var strGoodFor: String = ""
+
 @export_group("Wheels")
 ## Empty: none.
 @export_custom(PROPERTY_HINT_ENUM_SUGGESTION, KitParts.STR_WHEELS) var strWheel: String = "wheel_road"

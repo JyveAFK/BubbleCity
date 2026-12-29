@@ -22,8 +22,8 @@ enum Job { NONE, DELIVER, KNOCK, WRECK }
 enum Pickup { PIZZA_PLACE, THEIR_DOOR, NOTHING }
 ## AREA: ordinary doors in the area. ROOFS: over the tops of its towers. DRAINS: down in the storm drains under it; at doors where the
 ## city has none. NEAR: doors that far from where you pick up. VILLAGE: the houses of a village out past the city; doors that far from
-## where you pick up, close together, where there is no village near enough.
-enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE }
+## where you pick up, close together, where there is no village near enough. GRAVEYARD: tombs of the nearest graveyard, and its mausoleum last.
+enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE, GRAVEYARD }
 
 const INT_NOBODY: int = -1
 const INT_NO_VEHICLE: int = -1
@@ -54,6 +54,8 @@ const INT_ANY_AREA: int = -1
 @export var intWhere: Where = Where.NEAR
 ## VILLAGE: no village further from the pickup than this, metres in a straight line.
 @export_range(1000.0, 30000.0, 500.0) var fltVillageFar: float = 12000.0
+## GRAVEYARD: no graveyard further from the pickup than this, metres in a straight line. It doesn't come where there is none.
+@export_range(500.0, 30000.0, 500.0) var fltGraveyardFar: float = 6000.0
 ## The towers of ROOFS are at most this tall, metres.
 @export_range(20.0, 400.0, 5.0) var fltTallest: float = 180.0
 ## How many there are, one for each stop, and how many have to get there.
@@ -107,6 +109,8 @@ const INT_ANY_AREA: int = -1
 @export_multiline var strAsk: String = ""
 ## Once you have it all: what to do now.
 @export_multiline var strLoaded: String = ""
+## GRAVEYARD: once only the mausoleum is left.
+@export_multiline var strLast: String = ""
 ## The end of it, instead of the usual words.
 @export var strDone: String = ""
 ## How the vehicle to keep can be had, for the phone and the start of a shift.
@@ -135,7 +139,7 @@ func crushes() -> bool:
 
 ## Whether the job happens in an area, not just at doors.
 func needs_area() -> bool:
-	return is_rampage() or (intJob == Job.DELIVER and intWhere != Where.NEAR and intWhere != Where.VILLAGE)
+	return is_rampage() or (intJob == Job.DELIVER and [Where.AREA, Where.ROOFS, Where.DRAINS].has(intWhere))
 
 
 func lends() -> bool:

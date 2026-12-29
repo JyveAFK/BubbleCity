@@ -319,7 +319,7 @@ func _look_for_you() -> void:
 		return
 	# The one you are on; on foot, the nearest of those standing here.
 	var fltNearest: float = INF
-	for intI: int in CityPlayer.ARR_VEHICLES:
+	for intI: int in CityPlayer.vehicles():
 		if not nodPlayer.arrPlaced[intI] or (nodPlayer.intMode != CityPlayer.Mode.FOOT and nodPlayer.intMode != intI):
 			continue
 		var vc3At: Vector3 = nodPlayer._body(intI).global_position

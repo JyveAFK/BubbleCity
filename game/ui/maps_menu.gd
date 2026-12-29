@@ -22,6 +22,8 @@ var dicPictures: Dictionary[int, RegionPicture] = {}
 var nodBack: Button
 var nodBig: RegionPicture
 var nodName: Label
+## Whether you have a saved game in the city looked at.
+var nodSaved: Label
 var nodSeed: SpinBox
 var nodPrevious: Button
 
@@ -118,6 +120,9 @@ func _make_look(nodSides: HBoxContainer) -> void:
 	nodColumn.add_child(nodBig)
 	nodName = Ui.text("", 28)
 	nodColumn.add_child(nodName)
+	nodSaved = Ui.text("", 19)
+	nodSaved.add_theme_color_override("font_color", Ui.COL_ACCENT)
+	nodColumn.add_child(nodSaved)
 	nodColumn.add_child(Ui.soft("The dot is where you start; the picture is %d km across. Another city number (seed) is another city on this map." % roundi(RegionPicture.FLT_ACROSS / 1000.0)))
 	var nodRow: HBoxContainer = HBoxContainer.new()
 	nodRow.add_theme_constant_override("separation", 12)
@@ -163,6 +168,8 @@ func _look_at(intPreset: int) -> void:
 func _show_look() -> void:
 	nodBig.show_region(intLook, int(nodSeed.value))
 	nodName.text = "%s, city number %d" % [region_name(intLook), int(nodSeed.value)]
+	var dicSave: Dictionary = SavedGame.night(intLook, int(nodSeed.value))
+	nodSaved.text = "No saved game in this city" if dicSave.is_empty() else "Saved game here: night %d, %d credits" % [int(dicSave["night"]) + 1, int(dicSave["credits"])]
 	for intPreset: int in dicRows:
 		dicRows[intPreset].set_pressed_no_signal(intPreset == intLook)
 		dicTags[intPreset].text = "In use now" if intPreset == shown_preset(GameSettings.intRegionPreset) else ""

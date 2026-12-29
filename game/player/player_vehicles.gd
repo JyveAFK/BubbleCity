@@ -7,6 +7,9 @@ extends RefCounted
 ##
 ## To add one: a Mode at the end of CityPlayer's, its name in STR_NAMES and ARR_VEHICLES there, a row here, and its id in OwnModels
 ## and in game/models/model_showroom.tscn.
+##
+## Yours from the vehicle editor that are for sale (VehicleRecipe.bolForSale) come after all of those, numbered from CityPlayer.Mode.size() on
+## in load_own(). Those numbers change as you make more, so a saved game goes by their files (own_files, CourierKit).
 
 ## The first CityPlayer.Mode that has a row here.
 const INT_FIRST: int = 10
@@ -58,11 +61,71 @@ const FLT_RIDER: float = 80.0
 static var resLent: VehicleRecipe = null
 static var dicLent: Dictionary = {}
 
+## Yours: those for sale, and those you have bought; and a row for each, measured when it is first asked for.
+static var arrOwn: Array[VehicleRecipe] = []
+static var _dicOwnRows: Dictionary[int, Dictionary] = {}
+static var _arrAll: Array[int] = []
+
 static var _arrRecipes: Array[VehicleRecipe] = []
+
+
+# ---------------------------------------------------------------- yours from the vehicle editor
+
+## Finds yours, when a world starts, before anything asks for vehicles. pckBought: the files of those bought, which stay
+## yours if they are no longer for sale.
+static func load_own(pckBought: PackedStringArray) -> void:
+	arrOwn.clear()
+	_dicOwnRows.clear()
+	_arrAll.clear()
+	for strFile: String in KitLibrary.files(KitLibrary.STR_YOURS):
+		var resRecipe: VehicleRecipe = load(strFile) as VehicleRecipe
+		if can_lend(resRecipe) and (resRecipe.bolForSale or pckBought.has(strFile)):
+			arrOwn.append(resRecipe)
+	if not arrOwn.is_empty():
+		print("[PlayerVehicles] %d of your own from the vehicle editor" % arrOwn.size())
+
+
+static func is_own(intMode: int) -> bool:
+	return intMode >= CityPlayer.Mode.size()
+
+
+## All the vehicles in the order they are listed: the bicycle, yours, then the rest of CityPlayer.ARR_VEHICLES. Not to be changed.
+static func all() -> Array[int]:
+	if _arrAll.is_empty():
+		_arrAll.assign(CityPlayer.ARR_VEHICLES)
+		for intI: int in range(arrOwn.size()):
+			_arrAll.insert(intI + 1, CityPlayer.Mode.size() + intI)
+	return _arrAll
+
+
+## How many CityPlayer.Modes there are with yours, for arrays by them.
+static func count() -> int:
+	return CityPlayer.Mode.size() + arrOwn.size()
+
+
+## The files of yours by their number now, for a saved game.
+static func own_files() -> Dictionary[int, String]:
+	var dicOut: Dictionary[int, String] = {}
+	for intI: int in range(arrOwn.size()):
+		dicOut[CityPlayer.Mode.size() + intI] = arrOwn[intI].resource_path
+	return dicOut
+
+
+## The number of the one in a file, or -1 if it is gone.
+static func own_by_file(strFile: String) -> int:
+	for intI: int in range(arrOwn.size()):
+		if arrOwn[intI].resource_path == strFile:
+			return CityPlayer.Mode.size() + intI
+	return -1
+
+
+# ---------------------------------------------------------------- all of them
 
 
 ## Whether a CityPlayer.Mode is one of these.
 static func has(intMode: int) -> bool:
+	if is_own(intMode):
+		return intMode < count()
 	if intMode == CityPlayer.Mode.LENT:
 		return resLent != null
 	return intMode >= INT_FIRST and _index(intMode) < ARR_ROWS.size()
@@ -74,10 +137,14 @@ static func _index(intMode: int) -> int:
 
 
 static func _row(intMode: int) -> Dictionary:
+	if is_own(intMode):
+		if not _dicOwnRows.has(intMode):
+			_dicOwnRows[intMode] = _measured(recipe(intMode))
+		return _dicOwnRows[intMode]
 	return dicLent if intMode == CityPlayer.Mode.LENT else ARR_ROWS[_index(intMode)]
 
 
-## Whether one from the vehicle editor can be lent: those for the water and the air have only the game's own.
+## Whether one from the vehicle editor can be lent, or sold: those for the water and the air have only the game's own.
 static func can_lend(resRecipe: VehicleRecipe) -> bool:
 	return resRecipe != null and resRecipe.intDrive != VehicleRecipe.Drive.JETSKI and resRecipe.intDrive != VehicleRecipe.Drive.MICROLIGHT
 
@@ -85,16 +152,21 @@ static func can_lend(resRecipe: VehicleRecipe) -> bool:
 ## Takes up the one that is lent, or null. By way of CityPlayer.lend(), which lets the last one's body go.
 static func lend(resRecipe: VehicleRecipe) -> void:
 	resLent = resRecipe if can_lend(resRecipe) else null
-	if resLent == null:
-		return
-	var vc3Size: Vector3 = VehicleKit.measure(resLent)
+	dicLent = _measured(resLent) if resLent != null else {}
+
+
+## A row for one from the vehicle editor.
+static func _measured(resRecipe: VehicleRecipe) -> Dictionary:
+	var vc3Size: Vector3 = VehicleKit.measure(resRecipe)
 	var vc2Half: Vector2 = Vector2(vc3Size.x * 0.5, vc3Size.z * 0.5)
-	var bolCar: bool = resLent.intDrive == VehicleRecipe.Drive.CAR
-	dicLent = {"half": vc2Half, "tall": vc3Size.y, "cam": Vector3((2.6 if bolCar else 2.2) + vc2Half.y * (2.4 if bolCar else 2.2), 4.0, 0.5 + vc3Size.y * 0.7),
+	var bolCar: bool = resRecipe.intDrive == VehicleRecipe.Drive.CAR
+	return {"half": vc2Half, "tall": vc3Size.y, "cam": Vector3((2.6 if bolCar else 2.2) + vc2Half.y * (2.4 if bolCar else 2.2), 4.0, 0.5 + vc3Size.y * 0.7),
 		"minutes": 12.0, "rough": vc3Size.y > 2.4, "good": ""}
 
 
 static func recipe(intMode: int) -> VehicleRecipe:
+	if is_own(intMode):
+		return arrOwn[intMode - CityPlayer.Mode.size()]
 	if intMode == CityPlayer.Mode.LENT:
 		return resLent
 	if _arrRecipes.is_empty():
@@ -164,6 +236,8 @@ static func aboard(intMode: int, strName: String) -> String:
 
 
 static func good_for(intMode: int) -> String:
+	if is_own(intMode):
+		return recipe(intMode).strGoodFor if recipe(intMode).strGoodFor != "" else "Your own design."
 	return _row(intMode)["good"]
 
 
