@@ -83,9 +83,10 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 2, "kind": Kind.PICK, "key": "intPickup", "name": "Start at", "names": ["Your pizza place", "The door of whoever asks", "Where you are"], "if": "job"},
 	{"tab": 2, "kind": Kind.TICK, "key": "bolCorporate", "name": "Only a corporate door", "if": "their door"},
 	{"tab": 2, "kind": Kind.RANGE, "key": "vc2FromFar", "name": "That door is", "from": 0.0, "to": 5000.0, "by": 10.0, "unit": "m", "if": "their door", "help": "From you, at least and at most, in a straight line."},
-	{"tab": 2, "kind": Kind.PICK, "key": "intWhere", "name": "Take it to", "names": ["Doors in the area", "Roofs in the area", "The storm drains under it", "Doors that far from the start", "A village out past the city"], "if": "deliver"},
+	{"tab": 2, "kind": Kind.PICK, "key": "intWhere", "name": "Take it to", "names": ["Doors in the area", "Roofs in the area", "The storm drains under it", "Doors that far from the start", "A village out past the city", "Tombs in a graveyard, its mausoleum last"], "if": "deliver", "help": "With one place, a graveyard is only the mausoleum."},
 	{"tab": 2, "kind": Kind.RANGE, "key": "vc2ToFar", "name": "They are", "from": 0.0, "to": 5000.0, "by": 10.0, "unit": "m", "if": "near", "help": "From the start, at least and at most, in a straight line. For a village: where there is none near enough."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltVillageFar", "name": "Village up to", "from": 1000.0, "to": 30000.0, "by": 500.0, "unit": "m away", "if": "village", "help": "Endless has no villages, and Seattle's nearest are about 17 km out."},
+	{"tab": 2, "kind": Kind.NUMBER, "key": "fltGraveyardFar", "name": "Graveyard up to", "from": 500.0, "to": 30000.0, "by": 500.0, "unit": "m away", "if": "graveyard", "help": "They are rare: only in gothic districts and where the Undead live."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltTallest", "name": "Roofs up to", "from": 20.0, "to": 400.0, "by": 5.0, "unit": "m high", "if": "roofs"},
 	{"tab": 2, "kind": Kind.HEAD, "name": "Time", "if": "job"},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltMinutes", "name": "Time for it", "from": 0.0, "to": 20.0, "by": 0.5, "unit": "minutes", "if": "job", "help": "0: worked out from how far it is, by the next three."},
@@ -123,6 +124,7 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 4, "kind": Kind.TEXT, "key": "strJobTitle", "name": "Title", "if": "job"},
 	{"tab": 4, "kind": Kind.LONG, "key": "strAsk", "name": "What they ask", "if": "job"},
 	{"tab": 4, "kind": Kind.LONG, "key": "strLoaded", "name": "Once you have it", "if": "job", "help": "Empty: where to take it."},
+	{"tab": 4, "kind": Kind.LONG, "key": "strLast", "name": "Before the last", "if": "graveyard", "help": "Once only the mausoleum is left."},
 	{"tab": 4, "kind": Kind.TEXT, "key": "strDone", "name": "When it's done", "if": "job", "help": "Empty: Well done."},
 	{"tab": 4, "kind": Kind.TEXT, "key": "strHow", "name": "How to get it", "if": "keeps", "help": "For the vehicle to keep, on the phone and at the start of a shift."},
 ]
@@ -194,6 +196,8 @@ static func is_shown(resMission: Mission, dicRow: Dictionary) -> bool:
 			return bolDeliver and (resMission.intWhere == Mission.Where.NEAR or resMission.intWhere == Mission.Where.VILLAGE)
 		"village":
 			return bolDeliver and resMission.intWhere == Mission.Where.VILLAGE
+		"graveyard":
+			return bolDeliver and resMission.intWhere == Mission.Where.GRAVEYARD
 		"roofs":
 			return bolDeliver and resMission.intWhere == Mission.Where.ROOFS
 		"worked out":

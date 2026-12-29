@@ -1,7 +1,8 @@
 # The vehicle editor
 
 Puts vehicles together from the parts of the vehicle kit and your own, and saves them to use later. Open
-`game/kit/editor/vehicle_editor.tscn` in Godot and press **F6**. Nothing in the game leads to it.
+`game/kit/editor/vehicle_editor.tscn` in Godot and press **F6**. Nothing in the game leads to it, but the
+shop can sell what you make ("In the shop").
 
 ## Making a vehicle
 
@@ -36,6 +37,18 @@ Any body goes with any controller, so a coupe without wheels driven as a hoverbi
 
 **In the city's traffic** adds a saved car to the ordinary traffic, as often as **How common** says. Only cars: the rest have nobody to drive them there.
 **Looks** is old, contemporary or futuristic, for the option "Road vehicles". **Drives** is any road, highways only, or outside the city only.
+
+## In the shop
+
+Tick **In the shop** in the **Vehicle** tab and save, and from the next start of the game it is for sale at the start of a shift, right after the bicycle in the list. The tick
+says its price, which is what its parts cost. **Shop says** is the line under its name there; left empty it is "Your own design."
+
+- Bought, it is like any other vehicle: loadouts, upgrades, fuel, damage, garages, the phone. It carries, cools and drives as you set it here, and changes when you save it again.
+- Untick it and nobody can buy it any more; whoever has it keeps it. Delete its file and it is gone from the game, but a saved game remembers you bought it: put the file back and it is yours again.
+- A new name is a new vehicle, to be bought again.
+- Cars, hoverbikes, bicycles and motorbikes only: the game has just its own jetski and microlight. To sell one of the game's own that isn't in the shop, save a copy.
+- The option "All vehicles, boxes and trinkets" lends you these too, to try them without paying.
+- A stripe pattern shows if you fixed one under **Colours**. It can't be changed in the shop.
 
 ## What it carries
 

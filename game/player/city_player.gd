@@ -31,7 +31,8 @@ signal knocked(objHit: VehicleHit)
 signal vehicle_made(intWhich: int)
 
 ## LENT: whichever vehicle from the vehicle editor a mission lends you (Mission.strLend). Never yours to keep, so never saved.
-## The numbers are in saved games and in the missions' files: put a new one at the end.
+## The numbers are in saved games and in the missions' files: put a new one at the end. Yours from the vehicle editor that are for sale
+## are numbered after these (PlayerVehicles.load_own): go through them all with vehicles(), and ask name_of() for names.
 enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI, MICROLIGHT, COUPE, WEDGE, BIG_VAN, OFF_ROADER,
 	LONG_BUGGY, SMALL_TRUCK, SIX_WHEEL_VAN, GIANT_CAMPER, TINY_JET_CAR, STRETCHED_VAN, SCRAMBLER, FAT_TYRE_BIKE,
 	BIG_WHEEL_BIKE, SLEEK_BIKE, LIGHT_BIKE, JET_BIKE, JET_POD, LENT, HEARSE, HAULER, TANKER,
@@ -213,7 +214,7 @@ var fltUiWait: float = 0.0
 
 
 func _init() -> void:
-	arrPlaced.resize(Mode.size())
+	arrPlaced.resize(PlayerVehicles.count())
 	arrPlaced.fill(false)
 
 
@@ -400,7 +401,7 @@ func on_teleport(fltX: float, fltZ: float) -> void:
 		_leave_jetski()
 		place_at(fltX, fltZ, NAN, true, NAN, true)
 	# The vehicles left behind are gone until the phone brings them; the one you are on comes along.
-	for intI: int in ARR_VEHICLES:
+	for intI: int in vehicles():
 		if not bolPlaying or intI != intMode:
 			_put_away(intI)
 
@@ -418,7 +419,7 @@ func make_bodies() -> void:
 	nodHoverbike = HoverBikeController.new()
 	nodHoverbike.name = "Hoverbike"
 	nodHoverbike.cbWaterHeight = func(vc3At: Vector3) -> float: return _or_flood(vc3At, _water_under(vc3At))
-	for intCar: int in ARR_VEHICLES:
+	for intCar: int in vehicles():
 		if is_car(intCar) and not PlayerVehicles.has(intCar):
 			var nodCar: CarController = CarController.new()
 			nodCar.name = title_of(intCar).to_pascal_case()
@@ -446,7 +447,7 @@ func make_bodies() -> void:
 	resMicrolight.apply_to(nodMicrolight)
 	nodMicrolight.fltRefuelSeconds = 0.0 # Here a garage fills it up.
 	arrModels.clear()
-	arrModels.resize(Mode.size())
+	arrModels.resize(PlayerVehicles.count())
 	for intI: int in range(PlayerVehicles.INT_FIRST):
 		_dress(intI)
 	wear_stripes()
@@ -458,7 +459,7 @@ func make_bodies() -> void:
 func fit_upgrades() -> void:
 	if objKit == null or nodWalker == null:
 		return
-	for intI: int in ARR_VEHICLES:
+	for intI: int in vehicles():
 		if _body(intI) != null:
 			_fit(intI)
 	if nodWear != null:
@@ -597,13 +598,20 @@ static func recipe_of(intWhich: int) -> VehicleRecipe:
 	return TrafficModels.recipe(DIC_STRIPED[intWhich]) if DIC_STRIPED.has(intWhich) else null
 
 
+## Every vehicle there is by number: ARR_VEHICLES, and yours from the vehicle editor that are for sale (PlayerVehicles.load_own).
+static func vehicles() -> Array[int]:
+	return PlayerVehicles.all()
+
+
 ## A vehicle's name at the start of a line: "Big van".
 static func title_of(intWhich: int) -> String:
 	return name_of(intWhich).left(1).to_upper() + name_of(intWhich).substr(1)
 
 
-## The same in a line: "big van". The one from the vehicle editor that a mission lends you has its own.
+## The same in a line: "big van". Those from the vehicle editor have their own.
 static func name_of(intWhich: int) -> String:
+	if PlayerVehicles.is_own(intWhich):
+		return PlayerVehicles.recipe(intWhich).strName
 	return PlayerVehicles.resLent.strName if intWhich == Mode.LENT and PlayerVehicles.resLent != null else STR_NAMES[intWhich]
 
 
@@ -722,7 +730,7 @@ func _use(intNew: int) -> void:
 		objKit.ride(intMode)
 	nodWalker.visible = intMode == Mode.FOOT
 	_solid(Mode.FOOT, intMode == Mode.FOOT)
-	for intI: int in ARR_VEHICLES:
+	for intI: int in vehicles():
 		if arrModels[intI] == null:
 			continue
 		for strPart: String in ["Rider", "Headlight"]:
@@ -824,7 +832,7 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	bolShifted = true
 	nodWalker.shift(vc3Offset)
 	nodJetski.shift(vc3Offset)
-	for intI: int in range(Mode.size()):
+	for intI: int in range(PlayerVehicles.count()):
 		var nodBody: Node3D = _body(intI)
 		if nodBody == null:
 			continue
@@ -1375,7 +1383,7 @@ func _parking_spot(intWhich: int, fltOffset: float) -> Variant:
 
 ## True if no other vehicle stands where this one would.
 func _is_free_of_vehicles(intWhich: int, vc3Spot: Vector3) -> bool:
-	for intI: int in ARR_VEHICLES:
+	for intI: int in vehicles():
 		if intI == intWhich or not arrPlaced[intI]:
 			continue
 		if _body(intI).global_position.distance_to(vc3Spot) < _end(intI) + _end(intWhich) + 0.2:
@@ -1454,7 +1462,7 @@ func _has_wing_room(trnAt: Transform3D) -> bool:
 ## True if nothing is in its wings' way along the ground ahead (over an edge counts as clear), and
 ## none of your other vehicles stands there.
 func _has_runway(trnAt: Transform3D) -> bool:
-	for intI: int in ARR_VEHICLES:
+	for intI: int in vehicles():
 		if intI == Mode.MICROLIGHT or not arrPlaced[intI]:
 			continue
 		var vc3Local: Vector3 = trnAt.affine_inverse() * _body(intI).global_position
@@ -1503,7 +1511,7 @@ func nearest_vehicle() -> int:
 	var intBest: int = Mode.FOOT
 	var fltBest: float = INF
 	var vc3Here: Vector3 = nodWalker.global_position
-	for intI: int in ARR_VEHICLES:
+	for intI: int in vehicles():
 		if not arrPlaced[intI]:
 			continue
 		var vc3To: Vector3 = _body(intI).global_position - vc3Here
@@ -1629,7 +1637,7 @@ func toggle_ride() -> void:
 	if bolWaiting or bolHeld:
 		return
 	if is_car(intMode) or intMode == Mode.JETSKI or intMode == Mode.MICROLIGHT or PlayerVehicles.has(intMode):
-		say("Not with the %s" % STR_NAMES[intMode])
+		say("Not with the %s" % name_of(intMode))
 		return
 	nodTrains.toggle_ride()
 	if not nodTrains.riding():
@@ -1807,7 +1815,7 @@ func _prompt() -> String:
 		if intNear == Mode.FOOT and owns(Mode.JETSKI):
 			return "%s: call your jetski with your phone" % GameSettings.prompt_text("city_phone")
 	if intNear != Mode.FOOT:
-		return "%s: get %s the %s" % [GameSettings.prompt_text("move_use"), "in" if is_car(intNear) else "on", STR_NAMES[intNear]]
+		return "%s: get %s the %s" % [GameSettings.prompt_text("move_use"), "in" if is_car(intNear) else "on", name_of(intNear)]
 	if nodTrains.can_board():
 		return "%s: board the train" % GameSettings.prompt_text("city_ride")
 	return ""

@@ -148,6 +148,12 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("The drains are only there with \"Sewers\" on, on the title screen. Without them it goes to doors.")
 	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.VILLAGE:
 		arrOut.append("With no village within %.0f km of the pizza place it goes to doors %.0f to %.0f m away instead." % [resMission.fltVillageFar / 1000.0, resMission.vc2ToFar.x, resMission.vc2ToFar.y])
+	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.GRAVEYARD:
+		arrOut.append("With no graveyard within %.1f km of the start it doesn't come." % (resMission.fltGraveyardFar / 1000.0))
+		if resMission.lends() and resMission.bolOnIt and not [CityPlayer.Mode.BICYCLE, CityPlayer.Mode.HOVERBIKE].has(resMission.intLend):
+			arrOut.append("The %s may not fit through the graveyard's gates (2.6 m), and it only counts on it or just off it." % resMission.lent_name())
+		if resMission.intEnough < resMission.intStops:
+			arrOut.append("The mausoleum is the last place, so with %d needed of %d it can be earned without it." % [resMission.intEnough, resMission.intStops])
 	if resMission.intStanding > 0 and resMission.has_job() and resMission.intFaction < 0 and resMission.intPickup != Mission.Pickup.THEIR_DOOR:
 		arrOut.append("Nobody in particular asks, so nobody likes you better for it. Pick a faction, or start at the door of whoever asks.")
 	if resMission.has_job() and resMission.intJob == Mission.Job.DELIVER and not resMission.lends() and resMission.units_needed(resMission.intStops) > 4:
@@ -230,7 +236,7 @@ static func _job(resMission: Mission) -> String:
 	if resMission.intJob == Mission.Job.KNOCK:
 		strOut = "The job: start %s and knock %d cars and street things about in the area" % ["where you are" if resMission.intPickup == Mission.Pickup.NOTHING else "at %s" % strFrom, resMission.intKnocks]
 	else:
-		var strTo: String = ["doors in the area", "roofs in the area", "the drains under it", "doors %.0f to %.0f m away" % [resMission.vc2ToFar.x, resMission.vc2ToFar.y], "doors in a village out past the city"][resMission.intWhere]
+		var strTo: String = ["doors in the area", "roofs in the area", "the drains under it", "doors %.0f to %.0f m away" % [resMission.vc2ToFar.x, resMission.vc2ToFar.y], "doors in a village out past the city", "the mausoleum of the nearest graveyard" if resMission.intStops == 1 else "tombs in the nearest graveyard, its mausoleum last"][resMission.intWhere]
 		strOut = "The job: take %s from %s to %s" % [resMission.cargo_text(resMission.intStops) if resMission.intStops * resMission.intAtEach > 1 else "the %s" % resMission.strOne, strFrom, strTo if resMission.intStops > 1 else strTo.replace("doors", "a door").replace("roofs", "a roof")]
 		if resMission.intEnough < resMission.intStops:
 			strOut += "; %d in time is enough" % resMission.intEnough

@@ -50,7 +50,7 @@ func _ready() -> void:
 	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodList.add_theme_constant_override("separation", 6)
 	nodScroll.add_child(nodList)
-	for intWhich: int in CityPlayer.ARR_VEHICLES:
+	for intWhich: int in CityPlayer.vehicles():
 		var nodRow: HBoxContainer = HBoxContainer.new()
 		nodRow.add_theme_constant_override("separation", 10)
 		dicCards[intWhich] = _card(nodList, FLT_ROW)

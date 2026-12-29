@@ -337,7 +337,7 @@ func _draw_names(trnMap: Transform2D, rctSeen: Rect2) -> void:
 ## other where they stand together.
 func _draw_vehicles(trnMap: Transform2D, rctSeen: Rect2, vc2You: Vector2) -> void:
 	var arrNamed: Array[Vector2] = []
-	for intI: int in CityPlayer.ARR_VEHICLES:
+	for intI: int in CityPlayer.vehicles():
 		if not nodPlayer.arrPlaced[intI] or intI == nodPlayer.intMode:
 			continue
 		var vc3At: Vector3 = nodPlayer._body(intI).global_position

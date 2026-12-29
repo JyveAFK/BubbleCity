@@ -57,6 +57,8 @@ const FLT_AFTER: float = 30.0
 const INT_VILLAGES: int = 2
 const FLT_HOUSE_FRONT: float = 5.0
 const FLT_TOGETHER: float = 400.0
+## This many of the nearest graveyards are looked at for one with a mausoleum and enough tombs.
+const INT_GRAVEYARDS: int = 2
 ## Touches lighter than a crash hurt what you carry this much, percent, for each metre a second that stopped you, up to that many; only
 ## with a Mission.fltCargoDamage over 1, and no more often than this, seconds.
 const FLT_TOUCH: float = 1.0
@@ -82,6 +84,8 @@ class Plan:
 	## Whose door it is fetched from, or null for the pizza place, or for nothing to fetch.
 	var objFrom: CityAddresses.Address = null
 	var arrStops: Array[CityAddresses.Address] = []
+	## The stop that has to wait until the others are done, also in arrStops, always at its end; or null.
+	var objLast: CityAddresses.Address = null
 	## Where the stops are after all (Mission.Where), and for the drains the way down to them.
 	var intWhere: int = Mission.Where.NEAR
 	var objDown: CityAddresses.Address = null
@@ -157,6 +161,8 @@ var fltWhole: float = 100.0
 ## You have found the way down to the drains, or the area.
 var bolThere: bool = false
 var bolToldFull: bool = false
+## You have been told that the last stop has to wait.
+var bolToldLast: bool = false
 ## The vehicle this has lent you, or Mission.INT_NO_VEHICLE.
 var intLent: int = Mission.INT_NO_VEHICLE
 ## Lent for a part before this one, and you are still on it.
@@ -253,11 +259,18 @@ func words() -> String:
 	var resMission: Mission = objPlan.resMission
 	if resWhole != null and intState == State.OFFERED:
 		return _fill(resWhole.strAsk)
+	if intState == State.RUN and is_last_left() and resMission.strLast != "":
+		return _fill(resMission.strLast)
 	if intState == State.RUN and resMission.strLoaded != "":
 		return _fill(resMission.strLoaded)
 	if intState == State.FETCH and resMission.intPickup == Mission.Pickup.PIZZA_PLACE and resWhole == null:
 		return "Pick up %s at your pizza place." % _what()
 	return _fill(resMission.strAsk)
+
+
+## Whether all that is left is the stop that had to wait.
+func is_last_left() -> bool:
+	return objPlan.objLast != null and intDone > 0 and objPlan.arrStops.size() == 1
 
 
 ## What it takes, in a line or two.
@@ -283,6 +296,8 @@ func terms() -> String:
 		else:
 			arrOut.append("Fetch %s from %s and %s: %s once you have %s." % ["the %s" % resMission.strOne if bolOne else resMission.cargo_text(intAll), _pickup_text(), strTo,
 				DeliveryOrder.time_text(objPlan.fltLimit), "it" if bolOne else "them"])
+		if objPlan.objLast != null and intAll > 1:
+			arrOut.append("%s comes last." % objPlan.objLast.strAddress.get_slice(",", 0))
 		if enough() < intAll:
 			arrOut.append(("%d there in time is enough." if resMission.intAtEach == 1 else "%d of the places in time is enough.") % enough())
 	arrOut.append_array(resMission.risk_lines())
@@ -552,9 +567,14 @@ func _run() -> void:
 		bolThere = true
 		_head_on()
 	for objStop: CityAddresses.Address in objPlan.arrStops:
-		if _is_at(objStop):
+		if not _is_at(objStop):
+			continue
+		if objStop != objPlan.objLast or objPlan.arrStops.size() == 1:
 			_drop(objStop)
 			return
+		if not bolToldLast:
+			bolToldLast = true
+			nodPlayer.say("%s comes last: the others first" % objStop.strAddress.get_slice(",", 0), 5.0)
 
 
 ## Where you are in the world, x and z.
@@ -576,7 +596,7 @@ func _depth() -> float:
 func _is_at(objStop: CityAddresses.Address) -> bool:
 	if not nodPlayer.bolPlaying or nodPlayer.bolWaiting or not _is_on_it():
 		return false
-	if objPlan.intWhere == Mission.Where.AREA or objPlan.intWhere == Mission.Where.NEAR:
+	if [Mission.Where.AREA, Mission.Where.NEAR, Mission.Where.GRAVEYARD].has(objPlan.intWhere):
 		return nodDelivery.is_handing_over(objStop)
 	var fltAway: float = Vector2(_here()[0] - objStop.fltX, _here()[1] - objStop.fltZ).length()
 	var fltOver: float = nodPlayer.where().y - CityGen.ground_height(objStop.fltX, objStop.fltZ) - objStop.fltRise
@@ -609,8 +629,13 @@ func _drop(objStop: CityAddresses.Address) -> void:
 	var strPay: String = ".  +%d credits" % resMission.intPay if resMission.intPay > 0 else ""
 	nodPlayer.say("%s %d of %d is %s%s" % [resMission.strOne.left(1).to_upper() + resMission.strOne.substr(1) if resMission.intAtEach == 1 else "Place", intDone, _all(),
 		"there" if resMission.intAtEach == 1 else "done", strPay], 4.0)
+	if is_last_left() and resMission.strLast != "":
+		nodPlayer.say(words(), 8.0)
 	# The nearest of the others next.
 	_sort(objPlan.arrStops, _here()[0], _here()[1])
+	if objPlan.objLast != null:
+		objPlan.arrStops.erase(objPlan.objLast)
+		objPlan.arrStops.append(objPlan.objLast)
 	if bolHeading or nodWaypoint.target() == null:
 		_head_on()
 	changed.emit()
@@ -674,7 +699,7 @@ func _head_on() -> void:
 func _finish() -> void:
 	var resMission: Mission = objPlan.resMission
 	if intDone < enough():
-		var strBack: String = ". The %s goes back this time" % CityPlayer.name_of(intLent) if intLent != Mission.INT_NO_VEHICLE else ""
+		var strBack: String = ". The %s goes back%s" % [CityPlayer.name_of(intLent), " this time" if resMission.intKeep == intLent else ""] if intLent != Mission.INT_NO_VEHICLE else ""
 		_over("Time's up: %d of %d%s" % [intDone, resMission.intKnocks if resMission.intJob == Mission.Job.KNOCK else _all(), strBack])
 		return
 	print("[MissionRunner] %s: done" % resMission.strId)
@@ -695,6 +720,7 @@ func _next_part() -> void:
 	intPart += 1
 	intDone = 0
 	bolToldFull = false
+	bolToldLast = false
 	_set_out(strSay)
 
 
@@ -767,6 +793,7 @@ func _over(strSay: String) -> void:
 	intPart = 0
 	intDone = 0
 	bolToldFull = false
+	bolToldLast = false
 	_wait(resSettings.vc2NextMinutes)
 	if strSay != "":
 		nodPlayer.say(strSay, 8.0)
@@ -1035,6 +1062,8 @@ func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
 		fltFar = _find_near(objSearch, objOut, arrAt)
 	elif resMission.intWhere == Mission.Where.VILLAGE:
 		fltFar = _find_village(objSearch, objOut, arrAt)
+	elif resMission.intWhere == Mission.Where.GRAVEYARD:
+		fltFar = _find_graves(objSearch, objOut, arrAt)
 	else:
 		fltFar = _find_stops(objSearch, objOut, arrAt)
 	if fltFar < 0.0 or (resMission.intJob == Mission.Job.DELIVER and objOut.arrStops.size() < mini(resMission.intEnough, resMission.intStops)):
@@ -1161,6 +1190,32 @@ func _find_village(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> floa
 	return _put_in_order(objOut, arrAt, func(arrFrom: Array[float], objTo: CityAddresses.Address) -> float: return _crow(arrFrom, [objTo.fltX, objTo.fltZ]) * FLT_DETOUR)
 
 
+## The mausoleum of the nearest graveyard that has one, and tombs there for the other stops, and about how far it is there and round them;
+## below 0 if there is none near enough.
+func _find_graves(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float:
+	var resMission: Mission = objOut.resMission
+	for vc2iCell: Vector2i in CityGraveyard.near(objLayout, arrAt[0], arrAt[1], resMission.fltGraveyardFar, INT_GRAVEYARDS):
+		var objMausoleum: CityAddresses.Address = null
+		var arrTombs: Array[CityAddresses.Address] = []
+		for objDoor: CityAddresses.Address in CityAddresses.of_cell(_data(objSearch, vc2iCell)):
+			if objDoor.intPart == CityLandmarkAreas.Part.MAUSOLEUM:
+				objMausoleum = objDoor
+			elif objDoor.intPart == CityLandmarkAreas.Part.TOMB:
+				arrTombs.append(objDoor)
+		if objMausoleum == null:
+			continue
+		objOut.arrStops = [objMausoleum]
+		while not arrTombs.is_empty() and objOut.arrStops.size() < resMission.intStops:
+			var objTomb: CityAddresses.Address = arrTombs.pop_at(objSearch.objRandom.randi() % arrTombs.size())
+			if _is_apart(objTomb, objOut.arrStops):
+				objOut.arrStops.append(objTomb)
+		if objOut.arrStops.size() < mini(resMission.intEnough, resMission.intStops):
+			continue
+		objOut.objLast = objMausoleum
+		return _put_in_order(objOut, arrAt, func(arrFrom: Array[float], objTo: CityAddresses.Address) -> float: return _crow(arrFrom, [objTo.fltX, objTo.fltZ]) * FLT_DETOUR)
+	return -1.0
+
+
 ## The front doors of a village's cottages and farms.
 func _houses(objSearch: Search, vc3Village: Vector3, strName: String, intPeople: int) -> Array[CityAddresses.Address]:
 	var arrOut: Array[CityAddresses.Address] = []
@@ -1214,16 +1269,17 @@ func _find_stops(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float:
 	return fltDown + _put_in_order(objOut, arrFirst, func(arrFrom: Array[float], objTo: CityAddresses.Address) -> float: return _crow(arrFrom, [objTo.fltX, objTo.fltZ]) * FLT_DETOUR)
 
 
-## Puts the stops in the order you'd go round them, always to the nearest, and adds up the way: cbWay(from, to) is how long one leg is.
+## Puts the stops in the order you'd go round them, always to the nearest (but objLast at the end), and adds up the way: cbWay(from, to) is how long one leg is.
 ## Below 0 if there is no way to one.
 func _put_in_order(objOut: Plan, arrAt: Array[float], cbWay: Callable) -> float:
 	var arrFrom: Array[float] = arrAt
 	var fltFar: float = 0.0
 	var arrLeft: Array[CityAddresses.Address] = objOut.arrStops.duplicate()
+	arrLeft.erase(objOut.objLast)
 	objOut.arrStops.clear()
-	while not arrLeft.is_empty():
+	while not arrLeft.is_empty() or (objOut.objLast != null and not objOut.arrStops.has(objOut.objLast)):
 		_sort(arrLeft, arrFrom[0], arrFrom[1])
-		var objNext: CityAddresses.Address = arrLeft.pop_front()
+		var objNext: CityAddresses.Address = arrLeft.pop_front() if not arrLeft.is_empty() else objOut.objLast
 		var fltLeg: float = cbWay.call(arrFrom, objNext)
 		if fltLeg <= 0.0:
 			return -1.0

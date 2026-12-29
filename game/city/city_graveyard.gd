@@ -45,6 +45,25 @@ static func here(objLayout: CityLayout, vc2iCell: Vector2i, intStyle: int, resOv
 	return objLayout.objCommunities != null and objLayout.objCommunities.people_at(vc2iCell, objLayout.site_local(vc2iCell, vc2iCell)) == CityPeople.Kind.UNDEAD
 
 
+## The districts with a graveyard no further than fltFar metres from a spot, nearest first, at most intMost. From the ids alone.
+static func near(objLayout: CityLayout, fltX: float, fltZ: float, fltFar: float, intMost: int) -> Array[Vector2i]:
+	var arrOut: Array[Vector2i] = []
+	var dicFar: Dictionary[Vector2i, float] = {}
+	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
+	for intRing: int in range(ceili(fltFar / objLayout.fltCell) + 2):
+		# Nothing in the rings from here on can be nearer than those there are.
+		if arrOut.size() >= intMost and float(intRing - 2) * objLayout.fltCell > dicFar[arrOut[intMost - 1]]:
+			break
+		for vc2iCell: Vector2i in CityFinder._ring(vc2iHere, intRing):
+			var arrMid: Array[float] = objLayout.site_world(vc2iCell)
+			var fltAway: float = Vector2(arrMid[0] - fltX, arrMid[1] - fltZ).length()
+			if fltAway <= fltFar and CityLandmarkAreas.find_area(objLayout, vc2iCell) == CityLandmarkAreas.Area.GRAVEYARD:
+				dicFar[vc2iCell] = fltAway
+				arrOut.append(vc2iCell)
+		arrOut.sort_custom(func(vc2iA: Vector2i, vc2iB: Vector2i) -> bool: return dicFar[vc2iA] < dicFar[vc2iB])
+	return arrOut.slice(0, intMost)
+
+
 ## Where you walk in: the main gate, or any other; null if it has none.
 static func main_gate(objData: CityCellData) -> CityCellData.Lot:
 	var objAny: CityCellData.Lot = null

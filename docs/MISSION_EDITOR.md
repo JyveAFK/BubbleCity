@@ -27,7 +27,7 @@ number after its name. To delete one, delete its file in Godot, or just untick *
   district and how far off; and whose it is. **Faction neutral** is a faction too: then anybody may ask.
 - **The city**: everything the news can change, in any mix: traffic, jams, closed bridges, checkpoints, shut streets, a race, a strike, a blackout, a flood, wind, what orders
   pay, standing, a quarrel, a festival, fuel.
-- **The job**: nothing, taking things somewhere, or knocking things about. What you carry, how many and how many units of room each takes (a pizza is 1, a bicycle holds 4); from where to where (**a village out past the city** has its own **Village up to**, how far off it may be; with none that near it goes to doors as far off as **They are** says); the time; a vehicle that is lent to
+- **The job**: nothing, taking things somewhere, or knocking things about. What you carry, how many and how many units of room each takes (a pizza is 1, a bicycle holds 4); from where to where (**a village out past the city** has its own **Village up to**, how far off it may be; with none that near it goes to doors as far off as **They are** says; **tombs in a graveyard, its mausoleum last** has **Graveyard up to**, and with one place it is only the mausoleum); the time; a vehicle that is lent to
   you; and the damage.
 - **Reward**: credits, standing, a trinket, a vehicle to keep, and how likely you are to get it. Each time you don't, it is 0.3 likelier the next time.
 - **Words**: the headline and what they say on the phone. `{place}` is filled in with the district and `{who}` with whoever asks.

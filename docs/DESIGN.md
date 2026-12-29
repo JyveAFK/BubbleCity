@@ -1272,7 +1272,8 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - **Getting in**: the gates are 2.6 m wide between stone piers. A bicycle or hoverbike rides in, a car or van doesn't.
   Nothing stands or parks in front of them.
 - **Orders**: tombs, chapel and mausoleum are addresses of the Undead ("Tomb 12, ..."). With one mausoleum among dozens of
-  doors, it seldom orders. Missions leave these doors out, as a lent vehicle may not fit.
+  doors, it seldom orders. Missions leave these doors out, as a lent vehicle may not fit, but for those that go to a
+  graveyard on purpose (`Mission.Where.GRAVEYARD`): see "The mausoleum (as built)".
 - **Mist** is the vents' steam, slow, wide and low (`StreetModels.DIC_MIST`), so browsers have no new shader to prepare. How
   much: `StreetSettings.fltMist` (0 for none); headstones: `fltGraves`. Both are lowered on the web and phones.
 - **Maps and Find nearest** show and find them; Find nearest goes to the main gate. Its list now runs from A to Z.
@@ -1464,7 +1465,12 @@ Jyve's go 2026-12-29, after NoisyRacer's: carrying on takes one press, and the s
 - **Without one** it is Play, with the map and kind of game as last set, which the line under it names.
 - **New game** (`NewGameMenu`): the map, Night shifts or Explore, the weather, and behind "More" the big loops, subway and
   sewers. Night shifts is the full night; Explore is every other time of night, asked for only then, as only the full night
-  has shifts and is saved. With a saved game it says that the new one replaces it at the first break: there is one slot.
+  has shifts and is saved. If the picked city has a saved game it says that a new one replaces it at the first break.
+- **A save for each city** (Jyve's go 2026-12-29). A city is a map and its city number, and has one saved game with its own
+  nights, credits, vehicles and standing; the loops, subway, sewers and weather are kept in it, not part of which city it is.
+  Continue carries on in the city saved last; "Your other cities" (`SavesMenu`), there once two have one, carries on in
+  another. Change map says whether the city looked at has one. They are `user://saves/<map>_<number>.cfg`; the one saved game
+  of older versions (`user://night.cfg`) becomes its city's by itself, and stays as `night.cfg.bak`.
 - **Change map** (`MapsMenu`): the regions, each with a picture, and the city number (the seed). Only "Use this map" changes
   anything, so looking round never sets off the land survey.
 - **The pictures** (`RegionPicture`) are worked out from the region and seed on a worker, 26 km across: city by density, water
@@ -1509,8 +1515,8 @@ Jyve's go 2026-12-27. Only on a full night: machine time can't wait, and the fro
 - **The pizza place** (`CityHome`) is the pizza shop nearest the start, with a placeholder sign, awning and bay. The maps show
   it as a house with an H, "Home (pizza place)"; the phone's map has a Home button. After a shift, with no waypoint
   set, the way there is set for you.
-- **The break** (`BreakScreen`): stop within 14 m of the door. The game pauses and saves (`SavedGame`, one slot,
-  `user://night.cfg`). Then get ready for the next shift (`StartScreen`, see "The start of a shift"), or stay out, or back to the title, where Continue carries on from there. After the
+- **The break** (`BreakScreen`): stop within 14 m of the door. The game pauses and saves (`SavedGame`, one for
+  each city). Then get ready for the next shift (`StartScreen`, see "The start of a shift"), or stay out, or back to the title, where Continue carries on from there. After the
   third shift comes the next night, with its own weather and bands.
 - **Not saved**: where your vehicles are.
 
@@ -1699,6 +1705,19 @@ Jyve's go 2026-12-29 for stage 5 of the vehicle plan, the last; tested in Godot 
   Trust counts for good, even if standing drops later. The 4WD van and the others with stripes to pick keep that button instead, free from the start.
 - **In the mission editor** a whole shift is a mission too, and its jobs are missions that come only as part of one: docs/MISSION_EDITOR.md.
 
+### The mausoleum (as built)
+
+Jyve's go 2026-12-29; tested in Godot in the cloud. The story, numbers and words are Claude's picks. `game/missions/list/deathday.tres`, **the Countess's deathday**:
+
+- **When**: by phone, 10 pm to 5 am, once the Undead trust you (30 of 50), a third as often as the hearse's wake. It can come again.
+- **What**: four pizzas from your pizza place to the nearest graveyard that has a mausoleum. Her three guests in the tombs eat first, then the Countess in the mausoleum. At the mausoleum too early, you are
+  told that it comes last. All four have to get there, at least 60% whole.
+- **The way in**: cars don't fit through the gates, so the Undead lend a hoverbike. It is not an earned one, and anything else counts too: a bicycle, or leaving the car outside and walking.
+- **Time**: 12 m/s over 1.4 times the straight line, plus 90 s and 25 s a stop: about 7 minutes for 2 km. Graveyards were 0.1 to 4.3 km from 16 spots tried on each map. With none within 6 km
+  (`fltGraveyardFar`) it doesn't come.
+- **Pays** 50 each, 300 at the end and 6 more standing with the Undead.
+- **In the mission editor**: "Take it to" has "Tombs in a graveyard, its mausoleum last"; with one place it is only the mausoleum.
+
 ### The mission editor (as built)
 
 Jyve's go 2026-12-29; tested in Godot in the cloud. How to use it: [MISSION_EDITOR.md](MISSION_EDITOR.md).
@@ -1711,7 +1730,7 @@ Jyve's go 2026-12-29; tested in Godot in the cloud. How to use it: [MISSION_EDIT
 - **Damage**: three modifiers, felt while the job is under way. What you carry: above 1 light touches hurt it too. Your vehicle. And what you cause: how hard cars and street things are knocked about (at most 3
   times the usual) and how long the cars stand. Nothing in the city can be wrecked: that, and a tank with a gun, would be a build of its own.
 - **Knocking things about** is a job of its own kind: so many cars and street things in one area, in a time.
-- **Lent vehicles** can be any land or hover vehicle of the kit or the vehicle editor (`CityPlayer.Mode.LENT`, measured from its recipe). They are never yours to keep: only the game's own are.
+- **Lent vehicles** can be any land or hover vehicle of the kit or the vehicle editor (`CityPlayer.Mode.LENT`, measured from its recipe). They are never yours to keep that way, but the shop can sell them (below).
 - **Try it** (`MissionTry`) starts the world with the mission under way and saves nothing.
 
 ### Striped cars and vans, and the vehicle kit (as built)
@@ -1798,7 +1817,12 @@ Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDIT
 - **Costs** (`kit_costs.tres`): one per part, and a vehicle's is their total. The first numbers are placeholders, set so the coupe, wedge and vans come to
   the shop prices there were. Since then the shop asks those totals for these four (Jyve, 2026-12-29): -2 in `pckPrices`, `loadout_settings.tres`.
 - **Colours** are part of the mesh, so a vehicle of its own colour is still one draw in the traffic.
-- **Not yet**: buying an editor-made vehicle in the game, motorbikes in the traffic or for sale.
+- **In the shop** (Jyve's go 2026-12-29): one ticked "In the shop" (`VehicleRecipe.bolForSale`) is for sale at the start of a shift for what its parts cost, and is
+  then a vehicle like the game's own. Not those driven as a jetski or a microlight, which are single bodies made for the game's own.
+  `PlayerVehicles.load_own` finds them when the world starts and numbers them after `CityPlayer.Mode`'s own, so every loop over vehicles goes through
+  `CityPlayer.vehicles()`. Those numbers move as you make more, so a saved game also keeps their files, and `CourierKit._renumbered` and
+  `VehicleWear.restore` go by those. One that was bought stays yours when it is no longer for sale, and is remembered while its file is gone.
+- **Not yet**: motorbikes in the traffic, picking the stripes of your own vehicles in the shop.
 
 ### Crashes, garages and factions (as built)
 

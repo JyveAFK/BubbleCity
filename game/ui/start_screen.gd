@@ -6,7 +6,7 @@ extends Control
 ## put on what you wear (CourierTrinkets). The coupe and those after it are shown from the side
 ## (StripesPreview); for the coupe, the wedge, the big van and the 4WD van a button changes their stripes, and for one from a mission
 ## whose colours it is in, once its faction and their rival have both trusted you. A vehicle you
-## don't have yet shows what it costs. What is yours is in CourierKit. World opens it when a game begins, and after the break (BreakScreen).
+## don't have yet shows what it costs. Yours from the vehicle editor that are for sale come right after the bicycle. What is yours is in CourierKit. World opens it when a game begins, and after the break (BreakScreen).
 ##
 ## The one picked has a star before its name.
 
@@ -104,22 +104,27 @@ func _ready() -> void:
 	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodList.add_theme_constant_override("separation", 6)
 	nodScroll.add_child(nodList)
-	for intWhich: int in CityPlayer.ARR_VEHICLES:
+	for intWhich: int in CityPlayer.vehicles():
 		if intWhich == CityPlayer.Mode.LENT:
 			continue
 		dicVehicles[intWhich] = _choice(nodList, _show_vehicle.bind(intWhich), 60.0)
+		dicVehicles[intWhich].clip_text = true # Yours can have any name.
 	nodTrinkets = _choice(nodLeft, _open_trinkets, 60.0)
 	var nodRight: VBoxContainer = _side(nodSides, FLT_RIGHT)
 	# The same height whatever is shown, so that nothing jumps about.
 	nodRight.custom_minimum_size.y = 524.0
 	nodName = Ui.text("", 26)
+	nodName.clip_text = true
 	nodRight.add_child(nodName)
 	nodAbout = Ui.text("", 18)
 	nodAbout.add_theme_color_override("font_color", COL_SOFT)
+	nodAbout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nodAbout.custom_minimum_size.x = FLT_RIGHT
 	nodRight.add_child(nodAbout)
 	nodPreview = StripesPreview.new()
 	nodRight.add_child(nodPreview)
 	nodBuy = Ui.button("", _buy_vehicle, 56.0)
+	nodBuy.clip_text = true
 	nodRight.add_child(nodBuy)
 	for intI: int in range(objKit.resSettings.intLoadouts):
 		arrLoadouts.append(_choice(nodRight, _pick_loadout.bind(intI), 46.0))
@@ -220,7 +225,7 @@ func _refresh() -> void:
 	_refresh_trinkets()
 	var bolMine: bool = objKit.owns(intShown)
 	var intPrice: int = objKit.price(intShown)
-	nodName.text = "Loadout for the %s" % CityPlayer.STR_NAMES[intShown] if bolMine else _title_of(intShown)
+	nodName.text = "Loadout for the %s" % CityPlayer.name_of(intShown) if bolMine else _title_of(intShown)
 	nodAbout.text = _about(bolMine)
 	nodAbout.visible = not bolConfiguring
 	if bolTrinkets:
@@ -228,11 +233,11 @@ func _refresh() -> void:
 		nodAbout.text = "Each helps you with some and costs you with others."
 	nodBuy.visible = not bolMine and intPrice >= 0 and not bolTrinkets
 	nodBuy.disabled = nodDelivery.intCredits < intPrice
-	nodBuy.text = "Buy the %s: %d credits" % [CityPlayer.STR_NAMES[intShown], intPrice]
+	nodBuy.text = "Buy the %s: %d credits" % [CityPlayer.name_of(intShown), intPrice]
 	var intStripes: int = objKit.stripes(intShown)
 	# A whole model of yours keeps its looks.
-	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown])
-	nodPreview.visible = bolStriped or (PlayerVehicles.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown]))
+	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.player_id(intShown))
+	nodPreview.visible = bolStriped or (PlayerVehicles.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.player_id(intShown)))
 	if nodPreview.visible:
 		var intPaint: int = -1 if bolStriped else objKit.livery(intShown)
 		nodPreview.open(intShown, intStripes if bolStriped else maxi(PlayerModels.painted(intShown, intPaint).intStripes, 0), intPaint)
@@ -257,7 +262,7 @@ func _refresh() -> void:
 func _name_paint(bolMine: bool) -> void:
 	var intFrom: int = objKit.giver(intShown)
 	nodPaint.visible = bolMine and intFrom >= 0 and not CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets \
-		and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown])
+		and not ModelOverride.has_override(OwnModels.player_id(intShown))
 	if not nodPaint.visible:
 		return
 	var arrCan: Array[int] = objKit.paints(intShown)
@@ -340,7 +345,7 @@ func _state_of(intWhich: int) -> String:
 		return "Yours, for nearby deliveries" if intWhich == CityPlayer.Mode.BICYCLE else "Lent to you" if not objKit.arrVehicles.has(intWhich) else "Yours"
 	if objKit.price(intWhich) < 0:
 		return "Not yours yet: has to be earned"
-	return "Not yours yet: %d credits" % objKit.price(intWhich)
+	return "%s: %d credits" % ["Your design" if PlayerVehicles.is_own(intWhich) else "Not yours yet", objKit.price(intWhich)]
 
 
 func _about(bolMine: bool) -> String:
@@ -391,7 +396,7 @@ func _name_go() -> void:
 	elif not nodHome.bolSearched:
 		nodGo.text = "Finding your pizza place..."
 	else:
-		nodGo.text = "Start %s" % (PlayerVehicles.aboard(intShown, CityPlayer.STR_NAMES[intShown]) if PlayerVehicles.has(intShown) else STR_ON[intShown])
+		nodGo.text = "Start %s" % (PlayerVehicles.aboard(intShown, CityPlayer.name_of(intShown)) if PlayerVehicles.has(intShown) else STR_ON[intShown])
 
 
 # ---------------------------------------------------------------- the buttons

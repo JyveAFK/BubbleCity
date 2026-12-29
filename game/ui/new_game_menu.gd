@@ -2,7 +2,7 @@ class_name NewGameMenu
 extends PanelContainer
 ## The title's New game card: the map (MapsMenu changes it), night shifts or exploring, the weather, and behind
 ## "More" the big loops, subway and sewers. The time of night is only asked for exploring: only the full night has
-## shifts (NightClock.has_shifts). Says so when a saved game would be replaced. Every choice goes straight into
+## shifts (NightClock.has_shifts). Says so when the picked city's saved game would be replaced. Every choice goes straight into
 ## GameSettings; the title scene's view follows the time.
 ##
 ## Drop it in: make one, call open() and listen for its signals.
@@ -34,6 +34,8 @@ var nodMore: Button
 var nodMoreRows: VBoxContainer
 var nodStart: Button
 var nodWarning: Label
+## Other cities than the one picked have a saved game.
+var bolOthers: bool = false
 
 
 func _ready() -> void:
@@ -116,6 +118,8 @@ static func exploring() -> bool:
 
 
 func open() -> void:
+	bolOthers = SavedGame.list().any(func(dicSave: Dictionary) -> bool:
+		return SavedGame.path_of(int(dicSave["region_preset"]), int(dicSave["city"])) != SavedGame.path_of(GameSettings.intRegionPreset, GameSettings.intCitySeed))
 	show()
 	_refresh()
 	nodStart.grab_focus.call_deferred()
@@ -140,6 +144,8 @@ func _refresh() -> void:
 		nodAbout.text = "No shifts, and nothing is saved. The city follows your own clock, and only opens at night."
 	else:
 		nodAbout.text = "No shifts, and nothing is saved. The city stays at one time of night."
+	if not bolExplore and bolOthers:
+		nodAbout.text += " Your other cities keep their own saves."
 	nodTimes.visible = bolExplore
 	nodMoreRows.visible = bolMore
 	nodMore.text = "Less" if bolMore else "More: %s, subway %s, sewers %s" % [["no big loops", "highways", "walls"][GameSettings.intRouteKind],
@@ -148,4 +154,4 @@ func _refresh() -> void:
 	var dicSaved: Dictionary = SavedGame.night()
 	nodWarning.visible = not bolExplore and not dicSaved.is_empty()
 	if nodWarning.visible:
-		nodWarning.text = "Replaces your saved game at the first break: night %d, %d credits and what you own." % [int(dicSaved["night"]) + 1, int(dicSaved["credits"])]
+		nodWarning.text = "You have a saved game in this city: night %d, %d credits and what you own there. A new one replaces it at the first break. To keep it, change the map or city number." % [int(dicSaved["night"]) + 1, int(dicSaved["credits"])]
