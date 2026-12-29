@@ -9,6 +9,8 @@ extends Node
 ## then the one with the least time left, then home for more. All the numbers are in
 ## DeliverySettings.
 ##
+## What you wear (CourierTrinkets) changes the pay, the tips, how many wait and how much they like you: pay_now().
+##
 ## The news (CityNews) can bring more orders, better tips and the food critic's order.
 ##
 ## With World.bolDebugTools on, G hands you an order near you, wherever you are.
@@ -141,6 +143,20 @@ func spend(intPrice: int) -> bool:
 	return true
 
 
+## What an order pays if it is handed over now, with what your trinkets make of it: the pay and the tip.
+func pay_now(objOrder: DeliveryOrder) -> Vector2i:
+	var vc2iPay: Vector2i = resSettings.pay_now(objOrder)
+	var fltTimes: float = objKit.objTrinkets.pay_times()
+	# The critic's bonus is in the tip, and the critic doesn't care what you wear.
+	var fltTip: float = 1.0 if objOrder.fltBonusTimes > 0.0 else objKit.objTrinkets.tip_times(CityFactions.of_people(objOrder.objAddress.intPeople), objOrder.fltQuality,
+		is_corporate(objOrder.objAddress))
+	return Vector2i(maxi(roundi(float(vc2iPay.x) * fltTimes), 1), roundi(float(vc2iPay.y) * fltTimes * fltTip))
+
+
+static func is_corporate(objAddress: CityAddresses.Address) -> bool:
+	return objAddress.strDistrict == CityDistrictStyle.STR_STYLE_NAMES[CityDistrictStyle.Style.CORE]
+
+
 ## True at the pizza place's door, where orders are picked up. With no pizza place, anywhere will do.
 func at_counter() -> bool:
 	return nodPlayer.bolPlaying and not nodPlayer.bolWaiting and not nodPlayer.bolRiding and nodHome.bolSearched and nodHome.distance() < CityHome.FLT_THERE
@@ -226,12 +242,12 @@ func _process(fltDelta: float) -> void:
 
 ## The most that ever wait at once: the phone has a row for each.
 func most_offers() -> int:
-	return maxi(resSettings.intOffers, objKit.resSettings.most_carry()) + (nodNews.most_orders() if nodNews != null else 0)
+	return maxi(resSettings.intOffers, objKit.resSettings.most_carry()) + objKit.objTrinkets.most_orders() + (nodNews.most_orders() if nodNews != null else 0)
 
 
 ## How many orders should wait at the pizza place now.
 func wanted() -> int:
-	return maxi(resSettings.intOffers, room()) + (nodNews.more_orders() if nodNews != null else 0)
+	return maxi(resSettings.intOffers, room()) + objKit.objTrinkets.more_orders() + (nodNews.more_orders() if nodNews != null else 0)
 
 
 ## The orders you carry get older, and are delivered at their doors.
@@ -242,14 +258,18 @@ func _carry_on(fltDelta: float) -> void:
 			continue
 		var fltBefore: float = objOrder.left()
 		resSettings.age(objOrder, fltDelta, objKit.resBox.fltCooling)
-		if _is_at_door(objOrder.objAddress):
-			if nodPlayer.intMode == CityPlayer.Mode.FOOT or absf(nodPlayer._speed(nodPlayer.intMode)) < FLT_STOPPED:
-				_deliver(intI)
-				continue
+		if is_handing_over(objOrder.objAddress):
+			_deliver(intI)
+			continue
 		if fltBefore >= resSettings.fltWarning and objOrder.left() < resSettings.fltWarning:
 			nodPlayer.say("Hurry: %s left for %s" % [DeliveryOrder.time_text(resSettings.fltWarning), objOrder.objAddress.strAddress], 5.0)
 		elif fltBefore >= 0.0 and objOrder.is_late():
 			nodPlayer.say("Late for %s: it pays less now, and no tip" % objOrder.objAddress.strAddress, 5.0)
+
+
+## At a door, and on foot or stopped.
+func is_handing_over(objDoor: CityAddresses.Address) -> bool:
+	return _is_at_door(objDoor) and (nodPlayer.intMode == CityPlayer.Mode.FOOT or absf(nodPlayer._speed(nodPlayer.intMode)) < FLT_STOPPED)
 
 
 func _is_at_door(objDoor: CityAddresses.Address) -> bool:
@@ -262,9 +282,11 @@ func _is_at_door(objDoor: CityAddresses.Address) -> bool:
 
 func _deliver(intWhich: int) -> void:
 	var objOrder: DeliveryOrder = arrOrders[intWhich]
-	var vc2iPay: Vector2i = resSettings.pay_now(objOrder)
+	var vc2iPay: Vector2i = pay_now(objOrder)
+	var bolFast: bool = objOrder.left() >= objOrder.fltLimit * objFactions.resSettings.fltFast
 	var strStanding: String = objFactions.delivered_to(objOrder.objAddress.intPeople,
-		nodNews.standing_times(objOrder.objAddress.fltX, objOrder.objAddress.fltZ, objOrder.objAddress.intPeople) if nodNews != null else Vector2.ONE)
+		nodNews.standing_times(objOrder.objAddress.fltX, objOrder.objAddress.fltZ, objOrder.objAddress.intPeople) if nodNews != null else Vector2.ONE,
+		bolFast, objKit.objTrinkets.standing_more(CityFactions.of_people(objOrder.objAddress.intPeople), is_corporate(objOrder.objAddress)))
 	arrOrders[intWhich] = null
 	intCredits += vc2iPay.x + vc2iPay.y
 	intShiftCredits += vc2iPay.x + vc2iPay.y
@@ -277,6 +299,8 @@ func _deliver(intWhich: int) -> void:
 		nodWaypoint.clear()
 	_head_on()
 	delivered.emit(objOrder, vc2iPay, strStanding)
+	for intFaction: int in objKit.open_trusted(objFactions):
+		nodPlayer.say("%s trust you: their upgrades are for sale at the start of a shift" % CityFactions.STR_NAMES[intFaction], 8.0)
 
 
 ## Heads for the order with the least time left, or home with none; not if you have a waypoint of

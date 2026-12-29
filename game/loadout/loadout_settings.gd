@@ -1,6 +1,6 @@
 class_name LoadoutSettings
 extends Resource
-## What you can set up at the start of a shift (StartScreen): the vehicles' prices, the pizza boxes and
+## What you can set up at the start of a shift (StartScreen): the vehicles' prices, the pizza boxes, the upgrades and
 ## how many loadouts each vehicle has. The values in use are in game/loadout/loadout_settings.tres: open
 ## it in the inspector to change them. What you own and have fitted is in CourierKit.
 
@@ -23,6 +23,8 @@ const INT_PARTS: int = -2
 @export var fltBicycleReach: float = 700.0
 ## The first is the one everybody has.
 @export var arrBoxes: Array[PizzaBox] = []
+## Engine parts and gadgets, for those a faction trusts.
+@export var arrUpgrades: Array[VehicleUpgrade] = []
 
 
 static func load_shared() -> LoadoutSettings:
@@ -78,3 +80,11 @@ func box_by_id(strId: String) -> PizzaBox:
 		if resBox.strId == strId:
 			return resBox
 	return arrBoxes[0]
+
+
+## The upgrade with this id, or null.
+func upgrade_by_id(strId: String) -> VehicleUpgrade:
+	for resUpgrade: VehicleUpgrade in arrUpgrades:
+		if resUpgrade.strId == strId:
+			return resUpgrade
+	return null

@@ -12,6 +12,8 @@ extends Resource
 @export_range(0.0, 2.0, 0.05) var fltCooling: float = 1.0
 ## Credits, once: then it can go in any loadout of any vehicle. 0: yours from the start.
 @export var intPrice: int = 0
+## Whose it is (CityPeople.Kind), sold once their faction has trusted you; or -1: anyone can buy it.
+@export_range(-1, 12) var intPeople: int = -1
 ## The placeholder's height, as a multiple of the ordinary box's, and bright bands round it.
 @export_range(0.5, 2.0, 0.05) var fltTall: float = 1.0
 @export var bolBands: bool = false

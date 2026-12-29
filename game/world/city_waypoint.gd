@@ -257,6 +257,11 @@ func _is_astray(fltX: float, fltZ: float) -> bool:
 	return true
 
 
+## Whether a lockdown lets you in by car.
+func _passes() -> bool:
+	return nodPlayer.objKit != null and nodPlayer.objKit.objTrinkets.opens_lockdown()
+
+
 func _start(fltX: float, fltZ: float) -> void:
 	fltWait = FLT_AGAIN
 	bolAsked = true
@@ -266,7 +271,7 @@ func _start(fltX: float, fltZ: float) -> void:
 	varResult = null
 	intAskedNews = NewsRoads.current().intVersion
 	bolAskedCar = _in_car()
-	intTask = WorkerThreadPool.add_task(_work.bind(ready_layouts(nodStreamer), fltX, fltZ, objTarget, bolAskedCar), false, "Route")
+	intTask = WorkerThreadPool.add_task(_work.bind(ready_layouts(nodStreamer), fltX, fltZ, objTarget, bolAskedCar, _passes()), false, "Route")
 
 
 ## The layouts already in the scene, so a worker only has to lay out the missing districts.
@@ -278,9 +283,10 @@ static func ready_layouts(nodFrom: CityStreamer) -> Dictionary[Vector2i, CityCel
 
 
 ## On a worker thread.
-func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address, bolByCar: bool) -> void:
+func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address, bolByCar: bool, bolPasses: bool) -> void:
 	var objRoute: CityRoute = CityRoute.new()
 	objRoute.bolCar = bolByCar
+	objRoute.bolPasses = bolPasses
 	var pckFound: PackedVector2Array = objRoute.find(_cells_between(objLayout, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
 	if pckFound.is_empty() and bolByCar and NewsRoads.current().minds_cars():
 		# Not by car just now: the way there, to walk or ride the last bit.

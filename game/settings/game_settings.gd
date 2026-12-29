@@ -42,11 +42,11 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 	"move_left": "Left", "move_right": "Right", "move_fast": "Run, boost", "move_jump": "Jump, thruster",
 	"move_slide": "Hoverbike slide", "move_use": "Get on / off", "city_phone": "Phone (map, vehicles)",
 	"city_view_lock": "Lock the view (driving)",
-	"city_unstick": "Back to the road", "city_map": "Map",
+	"city_unstick": "Back to the road", "city_map": "Map", "city_gadget": "Gadget (night sight, side step)",
 }
 ## What to call them on a touch screen (the names on TouchControls' buttons).
 const DIC_TOUCH_PROMPTS: Dictionary[String, String] = {
-	"city_play": "Street", "city_phone": "Phone", "city_view_lock": "Lock view", "city_ride": "Train", "move_use": "Get on",
+	"city_play": "Street", "city_phone": "Phone", "city_view_lock": "Lock view", "city_ride": "Train", "city_gadget": "Gadget", "move_use": "Get on",
 	"move_fast": "Engine", "move_back": "Stick down", "move_forward": "Stick up", "move_left": "Stick left", "move_right": "Stick right",
 }
 const STR_BUSES: Array[String] = ["Music", "Effects"]

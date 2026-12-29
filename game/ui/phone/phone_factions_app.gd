@@ -34,7 +34,7 @@ func _ready() -> void:
 	nodChart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nodChart.draw.connect(_draw_chart)
 	add_child(nodChart)
-	add_child(CityPhone.line("A delivery: +%d with them, -%d with their rival" % [objFactions.resSettings.intDelivery, objFactions.resSettings.intRivalLoses], 14))
+	add_child(CityPhone.line("Delivery: +%d (fast: +%d), their rival -%d. Trusted opens upgrades" % [objFactions.resSettings.intDelivery, objFactions.resSettings.intFastDelivery, objFactions.resSettings.intRivalLoses], 13))
 
 
 func refresh() -> void:

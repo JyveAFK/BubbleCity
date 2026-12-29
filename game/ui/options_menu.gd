@@ -2,7 +2,7 @@ class_name OptionsMenu
 extends PanelContainer
 ## The options card: volumes, view (full or light picture, detail, touch buttons, fullscreen, road puddles and reflections, traffic, screen shake), how gently the keys steer, how forgiving crashes are and what they cost, the fly camera's mouse look, and
 ## the controls. Every change is applied and saved at once (GameSettings, user://settings.cfg).
-## Adapted from SolarPunkGlider's options card.. "All vehicles and boxes" lends you everything (CourierKit).
+## Adapted from SolarPunkGlider's options card. "All vehicles, boxes and trinkets" lends you everything (CourierKit).
 
 signal closed
 
@@ -143,7 +143,7 @@ func _ready() -> void:
 			GameSettings.intTouch = intIndex
 			_changed())))
 	var nodAll: CheckBox = CheckBox.new()
-	nodAll.text = "All vehicles and boxes (for testing)"
+	nodAll.text = "All vehicles, boxes and trinkets (for testing)"
 	nodAll.button_pressed = GameSettings.bolAllVehicles
 	nodAll.toggled.connect(func(bolOn: bool) -> void:
 		GameSettings.bolAllVehicles = bolOn
