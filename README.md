@@ -9,11 +9,10 @@ in Godot 4.8 with GDScript. This project covers the city generation only. The de
 **M1, infinite explorable city (flat blockout)** (this branch), on top of M0 (title,
 options, pause, loading cover, fly camera, city settings).
 
-Press Play. The title comes up over the empty ground. The seed starts at 1 and stays
-as you last set it, from launch to launch; **Now** sets it to the time as HHMMSS (05:30:12 is
-53012), **Previous** brings back the seed before the last change, **Random** rolls one. Pick a time of
-night, or **the machine's clock** to follow the real time of day (it keeps following it while
-you play), and a region preset (or keep the city settings' own, Endless). Then Start.
+Press Play. The title comes up over the empty ground. **Continue** carries on your saved game. **New game**
+asks for night shifts or exploring (at a time of night you pick, or following the machine's clock), the weather and
+the map; **Change map** has the regions with a picture of each and the city number (the seed). The seed starts at 1 and
+stays as you last set it, from launch to launch; **Previous** brings back the one before the last change, **Random** rolls one.
 
 You fly over an endless city blockout: ground coloured by band (city, farmland, plains,
 desert, mountains) with water a little lower, road ribbons by class (arterials orange,
@@ -95,7 +94,7 @@ area to `user://city_map.png` from the same layout (see the script's header for 
 | `game/city/overrides/` | `CityCellOverride`, `CityBlockOverride`, `CityWaterOverride`, `CityOverrideProvider` |
 | `game/city/city_gen.gd` | `CityGen`: the one place the game asks about the city (ground height, overrides from scripts) |
 | `game/settings/` | `GameSettings` (saved options, seed, time, region), `CityControls` (input actions) |
-| `game/ui/` | `Ui` helpers, `TitleMenu`, `OptionsMenu`, `PauseMenu`, `ConfirmPopup`, `LoadingCover`, `TeleportPopup` |
+| `game/ui/` | `Ui` helpers, `TitleMenu`, `NewGameMenu`, `MapsMenu`, `RegionPicture`, `OptionsMenu`, `PauseMenu`, `ConfirmPopup`, `LoadingCover`, `TeleportPopup` |
 | `tools/city_map.gd` | The PNG map tool |
 
 ## Coding rules
