@@ -405,7 +405,9 @@ func _draw_jobs(trnMap: Transform2D, rctSeen: Rect2) -> void:
 			continue
 		nodMarks.draw_rect(Rect2(vc2P - Vector2(11.0, 11.0), Vector2(22.0, 22.0)), Ui.COL_CARD)
 		nodMarks.draw_rect(Rect2(vc2P - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), COL_JOB)
-		nodMarks.draw_string(fntName, vc2P + Vector2(-9.0, 6.0), str(intI + 1), HORIZONTAL_ALIGNMENT_CENTER, 18.0, 16, Ui.COL_CARD)
+		# Two figures only fit if they are smaller.
+		var bolOne: bool = intI < 9
+		nodMarks.draw_string(fntName, vc2P + Vector2(-9.0, 6.0 if bolOne else 5.0), str(intI + 1), HORIZONTAL_ALIGNMENT_CENTER, 18.0, 16 if bolOne else 13, Ui.COL_CARD)
 
 
 ## Your pizza place: a little house with an H in it, held at the edge of the map when it is further

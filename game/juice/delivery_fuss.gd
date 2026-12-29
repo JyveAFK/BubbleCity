@@ -39,9 +39,9 @@ func show_for(objOrder: DeliveryOrder, vc2iPay: Vector2i, strStanding: String, f
 	intCredits = vc2iPay.x + vc2iPay.y
 	strTitle = title_for(objOrder, fltHot)
 	if bolInTime:
-		strHow = "In time, %s  ·  pizza %.0f%%  ·  %d + %d tip" % [objOrder.left_text(), objOrder.fltQuality, vc2iPay.x, vc2iPay.y]
+		strHow = "In time, %s  ·  %s %.0f%%  ·  %d + %d tip" % [objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality, vc2iPay.x, vc2iPay.y]
 	else:
-		strHow = "%s  ·  pizza %.0f%%  ·  no tip" % [objOrder.left_text(), objOrder.fltQuality]
+		strHow = "%s  ·  %s %.0f%%  ·  no tip" % [objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality]
 	strPraise = strStanding
 	if bolInTime and intLate == 0 and intDone >= 2:
 		strPraise = "%d out of %d in time this shift!  ·  %s" % [intDone, intDone, strStanding]

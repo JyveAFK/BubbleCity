@@ -56,7 +56,7 @@ const INT_ANY_AREA: int = -1
 @export_range(1, 12) var intStops: int = 1
 @export_range(1, 12) var intEnough: int = 1
 ## The room each takes among your pizzas while you carry it (0: none).
-@export_range(0, 12) var intUnits: int = 0
+@export_range(0, 1000) var intUnits: int = 0
 ## KNOCK: this many cars and street things.
 @export_range(1, 500) var intKnocks: int = 30
 ## Minutes to fetch it, and to do the job. 0: worked out from the way there, by the next three.
@@ -137,6 +137,14 @@ func lent_name() -> String:
 ## The recipe from the vehicle editor that is lent, or null.
 func lent_recipe() -> VehicleRecipe:
 	return load(strLend) as VehicleRecipe if intLend == CityPlayer.Mode.LENT and ResourceLoader.exists(strLend) else null
+
+
+## The units the lent vehicle has room for with this box; 0 if it lends none.
+func lent_room(resBox: PizzaBox) -> int:
+	if not lends():
+		return 0
+	var resRecipe: VehicleRecipe = lent_recipe()
+	return roundi(float(resRecipe.carries()) * resBox.fltRoom) if resRecipe != null else LoadoutSettings.load_shared().room_on(intLend, resBox)
 
 
 ## What you carry, counted: "4 pizzas".

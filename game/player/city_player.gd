@@ -1313,13 +1313,13 @@ func _cannot_come(intWhich: int) -> String:
 	return ""
 
 
-## You carry more pizzas than there is room for on another vehicle than the last one.
+## You carry more than there is room for on another vehicle than the last one.
 func is_too_full(intWhich: int) -> bool:
 	return objKit != null and objKit.is_too_full(intWhich)
 
 
 func _full_text(intWhich: int) -> String:
-	return "Only room for %d pizzas" % objKit.room_on(intWhich) if objKit.room_on(intWhich) != 1 else "Only room for 1 pizza"
+	return "Only room for %s, you carry %d" % [CargoItem.units_text(objKit.room_on(intWhich)), int(objKit.cbUnits.call())]
 
 
 ## Where a vehicle usually stands, metres ahead of you (negative: behind).

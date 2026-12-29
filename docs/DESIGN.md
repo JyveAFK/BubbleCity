@@ -1488,8 +1488,8 @@ Jyve's go 2026-12-27. Only on a full night: machine time can't wait, and the fro
 Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `delivery_order.gd`; all the numbers are in
 `game/world/delivery_settings.tres`.
 
-- **Picking up**: within 14 m of the pizza place's door the phone opens at its Orders app. Four orders wait there, each
-  with its address, distance by road, pay and time. You can carry as many as your box holds (three to begin with, see "The start of a shift"). Away from it you can't take any. One nobody
+- **Picking up**: within 14 m of the pizza place's door the phone opens at its Orders app. Four to eight orders wait there (as many as you have room for, `intMostOffers` at most; more come in as you take them), each
+  with its address, distance by road, pay and time. You can carry as many as your vehicle has room for ("Room in units"). Away from it you can't take any. One nobody
   takes is swapped after 4 minutes, while you are out. Only addresses with a way there by road are used, 250 m to
   1.5 km off in a straight line, or 700 m on a bicycle shift.
 - **Which go together** (Jyve, 2026-12-28; `DirectionArrow`): beside each order's button is an arrow with its letters (N, NE, E and so on), the
@@ -1521,9 +1521,14 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
   jetski you start on foot. A vehicle you came back on but didn't pick is put away; the phone brings it.
 - **What is yours** (`CourierKit`): the bicycle, from the start. The car costs 600 credits. The hoverbike, jetski and microlight are not for sale: missions
   earn them ("Vehicle missions"), or the option below lends them. The phone greys out what isn't yours. Any vehicle you own can still be called in the middle of a shift.
-- **Boxes**: standard, holds 3, free; big, holds 5, 150 credits; insulated, holds 4 and pizzas cool half as fast, 250 credits. Bought once, a box can go
+- **Room in units** (Jyve, 2026-12-29: a bike 4, a truck 150, a pizza 1, "but options later to carry larger things"): every vehicle carries so many units, "Carries" in the
+  vehicle editor (`VehicleRecipe.intCarries`; 0 is the usual for what drives it, `INT_USUAL_ROOM`). The bicycle, hoverbike, jetski and microlight take theirs from
+  their recipes in the kit too, the car from `intCarCarries` in `loadout_settings.tres`. What there is to carry is a `CargoItem`, a file each in `game/loadout/items/`,
+  with the units one takes; so far only the pizza. The phone and the list of orders show the units used, "3 / 4 units". That list has eight orders at most, those with the least time left, and
+  counts the rest. Bigger items and bulk orders: not yet.
+- **Boxes**: standard, free; big, a quarter more room than the vehicle has (`PizzaBox.fltRoom`; bicycle 4 to 5), 150 credits; insulated, no more room but pizzas cool half as fast, 250 credits. Bought once, a box can go
   in any loadout of any vehicle. The box picked at the start stays with you all shift, whatever you ride. The placeholders show it: a big box is
-  taller, an insulated one has bands (not on the car). Carrying more than a smaller box holds, you keep them, but take no more until there is room.
+  taller, an insulated one has bands (not on the car). Carrying more than there is room for with another box, you keep them, but take no more until there is room.
 - **Nearby deliveries**: a shift begun on the bicycle gets orders up to 700 m off in a straight line, any other up to 1.5 km. The food critic's order keeps its own limit.
 - **"All vehicles, boxes and trinkets (for testing)"** on the options card lends you everything at once, also in the middle of a shift, and changes nothing you own.
 - **Nights without shifts** (frozen times, machine time) have no start screen and nothing to earn: every vehicle can be called, as before, with the standard box.
@@ -1552,7 +1557,7 @@ Jyve's go 2026-12-29 for stage 2 of the vehicle plan; tested in Godot in the clo
 | Humans | Police pass | gadget | checkpoints lift their arm as you come | 350 |
 | Mindflayers | Foresight | gadget | the waiting orders on your phone, from anywhere | 300 |
 | Otherworlders | Side step | gadget, key | 250 m along your way at once, once a shift | 600 |
-| Undead | Everwarm box | box | holds 3, pizzas hardly cool | 450 |
+| Undead | Everwarm box | box | pizzas hardly cool | 450 |
 
   The gadget key is X, right on the D-pad, or "Gadget" on a touch screen. The Dark order has nothing to offer yet.
 - **Trinkets** (`CourierTrinkets`) are yours, not the vehicle's: at most two at a time, each with something for and something against, and one suit at a time.
@@ -1626,13 +1631,13 @@ without real names or logos.
   chequers; the others, rings. Besides those, three thin classic lines, or none. In the traffic, most wear those of the faction whose district they come out in.
 - **Yours to buy** at the start of a shift, with the stripes picked there for free (only looks: factions don't mind yet). All but the car cost what their parts do (`kit_costs.tres`), at first:
 
-| | Credits | Top speed, with boost | Room | |
+| | Credits | Top speed, with boost | Room, units | |
 | --- | --- | --- | --- | --- |
-| Car | 600 | 101 km/h, 151 | as the box | |
-| Coupe | 1400 | 122 km/h, 184 | as the box | a quicker car |
-| Wedge | 3500 | 151 km/h, 227 | 2 fewer | the fastest |
-| Big van | 1600 | 90 km/h, 126 | 3 more | the slowest |
-| 4WD van | 1800 | 97 km/h, 136 | 1 more | grips hills, climbs kerbs, over twice as fast through floods |
+| Car | 600 | 101 km/h, 151 | 20 | |
+| Coupe | 1400 | 122 km/h, 184 | 14 | a quicker car |
+| Wedge | 3500 | 151 km/h, 227 | 8 | the fastest |
+| Big van | 1600 | 90 km/h, 126 | 60 | the slowest |
+| 4WD van | 1800 | 97 km/h, 136 | 45 | grips hills, climbs kerbs, over twice as fast through floods |
 
   You can't move to a vehicle without room for what you carry. The 4WD van is the off-road truck of the vehicle plan, bought rather than earned.
 - **The kit** (`game/kit/`): a vehicle is a recipe (`recipes/*.tres`): a body, wheels, and parts on the body's named mounts (Engine, Roof, Wing,
@@ -1659,21 +1664,21 @@ pictures, without real names or logos. All 30 are recipes of the kit, with 20 ne
   Futuristic, at about half in Mixed, never otherwise.
 - **Yours to buy**, 13 of them (`PlayerVehicles`). Prices are what their parts cost; all the numbers are first guesses:
 
-| | Credits | Top speed, with boost | Room | |
+| | Credits | Top speed, with boost | Room, units | |
 | --- | --- | --- | --- | --- |
-| Long buggy | 2800 | 122 km/h, 165 | as the box | desert buggy, grips and climbs kerbs, fast through floods |
-| Small truck | 1500 | 86 km/h, 121 | 1 more | tough, kerbs and floods |
-| Six wheel van | 2400 | 94 km/h, 122 | 2 more | goes nearly anywhere |
-| Giant camper | 3600 | 83 km/h, 112 | 3 more | highest kerbs, the slowest |
-| Tiny jet car | 1700 | 90 km/h, 198 | 1 fewer | the boost more than doubles its speed, and empties the tank soonest |
-| Stretched van | 2200 | 119 km/h, 166 | 2 more | low and fast |
-| Scrambler | 1100 | 119 km/h, 166 | as the box | kerbs and bad roads |
-| Fat tyre bike | 1400 | 126 km/h, 176 | as the box | grips best of the motorbikes |
-| Big wheel bike | 2600 | 144 km/h, 202 | as the box | slow to turn |
-| Sleek bike | 3200 | 151 km/h, 219 | as the box | turns sharply |
-| Light bike | 4500 | 166 km/h, 248 | as the box | the fastest motorbike |
-| Jet bike | 3800 | 173 km/h, 294 | as the box | hovers, over water too |
-| Jet pod | 5200 | 194 km/h, 311 | as the box | the same, faster and slower to turn |
+| Long buggy | 2800 | 122 km/h, 165 | 12 | desert buggy, grips and climbs kerbs, fast through floods |
+| Small truck | 1500 | 86 km/h, 121 | 40 | tough, kerbs and floods |
+| Six wheel van | 2400 | 94 km/h, 122 | 70 | goes nearly anywhere |
+| Giant camper | 3600 | 83 km/h, 112 | 80 | highest kerbs, the slowest |
+| Tiny jet car | 1700 | 90 km/h, 198 | 8 | the boost more than doubles its speed, and empties the tank soonest |
+| Stretched van | 2200 | 119 km/h, 166 | 50 | low and fast |
+| Scrambler | 1100 | 119 km/h, 166 | 5 | kerbs and bad roads |
+| Fat tyre bike | 1400 | 126 km/h, 176 | 8 | grips best of the motorbikes |
+| Big wheel bike | 2600 | 144 km/h, 202 | 7 | slow to turn |
+| Sleek bike | 3200 | 151 km/h, 219 | 5 | turns sharply |
+| Light bike | 4500 | 166 km/h, 248 | 4 | the fastest motorbike |
+| Jet bike | 3800 | 173 km/h, 294 | 5 | hovers, over water too |
+| Jet pod | 5200 | 194 km/h, 311 | 4 | the same, faster and slower to turn |
 
   Motorbikes drive on the bicycle's controller, the jets on the hoverbike's. Motorbikes and jets may go down into the sewers, but none of the 13 onto the train.
   Each wears its own paint, so no faction stripes. The start screen shows them from the side. The phone lists only those you have. A vehicle's body is

@@ -48,6 +48,7 @@ script = ExtResource("1_recipe")
 strName = "lifted van"
 strBody = "lifted_van"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("bumper_heavy_on_bumper_front"), SubResource("bumper_heavy_on_bumper_back"), SubResource("mirror_on_mirror"), SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("rack_cargo_on_rack")])
+intCarries = 45
 strWheel = "wheel_offroad"
 fltWheelRadius = 0.42
 fltWheelWidth = 0.28

@@ -73,7 +73,7 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 2, "kind": Kind.TEXT, "key": "strMany", "name": "More are called", "if": "deliver"},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "intStops", "name": "How many", "from": 1.0, "to": 12.0, "by": 1.0, "unit": "(one for each place)", "if": "deliver"},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "intEnough", "name": "Needed", "from": 1.0, "to": 12.0, "by": 1.0, "unit": "of them in time to earn it", "if": "deliver"},
-	{"tab": 2, "kind": Kind.NUMBER, "key": "intUnits", "name": "Room each takes", "from": 0.0, "to": 12.0, "by": 1.0, "unit": "pizzas' worth", "if": "deliver", "help": "0: none, your orders stay as they are."},
+	{"tab": 2, "kind": Kind.NUMBER, "key": "intUnits", "name": "Room each takes", "from": 0.0, "to": 1000.0, "by": 1.0, "unit": "units", "if": "deliver", "help": "A pizza is 1, a bicycle holds 4. 0: none, your orders stay as they are."},
 	{"tab": 2, "kind": Kind.HEAD, "name": "From where to where", "if": "job"},
 	{"tab": 2, "kind": Kind.PICK, "key": "intPickup", "name": "Start at", "names": ["Your pizza place", "The door of whoever asks", "Where you are"], "if": "job"},
 	{"tab": 2, "kind": Kind.TICK, "key": "bolCorporate", "name": "Only a corporate door", "if": "their door"},

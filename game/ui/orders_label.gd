@@ -1,9 +1,11 @@
 class_name OrdersLabel
 extends Label
-## The orders you carry while you drive, under the shift's time: number, time left and pizza, with a
+## What you carry while you drive, under the shift's time: the units it takes of your room, then each order's number, time left and pizza, with a
 ## star at the one you are heading for, and the jobs you have (MissionRunner) under them. Gone when you carry none, and behind the phone, which shows them.
 
 const FLT_TOP: float = 200.0
+## With more orders than this, the ones with the least time left; the phone has them all.
+const INT_MOST: int = 8
 
 var nodDelivery: CityDelivery
 var nodWaypoint: CityWaypoint
@@ -37,10 +39,13 @@ func _ready() -> void:
 func _process(_fltDelta: float) -> void:
 	offset_top = FLT_TOP + nodNews.room()
 	var arrLines: Array[String] = []
-	for intI: int in range(nodDelivery.arrOrders.size()):
+	if nodDelivery.units() > 0:
+		arrLines.append(nodDelivery.room_text())
+	for intI: int in _shown():
 		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI]
-		if objOrder != null:
-			arrLines.append("%s%d:  %s  ·  pizza %.0f%%" % ["* " if nodWaypoint.target() == objOrder.objAddress else "", intI + 1, objOrder.left_text(), objOrder.fltQuality])
+		arrLines.append("%s%d:  %s  ·  %s %.0f%%" % ["* " if nodWaypoint.target() == objOrder.objAddress else "", intI + 1, objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality])
+	if nodDelivery.carried() > INT_MOST:
+		arrLines.append("and %d more on your phone" % (nodDelivery.carried() - INT_MOST))
 	for nodRunner: MissionRunner in arrRunners:
 		if nodRunner.line() != "":
 			arrLines.append(nodRunner.line())
@@ -48,3 +53,21 @@ func _process(_fltDelta: float) -> void:
 	visible = strNew != "" and not nodPhone.bolUp
 	if strNew != text:
 		text = strNew
+
+
+## Which of the orders to show, in the order of their numbers. The one you are heading for is always there.
+func _shown() -> Array[int]:
+	var arrOut: Array[int] = []
+	for intI: int in range(nodDelivery.arrOrders.size()):
+		if nodDelivery.arrOrders[intI] != null:
+			arrOut.append(intI)
+	if arrOut.size() > INT_MOST:
+		arrOut.sort_custom(func(intA: int, intB: int) -> bool: return _urgency(intA) < _urgency(intB))
+		arrOut.resize(INT_MOST)
+		arrOut.sort()
+	return arrOut
+
+
+func _urgency(intWhich: int) -> float:
+	var objOrder: DeliveryOrder = nodDelivery.arrOrders[intWhich]
+	return -INF if nodWaypoint.target() == objOrder.objAddress else objOrder.left()

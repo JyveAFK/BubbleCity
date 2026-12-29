@@ -406,12 +406,12 @@ func _take_back(bolNow: bool) -> void:
 func _has_room() -> bool:
 	var resMission: Mission = objPlan.resMission
 	var intNeeds: int = resMission.intUnits * objPlan.arrStops.size()
-	var intRoom: int = maxi(objKit.room(), objKit.room_on(resMission.intLend) if resMission.lends() else 0)
-	if intNeeds == 0 or nodDelivery.load_now() + intNeeds <= intRoom:
+	var intRoom: int = maxi(objKit.room(), resMission.lent_room(objKit.resBox))
+	if intNeeds == 0 or nodDelivery.units() + intNeeds <= intRoom:
 		return true
 	if not bolToldFull:
 		bolToldFull = true
-		nodPlayer.say("No room for %s: it needs %d of the %d places you have, and you carry %d. Deliver those first" % [_what(), intNeeds, intRoom, nodDelivery.load_now()], 7.0)
+		nodPlayer.say("No room for %s: it needs %d of the %d units you have, and you carry %d. Deliver those first" % [_what(), intNeeds, intRoom, nodDelivery.units()], 7.0)
 	return false
 
 

@@ -66,6 +66,7 @@ script = ExtResource("1_recipe")
 strName = "tiny jet car"
 strBody = "tiny_car"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_round_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("rack_cargo_on_rack"), SubResource("cases_on_rack"), SubResource("engine_jet_on_engine"), SubResource("wing_posts_on_wing"), SubResource("bull_bar_on_bumper_front")])
+intCarries = 8
 strWheel = "wheel_disc"
 fltWheelRadius = 0.38
 fltWheelWidth = 0.32

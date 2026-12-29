@@ -76,7 +76,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## game/loadout/ (what you ride and carry with)
 
 - `courier_kit.gd`: what you own (vehicles, boxes, upgrades, trinkets) and which factions' things are for sale to you, each vehicle's loadouts (box, engine, gadget), each striped vehicle's stripes, and this shift's box, room and range (`owns`, `begin`, `room_on`, `is_too_full`, `reach`, buying, saving). The screen for it is `game/ui/start_screen.gd`.
-- `loadout_settings.gd` (+ `loadout_settings.tres`): vehicle prices (-2: what its parts cost), how many more or fewer orders each has room for, the boxes (`pizza_box.gd`: how many it holds, how fast they cool, price, whose it is), the upgrades (`vehicle_upgrade.gd`: whose, price, place, which vehicles, what it does), how many loadouts, how far bicycle orders are.
+- `loadout_settings.gd` (+ `loadout_settings.tres`): vehicle prices (-2: what its parts cost), how many units each has room for with a box (`room_on`; the numbers are the recipes' `intCarries`, the car's is here), the boxes (`pizza_box.gd`: how much room it adds, how fast they cool, price, whose it is), the upgrades (`vehicle_upgrade.gd`: whose, price, place, which vehicles, what it does), how many loadouts, how far bicycle orders are.
+- `cargo_item.gd` (+ `items/*.tres`): a kind of thing to carry and the units it takes; a pizza is 1. A larger one is another file there.
 - `gadget_key.gd`: the gadget key (X): night sight (+ `night_sight.gdshader`) and the side step. What the other upgrades do is where it happens: `CityPlayer.fit_upgrades` (boost, grip, wing), `vehicle_wear.gd` (fuel, damage), `garage_service.gd` (fuel price), `game/news/` (flood, wind, checkpoints).
 
 ## game/trinkets/ (what you wear)
@@ -237,6 +238,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
 - Change or add a mission, news event or phone request: the mission editor, `game/missions/editor/mission_editor.tscn`. A new setting for them: docs/MISSION_EDITOR.md, "Adding a setting".
+- Change how much a vehicle carries: "Carries" in the vehicle editor. Add a larger item: `game/loadout/items/`.
 - Change or add an upgrade: `game/loadout/loadout_settings.tres`. A trinket: `game/trinkets/trinket_settings.tres`. How often jobs come by phone: `game/missions/mission_settings.tres`.
 - Change what the coupe, wedge or vans cost: the parts' costs, in the vehicle editor. The car's price, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.
 - Clock faces on buildings: `_clock` in `city_people_mesh_others.gd` (rim and dial), `clock_hand` in `building.gdshaderinc` (the hands), `_update_clocks` in `world.gd` (the time).

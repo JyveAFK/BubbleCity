@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## A loadout is a box, an engine part and a gadget (VehicleUpgrade). The engine part and the gadget work on the vehicle they
 ## are fitted to, in the loadout picked for it. The box picked at the start of the shift goes with you onto whatever
-## you ride, but how much goes in it depends on that: a van has room for more, the wedge for less (room_on).
+## you ride, but how much room there is depends on that: a van has more than a bicycle, and the big box adds a quarter (room_on).
 ##
 ## The upgrades are for sale once their faction has trusted you, and stay so whatever it thinks of you later (arrOpened).
 ## What you wear is in objTrinkets.
@@ -43,8 +43,8 @@ var intVehicle: int = CityPlayer.Mode.BICYCLE
 var dicStripes: Dictionary[int, int] = {}
 ## The vehicle you were on last, whose room counts.
 var intRiding: int = CityPlayer.Mode.BICYCLE
-## How many orders you carry (CityDelivery).
-var cbCarried: Callable = Callable()
+## The units that what you carry takes (CityDelivery.units).
+var cbUnits: Callable = Callable()
 ## This shift's box, and whether its orders are only nearby ones.
 var resBox: PizzaBox
 var bolNearby: bool = false
@@ -207,7 +207,7 @@ func ride(intWhich: int) -> void:
 		intRiding = intWhich
 
 
-## How many orders you can carry now.
+## The units you have room for now (CargoItem).
 func room() -> int:
 	return room_on(intRiding)
 
@@ -219,7 +219,7 @@ func room_on(intWhich: int) -> int:
 ## You carry more than fits on this vehicle. Not if it has no less room than the last one: what you carry already
 ## stays with you.
 func is_too_full(intWhich: int) -> bool:
-	return cbCarried.is_valid() and room_on(intWhich) < room() and int(cbCarried.call()) > room_on(intWhich)
+	return cbUnits.is_valid() and room_on(intWhich) < room() and int(cbUnits.call()) > room_on(intWhich)
 
 
 ## The shift begins with this vehicle and the loadout picked for it.

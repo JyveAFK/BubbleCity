@@ -41,6 +41,7 @@ strName = "jetski"
 strBody = "jetski"
 arrFittings = Array[ExtResource("1_vuaus")]([SubResource("Resource_0dj8f"), SubResource("Resource_ykt2q"), SubResource("Resource_ibw08"), SubResource("Resource_ecoy6"), SubResource("Resource_awf57"), SubResource("Resource_j7dwo")])
 intDrive = 2
+intCarries = 6
 strWheel = ""
 bolOwnPaint = true
 colPaint = Color(0.92, 0.9, 0.84, 1)

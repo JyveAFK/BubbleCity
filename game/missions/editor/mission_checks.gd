@@ -85,7 +85,7 @@ static func _job_problems(resMission: Mission, arrOut: Array[String]) -> void:
 	if resMission.intLend == CityPlayer.Mode.JETSKI and not (resMission.bolFlood or _news_all(resMission, "bolFlood")) and resMission.bolOnIt:
 		arrOut.append("It only counts on the jetski, but nothing floods the streets there.")
 	if resMission.lends() and resMission.bolOnIt and bolDeliver and resMission.intUnits > 0 and room_of(resMission) < resMission.intUnits * resMission.intStops:
-		arrOut.append("What you carry needs room for %d pizzas, but the %s has room for %d." % [resMission.intUnits * resMission.intStops, resMission.lent_name(), room_of(resMission)])
+		arrOut.append("What you carry needs %d units of room, but the %s has %d." % [resMission.intUnits * resMission.intStops, resMission.lent_name(), room_of(resMission)])
 	if bolDeliver and resMission.intWhere == Mission.Where.ROOFS and resMission.lends() and resMission.bolOnIt and resMission.intLend != CityPlayer.Mode.MICROLIGHT:
 		arrOut.append("Only the microlight gets to the roofs, but it only counts on the %s." % resMission.lent_name())
 	if resMission.intJob == Mission.Job.KNOCK and resMission.fltCaused <= 0.0:
@@ -98,10 +98,9 @@ static func _job_problems(resMission: Mission, arrOut: Array[String]) -> void:
 		arrOut.append("A corporate door that near is hardly ever there.")
 
 
-## How many pizzas' worth of room the lent vehicle has, with an ordinary box.
+## The units the lent vehicle has room for, with an ordinary box.
 static func room_of(resMission: Mission) -> int:
-	var resLoadout: LoadoutSettings = LoadoutSettings.load_shared()
-	return resLoadout.room_on(resMission.intLend, resLoadout.arrBoxes[0])
+	return resMission.lent_room(LoadoutSettings.load_shared().arrBoxes[0])
 
 
 ## Whether all the news it waits for does this to the city.
@@ -127,8 +126,8 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("The drains are only there with \"Sewers\" on, on the title screen. Without them it goes to doors.")
 	if resMission.intStanding > 0 and resMission.has_job() and resMission.intFaction < 0 and resMission.intPickup != Mission.Pickup.THEIR_DOOR:
 		arrOut.append("Nobody in particular asks, so nobody likes you better for it. Pick a faction, or start at the door of whoever asks.")
-	if resMission.has_job() and resMission.intJob == Mission.Job.DELIVER and not resMission.lends() and resMission.intUnits * resMission.intStops > 3:
-		arrOut.append("It takes room for %d pizzas: not everybody has that. Lend a vehicle with room for it, perhaps." % (resMission.intUnits * resMission.intStops))
+	if resMission.has_job() and resMission.intJob == Mission.Job.DELIVER and not resMission.lends() and resMission.intUnits * resMission.intStops > 4:
+		arrOut.append("It takes %d units of room, and a bicycle has 4. Lend a vehicle with room for it, perhaps." % (resMission.intUnits * resMission.intStops))
 	if resMission.intJob == Mission.Job.KNOCK and not resMission.lends():
 		arrOut.append("On a bicycle there is little to knock about. Lend something heavy, perhaps.")
 	if resMission.has_job() and resMission.reward_text(true) == "their thanks" and not resMission.bolLikeStops:

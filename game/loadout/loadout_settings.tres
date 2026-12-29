@@ -8,13 +8,12 @@
 script = ExtResource("2_box")
 strId = "standard"
 strName = "Standard box"
-intCarries = 3
 
 [sub_resource type="Resource" id="box_big"]
 script = ExtResource("2_box")
 strId = "big"
 strName = "Big box"
-intCarries = 5
+fltRoom = 1.25
 intPrice = 150
 fltTall = 1.5
 
@@ -22,7 +21,6 @@ fltTall = 1.5
 script = ExtResource("2_box")
 strId = "insulated"
 strName = "Insulated box"
-intCarries = 4
 fltCooling = 0.5
 intPrice = 250
 fltTall = 1.25
@@ -32,7 +30,6 @@ bolBands = true
 script = ExtResource("2_box")
 strId = "everwarm"
 strName = "Everwarm box"
-intCarries = 3
 fltCooling = 0.1
 intPrice = 450
 intPeople = 9
@@ -168,7 +165,7 @@ fltJump = 250.0
 [resource]
 script = ExtResource("1_loadout")
 pckPrices = PackedInt32Array(0, 0, -1, 600, -1, -1, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2)
-pckRoom = PackedInt32Array(0, 0, 0, 0, 0, 0, 0, -2, 3, 1, 0, 1, 2, 3, -1, 2, 0, 0, 0, 0, 0, 0, 0)
+intCarCarries = 20
 intLoadouts = 3
 fltBicycleReach = 700.0
 arrBoxes = Array[ExtResource("2_box")]([SubResource("box_standard"), SubResource("box_big"), SubResource("box_insulated"), SubResource("box_everwarm")])

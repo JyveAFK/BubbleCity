@@ -1,7 +1,7 @@
 class_name CityDelivery
 extends Node
 ## The deliveries. A few orders wait at your pizza place (CityHome); you take as many of them there as your
-## pizza box holds (CourierKit) with the phone (PhoneOrdersApp), each with its own time to be there and a pizza that cools. Stop
+## vehicle and its box have room for, in units (CourierKit, CargoItem), with the phone (PhoneOrdersApp), each with its own time to be there and a pizza that cools. Stop
 ## at the door and it is delivered: in time for the full pay and a tip, late for less. It adds up your
 ## credits, which the break saves (SavedGame).
 ##
@@ -42,7 +42,7 @@ var nodClock: NightClock
 ## The news, or null.
 var nodNews: CityNews = null
 
-## The orders you carry, by number (the first is 1 on the maps); null where there is room.
+## The orders you carry, by number (the first is 1 on the maps); null where one has been delivered. It grows as you take more.
 var arrOrders: Array[DeliveryOrder] = []
 ## The orders waiting at the pizza place.
 var arrOffers: Array[DeliveryOrder] = []
@@ -75,7 +75,7 @@ func setup(resNewSettings: DeliverySettings, objNewKit: CourierKit, objNewFactio
 		nodPlayerIn: CityPlayer, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodClockIn: NightClock) -> void:
 	resSettings = resNewSettings
 	objKit = objNewKit
-	objKit.cbCarried = load_now
+	objKit.cbUnits = units
 	objFactions = objNewFactions
 	objLayout = objLayoutIn
 	nodOrigin = nodOriginIn
@@ -91,7 +91,7 @@ func setup(resNewSettings: DeliverySettings, objNewKit: CourierKit, objNewFactio
 
 # ---------------------------------------------------------------- for the phone, the maps and the save
 
-## The doors of the orders you carry, by number; null where there is room for another.
+## The doors of the orders you carry, by number; null where one has been delivered.
 func doors() -> Array[CityAddresses.Address]:
 	var arrOut: Array[CityAddresses.Address] = []
 	for objOrder: DeliveryOrder in arrOrders:
@@ -103,29 +103,37 @@ func carried() -> int:
 	return arrOrders.size() - arrOrders.count(null)
 
 
-## How much of your room is taken: the orders, and what you carry for a job.
-func load_now() -> int:
-	return carried() + intJobUnits
-
-
-## How many you can carry.
+## The units you can carry.
 func room() -> int:
 	return objKit.room()
 
 
-func has_room() -> bool:
-	return load_now() < room()
+## The units that what you carry takes: the orders, and what you have for a job.
+func units() -> int:
+	var intOut: int = intJobUnits
+	for objOrder: DeliveryOrder in arrOrders:
+		if objOrder != null:
+			intOut += objOrder.resItem.intUnits
+	return intOut
 
 
-## The box is another one (a shift begins): room for as many as it holds. What you still carry stays
-## with you, even if that is more. Orders waiting too far off for this shift go.
+## "3 / 4 units".
+func room_text() -> String:
+	return "%d / %s" % [units(), CargoItem.units_text(room())]
+
+
+## Whether this many more units fit.
+func has_room(intUnits: int = 1) -> bool:
+	return units() + intUnits <= room()
+
+
+## The box is another one (a shift begins). What you still carry stays with you, even if that is more than there is room for. Orders waiting too far off for this shift go.
 func fit_box() -> void:
 	var arrKept: Array[DeliveryOrder] = []
 	for objOrder: DeliveryOrder in arrOrders:
 		if objOrder != null:
 			arrKept.append(objOrder)
 	arrOrders = arrKept
-	arrOrders.resize(maxi(room(), arrKept.size()))
 	if nodHome.objHome == null:
 		return
 	for objOrder: DeliveryOrder in arrOffers.duplicate():
@@ -180,7 +188,7 @@ func why_not() -> String:
 
 ## Takes one of arrOffers; false if you can't now.
 func take(objOrder: DeliveryOrder) -> bool:
-	if why_not() != "" or not arrOffers.has(objOrder):
+	if why_not() != "" or not arrOffers.has(objOrder) or not has_room(objOrder.resItem.intUnits):
 		return false
 	arrOffers.erase(objOrder)
 	_carry(objOrder)
@@ -206,7 +214,7 @@ func to_save() -> Array:
 ## Goes on from a saved game.
 func restore(intSavedCredits: int, arrSaved: Array) -> void:
 	intCredits = maxi(intSavedCredits, 0)
-	arrOrders.resize(maxi(room(), arrSaved.size()))
+	arrOrders.resize(arrSaved.size())
 	for intI: int in range(arrSaved.size()):
 		arrOrders[intI] = DeliveryOrder.from_save(arrSaved[intI])
 	_head_on()
@@ -249,12 +257,12 @@ func _process(fltDelta: float) -> void:
 
 ## The most that ever wait at once: the phone has a row for each.
 func most_offers() -> int:
-	return maxi(resSettings.intOffers, objKit.resSettings.most_carry()) + objKit.objTrinkets.most_orders() + (nodNews.most_orders() if nodNews != null else 0)
+	return maxi(resSettings.intOffers, resSettings.intMostOffers) + objKit.objTrinkets.most_orders() + (nodNews.most_orders() if nodNews != null else 0)
 
 
 ## How many orders should wait at the pizza place now.
 func wanted() -> int:
-	return maxi(resSettings.intOffers, room()) + objKit.objTrinkets.more_orders() + (nodNews.more_orders() if nodNews != null else 0)
+	return maxi(resSettings.intOffers, mini(room(), resSettings.intMostOffers)) + objKit.objTrinkets.more_orders() + (nodNews.more_orders() if nodNews != null else 0)
 
 
 ## The orders you carry get older, and are delivered at their doors.
@@ -351,7 +359,7 @@ func _head_on() -> void:
 
 func _carry(objOrder: DeliveryOrder) -> void:
 	objOrder.fltTaken = 0.0
-	if arrOrders.find(null) < 0: # You came on a vehicle with more room.
+	if arrOrders.find(null) < 0:
 		arrOrders.append(null)
 	arrOrders[arrOrders.find(null)] = objOrder
 	# The first one taken is where you go first.
@@ -523,7 +531,7 @@ func _finish() -> void:
 			objOrder.objAddress.fltX, objOrder.objAddress.fltZ, objOrder.fltRoad, objOrder.intPay, DeliveryOrder.time_text(objOrder.fltLimit)])
 		if not bolGo:
 			arrOffers.append(objOrder)
-		elif has_room():
+		elif has_room(objOrder.resItem.intUnits):
 			_carry(objOrder)
 			nodWaypoint.go_to(objOrder.objAddress)
 			nodPlayer.say("Deliver to %s, %s" % [objOrder.objAddress.strAddress, objOrder.objAddress.strDistrict], 12.0)
