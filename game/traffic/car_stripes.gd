@@ -1,6 +1,6 @@
 class_name CarStripes
 extends RefCounted
-## The stripes on the striped cars and vans (StripedModels), in the traffic and on yours. Each faction has a
+## The stripes on the cars and vans from the vehicle kit (VehicleKit), in the traffic and on yours. Each faction has a
 ## shape of its own as well as its own three colours, so you can tell whose it is without the colours. The
 ## shapes are drawn by car_stripes.gdshaderinc, by these numbers: change both together.
 

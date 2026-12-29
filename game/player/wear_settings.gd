@@ -27,7 +27,7 @@ const STR_PATH: String = "res://game/player/wear_settings.tres"
 @export_group("Fuel")
 ## Minutes flat out on a full tank, by CityPlayer.Mode (0: no engine). The microlight's is in
 ## handling/microlight.tres (Fuel Seconds).
-@export var pckMinutes: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 10.0, 12.0, 10.0, 0.0])
+@export var pckMinutes: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 10.0, 12.0, 10.0, 0.0, 11.0, 8.0, 14.0, 16.0])
 ## Boost and the hoverbike's thruster burn this many times as much.
 @export var fltBoostBurns: float = 2.0
 ## With an empty tank this share of the speed is left, so you can always limp to a pump.

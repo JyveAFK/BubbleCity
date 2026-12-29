@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarHandling" format=3]
+
+[ext_resource type="Script" path="res://game/player/handling/car_handling.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+fltMaxSpeed = 42.0
+fltMaxReverseSpeed = 20.0
+fltThrottleResponse = 1.4
+fltBraking = 18.0
+fltSteerDeg = 200.0
+fltStoppedSteer = 0.2
+fltSteerResponse = 5.0
+fltSideGrip = 7.0
+fltRollDeg = 4.0
+fltPitchDeg = 2.5
+fltLandingDip = 0.06

@@ -66,18 +66,25 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `steer_ramp.gd`: steering with keys: a tap is a little, holding builds up (`SteerRamp`); sticks go straight through. Every vehicle uses it; its numbers are in the handling files.
 - `hits/`: how hard a hit is. `hit_feel.gd` (`HitFeel`): one Crashes option, two graphs (angle and speed) and what the hardest hit does; `forgiving.tres`, `normal.tres`, `tough.tres`. `hit_feels.gd` (+ `hit_feels.tres`): the list the options card shows. `vehicle_hit.gd`: the report of one hit (angle, speeds, hardness), passed along in signals. `wall_touch.gd`: which wall a vehicle is on, so a scrape is one hit.
 - `vehicle_wear.gd`: damage, fuel and smoke of every vehicle: takes the hits (`hit_wall`, `knocked`), slows the vehicle and stalls it, burns fuel (`power`, `fill`, `mend`). `wear_settings.gd` (+ `wear_settings.tres`): the numbers.
-- `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `bicycle.tres`, `hoverbike.tres`, `jetski.tres`, `microlight.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (car and bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`, `microlight_handling.gd`: which values there are.
-- `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all five without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6; it reads a handling or crash file again when you save it, and shows the angle, speed and result of the last hit.
-- `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code (`make`). Yours instead: `game/models/own_models.gd`.
+- `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `coupe.tres`, `wedge.tres`, `big_van.tres`, `off_roader.tres`, `bicycle.tres`, `hoverbike.tres`, `jetski.tres`, `microlight.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (all cars and vans, and the bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`, `microlight_handling.gd`: which values there are.
+- `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all nine without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6; it reads a handling or crash file again when you save it, and shows the angle, speed and result of the last hit.
+- `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code (`make`), and the coupe, wedge and vans from the vehicle kit with wheels that turn (`striped`, `fit_stripes`). Yours instead: `game/models/own_models.gd`.
 
 ## game/loadout/ (what you ride and carry with)
 
-- `courier_kit.gd`: what you own (vehicles, boxes), each vehicle's loadouts, and this shift's box and range (`owns`, `begin`, `reach`, buying, saving). The screen for it is `game/ui/start_screen.gd`.
-- `loadout_settings.gd` (+ `loadout_settings.tres`): vehicle prices, the boxes (`pizza_box.gd`: how many it holds, how fast they cool, price), how many loadouts, how far bicycle orders are.
+- `courier_kit.gd`: what you own (vehicles, boxes), each vehicle's loadouts, each striped vehicle's stripes, and this shift's box, room and range (`owns`, `begin`, `room_on`, `is_too_full`, `reach`, buying, saving). The screen for it is `game/ui/start_screen.gd`.
+- `loadout_settings.gd` (+ `loadout_settings.tres`): vehicle prices, how many more or fewer orders each has room for, the boxes (`pizza_box.gd`: how many it holds, how fast they cool, price), how many loadouts, how far bicycle orders are.
+
+## game/kit/ (vehicles from shared parts)
+
+- `vehicle_kit.gd`: puts a vehicle together (`mesh`, or `body` and `wheels` apart for yours) from a recipe: finds each part (yours or the kit's), the body's mounts (`mounts`, `spots`), mirrors the left side, joins it all into one mesh, measures it (`size`).
+- `vehicle_recipe.gd` with `kit_fitting.gd`: what a recipe says, to edit in the Inspector; `recipes/*.tres`: the seven in use. More of them go in `traffic_settings.tres` ("More vehicles").
+- `kit_bodies.gd`: the seven bodies as cross-sections, and where their mounts are. `kit_parts.gd`: the wheels, lamps, bumpers, racks, wings, engine and the rest. A new part needs its name in `STR_PARTS` and a ModelSlot in `model_showroom.tscn`.
 
 ## game/models/ (your own models, ModelOverride)
 
-- `own_models.gd`: gives the person, the vehicles (`player`), the traffic (`traffic`) and the things on the streets (through `StreetThings.own_mesh`) your model if there is one, else the placeholder. Their ids; turning parts, a borrowed rider and headlight; joining any id's model into one mesh for a MultiMesh (`mesh`), with paint and lights by material name for the traffic.
+
+- `own_models.gd`: gives the person, the vehicles (`player`), the traffic (`traffic`), the kit's parts (`mesh`) and the things on the streets (through `StreetThings.own_mesh`) your model if there is one, else the placeholder. Their ids; turning parts, a borrowed rider and headlight; joining any id's model into one mesh for a MultiMesh (`mesh`), with paint, stripes and lights by material name for the traffic.
 - `model_showroom.tscn` (+ `model_showroom.gd`): look over all of them without the city (F6). Its ModelSlots put the ids in the Models dock.
 - `addons/model_override/`: Jyve's ModelOverride, an untouched copy (own repo). How to use it here: [docs/OWN_MODELS.md](docs/OWN_MODELS.md).
 - `addons/land_surveys/`: at every export, has `tools/make_surveys.gd` make the first seed's land surveys and puts them in the exported game.
@@ -152,7 +159,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `traffic_graph.gd`: the roads near you as one-way edges with lanes and heights, and junctions, made on a worker from the loaded districts (via `CityRoute`) and the highways. `turn()` is the way through a junction.
 - `traffic_driver.gd`: what a driver decides: where to go, lanes, speed, keeping back, lights and giving way, overtaking, weaving and twitching, bus stops, and keeping buses and big trucks to wide roads. `traffic_car.gd`: one car's state, and moving it, with a big truck's trailer behind (`_pull`).
 - `traffic_jam.gd`: main roads that stand solid (a news event): fills them, creeps, lets the front ones go.
-- `traffic_draw.gd`: draws them (a MultiMesh per kind, `traffic.gdshader`, `traffic_pool.gdshader`), real headlights and solid bodies for the nearest. `traffic_models.gd`: the placeholder models and every kind's size.
+- `traffic_draw.gd`: draws them (a MultiMesh per kind, `traffic.gdshader`, `traffic_pool.gdshader`), real headlights and solid bodies for the nearest. `traffic_models.gd`: what kinds there are (`count`, `size_of`, `common_of`, `weight_of`...) and the placeholder models; the kinds from COUPE on are recipes of the vehicle kit (`recipe`).
+- `car_stripes.gd` (+ `car_stripes.gdshaderinc`): the factions' stripes on cars and vans: names, colours, shapes, and who gets which by district (`pick`).
 - `traffic_settings.gd` (+ `traffic_settings.tres`): how much traffic through the night, speeds, the bands (`traffic_band.gd`).
 - `traffic_lights.gd`: when each light is green, from one clock; the lamps' shader and the drivers do the same sums.
 
@@ -176,7 +184,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover (`ui/loading_cover.gd`, with the turning `ui/loading_pizza.gd`), the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/direction_arrow.gd`: a small arrow with its letters for a list, one of eight directions, turning with the view like the compass (the phone's orders). `ui/city_map_view.gd`: the minimap, the full map (M5) and the phone's map (`open_on`), with street names, pizza shops, landmarks, airports, service stations, the doors of the orders you carry and your waypoint (M6; click to set it); `ui/city_map_cell.gd`: one district drawn on it. The title also starts the land survey of the city picked in its menu (`_survey_ahead`).
 - `game/ui/dials.gd`: the dials for speed, fuel and height, and the damage plate.
-- `game/ui/start_screen.gd`: the start of a shift: pick a vehicle and a loadout, configure and buy; opened by `world.gd` (`_open_start`, `_start_shift`), and `CityPlayer.start_shift` puts you at the pizza place.
+- `game/ui/start_screen.gd`: the start of a shift: pick a vehicle and a loadout, configure and buy, change the stripes (shown by `ui/stripes_preview.gd`, + `stripes_preview.gdshader`); opened by `world.gd` (`_open_start`, `_start_shift`), and `CityPlayer.start_shift` puts you at the pizza place.
 - `game/ui/break_screen.gd`: the break between shifts. `ui/shift_label.gd`: the time and what is left of the shift, under the compass. `ui/orders_label.gd`: the orders you carry, under that.
 - `game/ui/touch_controls.gd`: the stick and buttons on a touch screen, for flying, walking and each vehicle; they press the same input actions as the keys. Their names in prompts: `GameSettings.prompt_text`.
 - `game/settings/quality_settings.gd` with `light_quality.tres`: the lighter picture for web and phones (ring, fog, memory, lights). `GameSettings.is_light()` says when it is used.

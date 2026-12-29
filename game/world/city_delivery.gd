@@ -71,6 +71,7 @@ func setup(resNewSettings: DeliverySettings, objNewKit: CourierKit, objNewFactio
 		nodPlayerIn: CityPlayer, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodClockIn: NightClock) -> void:
 	resSettings = resNewSettings
 	objKit = objNewKit
+	objKit.cbCarried = carried
 	objFactions = objNewFactions
 	objLayout = objLayoutIn
 	nodOrigin = nodOriginIn
@@ -100,7 +101,7 @@ func carried() -> int:
 
 ## How many you can carry.
 func room() -> int:
-	return objKit.resBox.intCarries
+	return objKit.room()
 
 
 func has_room() -> bool:
@@ -295,6 +296,8 @@ func _head_on() -> void:
 
 func _carry(objOrder: DeliveryOrder) -> void:
 	objOrder.fltTaken = 0.0
+	if arrOrders.find(null) < 0: # You came on a vehicle with more room.
+		arrOrders.append(null)
 	arrOrders[arrOrders.find(null)] = objOrder
 	# The first one taken is where you go first.
 	if nodWaypoint.target() == null or nodWaypoint.target() == nodHome.objHome:

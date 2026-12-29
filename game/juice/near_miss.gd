@@ -12,7 +12,8 @@ const FLT_SURE: float = 0.09
 const FLT_AGAIN: float = 3.0
 const INT_PLAYERS: int = 3
 ## Half your width and length, by CityPlayer.Mode, metres (as CityTraffic's shapes).
-const ARR_HALF: Array[Vector2] = [Vector2(0.3, 0.3), Vector2(0.45, 0.9), Vector2(0.4, 1.1), Vector2(1.0, 2.1), Vector2(0.6, 1.4), Vector2(1.0, 1.7)]
+const ARR_HALF: Array[Vector2] = [Vector2(0.3, 0.3), Vector2(0.45, 0.9), Vector2(0.4, 1.1), Vector2(1.0, 2.1), Vector2(0.6, 1.4), Vector2(1.0, 1.7),
+	Vector2(1.0, 2.3), Vector2(1.05, 2.25), Vector2(1.1, 2.75), Vector2(1.05, 2.5)]
 
 signal missed(objCar: TrafficCar)
 
@@ -87,7 +88,7 @@ func _look_at(objCar: TrafficCar) -> void:
 
 ## Metres between your outside and the car's.
 func _gap(objCar: TrafficCar, vc2To: Vector2) -> float:
-	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
+	var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
 	var vc2Nose: Vector2 = objCar.nose()
 	var vc2Side: Vector2 = Vector2(-vc2Nose.y, vc2Nose.x)
 	var vc3Z: Vector3 = nodPlayer.body().global_basis.z

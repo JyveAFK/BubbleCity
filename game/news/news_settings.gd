@@ -47,6 +47,7 @@ const STR_PATH: String = "res://game/news/news_settings.tres"
 ## The fastest through it, metres a second: the traffic, your car and the bicycle.
 @export_range(1.0, 20.0, 0.5) var fltFloodTraffic: float = 3.5
 @export_range(1.0, 20.0, 0.5) var fltFloodCar: float = 5.0
+@export_range(1.0, 20.0, 0.5) var fltFloodOffRoader: float = 12.0
 @export_range(1.0, 20.0, 0.5) var fltFloodBicycle: float = 4.0
 
 @export_group("High winds")

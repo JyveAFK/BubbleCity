@@ -8,6 +8,10 @@
 [ext_resource type="Resource" path="res://game/player/handling/microlight.tres" id="7_mcrlt"]
 [ext_resource type="Shader" path="res://game/player/test/test_grid.gdshader" id="6_pg3pv"]
 [ext_resource type="Resource" path="res://game/player/hits/hit_feels.tres" id="8_hits"]
+[ext_resource type="Resource" path="res://game/player/handling/coupe.tres" id="9_coupe"]
+[ext_resource type="Resource" path="res://game/player/handling/wedge.tres" id="10_wedge"]
+[ext_resource type="Resource" path="res://game/player/handling/big_van.tres" id="11_big_van"]
+[ext_resource type="Resource" path="res://game/player/handling/off_roader.tres" id="12_off_roader"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_2jt0r"]
 
@@ -479,6 +483,10 @@ resBicycle = ExtResource("3_2r2iv")
 resHoverbike = ExtResource("4_4twcg")
 resJetski = ExtResource("5_gpi70")
 resMicrolight = ExtResource("7_mcrlt")
+resCoupe = ExtResource("9_coupe")
+resWedge = ExtResource("10_wedge")
+resBigVan = ExtResource("11_big_van")
+resOffRoader = ExtResource("12_off_roader")
 resHits = ExtResource("8_hits")
 nodStart = NodePath("Start")
 nodStartWater = NodePath("StartWater")

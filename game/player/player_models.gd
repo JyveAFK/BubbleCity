@@ -24,6 +24,8 @@ const COL_HEADLIGHT: Color = Color(1.0, 0.95, 0.82)
 const COL_TAIL: Color = Color(1.0, 0.08, 0.05)
 const COL_GLOW: Color = Color(0.2, 0.85, 1.0)
 const COL_BAND: Color = Color(0.85, 0.88, 0.92)
+## In the order of CityPlayer.DIC_STRIPED: which of TrafficModels.ARR_STRIPED it is painted.
+const ARR_STRIPED_PAINT: Array[int] = [2, 0, 0, 1]
 
 
 ## By CityPlayer.Mode.
@@ -39,7 +41,7 @@ static func make(intMode: int) -> Node3D:
 			return jetski()
 		CityPlayer.Mode.MICROLIGHT:
 			return microlight()
-	return car()
+	return striped(intMode) if CityPlayer.DIC_STRIPED.has(intMode) else car()
 
 
 static func person() -> Node3D:
@@ -136,6 +138,55 @@ static func car() -> Node3D:
 		_box(nodRoot, "Tail", Vector3(fltX * 0.75, 0.68, 2.11), Vector3(0.36, 0.12, 0.04), COL_TAIL, 3.0)
 	_headlight(nodRoot, Vector3(0.0, 0.75, -2.2), 75.0, 7.0, 34.0)
 	return nodRoot
+
+
+## The coupe, the wedge and the vans, from the vehicle kit (VehicleKit), with wheels that turn and the pizza sign on
+## the roof. Body and wheels are MultiMeshes of one, because that is how traffic.gdshader is told the paint and the stripes.
+static func striped(intMode: int) -> Node3D:
+	var intKind: int = CityPlayer.DIC_STRIPED[intMode]
+	var resRecipe: VehicleRecipe = TrafficModels.recipe(intKind)
+	var matCar: ShaderMaterial = TrafficDraw.make_car_material()
+	var nodRoot: Node3D = Node3D.new()
+	nodRoot.name = CityPlayer.title_of(intMode).to_pascal_case()
+	var intPaint: int = TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size() + ARR_STRIPED_PAINT[CityPlayer.DIC_STRIPED.keys().find(intMode)]
+	_kit_mesh(nodRoot, "Body", VehicleKit.body(resRecipe, matCar), intPaint)
+	for arrWheel: Array in VehicleKit.wheels(resRecipe, matCar):
+		var nodWheel: Node3D = Node3D.new()
+		nodWheel.name = arrWheel[0]
+		nodWheel.position = arrWheel[1]
+		nodRoot.add_child(nodWheel)
+		_kit_mesh(nodWheel, "Mesh", arrWheel[2], intPaint)
+	fit_stripes(nodRoot, CarStripes.Kind.CLASSIC)
+	var vc3Size: Vector3 = TrafficModels.size_of(intKind)
+	var vc3Sign: Vector3 = Vector3(0.0, vc3Size.y, 0.3)
+	for trnSign: Transform3D in VehicleKit.spots(VehicleKit.mounts(resRecipe.strBody), "Sign"):
+		vc3Sign = trnSign.origin + Vector3(0.0, 0.11 + resRecipe.fltLift, 0.0)
+	_box(nodRoot, "Sign", vc3Sign, Vector3(0.7, 0.22, 0.2), COL_CAP, 1.5)
+	_headlight(nodRoot, Vector3(0.0, 0.75, -vc3Size.z * 0.5 - 0.1), 75.0, 7.0, 34.0)
+	return nodRoot
+
+
+static func _kit_mesh(nodParent: Node3D, strName: String, mshOf: ArrayMesh, intPaint: int) -> void:
+	var nodMesh: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	nodMesh.name = strName
+	nodMesh.multimesh = TrafficDraw.make_copies(mshOf, 1)
+	nodMesh.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	nodMesh.set_meta("paint", intPaint)
+	nodParent.add_child(nodMesh)
+
+
+## The paint one of those has under its stripes.
+static func paint_of(intMode: int) -> Color:
+	return TrafficModels.ARR_STRIPED[ARR_STRIPED_PAINT[CityPlayer.DIC_STRIPED.keys().find(intMode)]]
+
+
+## Changes the stripes (CarStripes.Kind) on one of those. Your own models keep their looks.
+static func fit_stripes(nodModel: Node3D, intStripes: int) -> void:
+	for nodEach: Node in nodModel.find_children("*", "MultiMeshInstance3D", true, false):
+		if nodEach.has_meta("paint"):
+			var mmsKit: MultiMesh = (nodEach as MultiMeshInstance3D).multimesh
+			mmsKit.set_instance_custom_data(0, Color(float(nodEach.get_meta("paint")), 0.0, 1.0, float(intStripes)))
+			mmsKit.reset_instance_physics_interpolation(0)
 
 
 ## VehicleControllers' placeholder microlight (glider_model.gd): the wing on its mast, and hanging

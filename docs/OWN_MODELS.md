@@ -1,6 +1,6 @@
 # Your own models
 
-Your character, the five vehicles, the ten kinds of traffic and the 45 kinds of things on the streets can each be swapped for a model of yours with
+Your character, the nine vehicles, the seventeen kinds of traffic, the parts of the vehicle kit and the 45 kinds of things on the streets can each be swapped for a model of yours with
 [ModelOverride](https://github.com/JyveAFK/ModelOverride) (`addons/model_override/`). Your models live in `user_models/`, which git
 ignores, so they never go to GitHub. Anything you haven't swapped stays a placeholder.
 
@@ -25,8 +25,15 @@ Its size and position can be put right there too.
 | `player/bicycle` | 0.6 x 1.2 x 1.7 m | on the ground |
 | `player/hoverbike` | 0.7 x 0.9 x 2.2 m | the middle of the body |
 | `player/car` | 1.9 x 1.7 x 4.3 m | on the ground |
+| `player/coupe` | 1.9 x 1.5 x 4.7 m | on the ground |
+| `player/wedge` | 2.0 x 1.3 x 4.7 m | on the ground |
+| `player/big_van` | 2.1 x 2.4 x 5.6 m | on the ground |
+| `player/4wd_van` | 2.0 x 2.6 x 5.1 m | on the ground |
 | `player/jetski` | 1.1 x 1.0 x 3.1 m | the middle, at the waterline |
 | `player/microlight` | 10.6 x 3.0 x 3.7 m | on the ground |
+
+The coupe, the wedge and the two vans are made from the vehicle kit (below), so swapping its parts changes them too. A whole model here replaces all
+of it, and then the stripes picked on the start screen don't show on it.
 
 What they bump into is the game's own shape, so it doesn't change with your model.
 
@@ -35,7 +42,7 @@ Parts move if they are separate objects with these names, each with its origin w
 
 | Name | What it does |
 | --- | --- |
-| anything with `wheel` in it | spins, and the front ones steer (car and bicycle; not if it also has `steering` in it) |
+| anything with `wheel` in it | spins, and the front ones steer (cars, vans and bicycle; not if it also has `steering` in it) |
 | `LegL`, `LegR`, `ArmL`, `ArmR` | swing as you walk, swim and climb; origins at the hips and shoulders |
 | `Rider` | only shown while you are on. Without one, the placeholder's rider sits there; an empty named `Rider` leaves it out |
 | `Delivery` | the pizza box or bag: the steam rises from the middle of its top, or from an empty by this name. Without one, it rises from where the placeholder's is |
@@ -58,6 +65,7 @@ A character with a skeleton is shown, but its walk cycle isn't played: only the 
 | `traffic/bus` | 2.55 x 3.15 x 12 m |
 | `traffic/big_truck` (the cab) | 2.5 x 3.6 x 6 m |
 | `traffic/big_truck_trailer` | 2.55 x 4.0 x 11.5 m |
+| `traffic/coupe`, `lifted_van`, `fastback`, `two_door`, `cruising_wagon`, `cruising_van`, `wedge` | made from the vehicle kit (below) |
 
 Origins are on the ground, in the middle. Keep near these sizes: the space cars leave each other, and what you crash into, stay the same.
 The trailer hangs on a pin 1.7 m behind the middle of the cab and 4.7 m in front of its own middle, so leave the cab's back low there.
@@ -69,12 +77,68 @@ Materials keep their own look, except those with these names, which the game pai
 | Material's name | What it becomes |
 | --- | --- |
 | `Paint` | the car's random colour |
+| `Striped Paint` | the same, with the faction's stripes on it. The game works out where they go; the sides must face sideways |
+| `StripeA`, `StripeB`, `StripeC` | the faction's three colours, for stripes you model yourself |
 | `Headlight`, `Taillight` | lit; the tail lights brighten as it brakes |
 | `IndicatorLeft`, `IndicatorRight` | flash when it turns |
 | `PoliceBlue`, `PoliceRed` | flash in a chase |
 | `Underglow` | the neon under it, in the paint's colour |
 | `Inside` | windows lit from inside, as on the bus |
 | `Blind` | the bus's lit destination board |
+
+## The vehicle kit: parts to mix and match
+
+The coupe, lifted van, fastback, two-door, wagon, big van and wedge are put together from shared parts, and yours and the traffic's are the same. Each
+part has an id, so your own takes its place on every vehicle that has it. You can also add parts of your own beside mine.
+
+**A vehicle is a recipe**: a file in `game/kit/recipes/`, such as `wedge.tres`. Click it and the Inspector shows the body, the wheels (their size
+too, and different ones at the back if you like), how far the body is lifted, and **Fittings**: a part and the mount it goes on, moved,
+turned or stretched if you want. To make a new kind of car: duplicate a recipe, give it a new name, change it, then open
+`game/traffic/traffic_settings.tres` and add it to **More Vehicles**.
+
+**Swap a part**: pick its id in the Models dock, or name your file after it: `user_models/scenes/kit/wheel_road.glb`.
+
+**Add a part**: save it as `user_models/scenes/kit/my_turbine.glb` and type `my_turbine` in a fitting's Part. A wheel goes in the recipe's Wheel. A body
+is saved as `body_my_truck.glb`, and is `my_truck` in the recipe.
+
+Make every part for the **right-hand** side, facing **-Z** (so its outer side is **+X**). The left one is made by mirroring it. Metres, at these sizes:
+
+| Id | Width x height x length | Origin |
+| --- | --- | --- |
+| `kit/wheel_road`, `wheel_offroad`, `wheel_race` | 0.4 x 1.0 x 1.0: always 1 m across, the recipe sets the real size | the hub, in the middle |
+| `kit/bumper`, `bumper_chrome` | 1.0 x 0.13 x 0.16, stretched to the car's width | the middle |
+| `kit/bumper_heavy` | 1.0 x 0.3 x 0.24, stretched to the car's width | the middle |
+| `kit/engine_block` | 0.8 x 0.55 x 0.7 | the middle of its foot |
+| `kit/light_bar` | 1.0 x 0.22 x 0.13 | the middle of its foot |
+| `kit/scoop_hood` | 0.42 x 0.13 x 0.46 | the middle of its foot |
+| `kit/scoop_side` | 0.2 x 0.18 x 0.7 | the middle |
+| `kit/slats` | 1.05 x 0.03 x 0.8, tilted by the mount to lie on the back window | the middle of its foot |
+| `kit/rack_cargo`, `rack_rails` | 1.4 x 0.25 x 2.7, stretched to the roof | the middle of its foot |
+| `kit/wing_lip`, `wing_posts`, `wing_race` | 1.5 wide, up to 0.35 high, 0.2 to 0.45 long | the middle of its foot |
+| `kit/mirror` | 0.16 x 0.11 x 0.09 | the middle |
+| `kit/porthole` | 2.4 x 2.4 across, flat, facing +X; about 0.2 times that on the car | the middle |
+| `kit/lamp_square`, `lamp_twin`, `lamp_tail` | 0.3 x 0.13 x 0.06 | the middle |
+| `kit/indicator` | 0.09 x 0.12 x 0.08 | the middle |
+| `kit/body_coupe`, `body_lifted_van`, `body_fastback`, `body_two_door`, `body_wagon`, `body_cruiser_van`, `body_wedge` | the vehicle's; see it in `model_showroom.tscn` | on the ground, in the middle |
+
+**The mounts of your own body** are empties named `Mount_` and one of these. Without any, a body that replaces one of mine keeps that one's mounts.
+
+| Mount | What goes there |
+| --- | --- |
+| `Mount_Wheel_Front_R`, `Mount_Wheel_Back_R` | the wheels, at the middle of the tyre. Their height doesn't matter: a wheel always stands on the road |
+| `Mount_Wheel_Mid_R`, `Mount_Wheel_Mid2_R` | a third and fourth axle, for six and eight wheels |
+| `Mount_Lamp_R`, `Mount_Tail_R`, `Mount_Indicator_Front_R`, `Mount_Indicator_Back_R` | lamps |
+| `Mount_Bumper_Front`, `Mount_Bumper_Back`, `Mount_Mirror_R`, `Mount_Side_R`, `Mount_Porthole_R` | |
+| `Mount_Hood`, `Mount_Engine`, `Mount_Roof`, `Mount_Roof_Front`, `Mount_Rack`, `Mount_Back_Window`, `Mount_Wing` | on the body's surface |
+| `Mount_Sign` | the pizza sign on yours |
+
+An empty that is turned or scaled turns and stretches the part. Only the `_R` ones are needed: the left side is mirrored, unless you add an `_L` too. Without `_R`
+or `_L` there is just one, in the middle: `Mount_Wheel_Front` and `Mount_Wheel_Back` for something on two wheels. You can invent mounts:
+an empty `Mount_Turret` is `Turret` in a fitting.
+
+The material names above work on every part: `Striped Paint` on a body takes the faction's stripes, and `IndicatorRight` on a right-hand part becomes
+the left one's by itself. A recipe is joined into one model while the game loads. Each extra material on your parts is one more
+thing to draw for each kind of car, so share a few materials between your parts.
 
 ## The streets
 

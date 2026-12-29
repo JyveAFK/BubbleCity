@@ -1499,6 +1499,32 @@ and the bicycle's range are in `game/loadout/loadout_settings.tres`.
 - **Saved**: vehicles, boxes, loadouts and what was picked, at the break, at every purchase and as a shift starts. A new game writes nothing until its first
   break. An older save starts with the bicycle and keeps its credits.
 
+### Striped cars and vans, and the vehicle kit (as built)
+
+Jyve's go 2026-12-28 ("both parts please", then "yes please, lets start building" for the kit); tested in Godot in the cloud. From Jyve's pictures,
+without real names or logos.
+
+- **In the traffic**: an eighties coupe with scoops, a lifted 4WD van, a low fastback, a boxy two-door, a wagon and a big van with portholes, and a
+  wedge of a race car (rare, and among the street racers), in white, black or olive.
+- **Stripes** (`CarStripes`, `car_stripes.gdshaderinc`): every faction has its own shape as well as its own colours, so they can be told apart
+  without the colours: humans, lines that kick up at the back; Shorts, three slanted blocks; elves, a sweeping curve; greenskins, a zigzag; undead,
+  chequers; the others, rings. Besides those, three thin classic lines, or none. In the traffic, most wear those of the faction whose district they come out in.
+- **Yours to buy** at the start of a shift, with the stripes picked there for free (only looks: factions don't mind yet):
+
+| | Credits | Top speed, with boost | Room | |
+| --- | --- | --- | --- | --- |
+| Car | 600 | 101 km/h, 151 | as the box | |
+| Coupe | 1400 | 122 km/h, 184 | as the box | a quicker car |
+| Wedge | 3500 | 151 km/h, 227 | 2 fewer | the fastest |
+| Big van | 1600 | 90 km/h, 126 | 3 more | the slowest |
+| 4WD van | 1800 | 97 km/h, 136 | 1 more | grips hills, climbs kerbs, over twice as fast through floods |
+
+  You can't move to a vehicle without room for what you carry. The 4WD van is the off-road truck of the vehicle plan, bought rather than earned.
+- **The kit** (`game/kit/`): a vehicle is a recipe (`recipes/*.tres`): a body, wheels, and parts on the body's named mounts (Engine, Roof, Wing,
+  Mirror...). Change one in the Inspector, or duplicate it for a new kind of car and add it to "More vehicles" in `traffic_settings.tres`. Any part can
+  be your own model, and so can new ones: docs/OWN_MODELS.md. All of a recipe is joined into one mesh while loading, so each kind is
+  still drawn in one go. Up to four axles, or two wheels in line; the back wheels can differ from the front ones. `engine_block` and `light_bar` are in the kit but on none of the seven.
+
 ### Crashes, garages and factions (as built)
 
 Jyve's go 2026-12-27; tested in Godot in the cloud. Numbers in `wear_settings.tres` (`game/player/`), `garage_settings.tres`

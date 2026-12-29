@@ -1,4 +1,4 @@
-// The stripes on the striped cars and vans (CarStripes, StripedModels): which of a faction's three colours is
+// The stripes on the striped cars and vans (CarStripes, KitBodies): which of a faction's three colours is
 // at a spot, 1 to 3, or 0 for the car's own paint. Every faction has its own shape.
 // kind: CarStripes.Kind. region: 1 the sides, 2 the bonnet and roof.
 // at, on the sides: how far back (0 the nose, 1 the tail) and how far up (0 the sill, 1 the bottom of the

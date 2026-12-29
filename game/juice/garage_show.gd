@@ -13,9 +13,11 @@ const COL_FUEL: Color = Color(1.0, 0.72, 0.15)
 const COL_SPANNER: Color = Color(0.86, 0.9, 1.0)
 ## By CityPlayer.Mode, in the vehicle's own frame, metres: where the tank's cap is (on the side the pump is
 ## on), how far out the spanners go round, and how high up.
-const ARR_TANK: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3(0.22, 0.25, 0.0), Vector3(0.92, 0.72, 1.3), Vector3(0.3, 0.5, -0.4), Vector3(0.25, 1.05, 0.47)]
-const ARR_ROUND: Array[Vector2] = [Vector2.ONE, Vector2(0.95, 1.2), Vector2(1.3, 1.6), Vector2(1.7, 2.7), Vector2(1.3, 1.8), Vector2(1.7, 2.1)]
-const ARR_MIDDLE: Array[float] = [0.9, 0.6, 0.15, 0.85, 0.5, 1.0]
+const ARR_TANK: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3(0.22, 0.25, 0.0), Vector3(0.92, 0.72, 1.3), Vector3(0.3, 0.5, -0.4), Vector3(0.25, 1.05, 0.47),
+	Vector3(0.92, 0.72, 1.55), Vector3(0.98, 0.66, 1.0), Vector3(1.04, 1.0, 1.0), Vector3(0.96, 1.25, 1.0)]
+const ARR_ROUND: Array[Vector2] = [Vector2.ONE, Vector2(0.95, 1.2), Vector2(1.3, 1.6), Vector2(1.7, 2.7), Vector2(1.3, 1.8), Vector2(1.7, 2.1),
+	Vector2(1.7, 2.8), Vector2(1.8, 2.8), Vector2(1.85, 3.2), Vector2(1.8, 3.0)]
+const ARR_MIDDLE: Array[float] = [0.9, 0.6, 0.15, 0.85, 0.5, 1.0, 0.8, 0.7, 1.2, 1.4]
 ## How fast they go round, radians a second, at the start and when it is nearly done.
 const FLT_ROUND_SLOW: float = 1.8
 const FLT_ROUND_FAST: float = 5.0

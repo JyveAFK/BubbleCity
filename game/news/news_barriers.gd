@@ -143,7 +143,7 @@ func _put_in_place() -> void:
 ## Moves the arms, and lets you through once you have stood there long enough.
 func _work_checks(fltDelta: float) -> void:
 	var nodPlayer: CityPlayer = nodNews.nodPlayer
-	var bolCar: bool = nodPlayer.bolPlaying and (nodPlayer.intMode == CityPlayer.Mode.CAR or nodPlayer.intMode == CityPlayer.Mode.MICROLIGHT)
+	var bolCar: bool = nodPlayer.bolPlaying and (CityPlayer.is_car(nodPlayer.intMode) or nodPlayer.intMode == CityPlayer.Mode.MICROLIGHT)
 	var vc3You: Vector3 = _you()
 	var objNear: NewsClosure = null
 	for objClosure: NewsClosure in dicStanding:
@@ -304,7 +304,7 @@ func _add_board(nodOut: Node3D, strSays: String, fltUp: float) -> void:
 ## A police car on the pavement behind the barrier, its lights flashing.
 func _add_police(nodOut: Node3D, fltAside: float) -> void:
 	var mmsCar: MultiMesh = TrafficDraw.make_copies(mshPolice, 1)
-	var vc3Size: Vector3 = TrafficModels.ARR_SIZES[TrafficModels.Kind.POLICE]
+	var vc3Size: Vector3 = TrafficModels.size_of(TrafficModels.Kind.POLICE)
 	mmsCar.set_instance_transform(0, Transform3D())
 	mmsCar.set_instance_custom_data(0, Color(1.0, 8.0, 1.0, 0.0)) # White paint, blue lights: see TrafficDraw._lamps.
 	var nodCar: MultiMeshInstance3D = MultiMeshInstance3D.new()

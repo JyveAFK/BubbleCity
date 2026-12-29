@@ -242,7 +242,7 @@ func _is_news() -> bool:
 
 
 func _in_car() -> bool:
-	return nodPlayer.bolPlaying and nodPlayer.intMode == CityPlayer.Mode.CAR
+	return nodPlayer.bolPlaying and CityPlayer.is_car(nodPlayer.intMode)
 
 
 ## True if the route should be worked out again from world x, z: well off it, or none was found

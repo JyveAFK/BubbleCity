@@ -614,7 +614,7 @@ func _signs(arrCells: Array[CityCellData]) -> void:
 
 ## The bus stops, on the Edges that pass them (CityBusStops).
 func _add_stops(arrCells: Array[CityCellData]) -> void:
-	var vc3Bus: Vector3 = TrafficModels.ARR_SIZES[TrafficModels.Kind.BUS]
+	var vc3Bus: Vector3 = TrafficModels.size_of(TrafficModels.Kind.BUS)
 	for objData: CityCellData in arrCells:
 		var vc2Shift: Vector2 = Vector2(objData.fltOriginX - fltBaseX, objData.fltOriginZ - fltBaseZ)
 		for objStop: CityBusStops.Stop in objData.arrBusStops:

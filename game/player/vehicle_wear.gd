@@ -22,7 +22,7 @@ signal bumped(objHit: VehicleHit)
 const FLT_QUIET: float = 0.6
 ## Where each one smokes from, by CityPlayer.Mode, in its own frame.
 const ARR_ENGINE: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3(0.0, 0.2, -0.6), Vector3(0.0, 1.0, -1.7), Vector3(0.0, 0.5, 0.5),
-	Vector3(0.0, 1.0, 0.9)]
+	Vector3(0.0, 1.0, 0.9), Vector3(0.0, 1.0, -1.7), Vector3(0.0, 1.0, 1.6), Vector3(0.0, 1.3, -2.3), Vector3(0.0, 1.5, -2.2)]
 const FLT_NONE: float = 0.0001
 ## A bump sends this much speed at least into what it hits, metres a second.
 const FLT_BUMP: float = 2.0
@@ -33,9 +33,9 @@ var nodPlayer: CityPlayer
 var nodDelivery: CityDelivery
 
 ## All by CityPlayer.Mode: percent, the share of a full tank, and seconds of smoke left.
-var arrDamage: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-var arrFuel: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
-var arrSmoke: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var arrDamage: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var arrFuel: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+var arrSmoke: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 ## The engine is out after a crash, seconds left.
 var fltStall: float = 0.0

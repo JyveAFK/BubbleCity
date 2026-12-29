@@ -36,14 +36,14 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 	var matCar: ShaderMaterial = make_car_material()
 	var matPool: ShaderMaterial = ShaderMaterial.new()
 	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
-	for intKind: int in range(TrafficModels.ARR_SIZES.size()):
+	for intKind: int in range(TrafficModels.count()):
 		var mshSlot: Mesh = resSettings.arrMeshes[intKind] if intKind < resSettings.arrMeshes.size() else null
 		var mshKind: Mesh = OwnModels.traffic(intKind, matCar, matPool, mshSlot, nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
 		var mmsKind: MultiMesh = make_copies(mshKind, INT_MOST)
 		mmsKind.visible_instance_count = 0
 		mmsKind.custom_aabb = AABB(Vector3(-2400.0, -300.0, -2400.0), Vector3(4800.0, 1500.0, 4800.0))
 		var nodKind: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		nodKind.name = TrafficModels.STR_NAMES[intKind].to_pascal_case()
+		nodKind.name = TrafficModels.name_of(intKind).to_pascal_case()
 		nodKind.multimesh = mmsKind
 		add_child(nodKind)
 		arrMulti.append(mmsKind)
@@ -189,14 +189,14 @@ func _pick() -> void:
 		if intFree < 0:
 			break
 		arrBodyOf[intFree] = objCar
-		var vc3Size: Vector3 = TrafficModels.ARR_SIZES[objCar.intKind]
+		var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
 		(_shape(intFree).shape as BoxShape3D).size = vc3Size
 		_shape(intFree).disabled = true # Until it has been put in its place.
 
 
 ## How high a car is solid, over the road, metres.
 func solid_height(objCar: TrafficCar) -> float:
-	return FLT_TALL if nodTraffic.nodPlayer.is_on_ball() else TrafficModels.ARR_SIZES[objCar.intKind].y
+	return FLT_TALL if nodTraffic.nodPlayer.is_on_ball() else TrafficModels.size_of(objCar.intKind).y
 
 
 func _shape(intBody: int) -> CollisionShape3D:

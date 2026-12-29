@@ -6,7 +6,7 @@ extends RefCounted
 ## and the boxes are in LoadoutSettings. What you buy is kept for good (SavedGame).
 ##
 ## A loadout is only a box so far. The box picked at the start of the shift goes with you onto whatever
-## you ride.
+## you ride, but how much goes in it depends on that: a van has room for more, the wedge for less (room_on).
 ##
 ## "All vehicles and boxes" on the options card (GameSettings.bolAllVehicles) lends you everything, and
 ## changes nothing you own.
@@ -22,6 +22,12 @@ var dicLoadouts: Dictionary[int, Array] = {}
 var dicPicked: Dictionary[int, int] = {}
 ## The vehicle picked last.
 var intVehicle: int = CityPlayer.Mode.BICYCLE
+## By vehicle, the ones in CityPlayer.DIC_STRIPED: the stripes on it (CarStripes.Kind). Only for looks.
+var dicStripes: Dictionary[int, int] = {}
+## The vehicle you were on last, whose room counts.
+var intRiding: int = CityPlayer.Mode.BICYCLE
+## How many orders you carry (CityDelivery).
+var cbCarried: Callable = Callable()
 ## This shift's box, and whether its orders are only nearby ones.
 var resBox: PizzaBox
 var bolNearby: bool = false
@@ -39,6 +45,8 @@ func _init(resNewSettings: LoadoutSettings, bolHasShifts: bool) -> void:
 			arrIds.append(resSettings.arrBoxes[0].strId)
 		dicLoadouts[intWhich] = arrIds
 		dicPicked[intWhich] = 0
+	for intWhich: int in CityPlayer.DIC_STRIPED:
+		dicStripes[intWhich] = CarStripes.Kind.CLASSIC
 
 
 # ---------------------------------------------------------------- what is yours
@@ -98,9 +106,35 @@ func last_vehicle() -> int:
 	return intVehicle if owns(intVehicle) else int(CityPlayer.Mode.BICYCLE)
 
 
+func stripes(intWhich: int) -> int:
+	return dicStripes.get(intWhich, CarStripes.Kind.NONE)
+
+
+## You get on a vehicle. On foot the last one still counts: that is where the pizzas go.
+func ride(intWhich: int) -> void:
+	if intWhich != CityPlayer.Mode.FOOT:
+		intRiding = intWhich
+
+
+## How many orders you can carry now.
+func room() -> int:
+	return room_on(intRiding)
+
+
+func room_on(intWhich: int) -> int:
+	return resSettings.room_on(intWhich, resBox)
+
+
+## You carry more than fits on this vehicle. Not if it has no less room than the last one: what you carry already
+## stays with you.
+func is_too_full(intWhich: int) -> bool:
+	return cbCarried.is_valid() and room_on(intWhich) < room() and int(cbCarried.call()) > room_on(intWhich)
+
+
 ## The shift begins with this vehicle and the loadout picked for it.
 func begin(intWhich: int) -> void:
 	intVehicle = intWhich
+	intRiding = intWhich
 	resBox = box_in(intWhich, dicPicked[intWhich])
 	bolNearby = intWhich == CityPlayer.Mode.BICYCLE
 
@@ -114,7 +148,7 @@ func reach(fltUsual: float) -> float:
 
 func to_save() -> Dictionary:
 	return {"vehicles": arrVehicles.duplicate(), "boxes": arrBoxes.duplicate(), "loadouts": dicLoadouts.duplicate(true), "picked": dicPicked.duplicate(),
-		"vehicle": intVehicle}
+		"vehicle": intVehicle, "stripes": dicStripes.duplicate()}
 
 
 ## An older save has none of this: then you have what everybody starts with.
@@ -135,3 +169,7 @@ func restore(dicSaved: Dictionary) -> void:
 	var intLast: int = int(dicSaved.get("vehicle", intVehicle))
 	if CityPlayer.ARR_VEHICLES.has(intLast):
 		intVehicle = intLast
+		intRiding = intLast
+	var dicPainted: Dictionary = dicSaved.get("stripes", {})
+	for intWhich: int in dicStripes:
+		dicStripes[intWhich] = clampi(int(dicPainted.get(intWhich, dicStripes[intWhich])), 0, CarStripes.STR_NAMES.size() - 1)

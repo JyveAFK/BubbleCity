@@ -5,8 +5,8 @@ extends Node3D
 ##
 ## To set a vehicle up:
 ##   1. Open vehicle_test.tscn and click the top node, VehicleTest. In the Inspector, open Car,
-##      Bicycle, Hoverbike, Jetski or Microlight: every value has a slider, and a note when you point at it.
-##   2. Press F6 to run this scene. Drive with the same keys as in the game; 1 to 5 change vehicle.
+##      Bicycle, Hoverbike, Jetski, Microlight or one of the others: every value has a slider, and a note when you point at it.
+##   2. Press F6 to run this scene. Drive with the same keys as in the game; 1 to 5, 8, 9, 0 and - change vehicle.
 ##   3. Leave it running, change a value in the editor and save (Ctrl+S): it is read again at once.
 ## The values are the files in game/player/handling/, which the game itself reads, so what you save
 ## here is how it drives in the city.
@@ -17,9 +17,8 @@ extends Node3D
 ## Everything in the scene can be moved, copied or deleted in the editor. The road is a Path3D (drag
 ## its points); the lake is the Water node, whose flat mesh says where there is water.
 
-## In the order of CityPlayer.ARR_VEHICLES, and the keys 1 to 5.
-const STR_SLOTS: Array[String] = ["bicycle", "hoverbike", "car", "jetski", "microlight"]
-const ARR_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
+## The key for each, by CityPlayer.Mode less one: 6 and 7 are the crashes and the steering.
+const ARR_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_8, KEY_9, KEY_0, KEY_MINUS]
 ## How often the files are looked at for changes, seconds.
 const FLT_LOOK_EVERY: float = 0.5
 ## Below this height it has fallen off the edge, metres.
@@ -32,6 +31,10 @@ const FLT_CAM_PITCH: float = -0.2
 @export var resHoverbike: HoverbikeHandling
 @export var resJetski: JetskiHandling
 @export var resMicrolight: MicrolightHandling
+@export var resCoupe: CarHandling
+@export var resWedge: CarHandling
+@export var resBigVan: CarHandling
+@export var resOffRoader: CarHandling
 
 @export_group("How hits feel")
 ## The options card's "Crashes": key 6 goes through them.
@@ -39,17 +42,17 @@ const FLT_CAM_PITCH: float = -0.2
 
 @export_group("Scene")
 ## The vehicle to start in.
-@export_enum("Bicycle:1", "Hoverbike:2", "Car:3", "Jetski:4", "Microlight:5") var intStartIn: int = CityPlayer.Mode.CAR
+@export_enum("Bicycle:1", "Hoverbike:2", "Car:3", "Jetski:4", "Microlight:5", "Coupe:6", "Wedge:7", "Big van:8", "4WD van:9") var intStartIn: int = CityPlayer.Mode.CAR
 ## Where the vehicles start, facing along the marker's -Z; the jetski has its own.
 @export var nodStart: Marker3D
 @export var nodStartWater: Marker3D
 @export var nodWater: MeshInstance3D
 
 ## By CityPlayer.Mode; nothing on foot.
-var arrBodies: Array[Node3D] = [null, null, null, null, null, null]
-var arrHandling: Array[VehicleHandling] = [null, null, null, null, null, null]
+var arrBodies: Array[Node3D] = [null, null, null, null, null, null, null, null, null, null]
+var arrHandling: Array[VehicleHandling] = [null, null, null, null, null, null, null, null, null, null]
 ## When each file was last saved.
-var arrSaved: Array[int] = [0, 0, 0, 0, 0, 0]
+var arrSaved: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var intMode: int = CityPlayer.Mode.CAR
 var fltFastest: float = 0.0
 var fltLookWait: float = 0.0
@@ -78,7 +81,7 @@ func _ready() -> void:
 	for resFeel: HitFeel in resHits.arrFeels:
 		arrHitsSaved.append(_file_time(resFeel.resource_path))
 	HitFeels.resShared = resHits
-	arrHandling = [null, resBicycle, resHoverbike, resCar, resJetski, resMicrolight]
+	arrHandling = [null, resBicycle, resHoverbike, resCar, resJetski, resMicrolight, resCoupe, resWedge, resBigVan, resOffRoader]
 	for intI: int in CityPlayer.ARR_VEHICLES:
 		_make_vehicle(intI)
 	nodCamera = Camera3D.new()
@@ -97,22 +100,22 @@ func _make_vehicle(intWhich: int) -> void:
 		CityPlayer.Mode.HOVERBIKE:
 			nodBody = HoverBikeController.new()
 			(nodBody as HoverBikeController).cbWaterHeight = water_height
-		CityPlayer.Mode.CAR:
-			nodBody = CarController.new()
 		CityPlayer.Mode.JETSKI:
 			nodBody = JetskiController.new()
 			(nodBody as JetskiController).cbWaterHeight = water_height
 		CityPlayer.Mode.MICROLIGHT:
 			nodBody = MicrolightController.new()
 			(nodBody as MicrolightController).cbWaterHeight = water_height
-	nodBody.name = STR_SLOTS[intWhich - 1].capitalize()
+		_:
+			nodBody = CarController.new()
+	nodBody.name = CityPlayer.title_of(intWhich).to_pascal_case()
 	var nodRolling: CarController = nodBody as CarController
 	if nodRolling != null:
 		nodRolling.bolMakeCamera = false
 		nodRolling.bolPlayerControlled = false
 		nodRolling.bolUseOverride = true
 	if arrHandling[intWhich] == null:
-		push_error("[VehicleTest] No settings file for the %s" % STR_SLOTS[intWhich - 1])
+		push_error("[VehicleTest] No settings file for the %s" % CityPlayer.STR_NAMES[intWhich])
 	else:
 		arrHandling[intWhich].apply_to(nodBody)
 		arrSaved[intWhich] = _saved_at(intWhich)
@@ -325,6 +328,6 @@ func _update_ui(fltDelta: float) -> void:
 	var strExtra: String = "\nSpace: thruster   Ctrl: slide" if intMode == CityPlayer.Mode.HOVERBIKE else ""
 	if intMode == CityPlayer.Mode.MICROLIGHT:
 		strExtra = " (the engine)\nS: nose up, brake   W: nose down, roll"
-	nodInfo.text = "%s  (%s)\n1 bicycle   2 hoverbike   3 car   4 jetski   5 microlight\nW A S D: drive   Shift: boost%s\n6: crashes, now %s   7: steering keys, now %s\nBackspace: back to the start   Esc: quit\n\n%s" % [
-		CityPlayer.STR_NAMES[intMode].capitalize(), arrHandling[intMode].resource_path.get_file() if arrHandling[intMode] != null else "no file",
+	nodInfo.text = "%s  (%s)\n1 bicycle   2 hoverbike   3 car   4 jetski   5 microlight\n8 coupe   9 wedge   0 big van   - 4WD van\nW A S D: drive   Shift: boost%s\n6: crashes, now %s   7: steering keys, now %s\nBackspace: back to the start   Esc: quit\n\n%s" % [
+		CityPlayer.title_of(intMode), arrHandling[intMode].resource_path.get_file() if arrHandling[intMode] != null else "no file",
 		strExtra, HitFeel.current().strName, GameSettings.STR_STEERING_NAMES[GameSettings.intSteering], strMessage if fltMessage > 0.0 else ""]
