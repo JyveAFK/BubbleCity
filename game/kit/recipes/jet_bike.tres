@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://game/kit/vehicle_recipe.gd" id="1_recipe"]
 [ext_resource type="Script" path="res://game/kit/kit_fitting.gd" id="2_fitting"]
 
+[ext_resource type="Resource" path="res://game/player/handling/jet_bike.tres" id="handling"]
+
 [sub_resource type="Resource" id="lamp_tail_on_tail"]
 script = ExtResource("2_fitting")
 strPart = "lamp_tail"
@@ -64,3 +66,4 @@ intEra = 2
 intWhere = 3
 fltCommon = 0
 fltWeight = 320
+resHandling = ExtResource("handling")

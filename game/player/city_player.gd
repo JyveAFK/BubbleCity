@@ -446,20 +446,14 @@ func make_bodies() -> void:
 func make_vehicle(intWhich: int) -> void:
 	if not PlayerVehicles.has(intWhich) or _body(intWhich) != null:
 		return
-	if PlayerVehicles.is_hover(intWhich):
-		var nodHover: HoverBikeController = HoverBikeController.new()
-		nodHover.cbWaterHeight = nodHoverbike.cbWaterHeight
-		nodHover.vc3Size = Vector3(0.8, 0.8, PlayerVehicles.half(intWhich).y * 2.0)
-		dicHovers[intWhich] = nodHover
+	var nodBody: Node3D = PlayerVehicles.make_body(intWhich, nodHoverbike.cbWaterHeight)
+	if nodBody is HoverBikeController:
+		dicHovers[intWhich] = nodBody
 	else:
-		var nodRolling: CarController = BicycleController.new() if PlayerVehicles.is_motorbike(intWhich) else CarController.new()
-		nodRolling.bolMakeCamera = false
-		nodRolling.bolPlayerControlled = false
-		nodRolling.bolUseOverride = true
-		nodRolling.intBallMask |= TrafficDraw.INT_LAYER
-		dicCars[intWhich] = nodRolling
-	_body(intWhich).name = title_of(intWhich).to_pascal_case()
-	_handling(intWhich).apply_to(_body(intWhich))
+		dicCars[intWhich] = nodBody
+		dicCars[intWhich].intBallMask |= TrafficDraw.INT_LAYER
+	nodBody.name = title_of(intWhich).to_pascal_case()
+	_handling(intWhich).apply_to(nodBody)
 	_dress(intWhich)
 	if objKit != null and objKit.resBox != null:
 		PlayerModels.fit_box(arrModels[intWhich], objKit.resBox)

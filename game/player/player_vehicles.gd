@@ -20,13 +20,13 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"recipe": "small_truck", "half": Vector2(1.08, 2.37), "tall": 2.6, "cam": Vector3(8.8, 3.6, 2.2), "minutes": 14.0, "rough": true,
 		"good": "Small and tough: kerbs, hills and floods."},
 	{"recipe": "six_wheel_van", "half": Vector2(1.1, 2.98), "tall": 2.9, "cam": Vector3(10.2, 3.6, 2.5), "minutes": 15.0, "rough": true,
-		"good": "Six wheels: goes nearly anywhere, with plenty of room."},
+		"good": "Six wheels: goes nearly anywhere."},
 	{"recipe": "giant_camper", "half": Vector2(1.35, 2.98), "tall": 2.9, "cam": Vector3(10.8, 3.6, 2.6), "minutes": 18.0, "rough": true,
-		"good": "Slow, high and huge: rolls over nearly anything, with plenty of room."},
+		"good": "Slow and huge: rolls over nearly anything."},
 	{"recipe": "tiny_jet_car", "half": Vector2(1.02, 1.88), "tall": 1.9, "cam": Vector3(7.2, 5.6, 1.6), "minutes": 8.0,
-		"good": "Tiny and slow, until you light the jet: the boost more than doubles its speed."},
+		"good": "Tiny and slow, until the boost lights its jet."},
 	{"recipe": "stretched_van", "half": Vector2(1.09, 3.16), "tall": 1.9, "cam": Vector3(10.0, 4.2, 1.9), "minutes": 12.0,
-		"good": "A low, fast van with plenty of room."},
+		"good": "A low, fast van."},
 	{"recipe": "scrambler", "half": Vector2(0.42, 1.5), "tall": 1.4, "cam": Vector3(5.4, 3.2, 1.5), "minutes": 10.0, "rough": true,
 		"good": "A light motorbike for kerbs, hills and bad roads."},
 	{"recipe": "fat_tyre_bike", "half": Vector2(0.42, 1.55), "tall": 1.4, "cam": Vector3(5.6, 3.4, 1.5), "minutes": 10.0,
@@ -36,11 +36,11 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"recipe": "sleek_bike", "half": Vector2(0.4, 1.36), "tall": 1.2, "cam": Vector3(5.6, 4.0, 1.4), "minutes": 9.0,
 		"good": "A quick motorbike that turns sharply."},
 	{"recipe": "light_bike", "half": Vector2(0.4, 1.37), "tall": 1.2, "cam": Vector3(5.8, 4.4, 1.4), "minutes": 8.0,
-		"good": "The fastest motorbike there is."},
+		"good": "The fastest motorbike."},
 	{"recipe": "jet_bike", "half": Vector2(0.46, 1.74), "tall": 0.7, "cam": Vector3(6.6, 4.4, 1.0), "minutes": 9.0,
 		"good": "Hovers, over water too, and faster than the hoverbike."},
 	{"recipe": "jet_pod", "half": Vector2(0.4, 1.7), "tall": 0.7, "cam": Vector3(6.8, 5.0, 1.0), "minutes": 8.0,
-		"good": "Hovers, over water too. The fastest thing without wings, and slow to turn."},
+		"good": "Hovers, over water too. The fastest there is, and slow to turn."},
 ]
 ## A rider's weight, added to a bike's, kg.
 const FLT_RIDER: float = 80.0
@@ -76,6 +76,21 @@ static func is_rough(intMode: int) -> bool:
 	return has(intMode) and bool(ARR_ROWS[intMode - INT_FIRST].get("rough", false))
 
 
+## A body to drive it with, set up but for its handling and model. cbWaterHeight: as HoverBikeController's.
+static func make_body(intMode: int, cbWaterHeight: Callable) -> Node3D:
+	if is_hover(intMode):
+		var nodHover: HoverBikeController = HoverBikeController.new()
+		nodHover.cbWaterHeight = cbWaterHeight
+		nodHover.vc3Size = Vector3(0.8, 0.8, half(intMode).y * 2.0)
+		return nodHover
+	var nodRolling: CarController = BicycleController.new() if is_motorbike(intMode) else CarController.new()
+	nodRolling.bolMakeCamera = false
+	nodRolling.bolPlayerControlled = false
+	nodRolling.bolUseOverride = true
+	nodRolling.fltWheelRadius = recipe(intMode).fltWheelRadius
+	return nodRolling
+
+
 ## Half the width and length, metres.
 static func half(intMode: int) -> Vector2:
 	return ARR_ROWS[intMode - INT_FIRST]["half"]
@@ -91,6 +106,11 @@ static func camera(intMode: int) -> Vector3:
 
 static func minutes(intMode: int) -> float:
 	return ARR_ROWS[intMode - INT_FIRST]["minutes"]
+
+
+## "in the long buggy", "on the scrambler".
+static func aboard(intMode: int, strName: String) -> String:
+	return ("in the " if is_car(intMode) else "on the ") + strName
 
 
 static func good_for(intMode: int) -> String:
@@ -115,6 +135,15 @@ static func _origin_up(intMode: int) -> float:
 ## Where its engine smokes from after a crash, in its own frame, metres.
 static func engine_at(intMode: int) -> Vector3:
 	return Vector3(0.0, tall(intMode) * 0.55 - _origin_up(intMode), -half(intMode).y * 0.65 if is_car(intMode) else 0.0)
+
+
+## Around it at a garage, metres: how far out the spanners fly, and how high up.
+static func round_at(intMode: int) -> Vector2:
+	return half(intMode) + Vector2(0.8, 0.2)
+
+
+static func middle(intMode: int) -> float:
+	return maxf(tall(intMode) * 0.5 - _origin_up(intMode), 0.15)
 
 
 ## Where its fuel cap is, on its right.

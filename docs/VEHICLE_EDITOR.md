@@ -35,6 +35,7 @@ Any body goes with any controller, so a coupe without wheels driven as a hoverbi
 **Drive** takes it to the test track as it is, saved or not. **Esc** there comes back.
 
 **In the city's traffic** adds a saved car to the ordinary traffic, as often as **How common** says. Only cars: the rest have nobody to drive them there.
+**Looks** is old, contemporary or futuristic, for the option "Vehicles on the road". **Drives** is any road, highways only, or outside the city only.
 
 ## Costs
 
@@ -42,13 +43,13 @@ Every part has one cost in credits, wherever it is used, so changing it changes 
 **Costs**, which also adds up every saved vehicle. They are saved at once, in `game/kit/kit_costs.tres`. A part on both sides counts twice, and four wheels
 four times. A part of yours says "no cost yet" until you give it one.
 
-**The shop follows them**: at the start of a shift the coupe, wedge, big van and 4WD van cost what their parts add up to, so changing a part's cost, or
+**The shop follows them**: at the start of a shift the coupe, wedge, big van, 4WD van and the 13 cyberpunk vehicles cost what their parts add up to, so changing a part's cost, or
 putting another part on one of them, changes its price. **Costs** says which ones those are. To give one a fixed price instead, type it over its -2 in
 "Prices" in `game/loadout/loadout_settings.tres`. The car isn't made from parts, so its 600 stays there.
 
 ## Colours
 
-Paint, trim, headlights and rims for the whole vehicle, and a colour for any one part, each picked by name or from the picker and shown in words and as a
+Paint, a second colour (only some bodies show it), trim, headlights and rims for the whole vehicle, and a colour for any one part, each picked by name or from the picker and shown in words and as a
 number. "As it comes" leaves it alone. A stripe pattern can be fixed too, or left to the traffic.
 
 ## Your own parts

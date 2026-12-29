@@ -1,6 +1,6 @@
 class_name StripesPreview
 extends Control
-## One of your striped cars or vans from the side, on the start screen, with the stripes picked for it. Drawn flat
+## One of your vehicles made from the kit, from the side, on the start screen, with the stripes picked for it if it has any. Drawn flat
 ## from the same shapes as the real one (VehicleKit), so it needs no 3D view of its own.
 
 const FLT_HIGH: float = 122.0
@@ -28,7 +28,7 @@ func _init() -> void:
 
 func open(intWhich: int, intStripes: int) -> void:
 	if not dicMeshes.has(intWhich):
-		dicMeshes[intWhich] = _side_view(CityPlayer.DIC_STRIPED[intWhich])
+		dicMeshes[intWhich] = _side_view(CityPlayer.recipe_of(intWhich))
 	nodPicture.mesh = dicMeshes[intWhich]
 	matLook.set_shader_parameter("paint", PlayerModels.paint_of(intWhich))
 	matLook.set_shader_parameter("kind", intStripes)
@@ -50,8 +50,8 @@ func _draw() -> void:
 
 
 ## What is seen of it from its left, nose to the left.
-static func _side_view(intKind: int) -> ArrayMesh:
-	var mshFrom: ArrayMesh = VehicleKit.mesh(TrafficModels.recipe(intKind), TrafficDraw.make_car_material())
+static func _side_view(resRecipe: VehicleRecipe) -> ArrayMesh:
+	var mshFrom: ArrayMesh = VehicleKit.mesh(resRecipe, TrafficDraw.make_car_material())
 	var pckPoints: PackedVector3Array = PackedVector3Array()
 	var pckNormals: PackedVector3Array = PackedVector3Array()
 	var pckParts: PackedVector2Array = PackedVector2Array()
