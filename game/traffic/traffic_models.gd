@@ -20,7 +20,7 @@ const ARR_COMMON: Array[float] = [5.0, 4.0, 0.6, 2.2, 1.2, 0.25, 0.8, 0.0, 0.0, 
 ## Kilograms: in a hit the lighter one is thrown more.
 const ARR_WEIGHTS: Array[float] = [1300.0, 1100.0, 1300.0, 2000.0, 6000.0, 1500.0, 250.0, 13000.0, 9000.0, 15000.0]
 ## The kinds from COUPE on are put together from the vehicle kit (VehicleKit): their recipes, in the same order. After
-## them come your own, from TrafficSettings.arrMoreVehicles. Their names, sizes and the rest are the recipe's: name_of, size_of...
+## them come your own, from TrafficSettings.arrMoreVehicles and those ticked "in the traffic" in the vehicle editor (KitLibrary). Their names, sizes and the rest are the recipe's: name_of, size_of...
 const STR_RECIPES: Array[String] = ["coupe", "lifted_van", "fastback", "two_door", "cruising_wagon", "cruising_van", "wedge"]
 ## A lorry pulls its trailer at a pin this far behind the lorry's middle, and this far in front of the trailer's; the
 ## trailer's wheels are this far behind its own middle, metres.
@@ -62,6 +62,9 @@ static func _recipes() -> Array[VehicleRecipe]:
 		for resMore: VehicleRecipe in TrafficSettings.load_shared().arrMoreVehicles:
 			if resMore != null:
 				_arrRecipes.append(resMore)
+		for resYours: VehicleRecipe in KitLibrary.in_traffic():
+			if not _arrRecipes.has(resYours):
+				_arrRecipes.append(resYours)
 	return _arrRecipes
 
 
@@ -81,6 +84,12 @@ static func recipe(intKind: int) -> VehicleRecipe:
 
 static func name_of(intKind: int) -> String:
 	return recipe(intKind).strName if has_recipe(intKind) else STR_NAMES[intKind]
+
+
+## The stripes (CarStripes.Kind) for one of the kit's that comes out at world x, z: its own, or whatever is worn there.
+static func stripes_of(intKind: int, fltX: float, fltZ: float) -> int:
+	var intOwn: int = recipe(intKind).intStripes
+	return intOwn if intOwn != VehicleRecipe.INT_ANY_STRIPES else CarStripes.pick(fltX, fltZ)
 
 
 ## Width, height and length, metres.

@@ -270,7 +270,7 @@ func _put_on(objCar: TrafficCar, vc2iRow: Vector2i, fltSide: float, objEdge: Tra
 			objCar.intLane = intI
 	objCar.put_on(nodTraffic.objGraph, vc2iRow.x, fltS, fltSide)
 	if TrafficModels.has_recipe(objCar.intKind):
-		objCar.intStripes = CarStripes.pick(nodTraffic.objGraph.fltBaseX + objCar.vc2At.x, nodTraffic.objGraph.fltBaseZ + objCar.vc2At.y)
+		objCar.intStripes = TrafficModels.stripes_of(objCar.intKind, nodTraffic.objGraph.fltBaseX + objCar.vc2At.x, nodTraffic.objGraph.fltBaseZ + objCar.vc2At.y)
 	objCar.fltSideTo = fltSide
 	objCar.fltThink = randf() * CityTraffic.FLT_THINK
 	nodTraffic.arrCars.append(objCar)

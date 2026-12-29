@@ -91,6 +91,8 @@ Materials keep their own look, except those with these names, which the game pai
 The coupe, lifted van, fastback, two-door, wagon, big van and wedge are put together from shared parts, and yours and the traffic's are the same. Each
 part has an id, so your own takes its place on every vehicle that has it. You can also add parts of your own beside mine.
 
+The easiest way to put parts together is the vehicle editor: [VEHICLE_EDITOR.md](VEHICLE_EDITOR.md). What follows is what it saves, to change by hand.
+
 **A vehicle is a recipe**: a file in `game/kit/recipes/`, such as `wedge.tres`. Click it and the Inspector shows the body, the wheels (their size
 too, and different ones at the back if you like), how far the body is lifted, and **Fittings**: a part and the mount it goes on, moved,
 turned or stretched if you want. To make a new kind of car: duplicate a recipe, give it a new name, change it, then open
@@ -105,7 +107,7 @@ Make every part for the **right-hand** side, facing **-Z** (so its outer side is
 
 | Id | Width x height x length | Origin |
 | --- | --- | --- |
-| `kit/wheel_road`, `wheel_offroad`, `wheel_race` | 0.4 x 1.0 x 1.0: always 1 m across, the recipe sets the real size | the hub, in the middle |
+| `kit/wheel_road`, `wheel_offroad`, `wheel_race`, `wheel_spoked` | 0.4 x 1.0 x 1.0: always 1 m across, the recipe sets the real size | the hub, in the middle |
 | `kit/bumper`, `bumper_chrome` | 1.0 x 0.13 x 0.16, stretched to the car's width | the middle |
 | `kit/bumper_heavy` | 1.0 x 0.3 x 0.24, stretched to the car's width | the middle |
 | `kit/engine_block` | 0.8 x 0.55 x 0.7 | the middle of its foot |
@@ -119,6 +121,15 @@ Make every part for the **right-hand** side, facing **-Z** (so its outer side is
 | `kit/porthole` | 2.4 x 2.4 across, flat, facing +X; about 0.2 times that on the car | the middle |
 | `kit/lamp_square`, `lamp_twin`, `lamp_tail` | 0.3 x 0.13 x 0.06 | the middle |
 | `kit/indicator` | 0.09 x 0.12 x 0.08 | the middle |
+| `kit/seat`, `saddle` | 0.34 x 0.12 x 0.9, 0.16 x 0.06 x 0.26 | the middle of its foot |
+| `kit/handlebars` | 0.7 x 0.06 x 0.06 | the middle |
+| `kit/fairing`, `cowl` | 0.52 x 0.34 x 0.5, 0.52 x 0.34 x 0.9 | the middle |
+| `kit/exhaust` | 0.15 x 0.15 x 0.8 | the middle |
+| `kit/glow_strip` | 0.03 x 0.05 x 2.0 | the middle |
+| `kit/hover_pad` | 0.72 x 0.14 x 0.55 | the middle |
+| `kit/propeller` | 1.7 x 0.16 x 0.1; it turns about the line from front to back | the hub |
+| `kit/sail` | 10.5 x 0.4 x 3.7 | where the pod hangs from it |
+| `kit/body_hoverbike`, `body_jetski`, `body_microlight`, `body_bicycle`, `body_motorbike` | the vehicle's; see it in `model_showroom.tscn` | the hoverbike's in its middle, the jetski's in its middle at the waterline, the others' on the ground |
 | `kit/body_coupe`, `body_lifted_van`, `body_fastback`, `body_two_door`, `body_wagon`, `body_cruiser_van`, `body_wedge` | the vehicle's; see it in `model_showroom.tscn` | on the ground, in the middle |
 
 **The mounts of your own body** are empties named `Mount_` and one of these. Without any, a body that replaces one of mine keeps that one's mounts.
@@ -131,6 +142,8 @@ Make every part for the **right-hand** side, facing **-Z** (so its outer side is
 | `Mount_Bumper_Front`, `Mount_Bumper_Back`, `Mount_Mirror_R`, `Mount_Side_R`, `Mount_Porthole_R` | |
 | `Mount_Hood`, `Mount_Engine`, `Mount_Roof`, `Mount_Roof_Front`, `Mount_Rack`, `Mount_Back_Window`, `Mount_Wing` | on the body's surface |
 | `Mount_Sign` | the pizza sign on yours |
+| `Mount_Nose`, `Mount_Seat`, `Mount_Bars`, `Mount_Exhaust_R`, `Mount_Glow_R`, `Mount_Pad_Front`, `Mount_Pad_Back`, `Mount_Sail`, `Mount_Propeller` | on bikes, the jetski and the microlight |
+| `Mount_Rider`, `Mount_Hands_R`, `Mount_Feet`, `Mount_Delivery`, `Mount_Headlight` | not for parts: where the rider sits, holds on and has the feet, the pizza box, and where the light shines from. Without `Mount_Rider` nobody is seen on it |
 
 An empty that is turned or scaled turns and stretches the part. Only the `_R` ones are needed: the left side is mirrored, unless you add an `_L` too. Without `_R`
 or `_L` there is just one, in the middle: `Mount_Wheel_Front` and `Mount_Wheel_Back` for something on two wheels. You can invent mounts:

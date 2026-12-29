@@ -1,6 +1,7 @@
 shader_type spatial;
 // The traffic's cars (TrafficModels, drawn by TrafficDraw). COLOR is a part's own colour, and UV.x says
-// which part it is (TrafficModels.Part): painted parts take the car's paint instead.
+// which part it is (TrafficModels.Part): painted parts take the car's paint instead, unless COLOR.a is 0: then
+// the vehicle has a paint of its own, in COLOR (KitColours).
 // The instance's custom data: which paint; the brake lights (1) plus the indicators (2 left, 4 right)
 // plus the police lights (8); how much of the car is there (it fades in and out in dots); its stripes (CarStripes.Kind).
 
@@ -44,6 +45,9 @@ void fragment() {
 		part = 1;
 	}
 	vec3 body = part == 1 || part == 8 ? source_light(stripe > 0 ? stripes[striped * 3 + stripe - 1] : paint) : to_linear(COLOR.rgb);
+	if ((part == 1 || part == 8) && stripe == 0 && COLOR.a < 0.5) {
+		body = to_linear(COLOR.rgb);
+	}
 	ALBEDO = scene_colour(body);
 	ROUGHNESS = 0.35;
 	METALLIC = part == 1 && stripe == 0 ? 0.3 : 0.0;

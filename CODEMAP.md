@@ -66,9 +66,9 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `steer_ramp.gd`: steering with keys: a tap is a little, holding builds up (`SteerRamp`); sticks go straight through. Every vehicle uses it; its numbers are in the handling files.
 - `hits/`: how hard a hit is. `hit_feel.gd` (`HitFeel`): one Crashes option, two graphs (angle and speed) and what the hardest hit does; `forgiving.tres`, `normal.tres`, `tough.tres`. `hit_feels.gd` (+ `hit_feels.tres`): the list the options card shows. `vehicle_hit.gd`: the report of one hit (angle, speeds, hardness), passed along in signals. `wall_touch.gd`: which wall a vehicle is on, so a scrape is one hit.
 - `vehicle_wear.gd`: damage, fuel and smoke of every vehicle: takes the hits (`hit_wall`, `knocked`), slows the vehicle and stalls it, burns fuel (`power`, `fill`, `mend`). `wear_settings.gd` (+ `wear_settings.tres`): the numbers.
-- `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `coupe.tres`, `wedge.tres`, `big_van.tres`, `off_roader.tres`, `bicycle.tres`, `hoverbike.tres`, `jetski.tres`, `microlight.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (all cars and vans, and the bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`, `microlight_handling.gd`: which values there are.
-- `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all nine without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6; it reads a handling or crash file again when you save it, and shows the angle, speed and result of the last hit.
-- `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code (`make`), and the coupe, wedge and vans from the vehicle kit with wheels that turn (`striped`, `fit_stripes`). Yours instead: `game/models/own_models.gd`.
+- `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `coupe.tres`, `wedge.tres`, `big_van.tres`, `off_roader.tres`, `bicycle.tres`, `motorbike.tres` (only for the vehicle editor's so far), `hoverbike.tres`, `jetski.tres`, `microlight.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (all cars and vans, and the bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`, `microlight_handling.gd`: which values there are.
+- `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all nine without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6, or from the vehicle editor with its vehicle (`resTry`); it reads a handling or crash file again when you save it, and shows the angle, speed and result of the last hit.
+- `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code (`make`), and vehicles from the vehicle kit with the parts that move (`from_recipe`; `striped` for the coupe, wedge and vans, `fit_stripes`). Yours instead: `game/models/own_models.gd`.
 
 ## game/loadout/ (what you ride and carry with)
 
@@ -77,9 +77,14 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/kit/ (vehicles from shared parts)
 
-- `vehicle_kit.gd`: puts a vehicle together (`mesh`, or `body` and `wheels` apart for yours) from a recipe: finds each part (yours or the kit's), the body's mounts (`mounts`, `spots`), mirrors the left side, joins it all into one mesh, measures it (`size`).
-- `vehicle_recipe.gd` with `kit_fitting.gd`: what a recipe says, to edit in the Inspector; `recipes/*.tres`: the seven in use. More of them go in `traffic_settings.tres` ("More vehicles").
-- `kit_bodies.gd`: the seven bodies as cross-sections, and where their mounts are. `kit_parts.gd`: the wheels, lamps, bumpers, racks, wings, engine and the rest. A new part needs its name in `STR_PARTS` and a ModelSlot in `model_showroom.tscn`.
+- `vehicle_kit.gd`: puts a vehicle together (`mesh`, or `body` and `wheels` apart for yours) from a recipe: finds each part (yours or the kit's), the body's mounts (`mounts`, `spots`), mirrors the left side, joins it all into one mesh (or gives it piece by piece: `pieces`), measures it (`size`), counts its parts and adds up what they cost (`count_parts`, `cost`).
+- `vehicle_recipe.gd` with `kit_fitting.gd`: what a recipe says: body, wheels, parts, colours, which controller drives it (`Drive`, `handling`). `recipes/*.tres`: the seven cars and vans in use, and a hoverbike, jetski, microlight, bicycle and motorbike to start from in the editor. Yours are saved in `vehicles/`.
+- `editor/vehicle_editor.tscn` (+ `vehicle_editor.gd`): the vehicle editor, F6, not in the game: undo, saving, costs table, Drive (to `vehicle_test.tscn` and back). `editor_view.gd`: its 3D side (picking, dragging, arrows, camera). `editor_panel.gd`: its right-hand side. `part_pictures.gd`: the parts' little pictures. How to use it: [docs/VEHICLE_EDITOR.md](docs/VEHICLE_EDITOR.md).
+- `kit_library.gd`: all parts (the kit's and yours) by group, which mount a part goes on, the saved vehicles, saving, and which of yours are in the traffic (`in_traffic`).
+- `kit_costs.gd` (+ `kit_costs.tres`): what each part costs. Nothing in the game reads it yet.
+- `kit_colours.gd`: a recipe's and a part's own colours put into the mesh (own paint: vertex colour with alpha 0, see `traffic.gdshader`), and colours in words.
+- `kit_craft.gd`: the bodies that aren't cars: hoverbike, jetski, microlight, bicycle, motorbike, and their mounts.
+- `kit_bodies.gd`: the seven car and van bodies as cross-sections, and where their mounts are. `kit_parts.gd`: the wheels, lamps, bumpers, racks, wings, engine and the rest. A new part needs its name in `STR_PARTS` and a ModelSlot in `model_showroom.tscn`.
 
 ## game/models/ (your own models, ModelOverride)
 

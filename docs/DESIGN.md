@@ -1525,6 +1525,20 @@ without real names or logos.
   be your own model, and so can new ones: docs/OWN_MODELS.md. All of a recipe is joined into one mesh while loading, so each kind is
   still drawn in one go. Up to four axles, or two wheels in line; the back wheels can differ from the front ones. `engine_block` and `light_bar` are in the kit but on none of the seven.
 
+### The vehicle editor (as built)
+
+Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDITOR.md](VEHICLE_EDITOR.md).
+
+- **A scene of its own** (`game/kit/editor/vehicle_editor.tscn`, F6), not reached from the game. It writes recipes into the project
+  (`game/kit/vehicles/`), so it only saves when run from Godot.
+- **Controllers**: a recipe says what drives it: car, hoverbike, jetski, microlight, bicycle, or motorbike (the bicycle's controller with
+  `motorbike.tres`: 130 km/h, 181 with boost). The kit got a body and parts for each. The game's own bikes, jetski and microlight are still
+  `PlayerModels`' placeholders.
+- **Costs** (`kit_costs.tres`): one per part, and a vehicle's is their total. The first numbers are placeholders, set so the coupe, wedge and vans come to
+  their shop prices. The shop doesn't read them.
+- **Colours** are part of the mesh, so a vehicle of its own colour is still one draw in the traffic.
+- **Not yet**: buying an editor-made vehicle in the game, motorbikes in the traffic or for sale.
+
 ### Crashes, garages and factions (as built)
 
 Jyve's go 2026-12-27; tested in Godot in the cloud. Numbers in `wear_settings.tres` (`game/player/`), `garage_settings.tres`
