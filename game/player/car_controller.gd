@@ -387,7 +387,7 @@ func _make_ball() -> void:
 		if nodBody is PhysicsBody3D:
 			nodBall.add_collision_exception_with(nodBody)
 	_prmGroundRay = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.DOWN, intGroundMask, arrOwnRids)
-	_prmEndRay = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.FORWARD, intGroundMask, arrOwnRids)
+	_prmEndRay = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.FORWARD, intBallMask, arrOwnRids)
 
 
 func _make_sounds() -> void:
@@ -531,7 +531,7 @@ func _find_wall() -> void:
 			_vc3WallMoving = WallTouch.level(objState.get_contact_collider_velocity_at_position(intI)) if _bolWallTraffic else Vector3.ZERO
 
 
-## A long vehicle's nose, tail and sides in a wall: pushes them out, and if the ball touches none itself, the
+## A long vehicle's nose, tail and sides in a wall or a car: pushes them out, and if the ball touches none itself, the
 ## first of them that does is the wall it has run into.
 func _feel_ends() -> void:
 	var vc3Ahead: Vector3 = -global_basis.z
@@ -566,13 +566,15 @@ func _feel(arrFrom: Array[Vector3], vc3Way: Vector3, fltFar: float) -> void:
 	if dicDeepest.is_empty():
 		return
 	var vc3Out: Vector3 = WallTouch.level(dicDeepest["normal"]).normalized()
+	var bolCar: bool = WallTouch.is_traffic(dicDeepest["collider"])
+	var vc3Moving: Vector3 = WallTouch.level(PhysicsServer3D.body_get_direct_state(dicDeepest["rid"]).linear_velocity) if bolCar else Vector3.ZERO
 	if _vc3Wall == Vector3.ZERO:
 		_vc3Wall = vc3Out
 		_vc3WallAt = dicDeepest["position"]
-		_vc3WallMoving = Vector3.ZERO
-		_bolWallTraffic = false
+		_vc3WallMoving = vc3Moving
+		_bolWallTraffic = bolCar
 		_bolWallEdge = false
-	var fltPush: float = minf(fltDeepest * FLT_END_PUSH, FLT_END_MOST) - nodBall.linear_velocity.dot(vc3Out)
+	var fltPush: float = minf(fltDeepest * FLT_END_PUSH, FLT_END_MOST) - (nodBall.linear_velocity - vc3Moving).dot(vc3Out)
 	if fltPush > 0.0:
 		nodBall.linear_velocity += vc3Out * fltPush
 		nodBall.angular_velocity += Vector3.UP.cross(vc3Out) * fltPush / fltBallRadius # Rolling along with it.

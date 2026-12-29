@@ -1743,7 +1743,7 @@ pictures, without real names or logos. All 30 are recipes of the kit, with 20 ne
   made the first time you want it, which keeps loading short; the traffic's 23 new shapes add about half a second to loading (in the cloud).
 - **The nine metre trucks** (Jyve, 2026-12-29: "Yes, put them on sale"; the numbers are Claude's picks): the hauler and the tanker, the only ones with 150 units of room. In the traffic they still keep to
   the highways; you may take yours anywhere. They turn in about 10 m, so go wide round a street corner. The others roll on a ball in their middle and only that meets walls, which would leave up to 3 m of these
-  in a building: their nose, tail and sides feel for walls too (`CarController.fltHalfLength`, `_feel_ends`; on for any vehicle longer than 8 m, `PlayerVehicles.FLT_LONG`). They stand further out at the pizza place, along the kerb, as the
+  in a building: their nose, tail and sides feel for walls and cars too (`CarController.fltHalfLength`, `_feel_ends`; on for any vehicle longer than 8 m, `PlayerVehicles.FLT_LONG`). They stand further out at the pizza place, along the kerb, as the
   awning is lower than their roofs (`CityHome.FLT_BAY_LONG`), and are longer than the bay's marking. A vehicle called while a truck is in the way comes further off.
 - **Two-tone paint**: a recipe has a second colour, for the parts of a body made for it.
 
