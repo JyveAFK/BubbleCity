@@ -44,7 +44,7 @@ Decided (Jyve, 2026-12-18):
   changes it on the title screen (Jyve, 2026-12-26; before that it was the time of the launch). The
   seed before the last change can be brought back. The time-of-night picker also offers a full night and machine time ("Night and dawn (as built)").
   A "Middle of the day" choice (overcast daylight) was added after M2 for looking at the
-  city in daylight; the title row is now "Time of day".
+  city in daylight; it is under Explore on the title's New game screen.
 - The Sun and WorldEnvironment are nodes in the scenes (with a shared environment
   resource), so they can be edited there; the time of night only sets their colours and
   the light's angle.
@@ -978,7 +978,7 @@ Over water a highway is a bridge.
 - **Check** (`tools/check_highways.gd`): builds the real cells near a spot, drives a car's shape along
   every link, ramp, frontage road, crossing and street mouth there, and reports anything in the way.
 - The PNG map tool draws main routes green, downtown routes cyan, links orange, ramps white and
-  crossings yellow. Title: "Big loops" Off / Highways / Walls (`GameSettings.intRouteKind`).
+  crossings yellow. Title, New game, More: "Big loops" Off / Highways / Walls (`GameSettings.intRouteKind`).
 - **Open**: highways over open sea run on endless pillars; in the mountains some pillars are over
   200 m tall; mountain lakes aren't treated as water yet; street
   bridges over water aren't checked against a highway crossing the same water; crossings aren't yet
@@ -1454,6 +1454,21 @@ the people's own towers stands on the floors between them.
 - **Cost**: 2.4% more triangles on average in a district that has one (141 measured, from 1.4% fewer to 14.9% more). Not timed on a real graphics card.
 - **With both settings at 0** the city is exactly as it was before (64 districts compared).
 - **Finding them**: "Bridged blocks" and "Gate tower" in "Find nearest", and both are named on the map.
+
+### The title screen (as built)
+
+Jyve's go 2026-12-29, after NoisyRacer's: carrying on takes one press, and the settings only show for a new game.
+
+- **With a saved game** Continue is the big button and has the focus, under the night, shift, map, credits and vehicle it
+  carries on with. It leads to the start-of-shift screen, as after a break (Jyve's choice, rather than straight out).
+- **Without one** it is Play, with the map and kind of game as last set, which the line under it names.
+- **New game** (`NewGameMenu`): the map, Night shifts or Explore, the weather, and behind "More" the big loops, subway and
+  sewers. Night shifts is the full night; Explore is every other time of night, asked for only then, as only the full night
+  has shifts and is saved. With a saved game it says that the new one replaces it at the first break: there is one slot.
+- **Change map** (`MapsMenu`): the regions, each with a picture, and the city number (the seed). Only "Use this map" changes
+  anything, so looking round never sets off the land survey.
+- **The pictures** (`RegionPicture`) are worked out from the region and seed on a worker, 26 km across: city by density, water
+  and the bands. Streets, highways and airports are not on them.
 
 ### Night and dawn (as built)
 

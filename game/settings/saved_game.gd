@@ -72,14 +72,12 @@ static func night() -> Dictionary:
 		"kit": objConfig.get_value("courier", "kit", {})}
 
 
-## For the title: "Night 2, shift 3 of 3 (3:00 am), seed 1".
-static func text(resNight: NightSettings) -> String:
-	var dicNight: Dictionary = night()
-	if dicNight.is_empty():
-		return ""
-	var intShift: int = clampi(int(dicNight["shift"]), 0, resNight.intShifts - 1)
-	return "Night %d, shift %d of %d (%s), seed %d" % [int(dicNight["night"]) + 1, intShift + 1, resNight.intShifts,
-		NightSettings.watch_text(resNight.hour_at(float(intShift) / float(resNight.intShifts))), int(_read().get_value("city", "seed", 1))]
+## The city it is in, for the title: {seed, region_preset}.
+static func city() -> Dictionary:
+	var objConfig: ConfigFile = _read()
+	if objConfig == null:
+		return {}
+	return {"seed": int(objConfig.get_value("city", "seed", 1)), "region_preset": int(objConfig.get_value("city", "region_preset", 0))}
 
 
 static func _read() -> ConfigFile:

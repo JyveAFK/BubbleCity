@@ -8,6 +8,11 @@ const COL_CARD: Color = Color(0.04, 0.03, 0.09)
 const COL_EDGE: Color = Color(1.0, 0.22, 0.72)
 const COL_ACCENT: Color = Color(0.25, 0.9, 1.0)
 const COL_TEXT: Color = Color(0.9, 0.92, 1.0)
+## Words that matter less, a block on a card, and the edge of a button that isn't picked.
+const COL_SOFT: Color = Color(0.73, 0.75, 0.86)
+const COL_BLOCK: Color = Color(0.105, 0.09, 0.2)
+const COL_LINE: Color = Color(0.34, 0.31, 0.5)
+const COL_INK: Color = Color(0.08, 0.03, 0.12)
 
 
 static func theme() -> Theme:
@@ -103,3 +108,99 @@ static func slider(fltValue: float, fltMin: float, fltMax: float, fltStep: float
 	nodSlider.custom_minimum_size = Vector2(200, 28)
 	nodSlider.value_changed.connect(cbOnChange)
 	return nodSlider
+
+
+## Words that matter less, breaking where they need to.
+static func soft(strText: String, intSize: int = 17) -> Label:
+	var nodLabel: Label = text(strText, intSize)
+	nodLabel.add_theme_color_override("font_color", COL_SOFT)
+	nodLabel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return nodLabel
+
+
+## A darker or lighter box with an edge: for blocks and buttons.
+static func box(colFill: Color, colLine: Color, intLine: int, fltMargin: float) -> StyleBoxFlat:
+	var resStyle: StyleBoxFlat = StyleBoxFlat.new()
+	resStyle.bg_color = colFill
+	resStyle.border_color = colLine
+	resStyle.set_border_width_all(intLine)
+	resStyle.set_corner_radius_all(9)
+	resStyle.set_content_margin_all(fltMargin)
+	return resStyle
+
+
+## The same for a button, with more room beside its words than above and under them.
+static func button_box(colFill: Color, colLine: Color, intLine: int, fltBeside: float) -> StyleBoxFlat:
+	var resStyle: StyleBoxFlat = box(colFill, colLine, intLine, 8.0)
+	resStyle.content_margin_left = fltBeside
+	resStyle.content_margin_right = fltBeside
+	return resStyle
+
+
+## A block on a card, round one control.
+static func block(nodInside: Control) -> PanelContainer:
+	var nodPanel: PanelContainer = PanelContainer.new()
+	nodPanel.add_theme_stylebox_override("panel", box(COL_BLOCK, COL_BLOCK, 0, 14.0))
+	nodPanel.add_child(nodInside)
+	return nodPanel
+
+
+## The one button a screen is about: big, bright, with a white edge.
+static func main_button(strText: String, cbOnPress: Callable, fltHeight: float = 70.0) -> Button:
+	var nodButton: Button = button(strText, cbOnPress, fltHeight)
+	nodButton.add_theme_font_size_override("font_size", 28)
+	var colFill: Color = COL_EDGE.lightened(0.12)
+	_colour_button(nodButton, box(colFill, Color.WHITE, 3, 8.0), box(colFill.lightened(0.25), Color.WHITE, 3, 8.0), box(colFill.darkened(0.15), Color.WHITE, 3, 8.0), COL_INK)
+	return nodButton
+
+
+## A plain button with an edge, for the rest of a screen.
+static func side_button(strText: String, cbOnPress: Callable, fltHeight: float = 50.0, fltBeside: float = 18.0) -> Button:
+	var nodButton: Button = button(strText, cbOnPress, fltHeight)
+	_colour_button(nodButton, button_box(COL_BLOCK, COL_LINE, 2, fltBeside), button_box(COL_BLOCK.lightened(0.15), COL_LINE, 2, fltBeside), button_box(COL_BLOCK.lightened(0.25), COL_LINE, 2, fltBeside), COL_TEXT)
+	nodButton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return nodButton
+
+
+## One of a few to pick from: the picked one is light with a thick edge, the others dark.
+static func pick_button(strText: String, objGroup: ButtonGroup, cbOnPick: Callable, fltHeight: float = 46.0) -> Button:
+	var nodButton: Button = side_button(strText, cbOnPick, fltHeight, 6.0)
+	nodButton.toggle_mode = true
+	nodButton.button_group = objGroup
+	var resPicked: StyleBoxFlat = button_box(COL_TEXT, COL_ACCENT, 4, 6.0)
+	nodButton.add_theme_stylebox_override("pressed", resPicked)
+	nodButton.add_theme_stylebox_override("hover_pressed", resPicked)
+	for strColour: String in ["font_pressed_color", "font_hover_pressed_color"] as Array[String]:
+		nodButton.add_theme_color_override(strColour, COL_INK)
+	return nodButton
+
+
+## A few to pick from, in rows of intColumns. cbOnPick gets the index.
+static func picks(arrNames: Array[String], intPicked: int, cbOnPick: Callable, intColumns: int = 0, fltHeight: float = 46.0, intSize: int = 19) -> GridContainer:
+	var nodGrid: GridContainer = GridContainer.new()
+	nodGrid.columns = intColumns if intColumns > 0 else arrNames.size()
+	nodGrid.add_theme_constant_override("h_separation", 8)
+	nodGrid.add_theme_constant_override("v_separation", 8)
+	nodGrid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var objGroup: ButtonGroup = ButtonGroup.new()
+	for intI: int in arrNames.size():
+		var nodPick: Button = pick_button(arrNames[intI], objGroup, cbOnPick.bind(intI), fltHeight)
+		nodPick.add_theme_font_size_override("font_size", intSize)
+		nodPick.custom_minimum_size.x = 60.0
+		nodPick.set_pressed_no_signal(intI == intPicked)
+		nodGrid.add_child(nodPick)
+	return nodGrid
+
+
+static func _colour_button(nodButton: Button, resNormal: StyleBox, resHover: StyleBox, resPressed: StyleBox, colWords: Color) -> void:
+	nodButton.add_theme_stylebox_override("normal", resNormal)
+	nodButton.add_theme_stylebox_override("hover", resHover)
+	nodButton.add_theme_stylebox_override("pressed", resPressed)
+	# Outside the button's own edge, so that it shows on every one of them.
+	var resFocus: StyleBoxFlat = box(Color.TRANSPARENT, COL_ACCENT, 3, 0.0)
+	resFocus.draw_center = false
+	resFocus.set_expand_margin_all(5.0)
+	resFocus.set_corner_radius_all(13)
+	nodButton.add_theme_stylebox_override("focus", resFocus)
+	for strColour: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"] as Array[String]:
+		nodButton.add_theme_color_override(strColour, colWords)
