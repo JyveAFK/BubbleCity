@@ -1,7 +1,7 @@
 class_name TitleMenu
 extends Control
 ## The title screen, over the empty city ground at night. With a saved game (SavedGame), Continue is the big button,
-## with what you carry on with above it; without one it is Play, with the map and kind of game as they were last set.
+## with what you carry on with above it: the city played last. SavesMenu has the others. Without one it is Play, with the map and kind of game as they were last set.
 ## New game opens NewGameMenu, which leads to MapsMenu; Options opens the settings card. The keys are at the bottom right.
 ## Every choice is kept from launch to launch (GameSettings).
 
@@ -16,7 +16,9 @@ var nodMaps: MapsMenu
 var nodOptions: OptionsMenu
 var nodKeys: PanelContainer
 var nodKeyWords: Label
-var nodPicture: RegionPicture
+var nodSaves: SavesMenu
+## The cities with a saved game, the one played last first (SavedGame.list).
+var arrSaved: Array[Dictionary] = []
 ## The big button: Continue, or Play.
 var nodStart: Button
 var nodStartWords: Label
@@ -27,8 +29,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = Ui.theme()
+	arrSaved = SavedGame.list()
 	_make_menu()
 	_make_keys()
+	nodSaves = SavesMenu.new()
+	nodSaves.arrSaved = arrSaved.slice(1)
+	_put_left(nodSaves)
+	nodSaves.closed.connect(_show_menu)
+	nodSaves.picked.connect(_continue)
 	nodNewGame = NewGameMenu.new()
 	_put_left(nodNewGame)
 	nodNewGame.closed.connect(_show_menu)
@@ -59,14 +67,18 @@ func _make_menu() -> void:
 	var nodSub: Label = Ui.text("An endless city, all night long.", 20)
 	nodSub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nodColumn.add_child(nodSub)
-	var bolSaved: bool = SavedGame.exists()
+	var bolSaved: bool = not arrSaved.is_empty()
 	if bolSaved:
-		nodColumn.add_child(_make_saved())
-	nodStart = Ui.main_button("Continue" if bolSaved else "Play", _continue if bolSaved else _start_new, 74.0)
+		nodColumn.add_child(Ui.block(SavesMenu.make_words(arrSaved[0])))
+	nodStart = Ui.main_button("Continue" if bolSaved else "Play", (func() -> void: _continue(arrSaved[0])) if bolSaved else _start_new, 74.0)
 	nodColumn.add_child(nodStart)
 	nodStartWords = Ui.soft("")
 	nodStartWords.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nodColumn.add_child(nodStartWords)
+	if arrSaved.size() > 1:
+		nodColumn.add_child(Ui.side_button("Your other cities (%d)" % (arrSaved.size() - 1), func() -> void:
+			_hide_cards()
+			nodSaves.open(), 56.0))
 	nodColumn.add_child(Ui.side_button("New game" if bolSaved else "New game with options", _show_new_game, 56.0))
 	var nodButtons: HBoxContainer = HBoxContainer.new()
 	nodButtons.add_theme_constant_override("separation", 14)
@@ -76,31 +88,6 @@ func _make_menu() -> void:
 	if not OS.has_feature("web"): # A page can't close itself.
 		nodButtons.add_child(Ui.side_button("Quit", func() -> void: get_tree().quit()))
 	nodColumn.add_child(nodButtons)
-
-
-## The saved game in a few words, with a picture of its map.
-func _make_saved() -> Control:
-	var dicNight: Dictionary = SavedGame.night()
-	var dicCity: Dictionary = SavedGame.city()
-	var resNight: NightSettings = NightSettings.load_shared()
-	var intShift: int = clampi(int(dicNight["shift"]), 0, resNight.intShifts - 1)
-	var nodRow: HBoxContainer = HBoxContainer.new()
-	nodRow.add_theme_constant_override("separation", 18)
-	nodPicture = RegionPicture.new()
-	nodPicture.custom_minimum_size = Vector2(162.0, 108.0)
-	nodRow.add_child(nodPicture)
-	nodPicture.show_region(MapsMenu.shown_preset(int(dicCity["region_preset"])), int(dicCity["seed"]))
-	var nodWords: VBoxContainer = VBoxContainer.new()
-	nodWords.alignment = BoxContainer.ALIGNMENT_CENTER
-	nodWords.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nodRow.add_child(nodWords)
-	nodWords.add_child(Ui.text("Night %d, shift %d of %d" % [int(dicNight["night"]) + 1, intShift + 1, resNight.intShifts], 26))
-	nodWords.add_child(Ui.text("%s, %s, city number %d" % [NightSettings.watch_text(resNight.hour_at(float(intShift) / float(resNight.intShifts))),
-		MapsMenu.region_name(int(dicCity["region_preset"])), int(dicCity["seed"])], 19))
-	var intVehicle: int = int((dicNight["kit"] as Dictionary).get("vehicle", CityPlayer.Mode.LENT))
-	var bolNamed: bool = CityPlayer.ARR_VEHICLES.has(intVehicle) and intVehicle != CityPlayer.Mode.LENT
-	nodWords.add_child(Ui.soft("%d credits%s" % [int(dicNight["credits"]), ", last out with the %s" % CityPlayer.STR_NAMES[intVehicle] if bolNamed else ""], 19))
-	return Ui.block(nodRow)
 
 
 func _make_keys() -> void:
@@ -130,7 +117,7 @@ func _put_left(nodCard: Control) -> void:
 # ---------------------------------------------------------------- one card at a time
 
 func _hide_cards() -> void:
-	for nodCard: Control in [nodMenu, nodKeys, nodNewGame, nodMaps, nodOptions] as Array[Control]:
+	for nodCard: Control in [nodMenu, nodKeys, nodNewGame, nodMaps, nodSaves, nodOptions] as Array[Control]:
 		nodCard.hide()
 
 
@@ -139,7 +126,7 @@ func _show_menu() -> void:
 	nodMenu.show()
 	nodKeys.show()
 	nodKeyWords.text = _keys_text()
-	if SavedGame.exists():
+	if not arrSaved.is_empty():
 		nodStartWords.text = "Pick your vehicle, then out for the next shift"
 	else:
 		var strPlace: String = "%s, city number %d" % [MapsMenu.region_name(GameSettings.intRegionPreset), GameSettings.intCitySeed]
@@ -152,8 +139,9 @@ func _show_new_game() -> void:
 	nodNewGame.open()
 
 
-func _continue() -> void:
-	if SavedGame.apply():
+## Carries on in one of the saved cities.
+func _continue(dicSave: Dictionary) -> void:
+	if SavedGame.apply(int(dicSave["region_preset"]), int(dicSave["city"])):
 		SavedGame.bolContinue = true
 		start_pressed.emit()
 
@@ -192,5 +180,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodMaps.closed.emit()
 	elif nodNewGame.visible:
 		nodNewGame.closed.emit()
+	elif nodSaves.visible:
+		nodSaves.closed.emit()
 	else:
 		nodOptions.closed.emit()
