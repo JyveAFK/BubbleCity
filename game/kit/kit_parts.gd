@@ -8,13 +8,16 @@ extends RefCounted
 
 const COL_RIM: Color = Color(0.5, 0.52, 0.55)
 const COL_GLOW: Color = Color(0.2, 0.85, 1.0)
+## The second colour of the futuristic ones (KitCyber): a recipe can change it.
+const COL_ACCENT: Color = Color(0.82, 0.36, 0.06)
+const COL_FIRE: Color = Color(1.0, 0.45, 0.1)
 ## A wheel is made this size and stretched to what the recipe says: across, and how wide, metres.
 const FLT_WHEEL_ACROSS: float = 1.0
 const FLT_WHEEL_WIDE: float = 0.4
 
 ## What there is, for the lists in the inspector and the Models dock: the wheels, and what goes on a body's mounts.
-const STR_WHEELS: String = "wheel_road,wheel_offroad,wheel_race,wheel_spoked"
-const STR_PARTS: String = "bumper,bumper_chrome,bumper_heavy,engine_block,indicator,lamp_square,lamp_tail,lamp_twin,light_bar,mirror,porthole,rack_cargo,rack_rails,scoop_hood,scoop_side,slats,wing_lip,wing_posts,wing_race,cowl,exhaust,fairing,glow_strip,handlebars,hover_pad,propeller,saddle,sail,seat"
+const STR_WHEELS: String = "wheel_road,wheel_offroad,wheel_race,wheel_spoked,wheel_slick,wheel_tractor,wheel_disc"
+const STR_PARTS: String = "bumper,bumper_chrome,bumper_heavy,engine_block,indicator,lamp_square,lamp_tail,lamp_twin,light_bar,mirror,porthole,rack_cargo,rack_rails,scoop_hood,scoop_side,slats,wing_lip,wing_posts,wing_race,cowl,exhaust,fairing,glow_strip,handlebars,hover_pad,propeller,saddle,sail,seat,antenna,beacons,bull_bar,cases,engine_bare,engine_jet,engine_turbine,fin,jerrycans,lamp_round,lamps_roof,roll_cage,spare_wheel,stacks,tank_big,tank_side,turret"
 
 
 static func names() -> PackedStringArray:
@@ -128,6 +131,123 @@ static func make(strPart: String) -> ArrayMesh:
 			box(objTool, Vector3(0.0, 0.06, 0.0), Vector3(0.34, 0.12, 0.9), TrafficModels.COL_TRIM)
 		"sail":
 			_sail(objTool)
+		"wheel_slick":
+			# Wide and smooth, with a deep rim.
+			_wheel(objTool, 8, 0.72)
+		"wheel_tractor":
+			_wheel(objTool, 5, 0.56)
+			for intK: int in range(14):
+				var bolOut: bool = intK % 2 == 0
+				var basLug: Basis = Basis(Vector3.RIGHT, TAU * float(intK) / 14.0) * Basis(Vector3.UP, 0.5 if bolOut else -0.5)
+				turned_box(objTool, Transform3D(basLug, Vector3.ZERO), Vector3(0.09 if bolOut else -0.09, 0.48, 0.0), Vector3(0.24, 0.07, 0.08), TrafficModels.COL_TYRE)
+		"wheel_disc":
+			# A plate over all of the rim, with bolts round it so it can be seen turning.
+			_wheel(objTool, 6, 0.6)
+			KitBodies.disc(objTool, Vector3(FLT_WHEEL_WIDE * 0.5 + 0.035, 0.0, 0.0), 0.26, 1.0, COL_RIM.darkened(0.25))
+			for intK: int in range(4):
+				var fltTurn: float = TAU * float(intK) / 4.0
+				box(objTool, Vector3(FLT_WHEEL_WIDE * 0.5 + 0.04, sin(fltTurn) * 0.18, cos(fltTurn) * 0.18), Vector3(0.02, 0.06, 0.06), TrafficModels.COL_TRIM)
+		"antenna":
+			box(objTool, Vector3(0.0, 0.03, 0.0), Vector3(0.06, 0.06, 0.06), TrafficModels.COL_TRIM)
+			box(objTool, Vector3(0.0, 0.5, 0.0), Vector3(0.018, 0.9, 0.018), TrafficModels.COL_TRIM)
+		"beacons":
+			# A police car's: blue on the left, red on the right.
+			box(objTool, Vector3(0.0, 0.03, 0.0), Vector3(1.2, 0.06, 0.24), TrafficModels.COL_TRIM)
+			box(objTool, Vector3(-0.32, 0.11, 0.0), Vector3(0.52, 0.11, 0.2), TrafficModels.COL_BLUE, TrafficModels.Part.BLUE)
+			box(objTool, Vector3(0.32, 0.11, 0.0), Vector3(0.52, 0.11, 0.2), TrafficModels.COL_TAIL, TrafficModels.Part.RED)
+		"bull_bar":
+			for fltY: float in [0.0, 0.3]:
+				bar(objTool, Vector3(-0.42, fltY, -0.12), Vector3(0.42, fltY, -0.12), 0.05, TrafficModels.COL_TRIM)
+				for fltX: float in [-0.42, 0.42]:
+					bar(objTool, Vector3(fltX, fltY, -0.12), Vector3(fltX * 1.2, fltY, 0.1), 0.05, TrafficModels.COL_TRIM)
+			for fltX: float in [-0.42, 0.42]:
+				bar(objTool, Vector3(fltX, 0.0, -0.12), Vector3(fltX, 0.3, -0.12), 0.05, TrafficModels.COL_TRIM)
+				box(objTool, Vector3(fltX * 0.6, 0.15, -0.14), Vector3(0.13, 0.13, 0.06), TrafficModels.COL_HEADLIGHT, TrafficModels.Part.HEADLIGHT)
+		"cases":
+			box(objTool, Vector3(-0.2, 0.17, -0.25), Vector3(0.62, 0.34, 0.8), TrafficModels.COL_TRIM)
+			box(objTool, Vector3(0.36, 0.13, -0.3), Vector3(0.38, 0.26, 0.55), COL_ACCENT.darkened(0.35))
+			box(objTool, Vector3(0.05, 0.12, 0.45), Vector3(0.9, 0.24, 0.42), Color(0.27, 0.31, 0.26))
+			for fltZ: float in [-0.5, 0.0]:
+				box(objTool, Vector3(-0.2, 0.18, fltZ), Vector3(0.65, 0.36, 0.05), COL_RIM.darkened(0.5))
+		"jerrycans":
+			for intK: int in range(3):
+				var fltX: float = -0.3 + float(intK) * 0.3
+				var colCan: Color = Color(0.42, 0.42, 0.28) if intK == 0 else Color(0.5, 0.07, 0.05)
+				box(objTool, Vector3(fltX, 0.21, 0.0), Vector3(0.2, 0.42, 0.34), colCan)
+				box(objTool, Vector3(fltX, 0.45, 0.0), Vector3(0.05, 0.05, 0.22), colCan.darkened(0.3))
+		"engine_bare":
+			# Stood up behind the seats with nothing over it: a block, its heads, pipes on both sides and the intakes on top.
+			box(objTool, Vector3(0.0, 0.2, 0.0), Vector3(0.4, 0.4, 0.7), COL_RIM.darkened(0.55))
+			for fltX: float in [-0.24, 0.24]:
+				turned_box(objTool, Transform3D(Basis(Vector3.BACK, -fltX * 1.6), Vector3(fltX, 0.42, 0.0)), Vector3.ZERO, Vector3(0.2, 0.16, 0.66), COL_RIM)
+				for intK: int in range(3):
+					bar(objTool, Vector3(fltX * 1.3, 0.36, -0.22 + float(intK) * 0.22), Vector3(fltX * 1.55, 0.08, 0.05 + float(intK) * 0.15), 0.07, COL_RIM.darkened(0.2))
+				tube(objTool, Vector3(fltX * 1.55, 0.06, 0.4), 0.06, 0.08, 0.5, COL_RIM.darkened(0.2))
+			box(objTool, Vector3(0.0, 0.54, 0.0), Vector3(0.26, 0.12, 0.56), TrafficModels.COL_TRIM)
+			tube(objTool, Vector3(0.0, 0.3, 0.42), 0.16, 0.16, 0.12, COL_ACCENT)
+		"engine_jet":
+			# Intake in front, fire behind.
+			tube(objTool, Vector3(0.0, 0.0, -0.32), 0.2, 0.24, 0.16, COL_RIM)
+			tube(objTool, Vector3(0.0, 0.0, -0.4), 0.16, 0.16, 0.03, TrafficModels.COL_TYRE)
+			tube(objTool, Vector3(0.0, 0.0, 0.0), 0.24, 0.24, 0.48, COL_ACCENT)
+			tube(objTool, Vector3(0.0, 0.0, 0.38), 0.21, 0.15, 0.3, COL_RIM.darkened(0.35))
+			tube(objTool, Vector3(0.0, 0.0, 0.535), 0.12, 0.12, 0.02, COL_FIRE, TrafficModels.Part.INSIDE)
+		"engine_turbine":
+			# Slung along one side: bare metal, ringed.
+			tube(objTool, Vector3.ZERO, 0.24, 0.24, 1.0, COL_RIM)
+			for intK: int in range(4):
+				tube(objTool, Vector3(0.0, 0.0, -0.45 + float(intK) * 0.3), 0.27, 0.27, 0.08, COL_RIM.darkened(0.55))
+			tube(objTool, Vector3(0.0, 0.0, 0.7), 0.2, 0.13, 0.4, COL_RIM.darkened(0.3))
+			box(objTool, Vector3(0.0, -0.22, -0.1), Vector3(0.18, 0.12, 0.6), TrafficModels.COL_TRIM)
+		"fin":
+			for arrFin: Array in [[Vector3(0.0, 0.1, -0.35), Vector3(0.36, 0.2, 0.7)], [Vector3(0.0, 0.22, 0.1), Vector3(0.24, 0.22, 0.9)], [Vector3(0.0, 0.32, 0.5), Vector3(0.7, 0.06, 0.5)]]:
+				box(objTool, arrFin[0], arrFin[1], COL_ACCENT)
+			box(objTool, Vector3(0.13, 0.22, 0.05), Vector3(0.02, 0.1, 0.4), TrafficModels.COL_TRIM)
+		"lamp_round":
+			tube(objTool, Vector3(0.0, 0.0, 0.03), 0.13, 0.13, 0.08, TrafficModels.COL_TRIM)
+			tube(objTool, Vector3(0.0, 0.0, -0.03), 0.105, 0.115, 0.05, TrafficModels.COL_HEADLIGHT, TrafficModels.Part.HEADLIGHT)
+		"lamps_roof":
+			box(objTool, Vector3(0.0, 0.05, 0.02), Vector3(1.0, 0.05, 0.06), TrafficModels.COL_TRIM)
+			for intK: int in range(4):
+				var vc3Lamp: Vector3 = Vector3(-0.36 + float(intK) * 0.24, 0.16, 0.0)
+				tube(objTool, vc3Lamp + Vector3(0.0, 0.0, 0.05), 0.105, 0.08, 0.1, TrafficModels.COL_TRIM)
+				tube(objTool, vc3Lamp - Vector3(0.0, 0.0, 0.01), 0.085, 0.09, 0.03, TrafficModels.COL_HEADLIGHT, TrafficModels.Part.HEADLIGHT)
+		"roll_cage":
+			for fltX: float in [-0.6, 0.6]:
+				bar(objTool, Vector3(fltX, 0.0, 0.5), Vector3(fltX * 0.75, 0.8, 0.35), 0.05, TrafficModels.COL_TRIM)
+				bar(objTool, Vector3(fltX * 0.75, 0.8, 0.35), Vector3(fltX * 0.75, 0.78, -0.2), 0.05, TrafficModels.COL_TRIM)
+				bar(objTool, Vector3(fltX * 0.75, 0.78, -0.2), Vector3(fltX, 0.05, -1.0), 0.05, TrafficModels.COL_TRIM)
+			for vc2At: Vector2 in [Vector2(0.8, 0.35), Vector2(0.78, -0.2)]:
+				bar(objTool, Vector3(-0.45, vc2At.x, vc2At.y), Vector3(0.45, vc2At.x, vc2At.y), 0.05, TrafficModels.COL_TRIM)
+		"spare_wheel":
+			for arrTyre: Array in [[0.36, 0.2, TrafficModels.COL_TYRE], [0.2, 0.22, COL_RIM]]:
+				tube(objTool, Vector3.ZERO, arrTyre[0], arrTyre[0], arrTyre[1], arrTyre[2])
+		"stacks":
+			tube(objTool, Vector3.ZERO, 0.09, 0.09, 0.7, COL_RIM)
+			turned_box(objTool, Transform3D(Basis(Vector3.RIGHT, 0.8), Vector3(0.0, 0.08, 0.42)), Vector3.ZERO, Vector3(0.16, 0.16, 0.3), COL_RIM)
+			turned_box(objTool, Transform3D(Basis(Vector3.RIGHT, 0.8), Vector3(0.0, 0.19, 0.53)), Vector3.ZERO, Vector3(0.12, 0.12, 0.02), TrafficModels.COL_TYRE)
+		"tank_big":
+			# What a tanker carries.
+			tube(objTool, Vector3.ZERO, 0.86, 0.86, 3.0, COL_RIM)
+			tube(objTool, Vector3(0.0, 0.0, -1.6), 0.6, 0.86, 0.2, COL_RIM.darkened(0.2))
+			tube(objTool, Vector3(0.0, 0.0, 1.65), 0.86, 0.5, 0.3, COL_RIM.darkened(0.2))
+			for fltZ: float in [-1.3, -0.35, 0.6, 1.4]:
+				tube(objTool, Vector3(0.0, 0.0, fltZ), 0.9, 0.9, 0.12, TrafficModels.COL_TRIM)
+			box(objTool, Vector3(0.0, 0.9, 0.1), Vector3(0.5, 0.1, 2.4), TrafficModels.COL_TRIM)
+			for fltX: float in [-0.5, 0.5]:
+				box(objTool, Vector3(fltX, -0.85, 0.0), Vector3(0.16, 0.5, 2.6), TrafficModels.COL_TRIM)
+				tube(objTool, Vector3(fltX * 1.75, -0.35, 0.3), 0.07, 0.07, 2.6, COL_ACCENT)
+		"tank_side":
+			tube(objTool, Vector3.ZERO, 0.21, 0.21, 0.72, Color(0.36, 0.47, 0.6))
+			for fltZ: float in [-1.0, 1.0]:
+				tube(objTool, Vector3(0.0, 0.0, fltZ * 0.41), 0.21 if fltZ < 0.0 else 0.13, 0.21 if fltZ < 0.0 else 0.13, 0.02, COL_RIM)
+				tube(objTool, Vector3(0.0, 0.0, fltZ * 0.2), 0.225, 0.225, 0.05, TrafficModels.COL_TRIM)
+		"turret":
+			box(objTool, Vector3(0.0, 0.08, 0.0), Vector3(0.6, 0.16, 0.6), TrafficModels.COL_TRIM)
+			box(objTool, Vector3(0.0, 0.3, 0.1), Vector3(0.3, 0.3, 0.44), COL_RIM.darkened(0.6))
+			box(objTool, Vector3(0.22, 0.34, 0.02), Vector3(0.12, 0.2, 0.3), COL_RIM.darkened(0.6))
+			tube(objTool, Vector3(0.0, 0.32, -0.45), 0.035, 0.035, 0.7, TrafficModels.COL_TRIM)
+			box(objTool, Vector3(0.22, 0.36, -0.14), Vector3(0.07, 0.07, 0.02), TrafficModels.COL_TAIL, TrafficModels.Part.BLIND)
 		_:
 			return null
 	objTool.generate_normals()
@@ -155,6 +275,24 @@ static func bar(objTool: SurfaceTool, vc3A: Vector3, vc3B: Vector3, fltThick: fl
 	var vc3Way: Vector3 = (vc3B - vc3A).normalized()
 	var basAlong: Basis = Basis.looking_at(vc3Way, Vector3.RIGHT if absf(vc3Way.y) > 0.99 else Vector3.UP)
 	turned_box(objTool, Transform3D(basAlong, (vc3A + vc3B) * 0.5), Vector3.ZERO, Vector3(fltThick, fltThick, vc3A.distance_to(vc3B)), colIn, intPart)
+
+
+## A round thing along z, closed at both ends, from one radius in front to another behind.
+static func tube(objTool: SurfaceTool, vc3At: Vector3, fltFront: float, fltBack: float, fltLong: float, colIn: Color, intPart: int = TrafficModels.Part.FIXED) -> void:
+	var intSides: int = 8 if maxf(fltFront, fltBack) < 0.12 else 12
+	objTool.set_uv2(Vector2.ZERO)
+	for intK: int in range(intSides):
+		var arrWay: Array[Vector3] = []
+		for intEnd: int in [intK, intK + 1]:
+			var fltTurn: float = TAU * (float(intEnd) + 0.5) / float(intSides)
+			arrWay.append(Vector3(cos(fltTurn), sin(fltTurn), 0.0))
+		var vc3A: Vector3 = vc3At + Vector3(0.0, 0.0, -fltLong * 0.5)
+		var vc3B: Vector3 = vc3At + Vector3(0.0, 0.0, fltLong * 0.5)
+		var vc3Out: Vector3 = arrWay[0] + arrWay[1]
+		KitBodies.flat(objTool, [vc3A + arrWay[0] * fltFront, vc3A + arrWay[1] * fltFront, vc3B + arrWay[1] * fltBack], vc3Out, colIn, intPart)
+		KitBodies.flat(objTool, [vc3A + arrWay[0] * fltFront, vc3B + arrWay[1] * fltBack, vc3B + arrWay[0] * fltBack], vc3Out, colIn, intPart)
+		KitBodies.flat(objTool, [vc3A, vc3A + arrWay[0] * fltFront, vc3A + arrWay[1] * fltFront], Vector3.FORWARD, colIn, intPart)
+		KitBodies.flat(objTool, [vc3B, vc3B + arrWay[0] * fltBack, vc3B + arrWay[1] * fltBack], Vector3.BACK, colIn, intPart)
 
 
 ## The microlight's wing, from PlayerModels: bands out to the tips on a keel and two leading edges, lit along the back.

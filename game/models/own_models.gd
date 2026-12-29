@@ -8,7 +8,9 @@ extends RefCounted
 
 ## By CityPlayer.Mode.
 const STR_PLAYER_IDS: Array[String] = ["player/person", "player/bicycle", "player/hoverbike", "player/car", "player/jetski", "player/microlight",
-	"player/coupe", "player/wedge", "player/big_van", "player/4wd_van"]
+	"player/coupe", "player/wedge", "player/big_van", "player/4wd_van",
+	"player/long_buggy", "player/small_truck", "player/six_wheel_van", "player/giant_camper", "player/tiny_jet_car", "player/stretched_van", "player/scrambler",
+	"player/fat_tyre_bike", "player/big_wheel_bike", "player/sleek_bike", "player/light_bike", "player/jet_bike", "player/jet_pod"]
 ## The parts the game turns by themselves (the wheels are CarController's).
 const STR_TURNED: Array[String] = ["LegL", "LegR", "ArmL", "ArmR", "Trike", "Propeller"]
 ## The parts taken from the placeholder when yours has none of that name.

@@ -22,6 +22,7 @@ const STR_QUALITY_NAMES: Array[String] = ["Automatic", "Full: the desktop's", "L
 const STR_TOUCH_NAMES: Array[String] = ["When the screen is touched", "Always shown", "Off"]
 const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Medium", "High: far view, full detail"]
 const STR_TRAFFIC_NAMES: Array[String] = ["Off", "Fewer cars", "Normal"]
+const STR_VEHICLE_ERA_NAMES: Array[String] = ["Mixed", "Old", "Contemporary", "Futuristic"]
 ## How much the view shakes when you hit something, and what that leaves of JuiceSettings.fltShakeDeg.
 const STR_SHAKE_NAMES: Array[String] = ["Off", "Gentle", "Normal"]
 const ARR_SHAKES: Array[float] = [0.0, 0.45, 1.0]
@@ -78,6 +79,8 @@ static var intReflections: int = Reflections.LOW
 static var bolMinimap: bool = true
 ## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
 static var intTraffic: int = 2
+## How old the traffic looks: 0 every era mixed, else a VehicleRecipe.Era + 1. It never touches the vehicles you own.
+static var intVehicleEra: int = 0
 ## The player has picked the row on the options card, so LiveQuality leaves it alone. Picking the Picture row's
 ## Automatic hands both back to it.
 static var bolTrafficPicked: bool = false
@@ -219,6 +222,7 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "puddles", bolPuddles)
 	objConfig.set_value("view", "reflections", intReflections)
 	objConfig.set_value("view", "traffic", intTraffic)
+	objConfig.set_value("view", "vehicle_era", intVehicleEra)
 	objConfig.set_value("view", "traffic_picked", bolTrafficPicked)
 	objConfig.set_value("view", "detail_picked", bolDetailPicked)
 	objConfig.set_value("view", "minimap", bolMinimap)
@@ -257,6 +261,7 @@ static func load_settings() -> void:
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
+	intVehicleEra = clampi(int(objConfig.get_value("view", "vehicle_era", intVehicleEra)), 0, STR_VEHICLE_ERA_NAMES.size() - 1)
 	# Older versions did not save these: anything but the usual was picked.
 	bolTrafficPicked = bool(objConfig.get_value("view", "traffic_picked", intTraffic != 2))
 	bolDetailPicked = bool(objConfig.get_value("view", "detail_picked", intDetail != Detail.MEDIUM))

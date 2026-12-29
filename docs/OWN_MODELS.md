@@ -29,6 +29,15 @@ Its size and position can be put right there too.
 | `player/wedge` | 2.0 x 1.3 x 4.7 m | on the ground |
 | `player/big_van` | 2.1 x 2.4 x 5.6 m | on the ground |
 | `player/4wd_van` | 2.0 x 2.6 x 5.1 m | on the ground |
+| `player/long_buggy` | 2.5 x 1.9 x 5.6 m | on the ground |
+| `player/small_truck` | 2.2 x 2.6 x 4.7 m | on the ground |
+| `player/six_wheel_van` | 2.2 x 2.9 x 6.0 m | on the ground |
+| `player/giant_camper` | 2.7 x 2.9 x 6.0 m | on the ground |
+| `player/tiny_jet_car` | 2.0 x 1.9 x 3.8 m | on the ground |
+| `player/stretched_van` | 2.2 x 1.9 x 6.3 m | on the ground |
+| `player/scrambler`, `fat_tyre_bike`, `big_wheel_bike` | 0.6 x 1.4 x 3.0 m | on the ground |
+| `player/sleek_bike`, `light_bike` | 0.6 x 1.1 x 2.7 m | on the ground |
+| `player/jet_bike`, `jet_pod` | 0.9 x 0.6 x 3.4 m | the middle of the body |
 | `player/jetski` | 1.1 x 1.0 x 3.1 m | the middle, at the waterline |
 | `player/microlight` | 10.6 x 3.0 x 3.7 m | on the ground |
 
@@ -60,12 +69,35 @@ A character with a skeleton is shown, but its walk cycle isn't played: only the 
 | `traffic/sports_car` | 1.85 x 1.15 x 4.4 m |
 | `traffic/van` | 1.95 x 2.2 x 5.2 m |
 | `traffic/truck` | 2.3 x 3.1 x 7.6 m |
-| `traffic/police_car` | 1.85 x 1.5 x 4.7 m (also parked at police checkpoints) |
+| `traffic/police_car` | 1.85 x 1.5 x 4.7 m (also parked at police checkpoints, as are `armoured_truck` and `armoured_carrier` below) |
 | `traffic/motorbike` (with its rider) | 0.7 x 1.6 x 2.1 m |
 | `traffic/bus` | 2.55 x 3.15 x 12 m |
 | `traffic/big_truck` (the cab) | 2.5 x 3.6 x 6 m |
 | `traffic/big_truck_trailer` | 2.55 x 4.0 x 11.5 m |
 | `traffic/coupe`, `lifted_van`, `fastback`, `two_door`, `cruising_wagon`, `cruising_van`, `wedge` | made from the vehicle kit (below) |
+| `traffic/wide_sports_car` | 2.5 x 1.2 x 4.8 m |
+| `traffic/long_buggy` | 2.5 x 1.9 x 5.6 m |
+| `traffic/hauler` | 2.7 x 3.0 x 9.1 m |
+| `traffic/armoured_truck` | 2.6 x 3.3 x 9.1 m |
+| `traffic/crew_pickup` | 2.2 x 2.4 x 5.7 m |
+| `traffic/offroad_coupe` | 2.5 x 1.5 x 4.7 m |
+| `traffic/small_truck` | 2.2 x 2.6 x 4.7 m |
+| `traffic/armoured_carrier` | 2.7 x 3.2 x 7.7 m |
+| `traffic/six_wheel_van` | 2.2 x 2.9 x 6.0 m |
+| `traffic/rover_buggy` | 2.5 x 1.9 x 5.4 m |
+| `traffic/giant_camper` | 2.7 x 2.9 x 6.0 m |
+| `traffic/tiny_jet_car` | 2.0 x 1.9 x 3.8 m |
+| `traffic/interceptor` | 2.4 x 1.4 x 5.0 m |
+| `traffic/open_buggy` | 2.5 x 2.0 x 4.9 m |
+| `traffic/salt_racer` | 2.3 x 1.7 x 5.1 m |
+| `traffic/armoured_coupe` | 2.5 x 1.7 x 4.7 m |
+| `traffic/long_hood_car` | 2.7 x 2.1 x 5.3 m |
+| `traffic/stretched_van` | 2.2 x 1.9 x 6.3 m |
+| `traffic/raised_camper` | 2.4 x 3.1 x 5.1 m |
+| `traffic/engine_racer` | 2.4 x 1.5 x 4.9 m |
+| `traffic/dragster` | 2.5 x 1.9 x 5.3 m |
+| `traffic/desert_hauler` | 2.9 x 2.4 x 6.8 m |
+| `traffic/tanker` | 2.7 x 3.2 x 9.3 m |
 
 Origins are on the ground, in the middle. Keep near these sizes: the space cars leave each other, and what you crash into, stay the same.
 The trailer hangs on a pin 1.7 m behind the middle of the cab and 4.7 m in front of its own middle, so leave the cab's back low there.
@@ -96,7 +128,8 @@ The easiest way to put parts together is the vehicle editor: [VEHICLE_EDITOR.md]
 **A vehicle is a recipe**: a file in `game/kit/recipes/`, such as `wedge.tres`. Click it and the Inspector shows the body, the wheels (their size
 too, and different ones at the back if you like), how far the body is lifted, and **Fittings**: a part and the mount it goes on, moved,
 turned or stretched if you want. To make a new kind of car: duplicate a recipe, give it a new name, change it, then open
-`game/traffic/traffic_settings.tres` and add it to **More Vehicles**.
+`game/traffic/traffic_settings.tres` and add it to **More Vehicles**. Its **Era** and **Where** say which choice of the option "Road vehicles" it goes
+with, and whether it keeps to highways, to the roads outside the city, or never comes out by itself.
 
 **Swap a part**: pick its id in the Models dock, or name your file after it: `user_models/scenes/kit/wheel_road.glb`.
 
@@ -107,10 +140,14 @@ Make every part for the **right-hand** side, facing **-Z** (so its outer side is
 
 | Id | Width x height x length | Origin |
 | --- | --- | --- |
-| `kit/wheel_road`, `wheel_offroad`, `wheel_race`, `wheel_spoked` | 0.4 x 1.0 x 1.0: always 1 m across, the recipe sets the real size | the hub, in the middle |
+| `kit/wheel_road`, `wheel_offroad`, `wheel_race`, `wheel_spoked`, `wheel_slick`, `wheel_tractor`, `wheel_disc` | 0.4 x 1.0 x 1.0: always 1 m across, the recipe sets the real size | the hub, in the middle |
 | `kit/bumper`, `bumper_chrome` | 1.0 x 0.13 x 0.16, stretched to the car's width | the middle |
 | `kit/bumper_heavy` | 1.0 x 0.3 x 0.24, stretched to the car's width | the middle |
 | `kit/engine_block` | 0.8 x 0.55 x 0.7 | the middle of its foot |
+| `kit/engine_bare` | 0.9 x 0.6 x 1.0 | the middle of its foot |
+| `kit/engine_jet`, `engine_turbine` | 0.5 x 0.5 x 1.0, 0.5 x 0.5 x 1.4 | see them in `model_showroom.tscn` |
+| `kit/tank_side`, `tank_big` | 0.4 x 0.4 x 0.8, 1.9 x 2.1 x 3.5 | see them in `model_showroom.tscn` |
+| `kit/bull_bar`, `roll_cage`, `turret`, `beacons`, `stacks`, `fin`, `antenna`, `cases`, `jerrycans`, `spare_wheel`, `lamps_roof`, `lamp_round` | see them in `model_showroom.tscn` | there too |
 | `kit/light_bar` | 1.0 x 0.22 x 0.13 | the middle of its foot |
 | `kit/scoop_hood` | 0.42 x 0.13 x 0.46 | the middle of its foot |
 | `kit/scoop_side` | 0.2 x 0.18 x 0.7 | the middle |
@@ -130,7 +167,7 @@ Make every part for the **right-hand** side, facing **-Z** (so its outer side is
 | `kit/propeller` | 1.7 x 0.16 x 0.1; it turns about the line from front to back | the hub |
 | `kit/sail` | 10.5 x 0.4 x 3.7 | where the pod hangs from it |
 | `kit/body_hoverbike`, `body_jetski`, `body_microlight`, `body_bicycle`, `body_motorbike` | the vehicle's; see it in `model_showroom.tscn` | the hoverbike's in its middle, the jetski's in its middle at the waterline, the others' on the ground |
-| `kit/body_coupe`, `body_lifted_van`, `body_fastback`, `body_two_door`, `body_wagon`, `body_cruiser_van`, `body_wedge` | the vehicle's; see it in `model_showroom.tscn` | on the ground, in the middle |
+| `kit/body_coupe`, `body_lifted_van`, `body_fastback`, `body_two_door`, `body_wagon`, `body_cruiser_van`, `body_wedge`, and the cyberpunk set's `body_long_buggy` and so on | the vehicle's; see it in `model_showroom.tscn` | on the ground, in the middle |
 
 **The mounts of your own body** are empties named `Mount_` and one of these. Without any, a body that replaces one of mine keeps that one's mounts.
 

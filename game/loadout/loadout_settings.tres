@@ -167,8 +167,8 @@ fltJump = 250.0
 
 [resource]
 script = ExtResource("1_loadout")
-pckPrices = PackedInt32Array(0, 0, -1, 600, -1, -1, -2, -2, -2, -2)
-pckRoom = PackedInt32Array(0, 0, 0, 0, 0, 0, 0, -2, 3, 1)
+pckPrices = PackedInt32Array(0, 0, -1, 600, -1, -1, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2)
+pckRoom = PackedInt32Array(0, 0, 0, 0, 0, 0, 0, -2, 3, 1, 0, 1, 2, 3, -1, 2, 0, 0, 0, 0, 0, 0, 0)
 intLoadouts = 3
 fltBicycleReach = 700.0
 arrBoxes = Array[ExtResource("2_box")]([SubResource("box_standard"), SubResource("box_big"), SubResource("box_insulated"), SubResource("box_everwarm")])

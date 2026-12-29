@@ -6,7 +6,7 @@ extends Node3D
 ## thick plume, a cooling one a low, thin wisp, and a cold one none. With more than one it is the average.
 
 ## Where the steam comes from in each vehicle's own frame, by CityPlayer.Mode, if its model has no part
-## named "Delivery" (the pizza box): that part's top is used otherwise.
+## named "Delivery" (the pizza box): that part's top is used otherwise. The first ten; the rest are in PlayerVehicles.
 const ARR_BOX: Array[Vector3] = [Vector3(0.0, 1.5, 0.3), Vector3(0.0, 1.15, 0.62), Vector3(0.0, 0.7, 0.85), Vector3(0.0, 1.7, 0.3), Vector3(0.0, 0.72, 1.18),
 	Vector3(0.0, 0.85, 0.55), Vector3(0.0, 1.55, 0.7), Vector3(0.0, 1.35, 0.6), Vector3(0.0, 2.4, 0.6), Vector3(0.0, 2.7, 0.6)]
 ## The wheels that throw water, on the ground, by CityPlayer.Mode.
@@ -95,7 +95,7 @@ func _box_top(trnBody: Transform3D) -> Vector3:
 		dicBoxes[intMode] = nodPlayer.arrModels[intMode].find_child("Delivery", true, false) as Node3D
 	var nodPart: Node3D = dicBoxes[intMode]
 	if nodPart == null or not is_instance_valid(nodPart):
-		return trnBody * ARR_BOX[intMode]
+		return trnBody * (PlayerVehicles.box_at(intMode) if PlayerVehicles.has(intMode) else ARR_BOX[intMode])
 	var nodBox: MeshInstance3D = nodPart as MeshInstance3D
 	if nodBox == null: # An empty in a model of your own.
 		return nodPart.get_global_transform_interpolated().origin
@@ -104,7 +104,9 @@ func _box_top(trnBody: Transform3D) -> Vector3:
 
 
 func _spray(bolDriving: bool) -> void:
-	var arrWheels: Array = DIC_WHEELS.get(nodPlayer.intMode, []) if bolDriving else []
+	var arrWheels: Array = []
+	if bolDriving:
+		arrWheels = PlayerVehicles.back_wheels(nodPlayer.intMode) if PlayerVehicles.has(nodPlayer.intMode) else DIC_WHEELS.get(nodPlayer.intMode, [])
 	var fltSpeed: float = nodPlayer.velocity().length() if bolDriving else 0.0
 	var fltMuch: float = clampf(inverse_lerp(resSettings.fltSprayFrom, resSettings.fltSprayFull, fltSpeed), 0.0, 1.0) * wetness()
 	if arrWheels.is_empty() or fltMuch <= 0.01 or not nodPlayer._grounded(nodPlayer.intMode) or _is_dry_here():

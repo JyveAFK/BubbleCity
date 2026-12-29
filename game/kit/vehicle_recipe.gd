@@ -7,9 +7,17 @@ extends Resource
 ## Which controller drives it. The bicycle and the motorbike are both BicycleController, with their own numbers.
 enum Drive { CAR, HOVERBIKE, JETSKI, MICROLIGHT, BICYCLE, MOTORBIKE }
 
+enum Era { OLD, CONTEMPORARY, FUTURISTIC }
+## In the traffic: on any road; only on highways, which it never leaves for the streets; only outside the city; only as one of a
+## TrafficBand or parked by the police, never as an ordinary car.
+enum Where { ANYWHERE, HIGHWAYS, WILDS, SPECIAL }
+
+const STR_ERAS: Array[String] = ["Old", "Contemporary", "Futuristic"]
+const STR_WHERES: Array[String] = ["On any road", "Highways only", "Outside the city", "Never by itself"]
 const STR_DRIVES: Array[String] = ["Car", "Hoverbike", "Jetski", "Microlight", "Bicycle", "Motorbike"]
 ## How each drives unless resHandling says otherwise: game/player/handling/<this>.tres.
 const STR_HANDLING: Array[String] = ["car", "hoverbike", "jetski", "microlight", "bicycle", "motorbike"]
+const STR_BODIES: String = "coupe,cruiser_van,fastback,lifted_van,two_door,wagon,wedge,hoverbike,jetski,microlight,bicycle,motorbike,fat_sports,long_buggy,hauler,armoured_truck,crew_pickup,offroad_coupe,small_truck,armoured_carrier,six_wheel_van,rover_buggy,giant_camper,tiny_car,interceptor,open_buggy,salt_racer,armoured_coupe,long_hood,stretched_van,raised_camper,engine_racer,dragster,desert_hauler,tanker,big_wheel_bike,street_fat,scrambler,sleek_bike,light_bike,jet_bike,jet_pod"
 const STR_HANDLING_FOLDER: String = "res://game/player/handling/"
 ## intStripes: whatever the traffic or the player picks.
 const INT_ANY_STRIPES: int = -1
@@ -17,7 +25,7 @@ const INT_ANY_STRIPES: int = -1
 ## What it is called: "wedge".
 @export var strName: String = ""
 ## One of the kit's bodies (KitBodies, KitCraft), or the name of one of your own in user_models/scenes/kit/, "body_" left off.
-@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, "coupe,cruiser_van,fastback,lifted_van,two_door,wagon,wedge,hoverbike,jetski,microlight,bicycle,motorbike") var strBody: String = "two_door"
+@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, STR_BODIES) var strBody: String = "two_door"
 ## Raises the body over its wheels, metres.
 @export var fltLift: float = 0.0
 @export var arrFittings: Array[KitFitting] = []
@@ -45,6 +53,9 @@ const INT_ANY_STRIPES: int = -1
 ## The dark trim of the body and the parts.
 @export var bolOwnTrim: bool = false
 @export_color_no_alpha var colTrim: Color = Color(0.09, 0.09, 0.1)
+## The second colour, on the bodies that have one (KitCyber).
+@export var bolOwnSecond: bool = false
+@export_color_no_alpha var colSecond: Color = Color(0.82, 0.36, 0.06)
 ## Its headlights and light bars. The tail lights and indicators stay red and amber, unless a part has a colour of its own.
 @export var bolOwnLights: bool = false
 @export_color_no_alpha var colLights: Color = Color(1.0, 0.95, 0.82)
@@ -57,6 +68,10 @@ const INT_ANY_STRIPES: int = -1
 @export_group("In the traffic")
 ## One of yours (KitLibrary.STR_YOURS) joins the city's traffic with this on, if it drives as a car.
 @export var bolInTraffic: bool = false
+## How old it looks. The "Road vehicles" option picks by it.
+@export var intEra: Era = Era.OLD
+## Where the traffic has it.
+@export var intWhere: Where = Where.ANYWHERE
 ## How common it is, next to a saloon's 5.
 @export var fltCommon: float = 0.8
 ## Kilograms, for when it is hit.

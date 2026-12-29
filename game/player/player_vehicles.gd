@@ -1,0 +1,166 @@
+class_name PlayerVehicles
+extends RefCounted
+## The player's vehicles that come from the vehicle kit's cyberpunk set, one row each, in the order of CityPlayer.Mode from
+## INT_FIRST on: their recipe (game/kit/recipes/) and what is particular to driving them. The ten before them have their numbers
+## where they are used. How each drives is its recipe's handling (game/player/handling/), its price what its parts cost
+## (LoadoutSettings), and its room for pizzas is in game/loadout/loadout_settings.tres.
+##
+## To add one: a Mode at the end of CityPlayer's, its name in STR_NAMES and ARR_VEHICLES there, a row here, and its id in OwnModels
+## and in game/models/model_showroom.tscn.
+
+## The first CityPlayer.Mode that has a row here.
+const INT_FIRST: int = 10
+
+## recipe: the file in game/kit/recipes/. half: half its width and length, and tall: its height, metres. cam: the camera's distance, the
+## extra distance at speed, and how high it looks. minutes: flat out on a full tank. rough: made for bad ground, so a flood slows it less.
+## good: what it is good for, on the start screen.
+const ARR_ROWS: Array[Dictionary] = [
+	{"recipe": "long_buggy", "half": Vector2(1.25, 2.78), "tall": 1.9, "cam": Vector3(9.4, 4.4, 1.9), "minutes": 12.0, "rough": true,
+		"good": "A fast desert buggy: off-road and floods."},
+	{"recipe": "small_truck", "half": Vector2(1.08, 2.37), "tall": 2.6, "cam": Vector3(8.8, 3.6, 2.2), "minutes": 14.0, "rough": true,
+		"good": "Small and tough: kerbs, hills and floods."},
+	{"recipe": "six_wheel_van", "half": Vector2(1.1, 2.98), "tall": 2.9, "cam": Vector3(10.2, 3.6, 2.5), "minutes": 15.0, "rough": true,
+		"good": "Six wheels: goes nearly anywhere."},
+	{"recipe": "giant_camper", "half": Vector2(1.35, 2.98), "tall": 2.9, "cam": Vector3(10.8, 3.6, 2.6), "minutes": 18.0, "rough": true,
+		"good": "Slow and huge: rolls over nearly anything."},
+	{"recipe": "tiny_jet_car", "half": Vector2(1.02, 1.88), "tall": 1.9, "cam": Vector3(7.2, 5.6, 1.6), "minutes": 8.0,
+		"good": "Tiny and slow, until the boost lights its jet."},
+	{"recipe": "stretched_van", "half": Vector2(1.09, 3.16), "tall": 1.9, "cam": Vector3(10.0, 4.2, 1.9), "minutes": 12.0,
+		"good": "A low, fast van."},
+	{"recipe": "scrambler", "half": Vector2(0.42, 1.5), "tall": 1.4, "cam": Vector3(5.4, 3.2, 1.5), "minutes": 10.0, "rough": true,
+		"good": "A light motorbike for kerbs, hills and bad roads."},
+	{"recipe": "fat_tyre_bike", "half": Vector2(0.42, 1.55), "tall": 1.4, "cam": Vector3(5.6, 3.4, 1.5), "minutes": 10.0,
+		"good": "A steady motorbike that grips well."},
+	{"recipe": "big_wheel_bike", "half": Vector2(0.42, 1.48), "tall": 1.4, "cam": Vector3(5.8, 3.8, 1.5), "minutes": 9.0,
+		"good": "A big, fast motorbike that takes its time to turn."},
+	{"recipe": "sleek_bike", "half": Vector2(0.4, 1.36), "tall": 1.2, "cam": Vector3(5.6, 4.0, 1.4), "minutes": 9.0,
+		"good": "A quick motorbike that turns sharply."},
+	{"recipe": "light_bike", "half": Vector2(0.4, 1.37), "tall": 1.2, "cam": Vector3(5.8, 4.4, 1.4), "minutes": 8.0,
+		"good": "The fastest motorbike."},
+	{"recipe": "jet_bike", "half": Vector2(0.46, 1.74), "tall": 0.7, "cam": Vector3(6.6, 4.4, 1.0), "minutes": 9.0,
+		"good": "Hovers, over water too, and faster than the hoverbike."},
+	{"recipe": "jet_pod", "half": Vector2(0.4, 1.7), "tall": 0.7, "cam": Vector3(6.8, 5.0, 1.0), "minutes": 8.0,
+		"good": "Hovers, over water too. The fastest there is, and slow to turn."},
+]
+## A rider's weight, added to a bike's, kg.
+const FLT_RIDER: float = 80.0
+
+static var _arrRecipes: Array[VehicleRecipe] = []
+
+
+## Whether a CityPlayer.Mode is one of these.
+static func has(intMode: int) -> bool:
+	return intMode >= INT_FIRST and intMode < INT_FIRST + ARR_ROWS.size()
+
+
+static func recipe(intMode: int) -> VehicleRecipe:
+	if _arrRecipes.is_empty():
+		for dicRow: Dictionary in ARR_ROWS:
+			_arrRecipes.append(load("res://game/kit/recipes/%s.tres" % dicRow["recipe"]) as VehicleRecipe)
+	return _arrRecipes[intMode - INT_FIRST]
+
+
+static func is_car(intMode: int) -> bool:
+	return has(intMode) and recipe(intMode).intDrive == VehicleRecipe.Drive.CAR
+
+
+static func is_motorbike(intMode: int) -> bool:
+	return has(intMode) and recipe(intMode).intDrive == VehicleRecipe.Drive.MOTORBIKE
+
+
+static func is_hover(intMode: int) -> bool:
+	return has(intMode) and recipe(intMode).intDrive == VehicleRecipe.Drive.HOVERBIKE
+
+
+static func is_rough(intMode: int) -> bool:
+	return has(intMode) and bool(ARR_ROWS[intMode - INT_FIRST].get("rough", false))
+
+
+## A body to drive it with, set up but for its handling and model. cbWaterHeight: as HoverBikeController's.
+static func make_body(intMode: int, cbWaterHeight: Callable) -> Node3D:
+	if is_hover(intMode):
+		var nodHover: HoverBikeController = HoverBikeController.new()
+		nodHover.cbWaterHeight = cbWaterHeight
+		nodHover.vc3Size = Vector3(0.8, 0.8, half(intMode).y * 2.0)
+		return nodHover
+	var nodRolling: CarController = BicycleController.new() if is_motorbike(intMode) else CarController.new()
+	nodRolling.bolMakeCamera = false
+	nodRolling.bolPlayerControlled = false
+	nodRolling.bolUseOverride = true
+	nodRolling.fltWheelRadius = recipe(intMode).fltWheelRadius
+	return nodRolling
+
+
+## Half the width and length, metres.
+static func half(intMode: int) -> Vector2:
+	return ARR_ROWS[intMode - INT_FIRST]["half"]
+
+
+static func tall(intMode: int) -> float:
+	return ARR_ROWS[intMode - INT_FIRST]["tall"]
+
+
+static func camera(intMode: int) -> Vector3:
+	return ARR_ROWS[intMode - INT_FIRST]["cam"]
+
+
+static func minutes(intMode: int) -> float:
+	return ARR_ROWS[intMode - INT_FIRST]["minutes"]
+
+
+## "in the long buggy", "on the scrambler".
+static func aboard(intMode: int, strName: String) -> String:
+	return ("in the " if is_car(intMode) else "on the ") + strName
+
+
+static func good_for(intMode: int) -> String:
+	return ARR_ROWS[intMode - INT_FIRST]["good"]
+
+
+static func weight(intMode: int) -> float:
+	return recipe(intMode).fltWeight + (0.0 if is_car(intMode) else FLT_RIDER)
+
+
+## A round number for the end of its speed dial, km/h: past its speed with boost.
+static func dial_most(intMode: int) -> float:
+	var resDrives: VehicleHandling = recipe(intMode).handling()
+	return ceilf(float(resDrives.get("fltMaxSpeed")) * float(resDrives.get("fltBoostMultiplier")) * 3.6 / 40.0) * 40.0
+
+
+## How high its origin is over the ground its wheels stand on, metres: a hovering one's is its middle.
+static func _origin_up(intMode: int) -> float:
+	return tall(intMode) * 0.5 if is_hover(intMode) else 0.0
+
+
+## Where its engine smokes from after a crash, in its own frame, metres.
+static func engine_at(intMode: int) -> Vector3:
+	return Vector3(0.0, tall(intMode) * 0.55 - _origin_up(intMode), -half(intMode).y * 0.65 if is_car(intMode) else 0.0)
+
+
+## Around it at a garage, metres: how far out the spanners fly, and how high up.
+static func round_at(intMode: int) -> Vector2:
+	return half(intMode) + Vector2(0.8, 0.2)
+
+
+static func middle(intMode: int) -> float:
+	return maxf(tall(intMode) * 0.5 - _origin_up(intMode), 0.15)
+
+
+## Where its fuel cap is, on its right.
+static func tank_at(intMode: int) -> Vector3:
+	return Vector3(half(intMode).x * 0.9, tall(intMode) * 0.5 - _origin_up(intMode), half(intMode).y * 0.4)
+
+
+## Where the steam of the pizzas comes out if its model has no box to show.
+static func box_at(intMode: int) -> Vector3:
+	return Vector3(0.0, tall(intMode) - _origin_up(intMode) + 0.2, half(intMode).y * 0.25)
+
+
+## Its back wheels on the ground, for the water they throw up. None if it hovers.
+static func back_wheels(intMode: int) -> Array:
+	if is_hover(intMode):
+		return []
+	var vc2Half: Vector2 = half(intMode)
+	if is_motorbike(intMode):
+		return [Vector3(0.0, 0.08, vc2Half.y * 0.7 + 0.3)]
+	return [Vector3(-vc2Half.x * 0.86, 0.1, vc2Half.y * 0.7 + 0.3), Vector3(vc2Half.x * 0.86, 0.1, vc2Half.y * 0.7 + 0.3)]

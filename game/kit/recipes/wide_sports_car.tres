@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://game/kit/vehicle_recipe.gd" id="1_recipe"]
+[ext_resource type="Script" path="res://game/kit/kit_fitting.gd" id="2_fitting"]
+
+[sub_resource type="Resource" id="lamp_round_on_lamp"]
+script = ExtResource("2_fitting")
+strPart = "lamp_round"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="lamp_tail_on_tail"]
+script = ExtResource("2_fitting")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="indicator_on_indicator_front"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Front"
+
+[sub_resource type="Resource" id="indicator_on_indicator_back"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Back"
+
+[sub_resource type="Resource" id="mirror_on_mirror"]
+script = ExtResource("2_fitting")
+strPart = "mirror"
+strMount = "Mirror"
+
+[sub_resource type="Resource" id="antenna_on_antenna"]
+script = ExtResource("2_fitting")
+strPart = "antenna"
+strMount = "Antenna"
+
+[sub_resource type="Resource" id="engine_bare_on_engine"]
+script = ExtResource("2_fitting")
+strPart = "engine_bare"
+strMount = "Engine"
+vc3Scale = Vector3(1, 0.6, 0.8)
+
+[sub_resource type="Resource" id="wing_lip_on_wing"]
+script = ExtResource("2_fitting")
+strPart = "wing_lip"
+strMount = "Wing"
+
+[sub_resource type="Resource" id="lamps_roof_on_nose"]
+script = ExtResource("2_fitting")
+strPart = "lamps_roof"
+strMount = "Nose"
+vc3Offset = Vector3(0, -0.3, -0.14)
+vc3Scale = Vector3(0.9, 0.7, 0.6)
+
+[resource]
+script = ExtResource("1_recipe")
+strName = "wide sports car"
+strBody = "fat_sports"
+arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_round_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("antenna_on_antenna"), SubResource("engine_bare_on_engine"), SubResource("wing_lip_on_wing"), SubResource("lamps_roof_on_nose")])
+strWheel = "wheel_slick"
+fltWheelRadius = 0.37
+fltWheelWidth = 0.36
+fltBackRadius = 0.42
+fltBackWidth = 0.42
+bolOwnPaint = true
+colPaint = Color(0.84, 0.79, 0.66, 1)
+bolOwnSecond = true
+colSecond = Color(0.42, 0.11, 0.06, 1)
+bolOwnRims = true
+colRims = Color(0.42, 0.11, 0.06, 1)
+intStripes = 0
+intEra = 2
+fltCommon = 0.9
+fltWeight = 1250

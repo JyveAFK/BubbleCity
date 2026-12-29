@@ -10,14 +10,17 @@ const STR_YOURS: String = "res://game/kit/vehicles/"
 const STR_OTHERS: String = "Others"
 ## The groups in the editor's list, by how a part's name starts. Your own fit in by the same names.
 const DIC_GROUPS: Dictionary[String, String] = {
-	"body_": "Bodies", "wheel": "Wheels", "engine": "Engines", "exhaust": "Engines", "propeller": "Engines", "hover": "Engines",
-	"lamp": "Lights", "light": "Lights", "indicator": "Lights", "glow": "Lights", "rack": "Racks and roof", "slats": "Racks and roof", "porthole": "Racks and roof",
-	"wing": "Wings and scoops", "scoop": "Wings and scoops", "sail": "Wings and scoops", "bumper": "Front and back", "fairing": "Front and back", "cowl": "Front and back",
+	"body_": "Bodies", "wheel": "Wheels", "engine": "Engines", "exhaust": "Engines", "stacks": "Engines", "tank": "Engines", "propeller": "Engines", "hover": "Engines",
+	"lamp": "Lights", "light": "Lights", "indicator": "Lights", "glow": "Lights", "beacons": "Lights", "rack": "Racks and roof", "slats": "Racks and roof", "porthole": "Racks and roof",
+	"antenna": "Racks and roof", "cases": "Racks and roof", "jerrycans": "Racks and roof", "spare": "Racks and roof", "roll": "Racks and roof", "turret": "Racks and roof",
+	"wing": "Wings and scoops", "scoop": "Wings and scoops", "sail": "Wings and scoops", "fin": "Wings and scoops", "bull": "Front and back", "bumper": "Front and back", "fairing": "Front and back", "cowl": "Front and back",
 	"mirror": "Front and back", "seat": "Seats and bars", "saddle": "Seats and bars", "handlebars": "Seats and bars",
 }
 const STR_GROUPS: Array[String] = ["Bodies", "Wheels", "Engines", "Lights", "Racks and roof", "Wings and scoops", "Front and back", "Seats and bars", STR_OTHERS]
 ## The mounts a new part goes on, by how its name starts: the first the body has that is still empty.
 const DIC_MOUNTS: Dictionary[String, String] = {
+	"antenna": "Antenna,Roof", "beacons": "Roof,Roof_Front", "bull": "Bumper_Front", "cases": "Rack,Bed", "fin": "Fin,Wing", "jerrycans": "Bed,Rack", "lamps_roof": "Roof_Front,Nose",
+	"roll": "Cage", "spare": "Bed,Rack", "stacks": "Exhaust", "tank_big": "Tank", "tank": "Side", "turret": "Roof", "engine_turbine": "Side,Engine",
 	"bumper": "Bumper_Front,Bumper_Back", "engine": "Engine", "exhaust": "Exhaust,Side", "propeller": "Propeller", "hover": "Pad_Front,Pad_Back",
 	"indicator": "Indicator_Front,Indicator_Back", "lamp_tail": "Tail", "lamp": "Lamp", "light": "Roof_Front,Hood,Nose", "glow": "Glow,Side", "mirror": "Mirror",
 	"porthole": "Porthole", "rack": "Rack", "slats": "Back_Window", "scoop_hood": "Hood,Roof", "scoop": "Side", "wing": "Wing", "sail": "Sail",

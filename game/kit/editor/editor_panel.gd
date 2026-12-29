@@ -20,6 +20,8 @@ var nodHandling: OptionButton
 var arrHandling: Array[VehicleHandling] = []
 var nodLift: SpinBox
 var nodTraffic: CheckBox
+var nodEra: OptionButton
+var nodWhere: OptionButton
 var nodCommon: SpinBox
 var nodWeight: SpinBox
 var nodSize: Label
@@ -183,6 +185,14 @@ func _make_vehicle(nodColumn: VBoxContainer) -> void:
 			nodEditor.resRecipe.bolInTraffic = bolOn
 			nodEditor.changed("", true))
 	nodColumn.add_child(nodTraffic)
+	nodEra = Ui.options(VehicleRecipe.STR_ERAS, 0, func(intIndex: int) -> void:
+		nodEditor.resRecipe.intEra = intIndex as VehicleRecipe.Era
+		nodEditor.changed("", true))
+	nodColumn.add_child(row("Looks", nodEra, FLT_LABEL))
+	nodWhere = Ui.options(VehicleRecipe.STR_WHERES, 0, func(intIndex: int) -> void:
+		nodEditor.resRecipe.intWhere = intIndex as VehicleRecipe.Where
+		nodEditor.changed("", true))
+	nodColumn.add_child(row("Drives", nodWhere, FLT_LABEL))
 	nodCommon = _number(nodColumn, "How common", spin(0.0, 10.0, 0.05, "(saloon 5)"), func(fltValue: float) -> void: nodEditor.resRecipe.fltCommon = fltValue, true)
 	nodWeight = _number(nodColumn, "Weight", spin(50.0, 20000.0, 10.0, "kg"), func(fltValue: float) -> void: nodEditor.resRecipe.fltWeight = fltValue, true)
 
@@ -257,14 +267,15 @@ func _make_part(nodColumn: VBoxContainer) -> void:
 
 
 func _make_colours(nodColumn: VBoxContainer) -> void:
-	for arrColour: Array in [["Paint", "bolOwnPaint", "colPaint"], ["Trim", "bolOwnTrim", "colTrim"], ["Headlights", "bolOwnLights", "colLights"], ["Wheel rims", "bolOwnRims", "colRims"]]:
+	for arrColour: Array in [["Paint", "bolOwnPaint", "colPaint"], ["Trim", "bolOwnTrim", "colTrim"], ["Headlights", "bolOwnLights", "colLights"], ["Wheel rims", "bolOwnRims", "colRims"],
+			["Second colour", "bolOwnSecond", "colSecond"]]:
 		var nodColour: Colour = Colour.new(arrColour[0], func(bolOwn: bool, colPicked: Color) -> void:
 			nodEditor.resRecipe.set(arrColour[1], bolOwn)
 			nodEditor.resRecipe.set(arrColour[2], colPicked)
 			nodEditor.changed(arrColour[0]))
 		arrColours.append(nodColour)
 		nodColumn.add_child(nodColour)
-	_note(nodColumn, "Paint as it comes is white, black or olive in the traffic. One part's colour is under Part.")
+	_note(nodColumn, "Paint as it comes is white, black or olive in the traffic. One part's colour is under Part. The second colour is on the cyberpunk bodies.")
 	nodColumn.add_child(HSeparator.new())
 	var arrStripes: Array[String] = ["As the traffic picks"]
 	for intI: int in range(CarStripes.STR_NAMES.size()):
@@ -308,6 +319,8 @@ func refresh() -> void:
 	nodTraffic.disabled = not bolCar
 	nodTraffic.text = "In the city's traffic, once saved" if bolCar else "Not for the traffic: only cars drive there"
 	nodTraffic.button_pressed = resRecipe.bolInTraffic and bolCar
+	nodEra.selected = resRecipe.intEra
+	nodWhere.selected = resRecipe.intWhere
 	nodCommon.value = resRecipe.fltCommon
 	nodWeight.value = resRecipe.fltWeight
 	_fill_part(resRecipe)
@@ -315,6 +328,7 @@ func refresh() -> void:
 	arrColours[1].fill(resRecipe.bolOwnTrim, resRecipe.colTrim)
 	arrColours[2].fill(resRecipe.bolOwnLights, resRecipe.colLights)
 	arrColours[3].fill(resRecipe.bolOwnRims, resRecipe.colRims)
+	arrColours[4].fill(resRecipe.bolOwnSecond, resRecipe.colSecond)
 	nodStripes.selected = resRecipe.intStripes + 1
 	bolFilling = false
 

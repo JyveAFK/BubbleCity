@@ -2,9 +2,10 @@ class_name StartScreen
 extends Control
 ## The start of a shift, with the game paused: pick a vehicle, then one of its loadouts, and go. The
 ## ones from last time are picked already, so one press starts. "Configure" changes what the loadout
-## has fitted (box, engine part, gadget), and buys them; "Trinkets" is where you put on what you wear (CourierTrinkets). The coupe, the wedge, the big van and the 4WD van are shown from the side
-## (StripesPreview), and a button changes their stripes. A vehicle you don't have yet shows what it costs.
-## What is yours is in CourierKit. World opens it when a game begins, and after the break (BreakScreen).
+## has fitted (box, engine part, gadget), and buys them; "Trinkets" is where you
+## put on what you wear (CourierTrinkets). The coupe and those after it are shown from the side
+## (StripesPreview); for the coupe, the wedge, the big van and the 4WD van a button changes their stripes. A vehicle you
+## don't have yet shows what it costs. What is yours is in CourierKit. World opens it when a game begins, and after the break (BreakScreen).
 ##
 ## The one picked has a star before its name.
 
@@ -20,11 +21,11 @@ const FLT_RIGHT: float = 710.0
 const STR_PICKED: String = "* "
 ## As wide as STR_PICKED, for the others.
 const STR_NOT_PICKED: String = "   "
-## How you go, by CityPlayer.Mode, for the start button.
+## How you go, by CityPlayer.Mode, for the start button. The rest are in PlayerVehicles, here and below.
 const STR_ON: Array[String] = ["on foot", "on the bicycle", "on the hoverbike", "in the car", "with the jetski", "in the microlight",
 	"in the coupe", "in the wedge", "in the big van", "in the 4WD van"]
 ## What each is good for, by CityPlayer.Mode, "" for the ones that need no words.
-const STR_GOOD_FOR: Array[String] = ["", "", "", "", "", "", "A quicker car.", "The fastest there is, with little room.",
+const STR_GOOD_FOR: Array[String] = ["", "", "", "", "", "", "A quicker car.", "The fastest car, with little room.",
 	"Slower, with the most room.", "Off-road: hills, kerbs and floods."]
 const FLT_LIST: float = 414.0
 ## The list on the right while configuring, or picking trinkets.
@@ -225,9 +226,9 @@ func _refresh() -> void:
 	var intStripes: int = objKit.stripes(intShown)
 	# A whole model of yours keeps its looks.
 	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown])
-	nodPreview.visible = bolStriped
-	if bolStriped:
-		nodPreview.open(intShown, intStripes)
+	nodPreview.visible = bolStriped or (PlayerVehicles.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.STR_PLAYER_IDS[intShown]))
+	if nodPreview.visible:
+		nodPreview.open(intShown, intStripes if bolStriped else 0)
 	nodStripes.visible = bolStriped and bolMine
 	nodStripes.text = "%sStripes %d of %d:  %s, %s" % [STR_NOT_PICKED, intStripes + 1, CarStripes.STR_NAMES.size(), CarStripes.STR_NAMES[intStripes], CarStripes.STR_SHAPES[intStripes]]
 	var intPicked: int = objKit.dicPicked[intShown]
@@ -316,7 +317,7 @@ func _state_of(intWhich: int) -> String:
 func _about(bolMine: bool) -> String:
 	var intExtra: int = objKit.resSettings.extra(intShown)
 	var strRoom: String = " Room for %d %s than the box holds." % [absi(intExtra), "more" if intExtra > 0 else "fewer"] if intExtra != 0 else ""
-	return ("%s%s\n%s" % [STR_GOOD_FOR[intShown], strRoom, _terms(bolMine)]).strip_edges()
+	return ("%s%s\n%s" % [PlayerVehicles.good_for(intShown) if PlayerVehicles.has(intShown) else STR_GOOD_FOR[intShown], strRoom, _terms(bolMine)]).strip_edges()
 
 
 ## Whose it is, and where its orders come from.
@@ -351,7 +352,7 @@ func _name_go() -> void:
 	elif not nodHome.bolSearched:
 		nodGo.text = "Finding your pizza place..."
 	else:
-		nodGo.text = "Start %s" % STR_ON[intShown]
+		nodGo.text = "Start %s" % (PlayerVehicles.aboard(intShown, CityPlayer.STR_NAMES[intShown]) if PlayerVehicles.has(intShown) else STR_ON[intShown])
 
 
 # ---------------------------------------------------------------- the buttons

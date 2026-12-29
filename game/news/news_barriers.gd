@@ -3,9 +3,10 @@ extends Node3D
 ## Puts up what the news stands on the roads (CityNews, NewsClosure), with a sign that says what it is: barriers
 ## across both ends of a closed road; one row across the streets into a lockdown, with a gap at each kerb
 ## that a bike fits through; and police checkpoints, which have those gaps too, an arm for each way that goes
-## up for a car once it has waited, and a police car beside it. They are solid, and high enough that nothing
-## hops over. The barriers are the streets' own (StreetKinds.BARRIER) and the police car is the traffic's, so
-## your models of them show here too.
+## up for a car once it has waited, and a police car or an armoured truck beside it. They are solid, and high enough that nothing
+## hops over. Some lockdown rows have an armoured carrier behind them. The barriers are the streets' own (StreetKinds.BARRIER)
+## and the police vehicles are the traffic's, so your models of them show here too. The options card's "Road vehicles"
+## decides on the armoured ones: always there with futuristic vehicles, at about half with a mix, never otherwise.
 ##
 ## A police pass (VehicleUpgrade) has the arms lifted as you come, and the corporate lanyard (Trinket) has a lockdown's row
 ## taken away while you are near it.
@@ -43,7 +44,10 @@ var dicStanding: Dictionary[NewsClosure, Array] = {}
 var matBoard: StandardMaterial3D
 ## The arms' stripes: the light ones and the dark ones.
 var arrArmMats: Array[StandardMaterial3D] = []
-var mshPolice: Mesh = null
+## The police vehicles by TrafficModels.Kind, made when first wanted, and their materials.
+var dicPolice: Dictionary[int, Mesh] = {}
+var matCar: ShaderMaterial
+var matPool: ShaderMaterial
 ## The checkpoint you are waiting at, how long for, seconds, and the one you have been told about.
 var objWaiting: NewsClosure = null
 var fltWaited: float = 0.0
@@ -71,9 +75,9 @@ func _ready() -> void:
 		matStripe.emission = colStripe
 		matStripe.emission_energy_multiplier = 0.4
 		arrArmMats.append(WebLooks.solid(matStripe))
-	var matPool: ShaderMaterial = ShaderMaterial.new()
+	matPool = ShaderMaterial.new()
 	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
-	mshPolice = OwnModels.traffic(TrafficModels.Kind.POLICE, TrafficDraw.make_car_material(), matPool)
+	matCar = TrafficDraw.make_car_material()
 	var objSample: NewsClosure = NewsClosure.new()
 	objSample.intKind = NewsClosure.Kind.CHECK
 	var nodSample: Node3D = _make(objSample)
@@ -244,6 +248,8 @@ func _make(objClosure: NewsClosure) -> Node3D:
 		_add_board(nodMiddle, objClosure.strSign, 0.0)
 		if objClosure.bolFires:
 			_add_fires(nodMiddle, fltOut)
+		if _is_armoured(objClosure):
+			_add_police(nodOut, TrafficModels.Kind.ARMOURED_CARRIER, fltHalf + fltPavement * 0.5)
 		return nodOut
 	for intArm: int in range(2):
 		# Local x runs to the left of the closure's way.
@@ -253,7 +259,7 @@ func _make(objClosure: NewsClosure) -> Node3D:
 		pckEnds.sort()
 		_add_solid(nodOut, "Solid%d" % intArm, pckEnds[0], pckEnds[1])
 	_add_board(nodOut, objClosure.strSign, 0.9)
-	_add_police(nodOut, fltHalf + fltPavement * 0.5)
+	_add_police(nodOut, TrafficModels.Kind.ARMOURED_TRUCK if _is_armoured(objClosure) else TrafficModels.Kind.POLICE, fltHalf + fltPavement * 0.5)
 	return nodOut
 
 
@@ -359,10 +365,19 @@ func _add_board(nodOut: Node3D, strSays: String, fltUp: float) -> void:
 		nodOut.add_child(nodText)
 
 
-## A police car on the pavement behind the barrier, its lights flashing.
-func _add_police(nodOut: Node3D, fltAside: float) -> void:
-	var mmsCar: MultiMesh = TrafficDraw.make_copies(mshPolice, 1)
-	var vc3Size: Vector3 = TrafficModels.size_of(TrafficModels.Kind.POLICE)
+## Whether an armoured vehicle stands here: the same every time you come back.
+static func _is_armoured(objClosure: NewsClosure) -> bool:
+	if GameSettings.intVehicleEra == 0:
+		return absi(int(objClosure.fltX) + int(objClosure.fltZ)) % 2 == 0
+	return GameSettings.intVehicleEra - 1 == VehicleRecipe.Era.FUTURISTIC
+
+
+## A police vehicle on the pavement behind the barrier, its lights flashing.
+func _add_police(nodOut: Node3D, intKind: int, fltAside: float) -> void:
+	if not dicPolice.has(intKind):
+		dicPolice[intKind] = OwnModels.traffic(intKind, matCar, matPool)
+	var mmsCar: MultiMesh = TrafficDraw.make_copies(dicPolice[intKind], 1)
+	var vc3Size: Vector3 = TrafficModels.size_of(intKind)
 	mmsCar.set_instance_transform(0, Transform3D())
 	mmsCar.set_instance_custom_data(0, Color(1.0, 8.0, 1.0, 0.0)) # White paint, blue lights: see TrafficDraw._lamps.
 	var nodCar: MultiMeshInstance3D = MultiMeshInstance3D.new()

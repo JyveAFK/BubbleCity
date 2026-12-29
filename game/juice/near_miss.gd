@@ -93,7 +93,7 @@ func _gap(objCar: TrafficCar, vc2To: Vector2) -> float:
 	var vc2Side: Vector2 = Vector2(-vc2Nose.y, vc2Nose.x)
 	var vc3Z: Vector3 = nodPlayer.body().global_basis.z
 	var vc2Yours: Vector2 = Vector2(vc3Z.x, vc3Z.z).normalized()
-	var vc2Half: Vector2 = ARR_HALF[nodPlayer.intMode]
+	var vc2Half: Vector2 = PlayerVehicles.half(nodPlayer.intMode) if PlayerVehicles.has(nodPlayer.intMode) else ARR_HALF[nodPlayer.intMode]
 	# How far you reach across the car and along it, the way you are turned.
 	var fltTurn: float = absf(vc2Yours.dot(vc2Nose))
 	var fltAcross: float = absf(vc2Yours.dot(vc2Side))

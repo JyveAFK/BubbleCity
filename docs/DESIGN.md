@@ -1622,7 +1622,47 @@ without real names or logos.
 - **The kit** (`game/kit/`): a vehicle is a recipe (`recipes/*.tres`): a body, wheels, and parts on the body's named mounts (Engine, Roof, Wing,
   Mirror...). Change one in the Inspector, or duplicate it for a new kind of car and add it to "More vehicles" in `traffic_settings.tres`. Any part can
   be your own model, and so can new ones: docs/OWN_MODELS.md. All of a recipe is joined into one mesh while loading, so each kind is
-  still drawn in one go. Up to four axles, or two wheels in line; the back wheels can differ from the front ones. `engine_block` and `light_bar` are in the kit but on none of the seven.
+  still drawn in one go. Up to four axles, or two wheels in line; the back wheels can differ from the front ones.
+
+### The cyberpunk vehicles and the era option (as built)
+
+Jyve's go 2026-12-29 ("add the editor first, so can create the 30 cyberpunk vehicles, and add the era options"); tested in Godot in the cloud. From Jyve's 30
+pictures, without real names or logos. All 30 are recipes of the kit, with 20 new parts (three of them wheels) besides their bodies, and open in the vehicle editor.
+
+- **Every kind has an era**: old (the seven striped ones), contemporary (saloon, van, bus and the like) or futuristic (these 30). The option
+  **Road vehicles** picks: Mixed (the usual), Old, Contemporary or Futuristic. It changes the traffic at once as cars come and go, never what
+  you own or can buy. Buses run in every era. If a band's own vehicles (racers, say) have none of the era, it takes the era's ordinary ones. Police
+  always have a car to chase in: the interceptor in Futuristic, either in Mixed.
+- **City traffic** (any road): wide sports car, crew pickup, off-road coupe, tiny jet car, long hood car, stretched van.
+- **Highways only** (Jyve, 2026-12-29: the larger trucks are too big for the streets): the hauler and the tanker. They keep off exits, and fade out where
+  the loaded highway ends. In Mixed they are half of the highway's big trucks, in Futuristic all.
+- **Outside the city only**: long buggy, small truck, six wheel van, giant camper, rover buggy, open buggy, salt racer, armoured coupe, raised camper, desert
+  hauler. They drive on the highways there and on the villages' 6.5 m lanes, which had no traffic before.
+- **Only with a band**: engine racer and dragster (street racers), interceptor (police).
+- **Police checkpoints and lockdowns** (News): an armoured truck instead of the police car, and an armoured carrier behind a lockdown's row. Always in
+  Futuristic, at about half in Mixed, never otherwise.
+- **Yours to buy**, 13 of them (`PlayerVehicles`). Prices are what their parts cost; all the numbers are first guesses:
+
+| | Credits | Top speed, with boost | Room | |
+| --- | --- | --- | --- | --- |
+| Long buggy | 2800 | 122 km/h, 165 | as the box | desert buggy, grips and climbs kerbs, fast through floods |
+| Small truck | 1500 | 86 km/h, 121 | 1 more | tough, kerbs and floods |
+| Six wheel van | 2400 | 94 km/h, 122 | 2 more | goes nearly anywhere |
+| Giant camper | 3600 | 83 km/h, 112 | 3 more | highest kerbs, the slowest |
+| Tiny jet car | 1700 | 90 km/h, 198 | 1 fewer | the boost more than doubles its speed, and empties the tank soonest |
+| Stretched van | 2200 | 119 km/h, 166 | 2 more | low and fast |
+| Scrambler | 1100 | 119 km/h, 166 | as the box | kerbs and bad roads |
+| Fat tyre bike | 1400 | 126 km/h, 176 | as the box | grips best of the motorbikes |
+| Big wheel bike | 2600 | 144 km/h, 202 | as the box | slow to turn |
+| Sleek bike | 3200 | 151 km/h, 219 | as the box | turns sharply |
+| Light bike | 4500 | 166 km/h, 248 | as the box | the fastest motorbike |
+| Jet bike | 3800 | 173 km/h, 294 | as the box | hovers, over water too |
+| Jet pod | 5200 | 194 km/h, 311 | as the box | the same, faster and slower to turn |
+
+  Motorbikes drive on the bicycle's controller, the jets on the hoverbike's. Motorbikes and jets may go down into the sewers, but none of the 13 onto the train.
+  Each wears its own paint, so no faction stripes. The start screen shows them from the side. The phone lists only those you have. A vehicle's body is
+  made the first time you want it, which keeps loading short; the traffic's 23 new shapes add about half a second to loading (in the cloud).
+- **Two-tone paint**: a recipe has a second colour, for the parts of a body made for it.
 
 ### The vehicle editor (as built)
 
