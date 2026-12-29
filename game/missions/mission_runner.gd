@@ -47,6 +47,11 @@ const FLT_SHIFT_LEAST: float = 240.0
 ## This many seconds more to fetch something, and a job's news lasts this much longer than its time.
 const FLT_FETCH_MORE: float = 30.0
 const FLT_AFTER: float = 30.0
+## One of this many of the nearest villages is picked. A door is this far in front of a house's middle, and where a village has to be made
+## up for by doors in the city they are within this far of the first, metres.
+const INT_VILLAGES: int = 2
+const FLT_HOUSE_FRONT: float = 5.0
+const FLT_TOGETHER: float = 400.0
 ## Touches lighter than a crash hurt what you carry this much, percent, for each metre a second that stopped you, up to that many; only
 ## with a Mission.fltCargoDamage over 1, and no more often than this, seconds.
 const FLT_TOUCH: float = 1.0
@@ -399,6 +404,8 @@ func _take_back(bolNow: bool) -> void:
 		return
 	objKit.arrLent.erase(intLent)
 	if nodPlayer.intMode != intLent:
+		if not objKit.arrVehicles.has(intLent):
+			objKit.unpaint(intLent)
 		nodPlayer._put_away(intLent)
 		intLent = Mission.INT_NO_VEHICLE
 
@@ -444,10 +451,11 @@ func _lend() -> void:
 		nodPlayer.lend(resMission.lent_recipe())
 	objKit.arrLent.append(intLent)
 	if objPlan.intAsker >= 0:
-		objKit.dicLiveries[intLent] = objPlan.intAsker
+		objKit.paint(intLent, objPlan.intAsker)
 	else:
 		objKit.dicLiveries.erase(intLent)
 	nodPlayer.wear_liveries()
+	nodPlayer.wear_stripes()
 	nodWear.fill(intLent, 1.0)
 	nodWear.mend(intLent, 100.0)
 
@@ -618,14 +626,17 @@ func _keep() -> String:
 	objKit.arrLent.erase(intVehicle)
 	if intLent == intVehicle:
 		intLent = Mission.INT_NO_VEHICLE
+	var strYours: String = "your %s is" % CityPlayer.STR_NAMES[intVehicle]
 	if not objKit.arrVehicles.has(intVehicle):
 		objKit.arrVehicles.append(intVehicle)
+		strYours = "the %s is yours to keep," % CityPlayer.STR_NAMES[intVehicle]
 	print("[MissionRunner] Earned the %s" % CityPlayer.STR_NAMES[intVehicle])
 	if objPlan.intAsker < 0:
 		return "the %s is yours to keep" % CityPlayer.STR_NAMES[intVehicle]
-	objKit.dicLiveries[intVehicle] = objPlan.intAsker
+	objKit.paint(intVehicle, objPlan.intAsker)
 	nodPlayer.wear_liveries()
-	return "the %s is yours to keep, in the colours of the %s" % [CityPlayer.STR_NAMES[intVehicle], CityFactions.STR_NAMES[objPlan.intAsker]]
+	nodPlayer.wear_stripes()
+	return "%s in the colours of the %s" % [strYours, CityFactions.STR_NAMES[objPlan.intAsker]]
 
 
 ## It is over, one way or another, and this is said about it.
@@ -705,7 +716,7 @@ func is_open(resMission: Mission) -> bool:
 func is_wanted(resMission: Mission) -> bool:
 	if resMission.lends() and (objKit.arrLent.has(resMission.intLend) or nodPlayer.intMode == CityPlayer.Mode.LENT):
 		return false
-	if resMission.intKeep != Mission.INT_NO_VEHICLE and objKit.owns(resMission.intKeep):
+	if resMission.intKeep != Mission.INT_NO_VEHICLE and not objKit.can_earn(resMission.intKeep):
 		return false
 	var resTrinket: Trinket = objKit.objTrinkets.resSettings.by_id(resMission.strTrinket) if resMission.strTrinket != "" else null
 	return resTrinket == null or resTrinket.bolOneEach or not objKit.objTrinkets.arrEarned.has(resTrinket.strId)
@@ -827,6 +838,8 @@ func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
 		fltFar = _crow(arrAt, [objOut.objMiddle.fltX, objOut.objMiddle.fltZ]) * FLT_DETOUR
 	elif resMission.intWhere == Mission.Where.NEAR:
 		fltFar = _find_near(objSearch, objOut, arrAt)
+	elif resMission.intWhere == Mission.Where.VILLAGE:
+		fltFar = _find_village(objSearch, objOut, arrAt)
 	else:
 		fltFar = _find_stops(objSearch, objOut, arrAt)
 	if fltFar < 0.0 or (resMission.intJob == Mission.Job.DELIVER and objOut.arrStops.size() < mini(resMission.intEnough, resMission.intStops)):
@@ -916,6 +929,66 @@ func _find_near(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float:
 		if objOne != null:
 			objOut.arrStops.append(objOne)
 	return _put_in_order(objOut, arrAt, func(arrFrom: Array[float], objTo: CityAddresses.Address) -> float: return _road(objSearch, arrFrom, objTo))
+
+
+## Houses in one of the nearest villages, or doors a long way off in the city where there is none, and about how far it is there and
+## round them; below 0 if there is nothing.
+func _find_village(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float:
+	var resMission: Mission = objOut.resMission
+	objOut.intWhere = Mission.Where.NEAR
+	var arrVillages: Array[Vector3] = objLayout.objCountry.villages_near(arrAt[0], arrAt[1], resMission.fltVillageFar)
+	if not arrVillages.is_empty():
+		var vc3Village: Vector3 = arrVillages[objSearch.objRandom.randi() % mini(arrVillages.size(), INT_VILLAGES)]
+		var strName: String = CityNames.district_name(CitySettings.hash_ints([objLayout.intLayoutSeed, roundi(vc3Village.x), roundi(vc3Village.y)]))
+		var arrHouses: Array[CityAddresses.Address] = _houses(objSearch, vc3Village, strName, maxi(CityFactions.ARR_OF_PEOPLE.find(objOut.intAsker), 0))
+		while not arrHouses.is_empty() and objOut.arrStops.size() < resMission.intStops:
+			var objHouse: CityAddresses.Address = arrHouses.pop_at(objSearch.objRandom.randi() % arrHouses.size())
+			if _is_apart(objHouse, objOut.arrStops):
+				objOut.arrStops.append(objHouse)
+		if objOut.arrStops.size() >= resMission.intEnough:
+			objOut.strPlace = strName
+		else:
+			objOut.arrStops.clear()
+	if objOut.arrStops.is_empty():
+		# Their own people first, here too.
+		for bolOwn: bool in [true, false]:
+			var objFirst: CityAddresses.Address = _door(objSearch, arrAt, resMission.vc2ToFar, [],
+				func(objDoor: CityAddresses.Address) -> bool: return not bolOwn or CityFactions.of_people(objDoor.intPeople) == objOut.intAsker)
+			if objFirst != null:
+				objOut.arrStops.append(objFirst)
+				break
+		while not objOut.arrStops.is_empty() and objOut.arrStops.size() < resMission.intStops:
+			var objNext: CityAddresses.Address = _door(objSearch, [objOut.arrStops[0].fltX, objOut.arrStops[0].fltZ], Vector2(FLT_APART, FLT_TOGETHER), objOut.arrStops,
+				func(_objDoor: CityAddresses.Address) -> bool: return true)
+			if objNext == null:
+				break
+			objOut.arrStops.append(objNext)
+	return _put_in_order(objOut, arrAt, func(arrFrom: Array[float], objTo: CityAddresses.Address) -> float: return _crow(arrFrom, [objTo.fltX, objTo.fltZ]) * FLT_DETOUR)
+
+
+## The front doors of a village's cottages and farms.
+func _houses(objSearch: Search, vc3Village: Vector3, strName: String, intPeople: int) -> Array[CityAddresses.Address]:
+	var arrOut: Array[CityAddresses.Address] = []
+	var fltReach: float = objLayout.objRegion.resPreset.fltVillageSize * CityVillages.FLT_REACH
+	var arrCells: Array[Vector2i] = []
+	for intZ: int in range(-2, 3):
+		for intX: int in range(-2, 3):
+			var vc2iCell: Vector2i = objLayout.cell_at(vc3Village.x + float(intX) * fltReach * 0.5, vc3Village.y + float(intZ) * fltReach * 0.5)
+			if not arrCells.has(vc2iCell):
+				arrCells.append(vc2iCell)
+	for vc2iCell: Vector2i in arrCells:
+		var objData: CityCellData = _data(objSearch, vc2iCell)
+		for objHouse: CityCellData.RuralBuilding in objData.arrRural:
+			if objHouse.intKind != CityCellData.RuralKind.COTTAGE and objHouse.intKind != CityCellData.RuralKind.FARMHOUSE:
+				continue
+			var vc2Front: Vector2 = Vector2(sin(objHouse.fltAngle), cos(objHouse.fltAngle))
+			var objDoor: CityAddresses.Address = _spot("", objData, objHouse.vc2Position + vc2Front * FLT_HOUSE_FRONT, 0.0, intPeople)
+			if Vector2(objDoor.fltX - vc3Village.x, objDoor.fltZ - vc3Village.y).length() > fltReach:
+				continue
+			objDoor.vc2Out = vc2Front
+			arrOut.append(objDoor)
+			objDoor.strAddress = "%s %d in %s" % ["Cottage" if objHouse.intKind == CityCellData.RuralKind.COTTAGE else "Farmhouse", arrOut.size(), strName]
+	return arrOut
 
 
 ## Stops in the area, and about how far it is round them.
@@ -1052,6 +1125,14 @@ static func _spot(strCalled: String, objData: CityCellData, vc2At: Vector2, fltR
 	return objOut
 
 
+## What has to be left of the shift to be asked, seconds. A vehicle that is lent by phone goes back at the end of the shift, so there has
+## to be time for all of it; another job by phone just goes on.
+func _shift_needed(objNew: Plan) -> float:
+	if not bolPhone:
+		return objNew.fltLimit * 0.5 + 60.0
+	return objNew.fltFetch + objNew.fltLimit if objNew.resMission.lends() else 0.0
+
+
 ## The worker is done: asks you.
 func _show(objNew: Plan) -> void:
 	if objNew == null:
@@ -1059,7 +1140,7 @@ func _show(objNew: Plan) -> void:
 		nowhere.emit()
 		return
 	if intState != State.NONE or nodClock.bolWaiting or (objNew.objNews != null and not objNew.objNews.is_on()) \
-			or (not bolPhone and not MissionTry.is_on() and nodClock.shift_left() < objNew.fltLimit * 0.5 + 60.0):
+			or (not MissionTry.is_on() and nodClock.shift_left() < _shift_needed(objNew)):
 		fltNext = FLT_NONE
 		return
 	objPlan = objNew

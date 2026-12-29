@@ -1,7 +1,7 @@
 class_name PlayerVehicles
 extends RefCounted
-## The player's vehicles that come from the vehicle kit's cyberpunk set, one row each, in the order of CityPlayer.Mode from
-## INT_FIRST on: their recipe (game/kit/recipes/) and what is particular to driving them. The ten before them have their numbers
+## The player's vehicles that come from the vehicle kit's cyberpunk set, and the hearse, one row each, in the order of CityPlayer.Mode from
+## INT_FIRST on (LENT has none here): their recipe (game/kit/recipes/) and what is particular to driving them. The ten before them have their numbers
 ## where they are used. How each drives is its recipe's handling (game/player/handling/), its price what its parts cost
 ## (LoadoutSettings), and its room for pizzas is in game/loadout/loadout_settings.tres.
 ##
@@ -41,6 +41,8 @@ const ARR_ROWS: Array[Dictionary] = [
 		"good": "Hovers, over water too, and faster than the hoverbike."},
 	{"recipe": "jet_pod", "half": Vector2(0.4, 1.7), "tall": 0.7, "cam": Vector3(6.8, 5.0, 1.0), "minutes": 8.0,
 		"good": "Hovers, over water too. The fastest there is, and slow to turn."},
+	{"recipe": "hearse", "half": Vector2(1.0, 3.02), "tall": 1.95, "cam": Vector3(9.8, 4.0, 2.0), "minutes": 14.0,
+		"good": "Long, smooth and warm: pizzas hardly cool in it."},
 ]
 ## A rider's weight, added to a bike's, kg.
 const FLT_RIDER: float = 80.0
@@ -54,11 +56,18 @@ static var _arrRecipes: Array[VehicleRecipe] = []
 
 ## Whether a CityPlayer.Mode is one of these.
 static func has(intMode: int) -> bool:
-	return (intMode >= INT_FIRST and intMode < INT_FIRST + ARR_ROWS.size()) or (intMode == CityPlayer.Mode.LENT and resLent != null)
+	if intMode == CityPlayer.Mode.LENT:
+		return resLent != null
+	return intMode >= INT_FIRST and _index(intMode) < ARR_ROWS.size()
+
+
+## Which row is whose: LENT, which has none, is in the middle.
+static func _index(intMode: int) -> int:
+	return intMode - INT_FIRST - (1 if intMode > CityPlayer.Mode.LENT else 0)
 
 
 static func _row(intMode: int) -> Dictionary:
-	return dicLent if intMode == CityPlayer.Mode.LENT else ARR_ROWS[intMode - INT_FIRST]
+	return dicLent if intMode == CityPlayer.Mode.LENT else ARR_ROWS[_index(intMode)]
 
 
 ## Whether one from the vehicle editor can be lent: those for the water and the air have only the game's own.
@@ -84,7 +93,7 @@ static func recipe(intMode: int) -> VehicleRecipe:
 	if _arrRecipes.is_empty():
 		for dicRow: Dictionary in ARR_ROWS:
 			_arrRecipes.append(load("res://game/kit/recipes/%s.tres" % dicRow["recipe"]) as VehicleRecipe)
-	return _arrRecipes[intMode - INT_FIRST]
+	return _arrRecipes[_index(intMode)]
 
 
 static func is_car(intMode: int) -> bool:

@@ -1,13 +1,14 @@
 class_name KitBodies
 extends RefCounted
 ## The bodies of the vehicle kit (VehicleKit), made in code: an eighties coupe, a lifted 4WD van, a low fastback,
-## a boxy two-door, a wagon, a big van, and a wedge of a race car. The futuristic ones are in KitCyber. Each also says where the other parts go: its mounts.
+## a boxy two-door, a wagon, a big van, a wedge of a race car, and a hearse. The futuristic ones are in KitCyber. Each also says where the other parts go: its mounts.
 ##
 ## A body is a hull and a cabin, each drawn as a row of cross-sections (stations) from the nose to the tail:
 ## [z, bottom, top, half its width at the bottom, half its width at the top], metres. Facing -Z, origin on the
 ## ground. In the mesh UV.y is where stripes go (1 the sides, 2 the top) and UV2 the spot there, for car_stripes.gdshaderinc.
 
 const INT_ROUND: int = 10
+const COL_WARM: Color = Color(1.0, 0.5, 0.14)
 
 ## What makes each. hull, cabin: the stations. pillars: from and to along the cabin where its sides are painted, not
 ## glass. roof: the same for its top. wheels: radius, how far out, the front ones' z, the back ones' z.
@@ -60,6 +61,15 @@ const DIC_SHAPES: Dictionary[String, Dictionary] = {
 		"cabin": [[-0.85, 0.69, 0.69, 0.72, 0.72], [0.2, 0.74, 1.05, 0.76, 0.54], [0.8, 0.78, 1.07, 0.76, 0.54], [1.75, 0.8, 0.83, 0.7, 0.6]],
 		"pillars": [[0.14, 0.24], [0.66, 1.75]], "roof": [0.2, 1.75],
 		"wheels": [0.31, 0.88, -1.42, 1.42],
+	},
+	# Its back is higher than the front, and nearly all window.
+	"hearse": {
+		"hull": [[-2.95, 0.4, 0.84, 0.86, 0.84], [-2.8, 0.28, 0.93, 0.95, 0.92], [-1.0, 0.28, 1.0, 0.97, 0.93], [2.75, 0.28, 1.02, 0.97, 0.94],
+			[2.95, 0.4, 0.98, 0.92, 0.9]],
+		"cabin": [[-1.2, 1.0, 1.0, 0.9, 0.9], [-0.5, 1.0, 1.5, 0.91, 0.76], [0.5, 1.0, 1.54, 0.92, 0.77], [0.72, 1.0, 1.76, 0.92, 0.8],
+			[2.68, 1.01, 1.8, 0.92, 0.82], [2.9, 1.01, 1.5, 0.9, 0.8]],
+		"pillars": [[-0.54, -0.46], [0.42, 0.86], [1.7, 1.78], [2.6, 2.9]], "roof": [-0.5, 2.7],
+		"wheels": [0.36, 0.86, -1.85, 1.75],
 	},
 }
 
@@ -122,6 +132,14 @@ const DIC_MOUNTS: Dictionary[String, Dictionary] = {
 		"Mirror_R": [Vector3(0.88, 0.86, -0.3)], "Lamp_R": [Vector3(0.62, 0.32, -2.2)], "Tail_R": [Vector3(0.59, 0.62, 2.26), Vector3(1.18, 1.0, 1.0)],
 		"Indicator_Front_R": [Vector3(0.81, 0.32, -2.18)], "Indicator_Back_R": [Vector3(0.81, 0.62, 2.24)], "Sign": [Vector3(0.0, 1.07, 0.5)],
 	},
+	"hearse": {
+		"Hood": [Vector3(0.0, 0.95, -1.9)], "Engine": [Vector3(0.0, 0.93, -1.95)], "Roof": [Vector3(0.0, 1.53, 0.1)],
+		"Roof_Front": [Vector3(0.0, 1.5, -0.35)], "Rack": [Vector3(0.0, 1.78, 1.7), Vector3(1.05, 0.6, 0.66)],
+		"Wing": [Vector3(0.0, 1.8, 2.5), Vector3(1.0, 0.5, 1.0)], "Side_R": [Vector3(0.94, 0.75, 0.3)],
+		"Bumper_Front": [Vector3(0.0, 0.46, -2.94), Vector3(1.9, 1.0, 1.0)], "Bumper_Back": [Vector3(0.0, 0.46, 2.94), Vector3(1.9, 1.0, 1.0)],
+		"Mirror_R": [Vector3(1.0, 1.1, -0.75)], "Lamp_R": [Vector3(0.64, 0.7, -2.95)], "Tail_R": [Vector3(0.6, 0.78, 2.95)],
+		"Indicator_Front_R": [Vector3(0.84, 0.7, -2.92)], "Indicator_Back_R": [Vector3(0.84, 0.78, 2.92)], "Sign": [Vector3(0.0, 1.54, 0.05)],
+	},
 }
 
 
@@ -175,6 +193,12 @@ static func build(objTool: SurfaceTool, strBody: String) -> void:
 			KitParts.box(objTool, Vector3(0.0, 0.62, -2.3), Vector3(0.8, 0.16, 0.05), TrafficModels.COL_TRIM)
 		"cruiser_van":
 			KitParts.box(objTool, Vector3(0.0, 0.84, -2.7), Vector3(1.0, 0.26, 0.05), TrafficModels.COL_TRIM)
+		"hearse":
+			KitParts.box(objTool, Vector3(0.0, 0.7, -2.95), Vector3(0.86, 0.3, 0.05), KitParts.COL_RIM)
+			# What keeps it warm glows along the foot of the back windows, over a rail.
+			for fltSide: float in [-1.0, 1.0]:
+				KitParts.box(objTool, Vector3(fltSide * 0.93, 1.07, 1.74), Vector3(0.03, 0.06, 1.7), COL_WARM, TrafficModels.Part.INSIDE)
+				KitParts.box(objTool, Vector3(fltSide * 0.95, 1.0, 0.9), Vector3(0.04, 0.05, 3.7), KitParts.COL_RIM)
 
 
 # ---------------------------------------------------------------- the shapes

@@ -20,8 +20,9 @@ enum Needs { NOTHING, LIKED, TRUSTED }
 enum Job { NONE, DELIVER, KNOCK }
 enum Pickup { PIZZA_PLACE, THEIR_DOOR, NOTHING }
 ## AREA: ordinary doors in the area. ROOFS: over the tops of its towers. DRAINS: down in the storm drains under it; at doors where the
-## city has none. NEAR: doors that far from where you pick up.
-enum Where { AREA, ROOFS, DRAINS, NEAR }
+## city has none. NEAR: doors that far from where you pick up. VILLAGE: the houses of a village out past the city; doors that far from
+## where you pick up, close together, where there is no village near enough.
+enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE }
 
 const INT_NOBODY: int = -1
 const INT_NO_VEHICLE: int = -1
@@ -50,6 +51,8 @@ const INT_ANY_AREA: int = -1
 @export var vc2FromFar: Vector2 = Vector2(80.0, 550.0)
 @export var vc2ToFar: Vector2 = Vector2(250.0, 750.0)
 @export var intWhere: Where = Where.NEAR
+## VILLAGE: no village further from the pickup than this, metres in a straight line.
+@export_range(1000.0, 30000.0, 500.0) var fltVillageFar: float = 12000.0
 ## The towers of ROOFS are at most this tall, metres.
 @export_range(20.0, 400.0, 5.0) var fltTallest: float = 180.0
 ## How many there are, one for each stop, and how many have to get there.
@@ -111,7 +114,7 @@ func has_job() -> bool:
 
 ## Whether the job happens in an area, not just at doors.
 func needs_area() -> bool:
-	return intJob == Job.KNOCK or (intJob == Job.DELIVER and intWhere != Where.NEAR)
+	return intJob == Job.KNOCK or (intJob == Job.DELIVER and intWhere != Where.NEAR and intWhere != Where.VILLAGE)
 
 
 func lends() -> bool:

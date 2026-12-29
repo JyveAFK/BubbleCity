@@ -25,6 +25,7 @@ var nodWhere: OptionButton
 var nodCommon: SpinBox
 var nodWeight: SpinBox
 var nodCarries: SpinBox
+var nodCooling: SpinBox
 var nodSize: Label
 
 var nodPart: Label
@@ -180,6 +181,7 @@ func _make_vehicle(nodColumn: VBoxContainer) -> void:
 	nodSize = _note(nodColumn, "")
 	nodCarries = _number(nodColumn, "Carries", spin(1.0, 1000.0, 1.0, "units"), func(fltValue: float) -> void: nodEditor.resRecipe.intCarries = roundi(fltValue), true)
 	_note(nodColumn, "A pizza is 1 unit. The big box adds a quarter.")
+	nodCooling = _number(nodColumn, "Pizzas cool", spin(0.0, 2.0, 0.05, "times as fast"), func(fltValue: float) -> void: nodEditor.resRecipe.fltCooling = fltValue, true)
 	nodColumn.add_child(HSeparator.new())
 	nodTraffic = CheckBox.new()
 	nodTraffic.text = "In the city's traffic, once saved"
@@ -327,6 +329,7 @@ func refresh() -> void:
 	nodCommon.value = resRecipe.fltCommon
 	nodWeight.value = resRecipe.fltWeight
 	nodCarries.value = resRecipe.carries()
+	nodCooling.value = resRecipe.fltCooling
 	_fill_part(resRecipe)
 	arrColours[0].fill(resRecipe.bolOwnPaint, resRecipe.colPaint)
 	arrColours[1].fill(resRecipe.bolOwnTrim, resRecipe.colTrim)
