@@ -1,6 +1,6 @@
 class_name CityFinder
 extends RefCounted
-## Finds the nearest airport, skyport, golf course, landmark, service station or mountain road to a spot (M6): the debug "Find nearest" on the
+## Finds the nearest airport, skyport, golf course, beach, landmark, service station or mountain road to a spot (M6): the debug "Find nearest" on the
 ## teleport card. Airports and skyports come from CityAirports and the districts to try from
 ## CityLandmarks.kinds_of, neither of which lays a district out; only a likely district is laid
 ## out, to see where its landmark really stands. Slow the first time: call find() on a worker
@@ -10,22 +10,23 @@ extends RefCounted
 ## CityLandmarkAreas.Area.
 const INT_AIRPORT: int = 0
 const INT_SKYPORT: int = 1
-const INT_ANY_LANDMARK: int = 2
-const INT_SERVICE_STATION: int = 3
-const INT_MOUNTAIN_ROAD: int = 4
+const INT_GOLF: int = 2
+const INT_BEACH: int = 3
+const INT_ANY_LANDMARK: int = 4
+const INT_SERVICE_STATION: int = 5
+const INT_MOUNTAIN_ROAD: int = 6
 ## The nearest community of a people with buildings of their own shape (ARR_PEOPLES, in order).
-const INT_NIGHTCLUB: int = 5
-const INT_FIRST_PEOPLE: int = 6
+const INT_NIGHTCLUB: int = 7
+const INT_FIRST_PEOPLE: int = 8
 const ARR_PEOPLES: Array[int] = [CityPeople.Kind.DWARF, CityPeople.Kind.ORC, CityPeople.Kind.GOBLIN,
 	CityPeople.Kind.ELF, CityPeople.Kind.HIGH_ELF, CityPeople.Kind.DARK_ELF, CityPeople.Kind.UNDEAD,
 	CityPeople.Kind.TROLL, CityPeople.Kind.GNOME, CityPeople.Kind.MINDFLAYER, CityPeople.Kind.DARK_ORDER, CityPeople.Kind.OTHERWORLD]
-const INT_DRAGON_TOWER: int = 18
-const INT_WALLED_BLOCK: int = 19
+const INT_DRAGON_TOWER: int = 20
+const INT_WALLED_BLOCK: int = 21
 ## CityCrossings.Kind, in order.
-const INT_BRIDGED: int = 20
-const INT_GATE_TOWER: int = 21
-const INT_GOLF: int = 22
-const INT_FIRST_KIND: int = 23
+const INT_BRIDGED: int = 22
+const INT_GATE_TOWER: int = 23
+const INT_FIRST_KIND: int = 24
 ## How far out it looks: squares (airports, skyports, golf courses) and districts (landmarks) each way.
 const ARR_RINGS: Array[int] = [5, 8, 8]
 const INT_CELL_RINGS: int = 45
@@ -36,6 +37,11 @@ const INT_ROUTE_RINGS: int = 75
 const INT_VILLAGE_RINGS: int = 10
 ## Places nearer than this are where you already are, metres.
 const FLT_HERE: float = 150.0
+## Looking for the coast: squares this wide, and spots this far apart in them, metres.
+const FLT_COAST_BLOCK: float = 400.0
+const FLT_COAST_STEP: float = 100.0
+## Beach enough (CityBeach.amount) for the sand to come right up to the footpath.
+const FLT_BEACH_WHOLE: float = 0.98
 
 ## Set from another thread to give up.
 var bolStop: bool = false
@@ -43,11 +49,10 @@ var bolStop: bool = false
 
 ## Everything find() can look for, in order.
 static func names() -> Array[String]:
-	var arrOut: Array[String] = ["Airport", "Skyport", "Any landmark", "Service station", "Mountain road", "Orc nightclub",
+	var arrOut: Array[String] = ["Airport", "Skyport", "Golf course", "Beach", "Any landmark", "Service station", "Mountain road", "Orc nightclub",
 		"Dwarf community", "Orc community", "Goblin community", "Elf community", "High elf community", "Dark elf community", "Undead community",
 		"Troll community", "Gnome community", "Mindflayer community", "Dark order community", "Otherworld community", "Dragon tower", "Walled block"]
 	arrOut.append_array(CityCrossings.STR_NAMES)
-	arrOut.append("Golf course")
 	arrOut.append_array(CityLandmarks.STR_NAMES)
 	arrOut.append_array(CityLandmarkAreas.STR_NAMES)
 	return arrOut
@@ -62,6 +67,8 @@ func find(objLayout: CityLayout, intWhat: int, fltX: float, fltZ: float) -> Arra
 		return _find_site(objLayout, CityAirports.Kind.SKYPORT, fltX, fltZ)
 	if intWhat == INT_GOLF:
 		return _find_site(objLayout, CityAirports.Kind.GOLF, fltX, fltZ)
+	if intWhat == INT_BEACH:
+		return _find_beach(objLayout, fltX, fltZ)
 	if intWhat == INT_SERVICE_STATION or intWhat == INT_MOUNTAIN_ROAD:
 		return _find_country(objLayout, intWhat == INT_MOUNTAIN_ROAD, fltX, fltZ)
 	if intWhat == INT_DRAGON_TOWER:
@@ -116,6 +123,56 @@ func _find_people(objLayout: CityLayout, intPeople: int, bolClub: bool, fltX: fl
 				fltBest = fltFar
 				arrBest = ["Orc nightclub" if bolClub else CityPeople.STR_NAMES[intPeople], objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y, fltFar]
 	return arrBest
+
+
+## The shore end of the nearest beach, or [] at once on a map with none. Told from the coast alone, as
+## laying out the districts takes many seconds: by a bridge the sand may only start a little way along, and
+## a scrap of beach shorter than FLT_COAST_STEP can be missed.
+func _find_beach(objLayout: CityLayout, fltX: float, fltZ: float) -> Array:
+	var arrBest: Array = []
+	if not objLayout.objBeach.enabled():
+		return arrBest
+	var fltBest: float = INF
+	var dicAsked: Dictionary[Vector2i, float] = {}
+	var vc2iHere: Vector2i = Vector2i(roundi(fltX / FLT_COAST_BLOCK), roundi(fltZ / FLT_COAST_BLOCK))
+	for intRing: int in range(INT_CELL_RINGS + 1):
+		if (float(intRing) - 1.0) * FLT_COAST_BLOCK > fltBest:
+			break
+		for vc2iBlock: Vector2i in _ring(vc2iHere, intRing):
+			if bolStop:
+				return []
+			for vc2At: Vector2 in _coast_in(objLayout, Vector2(vc2iBlock) * FLT_COAST_BLOCK):
+				var fltFar: float = Vector2(vc2At.x - fltX, vc2At.y - fltZ).length()
+				if fltFar > FLT_HERE and fltFar < fltBest and objLayout.objBeach.amount(vc2At.x, vc2At.y, dicAsked) >= FLT_BEACH_WHOLE:
+					fltBest = fltFar
+					arrBest = ["Beach", vc2At.x, vc2At.y, fltFar]
+	return arrBest
+
+
+## Spots on the coast in the square of FLT_COAST_BLOCK metres round vc2Mid, on the land's edge.
+func _coast_in(objLayout: CityLayout, vc2Mid: Vector2) -> Array[Vector2]:
+	var arrOut: Array[Vector2] = []
+	var intSteps: int = roundi(FLT_COAST_BLOCK / FLT_COAST_STEP)
+	var dicWet: Dictionary[Vector2i, bool] = {}
+	for intJ: int in range(intSteps + 1):
+		for intI: int in range(intSteps + 1):
+			var vc2At: Vector2 = vc2Mid + Vector2(float(intI), float(intJ)) * FLT_COAST_STEP - Vector2.ONE * FLT_COAST_BLOCK * 0.5
+			var bolWet: bool = objLayout.objRegion.is_water(vc2At.x, vc2At.y)
+			dicWet[Vector2i(intI, intJ)] = bolWet
+			for vc2iBack: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				if dicWet.get(Vector2i(intI, intJ) - vc2iBack, bolWet) == bolWet:
+					continue
+				var vc2Before: Vector2 = vc2At - Vector2(vc2iBack) * FLT_COAST_STEP
+				var vc2Land: Vector2 = vc2Before if bolWet else vc2At
+				var vc2Sea: Vector2 = vc2At if bolWet else vc2Before
+				for intHalf: int in range(6):
+					var vc2Half: Vector2 = (vc2Land + vc2Sea) * 0.5
+					if objLayout.objRegion.is_water(vc2Half.x, vc2Half.y):
+						vc2Sea = vc2Half
+					else:
+						vc2Land = vc2Half
+				arrOut.append(vc2Land)
+	return arrOut
 
 
 ## In front of the nearest dragon tower.

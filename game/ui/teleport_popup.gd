@@ -5,7 +5,7 @@ extends Control
 ## world metres (64-bit floats); Esc or Cancel closes it.
 ##
 ## With World's bolDebugTools on (add_finder), a row to find the nearest airport, skyport,
-## golf course, landmark, service station or mountain road (CityFinder) and fill its coordinates in; Go then takes you there.
+## golf course, beach, landmark, service station or mountain road (CityFinder) and fill its coordinates in; Go then takes you there.
 
 signal teleport_to(fltX: float, fltZ: float)
 signal teleport_to_cell(vc2iCell: Vector2i)
@@ -96,7 +96,7 @@ func _process(_fltDelta: float) -> void:
 		nodNote.text = ""
 		return
 	if _arrFound.is_empty():
-		nodNote.text = "None found within reach"
+		nodNote.text = "This map has no beaches" if _intWhat == CityFinder.INT_BEACH and not _objLayout.objBeach.enabled() else "None found within reach"
 		return
 	nodEntry.text = "%.0f, %.0f" % [_arrFound[1], _arrFound[2]]
 	nodNote.text = "%s, %.1f km away. Press Go." % [_arrFound[0], float(_arrFound[3]) / 1000.0]
