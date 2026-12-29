@@ -26,6 +26,9 @@ const BUS_SHELTER: String = "bus_shelter"
 const BROADLEAF: String = "tree_broadleaf"
 const PINE: String = "tree_pine"
 const BUSH: String = "bush"
+## A dead tree in a graveyard (CityGraveyardMesh).
+const BARE_TREE: String = "tree_bare"
+const COL_BARK: Color = Color(0.085, 0.075, 0.07, 0.0)
 const COL_TRUNK: Color = Color(0.2, 0.13, 0.09, 0.02)
 const COL_LEAF: Color = Color(0.13, 0.33, 0.15, 0.06)
 const COL_NEEDLE: Color = Color(0.08, 0.24, 0.17, 0.06)
@@ -42,13 +45,14 @@ const RANGES: Dictionary[String, Vector2] = {
 	"tree_broadleaf": Vector2(1400.0, 150.0),
 	"tree_pine": Vector2(1400.0, 150.0),
 	"bush": Vector2(500.0, 60.0),
+	"tree_bare": Vector2(700.0, 80.0),
 	"bus_shelter": Vector2(450.0, 50.0),
 	"bench": Vector2(170.0, 0.0),
 }
 ## Kinds that use the buildings' material (the others use the blockout one).
 const BUILDING: Array[String] = ["container"]
 ## Kinds you can swap for a model of your own, and their ids in the Models dock (OwnModels).
-const OWN_IDS: Dictionary[String, String] = {"bus_shelter": "street/bus_shelter"}
+const OWN_IDS: Dictionary[String, String] = {"bus_shelter": "street/bus_shelter", "tree_bare": "street/tree_bare"}
 
 static var dicMeshes: Dictionary[String, ArrayMesh] = {}
 ## The kinds drawn with your model, which keeps its own materials.
@@ -98,6 +102,8 @@ static func _make(strKind: String, objB: CityMeshBuilder) -> void:
 			objB.box(Vector3(0.0, 1.2, 0.0), Vector3(0.18, 0.0, 0.0), Vector3(0.0, 1.2, 0.0), Vector3(0.0, 0.0, 0.18), COL_TRUNK)
 			objB.cone(Vector3(0.0, 2.0, 0.0), 1.3, 2.3, 1.4, 6, COL_LEAF.darkened(0.3), COL_LEAF)
 			objB.cone(Vector3(0.0, 3.4, 0.0), 2.3, 0.0, 2.2, 6, COL_LEAF, COL_LEAF.lightened(0.15))
+		"tree_bare":
+			_bare_tree(objB)
 		"tree_pine":
 			objB.box(Vector3(0.0, 0.8, 0.0), Vector3(0.15, 0.0, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 0.0, 0.15), COL_TRUNK)
 			objB.cone(Vector3(0.0, 1.4, 0.0), 1.8, 0.0, 3.2, 6, COL_NEEDLE.darkened(0.3), COL_NEEDLE)
@@ -105,3 +111,26 @@ static func _make(strKind: String, objB: CityMeshBuilder) -> void:
 		"bush":
 			objB.cone(Vector3(0.0, 0.0, 0.0), 0.7, 0.95, 0.5, 6, COL_SHRUB.darkened(0.3), COL_SHRUB)
 			objB.cone(Vector3(0.0, 0.5, 0.0), 0.95, 0.0, 0.6, 6, COL_SHRUB, COL_SHRUB.lightened(0.15))
+
+
+## A crooked trunk that forks twice, about 7 m high.
+static func _bare_tree(objB: CityMeshBuilder) -> void:
+	var rngTree: RandomNumberGenerator = RandomNumberGenerator.new()
+	rngTree.seed = 13
+	var arrTrunk: Array[Vector3] = [Vector3(0.0, -0.2, 0.0), Vector3(0.12, 1.3, 0.05), Vector3(-0.1, 2.5, 0.12), Vector3(0.15, 3.7, 0.0), Vector3(0.05, 5.0, -0.2)]
+	for intI: int in range(arrTrunk.size() - 1):
+		objB.tube(arrTrunk[intI], arrTrunk[intI + 1], 0.24 - 0.05 * float(intI), 0.19 - 0.05 * float(intI), 5, COL_BARK, false)
+	for intI: int in range(7):
+		var fltAngle: float = TAU * float(intI) * 0.382
+		var fltFrom: float = 0.42 + 0.58 * float(intI) / 6.0
+		var fltAt: float = fltFrom * float(arrTrunk.size() - 1)
+		var intPiece: int = mini(floori(fltAt), arrTrunk.size() - 2)
+		var vc3From: Vector3 = arrTrunk[intPiece].lerp(arrTrunk[intPiece + 1], fltAt - float(intPiece))
+		var vc3Out: Vector3 = Vector3(cos(fltAngle), rngTree.randf_range(0.35, 0.8), sin(fltAngle)).normalized()
+		var vc3Mid: Vector3 = vc3From + vc3Out * rngTree.randf_range(0.8, 1.3)
+		var vc3End: Vector3 = vc3Mid + (vc3Out + Vector3(0.0, 0.7, 0.0)).normalized() * rngTree.randf_range(0.7, 1.2)
+		objB.tube(vc3From, vc3Mid, 0.09, 0.06, 4, COL_BARK, false)
+		objB.tube(vc3Mid, vc3End, 0.06, 0.015, 3, COL_BARK, false)
+		for fltSide: float in [-1.0, 1.0]:
+			var vc3Twig: Vector3 = (vc3Out.rotated(Vector3.UP, fltSide * rngTree.randf_range(0.6, 1.1)) + Vector3(0.0, rngTree.randf_range(-0.2, 0.5), 0.0)).normalized()
+			objB.tube(vc3Mid, vc3Mid + vc3Twig * rngTree.randf_range(0.7, 1.3), 0.04, 0.01, 3, COL_BARK, false)

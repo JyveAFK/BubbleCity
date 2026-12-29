@@ -3,7 +3,7 @@ extends RefCounted
 ## Whole landmark districts (M6): now and then a district of the right style is one big place of
 ## its own, chosen by Jyve (docs/DESIGN.md, "M6 points of interest"): crooked timber lanes in the
 ## gothic quarter, a walled slum in the fringe, a night fairground in the open, a shanty town on
-## the waterfront, a refinery among the industry.
+## the waterfront, a refinery among the industry. And graveyards, for the Undead (CityGraveyard).
 ##
 ## It is still an ordinary district underneath: area_of() says which one it is from the ids
 ## alone, adjust() gives it its own block sizes (CityLayout.cell_plan, which its neighbours ask
@@ -12,30 +12,37 @@ extends RefCounted
 ## lots stood, so it keeps off highways, subway entrances and water. CityLandmarkAreaMesh builds
 ## them.
 
-enum Area { TIMBER_LANES, WALLED_SLUM, FAIRGROUND, SHANTY_TOWN, REFINERY }
+enum Area { TIMBER_LANES, WALLED_SLUM, FAIRGROUND, SHANTY_TOWN, REFINERY, GRAVEYARD }
 
-const STR_NAMES: Array[String] = ["Crooked timber lanes", "Walled slum", "Night fairground", "Shanty town", "Refinery"]
-## The CityDistrictStyle.Style each belongs to.
+const STR_NAMES: Array[String] = ["Crooked timber lanes", "Walled slum", "Night fairground", "Shanty town", "Refinery", "Graveyard"]
+## The CityDistrictStyle.Style each belongs to. (A graveyard can also be among the Undead elsewhere, which makes that gothic.)
 const ARR_STYLE: Array[int] = [CityDistrictStyle.Style.GOTHIC, CityDistrictStyle.Style.FRINGE, CityDistrictStyle.Style.OPEN,
-	CityDistrictStyle.Style.WATERFRONT, CityDistrictStyle.Style.INDUSTRIAL]
-## Their blocks (street to street both ways), metres.
-const ARR_BLOCK: Array[Vector2] = [Vector2(92.0, 66.0), Vector2(118.0, 98.0), Vector2(135.0, 125.0), Vector2(100.0, 84.0), Vector2(170.0, 130.0)]
+	CityDistrictStyle.Style.WATERFRONT, CityDistrictStyle.Style.INDUSTRIAL, CityDistrictStyle.Style.GOTHIC]
+## Their blocks (street to street both ways), metres. A graveyard is nearly always one, with no street through it.
+const ARR_BLOCK: Array[Vector2] = [Vector2(92.0, 66.0), Vector2(118.0, 98.0), Vector2(135.0, 125.0), Vector2(100.0, 84.0), Vector2(170.0, 130.0),
+	Vector2(4000.0, 4000.0)]
 
 enum Part { LANE, TIMBER_HOUSE, SLUM_TOWER, SLUM_WALL, BIG_WHEEL, COASTER, BIG_TOP, CAROUSEL, SWING_TOWER, HELTER_SKELTER, DODGEMS, STALL,
 	FAIR_GATE, BOAT_HOME, STACK_HOME, SHACK, FLARE_STACK, COLUMNS, FURNACE, SPHERES, TANK, PIPE_RACK,
-	CLUBHOUSE }
+	CLUBHOUSE, GRAVE_PATH, GRAVE_WALL, GRAVE_GATE, TOMB, CHAPEL, MAUSOLEUM }
 
-## CLUBHOUSE is a golf course's (CityGolf puts it down, CityGolfMesh builds it), in any district.
+## CLUBHOUSE is a golf course's (CityGolf puts it down, CityGolfMesh builds it), in any district. The ones after it are a
+## graveyard's (CityGraveyard, CityGraveyardMesh).
 
 ## The ground each takes (along its front, back from it) and its height, metres, by Part. Zero
 ## sizes are worked out as they are placed.
 const ARR_SIZE: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2(46.0, 16.0), Vector2(68.0, 36.0), Vector2(34.0, 34.0),
 	Vector2(19.0, 19.0), Vector2(20.0, 20.0), Vector2(12.0, 12.0), Vector2(26.0, 17.0), Vector2(4.6, 3.4),
 	Vector2(14.0, 2.4), Vector2(21.0, 7.0), Vector2(13.0, 5.4), Vector2(5.4, 4.4), Vector2(12.0, 12.0), Vector2(36.0, 14.0), Vector2(26.0, 16.0),
-	Vector2(34.0, 17.0), Vector2(29.0, 29.0), Vector2.ZERO, CityGolf.VC2_CLUB]
-const ARR_HEIGHT: Array[float] = [0.0, 10.0, 36.0, 4.5, 46.0, 15.0, 15.0, 8.0, 27.0, 14.0, 5.5, 3.2, 9.0, 8.0, 5.4, 3.0, 66.0, 44.0, 38.0, 17.0, 13.0, 9.0, 8.0]
+	Vector2(34.0, 17.0), Vector2(29.0, 29.0), Vector2.ZERO, CityGolf.VC2_CLUB,
+	Vector2.ZERO, Vector2.ZERO, Vector2(10.0, 1.6), Vector2(4.6, 6.2), Vector2(11.0, 20.0), Vector2(24.0, 30.0)]
+const ARR_HEIGHT: Array[float] = [0.0, 10.0, 36.0, 4.5, 46.0, 15.0, 15.0, 8.0, 27.0, 14.0, 5.5, 3.2, 9.0, 8.0, 5.4, 3.0, 66.0, 44.0, 38.0, 17.0, 13.0, 9.0, 8.0,
+	0.0, 2.6, 5.6, 5.0, 20.0, 27.0]
 ## Parts someone lives or works in: these get addresses.
-const ARR_HOMES: Array[int] = [Part.TIMBER_HOUSE, Part.SLUM_TOWER, Part.BOAT_HOME, Part.STACK_HOME, Part.SHACK, Part.CLUBHOUSE]
+const ARR_HOMES: Array[int] = [Part.TIMBER_HOUSE, Part.SLUM_TOWER, Part.BOAT_HOME, Part.STACK_HOME, Part.SHACK, Part.CLUBHOUSE,
+	Part.TOMB, Part.CHAPEL, Part.MAUSOLEUM]
+## These have their door inside the graveyard's walls, on a path and not a street.
+const ARR_INSIDE: Array[int] = [Part.TOMB, Part.CHAPEL, Part.MAUSOLEUM]
 ## Lots' indices for parts start here, clear of the block's own lots and the landmarks'.
 const INT_FIRST_LOT: int = 2000
 
@@ -69,6 +76,8 @@ class Work:
 	var fltU1: float = -INF
 	var fltV0: float = INF
 	var fltV1: float = -INF
+	## A graveyard's grass, in one piece (CityGraveyard): takes the place of all the lots that stood there.
+	var objLawn: CityCellData.Lot = null
 
 	func at(fltU: float, fltV: float) -> Vector2:
 		return vc2U * fltU + vc2V * fltV
@@ -85,9 +94,11 @@ static func area_of(objLayout: CityLayout, vc2iCell: Vector2i, intStyle: int, re
 	if resOverride != null and resOverride.intLandmarkArea != -1:
 		return resOverride.intLandmarkArea if resOverride.intLandmarkArea >= 0 and resOverride.intLandmarkArea < ARR_STYLE.size() else -1
 	var intArea: int = ARR_STYLE.find(intStyle)
-	if intArea < 0:
-		return -1
 	if CitySettings.rand01([objLayout.intLayoutSeed, 650, vc2iCell.x, vc2iCell.y]) >= objLayout.resSettings.fltLandmarkAreas:
+		intArea = -1
+	if intArea < 0 and CityGraveyard.here(objLayout, vc2iCell, intStyle, resOverride):
+		intArea = Area.GRAVEYARD
+	if intArea < 0:
 		return -1
 	# Not the neighbourhood's pizza shop's district, nor where an airport keeps buildings low.
 	if CityAddresses.is_pizza_cell(objLayout, vc2iCell) or not objLayout.objAirports.near_cell(vc2iCell).is_empty():
@@ -116,6 +127,8 @@ static func adjust(resStyle: CityDistrictStyle, intArea: int) -> CityDistrictSty
 	resOut.fltChamfer = 0.0
 	resOut.fltLotDepth = 0.0
 	resOut.fltLotSize = 11.0 if intArea == Area.TIMBER_LANES else 24.0
+	if intArea == Area.GRAVEYARD:
+		resOut.fltLotSize = 30.0
 	resOut.fltBuildingGap = CityLayout.FLT_GAP_THIN
 	resOut.fltAlleyChance = 0.0
 	resOut.fltPlazaChance = 0.0
@@ -156,6 +169,8 @@ static func plan(objData: CityCellData, objLayout: CityLayout) -> void:
 				_shanty(arrWork[intI])
 			Area.REFINERY:
 				_refinery(arrWork[intI], intI)
+			Area.GRAVEYARD:
+				CityGraveyard.fill(arrWork[intI], intI)
 		_finish(arrWork[intI])
 
 
@@ -189,6 +204,10 @@ static func _start(objData: CityCellData, objLayout: CityLayout, objBlock: CityC
 ## The block's own lots make way (cut back beside the timber houses, open ground everywhere
 ## else) and the parts go in.
 static func _finish(objWork: Work) -> void:
+	if objWork.objLawn != null:
+		objWork.objBlock.arrLots = [objWork.objLawn] as Array[CityCellData.Lot]
+		objWork.objBlock.arrLots.append_array(objWork.arrParts)
+		return
 	var bolTimber: bool = objWork.objData.intArea == Area.TIMBER_LANES
 	for objLot: CityCellData.Lot in objWork.objBlock.arrLots:
 		var bolGoes: bool = not bolTimber
@@ -204,6 +223,8 @@ static func _finish(objWork: Work) -> void:
 		if bolGoes and objLot.intType != CityCellData.LotType.PARKING and objLot.intType != CityCellData.LotType.PARK:
 			objLot.fltHeight = 0.0
 			objLot.intType = CityCellData.LotType.PLAZA if objWork.objData.intArea == Area.FAIRGROUND or bolTimber else CityCellData.LotType.EMPTY
+			if objWork.objData.intArea == Area.GRAVEYARD:
+				objLot.intType = CityCellData.LotType.GRAVES
 			objLot.bolSewerCandidate = false
 	objWork.objBlock.arrLots.append_array(objWork.arrParts)
 
@@ -235,9 +256,9 @@ static func _add(objWork: Work, intPart: int, pckSite: PackedVector2Array, vc2Mi
 	objNew.fltLit = lerpf(0.45, 0.75, objWork.roll([1, objNew.intIndex]))
 	# The type is only for the map's colours.
 	match intPart:
-		Part.LANE:
+		Part.LANE, Part.GRAVE_PATH:
 			objNew.intType = CityCellData.LotType.PLAZA
-		Part.TIMBER_HOUSE:
+		Part.TIMBER_HOUSE, Part.TOMB, Part.CHAPEL, Part.MAUSOLEUM, Part.GRAVE_GATE, Part.GRAVE_WALL:
 			objNew.intType = CityCellData.LotType.GOTHIC
 		Part.SLUM_TOWER, Part.SLUM_WALL:
 			objNew.intType = CityCellData.LotType.MIDRISE

@@ -17,9 +17,11 @@ uniform bool keep_scale = true;
 uniform vec3 lit = vec3(1.0);
 
 varying vec2 life;
+varying float high;
 
 void vertex() {
 	life = vec2(0.0);
+	high = 0.0;
 	if (look == 0) {
 		float c = cos(INSTANCE_CUSTOM.x);
 		float s = sin(INSTANCE_CUSTOM.x);
@@ -32,6 +34,7 @@ void vertex() {
 	} else if (look == 2) {
 		life = steam_age(TIME, UV2.x, COLOR.r);
 		vec3 at = steam_corner(VERTEX.xy, life, MODEL_MATRIX[3].xyz, COLOR.g, INV_VIEW_MATRIX[0].xyz, INV_VIEW_MATRIX[1].xyz);
+		high = at.y - MODEL_MATRIX[3].y;
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	}
 }
@@ -48,7 +51,7 @@ void fragment() {
 		ALPHA = foam_alpha(UV, COLOR.a);
 	} else if (look == 2) {
 		ALBEDO = scene_colour(source_light(steam_color));
-		ALPHA = steam_alpha(UV, life);
+		ALPHA = steam_alpha(UV, life) * steam_foot(high);
 	}
 	ALBEDO *= lit;
 }

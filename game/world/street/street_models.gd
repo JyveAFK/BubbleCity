@@ -25,6 +25,10 @@ const COL_SIGN_BLACK: Color = Color(0.015, 0.015, 0.015, 0.0)
 const COL_SIGN_YELLOW: Color = Color(0.95, 0.62, 0.02, 0.35)
 const COL_SIGN_ORANGE: Color = Color(1.0, 0.3, 0.02, 0.35)
 const COL_POLE: Color = Color(0.25, 0.26, 0.27, 0.0)
+## The graveyards': stone, iron, and the pale light of the Undead's lanterns.
+const COL_GRAVE: Color = Color(0.47, 0.47, 0.45, 0.0)
+const COL_IRON: Color = Color(0.035, 0.035, 0.042, 0.0)
+const COL_GHOST: Color = Color(0.66, 0.9, 0.78, 3.0)
 
 ## A sign's front, and the middle of its plate over the ground, metres.
 const FLT_SIGN_Z: float = -0.06
@@ -35,18 +39,39 @@ const FLT_PIPE: float = 3.0
 
 static var dicMeshes: Dictionary[String, Mesh] = {}
 static var matSteam: ShaderMaterial = null
+static var matMist: ShaderMaterial = null
+## What makes mist of the steam (steam.gdshaderinc).
+const DIC_MIST: Dictionary[String, Variant] = {"rise": 0.5, "seconds": 19.0, "wind": Vector2(1.1, 0.5), "thickness": 0.5, "glow": 0.25,
+	"steam_color": Color(0.6, 0.68, 0.7), "spread": 7.0, "squash": 0.26, "foot": 1.7}
 
 
 static func mesh_for(strKind: String) -> Mesh:
 	if not dicMeshes.has(strKind):
-		dicMeshes[strKind] = _steam() if strKind == StreetKinds.STEAM else _mesh(strKind)
+		dicMeshes[strKind] = _mesh(strKind) if not is_steam(strKind) else _steam(6 if strKind == StreetKinds.STEAM else 3)
 	return dicMeshes[strKind]
+
+
+static func is_steam(strKind: String) -> bool:
+	return strKind == StreetKinds.STEAM or strKind == StreetKinds.MIST
 
 
 ## The material a kind's placeholder is drawn with.
 static func material_for(strKind: String) -> Material:
-	if strKind != StreetKinds.STEAM:
+	if not is_steam(strKind):
 		return CityChunk.matBlockout
+	if strKind == StreetKinds.MIST:
+		if matMist == null:
+			# The steam's shader, so browsers have no other to prepare: slow, wide and low, and thin.
+			matMist = ShaderMaterial.new()
+			matMist.shader = load("res://game/world/street/steam.gdshader") as Shader
+			for strValue: String in DIC_MIST:
+				matMist.set_shader_parameter(strValue, DIC_MIST[strValue])
+			WebLooks.simplify(matMist)
+			if WebLooks.is_on():
+				# There it has only the night's own light, no lamps and no glow.
+				matMist.set_shader_parameter("steam_color", Color(1.6, 1.7, 1.75))
+				matMist.set_shader_parameter("thickness", 0.8)
+		return matMist
 	if matSteam == null:
 		matSteam = ShaderMaterial.new()
 		matSteam.shader = load("res://game/world/street/steam.gdshader") as Shader
@@ -119,6 +144,41 @@ static func _make(strKind: String, objB: CityMeshBuilder) -> void:
 				_box(objB, Vector3(fltX, 0.22, 0.0), Vector3(0.07, 0.44, 0.45), COL_DARK)
 				objB.box_xf(Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(fltX, 0.68, 0.3)), Vector3(0.06, 0.48, 0.05), COL_DARK)
 				_box(objB, Vector3(fltX, 0.64, -0.02), Vector3(0.07, 0.04, 0.46), COL_DARK)
+		StreetKinds.HEADSTONE:
+			# A slab with a rounded top on a foot, and lines cut into its front.
+			_box(objB, Vector3(0.0, 0.08, 0.0), Vector3(0.82, 0.16, 0.34), COL_GRAVE * 0.75)
+			_box(objB, Vector3(0.0, 0.5, 0.0), Vector3(0.64, 0.7, 0.14), COL_GRAVE)
+			_box(objB, Vector3(0.0, 0.91, 0.0), Vector3(0.5, 0.12, 0.139), COL_GRAVE)
+			_box(objB, Vector3(0.0, 1.0, 0.0), Vector3(0.28, 0.07, 0.138), COL_GRAVE)
+			for intI: int in range(3):
+				_box(objB, Vector3(0.0, 0.78 - 0.13 * float(intI), -0.071), Vector3(0.4 - 0.09 * float(intI), 0.035, 0.006), COL_GRAVE * 0.35)
+		StreetKinds.HEADSTONE_CROSS:
+			_box(objB, Vector3(0.0, 0.1, 0.0), Vector3(0.66, 0.2, 0.4), COL_GRAVE * 0.75)
+			_box(objB, Vector3(0.0, 0.24, 0.0), Vector3(0.44, 0.1, 0.28), COL_GRAVE * 0.85)
+			_box(objB, Vector3(0.0, 0.84, 0.0), Vector3(0.16, 1.16, 0.13), COL_GRAVE)
+			_box(objB, Vector3(0.0, 1.04, 0.0), Vector3(0.66, 0.16, 0.128), COL_GRAVE)
+		StreetKinds.GRAVE_SLAB:
+			_box(objB, Vector3(0.0, 0.1, 0.0), Vector3(1.0, 0.2, 2.0), COL_GRAVE * 0.7)
+			_box(objB, Vector3(0.0, 0.24, 0.0), Vector3(0.84, 0.1, 1.84), COL_GRAVE)
+			_box(objB, Vector3(0.0, 0.294, 0.0), Vector3(0.1, 0.012, 1.3), COL_GRAVE * 0.45)
+			_box(objB, Vector3(0.0, 0.295, 0.3), Vector3(0.5, 0.012, 0.1), COL_GRAVE * 0.45)
+		StreetKinds.GRAVE_RAILING:
+			# From the top of the wall (y 0) up: nine bars with points, between two rails.
+			for fltY: float in [0.16, 1.3]:
+				_box(objB, Vector3(0.0, fltY, 0.0), Vector3(2.5, 0.05, 0.05), COL_IRON)
+			for intI: int in range(9):
+				var fltX: float = -1.25 + 2.5 * (float(intI) + 0.5) / 9.0
+				_box(objB, Vector3(fltX, 0.76, 0.0), Vector3(0.03, 1.52, 0.03), COL_IRON)
+				objB.cone(Vector3(fltX, 1.52, 0.0), 0.045, 0.0, 0.16, 4, COL_IRON, COL_IRON)
+		StreetKinds.GRAVE_LANTERN:
+			objB.cone(Vector3.ZERO, 0.17, 0.09, 0.3, 6, COL_IRON, COL_IRON)
+			_box(objB, Vector3(0.0, 1.2, 0.0), Vector3(0.08, 2.0, 0.08), COL_IRON)
+			_box(objB, Vector3(0.0, 2.2, 0.0), Vector3(0.36, 0.05, 0.36), COL_IRON)
+			_box(objB, Vector3(0.0, 2.41, 0.0), Vector3(0.22, 0.36, 0.22), COL_GHOST)
+			for fltX: float in [-0.15, 0.15]:
+				for fltZ: float in [-0.15, 0.15]:
+					_box(objB, Vector3(fltX, 2.41, fltZ), Vector3(0.03, 0.4, 0.03), COL_IRON)
+			objB.cone(Vector3(0.0, 2.6, 0.0), 0.28, 0.0, 0.26, 4, COL_IRON, COL_IRON)
 		StreetKinds.HYDRANT:
 			var colRed: Color = Color(0.5, 0.05, 0.03, 0.02)
 			objB.cone(Vector3.ZERO, 0.17, 0.17, 0.06, 8, colRed, colRed)
@@ -457,16 +517,15 @@ static func _parked(intKind: int) -> ArrayMesh:
 
 ## A plume: a few puffs, which steam.gdshader turns to the camera and moves. UV is the place on a puff, UV2.x
 ## which puff it is, as a share.
-static func _steam() -> ArrayMesh:
-	const INT_PUFFS: int = 6
+static func _steam(intPuffs: int) -> ArrayMesh:
 	var pckVerts: PackedVector3Array = PackedVector3Array()
 	var pckUvs: PackedVector2Array = PackedVector2Array()
 	var pckUv2s: PackedVector2Array = PackedVector2Array()
-	for intPuff: int in range(INT_PUFFS):
+	for intPuff: int in range(intPuffs):
 		for vc2Corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
 			pckVerts.append(Vector3(vc2Corner.x - 0.5, 0.5 - vc2Corner.y, 0.0))
 			pckUvs.append(vc2Corner)
-			pckUv2s.append(Vector2(float(intPuff) / float(INT_PUFFS), 0.0))
+			pckUv2s.append(Vector2(float(intPuff) / float(intPuffs), 0.0))
 	var arrOut: Array = []
 	arrOut.resize(Mesh.ARRAY_MAX)
 	arrOut[Mesh.ARRAY_VERTEX] = pckVerts

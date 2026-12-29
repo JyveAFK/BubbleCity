@@ -24,7 +24,7 @@ const ARR_SCRIPT_FOLDERS: Array[String] = ["res://game/city", "res://game/city/r
 ## Settings that do not matter to the search: whole groups of CitySettings, and single ones. Anything new does until it is
 ## listed here.
 const ARR_OTHER_GROUPS: Array[String] = ["Trees", "Materials", "Streaming"]
-const ARR_OTHER_SETTINGS: Array[String] = ["bolSewers", "bolSubway"]
+const ARR_OTHER_SETTINGS: Array[String] = ["bolSewers", "bolSubway", "fltGraveyards"]
 ## Cities kept; the ones saved longest ago go first.
 const INT_KEPT: int = 30
 ## Raise it if what is in the files changes.

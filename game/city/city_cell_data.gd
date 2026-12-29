@@ -9,7 +9,7 @@ enum RoadClass { ARTERIAL, DIAGONAL, STREET, ALLEY }
 enum JunctionType { GIVE_WAY, ALL_WAY_STOP, LIGHTS, ROUNDABOUT }
 enum BlockType { BUILDINGS, PLAZA, PARK, LANDMARK, COURTYARD_BLOCK }
 enum Deck { GROUND, BRIDGE, FLOATING }
-enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK, PARKING, CONTAINERS, HOUSE }
+enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK, PARKING, CONTAINERS, HOUSE, GRAVES }
 ## Piers on the waterfront (M3): a plain pier, a container quay with cranes, a ferry terminal, a water garage.
 enum PierKind { PIER, CRANES, FERRY, GARAGE }
 ## Buildings out past the city (M3), the SolarPunkGlider placeholders: houses round a
@@ -18,7 +18,7 @@ enum RuralKind { COTTAGE, FARMHOUSE, BARN, SHED, SILO, CHAPEL, FUEL_CANOPY, DINE
 
 const STR_ROAD_CLASS_NAMES: Array[String] = ["Arterial", "Diagonal avenue", "Street", "Alley"]
 const STR_LOT_TYPE_NAMES: Array[String] = ["Empty", "Skyscraper", "Mid-rise", "Gothic", "Shop", "Warehouse",
-	"Landmark", "Courtyard", "Plaza", "Kiosk", "Park", "Parking", "Container yard", "House"]
+	"Landmark", "Courtyard", "Plaza", "Kiosk", "Park", "Parking", "Container yard", "House", "Graves"]
 ## The ModelOverride ids the rural placeholders are meant to go by (Jyve's tool for swapping
 ## them for real models later), by RuralKind.
 const STR_RURAL_MODEL_IDS: Array[String] = ["village/cottage", "village/farmhouse", "village/barn", "village/shed",

@@ -73,7 +73,7 @@ func add_finder(objLayoutIn: CityLayout) -> void:
 	nodRow.add_theme_constant_override("separation", 12)
 	_nodFindPart.add_child(nodRow)
 	_nodFilter = LineEdit.new()
-	_nodFilter.placeholder_text = "Type to narrow the list, e.g. golf"
+	_nodFilter.placeholder_text = "Search the list, e.g. graveyard"
 	_nodFilter.clear_button_enabled = true
 	_nodFilter.keep_editing_on_text_submit = true
 	_nodFilter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -93,14 +93,16 @@ func add_finder(objLayoutIn: CityLayout) -> void:
 	_nodFindPart.show()
 
 
-## Lists only the kinds with every typed word in their name, in any order. What was picked stays picked
+## Lists the kinds from A to Z, only those with every typed word in their name, in any order. What was picked stays picked
 ## while it is still there; otherwise the first one is.
 func _narrow(strTyped: String) -> void:
 	var pckWords: PackedStringArray = strTyped.to_lower().split(" ", false)
 	var arrNames: Array[String] = CityFinder.names()
+	var arrOrder: Array = range(arrNames.size())
+	arrOrder.sort_custom(func(intA: int, intB: int) -> bool: return arrNames[intA].naturalnocasecmp_to(arrNames[intB]) < 0)
 	var intPick: int = 0
 	_nodKinds.clear()
-	for intKind: int in range(arrNames.size()):
+	for intKind: int in arrOrder:
 		var strName: String = arrNames[intKind].to_lower()
 		var bolFits: bool = true
 		for strWord: String in pckWords:

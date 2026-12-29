@@ -41,6 +41,8 @@ class Address:
 	var bolPizza: bool = false
 	## A golf course's clubhouse.
 	var bolClub: bool = false
+	## Inside a graveyard (CityGraveyard): no way to the door for a big vehicle.
+	var bolGrave: bool = false
 	## Whose building it is (CityPeople.Kind).
 	var intPeople: int = 0
 
@@ -106,7 +108,7 @@ static func _address(objData: CityCellData, objLayout: CityLayout, objLot: CityC
 	if not bolLandmark:
 		objLot.vc2Door = CityGeom.closest_on_boundary(objLot.pckPolygon, vc2OnRoad)
 	objLot.bolOnStreet = objLot.vc2Door.distance_to(vc2OnRoad) - objNearest.fltWidth * 0.5 <= fltReach \
-		or objLot.intPart == CityLandmarkAreas.Part.CLUBHOUSE # Behind its forecourt.
+		or objLot.intPart == CityLandmarkAreas.Part.CLUBHOUSE or CityLandmarkAreas.ARR_INSIDE.has(objLot.intPart) # Behind its forecourt, or a graveyard's wall.
 	# Always read the road the same way round (west to east), so the districts on both sides of
 	# it number it alike.
 	var vc2Dir: Vector2 = objNearest.direction()
@@ -123,6 +125,11 @@ static func _address(objData: CityCellData, objLayout: CityLayout, objLot: CityC
 	if intShared > 0:
 		strSuffix = STR_SUFFIXES[mini(intShared, STR_SUFFIXES.length()) - 1]
 	objLot.strStreet = objNearest.strName
+	if CityLandmarkAreas.ARR_INSIDE.has(objLot.intPart):
+		if objLot.intPart == CityLandmarkAreas.Part.TOMB:
+			dicUsed["tomb"] = int(dicUsed.get("tomb", 0)) + 1
+		objLot.strAddress = CityGraveyard.address(objLot, int(dicUsed.get("tomb", 0)))
+		return
 	objLot.strAddress = "%d%s %s" % [objLot.intNumber, strSuffix, objNearest.strName]
 
 
@@ -220,6 +227,11 @@ static func _make(objData: CityCellData, objBlock: CityCellData.Block, objLot: C
 	objOut.bolClub = objLot.intPart == CityLandmarkAreas.Part.CLUBHOUSE
 	if objOut.bolClub:
 		objOut.strDistrict = "Golf club"
+	objOut.bolGrave = CityLandmarkAreas.ARR_INSIDE.has(objLot.intPart)
+	if objOut.bolGrave:
+		objOut.strDistrict = CityLandmarkAreas.STR_NAMES[CityLandmarkAreas.Area.GRAVEYARD]
 	# A landmark is nobody's in particular: whoever lives round it.
 	objOut.intPeople = objBlock.intPeople if objLot.intLandmark >= 0 or objLot.intPart >= 0 else objLot.intPeople
+	if objOut.bolGrave:
+		objOut.intPeople = CityPeople.Kind.UNDEAD
 	return objOut

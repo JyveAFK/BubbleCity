@@ -50,6 +50,7 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder) -> void:
 	objPlot.arrHighways = CityHighwayStreets.keep_out(objData, CityGen.objLayout.objHighways)
 	if objData.bolBuilt:
 		_lots(objPlot)
+		CityGraveyardMesh.trees(objData, objOut)
 		if objData.bolShore:
 			_shore_park(objPlot)
 			_lawns(objPlot)

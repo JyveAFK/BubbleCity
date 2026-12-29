@@ -869,11 +869,11 @@ func _road(objSearch: Search, arrFrom: Array[float], objTo: CityAddresses.Addres
 	return CityDelivery._road_metres(CityWaypoint.route_between(objLayout, objSearch.dicReady, arrFrom[0], arrFrom[1], objTo))
 
 
-## Every ordinary door of a district.
+## Every ordinary door of a district; none in a graveyard, as the job's vehicle may not fit through its gates.
 func _doors_of(objSearch: Search, vc2iCell: Vector2i) -> Array:
 	if not objSearch.dicDoors.has(vc2iCell):
 		objSearch.dicDoors[vc2iCell] = [] if not objLayout.cell_builds(vc2iCell) else CityAddresses.of_cell(_data(objSearch, vc2iCell)).filter(
-			func(objDoor: CityAddresses.Address) -> bool: return not objDoor.bolPizza and objDoor.intLotType != CityCellData.LotType.KIOSK)
+			func(objDoor: CityAddresses.Address) -> bool: return not objDoor.bolPizza and not objDoor.bolGrave and objDoor.intLotType != CityCellData.LotType.KIOSK)
 	return objSearch.dicDoors[vc2iCell]
 
 
