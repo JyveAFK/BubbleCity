@@ -3,7 +3,9 @@ extends RefCounted
 ## Reads a Mission the way the game would: what it comes to in plain words (summary), what can't work (problems), and what is only good
 ## to know (hints). For the mission editor, and for a check over all of them.
 
-const STR_JOBS: Array[String] = ["no job", "a delivery", "knocking things about"]
+## What the tank did in a minute of steady driving at whatever stood nearest, in a test, credits.
+const FLT_BILL_MOST: float = 8500.0
+const STR_JOBS: Array[String] = ["no job", "a delivery", "knocking things about", "a damage bill"]
 
 
 # ---------------------------------------------------------------- what can't work
@@ -88,7 +90,7 @@ static func _job_problems(resMission: Mission, arrOut: Array[String]) -> void:
 		arrOut.append("What you carry needs %d units of room, but the %s has %d." % [resMission.units_needed(resMission.intStops), resMission.lent_name(), room_of(resMission)])
 	if bolDeliver and resMission.intWhere == Mission.Where.ROOFS and resMission.lends() and resMission.bolOnIt and resMission.intLend != CityPlayer.Mode.MICROLIGHT:
 		arrOut.append("Only the microlight gets to the roofs, but it only counts on the %s." % resMission.lent_name())
-	if resMission.intJob == Mission.Job.KNOCK and resMission.fltCaused <= 0.0:
+	if resMission.intJob == Mission.Job.KNOCK and resMission.fltCaused <= 0.0 and not resMission.bolWrecks:
 		arrOut.append("You have to knock things about, but the damage you cause is 0.")
 	if resMission.strTrinket != "" and TrinketSettings.load_shared().by_id(resMission.strTrinket) == null:
 		arrOut.append("There is no trinket \"%s\"." % resMission.strTrinket)
@@ -132,6 +134,11 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("It takes %d units of room, and a bicycle has 4. It only comes while you ride something with room for it, unless you lend one." % resMission.units_needed(resMission.intStops))
 	if resMission.intJob == Mission.Job.KNOCK and not resMission.lends():
 		arrOut.append("On a bicycle there is little to knock about. Lend something heavy, perhaps.")
+	if resMission.crushes() and not resMission.lends():
+		arrOut.append("Whatever you ride flattens cars, even a bicycle. Lend the tank, perhaps.")
+	if resMission.intJob == Mission.Job.WRECK and resMission.fltMinutes > 0.0 and float(resMission.intBill) / resMission.fltMinutes > FLT_BILL_MOST:
+		arrOut.append("%s credits of damage in %s is a lot: in a test the tank did about %s a minute." % [MissionRunner.thousands(resMission.intBill), DeliveryOrder.time_text(resMission.fltMinutes * 60.0),
+			MissionRunner.thousands(roundi(FLT_BILL_MOST))])
 	if resMission.has_job() and resMission.reward_text(true) == "their thanks" and not resMission.bolLikeStops:
 		arrOut.append("There is no reward.")
 	if resMission.bolCloses and resMission.needs_area() and resMission.intComes != Mission.Comes.NEWS:
@@ -194,7 +201,9 @@ static func _changes(resMission: Mission) -> Array[String]:
 static func _job(resMission: Mission) -> String:
 	var strFrom: String = ["your pizza place", "the door of whoever asks", "where you are"][resMission.intPickup]
 	var strOut: String = ""
-	if resMission.intJob == Mission.Job.KNOCK:
+	if resMission.intJob == Mission.Job.WRECK:
+		strOut = "The job: start %s and do %s credits of damage in the area" % ["where you are" if resMission.intPickup == Mission.Pickup.NOTHING else "at %s" % strFrom, MissionRunner.thousands(resMission.intBill)]
+	elif resMission.intJob == Mission.Job.KNOCK:
 		strOut = "The job: start %s and knock %d cars and street things about in the area" % ["where you are" if resMission.intPickup == Mission.Pickup.NOTHING else "at %s" % strFrom, resMission.intKnocks]
 	else:
 		var strTo: String = ["doors in the area", "roofs in the area", "the drains under it", "doors %.0f to %.0f m away" % [resMission.vc2ToFar.x, resMission.vc2ToFar.y], "doors in a village out past the city"][resMission.intWhere]

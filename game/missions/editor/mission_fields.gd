@@ -67,8 +67,10 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 1, "kind": Kind.NUMBER, "key": "fltFuel", "name": "Fuel costs", "from": 0.0, "to": 10.0, "by": 0.1, "unit": "times the usual"},
 	{"tab": 1, "kind": Kind.NUMBER, "key": "fltDry", "name": "Pumps run dry", "from": 0.0, "to": 1.0, "by": 0.05, "unit": "of them (0.5 is half)"},
 
-	{"tab": 2, "kind": Kind.PICK, "key": "intJob", "name": "The job", "names": ["None: only news", "Take things somewhere", "Knock things about"]},
+	{"tab": 2, "kind": Kind.PICK, "key": "intJob", "name": "The job", "names": ["None: only news", "Take things somewhere", "Knock things about", "Wreck things: a damage bill"]},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "intKnocks", "name": "How many", "from": 1.0, "to": 500.0, "by": 1.0, "unit": "cars and street things", "if": "knock", "help": "Only those in the area count."},
+	{"tab": 2, "kind": Kind.NUMBER, "key": "intBill", "name": "Damage to do", "from": 100.0, "to": 100000.0, "by": 100.0, "unit": "credits", "if": "wreck",
+		"help": "Only what is wrecked in the area counts. A car is about 400, a van 600, a phone booth 250, a bin 15 (game/missions/wreck_settings.tres)."},
 	{"tab": 2, "kind": Kind.HEAD, "name": "What you carry", "if": "deliver"},
 	{"tab": 2, "kind": Kind.GOODS, "name": "Fill in from", "if": "deliver", "help": "Sets the names, the room each takes and the damage below. Change them afterwards as you like."},
 	{"tab": 2, "kind": Kind.TEXT, "key": "strOne", "name": "One is called", "if": "deliver"},
@@ -99,8 +101,10 @@ const ARR_ROWS: Array[Dictionary] = [
 		"help": "0: nothing hurts it. 1: only crashes do, as with a pizza. Above 1 even a light touch does: 20 is a wedding cake."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltWhole", "name": "No good under", "from": 0.0, "to": 100.0, "by": 1.0, "unit": "% whole", "if": "fragile"},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltVehicleDamage", "name": "To your vehicle", "from": 0.0, "to": 10.0, "by": 0.1, "unit": "times the usual", "if": "job"},
+	{"tab": 2, "kind": Kind.TICK, "key": "bolWrecks", "name": "You flatten things", "if": "can crush",
+		"help": "Your vehicle crushes cars and tears off what stands on the pavement, as a tank does. A damage bill always comes with this."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltCaused", "name": "That you cause", "from": 0.0, "to": 10.0, "by": 0.1, "unit": "times the usual", "if": "job",
-		"help": "How hard cars and street things are knocked about, up to 3 times, and how long the cars stand afterwards. Buildings can't be damaged."},
+		"help": "How hard cars and street things are knocked about, up to 3 times, and how long the cars stand afterwards. Buildings can't be damaged. What you flatten doesn't need this."},
 
 	{"tab": 3, "kind": Kind.HEAD, "name": "There is no reward without a job.", "if": "no job"},
 	{"tab": 3, "kind": Kind.NUMBER, "key": "intPay", "name": "Credits for each", "from": 0.0, "to": 500.0, "by": 1.0, "unit": "place, or thing knocked about", "if": "job"},
@@ -176,6 +180,10 @@ static func is_shown(resMission: Mission, dicRow: Dictionary) -> bool:
 			return bolJob
 		"knock":
 			return resMission.intJob == Mission.Job.KNOCK
+		"wreck":
+			return resMission.intJob == Mission.Job.WRECK
+		"can crush":
+			return bolJob and resMission.intJob != Mission.Job.WRECK
 		"deliver":
 			return bolDeliver
 		"their door":

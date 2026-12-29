@@ -10,7 +10,7 @@ extends Node
 ## The news a job belongs to stays on for as long as you are at it. What a job by itself changes in the city, and the area it is in, are
 ## an event of their own in the news (CityNews.begin) from when you say yes until it is over.
 ##
-## Others ask vehicle_damage_times() and caused_times() what a crash does while a job is on.
+## Others ask vehicle_damage_times() and caused_times() what a crash does while a job is on, and is_wrecking() whether you flatten what you hit.
 
 ## Something about it has changed.
 signal changed
@@ -105,6 +105,8 @@ class Search:
 
 ## Those with a job under way.
 static var arrRunning: Array[MissionRunner] = []
+## All there are.
+static var arrRunners: Array[MissionRunner] = []
 
 var resSettings: MissionSettings
 ## Its jobs come by phone, not with the news.
@@ -130,12 +132,16 @@ var objPlan: Plan = null
 var fltLeft: float = 0.0
 ## How many are there, or have been knocked about, and how whole what you carry is, percent.
 var intDone: int = 0
+## WRECK: the damage so far, credits.
+var intBill: int = 0
 var fltWhole: float = 100.0
 ## You have found the way down to the drains, or the area.
 var bolThere: bool = false
 var bolToldFull: bool = false
 ## The vehicle this has lent you, or Mission.INT_NO_VEHICLE.
 var intLent: int = Mission.INT_NO_VEHICLE
+## It goes on crushing cars until it is given back, job or no job.
+var bolLentCrushes: bool = false
 var fltTouch: float = 0.0
 var fltKnock: float = 0.0
 ## The events that have had their job, whatever came of it.
@@ -172,6 +178,7 @@ func setup(resNewSettings: MissionSettings, bolByPhone: bool, nodDeliveryIn: Cit
 		arrMissions.append(resMission)
 		if resMission.intKeep != Mission.INT_NO_VEHICLE and resMission.strHow != "" and resMission.bolOn:
 			objKit.dicHow[resMission.intKeep] = resMission.strHow
+	arrRunners.append(self)
 	nodWear.crashed.connect(_on_crashed)
 	nodWear.bumped.connect(_on_touched)
 	nodPlayer.knocked.connect(_on_touched)
@@ -181,11 +188,21 @@ func setup(resNewSettings: MissionSettings, bolByPhone: bool, nodDeliveryIn: Cit
 
 ## What you knock about counts, for a job that asks for it.
 func watch(nodTraffic: CityTraffic, nodThings: StreetThings) -> void:
-	nodTraffic.you_hit.connect(func(_objHit: VehicleHit) -> void:
+	nodTraffic.you_hit.connect(func(objHit: VehicleHit) -> void:
 		if fltKnock <= 0.0:
 			fltKnock = FLT_KNOCK_REST
-			_count_knock())
+			_count_knock()
+			if objHit.fltHardness > 0.0: # Leaning on a bus dents nothing.
+				_count_damage(WreckSettings.load_shared().intDent))
 	nodThings.knocked_over.connect(func(_vc3At: Vector3, _vc3Speed: Vector3) -> void: _count_knock())
+	# Whatever else is wrecked has been knocked over as well.
+	nodTraffic.you_wrecked.connect(func(_vc3At: Vector3, _vc3Speed: Vector3, intPrice: int) -> void:
+		_count_knock()
+		_count_damage(intPrice))
+	nodThings.wrecked.connect(func(_vc3At: Vector3, _vc3Speed: Vector3, intPrice: int, bolCar: bool) -> void:
+		if bolCar:
+			_count_knock()
+		_count_damage(intPrice))
 
 
 func _wait(vc2Minutes: Vector2) -> void:
@@ -208,6 +225,19 @@ static func caused_times() -> float:
 	for nodRunner: MissionRunner in arrRunning:
 		fltOut *= nodRunner.objPlan.resMission.fltCaused
 	return fltOut
+
+
+## Whether you drive something just now that flattens cars and tears things off the pavement (CityTraffic, StreetThings).
+static func is_wrecking() -> bool:
+	return arrRunners.any(func(nodRunner: MissionRunner) -> bool: return nodRunner._crushes_now())
+
+
+func _crushes_now() -> bool:
+	if nodPlayer == null or not nodPlayer.is_driving():
+		return false
+	if intLent != Mission.INT_NO_VEHICLE and nodPlayer.intMode == intLent:
+		return bolLentCrushes
+	return intState == State.RUN and objPlan.resMission.crushes() and _may_count()
 
 
 ## Something is being asked or done.
@@ -237,8 +267,11 @@ func terms() -> String:
 	var resMission: Mission = objPlan.resMission
 	var arrOut: Array[String] = []
 	var intAll: int = objPlan.arrStops.size()
-	if resMission.intJob == Mission.Job.KNOCK:
-		arrOut.append("Knock %d cars and street things about in %s, in %s." % [resMission.intKnocks, objPlan.strPlace, DeliveryOrder.time_text(objPlan.fltLimit)])
+	if resMission.is_rampage():
+		if resMission.intJob == Mission.Job.WRECK:
+			arrOut.append("Do %s credits of damage in %s, in %s." % [thousands(resMission.intBill), objPlan.strPlace, DeliveryOrder.time_text(objPlan.fltLimit)])
+		else:
+			arrOut.append("Knock %d cars and street things about in %s, in %s." % [resMission.intKnocks, objPlan.strPlace, DeliveryOrder.time_text(objPlan.fltLimit)])
 		if resMission.intPickup != Mission.Pickup.NOTHING:
 			arrOut.append("Come to %s first." % _pickup_text())
 	else:
@@ -264,7 +297,7 @@ func _pickup_text() -> String:
 ## What you fetch: "the wedding cake", "their 4 pizzas".
 func _what() -> String:
 	var resMission: Mission = objPlan.resMission
-	if resMission.intJob == Mission.Job.KNOCK:
+	if resMission.is_rampage():
 		return "the %s" % resMission.lent_name() if resMission.lends() else "what they have for you"
 	return "the %s" % resMission.strOne if objPlan.arrStops.size() * resMission.intAtEach == 1 else "their %s" % resMission.cargo_text(objPlan.arrStops.size())
 
@@ -279,8 +312,11 @@ func line() -> String:
 			return "Fetch %s:  %s" % [_what(), strLeft]
 		State.RUN:
 			var resMission: Mission = objPlan.resMission
-			if resMission.intJob == Mission.Job.KNOCK:
-				return "%d of %d knocked about%s,  %s" % [intDone, resMission.intKnocks, "" if _is_inside() else " (only in %s)" % objPlan.strPlace, strLeft]
+			if resMission.is_rampage():
+				var strOnly: String = "" if _is_inside() else " (only in %s)" % objPlan.strPlace
+				if resMission.intJob == Mission.Job.WRECK:
+					return "Damage: %s of %s credits%s,  %s" % [thousands(intBill), thousands(resMission.intBill), strOnly, strLeft]
+				return "%d of %d knocked about%s,  %s" % [intDone, resMission.intKnocks, strOnly, strLeft]
 			var strWhole: String = "  ·  %.0f%% whole" % fltWhole if resMission.fltCargoDamage > 0.0 else ""
 			if _all() == 1:
 				return "%s:  %s%s" % [resMission.strOne.left(1).to_upper() + resMission.strOne.substr(1) if resMission.intAtEach == 1 else resMission.cargo_text(1), strLeft, strWhole]
@@ -294,16 +330,27 @@ func target() -> CityAddresses.Address:
 		return null
 	if intState != State.RUN:
 		return objPlan.objFrom if objPlan.objFrom != null or objPlan.resMission.intPickup == Mission.Pickup.NOTHING else nodHome.objHome
-	if objPlan.resMission.intJob == Mission.Job.KNOCK:
+	if objPlan.resMission.is_rampage():
 		return null if bolThere else objPlan.objMiddle
 	if objPlan.objDown != null and not bolThere:
 		return objPlan.objDown
 	return objPlan.arrStops[0] if not objPlan.arrStops.is_empty() else null
 
 
+## 12500 as "12,500".
+static func thousands(intNumber: int) -> String:
+	@warning_ignore("integer_division")
+	return str(intNumber) if intNumber < 1000 else "%s,%03d" % [thousands(intNumber / 1000), intNumber % 1000]
+
+
+## Whether the job is done.
+func _is_enough() -> bool:
+	return intBill >= objPlan.resMission.intBill if objPlan.resMission.intJob == Mission.Job.WRECK else intDone >= enough()
+
+
 ## How many have to be there in time.
 func enough() -> int:
-	return objPlan.resMission.intKnocks if objPlan.resMission.intJob == Mission.Job.KNOCK else mini(objPlan.resMission.intEnough, _all())
+	return objPlan.resMission.intKnocks if objPlan.resMission.is_rampage() else mini(objPlan.resMission.intEnough, _all())
 
 
 func _all() -> int:
@@ -408,6 +455,7 @@ func _take_back(bolNow: bool) -> void:
 			objKit.unpaint(intLent)
 		nodPlayer._put_away(intLent)
 		intLent = Mission.INT_NO_VEHICLE
+		bolLentCrushes = false
 
 
 ## Room among your pizzas for what it takes, on the vehicle that is lent for it if there is one.
@@ -447,6 +495,7 @@ func _load() -> void:
 func _lend() -> void:
 	var resMission: Mission = objPlan.resMission
 	intLent = resMission.intLend
+	bolLentCrushes = resMission.crushes()
 	if intLent == CityPlayer.Mode.LENT:
 		nodPlayer.lend(resMission.lent_recipe())
 	objKit.arrLent.append(intLent)
@@ -464,7 +513,7 @@ func _run() -> void:
 	if fltLeft < 0.0:
 		_finish()
 		return
-	if objPlan.resMission.intJob == Mission.Job.KNOCK:
+	if objPlan.resMission.is_rampage():
 		if not bolThere and _is_inside():
 			bolThere = true
 			if nodWaypoint.target() == objPlan.objMiddle:
@@ -542,15 +591,27 @@ func _drop(objStop: CityAddresses.Address) -> void:
 
 ## A car or something in the street has been knocked about by you.
 func _count_knock() -> void:
-	if intState != State.RUN or objPlan.resMission.intJob != Mission.Job.KNOCK or not _is_inside():
-		return
-	if objPlan.resMission.lends() and objPlan.resMission.bolOnIt and nodPlayer.intMode != objPlan.resMission.intLend:
+	if intState != State.RUN or not objPlan.resMission.is_rampage() or not _is_inside() or not _may_count():
 		return
 	intDone += 1
 	if objPlan.resMission.intPay > 0:
 		nodDelivery.earn(objPlan.resMission.intPay)
-	if intDone >= objPlan.resMission.intKnocks:
+	if objPlan.resMission.intJob == Mission.Job.KNOCK and intDone >= objPlan.resMission.intKnocks:
 		_finish()
+
+
+## Something is dented or wrecked, and this is what it costs.
+func _count_damage(intPrice: int) -> void:
+	if intState != State.RUN or objPlan.resMission.intJob != Mission.Job.WRECK or not _is_inside() or not _may_count():
+		return
+	intBill += intPrice
+	if _is_enough():
+		_finish()
+
+
+## Whether you are on the vehicle that is lent for it, if it has to be that one.
+func _may_count() -> bool:
+	return not objPlan.resMission.lends() or not objPlan.resMission.bolOnIt or nodPlayer.intMode == objPlan.resMission.intLend
 
 
 ## A crash harms what you carry as much as it does a pizza, times the mission's own.
@@ -592,9 +653,12 @@ func _head_on() -> void:
 ## All of it is done, or the time is up.
 func _finish() -> void:
 	var resMission: Mission = objPlan.resMission
-	if intDone < enough():
+	if not _is_enough():
 		var strBack: String = ". The %s goes back this time" % CityPlayer.name_of(intLent) if intLent != Mission.INT_NO_VEHICLE else ""
-		_over("Time's up: %d of %d%s" % [intDone, resMission.intKnocks if resMission.intJob == Mission.Job.KNOCK else _all(), strBack])
+		if resMission.intJob == Mission.Job.WRECK:
+			_over("Time's up: %s of %s credits of damage%s" % [thousands(intBill), thousands(resMission.intBill), strBack])
+			return
+		_over("Time's up: %d of %d%s" % [intDone, resMission.intKnocks if resMission.is_rampage() else _all(), strBack])
 		return
 	print("[MissionRunner] %s: done" % resMission.strId)
 	_over(_reward())
@@ -656,6 +720,7 @@ func _over(strSay: String) -> void:
 	intState = State.NONE
 	objPlan = null
 	intDone = 0
+	intBill = 0
 	bolToldFull = false
 	_wait(resSettings.vc2NextMinutes)
 	if strSay != "":
@@ -834,7 +899,7 @@ func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
 		return null
 	# And where it goes.
 	var fltFar: float = 0.0
-	if resMission.intJob == Mission.Job.KNOCK:
+	if resMission.is_rampage():
 		fltFar = _crow(arrAt, [objOut.objMiddle.fltX, objOut.objMiddle.fltZ]) * FLT_DETOUR
 	elif resMission.intWhere == Mission.Where.NEAR:
 		fltFar = _find_near(objSearch, objOut, arrAt)
@@ -850,7 +915,7 @@ func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
 			objOut.strPlace = CityNames.district_name(CitySettings.hash_ints([objLayout.intLayoutSeed, objAt.vc2iCell.x, objAt.vc2iCell.y]))
 	objOut.fltFetch = resMission.fltFetchMinutes * 60.0 if resMission.fltFetchMinutes > 0.0 else fltFetch / resMission.fltPace + resMission.fltExtra + FLT_FETCH_MORE
 	objOut.fltLimit = resMission.fltMinutes * 60.0 if resMission.fltMinutes > 0.0 \
-		else fltFar / resMission.fltPace + float(resMission.intKnocks if resMission.intJob == Mission.Job.KNOCK else objOut.arrStops.size()) * resMission.fltEach + resMission.fltExtra
+		else fltFar / resMission.fltPace + float(resMission.rampage_stops() if resMission.is_rampage() else objOut.arrStops.size()) * resMission.fltEach + resMission.fltExtra
 	return objOut
 
 
@@ -1160,6 +1225,7 @@ func _show(objNew: Plan) -> void:
 
 func _exit_tree() -> void:
 	arrRunning.erase(self)
+	arrRunners.erase(self)
 	if intTask >= 0:
 		WorkerThreadPool.wait_for_task_completion(intTask)
 		intTask = -1

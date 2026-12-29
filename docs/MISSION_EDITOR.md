@@ -4,7 +4,7 @@ Makes and changes the missions: the news, the jobs that come with it, and the jo
 `game/missions/editor/mission_editor.tscn` in Godot and press **F6**. Nothing in the game leads to it.
 
 All of the game's missions are in it already: 16 kinds of news, the jobs for the jetski, microlight and hoverbike, and the nine odd requests that bring
-trinkets. **Office catering**, **Crates for the bars** and **Wedding cake** need a vehicle with room. **Make some noise** is an example of what the damage settings can do; it is switched off until you turn it on.
+trinkets. **Office catering**, **Crates for the bars** and **Wedding cake** need a vehicle with room. **Borrow a tank** is a damage bill with a tank to do it in. **Make some noise** is an example of what the damage settings can do; it is switched off until you turn it on.
 
 ## Making a mission
 
@@ -27,7 +27,7 @@ number after its name. To delete one, delete its file in Godot, or just untick *
   district and how far off; and whose it is. **Faction neutral** is a faction too: then anybody may ask.
 - **The city**: everything the news can change, in any mix: traffic, jams, closed bridges, checkpoints, shut streets, a race, a strike, a blackout, a flood, wind, what orders
   pay, standing, a quarrel, a festival, fuel.
-- **The job**: nothing, taking things somewhere, or knocking things about. What you carry, how many and how many units of room each takes (a pizza is 1, a bicycle holds 4); from where to where (**a village out past the city** has its own **Village up to**, how far off it may be; with none that near it goes to doors as far off as **They are** says); the time; a vehicle that is lent to
+- **The job**: nothing, taking things somewhere, knocking so many things about, or a damage bill (**Damage to do**, in credits). What you carry, how many and how many units of room each takes (a pizza is 1, a bicycle holds 4); from where to where (**a village out past the city** has its own **Village up to**, how far off it may be; with none that near it goes to doors as far off as **They are** says); the time; a vehicle that is lent to
   you; and the damage.
 - **Reward**: credits, standing, a trinket, a vehicle to keep.
 - **Words**: the headline and what they say on the phone. `{place}` is filled in with the district and `{who}` with whoever asks.
@@ -43,10 +43,12 @@ For a job that comes with other news or by phone, what **The city** changes begi
   wedding cake. **No good under** is how whole it still has to be.
 - **To your vehicle**: 0 is a vehicle that can't be hurt, 2 one that breaks twice as fast.
 - **That you cause**: how hard the cars and the things on the street are knocked about, up to 3 times, and how long the cars stand afterwards. Buildings can't be damaged.
+- **You flatten things**: cars are crushed and what stands on the pavement is torn off; only buses and big trucks still stop you. A damage bill always has it. It goes for whatever you ride, so lend
+  something heavy. What each thing costs: `game/missions/wreck_settings.tres`.
 
 ## Vehicles to lend
 
-The game's own, those in the vehicle kit that you can't buy (the armoured carrier, say), and those you made in the vehicle editor. Of what swims or flies only the game's
+The game's own, those in the vehicle kit that you can't buy (the armoured carrier or the tank, say), and those you made in the vehicle editor. Of what swims or flies only the game's
 own jetski and microlight can be lent. One from the vehicle editor can be lent but not be a reward to keep.
 
 ## Try it

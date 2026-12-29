@@ -69,7 +69,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `steer_ramp.gd`: steering with keys: a tap is a little, holding builds up (`SteerRamp`); sticks go straight through. Every vehicle uses it; its numbers are in the handling files.
 - `hits/`: how hard a hit is. `hit_feel.gd` (`HitFeel`): one Crashes option, two graphs (angle and speed) and what the hardest hit does; `forgiving.tres`, `normal.tres`, `tough.tres`. `hit_feels.gd` (+ `hit_feels.tres`): the list the options card shows. `vehicle_hit.gd`: the report of one hit (angle, speeds, hardness), passed along in signals. `wall_touch.gd`: which wall a vehicle is on, so a scrape is one hit.
 - `vehicle_wear.gd`: damage, fuel and smoke of every vehicle: takes the hits (`hit_wall`, `knocked`; milder with a frame or ram bar), slows the vehicle and stalls it, burns fuel (`power`, `fill`, `mend`). `wear_settings.gd` (+ `wear_settings.tres`): the numbers.
-- `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `coupe.tres`, `wedge.tres`, `big_van.tres`, `off_roader.tres`, `bicycle.tres`, `motorbike.tres` (only for the vehicle editor's), `hearse.tres`, one for each of the 15 cyberpunk ones in `player_vehicles.gd`, `hoverbike.tres`, `jetski.tres`, `microlight.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (all cars and vans, and the bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`, `microlight_handling.gd`: which values there are.
+- `handling/`: how each vehicle drives, one file each to edit in the Inspector (`car.tres`, `coupe.tres`, `wedge.tres`, `big_van.tres`, `off_roader.tres`, `bicycle.tres`, `motorbike.tres` (only for the vehicle editor's), `hearse.tres`, `tank.tres` (only lent), one for each of the 15 cyberpunk ones in `player_vehicles.gd`, `hoverbike.tres`, `jetski.tres`, `microlight.tres`). They win over the numbers in the controllers. `vehicle_handling.gd`: copies a file's values onto a vehicle by name (`apply_to`); `car_handling.gd` (all cars and vans, and the bicycle), `hoverbike_handling.gd`, `jetski_handling.gd`, `microlight_handling.gd`: which values there are.
 - `test/vehicle_test.tscn` (+ `vehicle_test.gd`, `test_grid.gdshader`): a small place to drive all of them without the city (circuit, cones, ramps, hill, street corners, lake). Run it with F6, or from the vehicle editor with its vehicle (`resTry`); it reads a handling or crash file again when you save it, and shows the angle, speed and result of the last hit.
 - `player_vehicles.gd`: the 15 cyberpunk vehicles you can buy (the two nine metre trucks among them) and the hearse, which has to be earned, a row each (`PlayerVehicles`): recipe, size, camera, tank, words, and `make_body`. To add one, see its header.
 - `player_models.gd`: placeholder person, bicycle, hoverbike, car, jetski and microlight, built in code (`make`), and vehicles from the vehicle kit with the parts that move (`from_recipe`; `striped` for the coupe, wedge and vans, `fit_stripes`). Yours instead: `game/models/own_models.gd`.
@@ -91,7 +91,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `mission.gd`: everything about one mission: when, the job, damage, reward, words. Extends `game/news/news_kind.gd`, which is what it changes in the city.
 - `list/`: every mission, one file each. `mission_library.gd`: finds, loads and saves them.
-- `mission_runner.gd`: runs the jobs: which are open to you, finding the places on a worker, offering, fetching, lending, time, cargo damage, the reward. `World` has one for jobs with the news and one for jobs by phone. `vehicle_damage_times()`, `caused_times()`: asked by `vehicle_wear.gd`, `city_traffic.gd` and `street_things.gd`.
+- `mission_runner.gd`: runs the jobs: which are open to you, finding the places on a worker, offering, fetching, lending, time, cargo damage, the reward. `World` has one for jobs with the news and one for jobs by phone. `vehicle_damage_times()`, `caused_times()`: asked by `vehicle_wear.gd`, `city_traffic.gd` and `street_things.gd`. `is_wrecking()`: whether you flatten what you hit.
+- `wreck_settings.gd` (+ `wreck_settings.tres`): what each wrecked thing adds to a damage bill, and which cars can be crushed.
 - `mission_settings.gd` (+ `mission_settings.tres`): how often jobs come, and how long you have to answer.
 - `mission_try.gd`: Try it: `World` starts straight into one mission, and saves nothing.
 - `editor/mission_editor.tscn` (+ `mission_editor.gd`): the mission editor, F6, not in the game (docs/MISSION_EDITOR.md). `mission_fields.gd`: a line for each setting on the screen. `mission_form.gd`: the tabs made from those. `mission_checks.gd`: what can't work, and a mission in plain words.
@@ -105,7 +106,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `kit_costs.gd` (+ `kit_costs.tres`): what each part costs. The shop asks the total for the coupe, wedge and vans (`LoadoutSettings.price`).
 - `kit_colours.gd`: a recipe's and a part's own colours put into the mesh (own paint: vertex colour with alpha 0, see `traffic.gdshader`), and colours in words.
 - `kit_craft.gd`: the bodies that aren't cars: hoverbike, jetski, microlight, bicycle, motorbike, and their mounts.
-- `kit_cyber.gd`: the 23 bodies with four wheels or more of the cyberpunk set, and their mounts; `kit_cyber_bikes.gd`: its seven bikes and jets.
+- `kit_cyber.gd`: the 23 bodies with four wheels or more of the cyberpunk set, and their mounts, and the tank's; `kit_cyber_bikes.gd`: its seven bikes and jets.
 - `kit_bodies.gd`: the seven striped car and van bodies and the hearse's as cross-sections, and where their mounts are. `kit_parts.gd`: the wheels, lamps, bumpers, racks, wings, engines, tanks, turret and the rest. A new part needs its name in `STR_PARTS` and a ModelSlot in `model_showroom.tscn`.
 
 ## game/models/ (your own models, ModelOverride)
@@ -122,7 +123,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_loading.gd`: the start behind the loading cover: surveys the land for airports on a worker thread with the world held still, and tells the cover how far the survey, the trees and the first districts are. Saves the survey when it is done (`LandSurvey`).
 - `city_streamer.gd`: streams cells in a ring round the camera on worker threads (near cells first, then ahead of the camera heading, then sides, then behind), moves far ones into a cache (out of the scene, kept for reuse; freed by distance and the `CitySettings.cache_limit_mb()` limit: fixed, or a share of the machine's RAM) and swaps them back in when wanted again.
 - `city_pacer.gd`: holds `CitySettings.intTargetFps` (off, 30, 60): from the frame times it says how many cells may be made at once and how often finished ones are added (from NoisyTerrain); used by the streamer.
-- `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels.
+- `city_chunk.gd`: one cell's scene node: meshes, collision, debug borders, labels. The solid street things have a shape of their own; `clear_solid()` takes one out.
 - `city_mesh_builder.gd`: mesh-array helper (polygons, prisms) used by all meshing scripts; lifts vertices onto the ground (and pads for buildings). `instance()` hands a repeated object to the cell's `CityInstances` instead of baking it.
 - `city_instances.gd`: a cell's repeated objects as one float buffer per kind (worker side). `city_instance_kinds.gd`: each kind's shared mesh, draw range and material (main side); `city_chunk.gd` makes one MultiMeshInstance3D per kind from them. Kinds: containers, highway lamps, broadleaf and pine trees, bushes, bus shelters. `OWN_IDS` lists the kinds that can be your own model.
 - `trees/city_trees.gd`: trees as models up close and impostor cards far out (baked on the first start and saved in `user://`, baked again when their options or the trees change; raise `INT_BAKE_VERSION` when the baker or its shaders change; shared materials, the two MultiMeshInstance3D per tree kind per cell). `trees/tree_impostor*.gd` and shaders: the impostor baker from NoisyTerrain (`trees/impostor_mips.gdshader` makes the smaller copies seen far away, averaged as light); `trees/city_tree_*.gdshader*`: model, impostor and flat-card shaders. Options: `city_settings.gd`, "Trees".
@@ -169,7 +170,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_clutter.gd`: where things go in a district, on a worker (`build`, from `city_blockout.gd`): the kerb, gaps and alleys, walls, parked cars, roadworks, steam, benches. `ARR_SHARES`: how much of each a district style gets.
 - `city_road_signs.gd`: which sign each approach to a junction gets, from what can really be driven there (`ways_on`), and signs along the road.
 - `street_plot.gd`: one district while those two fill it: what must stay clear (`is_free`), and putting things down (`put`). Stored in `CityCellData.dicStreet`, by 40 m square.
-- `street_things.gd`: draws the ones near the camera (one MultiMesh per kind, refilled as you move), and lets vehicles knock the loose ones over.
+- `street_things.gd`: draws the ones near the camera (one MultiMesh per kind, refilled as you move), and lets vehicles knock the loose ones over. In a mission that wrecks things it also crushes parked cars and tears off solid things (`wrecked`).
 - `street_models.gd`: the placeholders. `sign_face.gd`: flat shapes, arrows and letters for signs. `steam.gdshader` (+ `steam.gdshaderinc`): the steam, and the graveyards' mist (`DIC_MIST`).
 - `street_settings.gd` (+ `street_settings.tres`): how much of everything, how far it is drawn, on phones too, and the knocking over.
 
@@ -201,6 +202,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `juice_settings.gd` (+ `juice_settings.tres`): every number: hits, shake, widening, spray, steam, near misses, the delivery card, sounds.
 - `juice_bursts.gd`: particles that go off once at a spot (`play`): sparks, bits, splash, confetti, fireworks, flash. Also makes the steam and the wheel spray (`make_steam`, `make_wheel_spray`). All made at the start, for `city_warmup.gd`.
 - `ride_trail.gd`: carries the steam and the spray along with you. `view_feel.gd`: the shaking and the widening view.
+- `wreck_fires.gd`: a few fires for the last cars you crushed.
 - `garage_show.gd`: fuel drops from pump to tank, spanners and sparks round a repair, and its flash. `near_miss.gd`: the whoosh of a car you just miss.
 - `delivery_fuss.gd`: the card on the screen when you deliver: words, coins, credits counting up.
 
@@ -241,6 +243,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change how it looks: `city_streets.gd` / `city_buildings.gd` and the shaders.
 - Change a people's look or where they live: `city_people.gd` (built-in values) or `city_settings.tres`, "Peoples". What the slots do on a wall: `building.gdshaderinc` (tables from `CityChunk.set_peoples`).
 - Change or add a mission, news event or phone request: the mission editor, `game/missions/editor/mission_editor.tscn`. A new setting for them: docs/MISSION_EDITOR.md, "Adding a setting".
+- Change what wrecked things cost, or how heavy a car can be crushed: `game/missions/wreck_settings.tres`.
 - Change how much a vehicle carries: "Carries" in the vehicle editor. Add a larger item: `game/loadout/items/`.
 - Change or add an upgrade: `game/loadout/loadout_settings.tres`. A trinket: `game/trinkets/trinket_settings.tres`. How often jobs come by phone: `game/missions/mission_settings.tres`.
 - Change what the coupe, wedge or vans cost: the parts' costs, in the vehicle editor. The car's price, boxes or how far bicycle orders go, or add a box: `game/loadout/loadout_settings.tres`.

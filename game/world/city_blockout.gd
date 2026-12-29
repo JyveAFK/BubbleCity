@@ -97,7 +97,10 @@ static func build(objData: CityCellData) -> Dictionary:
 	CitySubwayMesh.build(objData, dicBuilders)
 	CityFlora.build(objData, dicBuilders["low"])
 	objData.pckSounds = CitySoundSpots.gather(objData, dicBuilders["details"])
-	CityClutter.build(objData, dicBuilders["details"], dicBuilders["collision"])
+	var objSolid: CityMeshBuilder = CityMeshBuilder.new()
+	objSolid.use_terrain(vc2World.x, vc2World.y, dicHeights, dicCorners)
+	CityClutter.build(objData, dicBuilders["details"], objSolid)
+	objData.pckStreetSolid = objSolid.pckVerts
 	CityClutter.sort_out(objData, objInstances)
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:

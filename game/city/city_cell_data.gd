@@ -403,6 +403,9 @@ var arrStretches: Array[Stretch] = []
 ## What stands on its streets and walls (StreetKinds), by square of StreetThings.FLT_SQUARE metres and then by kind:
 ## CityInstances buffers. Filled while meshing too; what a vehicle knocks over moves in it.
 var dicStreet: Dictionary[Vector2i, Dictionary] = {}
+## The triangles of what is solid about those, a box each (StreetPlot.INT_BOX corners), apart from the rest of the collision so that
+## one that is wrecked can be taken out (CityChunk.clear_solid).
+var pckStreetSolid: PackedVector3Array = PackedVector3Array()
 ## The traffic lights on the roads this cell draws, for the traffic (TrafficLights.INT_FLOATS numbers
 ## each). Filled while meshing too.
 var pckSignals: PackedFloat32Array = PackedFloat32Array()

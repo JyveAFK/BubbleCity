@@ -16,8 +16,9 @@ enum Comes { NEWS, WITH_NEWS, PHONE }
 enum Weather { ANY, DRY, RAIN }
 ## How well whoever asks has to like you (FactionSettings).
 enum Needs { NOTHING, LIKED, TRUSTED }
-## DELIVER: take things to doors, roofs or the drains. KNOCK: knock cars and street things about in the area.
-enum Job { NONE, DELIVER, KNOCK }
+## DELIVER: take things to doors, roofs or the drains. KNOCK: knock cars and street things about in the area. WRECK: do so many credits of damage
+## there (intBill, WreckSettings).
+enum Job { NONE, DELIVER, KNOCK, WRECK }
 enum Pickup { PIZZA_PLACE, THEIR_DOOR, NOTHING }
 ## AREA: ordinary doors in the area. ROOFS: over the tops of its towers. DRAINS: down in the storm drains under it; at doors where the
 ## city has none. NEAR: doors that far from where you pick up. VILLAGE: the houses of a village out past the city; doors that far from
@@ -64,6 +65,8 @@ const INT_ANY_AREA: int = -1
 @export_range(0, 1000) var intUnits: int = 0
 ## KNOCK: this many cars and street things.
 @export_range(1, 500) var intKnocks: int = 30
+## WRECK: this many credits of damage.
+@export_range(100, 100000, 100) var intBill: int = 4000
 ## Minutes to fetch it, and to do the job. 0: worked out from the way there, by the next three.
 @export_range(0.0, 20.0, 0.5) var fltFetchMinutes: float = 0.0
 @export_range(0.0, 20.0, 0.5) var fltMinutes: float = 0.0
@@ -83,6 +86,8 @@ const INT_ANY_AREA: int = -1
 @export_range(0.0, 100.0, 1.0) var fltWhole: float = 60.0
 ## Damage you do, as times the usual: how hard you knock cars and street things about, and how long the cars stand.
 @export_range(0.0, 10.0, 0.1) var fltCaused: float = 1.0
+## What you drive for it crushes the cars it runs into, parked or not, and tears off what stands on the pavement.
+@export var bolWrecks: bool = false
 
 @export_group("The reward")
 ## Credits for each stop (or each thing knocked about), and once at the end.
@@ -112,9 +117,25 @@ func has_job() -> bool:
 	return intJob != Job.NONE
 
 
+## Whether it is about doing damage in the area, not about taking anything anywhere.
+func is_rampage() -> bool:
+	return intJob == Job.KNOCK or intJob == Job.WRECK
+
+
+## What the time for it is worked out from, in place of stops: the things to knock about, or every 100 credits of damage.
+func rampage_stops() -> int:
+	@warning_ignore("integer_division")
+	return intBill / 100 if intJob == Job.WRECK else intKnocks
+
+
+## Whether you crush cars doing it. A damage bill always comes with that.
+func crushes() -> bool:
+	return bolWrecks or intJob == Job.WRECK
+
+
 ## Whether the job happens in an area, not just at doors.
 func needs_area() -> bool:
-	return intJob == Job.KNOCK or (intJob == Job.DELIVER and intWhere != Where.NEAR and intWhere != Where.VILLAGE)
+	return is_rampage() or (intJob == Job.DELIVER and intWhere != Where.NEAR and intWhere != Where.VILLAGE)
 
 
 func lends() -> bool:
@@ -178,7 +199,9 @@ func risk_lines() -> Array[String]:
 		arrOut.append("Careful: knocks hurt it %s as much, even light ones, and under %.0f%% whole it is no good." % [_times(fltCargoDamage), fltWhole])
 	if fltVehicleDamage != 1.0:
 		arrOut.append("Crashes hurt your vehicle %s as much." % _times(fltVehicleDamage) if fltVehicleDamage > 0.0 else "Crashes don't hurt your vehicle.")
-	if fltCaused != 1.0:
+	if crushes():
+		arrOut.append("You flatten cars and whatever stands on the pavement. Buses and big trucks still stop you.")
+	if fltCaused != 1.0 and not crushes():
 		arrOut.append("You hit everything %s as hard." % _times(fltCaused) if fltCaused > 0.0 else "What you hit hardly feels it.")
 	return arrOut
 
@@ -193,8 +216,8 @@ static func _times(fltTimes: float) -> String:
 func reward_text(bolNamed: bool) -> String:
 	var arrOut: Array[String] = []
 	if intPay > 0:
-		arrOut.append(("%d credits each" if intAtEach == 1 or intJob == Job.KNOCK else "%d credits at each place") % intPay if intJob == Job.KNOCK or intStops > 1 else "%d credits" % (intPay + intBonus))
-	if intBonus > 0 and (intPay == 0 or intJob == Job.KNOCK or intStops > 1):
+		arrOut.append(("%d credits each" if intAtEach == 1 or is_rampage() else "%d credits at each place") % intPay if is_rampage() or intStops > 1 else "%d credits" % (intPay + intBonus))
+	if intBonus > 0 and (intPay == 0 or is_rampage() or intStops > 1):
 		arrOut.append("%d credits%s" % [intBonus, " at the end" if intPay > 0 else ""])
 	if intStanding > 0 and (intFaction >= 0 or intPickup == Pickup.THEIR_DOOR):
 		arrOut.append("%d more standing with %s" % [intStanding, CityFactions.STR_NAMES[intFaction] if intFaction >= 0 else "whoever asked"])

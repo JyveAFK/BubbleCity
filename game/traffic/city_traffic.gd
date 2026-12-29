@@ -13,6 +13,8 @@ extends Node3D
 
 ## You and one of them have run into each other (GameJuice).
 signal you_hit(objHit: VehicleHit)
+## You have crushed one of them, in something that does (MissionRunner.is_wrecking), and what it costs (WreckSettings).
+signal you_wrecked(vc3At: Vector3, vc3Speed: Vector3, intPrice: int)
 
 ## Every driver thinks this often, seconds; those far off half as often.
 const FLT_THINK: float = 0.1
@@ -58,6 +60,11 @@ const FLT_LONGEST: float = 16.0
 const INT_BUS_PAINT: int = 5
 ## A truck that keeps to the highways fades out this far before one ends, metres.
 const FLT_HIGHWAY_ENDS: float = 90.0
+## Going slower than this you crush nothing, metres a second. A crushed car is pushed on with this much of your speed, and how fast it
+## can be set spinning, radians a second.
+const FLT_CRUSHES: float = 0.5
+const FLT_WRECK_PUSH: float = 0.45
+const FLT_WRECK_SPIN: float = 1.6
 ## However much more damage a mission has you do, a car is knocked no harder than this many times as usual.
 const FLT_FORCE_MOST: float = 3.0
 ## Your weight by CityPlayer.Mode, kg (theirs: TrafficModels.weight_of): the lighter one is thrown more.
@@ -306,7 +313,7 @@ static func _box(fltHalfX: float, fltHalfZ: float) -> PackedVector2Array:
 func _check_hit(objCar: TrafficCar) -> void:
 	var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
 	var fltReach: float = vc3Size.z * 0.5 + 8.0
-	if objCar.bolLeaving or (objYou.vc2At - objCar.vc2At).length_squared() > fltReach * fltReach:
+	if objCar.bolLeaving or objCar.bolWreck or (objYou.vc2At - objCar.vc2At).length_squared() > fltReach * fltReach:
 		return
 	var nodBody: Node3D = nodPlayer.body()
 	var fltOver: float = nodBody.global_position.y - objCar.fltHeight
@@ -325,6 +332,9 @@ func _check_hit(objCar: TrafficCar) -> void:
 			var arrOver: Array[PackedVector2Array] = Geometry2D.intersect_polygons(pckCar, trnYou * (arrShape[0] as PackedVector2Array))
 			if arrOver.is_empty():
 				continue
+			if vc2Yours.length() > FLT_CRUSHES and WreckSettings.load_shared().can_crush(objCar.intKind) and not objCar.is_long() and MissionRunner.is_wrecking():
+				_wreck(objCar, vc2Yours)
+				return
 			var vc2Touch: Vector2 = Vector2.ZERO
 			for vc2P: Vector2 in arrOver[0]:
 				vc2Touch += vc2P / float(arrOver[0].size())
@@ -336,6 +346,18 @@ func _check_hit(objCar: TrafficCar) -> void:
 				fltRight = maxf(fltRight, fltAcross)
 			_hit(objCar, trnCar, vc2Touch, vc2Yours, vc2Theirs, fltRight - fltLeft)
 			return
+
+
+## You go right over it: it is flattened, shoved on a little, and lies there until it is towed away. The others wait behind it or go round.
+func _wreck(objCar: TrafficCar, vc2Yours: Vector2) -> void:
+	objCar.bolWreck = true
+	objCar.varStill = null
+	objCar.fltHurt = WreckSettings.load_shared().fltLies
+	var vc2Theirs: Vector2 = objCar.vc2Way * objCar.fltSpeed
+	objCar.knock(vc2Yours * FLT_WRECK_PUSH - vc2Theirs, randf_range(-FLT_WRECK_SPIN, FLT_WRECK_SPIN))
+	nodPlayer.slow_to(vc2Yours.length() * (1.0 - WreckSettings.load_shared().fltSlows), INF)
+	you_wrecked.emit(Vector3(nodOrigin.scene_x(objGraph.fltBaseX + objCar.vc2At.x), objCar.fltHeight + 0.6, nodOrigin.scene_z(objGraph.fltBaseZ + objCar.vc2At.y)),
+		Vector3(vc2Yours.x, 0.0, vc2Yours.y), WreckSettings.load_shared().of_car(objCar.intKind))
 
 
 ## They touch at vc2Touch, going at these speeds, and overlap by fltAcross across the car.
@@ -515,6 +537,8 @@ func _populate(fltDelta: float) -> void:
 				objCar.fltShown = 0.0
 		elif objCar.bolHighwayOnly and objCar.bolRoadEnds and objCar.objPath.fltLength - objCar.fltS < FLT_HIGHWAY_ENDS:
 			objCar.bolLeaving = true # The highway stops here, and it won't go on in the streets.
+		elif objCar.bolWreck and objCar.fltHurt <= 0.0:
+			objCar.bolLeaving = true # Towed away.
 		elif objCar.fltStood > 45.0 and fltAway > 40.0 and objCar.fltWaited <= 0.0:
 			objCar.bolLeaving = true # Stuck.
 		if objCar.bolLeaving and objCar.fltShown <= 0.0:

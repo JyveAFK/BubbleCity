@@ -17,7 +17,7 @@ const STR_WHERES: Array[String] = ["On any road", "Highways only", "Outside the 
 const STR_DRIVES: Array[String] = ["Car", "Hoverbike", "Jetski", "Microlight", "Bicycle", "Motorbike"]
 ## How each drives unless resHandling says otherwise: game/player/handling/<this>.tres.
 const STR_HANDLING: Array[String] = ["car", "hoverbike", "jetski", "microlight", "bicycle", "motorbike"]
-const STR_BODIES: String = "coupe,cruiser_van,fastback,lifted_van,two_door,wagon,wedge,hearse,hoverbike,jetski,microlight,bicycle,motorbike,fat_sports,long_buggy,hauler,armoured_truck,crew_pickup,offroad_coupe,small_truck,armoured_carrier,six_wheel_van,rover_buggy,giant_camper,tiny_car,interceptor,open_buggy,salt_racer,armoured_coupe,long_hood,stretched_van,raised_camper,engine_racer,dragster,desert_hauler,tanker,big_wheel_bike,street_fat,scrambler,sleek_bike,light_bike,jet_bike,jet_pod"
+const STR_BODIES: String = "coupe,cruiser_van,fastback,lifted_van,two_door,wagon,wedge,hearse,hoverbike,jetski,microlight,bicycle,motorbike,fat_sports,long_buggy,hauler,armoured_truck,crew_pickup,offroad_coupe,small_truck,armoured_carrier,six_wheel_van,rover_buggy,giant_camper,tiny_car,interceptor,open_buggy,salt_racer,armoured_coupe,long_hood,stretched_van,raised_camper,engine_racer,dragster,desert_hauler,tanker,tank,big_wheel_bike,street_fat,scrambler,sleek_bike,light_bike,jet_bike,jet_pod"
 const STR_HANDLING_FOLDER: String = "res://game/player/handling/"
 ## The units each kind of vehicle has room for unless intCarries says otherwise, in the order of Drive.
 const INT_USUAL_ROOM: Array[int] = [20, 6, 6, 4, 4, 6]
