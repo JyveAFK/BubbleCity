@@ -164,7 +164,7 @@ fltJump = 250.0
 
 [resource]
 script = ExtResource("1_loadout")
-pckPrices = PackedInt32Array(0, 0, -1, 600, -1, -1, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -1, -1)
+pckPrices = PackedInt32Array(0, 0, -1, 600, -1, -1, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -1, -1, -2, -2)
 intCarCarries = 20
 intLoadouts = 3
 fltBicycleReach = 700.0

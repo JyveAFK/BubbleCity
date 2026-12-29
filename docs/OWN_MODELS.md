@@ -34,6 +34,8 @@ Its size and position can be put right there too.
 | `player/small_truck` | 2.2 x 2.6 x 4.7 m | on the ground |
 | `player/six_wheel_van` | 2.2 x 2.9 x 6.0 m | on the ground |
 | `player/giant_camper` | 2.7 x 2.9 x 6.0 m | on the ground |
+| `player/hauler` | 2.7 x 3.0 x 9.1 m | on the ground |
+| `player/tanker` | 2.7 x 3.2 x 9.3 m | on the ground |
 | `player/tiny_jet_car` | 2.0 x 1.9 x 3.8 m | on the ground |
 | `player/stretched_van` | 2.2 x 1.9 x 6.3 m | on the ground |
 | `player/scrambler`, `fat_tyre_bike`, `big_wheel_bike` | 0.6 x 1.4 x 3.0 m | on the ground |

@@ -1102,3 +1102,13 @@ bolAllowOverride = false
 script = ExtResource("2_slot")
 strModelId = "player/hearse"
 bolAllowOverride = false
+
+[node name="PlayerHauler" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/hauler"
+bolAllowOverride = false
+
+[node name="PlayerTanker" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/tanker"
+bolAllowOverride = false

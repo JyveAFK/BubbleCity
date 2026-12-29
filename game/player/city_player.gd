@@ -34,14 +34,14 @@ signal vehicle_made(intWhich: int)
 ## The numbers are in saved games and in the missions' files: put a new one at the end.
 enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI, MICROLIGHT, COUPE, WEDGE, BIG_VAN, OFF_ROADER,
 	LONG_BUGGY, SMALL_TRUCK, SIX_WHEEL_VAN, GIANT_CAMPER, TINY_JET_CAR, STRETCHED_VAN, SCRAMBLER, FAT_TYRE_BIKE,
-	BIG_WHEEL_BIKE, SLEEK_BIKE, LIGHT_BIKE, JET_BIKE, JET_POD, LENT, HEARSE }
+	BIG_WHEEL_BIKE, SLEEK_BIKE, LIGHT_BIKE, JET_BIKE, JET_POD, LENT, HEARSE, HAULER, TANKER }
 
 const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car", "jetski", "microlight", "coupe", "wedge", "big van", "4WD van",
 	"long buggy", "small truck", "six wheel van", "giant camper", "tiny jet car", "stretched van", "scrambler", "fat tyre bike",
-	"big wheel bike", "sleek bike", "light bike", "jet bike", "jet pod", "lent vehicle", "hearse"]
+	"big wheel bike", "sleek bike", "light bike", "jet bike", "jet pod", "lent vehicle", "hearse", "hauler", "tanker"]
 const ARR_VEHICLES: Array[int] = [Mode.BICYCLE, Mode.HOVERBIKE, Mode.CAR, Mode.COUPE, Mode.WEDGE, Mode.BIG_VAN, Mode.OFF_ROADER, Mode.HEARSE, Mode.JETSKI, Mode.MICROLIGHT,
 	Mode.SCRAMBLER, Mode.FAT_TYRE_BIKE, Mode.BIG_WHEEL_BIKE, Mode.SLEEK_BIKE, Mode.LIGHT_BIKE, Mode.LONG_BUGGY,
-	Mode.SMALL_TRUCK, Mode.SIX_WHEEL_VAN, Mode.GIANT_CAMPER, Mode.TINY_JET_CAR, Mode.STRETCHED_VAN, Mode.JET_BIKE, Mode.JET_POD, Mode.LENT]
+	Mode.SMALL_TRUCK, Mode.SIX_WHEEL_VAN, Mode.GIANT_CAMPER, Mode.TINY_JET_CAR, Mode.STRETCHED_VAN, Mode.HAULER, Mode.TANKER, Mode.JET_BIKE, Mode.JET_POD, Mode.LENT]
 ## The ones with stripes to pick (CourierKit.stripes), and which of the traffic's models each is.
 const DIC_STRIPED: Dictionary[int, int] = {Mode.COUPE: TrafficModels.Kind.COUPE, Mode.WEDGE: TrafficModels.Kind.WEDGE,
 	Mode.BIG_VAN: TrafficModels.Kind.CRUISER_VAN, Mode.OFF_ROADER: TrafficModels.Kind.LIFTED_VAN}
@@ -79,6 +79,7 @@ const FLT_STICK_TURN: float = 2.6
 ## The other places a vehicle called on its own may stand, if its usual one (ARR_PARK) is taken:
 ## this much further out, metres.
 const FLT_PARK_FURTHER: float = 5.0
+const FLT_PARK_PAST_TRUCK: float = 11.0
 ## The microlight comes to a road up to this far away; and it likes this much clear road (or roof)
 ## ahead of it to take off, metres.
 const FLT_RUNWAY_REACH: float = 60.0
@@ -338,7 +339,8 @@ func start_shift(intWhich: int, fltX: float, fltZ: float, vc2Out: Vector2) -> vo
 	if vc2Out == Vector2.ZERO or intOn == Mode.MICROLIGHT:
 		place_at(fltX, fltZ, NAN, true)
 		return
-	place_at(fltX + vc2Out.x * CityHome.FLT_BAY, fltZ + vc2Out.y * CityHome.FLT_BAY, NAN, false)
+	var fltOut: float = CityHome.FLT_BAY_LONG if PlayerVehicles.is_long(intOn) else CityHome.FLT_BAY
+	place_at(fltX + vc2Out.x * fltOut, fltZ + vc2Out.y * fltOut, NAN, false)
 	# With the traffic: the shop on the right, or on the left where they drive on the left.
 	fltPlaceHeading = atan2(vc2Out.y, -vc2Out.x) + (PI if objLayout.resSettings.bolDriveOnLeft else 0.0)
 
@@ -1327,7 +1329,7 @@ func _full_text(intWhich: int) -> String:
 func _park_offset(intWhich: int) -> float:
 	if PlayerVehicles.has(intWhich):
 		if PlayerVehicles.is_car(intWhich):
-			return 9.0 + (0.8 if is_car(intMode) else 0.0)
+			return maxf(9.0 + (0.8 if is_car(intMode) else 0.0), _end(intWhich) + _end(intMode) + 0.5) # The long ones need more.
 		return -9.0 if is_car(intMode) else -4.4 if PlayerVehicles.is_hover(intWhich) else 4.6
 	return ARR_PARK_CAR[intWhich] if is_car(intMode) else ARR_PARK[intWhich]
 
@@ -1336,7 +1338,8 @@ func _park_offset(intWhich: int) -> float:
 func _free_spot(intWhich: int) -> Variant:
 	var fltUsual: float = _park_offset(intWhich)
 	var fltFurther: float = fltUsual + signf(fltUsual) * FLT_PARK_FURTHER
-	for fltOffset: float in [fltUsual, -fltUsual, fltFurther, -fltFurther]:
+	var fltPastTruck: float = fltUsual + signf(fltUsual) * FLT_PARK_PAST_TRUCK
+	for fltOffset: float in [fltUsual, -fltUsual, fltFurther, -fltFurther, fltPastTruck, -fltPastTruck]:
 		var varSpot: Variant = _parking_spot(intWhich, fltOffset)
 		if varSpot != null and _is_free_of_vehicles(intWhich, varSpot):
 			return varSpot

@@ -1569,7 +1569,7 @@ Jyve's go 2026-12-29 ("1 and 3 please"); tested in Godot in the cloud. Every num
 - **On the phone** an order says what it is, the units, and if it is fragile; one that doesn't fit says how much room is left. The start of a shift says which goods each vehicle gets orders for.
 - **In missions**: "Fill in from" in the mission editor sets what you carry from any of the goods, and "For each place" makes it a bulk job. New: Office catering (5 trays to each of 3 offices) and Crates for
   the bars (4 crates to one district). The wedding cake is switched on, with 12 units. A job is only offered while you ride, or are lent, something with room for it.
-- **Not built**: the goods aren't seen on the vehicle. The two trucks with 150 units can't be bought; the most a vehicle for sale has is 80.
+- **Not built**: the goods aren't seen on the vehicle. The two trucks with 150 units have been for sale since ("The nine metre trucks"): a full order of 15 crates fits only them.
 
 ### Faction upgrades and trinkets (as built)
 
@@ -1718,14 +1718,16 @@ pictures, without real names or logos. All 30 are recipes of the kit, with 20 ne
 - **Only with a band**: engine racer and dragster (street racers), interceptor (police).
 - **Police checkpoints and lockdowns** (News): an armoured truck instead of the police car, and an armoured carrier behind a lockdown's row. Always in
   Futuristic, at about half in Mixed, never otherwise.
-- **Yours to buy**, 13 of them (`PlayerVehicles`). Prices are what their parts cost; all the numbers are first guesses:
+- **Yours to buy**, 15 of them (`PlayerVehicles`). Prices are what their parts cost; all the numbers are first guesses:
 
 | | Credits | Top speed, with boost | Room, units | |
 | --- | --- | --- | --- | --- |
 | Long buggy | 2800 | 122 km/h, 165 | 12 | desert buggy, grips and climbs kerbs, fast through floods |
 | Small truck | 1500 | 86 km/h, 121 | 40 | tough, kerbs and floods |
 | Six wheel van | 2400 | 94 km/h, 122 | 70 | goes nearly anywhere |
-| Giant camper | 3600 | 83 km/h, 112 | 80 | highest kerbs, the slowest |
+| Giant camper | 3600 | 83 km/h, 112 | 80 | highest kerbs |
+| Hauler | 9000 | 79 km/h, 99 | 150 | nine metres long; see "The nine metre trucks" |
+| Tanker | 8500 | 83 km/h, 99 | 150 | the same, heavier, with the biggest tank |
 | Tiny jet car | 1700 | 90 km/h, 198 | 8 | the boost more than doubles its speed, and empties the tank soonest |
 | Stretched van | 2200 | 119 km/h, 166 | 50 | low and fast |
 | Scrambler | 1100 | 119 km/h, 166 | 5 | kerbs and bad roads |
@@ -1736,9 +1738,13 @@ pictures, without real names or logos. All 30 are recipes of the kit, with 20 ne
 | Jet bike | 3800 | 173 km/h, 294 | 5 | hovers, over water too |
 | Jet pod | 5200 | 194 km/h, 311 | 4 | the same, faster and slower to turn |
 
-  Motorbikes drive on the bicycle's controller, the jets on the hoverbike's. Motorbikes and jets may go down into the sewers, but none of the 13 onto the train.
+  Motorbikes drive on the bicycle's controller, the jets on the hoverbike's. Motorbikes and jets may go down into the sewers, but none of the 15 onto the train.
   Each wears its own paint, so no faction stripes. The start screen shows them from the side. The phone lists only those you have. A vehicle's body is
   made the first time you want it, which keeps loading short; the traffic's 23 new shapes add about half a second to loading (in the cloud).
+- **The nine metre trucks** (Jyve, 2026-12-29: "Yes, put them on sale"; the numbers are Claude's picks): the hauler and the tanker, the only ones with 150 units of room. In the traffic they still keep to
+  the highways; you may take yours anywhere. They turn in about 10 m, so go wide round a street corner. The others roll on a ball in their middle and only that meets walls, which would leave up to 3 m of these
+  in a building: their nose, tail and sides feel for walls and cars too (`CarController.fltHalfLength`, `_feel_ends`; on for any vehicle longer than 8 m, `PlayerVehicles.FLT_LONG`). They stand further out at the pizza place, along the kerb, as the
+  awning is lower than their roofs (`CityHome.FLT_BAY_LONG`), and are longer than the bay's marking. A vehicle called while a truck is in the way comes further off.
 - **Two-tone paint**: a recipe has a second colour, for the parts of a body made for it.
 
 ### The vehicle editor (as built)
