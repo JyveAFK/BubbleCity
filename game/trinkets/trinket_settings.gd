@@ -1,6 +1,6 @@
 class_name TrinketSettings
 extends Resource
-## The trinkets there are (Trinket), how many you can wear, and the odd requests that bring them. The values in use are
+## The trinkets there are (Trinket) and how many you can wear. The missions that bring them are in game/missions/list/. The values in use are
 ## in game/trinkets/trinket_settings.tres: open it in the inspector to change them.
 
 const STR_PATH: String = "res://game/trinkets/trinket_settings.tres"
@@ -11,20 +11,6 @@ const STR_PATH: String = "res://game/trinkets/trinket_settings.tres"
 ## Seconds in hard rain before a suit is ruined, and how hard that is (0 to 1, CityWeather.rain).
 @export var fltSoaked: float = 60.0
 @export_range(0.0, 1.0, 0.05) var fltHardRain: float = 0.5
-
-@export_group("Odd requests")
-## Minutes of play from the start of a shift, and from the last one, until the next request, at least and at most.
-@export var vc2FirstMinutes: Vector2 = Vector2(2.5, 5.0)
-@export var vc2NextMinutes: Vector2 = Vector2(5.0, 8.0)
-## It is taken back if you don't answer in this many minutes.
-@export var fltAnswerMinutes: float = 2.5
-## How far off whoever asks may be, and from there to where it goes, metres in a straight line, at least and at most.
-@export var vc2FromFar: Vector2 = Vector2(80.0, 550.0)
-@export var vc2ToFar: Vector2 = Vector2(250.0, 750.0)
-## The time for each leg, as times what an ordinary order that far would get.
-@export_range(0.2, 3.0, 0.05) var fltTime: float = 0.9
-## The parcel has to be at least this whole when it gets there, percent. Crashes harm it as they do pizzas.
-@export_range(0.0, 100.0, 1.0) var fltWhole: float = 60.0
 
 
 static func load_shared() -> TrinketSettings:

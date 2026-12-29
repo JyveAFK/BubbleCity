@@ -22,7 +22,7 @@ var dicPrices: Dictionary[int, int] = {}
 var bolNoShifts: bool = false
 ## The vehicles you own (CityPlayer.Mode), and the boxes (PizzaBox.strId).
 var arrVehicles: Array[int] = []
-## Lent to you for a mission (VehicleMissions), and how to earn the ones that aren't for sale, by CityPlayer.Mode.
+## Lent to you for a mission (MissionRunner), and how to earn the ones that aren't for sale, by CityPlayer.Mode.
 var arrLent: Array[int] = []
 var dicHow: Dictionary[int, String] = {}
 ## Whose colours a vehicle from a mission is in (CityFactions.Faction).
@@ -80,7 +80,7 @@ func has_all() -> bool:
 
 
 func owns(intWhich: int) -> bool:
-	return has_all() or arrVehicles.has(intWhich) or arrLent.has(intWhich)
+	return (has_all() and intWhich != CityPlayer.Mode.LENT) or arrVehicles.has(intWhich) or arrLent.has(intWhich)
 
 
 func owns_box(resWhich: PizzaBox) -> bool:

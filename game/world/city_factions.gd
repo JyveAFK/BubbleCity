@@ -42,6 +42,11 @@ func delivered_to(intPeople: int, vc2Times: Vector2 = Vector2.ONE, bolFast: bool
 	return "%s %s, %s %s" % [STR_NAMES[intFaction], signed(intUp), STR_NAMES[ARR_RIVALS[intFaction]], signed(intDown)]
 
 
+## This much more with a faction, for a job well done (MissionRunner). Returns how far it really moved.
+func reward(intFaction: int, intBy: int) -> int:
+	return _add(intFaction, intBy)
+
+
 ## Returns how far it really moved.
 func _add(intFaction: int, intBy: int) -> int:
 	var intWas: int = arrStanding[intFaction]

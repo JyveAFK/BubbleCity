@@ -45,15 +45,42 @@ const ARR_ROWS: Array[Dictionary] = [
 ## A rider's weight, added to a bike's, kg.
 const FLT_RIDER: float = 80.0
 
+## The vehicle from the vehicle editor that a mission lends you (CityPlayer.Mode.LENT), and a row like those above for it, measured from it.
+static var resLent: VehicleRecipe = null
+static var dicLent: Dictionary = {}
+
 static var _arrRecipes: Array[VehicleRecipe] = []
 
 
 ## Whether a CityPlayer.Mode is one of these.
 static func has(intMode: int) -> bool:
-	return intMode >= INT_FIRST and intMode < INT_FIRST + ARR_ROWS.size()
+	return (intMode >= INT_FIRST and intMode < INT_FIRST + ARR_ROWS.size()) or (intMode == CityPlayer.Mode.LENT and resLent != null)
+
+
+static func _row(intMode: int) -> Dictionary:
+	return dicLent if intMode == CityPlayer.Mode.LENT else ARR_ROWS[intMode - INT_FIRST]
+
+
+## Whether one from the vehicle editor can be lent: those for the water and the air have only the game's own.
+static func can_lend(resRecipe: VehicleRecipe) -> bool:
+	return resRecipe != null and resRecipe.intDrive != VehicleRecipe.Drive.JETSKI and resRecipe.intDrive != VehicleRecipe.Drive.MICROLIGHT
+
+
+## Takes up the one that is lent, or null. By way of CityPlayer.lend(), which lets the last one's body go.
+static func lend(resRecipe: VehicleRecipe) -> void:
+	resLent = resRecipe if can_lend(resRecipe) else null
+	if resLent == null:
+		return
+	var vc3Size: Vector3 = VehicleKit.measure(resLent)
+	var vc2Half: Vector2 = Vector2(vc3Size.x * 0.5, vc3Size.z * 0.5)
+	var bolCar: bool = resLent.intDrive == VehicleRecipe.Drive.CAR
+	dicLent = {"half": vc2Half, "tall": vc3Size.y, "cam": Vector3((2.6 if bolCar else 2.2) + vc2Half.y * (2.4 if bolCar else 2.2), 4.0, 0.5 + vc3Size.y * 0.7),
+		"minutes": 12.0, "rough": vc3Size.y > 2.4, "good": ""}
 
 
 static func recipe(intMode: int) -> VehicleRecipe:
+	if intMode == CityPlayer.Mode.LENT:
+		return resLent
 	if _arrRecipes.is_empty():
 		for dicRow: Dictionary in ARR_ROWS:
 			_arrRecipes.append(load("res://game/kit/recipes/%s.tres" % dicRow["recipe"]) as VehicleRecipe)
@@ -65,7 +92,7 @@ static func is_car(intMode: int) -> bool:
 
 
 static func is_motorbike(intMode: int) -> bool:
-	return has(intMode) and recipe(intMode).intDrive == VehicleRecipe.Drive.MOTORBIKE
+	return has(intMode) and [VehicleRecipe.Drive.MOTORBIKE, VehicleRecipe.Drive.BICYCLE].has(recipe(intMode).intDrive)
 
 
 static func is_hover(intMode: int) -> bool:
@@ -73,7 +100,7 @@ static func is_hover(intMode: int) -> bool:
 
 
 static func is_rough(intMode: int) -> bool:
-	return has(intMode) and bool(ARR_ROWS[intMode - INT_FIRST].get("rough", false))
+	return has(intMode) and bool(_row(intMode).get("rough", false))
 
 
 ## A body to drive it with, set up but for its handling and model. cbWaterHeight: as HoverBikeController's.
@@ -93,19 +120,19 @@ static func make_body(intMode: int, cbWaterHeight: Callable) -> Node3D:
 
 ## Half the width and length, metres.
 static func half(intMode: int) -> Vector2:
-	return ARR_ROWS[intMode - INT_FIRST]["half"]
+	return _row(intMode)["half"]
 
 
 static func tall(intMode: int) -> float:
-	return ARR_ROWS[intMode - INT_FIRST]["tall"]
+	return _row(intMode)["tall"]
 
 
 static func camera(intMode: int) -> Vector3:
-	return ARR_ROWS[intMode - INT_FIRST]["cam"]
+	return _row(intMode)["cam"]
 
 
 static func minutes(intMode: int) -> float:
-	return ARR_ROWS[intMode - INT_FIRST]["minutes"]
+	return _row(intMode)["minutes"]
 
 
 ## "in the long buggy", "on the scrambler".
@@ -114,7 +141,7 @@ static func aboard(intMode: int, strName: String) -> String:
 
 
 static func good_for(intMode: int) -> String:
-	return ARR_ROWS[intMode - INT_FIRST]["good"]
+	return _row(intMode)["good"]
 
 
 static func weight(intMode: int) -> float:

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "lockdown"
+strShort = "Lockdown"
+strTitle = "Megacorp lockdown in {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.0
+vc2LastsMinutes = Vector2(70, 110)
+strBanner = "Streets shut. Triple pay if you get in."
+strWhat = "A megacorp has shut every street into {place}. The people in there still have to eat, and pay three times the price. No car gets in, but a bike fits past the barriers at the kerb."
+intReach = 0
+vc2Far = Vector2(300, 1500)
+fltTraffic = 0.5
+fltPay = 3.0
+intOrders = 2
+fltShare = 0.9
+bolLockdown = true

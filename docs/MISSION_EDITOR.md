@@ -1,0 +1,60 @@
+# The mission editor
+
+Makes and changes the missions: the news, the jobs that come with it, and the jobs by phone. Open
+`game/missions/editor/mission_editor.tscn` in Godot and press **F6**. Nothing in the game leads to it.
+
+All of the game's missions are in it already: 16 kinds of news, the jobs for the jetski, microlight and hoverbike, and the nine odd requests that bring
+trinkets. **Wedding cake** and **Make some noise** are examples of what the damage settings can do. Those two are switched off until you turn them on.
+
+## Making a mission
+
+1. Click one on the left to open it, or press **New** and pick what it is. A new one works as it is, so change what you like.
+2. Go through the tabs. Only the lines that mean something for this mission are shown.
+3. Look on the right: what it comes to in plain words, what won't work and why, and how it looks on the phone.
+4. Press **Try it**. Press **Save** when you like it, and tick **In the game** (tab When) for it to come by itself.
+
+| Keys | |
+| --- | --- |
+| Ctrl+Z, Ctrl+Y | undo, redo |
+| Ctrl+S | save |
+
+**Save** writes `game/missions/list/<name>.tres`, one file for each mission. Giving it another name later keeps the file. **Save a copy** makes another one with a
+number after its name. To delete one, delete its file in Godot, or just untick **In the game**.
+
+## The tabs
+
+- **When**: whether it comes by itself as news, together with other news, or by phone; how often; between which hours; in which weather; how big the area is, what kind of
+  district and how far off; and whose it is. **Faction neutral** is a faction too: then anybody may ask.
+- **The city**: everything the news can change, in any mix: traffic, jams, closed bridges, checkpoints, shut streets, a race, a strike, a blackout, a flood, wind, what orders
+  pay, standing, a quarrel, a festival, fuel.
+- **The job**: nothing, taking things somewhere, or knocking things about. What you carry, how many and how many units of room each takes (a pizza is 1, a bicycle holds 4); from where to where; the time; a vehicle that is lent to
+  you; and the damage.
+- **Reward**: credits, standing, a trinket, a vehicle to keep.
+- **Words**: the headline and what they say on the phone. `{place}` is filled in with the district and `{who}` with whoever asks.
+
+For a job that comes with other news or by phone, what **The city** changes begins when you say yes and ends with the job.
+
+## Damage
+
+- **To what you carry**: 0 is a parcel nothing hurts, 1 is as a pizza (only real crashes count), and above 1 even a light touch counts, from about 7 km/h into something. At 20 one touch is the end of a
+  wedding cake. **No good under** is how whole it still has to be.
+- **To your vehicle**: 0 is a vehicle that can't be hurt, 2 one that breaks twice as fast.
+- **That you cause**: how hard the cars and the things on the street are knocked about, up to 3 times, and how long the cars stand afterwards. Buildings can't be damaged.
+
+## Vehicles to lend
+
+The game's own, those in the vehicle kit that you can't buy (the armoured carrier, say), and those you made in the vehicle editor. Of what swims or flies only the game's
+own jetski and microlight can be lent. One from the vehicle editor can be lent but not be a reward to keep.
+
+## Try it
+
+Starts the game at an hour the mission can come, in weather that suits it, with the mission under way: the first thing they ask is accepted for you after a moment. Every vehicle is there, nothing else
+is in the news, and nothing is saved, so your saved game stays as it was. It uses the city from the title screen. **Esc** has **Start the mission again**, somewhere else, and **Back to
+the mission editor**, where everything is as you left it, saved or not.
+
+## Adding a setting (for whoever writes the code)
+
+1. An `@export` in `game/missions/mission.gd` (the job) or `game/news/news_kind.gd` (the city). It shows in the editor at once, under its name in the code.
+2. A line for it in `MissionFields.ARR_ROWS` (`game/missions/editor/mission_fields.gd`): the tab, its name, a word of help, its range, and when it is shown.
+3. What it does: in `MissionRunner` for the job, or asked of `CityNews` for the city.
+4. If it can't go with something, a line in `MissionChecks`; that is also what **Try it** warns about.

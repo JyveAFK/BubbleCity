@@ -52,6 +52,8 @@ var strShortNow: String = ""
 var strTitleNow: String = ""
 var strWhatNow: String = ""
 
+## It is only there for a job (MissionRunner), which says when it is over.
+var bolJob: bool = false
 ## The food critic's order is out, or has been taken.
 var bolOrdered: bool = false
 
@@ -65,7 +67,10 @@ func short_name() -> String:
 
 
 func title() -> String:
-	return _fill(resKind.strTitle if strTitleNow == "" else strTitleNow)
+	var strUsual: String = resKind.strTitle
+	if strUsual == "": # A job may have no news of its own written.
+		strUsual = (resKind as Mission).strJobTitle if resKind is Mission and (resKind as Mission).strJobTitle != "" else resKind.strShort
+	return _fill(strUsual if strTitleNow == "" else strTitleNow)
 
 
 func what() -> String:
@@ -89,8 +94,11 @@ func has_place() -> bool:
 
 ## Whether a world position is in its area. Never for one that only closes a road; always for the whole city.
 func holds(fltAtX: float, fltAtZ: float) -> bool:
-	if resKind.is_city_wide():
-		return true
+	return resKind.is_city_wide() or is_inside(fltAtX, fltAtZ)
+
+
+## Whether it is inside the outline of its districts.
+func is_inside(fltAtX: float, fltAtZ: float) -> bool:
 	var vc2At: Vector2 = Vector2(fltAtX - fltBaseX, fltAtZ - fltBaseZ)
 	for pckOutline: PackedVector2Array in arrOutlines:
 		if Geometry2D.is_point_in_polygon(vc2At, pckOutline):

@@ -94,8 +94,9 @@ func _ready() -> void:
 	var arrOurs: Array[VehicleHandling] = [resBicycle, resHoverbike, resCar, resJetski, resMicrolight, resCoupe, resWedge, resBigVan, resOffRoader]
 	for intI: int in range(arrOurs.size()):
 		dicHandling[intI + 1] = arrOurs[intI]
+	arrVehicles.erase(CityPlayer.Mode.LENT) # Only missions have that one.
 	for intI: int in CityPlayer.ARR_VEHICLES:
-		if PlayerVehicles.has(intI):
+		if PlayerVehicles.has(intI) and intI != CityPlayer.Mode.LENT:
 			dicHandling[intI] = PlayerVehicles.recipe(intI).handling()
 	if resTry != null:
 		dicHandling[INT_TRY] = resTry.handling()

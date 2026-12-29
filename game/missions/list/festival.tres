@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "festival"
+strShort = "Festival"
+strTitle = "{faction} festival in {place}"
+fltHourFrom = 21.25
+fltHourTo = 1.0
+vc2LastsMinutes = Vector2(90, 130)
+strBanner = "Busy streets, big tips, double standing."
+strWhat = "They are out in the streets of {place} tonight, and hungry. Traffic is slow there, but orders from the festival tip very well, and a delivery there counts double for how well they like you."
+intReach = 1
+vc2Far = Vector2(300, 850)
+fltTraffic = 1.4
+fltTip = 2.0
+intOrders = 2
+fltShare = 0.8
+fltStanding = 2.0
+bolFestival = true

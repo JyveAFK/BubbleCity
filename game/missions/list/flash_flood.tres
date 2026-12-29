@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "flash_flood"
+strShort = "Flash flood"
+strTitle = "Flash flood in {place}"
+fltHourFrom = 21.5
+fltHourTo = 4.5
+fltNoticeMinutes = 0.0
+vc2LastsMinutes = Vector2(60, 90)
+strBanner = "Cars crawl. Glide over it, or take the jetski."
+strWhat = "The water has come over the banks and into the streets of {place}. Cars crawl through it, a hoverbike glides over it, and a jetski can take the road."
+intReach = 0
+vc2Far = Vector2(200, 1500)
+fltTraffic = 0.6
+bolFlood = true

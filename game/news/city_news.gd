@@ -5,8 +5,8 @@ extends Node
 ## (NewsPlace, on a worker thread) and starts and ends them. It changes nothing itself: the traffic, the
 ## orders and the garages ask it for their numbers, and the routes read NewsRoads.
 ##
-## The kinds, how often they come and what they do are in game/news/news_settings.tres (NewsSettings,
-## NewsKind). A night's events come from the night's seed, so a saved game has the same ones. Only a full
+## The kinds, how often they come and what they do are the missions that are news (MissionLibrary, NewsKind); the
+## rest of the numbers are in game/news/news_settings.tres (NewsSettings). A night's events come from the night's seed, so a saved game has the same ones. Only a full
 ## night has events by itself; the other times of night have only those started by hand.
 ##
 ## By hand: start_now(kind). With World.bolDebugTools on, the phone's News has a button for each.
@@ -15,6 +15,8 @@ extends Node
 signal announced(objEvent: NewsEvent)
 signal started(objEvent: NewsEvent)
 signal ended(objEvent: NewsEvent)
+## There was no place for one that was to come.
+signal nowhere(objEvent: NewsEvent)
 
 const FLT_TICK: float = 0.2
 ## The place is looked for this long before the news has it, seconds.
@@ -28,6 +30,8 @@ const FLT_BY_HAND_SHIFT: float = 600.0
 const FLT_ROUND: float = 150.0
 
 var resSettings: NewsSettings
+## The missions that are news.
+var arrKinds: Array[Mission] = []
 var objLayout: CityLayout
 var nodOrigin: CityOrigin
 var nodCamera: Node3D
@@ -37,6 +41,8 @@ var nodHome: CityHome
 var nodClock: NightClock
 var nodFlood: NewsFlood
 var nodWind: NewsWind
+## What the weather will be, for those that need it dry or wet.
+var nodWeather: CityWeather = null
 
 ## All that is still to come or on, in order.
 var arrEvents: Array[NewsEvent] = []
@@ -54,6 +60,7 @@ var bolFound: bool = false
 func setup(resNewSettings: NewsSettings, objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D, nodStreamerIn: CityStreamer,
 		nodPlayerIn: CityPlayer, nodHomeIn: CityHome, nodClockIn: NightClock) -> void:
 	resSettings = resNewSettings
+	arrKinds = MissionLibrary.news()
 	objLayout = objLayoutIn
 	nodOrigin = nodOriginIn
 	nodCamera = nodCameraIn
@@ -159,7 +166,7 @@ func more_orders() -> int:
 ## The most there can ever be (the phone has a row for each).
 func most_orders() -> int:
 	var intOut: int = 0
-	for resKind: NewsKind in resSettings.arrKinds:
+	for resKind: Mission in arrKinds:
 		intOut += resKind.intOrders + int(resKind.bolCritic)
 	return intOut
 
@@ -296,7 +303,7 @@ func _tell_roads() -> void:
 
 
 ## Starts an event of this kind, whatever the time. It is announced first if its kind is, only not for long.
-func start_now(resKind: NewsKind) -> void:
+func start_now(resKind: Mission) -> NewsEvent:
 	var objEvent: NewsEvent = NewsEvent.new()
 	objEvent.resKind = resKind
 	objEvent.intRoll = randi()
@@ -304,6 +311,23 @@ func start_now(resKind: NewsKind) -> void:
 	objEvent.fltFrom = now() + (FLT_BY_HAND if resKind.fltNoticeMinutes > 0.0 else 0.0)
 	objEvent.fltTo = objEvent.fltFrom + (FLT_BY_HAND_SHIFT if resKind.bolWholeShift else resKind.vc2LastsMinutes.y * minute())
 	arrEvents.append(objEvent)
+	return objEvent
+
+
+## Starts one whose place has been found already (MissionRunner), for this many seconds.
+func begin(objEvent: NewsEvent, fltSeconds: float) -> void:
+	objEvent.fltSaid = now()
+	objEvent.fltFrom = now()
+	objEvent.fltTo = now() + fltSeconds
+	arrEvents.append(objEvent)
+	fltWait = 0.0
+
+
+## Whether the weather is what it needs when it starts.
+func _suits_weather(objEvent: NewsEvent) -> bool:
+	if nodWeather == null or not nodClock.has_shifts():
+		return true
+	return (objEvent.resKind as Mission).is_weather(nodWeather.kind_at(objEvent.fltFrom / (nodClock.resSettings.night_minutes() * 60.0)))
 
 
 ## Brings news of one of these kinds (NewsKind.strId), to start between two moments on the clock and be over by a third, unless some
@@ -312,20 +336,20 @@ func bring(arrIds: Array[String], fltEarliest: float, fltLatest: float, fltOver:
 	for objEvent: NewsEvent in arrEvents:
 		if arrIds.has(objEvent.resKind.strId) and objEvent.fltFrom < fltOver:
 			return true
-	var arrKinds: Array[NewsKind] = []
-	for resKind: NewsKind in resSettings.arrKinds:
+	var arrOf: Array[Mission] = []
+	for resKind: Mission in arrKinds:
 		if resKind.bolOn and arrIds.has(resKind.strId) and not (resKind.bolJam and GameSettings.intTraffic == 0):
-			arrKinds.append(resKind)
+			arrOf.append(resKind)
 	for intTry: int in range(20):
-		if arrKinds.is_empty():
+		if arrOf.is_empty():
 			return false
 		var objNew: NewsEvent = NewsEvent.new()
-		objNew.resKind = arrKinds[randi() % arrKinds.size()]
+		objNew.resKind = arrOf[randi() % arrOf.size()]
 		objNew.intRoll = randi()
 		objNew.fltFrom = randf_range(fltEarliest, fltLatest)
 		objNew.fltTo = objNew.fltFrom + randf_range(objNew.resKind.vc2LastsMinutes.x, objNew.resKind.vc2LastsMinutes.y) * minute()
 		objNew.fltSaid = maxf(objNew.fltFrom - objNew.resKind.fltNoticeMinutes * minute(), now())
-		if objNew.fltTo <= fltOver and _is_clear(objNew, arrEvents):
+		if objNew.fltTo <= fltOver and _is_clear(objNew, arrEvents) and _suits_weather(objNew):
 			arrEvents.append(objNew)
 			print("[News] Also tonight: %s, %s to %s" % [objNew.short_name(), time_text(objNew.fltFrom), time_text(objNew.fltTo)])
 			return true
@@ -340,21 +364,23 @@ func _plan() -> void:
 		stop(objOld)
 	bolPlanned = true
 	intPlannedFor = nodClock.intNightSeed
+	if MissionTry.is_on():
+		return # Only what is being tried out.
 	var objRandom: RandomNumberGenerator = RandomNumberGenerator.new()
 	objRandom.seed = intPlannedFor + 31
-	var arrLeft: Array[NewsKind] = []
-	for resKind: NewsKind in resSettings.arrKinds:
+	var arrLeft: Array[Mission] = []
+	for resKind: Mission in arrKinds:
 		if resKind.bolOn and resKind.fltWeight > 0.0 and not ((resKind.bolJam or resKind.bolRace) and GameSettings.intTraffic == 0):
 			arrLeft.append(resKind)
 	var arrPlan: Array[NewsEvent] = []
 	for intI: int in range(objRandom.randi_range(resSettings.intLeast, maxi(resSettings.intMost, resSettings.intLeast))):
 		if arrLeft.is_empty():
 			break
-		var resPicked: NewsKind = _pick(arrLeft, objRandom)
+		var resPicked: Mission = _pick(arrLeft, objRandom)
 		arrLeft.erase(resPicked)
 		for intTry: int in range(20):
 			var objEvent: NewsEvent = _event_for(resPicked, objRandom)
-			if objEvent != null and _is_clear(objEvent, arrPlan):
+			if objEvent != null and _is_clear(objEvent, arrPlan) and _suits_weather(objEvent):
 				arrPlan.append(objEvent)
 				break
 	arrPlan.sort_custom(func(objA: NewsEvent, objB: NewsEvent) -> bool: return objA.fltFrom < objB.fltFrom)
@@ -364,12 +390,12 @@ func _plan() -> void:
 			arrEvents.append(objEvent)
 
 
-static func _pick(arrFrom: Array[NewsKind], objRandom: RandomNumberGenerator) -> NewsKind:
+static func _pick(arrFrom: Array[Mission], objRandom: RandomNumberGenerator) -> Mission:
 	var fltTotal: float = 0.0
-	for resKind: NewsKind in arrFrom:
+	for resKind: Mission in arrFrom:
 		fltTotal += resKind.fltWeight
 	var fltPick: float = objRandom.randf() * fltTotal
-	for resKind: NewsKind in arrFrom:
+	for resKind: Mission in arrFrom:
 		fltPick -= resKind.fltWeight
 		if fltPick <= 0.0:
 			return resKind
@@ -377,7 +403,7 @@ static func _pick(arrFrom: Array[NewsKind], objRandom: RandomNumberGenerator) ->
 
 
 ## An event of a kind at some time tonight, or null if it can't be fitted in.
-func _event_for(resKind: NewsKind, objRandom: RandomNumberGenerator) -> NewsEvent:
+func _event_for(resKind: Mission, objRandom: RandomNumberGenerator) -> NewsEvent:
 	var objOut: NewsEvent = NewsEvent.new()
 	objOut.resKind = resKind
 	objOut.intRoll = objRandom.randi()
@@ -407,6 +433,13 @@ func _is_clear(objEvent: NewsEvent, arrPlan: Array[NewsEvent]) -> bool:
 # ---------------------------------------------------------------- finding places
 
 func _start_placing(objEvent: NewsEvent) -> void:
+	objPlacing = objEvent
+	bolFound = false
+	intTask = WorkerThreadPool.add_task(_place.bind(make_place(), objEvent), false, "News event")
+
+
+## Looks for places near your pizza place, on a worker thread.
+func make_place() -> NewsPlace:
 	var objPlace: NewsPlace = NewsPlace.new()
 	objPlace.objLayout = objLayout
 	objPlace.intChecks = resSettings.intChecks
@@ -416,9 +449,7 @@ func _start_placing(objEvent: NewsEvent) -> void:
 	if nodHome.objHome != null:
 		objPlace.fltHomeX = nodHome.objHome.fltX
 		objPlace.fltHomeZ = nodHome.objHome.fltZ
-	objPlacing = objEvent
-	bolFound = false
-	intTask = WorkerThreadPool.add_task(_place.bind(objPlace, objEvent), false, "News event")
+	return objPlace
 
 
 ## On a worker thread: bolFound is only read once the task is done.
@@ -432,6 +463,7 @@ func _finish() -> void:
 	if not bolFound:
 		print("[News] Nowhere for: %s" % objEvent.short_name())
 		arrEvents.erase(objEvent)
+		nowhere.emit(objEvent)
 		return
 	# Finding it took a moment: one started by hand still has its notice.
 	if arrEvents.has(objEvent) and objEvent.fltSaid > now() - 5.0 and objEvent.fltSaid < now():

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "badge"
+strShort = "Forgotten badge"
+strJobTitle = "Odd request"
+strTrinket = "lanyard"
+strAsk = "Somebody left their badge at a friend's and has a meeting in the morning. Bring it back and they'll see what they can do about a spare."
+strOne = "envelope"
+strMany = "envelope"
+intFaction = 0
+intComes = 2
+fltHourFrom = 21.0
+fltHourTo = 6.0
+intJob = 1
+intPickup = 1
+intWhere = 3
+intReach = 0

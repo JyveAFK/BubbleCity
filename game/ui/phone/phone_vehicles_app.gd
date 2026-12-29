@@ -123,7 +123,7 @@ func refresh() -> void:
 		_refresh_away()
 	for intWhich: int in dicButtons:
 		# The cyberpunk ones are only listed once you have them, or the list would be mostly those you haven't.
-		dicCards[intWhich].visible = nodPlayer.owns(intWhich) or not PlayerVehicles.has(intWhich)
+		dicCards[intWhich].visible = nodPlayer.owns(intWhich) or not (PlayerVehicles.has(intWhich) or intWhich == CityPlayer.Mode.LENT)
 		if not dicCards[intWhich].visible:
 			continue
 		var strWhy: String = nodPlayer.why_not(intWhich)
@@ -150,7 +150,7 @@ func _refresh_here() -> void:
 		objFactions.price_text(objHere.intFaction), objFactions.time_text(objHere.intFaction)]
 	nodTerms.visible = true
 	var intVehicle: int = nodGarages.vehicle()
-	var strWhich: String = "" if intVehicle == CityPlayer.Mode.FOOT else " " + CityPlayer.STR_NAMES[intVehicle]
+	var strWhich: String = "" if intVehicle == CityPlayer.Mode.FOOT else " " + CityPlayer.name_of(intVehicle)
 	_name_job(nodFuel, GarageService.Job.FUEL, "Fill up" + strWhich)
 	_name_job(nodRepair, GarageService.Job.REPAIR, "Repair" + strWhich)
 	nodBar.visible = nodGarages.intJob != GarageService.Job.NONE
@@ -223,7 +223,7 @@ func _bring(intWhich: int) -> void:
 	if nodPlayer.bring_vehicle(intWhich):
 		var fltFar: float = nodPlayer.vehicle_distance(intWhich)
 		if fltFar > FLT_NEARBY: # The microlight waits on a road.
-			nodPlayer.say("Your %s is %s away" % [CityPlayer.STR_NAMES[intWhich], CityWaypoint.metres_text(fltFar)])
+			nodPlayer.say("Your %s is %s away" % [CityPlayer.name_of(intWhich), CityWaypoint.metres_text(fltFar)])
 		else:
-			nodPlayer.say("Your %s is here" % CityPlayer.STR_NAMES[intWhich])
+			nodPlayer.say("Your %s is here" % CityPlayer.name_of(intWhich))
 	refresh()

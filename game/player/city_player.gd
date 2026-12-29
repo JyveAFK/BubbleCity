@@ -30,16 +30,17 @@ signal knocked(objHit: VehicleHit)
 ## A vehicle's body has been made, the first time it is wanted.
 signal vehicle_made(intWhich: int)
 
+## LENT: whichever vehicle from the vehicle editor a mission lends you (Mission.strLend). Never yours to keep, so never saved.
 enum Mode { FOOT, BICYCLE, HOVERBIKE, CAR, JETSKI, MICROLIGHT, COUPE, WEDGE, BIG_VAN, OFF_ROADER,
 	LONG_BUGGY, SMALL_TRUCK, SIX_WHEEL_VAN, GIANT_CAMPER, TINY_JET_CAR, STRETCHED_VAN, SCRAMBLER, FAT_TYRE_BIKE,
-	BIG_WHEEL_BIKE, SLEEK_BIKE, LIGHT_BIKE, JET_BIKE, JET_POD }
+	BIG_WHEEL_BIKE, SLEEK_BIKE, LIGHT_BIKE, JET_BIKE, JET_POD, LENT }
 
 const STR_NAMES: Array[String] = ["on foot", "bicycle", "hoverbike", "car", "jetski", "microlight", "coupe", "wedge", "big van", "4WD van",
 	"long buggy", "small truck", "six wheel van", "giant camper", "tiny jet car", "stretched van", "scrambler", "fat tyre bike",
-	"big wheel bike", "sleek bike", "light bike", "jet bike", "jet pod"]
+	"big wheel bike", "sleek bike", "light bike", "jet bike", "jet pod", "lent vehicle"]
 const ARR_VEHICLES: Array[int] = [Mode.BICYCLE, Mode.HOVERBIKE, Mode.CAR, Mode.COUPE, Mode.WEDGE, Mode.BIG_VAN, Mode.OFF_ROADER, Mode.JETSKI, Mode.MICROLIGHT,
 	Mode.SCRAMBLER, Mode.FAT_TYRE_BIKE, Mode.BIG_WHEEL_BIKE, Mode.SLEEK_BIKE, Mode.LIGHT_BIKE, Mode.LONG_BUGGY,
-	Mode.SMALL_TRUCK, Mode.SIX_WHEEL_VAN, Mode.GIANT_CAMPER, Mode.TINY_JET_CAR, Mode.STRETCHED_VAN, Mode.JET_BIKE, Mode.JET_POD]
+	Mode.SMALL_TRUCK, Mode.SIX_WHEEL_VAN, Mode.GIANT_CAMPER, Mode.TINY_JET_CAR, Mode.STRETCHED_VAN, Mode.JET_BIKE, Mode.JET_POD, Mode.LENT]
 ## The ones with stripes to pick (CourierKit.stripes), and which of the traffic's models each is.
 const DIC_STRIPED: Dictionary[int, int] = {Mode.COUPE: TrafficModels.Kind.COUPE, Mode.WEDGE: TrafficModels.Kind.WEDGE,
 	Mode.BIG_VAN: TrafficModels.Kind.CRUISER_VAN, Mode.OFF_ROADER: TrafficModels.Kind.LIFTED_VAN}
@@ -584,7 +585,25 @@ static func recipe_of(intWhich: int) -> VehicleRecipe:
 
 ## A vehicle's name at the start of a line: "Big van".
 static func title_of(intWhich: int) -> String:
-	return STR_NAMES[intWhich].left(1).to_upper() + STR_NAMES[intWhich].substr(1)
+	return name_of(intWhich).left(1).to_upper() + name_of(intWhich).substr(1)
+
+
+## The same in a line: "big van". The one from the vehicle editor that a mission lends you has its own.
+static func name_of(intWhich: int) -> String:
+	return PlayerVehicles.resLent.strName if intWhich == Mode.LENT and PlayerVehicles.resLent != null else STR_NAMES[intWhich]
+
+
+## Makes another recipe from the vehicle editor the one a mission lends (Mode.LENT), or none.
+func lend(resRecipe: VehicleRecipe) -> void:
+	if intMode == Mode.LENT:
+		return
+	if nodWalker != null and _body(Mode.LENT) != null:
+		_put_away(Mode.LENT)
+		_body(Mode.LENT).queue_free()
+		arrModels[Mode.LENT] = null
+		dicCars.erase(Mode.LENT)
+		dicHovers.erase(Mode.LENT)
+	PlayerVehicles.lend(resRecipe)
 
 
 ## How a vehicle drives.

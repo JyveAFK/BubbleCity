@@ -165,6 +165,11 @@ func _roll(intNot: int) -> int:
 	return Kind.DRY
 
 
+## What falls when this share of the night has gone (Kind), going by the plan.
+func kind_at(fltShare: float) -> int:
+	return _kind_at(fltShare)
+
+
 func _kind_at(fltShare: float) -> int:
 	if intChoice != Choice.ANY:
 		return intChoice - 1

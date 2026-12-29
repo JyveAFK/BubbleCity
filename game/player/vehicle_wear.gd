@@ -10,7 +10,8 @@ extends Node3D
 ## CityPlayer passes the throttle through drive(), so the controllers know nothing of this; only the
 ## microlight keeps its own fuel, and has its engine's pull turned down here.
 ##
-## What is fitted to the vehicle (VehicleUpgrade) can make crashes milder and a tank last longer.
+## What is fitted to the vehicle (VehicleUpgrade) can make crashes milder and a tank last longer, and a mission can change what they
+## do to it (Mission.fltVehicleDamage).
 ##
 ## A crash is a hit against something solid that the vehicle reports (hit_wall), one with the traffic
 ## (CityPlayer.knocked), or coming down too fast.
@@ -251,18 +252,19 @@ func _crash(intMode: int, objHit: VehicleHit, bolTraffic: bool = false) -> void:
 	var arrWords: Array[String] = []
 	var resGadget: VehicleUpgrade = nodPlayer.gadget_on(intMode)
 	var fltShare: float = resGadget.fltRam if resGadget != null and bolTraffic else 1.0
+	var fltJob: float = MissionRunner.vehicle_damage_times()
 	if GameSettings.bolCrashDamage:
-		arrDamage[intMode] = minf(arrDamage[intMode] + resFeel.fltDamageMost * objHit.fltHardness * fltShare * (resGadget.fltDamage if resGadget != null else 1.0), 100.0)
-		fltStall = resFeel.stall_from(objHit.fltHardness) if fltShare >= 1.0 else 0.0
+		arrDamage[intMode] = minf(arrDamage[intMode] + resFeel.fltDamageMost * objHit.fltHardness * fltShare * (resGadget.fltDamage if resGadget != null else 1.0) * fltJob, 100.0)
+		fltStall = resFeel.stall_from(objHit.fltHardness) if fltShare >= 1.0 and fltJob >= 0.5 else 0.0
 		if has_engine(intMode) and arrDamage[intMode] > resSettings.fltSmokeFrom:
 			arrSmoke[intMode] = resSettings.fltSmoke
-		arrWords.append("%s damage %.0f%%" % [CityPlayer.STR_NAMES[intMode], arrDamage[intMode]])
+		arrWords.append("%s damage %.0f%%" % [CityPlayer.name_of(intMode), arrDamage[intMode]])
 	if GameSettings.bolCrashPizzas and nodDelivery != null:
 		var fltSpoilt: float = resFeel.fltPizzaMost * objHit.fltHardness * fltShare
 		if nodDelivery.spoil(fltSpoilt) > 0:
 			arrWords.append("pizza -%.0f%%" % fltSpoilt)
 	print("[Wear] Crash at %.0f km/h, %.0f degrees, hardness %.2f, on the %s: damage %.0f%%" % [objHit.fltSpeed * 3.6, objHit.fltAngle, objHit.fltHardness,
-		CityPlayer.STR_NAMES[intMode], arrDamage[intMode]])
+		CityPlayer.name_of(intMode), arrDamage[intMode]])
 	if not arrWords.is_empty():
 		nodPlayer.say("Crash!  %s" % ", ".join(arrWords), 4.0)
 	crashed.emit(objHit)

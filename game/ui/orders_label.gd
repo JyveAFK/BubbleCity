@@ -1,7 +1,7 @@
 class_name OrdersLabel
 extends Label
 ## What you carry while you drive, under the shift's time: the units it takes of your room, then each order's number, time left and pizza, with a
-## star at the one you are heading for, and a vehicle mission and the odd request under them. Gone when you carry none, and behind the phone, which shows them.
+## star at the one you are heading for, and the jobs you have (MissionRunner) under them. Gone when you carry none, and behind the phone, which shows them.
 
 const FLT_TOP: float = 200.0
 ## With more orders than this, the ones with the least time left; the phone has them all.
@@ -12,13 +12,11 @@ var nodWaypoint: CityWaypoint
 var nodPhone: CityPhone
 ## The news, whose lines are above it.
 var nodNews: NewsLabel
-var nodRequests: OddRequests
-var nodMissions: VehicleMissions
+var arrRunners: Array[MissionRunner] = []
 
 
-func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodPhoneIn: CityPhone, nodNewsIn: NewsLabel, nodRequestsIn: OddRequests, nodMissionsIn: VehicleMissions) -> void:
-	nodMissions = nodMissionsIn
-	nodRequests = nodRequestsIn
+func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodPhoneIn: CityPhone, nodNewsIn: NewsLabel, arrRunnersIn: Array[MissionRunner]) -> void:
+	arrRunners = arrRunnersIn
 	nodNews = nodNewsIn
 	nodDelivery = nodDeliveryIn
 	nodWaypoint = nodWaypointIn
@@ -41,17 +39,16 @@ func _ready() -> void:
 func _process(_fltDelta: float) -> void:
 	offset_top = FLT_TOP + nodNews.room()
 	var arrLines: Array[String] = []
-	if nodDelivery.carried() > 0:
+	if nodDelivery.units() > 0:
 		arrLines.append(nodDelivery.room_text())
 	for intI: int in _shown():
 		var objOrder: DeliveryOrder = nodDelivery.arrOrders[intI]
 		arrLines.append("%s%d:  %s  ·  %s %.0f%%" % ["* " if nodWaypoint.target() == objOrder.objAddress else "", intI + 1, objOrder.left_text(), objOrder.resItem.strName, objOrder.fltQuality])
 	if nodDelivery.carried() > INT_MOST:
 		arrLines.append("and %d more on your phone" % (nodDelivery.carried() - INT_MOST))
-	if nodMissions.line() != "":
-		arrLines.append(nodMissions.line())
-	if nodRequests.line() != "":
-		arrLines.append(nodRequests.line())
+	for nodRunner: MissionRunner in arrRunners:
+		if nodRunner.line() != "":
+			arrLines.append(nodRunner.line())
 	var strNew: String = "\n".join(arrLines)
 	visible = strNew != "" and not nodPhone.bolUp
 	if strNew != text:

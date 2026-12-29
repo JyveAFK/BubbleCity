@@ -3,8 +3,8 @@ extends PhoneApp
 ## The phone's orders: the ones you carry, with the time left, the pizza and what they pay now, and a
 ## Go button that sets the way there; and at your pizza place the ones waiting, with a Take button.
 ## At the pizza place each has an arrow with the rough way there from it (DirectionArrow), to see which go together.
-## A vehicle mission (VehicleMissions) and an odd request (OddRequests) each have a card of their own (PhoneErrandCard) above the rest. With the mindflayers' foresight you see the waiting orders
-## anywhere, but still take them there.
+## A job that came with the news and one that came by phone (MissionRunner) each have a card of their own (PhoneErrandCard) above the rest.
+## With the mindflayers' foresight you see the waiting orders anywhere, but still take them there.
 ## The list scrolls when the news brings more orders than usual. Away from it, how far it is and the way back. The orders themselves are CityDelivery's.
 
 const FLT_ROW: float = 62.0
@@ -19,18 +19,16 @@ var nodBagTitle: Label
 var nodWaitingTitle: Label
 var nodNote: Label
 var nodGoHome: Button
-var nodRequests: OddRequests
-var nodMissions: VehicleMissions
-var nodOdd: PhoneErrandCard
-var nodMission: PhoneErrandCard
+## The jobs, and the card of each.
+var arrRunners: Array[MissionRunner] = []
+var arrCards: Array[PhoneErrandCard] = []
 ## Each row: [card, first line, second line, button, arrow, third line (only when it says something)].
 var arrBag: Array[Array] = []
 var arrWaiting: Array[Array] = []
 
 
-func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodCameraIn: Node3D, nodRequestsIn: OddRequests, nodMissionsIn: VehicleMissions) -> void:
-	nodMissions = nodMissionsIn
-	nodRequests = nodRequestsIn
+func setup(nodDeliveryIn: CityDelivery, nodWaypointIn: CityWaypoint, nodHomeIn: CityHome, nodCameraIn: Node3D, arrRunnersIn: Array[MissionRunner]) -> void:
+	arrRunners = arrRunnersIn
 	strName = "Orders"
 	nodDelivery = nodDeliveryIn
 	nodWaypoint = nodWaypointIn
@@ -50,12 +48,11 @@ func _ready() -> void:
 	nodCredits = CityPhone.line("", 18)
 	add_child(nodCredits)
 	add_child(nodScroll)
-	nodMission = PhoneErrandCard.new()
-	nodMission.setup(_mission_yes, _mission_no)
-	nodList.add_child(nodMission)
-	nodOdd = PhoneErrandCard.new()
-	nodOdd.setup(_odd_yes, _odd_no)
-	nodList.add_child(nodOdd)
+	for nodRunner: MissionRunner in arrRunners:
+		var nodJob: PhoneErrandCard = PhoneErrandCard.new()
+		nodJob.setup(_yes.bind(nodRunner), _no.bind(nodRunner))
+		nodList.add_child(nodJob)
+		arrCards.append(nodJob)
 	nodBagTitle = CityPhone.line("", 15)
 	nodList.add_child(nodBagTitle)
 	nodWaitingTitle = CityPhone.line("", 15)
@@ -70,52 +67,27 @@ func _ready() -> void:
 	add_child(nodGoHome)
 
 
-func _refresh_odd() -> void:
-	nodOdd.visible = nodRequests.intState != OddRequests.State.NONE
-	if not nodOdd.visible:
+func _refresh_job(nodRunner: MissionRunner, nodJob: PhoneErrandCard) -> void:
+	nodJob.visible = nodRunner.is_busy()
+	if not nodJob.visible:
 		return
-	var objTo: CityAddresses.Address = nodRequests.door()
-	if nodRequests.intState == OddRequests.State.SHOWN:
-		nodOdd.ask("Odd request", nodRequests.words(), "Fetch the %s from %s, take it on from there, and there is something odd in it for you." % [nodRequests.trinket().strParcel, objTo.strAddress])
+	if nodRunner.intState == MissionRunner.State.OFFERED:
+		nodJob.ask(nodRunner.title(), nodRunner.words(), nodRunner.terms())
 		return
-	nodOdd.follow("Odd request", nodRequests.words(), "%s\n%s %s" % [nodRequests.line(), "To" if nodRequests.intState == OddRequests.State.BRING else "At", objTo.strAddress],
-		nodWaypoint.target() == objTo)
+	var objTo: CityAddresses.Address = nodRunner.target()
+	nodJob.follow(nodRunner.title(), nodRunner.words(), nodRunner.terms() + ("\nNext: %s" % objTo.strAddress if objTo != null else ""), objTo == null or nodWaypoint.target() == objTo)
 
 
-func _refresh_mission() -> void:
-	nodMission.visible = nodMissions.intState != VehicleMissions.State.NONE
-	if not nodMission.visible:
-		return
-	if nodMissions.intState == VehicleMissions.State.OFFERED:
-		nodMission.ask(nodMissions.title(), nodMissions.words(), nodMissions.terms())
-		return
-	var objTo: CityAddresses.Address = nodMissions.target()
-	nodMission.follow(nodMissions.title(), nodMissions.words(), "%s\nNext: %s" % [nodMissions.terms(), objTo.strAddress if objTo != null else ""], objTo == null or nodWaypoint.target() == objTo)
-
-
-func _mission_yes() -> void:
-	if nodMissions.intState == VehicleMissions.State.OFFERED:
-		nodMissions.accept()
-	elif nodMissions.intState != VehicleMissions.State.NONE:
-		nodWaypoint.go_to(nodMissions.target())
+func _yes(nodRunner: MissionRunner) -> void:
+	if nodRunner.intState == MissionRunner.State.OFFERED:
+		nodRunner.accept()
+	elif nodRunner.target() != null:
+		nodWaypoint.go_to(nodRunner.target())
 	refresh()
 
 
-func _mission_no() -> void:
-	nodMissions.refuse()
-	refresh()
-
-
-func _odd_yes() -> void:
-	if nodRequests.intState == OddRequests.State.SHOWN:
-		nodRequests.accept()
-	elif nodRequests.intState != OddRequests.State.NONE:
-		nodWaypoint.go_to(nodRequests.door())
-	refresh()
-
-
-func _odd_no() -> void:
-	nodRequests.refuse()
+func _no(nodRunner: MissionRunner) -> void:
+	nodRunner.refuse()
 	refresh()
 
 
@@ -151,14 +123,14 @@ func _row(strButton: String, cbOnPress: Callable) -> Array:
 	return [nodCard, nodFirst, nodSecond, nodButton, nodArrow, nodThird]
 
 
-## A mark on the button while a request or mission waits for an answer.
+## A mark on the button while a job waits for an answer.
 func tab_text() -> String:
-	return "%s !" % strName if nodRequests.intState == OddRequests.State.SHOWN or nodMissions.intState == VehicleMissions.State.OFFERED else strName
+	return "%s !" % strName if arrRunners.any(func(nodRunner: MissionRunner) -> bool: return nodRunner.intState == MissionRunner.State.OFFERED) else strName
 
 
 func refresh() -> void:
-	_refresh_mission()
-	_refresh_odd()
+	for intI: int in range(arrRunners.size()):
+		_refresh_job(arrRunners[intI], arrCards[intI])
 	nodCredits.text = "%d credits  ·  %d this shift" % [nodDelivery.intCredits, nodDelivery.intShiftCredits]
 	nodBagTitle.text = "%s, %s: %s used" % [CityPlayer.title_of(nodDelivery.objKit.intRiding), nodDelivery.objKit.resBox.strName.to_lower(), nodDelivery.room_text()]
 	while arrBag.size() < nodDelivery.arrOrders.size():

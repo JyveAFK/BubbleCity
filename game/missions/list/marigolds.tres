@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "marigolds"
+strShort = "Box of marigolds"
+strJobTitle = "Odd request"
+strTrinket = "mask"
+strAsk = "The {who} at this door are having a party for someone who isn't here any more. They need a parcel taken across town, and nobody living will touch it."
+strOne = "box of marigolds"
+strMany = "box of marigolds"
+intFaction = 4
+intComes = 2
+fltHourFrom = 21.0
+fltHourTo = 6.0
+intJob = 1
+intPickup = 1
+intWhere = 3
+intReach = 0

@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "hoverbike_drains"
+strShort = "Hoverbike: pizza where no car goes"
+intLend = 2
+intKeep = 2
+intFaction = 1
+arrNews = Array[String](["jam", "lockdown", "riot"])
+intWhere = 2
+strJobTitle = "The Shorts: pizza where no car goes"
+strAsk = "Nothing moves in {place}, and our crews are still at work there. A hoverbike gets through. Ours is yours for tonight, and for good if they eat while it's hot."
+strLoaded = "Bring the hoverbike with your phone, and head for {place}."
+strHow = "The Shorts lend one when the streets are shut, once they like you"
+fltPace = 6.0
+fltEach = 20.0
+fltExtra = 60.0
+intPay = 40
+intComes = 1
+fltHourFrom = 21.0
+fltHourTo = 6.0
+intNeeds = 1
+intJob = 1
+intPickup = 0
+intStops = 4
+intEnough = 3
+fltFetchMinutes = 5.0
+fltCargoDamage = 0.0
+bolLikeStops = true
+intReach = 0

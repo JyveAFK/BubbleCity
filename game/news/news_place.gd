@@ -51,6 +51,27 @@ var _fltWayX: float = 0.0
 var _fltWayZ: float = 0.0
 
 
+## Whether a district has city in it and is of the kind the mission wants (Mission.intArea).
+func _suits(vc2iCell: Vector2i) -> bool:
+	return objLayout.cell_builds(vc2iCell) and (_area() == Mission.INT_ANY_AREA or int(objLayout.cell_summary(vc2iCell)["style"]) == _area())
+
+
+func _area() -> int:
+	return (resKind as Mission).intArea if resKind is Mission else Mission.INT_ANY_AREA
+
+
+## How many districts to try: more where only some will do.
+func _tries() -> int:
+	return INT_TRIES * (5 if resKind.bolLockdown or _area() != Mission.INT_ANY_AREA else 1)
+
+
+## The middle of a spot it could be at, by its roll.
+func _spot(intTry: int) -> Vector2i:
+	var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
+	var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 2]))
+	return objLayout.cell_at(fltHomeX + cos(fltAngle) * fltOut, fltHomeZ + sin(fltAngle) * fltOut)
+
+
 ## Fills in where objEvent is. False if there is nowhere for it.
 func find(objEvent: NewsEvent) -> bool:
 	resKind = objEvent.resKind
@@ -67,28 +88,30 @@ func find(objEvent: NewsEvent) -> bool:
 		return _race(objEvent)
 	if resKind.bolFlood:
 		return _flood(objEvent)
-	for intTry: int in range(INT_TRIES * (5 if resKind.bolLockdown else 1)):
-		var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
-		var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 2]))
-		var vc2iMiddle: Vector2i = objLayout.cell_at(fltHomeX + cos(fltAngle) * fltOut, fltHomeZ + sin(fltAngle) * fltOut)
-		if not objLayout.cell_builds(vc2iMiddle):
-			continue
-		if resKind.bolLockdown and int(objLayout.cell_summary(vc2iMiddle)["style"]) != CityDistrictStyle.Style.CORE:
-			continue
-		_take_area(objEvent, vc2iMiddle)
-		if resKind.bolJam and not _find_jam(objEvent):
-			continue
-		if resKind.bolChecks and not _find_checks(objEvent):
-			continue
-		if resKind.bolLockdown and not _lock_down(objEvent):
-			continue
-		if resKind.bolFestival:
-			objEvent.intFaction = _most_common(_data(vc2iMiddle))
-		if resKind.bolBlackout:
-			objEvent.pckEdges = _edges(objLayout.voronoi(vc2iMiddle)[0])
-		objEvent.bolPlaced = true
-		return true
+	for intTry: int in range(_tries()):
+		if _suits(_spot(intTry)) and _change(objEvent, _spot(intTry)):
+			objEvent.bolPlaced = true
+			return true
 	return false
+
+
+## Takes the area round a district and changes in it what the kind says, together. False if one of them can't be there.
+func _change(objEvent: NewsEvent, vc2iMiddle: Vector2i) -> bool:
+	if resKind.bolLockdown and int(objLayout.cell_summary(vc2iMiddle)["style"]) != CityDistrictStyle.Style.CORE:
+		return false
+	_take_area(objEvent, vc2iMiddle)
+	objEvent.arrClosures = []
+	if resKind.bolJam and not _find_jam(objEvent):
+		return false
+	if resKind.bolChecks and not _find_checks(objEvent):
+		return false
+	if resKind.bolLockdown and not _lock_down(objEvent):
+		return false
+	if resKind.bolFestival:
+		objEvent.intFaction = _most_common(_data(vc2iMiddle))
+	if resKind.bolBlackout:
+		objEvent.pckEdges = _edges(objLayout.voronoi(vc2iMiddle)[0])
+	return true
 
 
 # ---------------------------------------------------------------- an area
@@ -222,7 +245,7 @@ func _close(objEvent: NewsEvent) -> bool:
 		if _has_way_round(objBridge):
 			_take_closure(objEvent, objBridge)
 			return true
-	for intTry: int in range(INT_TRIES):
+	for intTry: int in range(_tries()):
 		var objBurst: NewsClosure = _main_road(intTry)
 		if objBurst != null and _has_way_round(objBurst):
 			_take_closure(objEvent, objBurst)
@@ -246,6 +269,8 @@ func _take_closure(objEvent: NewsEvent, objClosure: NewsClosure) -> void:
 func _bridges() -> Array[NewsClosure]:
 	var arrOut: Array[NewsClosure] = []
 	for vc2iCell: Vector2i in dicReady:
+		if _area() != Mission.INT_ANY_AREA and not _suits(vc2iCell):
+			continue
 		var objData: CityCellData = dicReady[vc2iCell]
 		for objRoad: CityCellData.Road in objData.arrRoads:
 			if objRoad.intDeck == CityCellData.Deck.GROUND or objRoad.fltSpanLength < 30.0 or objRoad.fltSpanLength > FLT_BRIDGE_LONGEST:
@@ -283,7 +308,7 @@ func _main_road(intTry: int) -> NewsClosure:
 	var fltAngle: float = CitySettings.rand01([intRoll, intTry, 5]) * TAU
 	var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 6]))
 	var vc2iCell: Vector2i = objLayout.cell_at(fltHomeX + cos(fltAngle) * fltOut, fltHomeZ + sin(fltAngle) * fltOut)
-	if not objLayout.cell_builds(vc2iCell):
+	if not _suits(vc2iCell):
 		return null
 	var objData: CityCellData = _data(vc2iCell)
 	var objBest: CityCellData.Road = null
@@ -346,7 +371,7 @@ static func _on_road(objData: CityCellData, objRoad: CityCellData.Road, fltS: fl
 
 ## Checkpoints on the main roads in and round the district. False if there are not two good spots.
 func _find_checks(objEvent: NewsEvent) -> bool:
-	objEvent.arrClosures = []
+	var arrChecks: Array[NewsClosure] = []
 	var arrFound: Array[Array] = []
 	var arrCells: Array[Vector2i] = [objEvent.arrCells[0]]
 	# The roads along its edges may be in the neighbours' layouts.
@@ -366,21 +391,22 @@ func _find_checks(objEvent: NewsEvent) -> bool:
 	for arrOne: Array in arrFound:
 		var objCheck: NewsClosure = arrOne[1]
 		var bolNear: bool = false
-		for objOther: NewsClosure in objEvent.arrClosures:
+		for objOther: NewsClosure in arrChecks:
 			bolNear = bolNear or Vector2(objOther.fltX - objCheck.fltX, objOther.fltZ - objCheck.fltZ).length() < FLT_CHECKS_APART
 		if bolNear:
 			continue
 		objCheck.intKind = NewsClosure.Kind.CHECK
 		objCheck.strSign = "POLICE CHECK"
-		objEvent.arrClosures.append(objCheck)
-		if objEvent.arrClosures.size() >= intChecks:
+		arrChecks.append(objCheck)
+		if arrChecks.size() >= intChecks:
 			break
-	return objEvent.arrClosures.size() >= 2
+	objEvent.arrClosures.append_array(arrChecks)
+	return arrChecks.size() >= 2
 
 
 ## A row of barriers across every street into the district, just inside the road round it.
 func _lock_down(objEvent: NewsEvent) -> bool:
-	objEvent.arrClosures = []
+	var arrRows: Array[NewsClosure] = []
 	var objData: CityCellData = _data(objEvent.arrCells[0])
 	var pckEdge: PackedVector2Array = objLayout.voronoi(objEvent.arrCells[0])[0]
 	var arrBorders: Array[CityCellData.Road] = []
@@ -414,8 +440,9 @@ func _lock_down(objEvent: NewsEvent) -> bool:
 			objRow.intKind = NewsClosure.Kind.ROW
 			objRow.strSign = resKind.strSign
 			objRow.bolFires = resKind.bolFires
-			objEvent.arrClosures.append(objRow)
-	return objEvent.arrClosures.size() >= 3
+			arrRows.append(objRow)
+	objEvent.arrClosures.append_array(arrRows)
+	return arrRows.size() >= 3
 
 
 ## Whether a row across a street there stands clear of the district's other streets, or two rows would cross at a corner.
@@ -470,16 +497,15 @@ static func _edges(pckOutline: PackedVector2Array) -> PackedVector3Array:
 ## A district by the water within reach, or any if there is none.
 func _flood(objEvent: NewsEvent) -> bool:
 	for bolShore: bool in [true, false]:
-		for intTry: int in range(INT_TRIES * (5 if bolShore else 1)):
+		for intTry: int in range(maxi(INT_TRIES * (5 if bolShore else 1), _tries())):
 			var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
 			var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 2]))
 			if not bolShore:
 				fltOut = minf(fltOut, FLT_FLOOD_FAR)
 			var vc2iMiddle: Vector2i = objLayout.cell_at(fltHomeX + cos(fltAngle) * fltOut, fltHomeZ + sin(fltAngle) * fltOut)
-			if not objLayout.cell_builds(vc2iMiddle) or (bolShore and not _is_by_water(vc2iMiddle)):
+			if not _suits(vc2iMiddle) or (bolShore and not _is_by_water(vc2iMiddle)):
 				continue
-			_take_area(objEvent, vc2iMiddle)
-			if not NewsFlood.make_shape(objEvent):
+			if not _change(objEvent, vc2iMiddle) or not NewsFlood.make_shape(objEvent):
 				continue
 			if not bolShore:
 				objEvent.strWhatNow = STR_FLOOD_DRAINS
@@ -504,12 +530,12 @@ func _is_by_water(vc2iCell: Vector2i) -> bool:
 
 ## A round trip on the roads through four spots about a middle near home.
 func _race(objEvent: NewsEvent) -> bool:
-	for intTry: int in range(INT_TRIES):
+	for intTry: int in range(_tries()):
 		var fltAngle: float = CitySettings.rand01([intRoll, intTry, 1]) * TAU
 		var fltOut: float = lerpf(resKind.vc2Far.x, resKind.vc2Far.y, CitySettings.rand01([intRoll, intTry, 2]))
 		var fltMidX: float = fltHomeX + cos(fltAngle) * fltOut
 		var fltMidZ: float = fltHomeZ + sin(fltAngle) * fltOut
-		if not objLayout.cell_builds(objLayout.cell_at(fltMidX, fltMidZ)):
+		if not _suits(objLayout.cell_at(fltMidX, fltMidZ)):
 			continue
 		var fltTurn: float = CitySettings.rand01([intRoll, intTry, 3]) * TAU
 		var pckAll: PackedVector2Array = PackedVector2Array()

@@ -1,48 +1,6 @@
 [gd_resource type="Resource" script_class="MissionSettings" format=3]
 
 [ext_resource type="Script" path="res://game/missions/mission_settings.gd" id="1_settings"]
-[ext_resource type="Script" path="res://game/missions/vehicle_mission.gd" id="2_mission"]
-
-[sub_resource type="Resource" id="flood"]
-script = ExtResource("2_mission")
-strId = "flood"
-intVehicle = 4
-intFaction = 2
-arrNews = Array[String](["flash_flood"])
-intWhere = 0
-strTitle = "The Elves: pizza through the flood"
-strAsk = "{place} is under water and nobody in there has eaten. We have a jetski. You have pizza. Come through for us and the jetski is yours."
-strLoaded = "Ride to the water in {place}, get off in it, and bring the jetski with your phone."
-strHow = "The Elves lend one in a flash flood, once they like you"
-
-[sub_resource type="Resource" id="riot"]
-script = ExtResource("2_mission")
-strId = "riot"
-intVehicle = 5
-intFaction = 0
-arrNews = Array[String](["riot"])
-intWhere = 1
-fltPace = 9.0
-fltEach = 35.0
-fltExtra = 90.0
-intPay = 60
-strTitle = "The Humans: pizza for the top floors"
-strAsk = "The streets round {place} are full of rioters and the boards are stuck on the top floors, hungry. Take our microlight and drop it on the roofs. Do it well and you can keep it."
-strLoaded = "Bring the microlight with your phone, and fly over the roof with the beam of light on it."
-strHow = "The Humans lend one in a riot, once they like you"
-
-[sub_resource type="Resource" id="drains"]
-script = ExtResource("2_mission")
-strId = "drains"
-intVehicle = 2
-intFaction = 1
-arrNews = Array[String](["jam", "lockdown", "riot"])
-intWhere = 2
-strTitle = "The Shorts: pizza where no car goes"
-strAsk = "Nothing moves in {place}, and our crews are still at work there. A hoverbike gets through. Ours is yours for tonight, and for good if they eat while it's hot."
-strLoaded = "Bring the hoverbike with your phone, and head for {place}."
-strHow = "The Shorts lend one when the streets are shut, once they like you"
 
 [resource]
 script = ExtResource("1_settings")
-arrMissions = Array[ExtResource("2_mission")]([SubResource("flood"), SubResource("riot"), SubResource("drains")])

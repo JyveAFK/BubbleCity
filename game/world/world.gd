@@ -12,7 +12,7 @@ extends Node3D
 ## teleports to coordinates, 1 / 2 / 3 jump 10 / 100 / 1000 km ahead, F3 shows or hides the overlay
 ## (hidden when the world starts; its list of keys is part of it).
 ## A night with shifts begins at the StartScreen: pick a vehicle and a loadout, and you start at your pizza
-## place. Any other night begins with the fly camera.
+## place. Any other night begins with the fly camera. With a mission to try out from the mission editor (MissionTry) it goes straight to that.
 ## F goes down to the street and back up (CityPlayer, M5): on foot, by bicycle, hoverbike or
 ## car. M opens the full map (CityMapView). Tab holds up the phone (CityPhone), which also hides the minimap:
 ## your orders, the map, your vehicles (and garages), the factions and the news; the game runs on behind it.
@@ -35,9 +35,9 @@ const STR_TITLE_SCENE: String = "res://game/title.tscn"
 @export var resDelivery: DeliverySettings
 ## Vehicle prices, pizza boxes, loadouts. Left empty: res://game/loadout/loadout_settings.tres.
 @export var resLoadout: LoadoutSettings
-## The trinkets and the odd requests. Left empty: res://game/trinkets/trinket_settings.tres.
+## The trinkets. Left empty: res://game/trinkets/trinket_settings.tres.
 @export var resTrinkets: TrinketSettings
-## The missions that earn a vehicle. None: game/missions/mission_settings.tres.
+## How often jobs come. Left empty: game/missions/mission_settings.tres. The missions themselves are files (MissionLibrary).
 @export var resMissions: MissionSettings
 ## The factions, what crashes and driving cost, and what garages charge. Left empty: the .tres files of
 ## the same names in game/world and game/player.
@@ -89,12 +89,12 @@ var nodMap: CityMapView
 ## Where you are heading, and the orders.
 var nodWaypoint: CityWaypoint
 var nodDelivery: CityDelivery
-## Somebody wants something odd: how you get trinkets.
-var nodRequests: OddRequests
 ## Night sight and the side step.
 var nodGadget: GadgetKey
-## The missions that earn a vehicle.
-var nodMissions: VehicleMissions
+## The jobs of the missions: those that come with the news, and those that come by phone.
+var arrRunners: Array[MissionRunner] = []
+## Trying out a mission from the mission editor, or null.
+var nodTry: MissionTry = null
 ## What happens in the city tonight: late matches, jams, closed bridges and so on.
 var nodNews: CityNews
 ## How you stand with the factions, your vehicles' damage and fuel, and the garages.
@@ -184,8 +184,10 @@ func _ready() -> void:
 		resNight = NightSettings.load_shared()
 	nodNightClock = NightClock.new()
 	nodNightClock.name = "NightClock"
-	nodNightClock.setup(resNight, GameSettings.intTimeOfNight)
-	if SavedGame.bolContinue and nodNightClock.has_shifts():
+	nodNightClock.setup(resNight, int(CityNight.TimeOfNight.FULL_NIGHT) if MissionTry.is_on() else GameSettings.intTimeOfNight)
+	if MissionTry.is_on():
+		nodNightClock.skip_to(MissionTry.start_at(resNight))
+	elif SavedGame.bolContinue and nodNightClock.has_shifts():
 		dicSaved = SavedGame.night()
 	SavedGame.bolContinue = false
 	if not dicSaved.is_empty():
@@ -196,7 +198,7 @@ func _ready() -> void:
 		resWeather = WeatherSettings.load_shared()
 	nodWeather = CityWeather.new()
 	nodWeather.name = "Weather"
-	nodWeather.setup(resWeather, nodNightClock, GameSettings.intWeather)
+	nodWeather.setup(resWeather, nodNightClock, MissionTry.weather() if MissionTry.is_on() else GameSettings.intWeather)
 	add_child(nodWeather)
 	_setup_look()
 	nodCamera = _find_existing("FlyCamera") as FlyCamera
@@ -288,7 +290,10 @@ func _ready() -> void:
 	nodNews.name = "News"
 	add_child(nodNews)
 	nodNews.setup(resNews, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodHome, nodNightClock)
-	nodNews.ended.connect(func(objEvent: NewsEvent) -> void: nodPlayer.say("Over: %s" % objEvent.title(), 5.0))
+	nodNews.nodWeather = nodWeather
+	nodNews.ended.connect(func(objEvent: NewsEvent) -> void:
+		if not objEvent.bolJob:
+			nodPlayer.say("Over: %s" % objEvent.title(), 5.0))
 	nodTraffic.nodNews = nodNews
 	nodTrains.nodNews = nodNews
 	nodPlayer.nodFlood = nodNews.nodFlood
@@ -308,7 +313,7 @@ func _ready() -> void:
 		resLoadout = LoadoutSettings.load_shared()
 	if resTrinkets == null:
 		resTrinkets = TrinketSettings.load_shared()
-	objKit = CourierKit.new(resLoadout, resTrinkets, nodNightClock.has_shifts())
+	objKit = CourierKit.new(resLoadout, resTrinkets, nodNightClock.has_shifts() and not MissionTry.is_on())
 	nodPlayer.objKit = objKit
 	nodDelivery.nodNews = nodNews
 	nodDelivery.setup(resDelivery, objKit, objFactions, objLayout, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodWaypoint, nodHome, nodNightClock)
@@ -320,16 +325,20 @@ func _ready() -> void:
 	nodWear.setup(resWear, nodPlayer, nodDelivery, nodOrigin)
 	nodWear.crashed.connect(func(_objHit: VehicleHit) -> void: _spoil_suit(objKit.objTrinkets.crash()))
 	objKit.objTrinkets.changed.connect(nodPlayer.wear_trinkets)
-	nodRequests = OddRequests.new()
-	nodRequests.name = "OddRequests"
-	add_child(nodRequests)
-	nodRequests.setup(resTrinkets, nodDelivery, nodWear)
 	if resMissions == null:
 		resMissions = MissionSettings.load_shared()
-	nodMissions = VehicleMissions.new()
-	nodMissions.name = "Missions"
-	add_child(nodMissions)
-	nodMissions.setup(resMissions, nodDelivery, nodWear)
+	for bolPhone: bool in [false, true]:
+		var nodRunner: MissionRunner = MissionRunner.new()
+		nodRunner.name = "PhoneJobs" if bolPhone else "NewsJobs"
+		add_child(nodRunner)
+		nodRunner.setup(resMissions, bolPhone, nodDelivery, nodWear, nodWeather)
+		nodRunner.watch(nodTraffic, nodStreetThings)
+		arrRunners.append(nodRunner)
+	if MissionTry.is_on():
+		nodTry = MissionTry.new()
+		nodTry.name = "Try"
+		add_child(nodTry)
+		nodTry.setup(arrRunners, nodDelivery, _start_shift.bind(int(CityPlayer.Mode.CAR)))
 	nodGadget = GadgetKey.new()
 	nodGadget.name = "Gadget"
 	add_child(nodGadget)
@@ -473,7 +482,7 @@ func _make_ui() -> void:
 	nodNewsLabel.name = "NewsLine"
 	nodNewsLabel.setup(nodNews, nodPhone)
 	nodLayer.add_child(nodNewsLabel)
-	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone, nodNewsLabel, nodRequests, nodMissions)
+	nodOrders.setup(nodDelivery, nodWaypoint, nodPhone, nodNewsLabel, arrRunners)
 	nodLayer.add_child(nodOrders)
 	nodLayer.add_child(nodPhone)
 	nodMap = CityMapView.new()
@@ -489,7 +498,7 @@ func _make_ui() -> void:
 		nodMap.bolPhoneUp = bolRaised
 		nodCamera.bolLooking = false)
 	nodOrdersApp = PhoneOrdersApp.new()
-	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome, nodCamera, nodRequests, nodMissions)
+	nodOrdersApp.setup(nodDelivery, nodWaypoint, nodHome, nodCamera, arrRunners)
 	nodPhone.add_app(nodOrdersApp)
 	var nodMapApp: PhoneMapApp = PhoneMapApp.new()
 	nodMapApp.setup(nodMap, nodWaypoint, nodDelivery, nodHome)
@@ -516,12 +525,16 @@ func _make_ui() -> void:
 	nodTouch.setup(nodPlayer, nodCamera, nodTrains, nodPhone, nodGadget, _is_covered)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
+	nodPause.bolTrying = MissionTry.is_on()
 	nodLayer.add_child(nodPause)
 	nodPause.resume_pressed.connect(_resume)
 	nodPause.restart_pressed.connect(func() -> void:
 		_to_start()
 		_resume())
 	nodPause.title_pressed.connect(_back_to_title)
+	nodPause.again_pressed.connect(func() -> void:
+		nodTry.again()
+		_resume())
 	nodBreak = BreakScreen.new()
 	nodBreak.name = "BreakScreen"
 	nodLayer.add_child(nodBreak)
@@ -816,7 +829,9 @@ func _resume() -> void:
 
 ## The cover is gone: you set up for the first shift. A night without shifts just runs.
 func _begin() -> void:
-	if nodNightClock.has_shifts():
+	if nodTry != null:
+		nodTry.begin()
+	elif nodNightClock.has_shifts():
 		_open_start()
 	else:
 		nodNightClock.start()
@@ -828,7 +843,8 @@ func _begin() -> void:
 func _open_start() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
-	nodMissions.end_shift()
+	for nodRunner: MissionRunner in arrRunners:
+		nodRunner.end_shift()
 	nodPlayer.nodPrompt.text = "" # The hint to press F, or that the shift is over.
 	var intShift: int = int(_coming_shift()["shift"])
 	var fltShifts: float = float(resNight.intShifts)
@@ -878,8 +894,10 @@ func _home_spot() -> Array[float]:
 	return [nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)]
 
 
-## The saved game: the shift that comes, with what you have now. False if it can't be written.
+## The saved game: the shift that comes, with what you have now. False if it can't be written, or you are only trying something out.
 func _save_game() -> bool:
+	if MissionTry.is_on():
+		return false
 	var dicNext: Dictionary = _coming_shift()
 	var arrHome: Array[float] = _home_spot()
 	return SavedGame.save(int(dicNext["night"]), int(dicNext["shift"]), int(dicNext["seed"]), arrHome[0], arrHome[1],
@@ -922,6 +940,9 @@ func _say_shift(intShift: int) -> void:
 
 
 func _back_to_title() -> void:
+	if MissionTry.is_on():
+		_leave_for_title()
+		return
 	nodPause.hide()
 	var bolYes: bool = await nodConfirm.ask("Back to title?")
 	if not bolYes:
@@ -930,10 +951,11 @@ func _back_to_title() -> void:
 	_leave_for_title()
 
 
+## Or for the mission editor, if you came from there.
 func _leave_for_title() -> void:
 	get_tree().paused = false
 	GameSettings.save_settings()
-	get_tree().change_scene_to_file(STR_TITLE_SCENE)
+	get_tree().change_scene_to_file(MissionTry.STR_EDITOR if MissionTry.is_on() else STR_TITLE_SCENE)
 
 
 ## Back to the start: the origin back at zero and the camera where it began.
