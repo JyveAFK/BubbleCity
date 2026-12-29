@@ -43,6 +43,8 @@ class Address:
 	var bolClub: bool = false
 	## Inside a graveyard (CityGraveyard): no way to the door for a big vehicle.
 	var bolGrave: bool = false
+	## What it is of a whole landmark district (CityLandmarkAreas.Part), or -1.
+	var intPart: int = -1
 	## Whose building it is (CityPeople.Kind).
 	var intPeople: int = 0
 
@@ -227,6 +229,7 @@ static func _make(objData: CityCellData, objBlock: CityCellData.Block, objLot: C
 	objOut.bolClub = objLot.intPart == CityLandmarkAreas.Part.CLUBHOUSE
 	if objOut.bolClub:
 		objOut.strDistrict = "Golf club"
+	objOut.intPart = objLot.intPart
 	objOut.bolGrave = CityLandmarkAreas.ARR_INSIDE.has(objLot.intPart)
 	if objOut.bolGrave:
 		objOut.strDistrict = CityLandmarkAreas.STR_NAMES[CityLandmarkAreas.Area.GRAVEYARD]
