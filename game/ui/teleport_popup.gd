@@ -5,7 +5,7 @@ extends Control
 ## world metres (64-bit floats); Esc or Cancel closes it.
 ##
 ## With World's bolDebugTools on (add_finder), a row to find the nearest airport, skyport,
-## landmark, service station or mountain road (CityFinder) and fill its coordinates in; Go then takes you there.
+## golf course, landmark, service station or mountain road (CityFinder) and fill its coordinates in; Go then takes you there.
 
 signal teleport_to(fltX: float, fltZ: float)
 signal teleport_to_cell(vc2iCell: Vector2i)

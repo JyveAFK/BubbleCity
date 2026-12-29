@@ -385,6 +385,12 @@ var fltFantasy: float = 0.0
 var arrPiers: Array[Pier] = []
 ## Shore districts: ways out of the water: boat ramps, stairs and beaches (CityShoreWays).
 var arrWaysOut: Array[CityShoreWays.WayOut] = []
+## The sand of a beach on the open coast (CityBeach), in any district it reaches: three corners a triangle, with
+## their heights over the ground, and the way each faces.
+var pckSand: PackedVector3Array = PackedVector3Array()
+var pckSandNormals: PackedVector3Array = PackedVector3Array()
+## One for each pair of points in pckShore: 1 where the footpath is open to the beach, with no parapet. Empty: nowhere.
+var pckBeachShore: PackedByteArray = PackedByteArray()
 ## Where signs and lanterns glow, for the light they throw on the road (CityGlows.to_array). Filled while
 ## meshing, not by the layout.
 var pckGlows: PackedFloat32Array = PackedFloat32Array()
@@ -430,6 +436,9 @@ var arrLowRamps: Array[PackedVector2Array] = []
 ## Airports and skyports (M6) that are in this district or keep its buildings low
 ## (CityAirports.Site; Site.dicCells says which are in it).
 var arrLowSites: Array = []
+## Holes in the ground where something lays its own instead (a golf course): CitySewer.Entrance, only
+## for its rectangle.
+var arrSiteHoles: Array = []
 ## Kerbed ground under and beside the decks (any shape, inside the cell), and which of them
 ## is grass (1) rather than paving (0).
 var arrVerges: Array[PackedVector2Array] = []

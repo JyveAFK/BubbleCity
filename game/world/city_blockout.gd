@@ -82,6 +82,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		CityShoreWaysMesh.build(objData, dicBuilders)
 		CityBusStops.build(objData, dicBuilders)
 		CityAirportMesh.build(objData, dicBuilders)
+		CityGolfMesh.build(objData, dicBuilders)
 		CityBuildings.cables(objData, dicBuilders["cables"])
 		CityBuildings.piers(objData, dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"], dicBuilders["collision"])
 	else:
@@ -89,6 +90,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		_build_mountain_lakes(objData, dicBuilders["water"])
 		CityStreets.build_bridges(objData, dicBuilders)
 		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"], dicBuilders["collision"])
+	CityBeachMesh.build(objData, dicBuilders)
 	CityHighwayMesh.build(objData, dicBuilders)
 	CitySewerMesh.build(objData, dicBuilders)
 	CitySubwayMesh.build(objData, dicBuilders)

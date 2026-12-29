@@ -867,7 +867,8 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 		_respawn("The microlight doesn't fit down there")
 		return
 	if is_car(intMode) and vc3At.y < fltGround - FLT_UNDERGROUND:
-		_respawn("Cars don't fit down there")
+		# Down a beach or a boat ramp until the water is over the wheels, or in the drains.
+		_respawn("Cars don't fit down there" if is_nan(fltWater) or vc3At.y < fltWater - CityBeach.FLT_DEEP else "Out of the water, back on the road")
 		return
 	var bolGrounded: bool = _grounded(intMode)
 	fltFalling = fltFalling + fltDelta if not bolGrounded and _is_under_the_world(vc3At, fltX, fltZ, fltGround) else 0.0

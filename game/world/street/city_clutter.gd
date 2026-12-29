@@ -87,6 +87,7 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMe
 				_walls(objPlot, objBlock)
 				objPlot.bolInAlleys = false
 			_manholes(objPlot)
+		CityGolfMesh.cars(objPlot)
 	objData.arrApproaches.clear()
 	objData.arrStretches.clear()
 
@@ -119,7 +120,7 @@ static func _share(objPlot: StreetPlot, intShare: Share) -> float:
 
 static func _is_airport(objData: CityCellData) -> bool:
 	for objSite: CityAirports.Site in objData.arrLowSites:
-		if objSite.dicCells.has(objData.vc2iCell):
+		if objSite.intKind != CityAirports.Kind.GOLF and objSite.dicCells.has(objData.vc2iCell):
 			return true
 	return false
 

@@ -67,7 +67,7 @@ class Part:
 static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilder]) -> void:
 	for varSite: Variant in objData.arrLowSites:
 		var objSite: CityAirports.Site = varSite
-		if not objSite.dicCells.has(objData.vc2iCell):
+		if objSite.intKind == CityAirports.Kind.GOLF or not objSite.dicCells.has(objData.vc2iCell):
 			continue
 		var objPart: Part = Part.new()
 		objPart.objSite = objSite

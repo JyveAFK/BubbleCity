@@ -48,6 +48,9 @@ func _gather() -> void:
 		var vc2H: Vector2 = objGarage.vc2Size * 0.5
 		keep(PackedVector2Array([objGarage.spot(Vector2(-vc2H.x, -vc2H.y)), objGarage.spot(Vector2(vc2H.x, -vc2H.y)),
 			objGarage.spot(Vector2(vc2H.x, vc2H.y + 7.0)), objGarage.spot(Vector2(-vc2H.x, vc2H.y + 7.0))]))
+	for objSite: CityAirports.Site in objData.arrLowSites:
+		if objSite.intKind == CityAirports.Kind.GOLF:
+			keep(objSite.outline(objData.fltOriginX, objData.fltOriginZ, CityGolf.FLT_BAND, 14.5, 1000.0))
 	for objCrossing: CityCellData.Crossing in objData.arrCrossings:
 		keep(objCrossing.outline(objCrossing.fltHalf + objCrossing.fltBase, objCrossing.fltWide + 3.0))
 	var arrHoles: Array = objData.arrSubwayHoles.duplicate()

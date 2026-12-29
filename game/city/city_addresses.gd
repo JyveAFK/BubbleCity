@@ -16,6 +16,8 @@ extends RefCounted
 const FLT_NUMBER_STEP: float = 14.0
 ## A door counts as on its street when the road's edge is this close past the pavement, metres.
 const FLT_STREET_REACH: float = 2.5
+## A golf club orders as often as this many ordinary doors.
+const INT_CLUB_ORDERS: int = 12
 const STR_SUFFIXES: String = "bcdefghjkmnpqrstuvwxyz"
 
 
@@ -35,6 +37,8 @@ class Address:
 	var vc2Out: Vector2 = Vector2.RIGHT
 	var intLotType: int = 0
 	var bolPizza: bool = false
+	## A golf course's clubhouse.
+	var bolClub: bool = false
 	## Whose building it is (CityPeople.Kind).
 	var intPeople: int = 0
 
@@ -99,7 +103,8 @@ static func _address(objData: CityCellData, objLayout: CityLayout, objLot: CityC
 		return
 	if not bolLandmark:
 		objLot.vc2Door = CityGeom.closest_on_boundary(objLot.pckPolygon, vc2OnRoad)
-	objLot.bolOnStreet = objLot.vc2Door.distance_to(vc2OnRoad) - objNearest.fltWidth * 0.5 <= fltReach
+	objLot.bolOnStreet = objLot.vc2Door.distance_to(vc2OnRoad) - objNearest.fltWidth * 0.5 <= fltReach \
+		or objLot.intPart == CityLandmarkAreas.Part.CLUBHOUSE # Behind its forecourt.
 	# Always read the road the same way round (west to east), so the districts on both sides of
 	# it number it alike.
 	var vc2Dir: Vector2 = objNearest.direction()
@@ -189,6 +194,10 @@ static func pick(objData: CityCellData, intRoll: int) -> Address:
 	for objAddress: Address in of_cell(objData):
 		if objAddress.intLotType != CityCellData.LotType.KIOSK and not objAddress.bolPizza:
 			arrFit.append(objAddress)
+			if objAddress.bolClub:
+				# Hungry golfers: a golf club orders as much as this many others.
+				for intI: int in range(INT_CLUB_ORDERS - 1):
+					arrFit.append(objAddress)
 	return arrFit[posmod(intRoll, arrFit.size())] if not arrFit.is_empty() else null
 
 
@@ -206,6 +215,9 @@ static func _make(objData: CityCellData, objBlock: CityCellData.Block, objLot: C
 	objOut.vc2Out = vc2Out.normalized() if vc2Out.length_squared() > 0.0001 else Vector2.RIGHT
 	objOut.intLotType = objLot.intType
 	objOut.bolPizza = objLot.bolPizza
+	objOut.bolClub = objLot.intPart == CityLandmarkAreas.Part.CLUBHOUSE
+	if objOut.bolClub:
+		objOut.strDistrict = "Golf club"
 	# A landmark is nobody's in particular: whoever lives round it.
 	objOut.intPeople = objBlock.intPeople if objLot.intLandmark >= 0 or objLot.intPart >= 0 else objLot.intPeople
 	return objOut
