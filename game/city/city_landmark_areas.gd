@@ -22,17 +22,20 @@ const ARR_STYLE: Array[int] = [CityDistrictStyle.Style.GOTHIC, CityDistrictStyle
 const ARR_BLOCK: Array[Vector2] = [Vector2(92.0, 66.0), Vector2(118.0, 98.0), Vector2(135.0, 125.0), Vector2(100.0, 84.0), Vector2(170.0, 130.0)]
 
 enum Part { LANE, TIMBER_HOUSE, SLUM_TOWER, SLUM_WALL, BIG_WHEEL, COASTER, BIG_TOP, CAROUSEL, SWING_TOWER, HELTER_SKELTER, DODGEMS, STALL,
-	FAIR_GATE, BOAT_HOME, STACK_HOME, SHACK, FLARE_STACK, COLUMNS, FURNACE, SPHERES, TANK, PIPE_RACK }
+	FAIR_GATE, BOAT_HOME, STACK_HOME, SHACK, FLARE_STACK, COLUMNS, FURNACE, SPHERES, TANK, PIPE_RACK,
+	CLUBHOUSE }
+
+## CLUBHOUSE is a golf course's (CityGolf puts it down, CityGolfMesh builds it), in any district.
 
 ## The ground each takes (along its front, back from it) and its height, metres, by Part. Zero
 ## sizes are worked out as they are placed.
 const ARR_SIZE: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2(46.0, 16.0), Vector2(68.0, 36.0), Vector2(34.0, 34.0),
 	Vector2(19.0, 19.0), Vector2(20.0, 20.0), Vector2(12.0, 12.0), Vector2(26.0, 17.0), Vector2(4.6, 3.4),
 	Vector2(14.0, 2.4), Vector2(21.0, 7.0), Vector2(13.0, 5.4), Vector2(5.4, 4.4), Vector2(12.0, 12.0), Vector2(36.0, 14.0), Vector2(26.0, 16.0),
-	Vector2(34.0, 17.0), Vector2(29.0, 29.0), Vector2.ZERO]
-const ARR_HEIGHT: Array[float] = [0.0, 10.0, 36.0, 4.5, 46.0, 15.0, 15.0, 8.0, 27.0, 14.0, 5.5, 3.2, 9.0, 8.0, 5.4, 3.0, 66.0, 44.0, 38.0, 17.0, 13.0, 9.0]
+	Vector2(34.0, 17.0), Vector2(29.0, 29.0), Vector2.ZERO, CityGolf.VC2_CLUB]
+const ARR_HEIGHT: Array[float] = [0.0, 10.0, 36.0, 4.5, 46.0, 15.0, 15.0, 8.0, 27.0, 14.0, 5.5, 3.2, 9.0, 8.0, 5.4, 3.0, 66.0, 44.0, 38.0, 17.0, 13.0, 9.0, 8.0]
 ## Parts someone lives or works in: these get addresses.
-const ARR_HOMES: Array[int] = [Part.TIMBER_HOUSE, Part.SLUM_TOWER, Part.BOAT_HOME, Part.STACK_HOME, Part.SHACK]
+const ARR_HOMES: Array[int] = [Part.TIMBER_HOUSE, Part.SLUM_TOWER, Part.BOAT_HOME, Part.STACK_HOME, Part.SHACK, Part.CLUBHOUSE]
 ## Lots' indices for parts start here, clear of the block's own lots and the landmarks'.
 const INT_FIRST_LOT: int = 2000
 

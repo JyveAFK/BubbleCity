@@ -1243,7 +1243,22 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - **A skyport** is 160 by 120 m inside one district: three landing pads, a small terminal, a fence, one gate.
 - **Maps**: the ground, runway and buildings are drawn, with the name on a gold diamond.
 - **Find nearest** (debug): with `bolDebugTools` ticked on the World node, the teleport card (T) can look for
-  the nearest airport, skyport or any landmark and fill in the coordinates.
+  the nearest airport, skyport, golf course or any landmark and fill in the coordinates.
+
+**Golf courses** (Jyve, 2026-12-28; `city_golf.gd`, `city_golf_mesh.gd`, placed by `city_airports.gd`; tested in Godot in the cloud):
+
+- **How many**: at most one in each square of about 200 districts (`CitySettings.intGolfCells`, 0 for none), as rare as a
+  skyport. At least 450 m from where the game starts and 250 m from a skyport.
+- **Where**: along the middle of two districts (680 by 340 m) or, four times in ten, three (960 by 340 m), on dry and nearly
+  level ground, clear of highways, airports and placed roads. It is placed after them, so none of those ever move for it.
+  It cuts the corners of a few districts more. A public road runs round it, streets end at that, and none run through.
+- **In it**: nine numbered holes with fairways, greens, flags and lit tee signs; bunkers, three ponds you can swim in, trees and
+  bushes; cart paths you can ride on, with gates in the hedge; a driving range with lit targets; gently rolling ground.
+- **The clubhouse** stands by a forecourt with parked cars and carts. It has an address and orders pizza as often as twelve
+  ordinary doors (`CityAddresses.INT_CLUB_ORDERS`).
+- **Heights**: `CityGolf.height` shapes the ground on a 5 m lattice, and the drawn ground, the solid ground and
+  `CityGen.ground_height` all use it.
+- **Maps**: fairways, ponds, paths and clubhouse are drawn, with the club's name on a gold diamond.
 
 **Service stations and mountain roads** (`city_country.gd`; not run in Godot when written):
 
@@ -1818,7 +1833,7 @@ Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The d
   - *A new shader or material*: use one of these if it can. If it can't, it works as before and costs one or two more to prepare.
   - Measured in a web build in the cloud, without a graphics card: 31 shaders for drawing instead of 202 while loading, 18 things to prepare instead of 108, 20 s of loading instead of 50, and none made in a minute and a half of flying, walking and driving.
 - **Timings** (Jyve, 2026-12-27; `LoadTimings`): lines starting with `[Timing]` in the output, which in a browser is the developer tools' console. Seconds since Start for each loading step, the slowest materials, and the total; then on the web and phones every frame over 100 ms that is also twice the usual one, and a summary of the first minute of play. The steps overlap, so they do not add up to the total.
-- **Land survey** (Jyve, 2026-12-28; `LandSurvey`): finding the airports and skyports round the start takes seconds, so it is done as seldom as possible.
+- **Land survey** (Jyve, 2026-12-28; `LandSurvey`): finding the airports, skyports and golf courses round the start takes seconds, so it is done as seldom as possible.
   - What was found is saved in `user://surveys/`, a few KB for each city, also what is found while riding. A city is known by its seed, its map and every other setting that matters, the scripts in `game/city/` and `game/terrain/`, and Godot's version. Change any of them and it is searched for again. Settings that don't matter are listed in `LandSurvey` (`ARR_OTHER_GROUPS`, `ARR_OTHER_SETTINGS`); a new one counts until it is listed.
   - Every export brings the finished surveys of seed 1, one for every map. `addons/land_surveys` has them made at the start of the export, only the ones that are out of date, in `.godot/surveys/`. If that fails, the export warns and goes on without them.
   - For any other city, the title starts to search once the game's files are loaded and the menu has been left alone for a moment.

@@ -1,6 +1,6 @@
 class_name CityFinder
 extends RefCounted
-## Finds the nearest airport, skyport, landmark, service station or mountain road to a spot (M6): the debug "Find nearest" on the
+## Finds the nearest airport, skyport, golf course, landmark, service station or mountain road to a spot (M6): the debug "Find nearest" on the
 ## teleport card. Airports and skyports come from CityAirports and the districts to try from
 ## CityLandmarks.kinds_of, neither of which lays a district out; only a likely district is laid
 ## out, to see where its landmark really stands. Slow the first time: call find() on a worker
@@ -24,9 +24,10 @@ const INT_WALLED_BLOCK: int = 19
 ## CityCrossings.Kind, in order.
 const INT_BRIDGED: int = 20
 const INT_GATE_TOWER: int = 21
-const INT_FIRST_KIND: int = 22
-## How far out it looks: squares (airports, skyports) and districts (landmarks) each way.
-const ARR_RINGS: Array[int] = [5, 8]
+const INT_GOLF: int = 22
+const INT_FIRST_KIND: int = 23
+## How far out it looks: squares (airports, skyports, golf courses) and districts (landmarks) each way.
+const ARR_RINGS: Array[int] = [5, 8, 8]
 const INT_CELL_RINGS: int = 45
 ## The same for whole landmark districts, which are rarer (and need no laying out to tell).
 const INT_AREA_RINGS: int = 80
@@ -46,6 +47,7 @@ static func names() -> Array[String]:
 		"Dwarf community", "Orc community", "Goblin community", "Elf community", "High elf community", "Dark elf community", "Undead community",
 		"Troll community", "Gnome community", "Mindflayer community", "Dark order community", "Otherworld community", "Dragon tower", "Walled block"]
 	arrOut.append_array(CityCrossings.STR_NAMES)
+	arrOut.append("Golf course")
 	arrOut.append_array(CityLandmarks.STR_NAMES)
 	arrOut.append_array(CityLandmarkAreas.STR_NAMES)
 	return arrOut
@@ -58,6 +60,8 @@ func find(objLayout: CityLayout, intWhat: int, fltX: float, fltZ: float) -> Arra
 		return _find_site(objLayout, CityAirports.Kind.AIRPORT, fltX, fltZ)
 	if intWhat == INT_SKYPORT:
 		return _find_site(objLayout, CityAirports.Kind.SKYPORT, fltX, fltZ)
+	if intWhat == INT_GOLF:
+		return _find_site(objLayout, CityAirports.Kind.GOLF, fltX, fltZ)
 	if intWhat == INT_SERVICE_STATION or intWhat == INT_MOUNTAIN_ROAD:
 		return _find_country(objLayout, intWhat == INT_MOUNTAIN_ROAD, fltX, fltZ)
 	if intWhat == INT_DRAGON_TOWER:

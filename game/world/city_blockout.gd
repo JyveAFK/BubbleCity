@@ -82,6 +82,7 @@ static func build(objData: CityCellData) -> Dictionary:
 		CityShoreWaysMesh.build(objData, dicBuilders)
 		CityBusStops.build(objData, dicBuilders)
 		CityAirportMesh.build(objData, dicBuilders)
+		CityGolfMesh.build(objData, dicBuilders)
 		CityBuildings.cables(objData, dicBuilders["cables"])
 		CityBuildings.piers(objData, dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"], dicBuilders["collision"])
 	else:

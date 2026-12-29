@@ -1,6 +1,6 @@
 class_name LandSurvey
 extends RefCounted
-## Gets the survey of the land (CityAirports: where the airports and skyports are, which takes seconds to find) out of the way of
+## Gets the survey of the land (CityAirports: where the airports, skyports and golf courses are, which takes seconds to find) out of the way of
 ## the start, in three ways:
 ##
 ## - What was found is kept in user://surveys/, one small file for each city, and read back the next time that city is
@@ -81,7 +81,7 @@ static func squares_round(objLayoutIn: CityLayout, fltX: float, fltZ: float) -> 
 
 
 static func _add_squares(arrTo: Array[Array], objAirports: CityAirports, fltX: float, fltZ: float) -> void:
-	for intKind: int in [CityAirports.Kind.AIRPORT, CityAirports.Kind.SKYPORT]:
+	for intKind: int in [CityAirports.Kind.AIRPORT, CityAirports.Kind.SKYPORT, CityAirports.Kind.GOLF]:
 		if objAirports.arrSquare[intKind] <= 0:
 			continue
 		var arrSquare: Array = [intKind, objAirports.square_at(intKind, fltX, fltZ)]

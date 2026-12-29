@@ -1,5 +1,5 @@
 extends SceneTree
-## Makes the land surveys that go with an export: the airports and skyports round the start for the first seed, for every map in the
+## Makes the land surveys that go with an export: the airports, skyports and golf courses round the start for the first seed, for every map in the
 ## title's menu. They go in .godot/surveys/, with the checksum of the scripts that made them. The ones that still hold are left
 ## alone and old ones are deleted. addons/land_surveys runs it at every export; by hand:
 ##   godot --headless --path . --script tools/make_surveys.gd

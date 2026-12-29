@@ -19,14 +19,21 @@ extends RefCounted
 ##   each other for ever.
 ## - A public road runs all round the wall, and every street that met the ground it takes ends
 ##   there (apply, with CityHighwayStreets' own way of ending streets).
+## - A golf course (CityGolf, Jyve, 2026-12-28) is placed the same way: a rectangle over two or three districts in a
+##   row, with a public road round it. It has no low buildings round it and may be anywhere in the
+##   city. The airports and skyports are found first and never move for one.
 ## Safe on worker threads.
 
-enum Kind { AIRPORT, SKYPORT }
+enum Kind { AIRPORT, SKYPORT, GOLF }
 
 const VC2I_NONE: Vector2i = Vector2i(-2147483647, -2147483647)
 ## Half the walled ground, metres: along the runway, and across it.
 const VC2_AIRPORT: Vector2 = Vector2(880.0, 170.0)
 const VC2_SKYPORT: Vector2 = Vector2(80.0, 60.0)
+## A golf course over two districts, and over three.
+const VC2_GOLF: Vector2 = Vector2(340.0, 170.0)
+const VC2_GOLF_LONG: Vector2 = Vector2(480.0, 170.0)
+const FLT_GOLF_LONG_SHARE: float = 0.4
 ## The road round the wall: its middle this far out from it, its width, and its corners' radius.
 const FLT_ROAD_OUT: float = 14.0
 const FLT_ROAD_WIDTH: float = 11.0
@@ -35,8 +42,8 @@ const FLT_ROAD_CORNER: float = 20.0
 const FLT_LOTS_OUT: float = 9.1
 ## The ground is level this far past the wall, then eases to its own height over the next
 ## stretch (by Kind).
-const ARR_FLAT: Array[float] = [44.0, 36.0]
-const ARR_EASE: Array[float] = [100.0, 50.0]
+const ARR_FLAT: Array[float] = [44.0, 36.0, 44.0]
+const ARR_EASE: Array[float] = [100.0, 50.0, 100.0]
 ## The most the natural ground may differ over the site, metres.
 const FLT_RELIEF: float = 12.0
 ## Highways and walls stay this much further out than the eased ground.
@@ -61,6 +68,12 @@ const FLT_STATION_OUT: float = 95.0
 ## Fewest districts along an airport's square: room for the way in and out inside it.
 const INT_SQUARE_LEAST: int = 15
 const INT_SKYPORT_LEAST: int = 5
+const INT_GOLF_LEAST: int = 8
+## Places tried for a golf course in its square, how far it stays from where the game starts, and
+## from a skyport's wall, metres.
+const INT_GOLF_TRIED: int = 40
+const FLT_GOLF_FROM_START: float = 450.0
+const FLT_GOLF_FROM_SKYPORT: float = 250.0
 ## A square gives up on an airport after this many stations.
 const INT_STATIONS_TRIED: int = 16
 ## Places tried beside each: every way round, three times along.
@@ -104,6 +117,8 @@ class Site:
 	var fltTower: float = 0.0
 	## Gates in the wall: along, and on which side (1 the front, -1 the back).
 	var arrGates: Array[Vector2] = []
+	## What is where on a golf course: made when first asked for (CityGolf.of), never saved.
+	var objCourse: CityGolf = null
 
 	func to_local(fltAtX: float, fltAtZ: float) -> Vector2:
 		var fltDx: float = fltAtX - fltX
@@ -150,7 +165,7 @@ var objLayout: CityLayout
 var resSettings: CitySettings
 var intSeed: int = 0
 ## Districts along a square's side, by Kind (0: none of that kind).
-var arrSquare: Array[int] = [0, 0]
+var arrSquare: Array[int] = [0, 0, 0]
 var objMutex: Mutex = Mutex.new()
 ## Held while a square is searched, so the threads that need it wait instead of all searching it.
 var objSearchMutex: Mutex = Mutex.new()
@@ -161,7 +176,7 @@ var dicSearches: Dictionary[String, int] = {}
 ## How far the search going on has got, 0 to 1 (for the loading cover).
 var fltSearch: float = 0.0
 ## Square -> Site (null: it has none), by Kind.
-var arrSites: Array[Dictionary] = [{}, {}]
+var arrSites: Array[Dictionary] = [{}, {}, {}]
 ## Call off the search going on: what it was after stays unknown.
 var bolStop: bool = false
 ## The city's file (LandSurvey; empty: none), and whether something has been found that is not in it yet.
@@ -179,12 +194,14 @@ func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings, intSeedIn: int)
 		arrSquare[Kind.AIRPORT] = maxi(roundi(sqrt(float(resSettings.intAirportCells))), INT_SQUARE_LEAST)
 	if resSettings.intSkyportCells > 0:
 		arrSquare[Kind.SKYPORT] = maxi(roundi(sqrt(float(resSettings.intSkyportCells))), INT_SKYPORT_LEAST)
+	if resSettings.intGolfCells > 0:
+		arrSquare[Kind.GOLF] = maxi(roundi(sqrt(float(resSettings.intGolfCells))), INT_GOLF_LEAST)
 
 
 ## The water changed: forget every site.
 func clear() -> void:
 	objMutex.lock()
-	arrSites = [{}, {}]
+	arrSites = [{}, {}, {}]
 	# No longer the city its file is for.
 	strSaveKey = ""
 	objMutex.unlock()
@@ -223,7 +240,7 @@ func put_back(arrKept: Array) -> void:
 static func _site_values(objSite: Site) -> Array[String]:
 	var arrOut: Array[String] = []
 	for dicProperty: Dictionary in objSite.get_property_list():
-		if int(dicProperty["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+		if int(dicProperty["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and dicProperty["name"] != "objCourse":
 			arrOut.append(dicProperty["name"])
 	return arrOut
 
@@ -278,7 +295,13 @@ func site(intKind: int, vc2iSquare: Vector2i) -> Site:
 	objMutex.unlock()
 	if not bolKnown:
 		fltSearch = 0.0
-		objKnown = _find_airport(vc2iSquare) if intKind == Kind.AIRPORT else _find_skyport(vc2iSquare)
+		match intKind:
+			Kind.AIRPORT:
+				objKnown = _find_airport(vc2iSquare)
+			Kind.SKYPORT:
+				objKnown = _find_skyport(vc2iSquare)
+			_:
+				objKnown = _find_golf(vc2iSquare)
 		dicCentres.clear()
 		if bolStop:
 			objSearchMutex.unlock()
@@ -310,17 +333,33 @@ func near_cell(vc2iCell: Vector2i) -> Array[Site]:
 		var fltRoom: float = objLayout.fltCell
 		if vc2At.x < fltPast + fltRoom and vc2At.y < ARR_SIDE_REACH[intKind] + fltRoom:
 			arrOut.append(objSite)
+	# A golf course only matters to the districts it is in: nothing round it has to keep low.
+	var objGolf: Site = site_at(Kind.GOLF, fltMx, fltMz)
+	if objGolf != null and objGolf.dicCells.has(vc2iCell):
+		arrOut.append(objGolf)
 	return arrOut
+
+
+## The water's height at a spot on a golf course's pond, or NAN if it isn't on one.
+func pond_at(fltX: float, fltZ: float) -> float:
+	var objSite: Site = site_at(Kind.GOLF, fltX, fltZ)
+	if objSite == null:
+		return NAN
+	var vc2At: Vector2 = objSite.to_local(fltX, fltZ)
+	return CityGolf.of(objSite).water_at(vc2At) + objSite.fltLevel if objSite.outside(vc2At) <= 0.0 else NAN
 
 
 ## The ground's height at a spot, levelled where an airport or skyport is; fltNatural is its own.
 func level_ground(fltX: float, fltZ: float, fltNatural: float) -> float:
 	var fltOut: float = fltNatural
-	for intKind: int in [Kind.AIRPORT, Kind.SKYPORT]:
+	for intKind: int in [Kind.AIRPORT, Kind.SKYPORT, Kind.GOLF]:
 		var objSite: Site = site_at(intKind, fltX, fltZ)
 		if objSite == null:
 			continue
-		var fltD: float = objSite.outside(objSite.to_local(fltX, fltZ))
+		var vc2At: Vector2 = objSite.to_local(fltX, fltZ)
+		var fltD: float = objSite.outside(vc2At)
+		if intKind == Kind.GOLF and fltD <= 0.0:
+			return objSite.fltLevel + CityGolf.of(objSite).height(vc2At)
 		if fltD < ARR_FLAT[intKind] + ARR_EASE[intKind]:
 			fltOut = lerpf(objSite.fltLevel, fltOut, smoothstep(ARR_FLAT[intKind], ARR_FLAT[intKind] + ARR_EASE[intKind], fltD))
 	return fltOut
@@ -528,6 +567,97 @@ func _find_skyport(vc2iSquare: Vector2i) -> Site:
 	return null
 
 
+## Two or three districts in a row with a golf course along the middle of them, or null.
+func _find_golf(vc2iSquare: Vector2i) -> Site:
+	var intN: int = arrSquare[Kind.GOLF]
+	var intMine: int = CitySettings.hash_ints([intSeed, 645, vc2iSquare.x, vc2iSquare.y])
+	var bolLong: bool = CitySettings.rand01([intMine, 1]) < FLT_GOLF_LONG_SHARE
+	for intTry: int in range(INT_GOLF_TRIED):
+		if bolStop:
+			return null
+		fltSearch = float(intTry) / float(INT_GOLF_TRIED)
+		# Half of the tries for a long one, then the shorter one will do.
+		@warning_ignore("integer_division")
+		var intRow: int = 3 if bolLong and intTry < INT_GOLF_TRIED / 2 else 2
+		var vc2iFirst: Vector2i = vc2iSquare * intN + Vector2i(CitySettings.hash_ints([intMine, 2, intTry]) % intN, CitySettings.hash_ints([intMine, 3, intTry]) % intN)
+		var objSite: Site = _golf_along(vc2iFirst, intRow, CitySettings.hash_ints([intMine, 4, intTry]))
+		if objSite == null:
+			continue
+		objSite.vc2iSquare = vc2iSquare
+		objSite.intSeed = intMine
+		if not _golf_in_square(objSite) or not _dry_and_level(objSite) or not _clear_of_placed(objSite) or not _clear_of_airport(objSite):
+			continue
+		if not _claim(objSite) or not _clear_of_skyports(objSite) or not _clear_of_stations(objSite) or not _clear_of_routes(objSite):
+			continue
+		objSite.strName = "%s Golf Club" % CityNames.ARR_FIRST[intMine % CityNames.ARR_FIRST.size()]
+		return objSite
+	return null
+
+
+## A golf course laid along intRow districts in a row from vc2iFirst, or null if they have no city in them.
+func _golf_along(vc2iFirst: Vector2i, intRow: int, intRoll: int) -> Site:
+	var arrRow: Array[Vector2i] = [vc2iFirst]
+	var arrNext: Array[Vector2i] = []
+	for vc2iNext: Vector2i in objLayout.voronoi(vc2iFirst)[1]:
+		if vc2iNext != CityLayout.VC2I_NONE:
+			arrNext.append(vc2iNext)
+	if arrNext.is_empty() or not objLayout.cell_builds(vc2iFirst):
+		return null
+	arrRow.append(arrNext[intRoll % arrNext.size()])
+	var arrFrom: Array[float] = objLayout.site_world(vc2iFirst)
+	if intRow > 2:
+		# The third is the second's neighbour that carries on straightest.
+		var arrMid: Array[float] = objLayout.site_world(arrRow[1])
+		var vc2Way: Vector2 = Vector2(arrMid[0] - arrFrom[0], arrMid[1] - arrFrom[1]).normalized()
+		var fltBest: float = 0.8
+		var vc2iThird: Vector2i = VC2I_NONE
+		for vc2iNext: Vector2i in objLayout.voronoi(arrRow[1])[1]:
+			if vc2iNext == CityLayout.VC2I_NONE:
+				continue
+			var arrThird: Array[float] = objLayout.site_world(vc2iNext)
+			var fltStraight: float = Vector2(arrThird[0] - arrMid[0], arrThird[1] - arrMid[1]).normalized().dot(vc2Way)
+			if fltStraight > fltBest:
+				fltBest = fltStraight
+				vc2iThird = vc2iNext
+		if vc2iThird == VC2I_NONE:
+			return null
+		arrRow.append(vc2iThird)
+	var arrTo: Array[float] = objLayout.site_world(arrRow[arrRow.size() - 1])
+	var objSite: Site = Site.new()
+	objSite.intKind = Kind.GOLF
+	objSite.vc2Half = VC2_GOLF_LONG if intRow > 2 else VC2_GOLF
+	objSite.fltX = (arrFrom[0] + arrTo[0]) * 0.5
+	objSite.fltZ = (arrFrom[1] + arrTo[1]) * 0.5
+	objSite.vc2Along = Vector2(arrTo[0] - arrFrom[0], arrTo[1] - arrFrom[1]).normalized()
+	objSite.vc2Front = Vector2(-objSite.vc2Along.y, objSite.vc2Along.x)
+	return objSite
+
+
+## True if the golf course and the ground eased round it stay in its square, and clear of the start.
+func _golf_in_square(objSite: Site) -> bool:
+	var fltSize: float = square_size(Kind.GOLF)
+	# A district may reach this far out of its own square.
+	var fltRoom: float = maxf(ARR_FLAT[Kind.GOLF] + ARR_EASE[Kind.GOLF], objLayout.fltCell)
+	var vc2Reach: Vector2 = (objSite.vc2Along * objSite.vc2Half.x).abs() + (objSite.vc2Front * objSite.vc2Half.y).abs() + Vector2.ONE * fltRoom
+	var vc2At: Vector2 = Vector2(objSite.fltX - float(objSite.vc2iSquare.x) * fltSize, objSite.fltZ - float(objSite.vc2iSquare.y) * fltSize)
+	if vc2At.x < vc2Reach.x or vc2At.x > fltSize - vc2Reach.x or vc2At.y < vc2Reach.y or vc2At.y > fltSize - vc2Reach.y:
+		return false
+	return objSite.outside(objSite.to_local(LandSurvey.VC3_START.x, LandSurvey.VC3_START.z)) > FLT_GOLF_FROM_START
+
+
+## A golf course keeps off the skyports near it.
+func _clear_of_skyports(objSite: Site) -> bool:
+	if arrSquare[Kind.SKYPORT] <= 0:
+		return true
+	var vc2Reach: Vector2 = objSite.vc2Half + Vector2.ONE * FLT_GOLF_FROM_SKYPORT
+	for vc2Q: Vector2 in ARR_QUARTERS:
+		var vc2At: Vector2 = vc2Reach * vc2Q
+		var objPort: Site = site_at(Kind.SKYPORT, objSite.world_x(vc2At), objSite.world_z(vc2At))
+		if objPort != null and objSite.outside(objSite.to_local(objPort.fltX, objPort.fltZ)) < FLT_GOLF_FROM_SKYPORT + VC2_SKYPORT.length():
+			return false
+	return true
+
+
 ## True if the ground is dry out to where it is eased, and near enough level. Sets the level.
 func _dry_and_level(objSite: Site) -> bool:
 	var vc2Reach: Vector2 = objSite.vc2Half + Vector2.ONE * (ARR_FLAT[objSite.intKind] + ARR_EASE[objSite.intKind])
@@ -576,22 +706,9 @@ func _clear_of_placed(objSite: Site) -> bool:
 ## Every district the airport touches has city in it and none is corporate core, the runway runs
 ## over at least four, and the ones just past its ends may be made open, waterfront or industrial.
 func _districts(objSite: Site) -> bool:
-	var vc2Reach: Vector2 = objSite.vc2Half + Vector2.ONE * (FLT_ROAD_OUT + FLT_ROAD_WIDTH)
-	for intI: int in range(19):
-		for intJ: int in range(4):
-			var vc2At: Vector2 = Vector2(float(intI) / 9.0 - 1.0, float(intJ) / 1.5 - 1.0) * vc2Reach
-			objSite.dicCells[_cell_at(objSite.world_x(vc2At), objSite.world_z(vc2At))] = true
+	if not _claim(objSite):
+		return false
 	for vc2iCell: Vector2i in objSite.dicCells:
-		if not objLayout.cell_builds(vc2iCell):
-			return false
-	# And the ones it only clips between those spots.
-	for vc2iCell: Vector2i in objSite.dicCells.keys():
-		for vc2iNext: Vector2i in objLayout.voronoi(vc2iCell)[1]:
-			if vc2iNext != CityLayout.VC2I_NONE and not objSite.dicCells.has(vc2iNext) and _touches(objSite, vc2iNext):
-				objSite.dicCells[vc2iNext] = true
-	for vc2iCell: Vector2i in objSite.dicCells:
-		if not objLayout.cell_builds(vc2iCell):
-			return false
 		if objLayout.natural_style(vc2iCell, objLayout.voronoi(vc2iCell)[0]) == CityDistrictStyle.Style.CORE:
 			return false
 	var dicRunway: Dictionary[Vector2i, bool] = {}
@@ -628,6 +745,27 @@ func _districts(objSite: Site) -> bool:
 			_:
 				var bolOpen: bool = CitySettings.rand01([objSite.intSeed, 3, int(fltEnd)]) < 0.4
 				objSite.dicStyles[vc2iPast] = CityDistrictStyle.Style.OPEN if bolOpen else CityDistrictStyle.Style.INDUSTRIAL
+	return true
+
+
+## Lists the districts a site and the road round it touch. False if one of them has no city in it.
+func _claim(objSite: Site) -> bool:
+	var vc2Reach: Vector2 = objSite.vc2Half + Vector2.ONE * (FLT_ROAD_OUT + FLT_ROAD_WIDTH)
+	for intI: int in range(19):
+		for intJ: int in range(4):
+			var vc2At: Vector2 = Vector2(float(intI) / 9.0 - 1.0, float(intJ) / 1.5 - 1.0) * vc2Reach
+			objSite.dicCells[_cell_at(objSite.world_x(vc2At), objSite.world_z(vc2At))] = true
+	for vc2iCell: Vector2i in objSite.dicCells:
+		if not objLayout.cell_builds(vc2iCell):
+			return false
+	# And the ones it only clips between those spots.
+	for vc2iCell: Vector2i in objSite.dicCells.keys():
+		for vc2iNext: Vector2i in objLayout.voronoi(vc2iCell)[1]:
+			if vc2iNext != CityLayout.VC2I_NONE and not objSite.dicCells.has(vc2iNext) and _touches(objSite, vc2iNext):
+				objSite.dicCells[vc2iNext] = true
+	for vc2iCell: Vector2i in objSite.dicCells:
+		if not objLayout.cell_builds(vc2iCell):
+			return false
 	return true
 
 
@@ -801,7 +939,10 @@ func apply(objData: CityCellData) -> void:
 	for objSite: Site in near_cell(objData.vc2iCell):
 		if objSite.dicCells.has(objData.vc2iCell):
 			_fit(objData, objSite)
-		_keep_low(objData, objSite)
+		if objSite.intKind == Kind.GOLF:
+			CityGolf.of(objSite).fit(objData, objSite)
+		else:
+			_keep_low(objData, objSite)
 		objData.arrLowSites.append(objSite)
 
 
@@ -851,6 +992,8 @@ func _keep_low(objData: CityCellData, objSite: Site) -> void:
 ## Takes away the piers whose cranes would stand up into the way in (call after CityPort.plan).
 static func clear_piers(objData: CityCellData) -> void:
 	for objSite: Site in objData.arrLowSites:
+		if objSite.intKind == Kind.GOLF:
+			continue
 		var arrKept: Array[CityCellData.Pier] = []
 		for objPier: CityCellData.Pier in objData.arrPiers:
 			var bolFree: bool = true
