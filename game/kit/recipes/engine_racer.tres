@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://game/kit/vehicle_recipe.gd" id="1_recipe"]
 [ext_resource type="Script" path="res://game/kit/kit_fitting.gd" id="2_fitting"]
+[ext_resource type="Resource" path="res://game/player/handling/engine_racer.tres" id="handling"]
 
 [sub_resource type="Resource" id="lamp_square_on_lamp"]
 script = ExtResource("2_fitting")
@@ -57,7 +58,8 @@ script = ExtResource("1_recipe")
 strName = "engine racer"
 strBody = "engine_racer"
 arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("antenna_on_antenna"), SubResource("engine_bare_on_engine"), SubResource("lamp_tail_on_ground"), SubResource("slats_on_roof"), SubResource("bumper_on_bumper_back")])
-intCarries = 4
+resHandling = ExtResource("handling")
+intCarries = 8
 strWheel = "wheel_offroad"
 fltWheelRadius = 0.5
 fltWheelWidth = 0.4

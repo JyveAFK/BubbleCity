@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "long_dig_valve"
+strShort = "The long dig, 3: the glass valve"
+intComes = 4
+fltHourFrom = 18.0
+fltHourTo = 6.0
+intReach = 0
+vc2Far = Vector2(200, 800)
+intFaction = 1
+intJob = 1
+intPickup = 1
+intWhere = 3
+vc2ToFar = Vector2(120, 420)
+intStops = 1
+intEnough = 1
+fltPace = 9.0
+fltEach = 12.0
+fltExtra = 10.0
+intLend = 3
+fltCargoDamage = 2.0
+intPay = 60
+bolLikeStops = true
+strOne = "glass valve"
+strMany = "glass valves"
+intUnits = 2
+vc2FromFar = Vector2(80, 400)
+fltWhole = 50.0
+strAsk = "The pump needs a new valve. It is glass. Don't ask."
+strLoaded = "Bring the car with your phone and take the valve to the pump, gently."
+strDone = "It fits"

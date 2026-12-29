@@ -15,7 +15,7 @@ const INT_UNDO_MOST: int = 200
 const FLT_ONE_STEP: float = 0.8
 const FLT_LEFT: float = 330.0
 const FLT_RIGHT: float = 440.0
-const STR_GROUPS: Array[String] = ["NEWS", "WITH THE NEWS", "BY PHONE"]
+const STR_GROUPS: Array[String] = ["NEWS", "WITH THE NEWS", "BY PHONE", "FOR A WHOLE SHIFT", "PARTS OF A WHOLE SHIFT"]
 ## The made-up night the phone's card is shown for: the way there, metres, and what the places are called.
 const FLT_SAMPLE_FAR: float = 1500.0
 const STR_SAMPLE_PLACE: String = "Corb Hill"
@@ -221,6 +221,9 @@ func _show_samples() -> void:
 	var intEach: int = resMission.rampage_stops() if resMission.is_rampage() else resMission.intStops
 	objPlan.fltLimit = resMission.fltMinutes * 60.0 if resMission.fltMinutes > 0.0 else FLT_SAMPLE_FAR / resMission.fltPace + float(intEach) * resMission.fltEach + resMission.fltExtra
 	nodSample.objPlan = objPlan
+	nodSample.resWhole = resMission if resMission.is_whole() else null
+	nodSample.arrAfter = []
+	nodSample.arrAfter.resize(maxi(resMission.arrParts.size() - 1, 0))
 	nodSample.intState = MissionRunner.State.OFFERED
 	nodJobCard.ask(nodSample.title(), nodSample.words(), nodSample.terms())
 
@@ -270,7 +273,7 @@ func _on_listed(intLine: int) -> void:
 
 func ask_new() -> void:
 	_unless_unsaved(func() -> void:
-		var arrLines: Array[String] = ["News: something happens in the city", "A job by phone: take something somewhere", "A job by phone: knock things about", "A job that comes with other news"]
+		var arrLines: Array[String] = ["News: something happens in the city", "A job by phone: take something somewhere", "A job by phone: knock things about", "A job that comes with other news", "A whole shift: several jobs, one after another", "A job that is part of a whole shift"]
 		_pick("New mission: what is it?", arrLines, "Start", func(intLine: int) -> void: start_from(_new_one(intLine), "")))
 
 
@@ -305,6 +308,16 @@ static func _new_one(intWhich: int) -> Mission:
 		resNew.fltVehicleDamage = 0.5
 		resNew.intLend = CityPlayer.Mode.BIG_VAN
 		resNew.strAsk = "{place} is too quiet. Take our van and wake it up."
+	elif intWhich == 4:
+		resNew.intComes = Mission.Comes.SHIFT
+		resNew.intJob = Mission.Job.NONE
+		resNew.intFaction = CityFactions.Faction.HUMAN
+		resNew.intNeeds = Mission.Needs.TRUSTED
+		resNew.intPay = 0
+		resNew.intBonus = 500
+		resNew.strAsk = "We need somebody we can trust, for the whole shift."
+	elif intWhich == 5:
+		resNew.intComes = Mission.Comes.PART
 	elif intWhich == 3:
 		resNew.intComes = Mission.Comes.WITH_NEWS
 		resNew.arrNews = ["late_match"]

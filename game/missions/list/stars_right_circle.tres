@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "stars_right_circle"
+strShort = "The stars are right, 4: the circle"
+intComes = 4
+fltHourFrom = 18.0
+fltHourTo = 6.0
+intReach = 0
+vc2Far = Vector2(200, 800)
+intFaction = 5
+intJob = 1
+intPickup = 1
+intWhere = 3
+vc2ToFar = Vector2(150, 520)
+intStops = 4
+intEnough = 4
+fltPace = 13.0
+fltEach = 12.0
+fltExtra = 10.0
+intLend = 32
+fltCargoDamage = 0.0
+intPay = 30
+bolLikeStops = true
+strOne = "warm stone"
+strMany = "warm stones"
+vc2FromFar = Vector2(80, 400)
+strAsk = "Last, the circle. Four stones, four doors, and please don't look back. Take the rover buggy."
+strLoaded = "Bring the rover buggy with your phone and put a stone at every door. It has been over worse ground."
+strDone = "The circle is closed"

@@ -16,6 +16,9 @@ static func problems(resMission: Mission) -> Array[String]:
 		arrOut.append("It has no name.")
 	if not resMission.has_job() and resMission.intComes != Mission.Comes.NEWS:
 		arrOut.append("It has no job, so nobody has anything to ask. Give it one, or let it come by itself as news.")
+	if resMission.is_whole():
+		_whole_problems(resMission, arrOut)
+		return arrOut
 	if not resMission.has_job() and not resMission.changes_city():
 		arrOut.append("It changes nothing in the city and has no job.")
 	if resMission.intComes == Mission.Comes.WITH_NEWS:
@@ -54,6 +57,29 @@ static func _place_problems(resMission: Mission) -> Array[String]:
 		if vc2Value.x > vc2Value.y:
 			arrOut.append("\"%s\": the least is more than the most." % arrFar[1])
 	return arrOut
+
+
+static func _whole_problems(resMission: Mission, arrOut: Array[String]) -> void:
+	if resMission.arrParts.is_empty():
+		arrOut.append("It has no jobs. Pick them (The job): missions that come only as part of a whole shift.")
+	var strLast: String = ""
+	for strId: String in resMission.arrParts:
+		var resPart: Mission = MissionLibrary.by_id(strId)
+		if resPart != null:
+			var strNow: String = resPart.strLend if resPart.intLend == CityPlayer.Mode.LENT else ""
+			if strNow != "" and strLast != "" and strNow != strLast:
+				arrOut.append("\"%s\" and the job before it lend two different vehicles from the vehicle editor: there is only ever one of those at a time. Put another job between them." % resPart.strShort)
+			strLast = strNow
+		if resPart == null or resPart.intComes != Mission.Comes.PART:
+			arrOut.append("One of its jobs is \"%s\", which isn't there, or doesn't come as part of a whole shift." % strId)
+		elif not problems(resPart).is_empty():
+			arrOut.append("Its job \"%s\" won't work: open that one to see why." % resPart.strShort)
+	if resMission.strAsk.strip_edges() == "":
+		arrOut.append("Nobody says anything on the phone: write what they ask (Words).")
+	if resMission.intFaction < 0 and resMission.intKeep != Mission.INT_NO_VEHICLE:
+		arrOut.append("Pick whose it is (When): the vehicle comes in their colours.")
+	if resMission.intKeep != Mission.INT_NO_VEHICLE and resMission.strHow.strip_edges() == "":
+		arrOut.append("Say how the %s can be had (Words): the phone tells whoever hasn't got it." % CityPlayer.name_of(resMission.intKeep))
 
 
 static func _news_problems(resMission: Mission, arrOut: Array[String]) -> void:
@@ -120,6 +146,8 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("It is switched off, so it never comes by itself. Try it works all the same.")
 	elif resMission.fltWeight <= 0.0:
 		arrOut.append("\"How often\" is 0, so it never comes by itself.")
+	if resMission.intComes == Mission.Comes.PART and MissionLibrary.all().all(func(resWhole: Mission) -> bool: return not resWhole.is_whole() or not resWhole.arrParts.has(resMission.strId)):
+		arrOut.append("No mission for a whole shift has it among its jobs yet.")
 	if resMission.intComes == Mission.Comes.PHONE and resMission.changes_city():
 		arrOut.append("As it changes the city, they only phone when nothing is in the news.")
 	if (resMission.bolJam or resMission.bolRace) and resMission.bolOn:
@@ -156,6 +184,13 @@ static func hints(resMission: Mission) -> Array[String]:
 
 static func summary(resMission: Mission) -> String:
 	var arrOut: Array[String] = [_when(resMission)]
+	if resMission.is_whole():
+		arrOut.append("All of these have to be done before the shift is over:")
+		for strId: String in resMission.arrParts:
+			var resPart: Mission = MissionLibrary.by_id(strId)
+			arrOut.append("%d. %s" % [arrOut.size() - 1, _job(resPart).trim_prefix("The job: ") if resPart != null else strId])
+		arrOut.append("The reward: %s." % resMission.reward_text(true))
+		return "\n".join(arrOut)
 	var strCity: String = ", ".join(_changes(resMission))
 	if strCity != "":
 		arrOut.append("While it is on, in %s: %s." % [MissionFields.STR_REACHES[clampi(resMission.intReach + 1, 0, 4)].to_lower(), strCity])
@@ -176,6 +211,10 @@ static func _when(resMission: Mission) -> String:
 		strOut = "Comes with the news: %s" % (" or ".join(arrNames) if not arrNames.is_empty() else "none ticked yet")
 	elif resMission.intComes == Mission.Comes.PHONE:
 		strOut = "Somebody phones"
+	elif resMission.is_whole():
+		strOut = "Somebody phones as a shift begins"
+	elif resMission.intComes == Mission.Comes.PART:
+		strOut = "Never comes by itself, only as part of a whole shift"
 	strOut += ", from %s to %s" % [NightSettings.watch_text(resMission.fltHourFrom), NightSettings.watch_text(resMission.fltHourTo)]
 	strOut += ["", ", when it is dry", ", in the rain"][resMission.intWeather]
 	if resMission.has_job():
@@ -216,7 +255,10 @@ static func _job(resMission: Mission) -> String:
 		strOut = "The job: take %s from %s to %s" % [resMission.cargo_text(resMission.intStops) if resMission.intStops * resMission.intAtEach > 1 else "the %s" % resMission.strOne, strFrom, strTo if resMission.intStops > 1 else strTo.replace("doors", "a door").replace("roofs", "a roof")]
 		if resMission.intEnough < resMission.intStops:
 			strOut += "; %d in time is enough" % resMission.intEnough
-	strOut += ", in %s." % (DeliveryOrder.time_text(resMission.fltMinutes * 60.0) if resMission.fltMinutes > 0.0 else "a time that goes by how far it is")
+	if resMission.intComes == Mission.Comes.PART:
+		strOut += "."
+	else:
+		strOut += ", in %s." % (DeliveryOrder.time_text(resMission.fltMinutes * 60.0) if resMission.fltMinutes > 0.0 else "a time that goes by how far it is")
 	if resMission.lends():
 		strOut += " You are lent the %s%s." % [resMission.lent_name(), ", and it only counts on that" if resMission.bolOnIt else ""]
 	return strOut

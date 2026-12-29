@@ -4,7 +4,8 @@ extends Control
 ## ones from last time are picked already, so one press starts. "Configure" changes what the loadout
 ## has fitted (box, engine part, gadget), and buys them; "Trinkets" is where you
 ## put on what you wear (CourierTrinkets). The coupe and those after it are shown from the side
-## (StripesPreview); for the coupe, the wedge, the big van and the 4WD van a button changes their stripes. A vehicle you
+## (StripesPreview); for the coupe, the wedge, the big van and the 4WD van a button changes their stripes, and for one from a mission
+## whose colours it is in, once its faction and their rival have both trusted you. A vehicle you
 ## don't have yet shows what it costs. Yours from the vehicle editor that are for sale come right after the bicycle. What is yours is in CourierKit. World opens it when a game begins, and after the break (BreakScreen).
 ##
 ## The one picked has a star before its name.
@@ -51,6 +52,8 @@ var arrLoadouts: Array[Button] = []
 var nodConfigure: Button
 var nodPreview: StripesPreview
 var nodStripes: Button
+## Whose colours a vehicle from a mission is in.
+var nodPaint: Button
 ## One for each of LoadoutSettings.arrBoxes.
 var arrBoxRows: Array[Button] = []
 ## By place (VehicleUpgrade.Place): its heading, "nothing", and one for each of LoadoutSettings.arrUpgrades that goes there.
@@ -126,6 +129,7 @@ func _ready() -> void:
 	for intI: int in range(objKit.resSettings.intLoadouts):
 		arrLoadouts.append(_choice(nodRight, _pick_loadout.bind(intI), 46.0))
 	nodStripes = _choice(nodRight, _next_stripes, 46.0)
+	nodPaint = _choice(nodRight, _next_paint, 46.0)
 	_make_fitting(nodRight)
 	_make_wearing(nodRight)
 	nodConfigure = Ui.button("", _press_configure, 46.0)
@@ -235,9 +239,11 @@ func _refresh() -> void:
 	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.player_id(intShown))
 	nodPreview.visible = bolStriped or (PlayerVehicles.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.player_id(intShown)))
 	if nodPreview.visible:
-		nodPreview.open(intShown, intStripes if bolStriped else maxi(PlayerVehicles.recipe(intShown).intStripes, 0))
+		var intPaint: int = -1 if bolStriped else objKit.livery(intShown)
+		nodPreview.open(intShown, intStripes if bolStriped else maxi(PlayerModels.painted(intShown, intPaint).intStripes, 0), intPaint)
 	nodStripes.visible = bolStriped and bolMine
 	nodStripes.text = "%sStripes %d of %d:  %s, %s" % [STR_NOT_PICKED, intStripes + 1, CarStripes.STR_NAMES.size(), CarStripes.STR_NAMES[intStripes], CarStripes.STR_SHAPES[intStripes]]
+	_name_paint(bolMine)
 	var intPicked: int = objKit.dicPicked[intShown]
 	for intI: int in range(arrLoadouts.size()):
 		var resIn: PizzaBox = objKit.box_in(intShown, intI)
@@ -250,6 +256,27 @@ func _refresh() -> void:
 		_name_box(arrBoxRows[intI], objKit.resSettings.arrBoxes[intI], bolMine and bolConfiguring)
 	_name_upgrades(bolMine and bolConfiguring)
 	_name_go()
+
+
+## Whose colours it is in, and the button for the next; or what it takes to change them.
+func _name_paint(bolMine: bool) -> void:
+	var intFrom: int = objKit.giver(intShown)
+	nodPaint.visible = bolMine and intFrom >= 0 and not CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets \
+		and not ModelOverride.has_override(OwnModels.player_id(intShown))
+	if not nodPaint.visible:
+		return
+	var arrCan: Array[int] = objKit.paints(intShown)
+	nodPaint.disabled = arrCan.size() < 2
+	if arrCan.is_empty():
+		var arrWho: Array[String] = []
+		for intFaction: int in [intFrom, CityFactions.ARR_RIVALS[intFrom]]:
+			if not objKit.arrOpened.has(intFaction):
+				arrWho.append(CityFactions.STR_NAMES[intFaction])
+		nodPaint.text = "%sRepaint it: once the %s trust you%s" % [STR_NOT_PICKED, " and the ".join(arrWho), " too" if arrWho.size() == 1 else ""]
+		return
+	var intNow: int = objKit.livery(intShown)
+	nodPaint.text = "%sPaint %d of %d:  %s, %s" % [STR_NOT_PICKED, arrCan.find(intNow) + 1, arrCan.size(), CityFactions.STR_NAMES[intNow],
+		CarStripes.STR_SHAPES[CarStripes.of_faction(intNow)] if PlayerVehicles.has(intShown) else TrinketLooks.STR_PATTERNS[intNow]]
 
 
 ## What a loadout has besides its box, or how much the box holds if that is all.
@@ -388,6 +415,12 @@ func _pick_loadout(intWhich: int) -> void:
 
 func _next_stripes() -> void:
 	objKit.dicStripes[intShown] = (objKit.stripes(intShown) + 1) % CarStripes.STR_NAMES.size()
+	kit_changed.emit()
+	_refresh()
+
+
+func _next_paint() -> void:
+	objKit.paint_next(intShown)
 	kit_changed.emit()
 	_refresh()
 

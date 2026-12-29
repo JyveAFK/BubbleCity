@@ -148,6 +148,10 @@ func _make_line(nodColumn: VBoxContainer, dicRow: Dictionary) -> void:
 			nodNews.columns = 3
 			cbFill = func(resNow: Mission) -> void: _fill_news(nodNews, resNow)
 			nodControl = nodNews
+		MissionFields.Kind.PARTS:
+			var nodParts: VBoxContainer = VBoxContainer.new()
+			cbFill = func(resNow: Mission) -> void: _fill_parts(nodParts, resNow)
+			nodControl = nodParts
 		MissionFields.Kind.VEHICLE:
 			nodControl = _vehicle_list(dicRow)
 			cbFill = func(resNow: Mission) -> void: _fill_vehicle(nodControl as OptionButton, resNow, dicRow)
@@ -210,6 +214,32 @@ func _add_news(nodNews: Control, resNow: Mission, strId: String, strText: String
 			arrNew.erase(strId)
 		# Not while the tick box is still at it: filling in makes new ones.
 		_set_to.call_deferred("arrNews", arrNew))
+
+
+## A list of the parts there are for each job of a whole shift, and one more to add another. None takes one out.
+func _fill_parts(nodParts: Control, resNow: Mission) -> void:
+	for nodOld: Node in nodParts.get_children():
+		nodParts.remove_child(nodOld)
+		nodOld.queue_free()
+	var arrIds: Array[String] = [""]
+	var arrTitles: Array[String] = [STR_NONE]
+	for resPart: Mission in MissionLibrary.parts():
+		arrIds.append(resPart.strId)
+		arrTitles.append(resPart.strShort)
+	for strId: String in resNow.arrParts:
+		if not arrIds.has(strId):
+			arrIds.append(strId)
+			arrTitles.append("%s  (gone)" % strId)
+	for intI: int in range(mini(resNow.arrParts.size() + 1, Mission.INT_PARTS_MOST)):
+		var intAt: int = arrIds.find(resNow.arrParts[intI]) if intI < resNow.arrParts.size() else 0
+		nodParts.add_child(Ui.options(arrTitles, intAt, func(intLine: int) -> void:
+			var arrNew: Array[String] = resMission.arrParts.duplicate()
+			if intI < arrNew.size():
+				arrNew.remove_at(intI)
+			if intLine > 0:
+				arrNew.insert(intI, arrIds[intLine])
+			# Not while the list is still at it: filling in makes new ones.
+			_set_to.call_deferred("arrParts", arrNew)))
 
 
 ## The goods there are. Picking one fills in what you carry, and the list goes back to its first line.

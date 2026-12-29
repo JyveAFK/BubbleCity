@@ -1117,3 +1117,33 @@ bolAllowOverride = false
 script = ExtResource("2_slot")
 strModelId = "player/tanker"
 bolAllowOverride = false
+
+[node name="PlayerInterceptor" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/interceptor"
+bolAllowOverride = false
+
+[node name="PlayerDragster" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/dragster"
+bolAllowOverride = false
+
+[node name="PlayerSaltRacer" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/salt_racer"
+bolAllowOverride = false
+
+[node name="PlayerEngineRacer" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/engine_racer"
+bolAllowOverride = false
+
+[node name="PlayerArmouredCoupe" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/armoured_coupe"
+bolAllowOverride = false
+
+[node name="PlayerRoverBuggy" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "player/rover_buggy"
+bolAllowOverride = false

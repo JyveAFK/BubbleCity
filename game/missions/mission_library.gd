@@ -26,6 +26,11 @@ static func news() -> Array[Mission]:
 	return all().filter(func(resMission: Mission) -> bool: return resMission.intComes == Mission.Comes.NEWS)
 
 
+## Those that are only parts of a mission for a whole shift.
+static func parts() -> Array[Mission]:
+	return all().filter(func(resMission: Mission) -> bool: return resMission.intComes == Mission.Comes.PART)
+
+
 ## The mission with this id, or null.
 static func by_id(strId: String) -> Mission:
 	for resMission: Mission in all():

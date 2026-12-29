@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "procession"
+strShort = "Whole shift: the long procession"
+intComes = 3
+fltHourFrom = 18.0
+fltHourTo = 6.0
+intReach = 0
+intFaction = 4
+intNeeds = 2
+arrParts = Array[String](["procession_wake", "procession_urn", "procession_candles", "procession_home"])
+intBonus = 600
+intStanding = 8
+intKeep = 31
+fltKeepChance = 0.4
+strJobTitle = "The Undead: the long procession"
+strAsk = "One of the very old ones is moving house tonight, and that is done slowly, and in the proper order. We ask for the whole shift. Stay until the end, and there is a car in the vault that nobody has asked after for a century."
+strDone = "It was a beautiful night. The old one says so too"
+strHow = "The Undead may let one go for a whole shift's work, once they trust you"

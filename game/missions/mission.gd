@@ -12,7 +12,8 @@ extends NewsKind
 
 ## NEWS: by itself, one of the night's events. WITH_NEWS: a job that comes when other news is on (arrNews). PHONE: somebody phones,
 ## whatever the news. What the last two change in the city begins once you say yes, and ends with the job.
-enum Comes { NEWS, WITH_NEWS, PHONE }
+## SHIFT: asked as a shift begins, and it takes all of it: other missions (arrParts), one after another. PART: never by itself, only as one of those.
+enum Comes { NEWS, WITH_NEWS, PHONE, SHIFT, PART }
 enum Weather { ANY, DRY, RAIN }
 ## How well whoever asks has to like you (FactionSettings).
 enum Needs { NOTHING, LIKED, TRUSTED }
@@ -28,6 +29,9 @@ enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE, GRAVEYARD }
 const INT_NOBODY: int = -1
 const INT_NO_VEHICLE: int = -1
 const INT_ANY_AREA: int = -1
+const INT_PARTS_MOST: int = 6
+## Each time you don't get a vehicle there was a chance of, the chance grows by this.
+const FLT_LUCK: float = 0.3
 
 @export_group("When")
 @export var intComes: Comes = Comes.NEWS
@@ -39,6 +43,11 @@ const INT_ANY_AREA: int = -1
 ## Whose it is (CityFactions.Faction). INT_NOBODY: faction neutral, anyone may ask.
 @export_range(-1, 5) var intFaction: int = INT_NOBODY
 @export var intNeeds: Needs = Needs.NOTHING
+
+@export_group("The whole shift")
+## SHIFT: the missions it is made of (strId), in this order. Each is a job as usual, but all of them have until the end of the shift, every
+## stop counts, and what gets broken is fetched again. In a part, whoever asks for the whole of it asks.
+@export var arrParts: Array[String] = []
 
 @export_group("The job")
 @export var intJob: Job = Job.NONE
@@ -102,6 +111,8 @@ const INT_ANY_AREA: int = -1
 ## A trinket (Trinket.strId), and a vehicle to keep (CityPlayer.Mode). With either, it stops coming once you have them.
 @export var strTrinket: String = ""
 @export var intKeep: int = INT_NO_VEHICLE
+## How likely it is that you get that vehicle: 1 is always. Every time you don't, it is likelier the next time (keep_chance).
+@export_range(0.0, 1.0, 0.05) var fltKeepChance: float = 1.0
 
 @export_group("The job's words")
 @export var strJobTitle: String = ""
@@ -118,7 +129,17 @@ const INT_ANY_AREA: int = -1
 
 
 func has_job() -> bool:
-	return intJob != Job.NONE
+	return intJob != Job.NONE or is_whole()
+
+
+## Made of other missions, for a whole shift.
+func is_whole() -> bool:
+	return intComes == Comes.SHIFT
+
+
+## How likely you get its vehicle after this many times without.
+func keep_chance(intMisses: int) -> float:
+	return minf(fltKeepChance + FLT_LUCK * float(intMisses), 1.0)
 
 
 ## Whether it is about doing damage in the area, not about taking anything anywhere.
@@ -216,8 +237,8 @@ static func _times(fltTimes: float) -> String:
 	return "twice" if fltTimes == 2.0 else "%s times" % String.num(fltTimes, 0 if is_equal_approx(fltTimes, roundf(fltTimes)) else 1)
 
 
-## What you get, in words. bolNamed: with the trinket's id; you aren't told before you have it.
-func reward_text(bolNamed: bool) -> String:
+## What you get, in words. bolNamed: with the trinket's id; you aren't told before you have it. intMisses: as in keep_chance.
+func reward_text(bolNamed: bool, intMisses: int = 0) -> String:
 	var arrOut: Array[String] = []
 	if intPay > 0:
 		arrOut.append(("%d credits each" if intAtEach == 1 or is_rampage() else "%d credits at each place") % intPay if is_rampage() or intStops > 1 else "%d credits" % (intPay + intBonus))
@@ -228,7 +249,8 @@ func reward_text(bolNamed: bool) -> String:
 	if strTrinket != "":
 		arrOut.append("the trinket %s" % strTrinket if bolNamed else "something odd")
 	if intKeep != INT_NO_VEHICLE:
-		arrOut.append("the %s to keep" % CityPlayer.STR_NAMES[intKeep])
+		var fltChance: float = keep_chance(intMisses)
+		arrOut.append("the %s to keep" % CityPlayer.name_of(intKeep) if fltChance >= 1.0 else "a chance of the %s to keep (%.0f%%)" % [CityPlayer.name_of(intKeep), fltChance * 100.0])
 	return ", ".join(arrOut) if not arrOut.is_empty() else "their thanks"
 
 
@@ -249,4 +271,5 @@ func marker() -> Mission:
 func copy() -> Mission:
 	var resOut: Mission = duplicate() as Mission
 	resOut.arrNews = arrNews.duplicate()
+	resOut.arrParts = arrParts.duplicate()
 	return resOut
