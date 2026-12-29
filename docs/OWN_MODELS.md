@@ -29,6 +29,7 @@ Its size and position can be put right there too.
 | `player/wedge` | 2.0 x 1.3 x 4.7 m | on the ground |
 | `player/big_van` | 2.1 x 2.4 x 5.6 m | on the ground |
 | `player/4wd_van` | 2.0 x 2.6 x 5.1 m | on the ground |
+| `player/hearse` | 2.0 x 1.9 x 6.0 m | on the ground |
 | `player/long_buggy` | 2.5 x 1.9 x 5.6 m | on the ground |
 | `player/small_truck` | 2.2 x 2.6 x 4.7 m | on the ground |
 | `player/six_wheel_van` | 2.2 x 2.9 x 6.0 m | on the ground |
@@ -167,7 +168,7 @@ Make every part for the **right-hand** side, facing **-Z** (so its outer side is
 | `kit/propeller` | 1.7 x 0.16 x 0.1; it turns about the line from front to back | the hub |
 | `kit/sail` | 10.5 x 0.4 x 3.7 | where the pod hangs from it |
 | `kit/body_hoverbike`, `body_jetski`, `body_microlight`, `body_bicycle`, `body_motorbike` | the vehicle's; see it in `model_showroom.tscn` | the hoverbike's in its middle, the jetski's in its middle at the waterline, the others' on the ground |
-| `kit/body_coupe`, `body_lifted_van`, `body_fastback`, `body_two_door`, `body_wagon`, `body_cruiser_van`, `body_wedge`, and the cyberpunk set's `body_long_buggy` and so on | the vehicle's; see it in `model_showroom.tscn` | on the ground, in the middle |
+| `kit/body_coupe`, `body_lifted_van`, `body_fastback`, `body_two_door`, `body_wagon`, `body_cruiser_van`, `body_wedge`, `body_hearse`, and the cyberpunk set's `body_long_buggy` and so on | the vehicle's; see it in `model_showroom.tscn` | on the ground, in the middle |
 
 **The mounts of your own body** are empties named `Mount_` and one of these. Without any, a body that replaces one of mine keeps that one's mounts.
 

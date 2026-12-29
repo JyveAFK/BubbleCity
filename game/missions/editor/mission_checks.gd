@@ -124,6 +124,8 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("It doesn't come with the traffic turned off on the title screen.")
 	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.DRAINS:
 		arrOut.append("The drains are only there with \"Sewers\" on, on the title screen. Without them it goes to doors.")
+	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.VILLAGE:
+		arrOut.append("With no village within %.0f km of the pizza place it goes to doors %.0f to %.0f m away instead." % [resMission.fltVillageFar / 1000.0, resMission.vc2ToFar.x, resMission.vc2ToFar.y])
 	if resMission.intStanding > 0 and resMission.has_job() and resMission.intFaction < 0 and resMission.intPickup != Mission.Pickup.THEIR_DOOR:
 		arrOut.append("Nobody in particular asks, so nobody likes you better for it. Pick a faction, or start at the door of whoever asks.")
 	if resMission.has_job() and resMission.intJob == Mission.Job.DELIVER and not resMission.lends() and resMission.intUnits * resMission.intStops > 4:
@@ -195,7 +197,7 @@ static func _job(resMission: Mission) -> String:
 	if resMission.intJob == Mission.Job.KNOCK:
 		strOut = "The job: start %s and knock %d cars and street things about in the area" % ["where you are" if resMission.intPickup == Mission.Pickup.NOTHING else "at %s" % strFrom, resMission.intKnocks]
 	else:
-		var strTo: String = ["doors in the area", "roofs in the area", "the drains under it", "doors %.0f to %.0f m away" % [resMission.vc2ToFar.x, resMission.vc2ToFar.y]][resMission.intWhere]
+		var strTo: String = ["doors in the area", "roofs in the area", "the drains under it", "doors %.0f to %.0f m away" % [resMission.vc2ToFar.x, resMission.vc2ToFar.y], "doors in a village out past the city"][resMission.intWhere]
 		strOut = "The job: take %s from %s to %s" % [resMission.cargo_text(resMission.intStops) if resMission.intStops > 1 else "the %s" % resMission.strOne, strFrom, strTo if resMission.intStops > 1 else strTo.replace("doors", "a door").replace("roofs", "a roof")]
 		if resMission.intEnough < resMission.intStops:
 			strOut += "; %d in time is enough" % resMission.intEnough

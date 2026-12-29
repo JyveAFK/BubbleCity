@@ -45,7 +45,9 @@ func _process(fltDelta: float) -> void:
 
 
 func _show(intWanted: int) -> void:
-	var intPlayers: int = OwnModels.STR_PLAYER_IDS.size()
+	# Not the one a mission lends: that is made from any recipe.
+	var arrPlayers: Array = range(OwnModels.STR_PLAYER_IDS.size()).filter(func(intMode: int) -> bool: return OwnModels.STR_PLAYER_IDS[intMode] != "")
+	var intPlayers: int = arrPlayers.size()
 	var intTraffic: int = TrafficModels.count()
 	var arrStreet: Array[String] = StreetKinds.own_kinds() + CityInstanceKinds.OWN_IDS.keys()
 	var arrParts: PackedStringArray = VehicleKit.part_names()
@@ -57,11 +59,11 @@ func _show(intWanted: int) -> void:
 	var vc3Usual: Vector3 = Vector3.ZERO
 	var nodModel: Node3D = null
 	if intShown < intPlayers:
-		strId = OwnModels.STR_PLAYER_IDS[intShown]
-		var nodUsual: Node3D = PlayerModels.make(intShown)
+		strId = OwnModels.STR_PLAYER_IDS[arrPlayers[intShown]]
+		var nodUsual: Node3D = PlayerModels.make(arrPlayers[intShown])
 		vc3Usual = _bounds(nodUsual).size
 		nodUsual.free()
-		nodModel = OwnModels.player(intShown)
+		nodModel = OwnModels.player(arrPlayers[intShown])
 		for strPart: String in OwnModels.STR_BORROWED:
 			var nodPart: Node3D = nodModel.find_child(strPart, true, false) as Node3D
 			if nodPart != null:

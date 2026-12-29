@@ -1620,6 +1620,26 @@ Claude's picks. They are now three of the missions in `game/missions/list/`, to 
   delivery to those people. Too few, and it goes back once you get off it; the next such news brings another try. A mission not done when the next shift begins is over.
 - **Riot** (`NewsKind` "riot"): like the lockdown, every street into a corporate district is shut to cars, with burning drums beside the barriers and no triple pay. No rioters yet.
 
+### The truck and the hearse (as built)
+
+Jyve's go 2026-12-29 for stage 4 of the vehicle plan; tested in Godot in the cloud. The numbers and words are Claude's picks. Two more missions in
+`game/missions/list/` (`truck_village.tres`, `hearse_wake.tres`), but these come by phone, news or not, once the faction likes you (10 of 50).
+
+| Vehicle | Who asks | When | Where the pizzas go | In time | Pays |
+|---|---|---|---|---|---|
+| 4WD van | Greenskins | 9 pm to 4 am | cottages and farmhouses of a village out past the city | 3 of 4 | 90 each |
+| Hearse | Undead | 9 pm to 5 am | doors in a Gothic quarter, at least 60% whole; hits harm it twice as much as a pizza | 3 of 4 | 60 each |
+
+- **The village** (`Mission.Where.VILLAGE`) is one of the two nearest within 12 km of your pizza place (`fltVillageFar`). The Lake, Sea with lakes, Inland and Miami maps have some at about 7 to 12 km. Endless has none and
+  Seattle's are about 17 km off: there it goes to doors 2 to 3.5 km away that are close together, Greenskins' first. The time is worked out at 22 m/s over 1.4 times the straight line, plus 90 s and
+  25 s a stop: about 11 minutes for 8 km.
+- **Asked** only if there is time for all of it in this shift, as what is lent goes back when the shift ends.
+- **The 4WD van** is still for sale at 1800 credits, and the mission brings it for nothing. If you bought it, the mission still comes, once, and puts it in the Greenskins' stripes. To have it only from the mission, set its price
+  to -1 in `loadout_settings.tres`.
+- **The hearse** can't be bought. Black, with the Undead's chequers and a warm glow under the back windows. It has 55 units of room and is a warm box all by itself: pizzas cool at 15% of the usual speed in it (`VehicleRecipe.fltCooling`), times what your
+  box does. 101 km/h, 141 with boost. It is not in the traffic.
+- **Lent, not earned**: a vehicle that goes back is in nobody's colours again, also in a saved game (`CourierKit.unpaint`).
+
 ### The mission editor (as built)
 
 Jyve's go 2026-12-29; tested in Godot in the cloud. How to use it: [MISSION_EDITOR.md](MISSION_EDITOR.md).
@@ -1655,7 +1675,7 @@ without real names or logos.
 | Big van | 1600 | 90 km/h, 126 | 60 | the slowest |
 | 4WD van | 1800 | 97 km/h, 136 | 45 | grips hills, climbs kerbs, over twice as fast through floods |
 
-  You can't move to a vehicle without room for what you carry. The 4WD van is the off-road truck of the vehicle plan, bought rather than earned.
+  You can't move to a vehicle without room for what you carry. The 4WD van is the off-road truck of the vehicle plan: bought, or earned from the Greenskins (see "The truck and the hearse").
 - **The kit** (`game/kit/`): a vehicle is a recipe (`recipes/*.tres`): a body, wheels, and parts on the body's named mounts (Engine, Roof, Wing,
   Mirror...). Change one in the Inspector, or duplicate it for a new kind of car and add it to "More vehicles" in `traffic_settings.tres`. Any part can
   be your own model, and so can new ones: docs/OWN_MODELS.md. All of a recipe is joined into one mesh while loading, so each kind is
