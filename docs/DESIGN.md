@@ -1687,7 +1687,7 @@ Jyve's go 2026-12-29; tested in Godot in the cloud. How to use it: [MISSION_EDIT
 - **Damage**: three modifiers, felt while the job is under way. What you carry: above 1 light touches hurt it too. Your vehicle. And what you cause: how hard cars and street things are knocked about (at most 3
   times the usual) and how long the cars stand. Nothing in the city can be wrecked: that, and a tank with a gun, would be a build of its own.
 - **Knocking things about** is a job of its own kind: so many cars and street things in one area, in a time.
-- **Lent vehicles** can be any land or hover vehicle of the kit or the vehicle editor (`CityPlayer.Mode.LENT`, measured from its recipe). They are never yours to keep: only the game's own are.
+- **Lent vehicles** can be any land or hover vehicle of the kit or the vehicle editor (`CityPlayer.Mode.LENT`, measured from its recipe). They are never yours to keep that way, but the shop can sell them (below).
 - **Try it** (`MissionTry`) starts the world with the mission under way and saves nothing.
 
 ### Striped cars and vans, and the vehicle kit (as built)
@@ -1774,7 +1774,12 @@ Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDIT
 - **Costs** (`kit_costs.tres`): one per part, and a vehicle's is their total. The first numbers are placeholders, set so the coupe, wedge and vans come to
   the shop prices there were. Since then the shop asks those totals for these four (Jyve, 2026-12-29): -2 in `pckPrices`, `loadout_settings.tres`.
 - **Colours** are part of the mesh, so a vehicle of its own colour is still one draw in the traffic.
-- **Not yet**: buying an editor-made vehicle in the game, motorbikes in the traffic or for sale.
+- **In the shop** (Jyve's go 2026-12-29): one ticked "In the shop" (`VehicleRecipe.bolForSale`) is for sale at the start of a shift for what its parts cost, and is
+  then a vehicle like the game's own. Not those driven as a jetski or a microlight, which are single bodies made for the game's own.
+  `PlayerVehicles.load_own` finds them when the world starts and numbers them after `CityPlayer.Mode`'s own, so every loop over vehicles goes through
+  `CityPlayer.vehicles()`. Those numbers move as you make more, so a saved game also keeps their files, and `CourierKit._renumbered` and
+  `VehicleWear.restore` go by those. One that was bought stays yours when it is no longer for sale, and is remembered while its file is gone.
+- **Not yet**: motorbikes in the traffic, picking the stripes of your own vehicles in the shop.
 
 ### Crashes, garages and factions (as built)
 

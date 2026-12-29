@@ -1,7 +1,7 @@
 class_name VehicleEditor
 extends Node3D
 ## The vehicle editor: put vehicles together from the parts of the kit and your own, see it in 3D, and save it as a recipe
-## (VehicleRecipe). Open vehicle_editor.tscn and press F6. Nothing in the game leads here yet.
+## (VehicleRecipe). Open vehicle_editor.tscn and press F6. Nothing in the game leads here, but the shop sells what is ticked for it.
 ##
 ## The list of parts is on the left, the vehicle in the middle (EditorView) and what is chosen on the right (EditorPanel). Vehicles are
 ## saved in game/kit/vehicles/ (KitLibrary) and what parts cost in game/kit/kit_costs.tres (KitCosts), so run it from the project: an
@@ -323,7 +323,8 @@ func ask_open() -> void:
 static func describe(resOf: VehicleRecipe) -> String:
 	var bolKit: bool = resOf.resource_path.begins_with(KitLibrary.STR_KIT)
 	return "%s  ·  %s  ·  carries %d  ·  %d credits%s" % [resOf.strName, VehicleRecipe.STR_DRIVES[resOf.intDrive].to_lower(), resOf.carries(), VehicleKit.cost(resOf),
-		"  ·  the game's own, and its price in the shop" if bolKit and LoadoutSettings.load_shared().sells_by_parts(resOf) else "  ·  the game's own" if bolKit else "  ·  yours, in traffic" if resOf.bolInTraffic and resOf.intDrive == VehicleRecipe.Drive.CAR else "  ·  yours"]
+		"  ·  the game's own, and its price in the shop" if bolKit and LoadoutSettings.load_shared().sells_by_parts(resOf) else "  ·  the game's own" if bolKit else "  ·  yours%s%s" % [
+		", in the shop" if resOf.bolForSale and PlayerVehicles.can_lend(resOf) else "", ", in traffic" if resOf.bolInTraffic and resOf.intDrive == VehicleRecipe.Drive.CAR else ""]]
 
 
 ## Saves it in its file, or a new one if its name is new. cbAfter is called once it is saved.

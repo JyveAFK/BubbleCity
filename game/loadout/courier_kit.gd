@@ -1,7 +1,7 @@
 class_name CourierKit
 extends RefCounted
 ## What you have to work with: the vehicles and pizza boxes you own, each vehicle's loadouts, and the
-## ones picked for this shift. You choose and buy on the StartScreen; CityPlayer asks owns() before a vehicle
+## ones picked for this shift. Yours from the vehicle editor that are for sale are among them (PlayerVehicles.load_own). You choose and buy on the StartScreen; CityPlayer asks owns() before a vehicle
 ## comes, and CityDelivery how much you carry, how fast it cools and how far the orders are. The prices
 ## and the boxes are in LoadoutSettings. What you buy is kept for good (SavedGame).
 ##
@@ -22,6 +22,8 @@ var dicPrices: Dictionary[int, int] = {}
 var bolNoShifts: bool = false
 ## The vehicles you own (CityPlayer.Mode), and the boxes (PizzaBox.strId).
 var arrVehicles: Array[int] = []
+## The files of yours from the vehicle editor that you bought and that aren't there now: kept, in case they come back.
+var arrMissing: Array[String] = []
 ## Lent to you for a mission (MissionRunner), and how to earn the ones that aren't for sale, by CityPlayer.Mode.
 var arrLent: Array[int] = []
 var dicHow: Dictionary[int, String] = {}
@@ -56,7 +58,7 @@ func _init(resNewSettings: LoadoutSettings, resTrinkets: TrinketSettings, bolHas
 	objTrinkets = CourierTrinkets.new(resTrinkets)
 	objTrinkets.cbHasAll = has_all
 	resBox = resSettings.arrBoxes[0]
-	for intWhich: int in CityPlayer.ARR_VEHICLES:
+	for intWhich: int in CityPlayer.vehicles():
 		dicPrices[intWhich] = resSettings.price(intWhich)
 		if price(intWhich) == 0:
 			arrVehicles.append(intWhich)
@@ -265,13 +267,68 @@ func to_save() -> Dictionary:
 	return {"vehicles": arrVehicles.duplicate(), "boxes": arrBoxes.duplicate(), "loadouts": dicLoadouts.duplicate(true), "picked": dicPicked.duplicate(),
 		"vehicle": intVehicle, "stripes": dicStripes.duplicate(), "upgrades": arrUpgrades.duplicate(), "opened": arrOpened.duplicate(),
 		"engines": arrFitted[VehicleUpgrade.Place.ENGINE].duplicate(true), "gadgets": arrFitted[VehicleUpgrade.Place.GADGET].duplicate(true),
-		"trinkets": objTrinkets.to_save(), "liveries": dicLiveries.duplicate()}
+		"trinkets": objTrinkets.to_save(), "liveries": dicLiveries.duplicate(), "own": PlayerVehicles.own_files(), "missing": arrMissing.duplicate()}
+
+
+## The files of yours from the vehicle editor that were bought in a saved game, for PlayerVehicles.load_own().
+static func bought_files(dicSaved: Dictionary) -> PackedStringArray:
+	var pckOut: PackedStringArray = PackedStringArray(dicSaved.get("missing", []))
+	var dicFiles: Dictionary = dicSaved.get("own", {})
+	for varWhich: Variant in dicSaved.get("vehicles", []):
+		if dicFiles.has(varWhich):
+			pckOut.append(str(dicFiles[varWhich]))
+	return pckOut
+
+
+## The name of the vehicle picked last in a saved game, or "".
+static func last_name(dicSaved: Dictionary) -> String:
+	var intLast: int = int(dicSaved.get("vehicle", CityPlayer.Mode.LENT))
+	var dicFiles: Dictionary = dicSaved.get("own", {})
+	if dicFiles.has(intLast):
+		var strFile: String = str(dicFiles[intLast])
+		var resRecipe: VehicleRecipe = load(strFile) as VehicleRecipe if ResourceLoader.exists(strFile) else null
+		return resRecipe.strName if resRecipe != null else ""
+	return CityPlayer.STR_NAMES[intLast] if CityPlayer.ARR_VEHICLES.has(intLast) and intLast != CityPlayer.Mode.LENT else ""
+
+
+## The same with the numbers yours from the vehicle editor have now, as those change when you make more or the game gets more.
+static func _renumbered(dicSaved: Dictionary) -> Dictionary:
+	var dicFiles: Dictionary = dicSaved.get("own", {})
+	if dicFiles.is_empty():
+		return dicSaved
+	var dicOut: Dictionary = dicSaved.duplicate(true)
+	var arrBought: Array[int] = []
+	for varWhich: Variant in dicSaved.get("vehicles", []):
+		arrBought.append(_number_now(int(varWhich), dicFiles))
+	dicOut["vehicles"] = arrBought
+	if dicSaved.has("vehicle"):
+		dicOut["vehicle"] = _number_now(int(dicSaved["vehicle"]), dicFiles)
+	for strKey: String in ["loadouts", "picked", "stripes", "engines", "gadgets", "liveries"]:
+		var dicWas: Dictionary = dicSaved.get(strKey, {})
+		var dicNow: Dictionary = {}
+		for varWhich: Variant in dicWas:
+			if _number_now(int(varWhich), dicFiles) >= 0:
+				dicNow[_number_now(int(varWhich), dicFiles)] = dicWas[varWhich]
+		dicOut[strKey] = dicNow
+	return dicOut
+
+
+## -1 if it is gone.
+static func _number_now(intWas: int, dicFiles: Dictionary) -> int:
+	return PlayerVehicles.own_by_file(str(dicFiles[intWas])) if dicFiles.has(intWas) else intWas
 
 
 ## An older save has none of this: then you have what everybody starts with.
-func restore(dicSaved: Dictionary) -> void:
+func restore(dicFrom: Dictionary) -> void:
+	var dicSaved: Dictionary = _renumbered(dicFrom)
+	for strFile: String in bought_files(dicFrom):
+		var intOwn: int = PlayerVehicles.own_by_file(strFile)
+		if intOwn < 0:
+			arrMissing.append(strFile)
+		elif not arrVehicles.has(intOwn):
+			arrVehicles.append(intOwn)
 	for varWhich: Variant in dicSaved.get("vehicles", []):
-		if CityPlayer.ARR_VEHICLES.has(int(varWhich)) and not arrVehicles.has(int(varWhich)):
+		if CityPlayer.vehicles().has(int(varWhich)) and not arrVehicles.has(int(varWhich)):
 			arrVehicles.append(int(varWhich))
 	for varId: Variant in dicSaved.get("boxes", []):
 		if not arrBoxes.has(str(varId)):
@@ -294,13 +351,13 @@ func restore(dicSaved: Dictionary) -> void:
 	objTrinkets.restore(dicSaved.get("trinkets", {}))
 	var dicFitted: Dictionary = dicSaved.get("loadouts", {})
 	var dicLast: Dictionary = dicSaved.get("picked", {})
-	for intWhich: int in CityPlayer.ARR_VEHICLES:
+	for intWhich: int in CityPlayer.vehicles():
 		var arrIds: Array = dicFitted.get(intWhich, [])
 		for intI: int in range(mini(arrIds.size(), resSettings.intLoadouts)):
 			dicLoadouts[intWhich][intI] = str(arrIds[intI])
 		dicPicked[intWhich] = clampi(int(dicLast.get(intWhich, 0)), 0, resSettings.intLoadouts - 1)
 	var intLast: int = int(dicSaved.get("vehicle", intVehicle))
-	if CityPlayer.ARR_VEHICLES.has(intLast):
+	if CityPlayer.vehicles().has(intLast):
 		intVehicle = intLast
 		intRiding = intLast
 	var dicPainted: Dictionary = dicSaved.get("stripes", {})

@@ -97,9 +97,8 @@ func _make_saved() -> Control:
 	nodWords.add_child(Ui.text("Night %d, shift %d of %d" % [int(dicNight["night"]) + 1, intShift + 1, resNight.intShifts], 26))
 	nodWords.add_child(Ui.text("%s, %s, city number %d" % [NightSettings.watch_text(resNight.hour_at(float(intShift) / float(resNight.intShifts))),
 		MapsMenu.region_name(int(dicCity["region_preset"])), int(dicCity["seed"])], 19))
-	var intVehicle: int = int((dicNight["kit"] as Dictionary).get("vehicle", CityPlayer.Mode.LENT))
-	var bolNamed: bool = CityPlayer.ARR_VEHICLES.has(intVehicle) and intVehicle != CityPlayer.Mode.LENT
-	nodWords.add_child(Ui.soft("%d credits%s" % [int(dicNight["credits"]), ", last out with the %s" % CityPlayer.STR_NAMES[intVehicle] if bolNamed else ""], 19))
+	var strVehicle: String = CourierKit.last_name(dicNight["kit"])
+	nodWords.add_child(Ui.soft("%d credits%s" % [int(dicNight["credits"]), ", last out with the %s" % strVehicle if strVehicle != "" else ""], 19))
 	return Ui.block(nodRow)
 
 

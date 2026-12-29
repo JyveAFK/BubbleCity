@@ -190,6 +190,7 @@ func _ready() -> void:
 	elif SavedGame.bolContinue and nodNightClock.has_shifts():
 		dicSaved = SavedGame.night()
 	SavedGame.bolContinue = false
+	PlayerVehicles.load_own(CourierKit.bought_files(dicSaved.get("kit", {})))
 	if not dicSaved.is_empty():
 		nodNightClock.restore(int(dicSaved["night"]), int(dicSaved["shift"]), int(dicSaved["seed"]))
 	nodNightClock.shift_started.connect(_on_shift_started)
