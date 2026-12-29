@@ -41,6 +41,10 @@ static func make(intMode: int) -> Node3D:
 			return jetski()
 		CityPlayer.Mode.MICROLIGHT:
 			return microlight()
+	if PlayerVehicles.has(intMode):
+		var nodRoot: Node3D = from_recipe(PlayerVehicles.recipe(intMode), TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size())
+		nodRoot.name = CityPlayer.title_of(intMode).to_pascal_case()
+		return nodRoot
 	return striped(intMode) if CityPlayer.DIC_STRIPED.has(intMode) else car()
 
 

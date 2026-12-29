@@ -20,7 +20,7 @@ signal bumped(objHit: VehicleHit)
 
 ## Seconds after a crash before another counts, so that one wall is one crash.
 const FLT_QUIET: float = 0.6
-## Where each one smokes from, by CityPlayer.Mode, in its own frame.
+## Where each one smokes from, by CityPlayer.Mode, in its own frame (the rest: PlayerVehicles.engine_at).
 const ARR_ENGINE: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3(0.0, 0.2, -0.6), Vector3(0.0, 1.0, -1.7), Vector3(0.0, 0.5, 0.5),
 	Vector3(0.0, 1.0, 0.9), Vector3(0.0, 1.0, -1.7), Vector3(0.0, 1.0, 1.6), Vector3(0.0, 1.3, -2.3), Vector3(0.0, 1.5, -2.2)]
 const FLT_NONE: float = 0.0001
@@ -33,9 +33,9 @@ var nodPlayer: CityPlayer
 var nodDelivery: CityDelivery
 
 ## All by CityPlayer.Mode: percent, the share of a full tank, and seconds of smoke left.
-var arrDamage: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-var arrFuel: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
-var arrSmoke: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var arrDamage: Array[float] = []
+var arrFuel: Array[float] = []
+var arrSmoke: Array[float] = []
 
 ## The engine is out after a crash, seconds left.
 var fltStall: float = 0.0
@@ -50,6 +50,14 @@ var dicPuffs: Dictionary[int, GPUParticles3D] = {}
 var bolSynced: bool = false
 var fltClimb: float = 0.0
 var fltPull: float = 0.0
+
+
+func _init() -> void:
+	for arrOf: Array[float] in [arrDamage, arrFuel, arrSmoke]:
+		arrOf.resize(CityPlayer.Mode.size())
+	arrDamage.fill(0.0)
+	arrFuel.fill(1.0)
+	arrSmoke.fill(0.0)
 
 
 func setup(resNewSettings: WearSettings, nodPlayerIn: CityPlayer, nodDeliveryIn: CityDelivery, nodOrigin: CityOrigin) -> void:
@@ -70,6 +78,11 @@ static func has_engine(intMode: int) -> bool:
 ## Percent.
 func damage(intMode: int) -> float:
 	return arrDamage[intMode]
+
+
+## Minutes flat out on a full tank.
+func minutes(intMode: int) -> float:
+	return PlayerVehicles.minutes(intMode) if PlayerVehicles.has(intMode) else resSettings.pckMinutes[intMode]
 
 
 ## The share of a full tank, 0 to 1.
@@ -130,7 +143,7 @@ static func _read(arrFrom: Array, arrInto: Array[float], fltMost: float) -> void
 ## The throttle a vehicle really gets for the one asked for. Brakes always work.
 func drive(fltWanted: float, bolBoost: bool, bolThrust: bool) -> float:
 	var intMode: int = nodPlayer.intMode
-	var bolExtra: bool = can_boost(intMode) and (bolBoost and fltWanted > 0.0 or bolThrust and intMode == CityPlayer.Mode.HOVERBIKE)
+	var bolExtra: bool = can_boost(intMode) and (bolBoost and fltWanted > 0.0 or bolThrust and CityPlayer.is_hover(intMode))
 	fltWorking = maxf(absf(fltWanted), 1.0 if bolExtra else 0.0) * (resSettings.fltBoostBurns if bolExtra else 1.0)
 	if fltStall > 0.0 and fltWanted > 0.0:
 		fltWorking = 0.0
@@ -147,7 +160,9 @@ func _physics_process(fltDelta: float) -> void:
 		fltClimb = nodPlayer.nodMicrolight.fltEngineClimb
 		fltPull = nodPlayer.nodMicrolight.fltEngineSpeed
 		for intVehicle: int in CityPlayer.ARR_VEHICLES:
-			nodPlayer._body(intVehicle).connect("hit_wall", _on_hit_wall)
+			if nodPlayer._body(intVehicle) != null:
+				nodPlayer._body(intVehicle).connect("hit_wall", _on_hit_wall)
+		nodPlayer.vehicle_made.connect(func(intMade: int) -> void: nodPlayer._body(intMade).connect("hit_wall", _on_hit_wall))
 	fltStall = maxf(fltStall - fltDelta, 0.0)
 	fltQuiet = maxf(fltQuiet - fltDelta, 0.0)
 	var intMode: int = nodPlayer.intMode
@@ -166,8 +181,8 @@ func _burn(intMode: int, fltDelta: float) -> void:
 		arrFuel[intMode] = nodMicrolight.fltFuel / maxf(nodMicrolight.fltFuelSeconds, 1.0)
 		nodMicrolight.fltEngineClimb = fltClimb * power(intMode)
 		nodMicrolight.fltEngineSpeed = fltPull * power(intMode)
-	elif has_engine(intMode) and resSettings.pckMinutes[intMode] > 0.0:
-		arrFuel[intMode] = maxf(fltWas - fltWorking * fltDelta / (resSettings.pckMinutes[intMode] * 60.0), 0.0)
+	elif has_engine(intMode) and minutes(intMode) > 0.0:
+		arrFuel[intMode] = maxf(fltWas - fltWorking * fltDelta / (minutes(intMode) * 60.0), 0.0)
 	if fltWas > FLT_NONE and arrFuel[intMode] <= FLT_NONE:
 		nodPlayer.say("Out of fuel: running on the last drops. Find a garage", 6.0)
 	elif fltWas * 100.0 > resSettings.fltLow and arrFuel[intMode] * 100.0 <= resSettings.fltLow:
@@ -211,7 +226,7 @@ func _underneath(intMode: int) -> Vector3:
 	var nodCar: CarController = nodPlayer.body() as CarController
 	if nodCar != null:
 		return nodCar.nodBall.global_position + Vector3.DOWN * nodCar.fltBallRadius
-	return nodPlayer.body().global_position + (Vector3.DOWN * 0.4 if intMode == CityPlayer.Mode.HOVERBIKE else Vector3.ZERO)
+	return nodPlayer.body().global_position + (Vector3.DOWN * 0.4 if CityPlayer.is_hover(intMode) else Vector3.ZERO)
 
 
 func _on_knocked(objHit: VehicleHit) -> void:
@@ -247,6 +262,8 @@ func _process(fltDelta: float) -> void:
 	if nodPlayer == null or nodPlayer.nodWalker == null:
 		return
 	for intMode: int in CityPlayer.ARR_VEHICLES:
+		if nodPlayer._body(intMode) == null:
+			continue
 		if arrSmoke[intMode] <= 0.0 and not dicPuffs.has(intMode):
 			continue
 		arrSmoke[intMode] = maxf(arrSmoke[intMode] - fltDelta, 0.0)
@@ -256,7 +273,7 @@ func _process(fltDelta: float) -> void:
 		var nodBody: Node3D = nodPlayer._body(intMode)
 		nodPuff.emitting = arrSmoke[intMode] > 0.0 and nodBody.is_visible_in_tree() and GameSettings.bolCrashDamage
 		nodPuff.amount_ratio = clampf(arrSmoke[intMode] / maxf(resSettings.fltSmoke, 1.0), 0.05, 1.0)
-		nodPuff.global_position = nodBody.global_transform * ARR_ENGINE[intMode]
+		nodPuff.global_position = nodBody.global_transform * (PlayerVehicles.engine_at(intMode) if PlayerVehicles.has(intMode) else ARR_ENGINE[intMode])
 
 
 ## Makes the first smoke before it is needed (CityWarmup).

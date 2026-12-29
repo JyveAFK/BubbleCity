@@ -144,7 +144,7 @@ func _lay_out() -> void:
 		_hold(DIC_MICROLIGHT)
 	elif intRide >= 0:
 		_hold(DIC_DRIVE)
-		if intRide == CityPlayer.Mode.HOVERBIKE:
+		if CityPlayer.is_hover(intRide):
 			_hold(DIC_HOVER)
 	if strMode == "foot use" or intRide >= 0:
 		_add("move_use", "Get off" if intRide >= 0 else "Get on", size - VC2_USE * _unit(), FLT_USE, false)

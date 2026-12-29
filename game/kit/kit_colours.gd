@@ -12,21 +12,23 @@ const DIC_NAMED: Dictionary[String, Color] = {
 	"Blue": Color(0.1, 0.28, 0.85), "Navy": Color(0.05, 0.08, 0.28), "Purple": Color(0.38, 0.14, 0.72), "Magenta": Color(0.85, 0.08, 0.6),
 	"Pink": Color(0.98, 0.55, 0.75),
 }
-## How close a point's colour is to TrafficModels.COL_TRIM to count as trim: a mesh keeps colours in 256 steps.
+## How close a point's colour is to TrafficModels.COL_TRIM or KitParts.COL_ACCENT to count as trim or the second colour: a mesh keeps colours in 256 steps.
 const FLT_SAME: float = 0.012
 
 
 ## A part in the recipe's paint, trim and lights. The same mesh if it has none of its own.
 static func of_recipe(mshIn: ArrayMesh, resRecipe: VehicleRecipe) -> ArrayMesh:
-	if not resRecipe.bolOwnPaint and not resRecipe.bolOwnTrim and not resRecipe.bolOwnLights:
+	if not resRecipe.bolOwnPaint and not resRecipe.bolOwnTrim and not resRecipe.bolOwnLights and not resRecipe.bolOwnSecond:
 		return mshIn
 	return _changed(mshIn, func(intPart: int, colWas: Color) -> Color:
 		if intPart == TrafficModels.Part.PAINT or intPart == TrafficModels.Part.UNDERGLOW:
 			return Color(resRecipe.colPaint, 0.0) if resRecipe.bolOwnPaint else colWas
 		if intPart == TrafficModels.Part.HEADLIGHT:
 			return resRecipe.colLights if resRecipe.bolOwnLights else colWas
-		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnTrim and _is_trim(colWas):
+		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnTrim and _is_like(colWas, TrafficModels.COL_TRIM):
 			return Color(resRecipe.colTrim, 1.0)
+		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnSecond and _is_like(colWas, KitParts.COL_ACCENT):
+			return Color(resRecipe.colSecond, 1.0)
 		return colWas)
 
 
@@ -61,9 +63,8 @@ static func of_part(mshIn: ArrayMesh, colTo: Color) -> ArrayMesh:
 	return mshOut
 
 
-static func _is_trim(colWas: Color) -> bool:
-	var colTrim: Color = TrafficModels.COL_TRIM
-	return absf(colWas.r - colTrim.r) < FLT_SAME and absf(colWas.g - colTrim.g) < FLT_SAME and absf(colWas.b - colTrim.b) < FLT_SAME
+static func _is_like(colWas: Color, colOf: Color) -> bool:
+	return absf(colWas.r - colOf.r) < FLT_SAME and absf(colWas.g - colOf.g) < FLT_SAME and absf(colWas.b - colOf.b) < FLT_SAME
 
 
 static func _is_light(intPart: int) -> bool:

@@ -199,6 +199,7 @@ func build(arrCells: Array[CityCellData], resSettings: TrafficSettings) -> void:
 	fltKeep = -1.0 if arrCells[0].bolDriveOnLeft else 1.0
 	var objRoute: CityRoute = CityRoute.new()
 	objRoute.bolAlleys = false
+	objRoute.bolVillages = true
 	objRoute.fltBaseX = arrCells[0].fltOriginX
 	objRoute.fltBaseZ = arrCells[0].fltOriginZ
 	fltBaseX = objRoute.fltBaseX

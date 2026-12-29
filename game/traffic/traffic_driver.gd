@@ -67,6 +67,7 @@ static func think(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: float) 
 static func _plan(objCar: TrafficCar, objGraph: TrafficGraph) -> void:
 	if objCar.intNext < 0:
 		objCar.intNext = _choose(objCar, objGraph, objCar.intEdge)
+		objCar.bolRoadEnds = objCar.intNext < 0
 		if objCar.intNext < 0:
 			return
 	if objCar.intAfter < 0:
@@ -130,7 +131,7 @@ static func _choose(objCar: TrafficCar, objGraph: TrafficGraph, intFrom: int) ->
 	for intOut: int in objHere.pckOut:
 		var objOut: TrafficGraph.Edge = objGraph.arrEdges[intOut]
 		var fltWeight: float = 0.0
-		if intOut != objFrom.intTwin and (objOut.bolWide or not objCar.is_long()):
+		if intOut != objFrom.intTwin and (objOut.bolWide or not objCar.is_long()) and (objOut.bolHighway or not objCar.bolHighwayOnly):
 			fltWeight = 3.0 if _turns(objFrom, objOut) == 0 else 1.0
 			if not objOut.bolHighway:
 				if objOut.fltSpeed > 11.0:
@@ -150,6 +151,8 @@ static func _choose(objCar: TrafficCar, objGraph: TrafficGraph, intFrom: int) ->
 		arrWeights.append(fltWeight)
 		fltTotal += fltWeight
 	if fltTotal <= 0.0:
+		if objCar.bolHighwayOnly:
+			return -1 # CityTraffic takes it off the road.
 		if objCar.is_long() and objHere.fltRing <= 0.0:
 			return _least_turn(objGraph, objFrom, objHere)
 		return objFrom.intTwin

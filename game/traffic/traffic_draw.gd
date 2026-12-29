@@ -15,8 +15,12 @@ const FLT_TALL: float = 4.0
 const INT_LAYER: int = 4
 ## Real headlights only this near, metres.
 const FLT_LIT: float = 90.0
+## Out on the roads whatever the "Vehicles on the road" option says (TrafficModels.Kind).
+const ARR_ALWAYS: Array[int] = [TrafficModels.Kind.POLICE, TrafficModels.Kind.BUS, TrafficModels.Kind.LORRY, TrafficModels.Kind.TRAILER]
 
 var nodTraffic: CityTraffic
+var matCar: ShaderMaterial
+var matPool: ShaderMaterial
 var arrMulti: Array[MultiMesh] = []
 var arrCounts: Array[int] = []
 var arrLights: Array[SpotLight3D] = []
@@ -33,13 +37,11 @@ var _arrLit: Array[TrafficCar] = []
 func setup(nodTrafficIn: CityTraffic) -> void:
 	nodTraffic = nodTrafficIn
 	var resSettings: TrafficSettings = nodTraffic.resSettings
-	var matCar: ShaderMaterial = make_car_material()
-	var matPool: ShaderMaterial = ShaderMaterial.new()
+	matCar = make_car_material()
+	matPool = ShaderMaterial.new()
 	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
 	for intKind: int in range(TrafficModels.count()):
-		var mshSlot: Mesh = resSettings.arrMeshes[intKind] if intKind < resSettings.arrMeshes.size() else null
-		var mshKind: Mesh = OwnModels.traffic(intKind, matCar, matPool, mshSlot, nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
-		var mmsKind: MultiMesh = make_copies(mshKind, INT_MOST)
+		var mmsKind: MultiMesh = make_copies(null, INT_MOST)
 		mmsKind.visible_instance_count = 0
 		mmsKind.custom_aabb = AABB(Vector3(-2400.0, -300.0, -2400.0), Vector3(4800.0, 1500.0, 4800.0))
 		var nodKind: MultiMeshInstance3D = MultiMeshInstance3D.new()
@@ -48,6 +50,8 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 		add_child(nodKind)
 		arrMulti.append(mmsKind)
 		arrCounts.append(0)
+		if TrafficModels.is_wanted(intKind) or intKind in ARR_ALWAYS:
+			_make_mesh(intKind)
 	for intI: int in range(resSettings.intHeadlights):
 		var nodLight: SpotLight3D = SpotLight3D.new()
 		nodLight.name = "Headlights%d" % intI
@@ -77,6 +81,13 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 		arrBodies.append(nodBody)
 		arrBodyOf.append(null)
 	nodTraffic.nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: bolShifted = true)
+
+
+## The model for a kind. The ones the "Vehicles on the road" option leaves out wait until one is about after all.
+func _make_mesh(intKind: int) -> void:
+	var arrSlots: Array[Mesh] = nodTraffic.resSettings.arrMeshes
+	arrMulti[intKind].mesh = OwnModels.traffic(intKind, matCar, matPool, arrSlots[intKind] if intKind < arrSlots.size() else null,
+		nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
 
 
 ## What paints the cars and works their lights.
@@ -136,6 +147,8 @@ func _show(objCar: TrafficCar, fltSideways: float, intLamps: int) -> void:
 	var trnAt: Transform3D = objCar.placed(fltSideways)
 	_arrPlaced[objCar] = trnAt
 	var mmsKind: MultiMesh = arrMulti[objCar.intKind]
+	if mmsKind.mesh == null:
+		_make_mesh(objCar.intKind)
 	mmsKind.set_instance_transform(intAt, trnAt)
 	mmsKind.set_instance_custom_data(intAt, Color(float(objCar.intPaint), float(intLamps), objCar.fltShown, float(objCar.intStripes)))
 	arrCounts[objCar.intKind] = intAt + 1

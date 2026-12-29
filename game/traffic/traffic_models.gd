@@ -7,7 +7,10 @@ extends RefCounted
 ## colour, with its stripes (CarStripes), and work its lights. The second surface is the pool of light its headlights throw on the road.
 
 enum Kind { SALOON, HATCHBACK, SPORTS, VAN, TRUCK, POLICE, MOTORBIKE, BUS, LORRY, TRAILER,
-	COUPE, LIFTED_VAN, FASTBACK, TWO_DOOR, WAGON, CRUISER_VAN, WEDGE }
+	COUPE, LIFTED_VAN, FASTBACK, TWO_DOOR, WAGON, CRUISER_VAN, WEDGE,
+	WIDE_SPORTS_CAR, LONG_BUGGY, HAULER, ARMOURED_TRUCK, CREW_PICKUP, OFFROAD_COUPE, SMALL_TRUCK, ARMOURED_CARRIER, SIX_WHEEL_VAN,
+	ROVER_BUGGY, GIANT_CAMPER, TINY_JET_CAR, INTERCEPTOR, OPEN_BUGGY, SALT_RACER, ARMOURED_COUPE, LONG_HOOD_CAR, STRETCHED_VAN,
+	RAISED_CAMPER, ENGINE_RACER, DRAGSTER, DESERT_HAULER, TANKER }
 
 const STR_NAMES: Array[String] = ["saloon", "hatchback", "sports car", "van", "truck", "police car", "motorbike",
 	"bus", "big truck", "big truck trailer"]
@@ -21,7 +24,10 @@ const ARR_COMMON: Array[float] = [5.0, 4.0, 0.6, 2.2, 1.2, 0.25, 0.8, 0.0, 0.0, 
 const ARR_WEIGHTS: Array[float] = [1300.0, 1100.0, 1300.0, 2000.0, 6000.0, 1500.0, 250.0, 13000.0, 9000.0, 15000.0]
 ## The kinds from COUPE on are put together from the vehicle kit (VehicleKit): their recipes, in the same order. After
 ## them come your own, from TrafficSettings.arrMoreVehicles and those ticked "in the traffic" in the vehicle editor (KitLibrary). Their names, sizes and the rest are the recipe's: name_of, size_of...
-const STR_RECIPES: Array[String] = ["coupe", "lifted_van", "fastback", "two_door", "cruising_wagon", "cruising_van", "wedge"]
+const STR_RECIPES: Array[String] = ["coupe", "lifted_van", "fastback", "two_door", "cruising_wagon", "cruising_van", "wedge",
+	"wide_sports_car", "long_buggy", "hauler", "armoured_truck", "crew_pickup", "offroad_coupe", "small_truck", "armoured_carrier",
+	"six_wheel_van", "rover_buggy", "giant_camper", "tiny_jet_car", "interceptor", "open_buggy", "salt_racer", "armoured_coupe",
+	"long_hood_car", "stretched_van", "raised_camper", "engine_racer", "dragster", "desert_hauler", "tanker"]
 ## A lorry pulls its trailer at a pin this far behind the lorry's middle, and this far in front of the trailer's; the
 ## trailer's wheels are this far behind its own middle, metres.
 const FLT_HITCH: float = 1.7
@@ -103,6 +109,54 @@ static func common_of(intKind: int) -> float:
 
 static func weight_of(intKind: int) -> float:
 	return recipe(intKind).fltWeight if has_recipe(intKind) else ARR_WEIGHTS[intKind]
+
+
+## How old it looks: a VehicleRecipe.Era. The ones made here are all of today.
+static func era_of(intKind: int) -> int:
+	return recipe(intKind).intEra if has_recipe(intKind) else int(VehicleRecipe.Era.CONTEMPORARY)
+
+
+## Where the ordinary traffic has it: a VehicleRecipe.Where.
+static func where_of(intKind: int) -> int:
+	return recipe(intKind).intWhere if has_recipe(intKind) else int(VehicleRecipe.Where.ANYWHERE)
+
+
+## Whether the "Vehicles on the road" option (GameSettings.intVehicleEra) lets it out.
+static func is_wanted(intKind: int) -> bool:
+	return GameSettings.intVehicleEra == 0 or era_of(intKind) == GameSettings.intVehicleEra - 1
+
+
+## An ordinary car, as common as each is, from the era the option asks for. bolWilds: outside the city, where the desert vehicles are too.
+static func pick_common(bolWilds: bool) -> int:
+	return _pick(VehicleRecipe.Where.ANYWHERE, bolWilds)
+
+
+## A truck that only highways have room for, or -1 if none is about: only old or present-day vehicles are wanted, or, with every era
+## mixed, half the time (then it's an articulated lorry).
+static func pick_highway_truck() -> int:
+	return -1 if GameSettings.intVehicleEra == 0 and randf() < 0.5 else _pick(VehicleRecipe.Where.HIGHWAYS, false)
+
+
+## One of arrKinds (a TrafficBand's) from the era the option asks for, or -1 if it has none.
+static func pick_of(arrKinds: Array) -> int:
+	var arrWanted: Array = arrKinds.filter(is_wanted)
+	return -1 if arrWanted.is_empty() else arrWanted[randi() % arrWanted.size()]
+
+
+## One for that VehicleRecipe.Where, and with bolWilds those for the wilds as well. -1 if there is none.
+static func _pick(intFor: int, bolWilds: bool) -> int:
+	var arrFrom: Array[int] = []
+	var fltTotal: float = 0.0
+	for intKind: int in range(count()):
+		if common_of(intKind) > 0.0 and (where_of(intKind) == intFor or (bolWilds and where_of(intKind) == VehicleRecipe.Where.WILDS)) and is_wanted(intKind):
+			arrFrom.append(intKind)
+			fltTotal += common_of(intKind)
+	var fltPick: float = randf() * fltTotal
+	for intKind: int in arrFrom:
+		fltPick -= common_of(intKind)
+		if fltPick <= 0.0:
+			return intKind
+	return -1 if arrFrom.is_empty() else arrFrom[-1]
 
 
 # ---------------------------------------------------------------- the models

@@ -199,7 +199,7 @@ func _state_of(intWhich: int) -> String:
 func _about(bolMine: bool) -> String:
 	var intExtra: int = objKit.resSettings.extra(intShown)
 	var strRoom: String = " Room for %d %s than the box holds." % [absi(intExtra), "more" if intExtra > 0 else "fewer"] if intExtra != 0 else ""
-	return ("%s%s\n%s" % [STR_GOOD_FOR[intShown], strRoom, _terms(bolMine)]).strip_edges()
+	return ("%s%s\n%s" % [PlayerVehicles.good_for(intShown) if PlayerVehicles.has(intShown) else STR_GOOD_FOR[intShown], strRoom, _terms(bolMine)]).strip_edges()
 
 
 ## Whose it is, and where its orders come from.

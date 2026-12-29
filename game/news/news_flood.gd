@@ -165,10 +165,10 @@ func _physics_process(fltDelta: float) -> void:
 		return
 	if not bolTold:
 		bolTold = true
-		nodPlayer.say("Flooded street: wheels crawl here, the 4WD van less. The hoverbike glides over it, and the jetski can ride it", 6.0)
-	if nodPlayer.intMode == CityPlayer.Mode.OFF_ROADER:
+		nodPlayer.say("Flooded street: wheels crawl here, off-road vehicles less. Whatever hovers glides over it, and the jetski can ride it", 6.0)
+	if nodPlayer.intMode == CityPlayer.Mode.OFF_ROADER or PlayerVehicles.is_rough(nodPlayer.intMode):
 		nodPlayer.slow_to(nodNews.resSettings.fltFloodOffRoader, FLT_DRAG * fltDelta)
 	elif CityPlayer.is_car(nodPlayer.intMode):
 		nodPlayer.slow_to(nodNews.resSettings.fltFloodCar, FLT_DRAG * fltDelta)
-	elif nodPlayer.intMode == CityPlayer.Mode.BICYCLE:
+	elif CityPlayer.is_two_wheeled(nodPlayer.intMode):
 		nodPlayer.slow_to(nodNews.resSettings.fltFloodBicycle, FLT_DRAG * fltDelta)

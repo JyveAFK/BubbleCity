@@ -12,10 +12,12 @@ const INT_PARTS: int = -2
 
 ## Credits for each vehicle, in the order of CityPlayer.Mode (on foot, bicycle, hoverbike, car, jetski,
 ## microlight, coupe, wedge, big van, 4WD van). 0: yours from the start. -1: not for sale, it has to be earned.
-## -2: what its parts cost together, from the vehicle editor; only for the last four, which are made from parts.
-@export var pckPrices: PackedInt32Array = PackedInt32Array([0, 0, -1, 600, -1, -1, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS])
+## The rest follow in the same order (PlayerVehicles).
+## -2: what its parts cost together, from the vehicle editor; only for the coupe and those after it, which are made from parts.
+@export var pckPrices: PackedInt32Array = PackedInt32Array([0, 0, -1, 600, -1, -1, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS,
+	INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS, INT_PARTS])
 ## How many more orders than its box holds each vehicle has room for, in the same order. Below 0: fewer.
-@export var pckRoom: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, -2, 3, 1])
+@export var pckRoom: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, -2, 3, 1, 0, 1, 2, 3, -1, 2, 0, 0, 0, 0, 0, 0, 0])
 ## How many loadouts each vehicle has.
 @export_range(1, 5) var intLoadouts: int = 3
 ## A shift begun on the bicycle gets orders no further off than this, metres in a straight line. The
@@ -39,17 +41,17 @@ func price(intWhich: int) -> int:
 	var intPrice: int = pckPrices[intWhich] if intWhich < pckPrices.size() else INT_EARNED
 	if intPrice != INT_PARTS:
 		return intPrice
-	if not CityPlayer.DIC_STRIPED.has(intWhich):
+	if CityPlayer.recipe_of(intWhich) == null:
 		push_warning("The %s isn't made from parts, so it needs a price of its own in %s" % [CityPlayer.STR_NAMES[intWhich], STR_PATH])
 		return INT_EARNED
-	return VehicleKit.cost(TrafficModels.recipe(CityPlayer.DIC_STRIPED[intWhich]))
+	return VehicleKit.cost(CityPlayer.recipe_of(intWhich))
 
 
 ## Whether the shop asks what this vehicle's parts cost, for the vehicle editor.
 func sells_by_parts(resRecipe: VehicleRecipe) -> bool:
-	for intWhich: int in CityPlayer.DIC_STRIPED:
-		if intWhich < pckPrices.size() and pckPrices[intWhich] == INT_PARTS \
-				and TrafficModels.recipe(CityPlayer.DIC_STRIPED[intWhich]).resource_path == resRecipe.resource_path:
+	for intWhich: int in CityPlayer.ARR_VEHICLES:
+		if intWhich < pckPrices.size() and pckPrices[intWhich] == INT_PARTS and CityPlayer.recipe_of(intWhich) != null \
+				and CityPlayer.recipe_of(intWhich).resource_path == resRecipe.resource_path:
 			return true
 	return false
 

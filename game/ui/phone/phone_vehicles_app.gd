@@ -19,6 +19,7 @@ var nodHome: CityHome
 var dicButtons: Dictionary[int, Button] = {}
 var dicNames: Dictionary[int, Label] = {}
 var dicNotes: Dictionary[int, Label] = {}
+var dicCards: Dictionary[int, PanelContainer] = {}
 var nodPlace: Label
 var nodTerms: Label
 var nodFuel: Button
@@ -52,7 +53,8 @@ func _ready() -> void:
 	for intWhich: int in CityPlayer.ARR_VEHICLES:
 		var nodRow: HBoxContainer = HBoxContainer.new()
 		nodRow.add_theme_constant_override("separation", 10)
-		_card(nodList, FLT_ROW).add_child(nodRow)
+		dicCards[intWhich] = _card(nodList, FLT_ROW)
+		dicCards[intWhich].add_child(nodRow)
 		var nodWords: VBoxContainer = VBoxContainer.new()
 		nodWords.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nodWords.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -120,6 +122,10 @@ func refresh() -> void:
 	else:
 		_refresh_away()
 	for intWhich: int in dicButtons:
+		# The cyberpunk ones are only listed once you have them, or the list would be mostly those you haven't.
+		dicCards[intWhich].visible = nodPlayer.owns(intWhich) or not PlayerVehicles.has(intWhich)
+		if not dicCards[intWhich].visible:
+			continue
 		var strWhy: String = nodPlayer.why_not(intWhich)
 		dicButtons[intWhich].disabled = strWhy != ""
 		var fltFar: float = nodPlayer.vehicle_distance(intWhich)

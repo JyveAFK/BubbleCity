@@ -1,7 +1,7 @@
 class_name KitBodies
 extends RefCounted
 ## The bodies of the vehicle kit (VehicleKit), made in code: an eighties coupe, a lifted 4WD van, a low fastback,
-## a boxy two-door, a wagon, a big van, and a wedge of a race car. Each also says where the other parts go: its mounts.
+## a boxy two-door, a wagon, a big van, and a wedge of a race car. The futuristic ones are in KitCyber. Each also says where the other parts go: its mounts.
 ##
 ## A body is a hull and a cabin, each drawn as a row of cross-sections (stations) from the nose to the tail:
 ## [z, bottom, top, half its width at the bottom, half its width at the top], metres. Facing -Z, origin on the
@@ -262,10 +262,10 @@ static func fan(objTool: SurfaceTool, arrRound: Array[Vector3], fltSide: float, 
 		flat(objTool, [arrRound[0], arrRound[intK], arrRound[intK + 1]], Vector3(fltSide, 0.0, 0.0), colIn)
 
 
-static func flat(objTool: SurfaceTool, arrThree: Array[Vector3], vc3Out: Vector3, colIn: Color) -> void:
+static func flat(objTool: SurfaceTool, arrThree: Array[Vector3], vc3Out: Vector3, colIn: Color, intPart: int = TrafficModels.Part.FIXED) -> void:
 	if (arrThree[1] - arrThree[0]).cross(arrThree[2] - arrThree[0]).dot(vc3Out) > 0.0:
 		arrThree.reverse()
 	for vc3P: Vector3 in arrThree:
 		objTool.set_color(colIn)
-		objTool.set_uv(Vector2(float(TrafficModels.Part.FIXED), 0.0))
+		objTool.set_uv(Vector2(float(intPart), 0.0))
 		objTool.add_vertex(vc3P)

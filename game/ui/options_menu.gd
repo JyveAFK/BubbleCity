@@ -85,6 +85,10 @@ func _ready() -> void:
 			_changed())
 	nodTraffic.allow_reselect = true
 	nodLeft.add_child(Ui.row("Traffic", nodTraffic))
+	nodLeft.add_child(Ui.row("Vehicles on the road", Ui.options(GameSettings.STR_VEHICLE_ERA_NAMES, GameSettings.intVehicleEra,
+		func(intIndex: int) -> void:
+			GameSettings.intVehicleEra = intIndex
+			_changed())))
 	nodLeft.add_child(Ui.row("Screen shake", Ui.options(GameSettings.STR_SHAKE_NAMES, GameSettings.intShake,
 		func(intIndex: int) -> void:
 			GameSettings.intShake = intIndex

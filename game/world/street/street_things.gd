@@ -219,7 +219,7 @@ func _physics_process(fltDelta: float) -> void:
 			_lay_down(objThing)
 			arrTumbling.remove_at(intI)
 	if resSettings.bolKnock and nodPlayer.is_driving() and nodPlayer.velocity().length() > resSettings.fltKnockSpeed:
-		_bump(nodPlayer.body().global_transform.orthonormalized(), ARR_BUMPERS[nodPlayer.intMode], nodPlayer.velocity(), fltDelta)
+		_bump(nodPlayer.body().global_transform.orthonormalized(), PlayerVehicles.half(nodPlayer.intMode) if PlayerVehicles.has(nodPlayer.intMode) else ARR_BUMPERS[nodPlayer.intMode], nodPlayer.velocity(), fltDelta)
 
 
 ## Knocks over the loose things that a vehicle at trnAt has reached.

@@ -41,7 +41,7 @@ func _ready() -> void:
 
 
 static func has_height(intMode: int) -> bool:
-	return intMode == CityPlayer.Mode.HOVERBIKE or intMode == CityPlayer.Mode.MICROLIGHT
+	return CityPlayer.is_hover(intMode) or intMode == CityPlayer.Mode.MICROLIGHT
 
 
 func _process(fltDelta: float) -> void:
@@ -59,6 +59,8 @@ func _process(fltDelta: float) -> void:
 
 ## A round number for the end of the speed dial, km/h.
 func _most() -> float:
+	if PlayerVehicles.has(intShown):
+		return PlayerVehicles.dial_most(intShown)
 	match intShown:
 		CityPlayer.Mode.BICYCLE:
 			return 40.0

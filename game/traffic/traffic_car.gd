@@ -20,6 +20,8 @@ var intKind: int = 0
 var intPaint: int = 0
 ## CarStripes.Kind.
 var intStripes: int = 0
+## Too big for the streets: it never turns off the highways.
+var bolHighwayOnly: bool = false
 var fltHalf: float = 2.2
 var fltHalfWide: float = 0.9
 ## How far behind its middle it reaches, its trailer and all. Only half its length without one.
@@ -100,6 +102,8 @@ var intNext: int = -1
 var intAfter: int = -1
 var intNextLane: int = 0
 var objTurn: TrafficGraph.Edge = null
+## It has looked, and there is nowhere for it to go on to.
+var bolRoadEnds: bool = false
 ## 1 turning right, -1 left, 0 straight on.
 var intTurns: int = 0
 ## It has the junction ahead to itself, or is in it.
@@ -147,6 +151,7 @@ func put_on(objGraph: TrafficGraph, intOnto: int, fltAt: float, fltSideways: flo
 	bolTurning = false
 	bolGoing = false
 	objTurn = null
+	bolRoadEnds = false
 	objBehind = null
 	intNext = -1
 	intAfter = -1
@@ -185,7 +190,7 @@ func pose() -> void:
 		_pull()
 
 
-## A bus, or a lorry or its trailer.
+## A bus, a big truck, or a lorry or its trailer.
 func is_long() -> bool:
 	return fltTrail > 0.0
 

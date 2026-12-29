@@ -21,11 +21,15 @@ var objNews: NewsRoads = null
 var bolCar: bool = false
 ## Off: the alleys are left out (for traffic, TrafficGraph).
 var bolAlleys: bool = true
+## On: the lanes of the villages out in the country as well (for traffic). Not the single-track roads up the mountains.
+var bolVillages: bool = false
 var fltBaseX: float = 0.0
 var fltBaseZ: float = 0.0
 ## Each road piece: [Vector2 start, Vector2 end, cost per metre, its CityCellData.Road, the district's
 ## CityCellData].
 var arrPieces: Array = []
+## The middles of the village lanes among them.
+var arrLaneMiddles: Array[Vector2i] = []
 var dicBuckets: Dictionary[Vector2i, PackedInt32Array] = {}
 ## Distances along each piece where something meets it.
 var arrCuts: Array[PackedFloat32Array] = []
@@ -62,7 +66,10 @@ func find(arrCells: Array[CityCellData], fltFromX: float, fltFromZ: float, fltTo
 
 func _add_cell(objData: CityCellData) -> void:
 	var vc2Shift: Vector2 = Vector2(objData.fltOriginX - fltBaseX, objData.fltOriginZ - fltBaseZ)
-	for objRoad: CityCellData.Road in objData.arrRoads:
+	var arrRoads: Array[CityCellData.Road] = objData.arrRoads
+	if bolVillages and not objData.arrVillageRoads.is_empty():
+		arrRoads = arrRoads + _village_lanes(objData, vc2Shift)
+	for objRoad: CityCellData.Road in arrRoads:
 		if objRoad.bolOneWay or objRoad.length() < 0.5:
 			continue
 		if not bolAlleys and objRoad.intClass == CityCellData.RoadClass.ALLEY:
@@ -81,6 +88,23 @@ func _add_cell(objData: CityCellData) -> void:
 			if not pckIn.has(intIndex):
 				pckIn.append(intIndex)
 				dicBuckets[vc2iKey] = pckIn
+
+
+## The lanes of a district's villages that two cars can pass each other on. Each is whole in every district it reaches, so the
+## ones that came with another are left out.
+func _village_lanes(objData: CityCellData, vc2Shift: Vector2) -> Array[CityCellData.Road]:
+	var arrOut: Array[CityCellData.Road] = []
+	for objRoad: CityCellData.Road in objData.arrVillageRoads:
+		if objRoad.intClass != CityCellData.RoadClass.STREET or not is_equal_approx(objRoad.fltWidth, CityVillages.FLT_LANE_WIDTH):
+			continue
+		var vc2iMiddle: Vector2i = Vector2i(((objRoad.vc2A + objRoad.vc2B) * 0.5 + vc2Shift).round())
+		var bolNew: bool = true
+		for vc2iOther: Vector2i in arrLaneMiddles:
+			bolNew = bolNew and Vector2(vc2iOther - vc2iMiddle).length() > 2.0
+		if bolNew:
+			arrLaneMiddles.append(vc2iMiddle)
+			arrOut.append(objRoad)
+	return arrOut
 
 
 static func _bucket(vc2P: Vector2) -> Vector2i:

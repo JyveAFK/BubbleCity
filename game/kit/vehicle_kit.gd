@@ -1,7 +1,7 @@
 class_name VehicleKit
 extends RefCounted
 ## Puts vehicles together from the parts of the kit: a VehicleRecipe says which body, wheels and other parts, and each
-## body has mounts, named spots where they go. The bodies are in KitBodies, the rest in KitParts, and any of them can be
+## body has mounts, named spots where they go. The bodies are in KitBodies, KitCyber, KitCraft and KitCyberBikes, the rest in KitParts, and any of them can be
 ## your own model (OwnModels: ids "kit/body_coupe", "kit/wheel_road"...). How to make your own: docs/OWN_MODELS.md.
 ##
 ## What a part costs is in KitCosts, and a vehicle's total is cost() here. Which vehicles and parts there are: KitLibrary.
@@ -12,7 +12,7 @@ const STR_ID: String = "kit/"
 const STR_BODY: String = "body_"
 ## In your own body, empties with this in front are the mounts: "Mount_Engine".
 const STR_MOUNT: String = "Mount_"
-const STR_MOUNTS: String = "Hood,Engine,Roof,Roof_Front,Rack,Back_Window,Porthole,Wing,Side,Bumper_Front,Bumper_Back,Mirror,Lamp,Tail,Indicator_Front,Indicator_Back,Sign,Nose,Seat,Bars,Exhaust,Glow,Pad_Front,Pad_Back,Sail,Propeller"
+const STR_MOUNTS: String = "Hood,Engine,Roof,Roof_Front,Rack,Back_Window,Porthole,Wing,Side,Bumper_Front,Bumper_Back,Mirror,Lamp,Tail,Indicator_Front,Indicator_Back,Sign,Nose,Seat,Bars,Exhaust,Glow,Pad_Front,Pad_Back,Sail,Propeller,Antenna,Bed,Cage,Fin,Tank"
 ## The axles, front to back, for up to eight wheels. A motorbike's have no "_R" and "_L".
 const STR_AXLES: Array[String] = ["Wheel_Front", "Wheel_Mid", "Wheel_Mid2", "Wheel_Back"]
 
@@ -116,7 +116,7 @@ static func wheels(resRecipe: VehicleRecipe, matCar: Material) -> Array[Array]:
 	return arrOut
 
 
-## Its width, height and length, metres. The width is without the mirrors and what else sticks out.
+## Its width, height and length, metres. The width is without the mirrors and what else sticks out, the height without antennas.
 static func size(resRecipe: VehicleRecipe) -> Vector3:
 	if not dicSizes.has(resRecipe):
 		dicSizes[resRecipe] = measure(resRecipe)
@@ -125,12 +125,18 @@ static func size(resRecipe: VehicleRecipe) -> Vector3:
 
 ## The same, measured now: for one that is being changed.
 static func measure(resRecipe: VehicleRecipe) -> Vector3:
-	var aabbAll: AABB = mesh(resRecipe, null).get_aabb()
+	var aabbAll: AABB = AABB()
+	for arrPiece: Array in pieces(resRecipe, null):
+		var bolThin: bool = arrPiece[0] >= 0 and resRecipe.arrFittings[arrPiece[0]].strPart.begins_with("antenna")
+		if not bolThin:
+			var aabbPiece: AABB = (arrPiece[2] as Transform3D) * (arrPiece[1] as ArrayMesh).get_aabb()
+			aabbAll = aabbPiece if aabbAll.size == Vector3.ZERO else aabbAll.merge(aabbPiece)
 	var fltHalf: float = 0.0
 	var mshBody: ArrayMesh = part(STR_BODY + resRecipe.strBody, null)
 	if mshBody != null:
 		fltHalf = mshBody.get_aabb().size.x * 0.5
 	for arrWheel: Array in wheels(resRecipe, null):
+		aabbAll = aabbAll.merge(Transform3D(Basis.IDENTITY, arrWheel[1]) * (arrWheel[2] as ArrayMesh).get_aabb())
 		fltHalf = maxf(fltHalf, absf((arrWheel[1] as Vector3).x) + (arrWheel[2] as ArrayMesh).get_aabb().size.x * 0.5)
 	return Vector3(fltHalf * 2.0, aabbAll.end.y, maxf(aabbAll.end.z, -aabbAll.position.z) * 2.0)
 
@@ -188,25 +194,30 @@ static func _warn(strText: String) -> void:
 
 ## The kit's own part, or null if there is none by this name.
 static func kit_part(strPart: String) -> ArrayMesh:
-	if strPart.begins_with(STR_BODY) and KitBodies.DIC_SHAPES.has(strPart.trim_prefix(STR_BODY)):
+	var strBody: String = strPart.trim_prefix(STR_BODY) if strPart.begins_with(STR_BODY) else ""
+	if KitBodies.DIC_SHAPES.has(strBody) or KitCyber.DIC_SHAPES.has(strBody) or KitCyberBikes.DIC_SHAPES.has(strBody):
 		var objTool: SurfaceTool = SurfaceTool.new()
 		objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		objTool.set_smooth_group(-1)
-		KitBodies.build(objTool, strPart.trim_prefix(STR_BODY))
+		if KitBodies.DIC_SHAPES.has(strBody):
+			KitBodies.build(objTool, strBody)
+		elif KitCyber.DIC_SHAPES.has(strBody):
+			KitCyber.build(objTool, strBody)
+		else:
+			KitCyber.add_shapes(objTool, KitCyberBikes.DIC_SHAPES[strBody])
 		objTool.generate_normals()
 		return objTool.commit()
-	if strPart.begins_with(STR_BODY) and KitCraft.DIC_MOUNTS.has(strPart.trim_prefix(STR_BODY)):
-		return KitCraft.make(strPart.trim_prefix(STR_BODY))
+	if KitCraft.DIC_MOUNTS.has(strBody):
+		return KitCraft.make(strBody)
 	return KitParts.make(strPart)
 
 
 ## Every part there is in the kit, bodies first.
 static func part_names() -> PackedStringArray:
 	var pckOut: PackedStringArray = PackedStringArray()
-	for strBody: String in KitBodies.DIC_SHAPES:
-		pckOut.append(STR_BODY + strBody)
-	for strBody: String in KitCraft.DIC_MOUNTS:
-		pckOut.append(STR_BODY + strBody)
+	for dicBodies: Dictionary in [KitBodies.DIC_SHAPES, KitCyber.DIC_SHAPES, KitCraft.DIC_MOUNTS, KitCyberBikes.DIC_SHAPES]:
+		for strBody: String in dicBodies:
+			pckOut.append(STR_BODY + strBody)
 	pckOut.append_array(KitParts.names())
 	return pckOut
 
@@ -216,8 +227,12 @@ static func mounts(strBody: String) -> Dictionary[String, Transform3D]:
 	var dicOut: Dictionary[String, Transform3D] = {}
 	if KitBodies.DIC_SHAPES.has(strBody):
 		dicOut = KitBodies.mounts(strBody)
+	elif KitCyber.DIC_SHAPES.has(strBody):
+		dicOut = KitCyber.mounts(strBody)
 	elif KitCraft.DIC_MOUNTS.has(strBody):
 		dicOut = KitCraft.mounts(strBody)
+	elif KitCyberBikes.DIC_SHAPES.has(strBody):
+		dicOut = KitCyberBikes.mounts(strBody)
 	var nodOwn: Node3D = ModelOverride.instantiate_override(STR_ID + STR_BODY + strBody)
 	if nodOwn == null:
 		return dicOut
