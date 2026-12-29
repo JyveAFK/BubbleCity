@@ -1272,7 +1272,8 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 - **Getting in**: the gates are 2.6 m wide between stone piers. A bicycle or hoverbike rides in, a car or van doesn't.
   Nothing stands or parks in front of them.
 - **Orders**: tombs, chapel and mausoleum are addresses of the Undead ("Tomb 12, ..."). With one mausoleum among dozens of
-  doors, it seldom orders. Missions leave these doors out, as a lent vehicle may not fit.
+  doors, it seldom orders. Missions leave these doors out, as a lent vehicle may not fit, but for those that go to a
+  graveyard on purpose (`Mission.Where.GRAVEYARD`): see "The mausoleum (as built)".
 - **Mist** is the vents' steam, slow, wide and low (`StreetModels.DIC_MIST`), so browsers have no new shader to prepare. How
   much: `StreetSettings.fltMist` (0 for none); headstones: `fltGraves`. Both are lowered on the web and phones.
 - **Maps and Find nearest** show and find them; Find nearest goes to the main gate. Its list now runs from A to Z.
@@ -1674,6 +1675,19 @@ Jyve's go 2026-12-29 for stage 4 of the vehicle plan; tested in Godot in the clo
 - **The hearse** can't be bought. Black, with the Undead's chequers and a warm glow under the back windows. It has 55 units of room and is a warm box all by itself: pizzas cool at 15% of the usual speed in it (`VehicleRecipe.fltCooling`), times what your
   box does. 101 km/h, 141 with boost. It is not in the traffic.
 - **Lent, not earned**: a vehicle that goes back is in nobody's colours again, also in a saved game (`CourierKit.unpaint`).
+
+### The mausoleum (as built)
+
+Jyve's go 2026-12-29; tested in Godot in the cloud. The story, numbers and words are Claude's picks. `game/missions/list/deathday.tres`, **the Countess's deathday**:
+
+- **When**: by phone, 10 pm to 5 am, once the Undead trust you (30 of 50), a third as often as the hearse's wake. It can come again.
+- **What**: four pizzas from your pizza place to the nearest graveyard that has a mausoleum. Her three guests in the tombs eat first, then the Countess in the mausoleum. At the mausoleum too early, you are
+  told that it comes last. All four have to get there, at least 60% whole.
+- **The way in**: cars don't fit through the gates, so the Undead lend a hoverbike. It is not an earned one, and anything else counts too: a bicycle, or leaving the car outside and walking.
+- **Time**: 12 m/s over 1.4 times the straight line, plus 90 s and 25 s a stop: about 7 minutes for 2 km. Graveyards were 0.1 to 4.3 km from 16 spots tried on each map. With none within 6 km
+  (`fltGraveyardFar`) it doesn't come.
+- **Pays** 50 each, 300 at the end and 6 more standing with the Undead.
+- **In the mission editor**: "Take it to" has "Tombs in a graveyard, its mausoleum last"; with one place it is only the mausoleum.
 
 ### The mission editor (as built)
 
