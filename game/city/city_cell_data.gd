@@ -434,6 +434,8 @@ var arrRural: Array[RuralBuilding] = []
 var arrVillageRoads: Array[Road] = []
 ## The roads between villages and the farm tracks near this cell (CityCountryRoads): whole, for keeping clear of them.
 var arrWays: Array[CityCountryRoads.Way] = []
+## What stands on its leftover corners, only while it is meshed.
+var arrKiosks: Array[CityKiosks.Shop] = []
 ## Its fields, only while it is meshed.
 var objFields: CityFields = null
 ## Garages (CityGarages): fuel and repairs.

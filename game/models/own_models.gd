@@ -174,7 +174,7 @@ static func traffic(intKind: int, matCar: Material, matPool: Material, mshSlot: 
 	if mshSlot != null:
 		return mshSlot
 	if TrafficModels.has_recipe(intKind):
-		var mshKit: ArrayMesh = VehicleKit.mesh(TrafficModels.recipe(intKind), matCar)
+		var mshKit: ArrayMesh = VehicleKit.mesh(TrafficModels.recipe(intKind), matCar, true)
 		TrafficModels.add_pool(mshKit, intKind)
 		mshKit.surface_set_material(mshKit.get_surface_count() - 1, matPool)
 		return mshKit

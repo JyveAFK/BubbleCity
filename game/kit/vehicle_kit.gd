@@ -19,6 +19,9 @@ const STR_AXLES: Array[String] = ["Wheel_Front", "Wheel_Mid", "Wheel_Mid2", "Whe
 ## On the microlight the sail stays put while all below it swings, and the propeller turns.
 enum Moves { ALL, STILL, SAIL, PROPELLER }
 
+## Added to TrafficModels.Part on wheels that traffic.gdshader turns, once for each turn they make while the vehicle's largest makes one.
+const FLT_WHEEL: float = 20.0
+
 const TRN_MIRROR: Transform3D = Transform3D(Basis(Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0)), Vector3.ZERO)
 
 ## Measured once for each recipe.
@@ -29,11 +32,41 @@ static var dicWarned: Dictionary[String, bool] = {}
 # ---------------------------------------------------------------- whole vehicles
 
 ## A vehicle as one mesh: a surface with matCar (TrafficDraw.make_car_material), and one for each material of your own parts.
-static func mesh(resRecipe: VehicleRecipe, matCar: Material) -> ArrayMesh:
+## bolRolling: its wheels are to turn (TrafficDraw). Only what is drawn with matCar does.
+static func mesh(resRecipe: VehicleRecipe, matCar: Material, bolRolling: bool = false) -> ArrayMesh:
 	var arrAll: Array[ArrayMesh] = [body(resRecipe, matCar)]
 	for arrWheel: Array in wheels(resRecipe, matCar):
+		if bolRolling:
+			_note_wheel(arrWheel[2], roundf(largest_wheel(resRecipe) / maxf((arrWheel[1] as Vector3).y, 0.01)))
 		arrAll.append(moved(arrWheel[2], Transform3D(Basis.IDENTITY, arrWheel[1])))
 	return joined(arrAll)
+
+
+## Marks a wheel made round its hub, the origin, for traffic.gdshader to turn it fltTimes for each turn of the largest: UV.x, and the way from the
+## hub in UV.y and UV2. A whole number of times, so that nothing jumps when the largest has gone round.
+static func _note_wheel(mshWheel: ArrayMesh, fltTimes: float) -> void:
+	for intI: int in range(mshWheel.get_surface_count() - 1, -1, -1):
+		if not OwnModels.is_car_surface(mshWheel, intI):
+			continue
+		var arrData: Array = mshWheel.surface_get_arrays(intI)
+		var matUsed: Material = mshWheel.surface_get_material(intI)
+		var pckPoints: PackedVector3Array = arrData[Mesh.ARRAY_VERTEX]
+		var pckParts: PackedVector2Array = arrData[Mesh.ARRAY_TEX_UV]
+		var pckSpots: PackedVector2Array = PackedVector2Array()
+		pckSpots.resize(pckPoints.size())
+		for intV: int in range(pckPoints.size()):
+			pckParts[intV] = Vector2(pckParts[intV].x + FLT_WHEEL * fltTimes, pckPoints[intV].x)
+			pckSpots[intV] = Vector2(pckPoints[intV].y, pckPoints[intV].z)
+		arrData[Mesh.ARRAY_TEX_UV] = pckParts
+		arrData[Mesh.ARRAY_TEX_UV2] = pckSpots
+		mshWheel.surface_remove(intI)
+		mshWheel.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrData)
+		mshWheel.surface_set_material(mshWheel.get_surface_count() - 1, matUsed)
+
+
+## The radius of its largest wheels, metres, or 0 if it has none.
+static func largest_wheel(resRecipe: VehicleRecipe) -> float:
+	return maxf(resRecipe.fltWheelRadius, resRecipe.fltBackRadius) if resRecipe.strWheel != "" else 0.0
 
 
 ## All of it but the wheels, or only what moves together in it (Moves).

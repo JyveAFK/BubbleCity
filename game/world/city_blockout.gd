@@ -78,6 +78,7 @@ static func build(objData: CityCellData) -> Dictionary:
 	_build_debug(objData, dicBuilders["debug"])
 	if objData.bolBuilt:
 		CityStreets.build(objData, dicBuilders)
+		CityKiosks.plan(objData)
 		_build_blocks(objData, dicBuilders["slabs"], dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"],
 			dicBuilders["collision"])
 		CityShoreWaysMesh.build(objData, dicBuilders)
@@ -106,6 +107,7 @@ static func build(objData: CityCellData) -> Dictionary:
 	objData.pckStreetSolid = objSolid.pckVerts
 	CityClutter.sort_out(objData, objInstances)
 	objData.objFields = null
+	objData.arrKiosks.clear()
 	objData.objTops = SkyTops.gather(objData, dicBuilders)
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
@@ -245,8 +247,11 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 			if objLot.intType == CityCellData.LotType.HOUSE:
 				CityHomesMesh.build(objData, objLot, objSlabs, objLow, objDetails, objCol)
 				continue
+			if CityKiosks.is_one(objLot):
+				continue # Below, all together.
 			var objOut: CityMeshBuilder = objTall if objLot.fltHeight >= FLT_TALL else objLow
 			CityBuildings.building(objData, objLot, objOut, objDetails, objCol)
+	CityKioskMesh.build(objData, objLow, objDetails, objCol)
 	CityCrossingMesh.build(objData, objLow, objTall, objDetails, objCol)
 	CityGarageMesh.build(objData, objLow, objDetails, objCol)
 

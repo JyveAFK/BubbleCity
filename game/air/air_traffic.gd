@@ -1,7 +1,7 @@
 class_name AirTraffic
 extends Node3D
-## The everyday traffic in the air: personal craft and taxis from roof to roof between the towers, larger craft over the roofs, and rocket
-## couriers high above them. How many and how they fly: game/air/air_settings.tres (AirSettings).
+## The traffic in the air: personal craft and taxis from roof to roof between the towers, larger craft over the roofs, rocket couriers high above
+## them, police and private security that hover with their searchlights (AirSearch), ambulances, and limos, some with an escort. How many and how they fly: game/air/air_settings.tres (AirSettings).
 ##
 ## Craft only exist round the camera. Each flight is worked out in full on a worker thread (AirPlan) from a map of how high things stand
 ## (SkyMap, made on another from the districts' SkyTops), so a craft in the air costs next to nothing. AirDraw draws them.
@@ -34,6 +34,7 @@ var nodStreamer: CityStreamer
 var nodPlayer: CityPlayer
 var nodTraffic: CityTraffic
 var nodDraw: AirDraw
+var nodSearch: AirSearch
 var intSeed: int = 0
 
 var arrCraft: Array[AirCraft] = []
@@ -79,6 +80,10 @@ func setup(resSettingsIn: AirSettings, nodOriginIn: CityOrigin, nodCameraIn: Cam
 	nodDraw.name = "Draw"
 	add_child(nodDraw)
 	nodDraw.setup(self, nodTraffic.nodDraw.matCar)
+	nodSearch = AirSearch.new()
+	nodSearch.name = "Search"
+	add_child(nodSearch)
+	nodSearch.setup(self)
 
 
 func _process(fltDelta: float) -> void:
@@ -100,6 +105,7 @@ func _process(fltDelta: float) -> void:
 		if objCraft.bolGone:
 			arrCraft.remove_at(intI)
 	nodDraw.finish(fltDelta)
+	nodSearch.finish()
 
 
 func _exit_tree() -> void:
@@ -210,12 +216,22 @@ func _make_map(arrTops: Array[SkyTops], arrPads: Array[RoofPads.Pad], vc3iMiddle
 func _wanted(intKind: int) -> int:
 	var resKind: AirKind = resSettings.arrKinds[intKind]
 	var fltMany: float = float(resKind.intCount) * share()
-	if resKind.intRoute == AirKind.Route.ROOFS:
+	if resKind.starts_on_roof():
 		# Never more than the roofs here have room for.
-		return mini(roundi(fltMany), floori(float(objMap.arrLow.size()) * 0.3))
+		return mini(roundi(fltMany), floori(float(pads_for(resKind).size()) * 0.3))
 	# Over open country there are fewer, but not none.
 	fltMany *= lerpf(0.3, 1.0, clampf(objMap.fltBuilt * 1.5, 0.0, 1.0))
 	return ceili(fltMany - 0.3)
+
+
+## The pads a kind can land on.
+func pads_for(resKind: AirKind) -> Array[RoofPads.Pad]:
+	match resKind.intRoute:
+		AirKind.Route.ROOFS:
+			return objMap.arrLow
+		AirKind.Route.CORPORATE:
+			return objMap.arrCorporate
+	return objMap.arrTowers
 
 
 ## Finds one thing to do: the way on for a craft that nears the map's edge, a new flight for one on a roof, a craft more or less.
@@ -224,7 +240,7 @@ func _look_round() -> void:
 	pckCount.resize(resSettings.arrKinds.size())
 	var objReady: AirCraft = null
 	for objCraft: AirCraft in arrCraft:
-		if objCraft.bolLeaving:
+		if objCraft.bolLeaving or objCraft.objLead != null:
 			continue
 		pckCount[objCraft.intKind] += 1
 		if objCraft.objFlight == null:
@@ -239,7 +255,7 @@ func _look_round() -> void:
 		if intMore < 0:
 			_send_away(intKind)
 		elif intMore > 0 and not nodDraw.designs_of(intKind).is_empty() and (objReady == null or _objDice.randf() < 0.4):
-			if resSettings.arrKinds[intKind].intRoute != AirKind.Route.ROOFS:
+			if not resSettings.arrKinds[intKind].starts_on_roof():
 				_plan(intKind, null)
 				return
 			_put_on_roof(intKind)
@@ -252,7 +268,7 @@ func _send_away(intKind: int) -> void:
 	var objFurthest: AirCraft = null
 	var fltFurthest: float = -1.0
 	for objCraft: AirCraft in arrCraft:
-		if objCraft.intKind == intKind and not objCraft.bolLeaving:
+		if objCraft.intKind == intKind and not objCraft.bolLeaving and objCraft.objLead == null:
 			var fltFar: float = _distance(objCraft) + (300.0 if objCraft.objFlight == null else 0.0)
 			if fltFar > fltFurthest:
 				fltFurthest = fltFar
@@ -272,7 +288,7 @@ func _new_craft(intKind: int) -> AirCraft:
 
 ## A new craft on a free roof, not too near you. It leaves soon.
 func _put_on_roof(intKind: int) -> void:
-	var arrFree: Array[RoofPads.Pad] = _free_pads(objMap.arrLow)
+	var arrFree: Array[RoofPads.Pad] = _free_pads(pads_for(resSettings.arrKinds[intKind]))
 	var fltBest: float = INF
 	var objBest: RoofPads.Pad = null
 	for intTry: int in range(mini(arrFree.size(), 8)):
@@ -285,6 +301,7 @@ func _put_on_roof(intKind: int) -> void:
 		return
 	var objNew: AirCraft = _new_craft(intKind)
 	objNew.stand_on(objBest, _objDice.randf() * TAU)
+	objNew.bolEscorted = _objDice.randf() < resSettings.arrKinds[intKind].fltEscorted
 	objNew.fltUntil = fltClock + (0.0 if _is_first() and _objDice.randf() < 0.8 else _objDice.randf_range(1.0, resSettings.arrKinds[intKind].vc2Wait.y))
 
 
@@ -306,7 +323,7 @@ func _plan(intKind: int, objCraft: AirCraft) -> void:
 	_objPlan.objMap = objMap
 	_objPlan.resKind = resSettings.arrKinds[intKind]
 	_objPlan.intSeed = _objDice.randi()
-	_objPlan.arrFree = _free_pads(objMap.arrLow if _objPlan.resKind.intRoute == AirKind.Route.ROOFS else objMap.arrTowers)
+	_objPlan.arrFree = _free_pads(pads_for(_objPlan.resKind))
 	_objPlan.fltYouX = camera_x()
 	_objPlan.fltYouZ = camera_z()
 	_objPlan.fltNow = fltClock + 0.3
@@ -319,8 +336,16 @@ func _plan(intKind: int, objCraft: AirCraft) -> void:
 		else:
 			_objPlan.objFrom = objCraft.objPad
 			_objPlan.fltFacing = objCraft.fltFacing
+			_plan_escorts(objCraft)
+	if _objPlan.resKind.intRole == FlyerRoles.Role.POLICE:
+		for objClosure: NewsClosure in NewsRoads.current().arrClosures:
+			_objPlan.arrWatch.append(Vector2(objClosure.fltX, objClosure.fltZ))
 	for objOther: AirCraft in arrCraft:
-		if objOther != objCraft and objOther.objFlight != null and not objOther.bolLeaving:
+		if objOther != objCraft and not objOther.bolLeaving:
+			for objPad: RoofPads.Pad in objOther.pads():
+				if objPad.bolAir:
+					_objPlan.arrTaken.append(objPad)
+		if objOther != objCraft and objOther.objFlight != null and not objOther.bolLeaving and (objCraft == null or objOther.objLead != objCraft):
 			_objPlan.arrOthers.append([objOther.objFlight, objOther.fltStart])
 			if objOther.objNext != null:
 				_objPlan.arrOthers.append([objOther.objNext, objOther.fltStart + objOther.objFlight.seconds()])
@@ -329,6 +354,25 @@ func _plan(intKind: int, objCraft: AirCraft) -> void:
 	_objPlanFor = objCraft
 	_intPlanKind = intKind
 	_intPlanTask = WorkerThreadPool.add_task(_objPlan.run, false, "Plan a flight")
+
+
+## A limo that is to have an escort gets one with its first flight. The two go along on each from then on.
+func _plan_escorts(objCraft: AirCraft) -> void:
+	objCraft.arrEscorts = objCraft.arrEscorts.filter(func(objOne: AirCraft) -> bool: return not objOne.bolLeaving)
+	for objEscort: AirCraft in objCraft.arrEscorts:
+		_objPlan.arrEscortsAt.append([objEscort.fltBaseX + objEscort.trnAt.origin.x, objEscort.fltBaseZ + objEscort.trnAt.origin.z, objEscort.trnAt.origin.y,
+			objEscort.trnAt.basis.get_euler().y])
+	_objPlan.intEscorts = objCraft.arrEscorts.size()
+	if objCraft.bolEscorted and objCraft.arrEscorts.is_empty() and _escort_kind() >= 0:
+		_objPlan.intEscorts = 2
+
+
+## Private security's number among the kinds, or -1 if there is none yet.
+func _escort_kind() -> int:
+	for intKind: int in range(resSettings.arrKinds.size()):
+		if resSettings.arrKinds[intKind].intRole == FlyerRoles.Role.SECURITY and not nodDraw.designs_of(intKind).is_empty():
+			return intKind
+	return -1
 
 
 func _take_plan() -> void:
@@ -357,13 +401,29 @@ func _take_plan() -> void:
 			objCraft.objNext = objPlan.objFlight
 		else:
 			objCraft.fly(objPlan.objFlight, objPlan.fltStart)
+			_fly_escorts(objCraft, objPlan)
+
+
+func _fly_escorts(objCraft: AirCraft, objPlan: AirPlan) -> void:
+	for intI: int in range(objPlan.arrEscortFlights.size()):
+		if intI >= objCraft.arrEscorts.size():
+			var objNew: AirCraft = _new_craft(_escort_kind())
+			if intI > 0:
+				objNew.intDesign = objCraft.arrEscorts[0].intDesign # A pair.
+			objNew.objLead = objCraft
+			objNew.fltSpin = 1.0
+			objCraft.arrEscorts.append(objNew)
+		objCraft.arrEscorts[intI].fly(objPlan.arrEscortFlights[intI], objPlan.fltStart)
 
 
 # ---------------------------------------------------------------- each frame
 
 func _move(objCraft: AirCraft, fltDelta: float) -> void:
 	var fltTrail: float = 0.0
-	var bolBlades: bool = false
+	var bolBlades: bool = objCraft.is_hovering(fltClock)
+	objCraft.fltSway = move_toward(objCraft.fltSway, 1.0 if bolBlades else 0.0, fltDelta / 4.0)
+	if objCraft.objLead != null and objCraft.objLead.bolLeaving:
+		objCraft.bolLeaving = true
 	if objCraft.objFlight != null:
 		var fltTime: float = fltClock - objCraft.fltStart
 		# Over a pad with you on it, it waits in the air.
@@ -376,13 +436,13 @@ func _move(objCraft: AirCraft, fltDelta: float) -> void:
 			fltTime -= fltLong
 			fltLong = objCraft.objFlight.seconds()
 		objCraft.trnAt = objCraft.objFlight.placed(clampf(fltTime, 0.0, fltLong))
-		bolBlades = fltTime > -2.5
+		bolBlades = bolBlades or fltTime > -2.5 or (objCraft.objPad != null and objCraft.objPad.bolAir) or objCraft.objLead != null
 		if resSettings.arrKinds[objCraft.intKind].intRoute == AirKind.Route.STRAIGHT and fltTime > 0.0 and fltTime < fltLong:
 			var fltFast: float = objCraft.objFlight.at(fltTime + 0.1).distance_to(objCraft.trnAt.origin) * 10.0
 			fltTrail = clampf(fltFast / resSettings.arrKinds[objCraft.intKind].fltSpeed, 0.0, 1.0)
 		if objCraft.objPad != null and fltTime > 6.0:
 			objCraft.objPad = null # Out of the way for the next one.
-		if fltTime >= fltLong:
+		if fltTime >= fltLong and objCraft.objLead == null:
 			if objCraft.objFlight.objTo != null:
 				var resKind: AirKind = resSettings.arrKinds[objCraft.intKind]
 				objCraft.stand_on(objCraft.objFlight.objTo, objCraft.objFlight.pckTurn[-1].y)
@@ -395,11 +455,15 @@ func _move(objCraft: AirCraft, fltDelta: float) -> void:
 				objCraft.bolLeaving = true
 	if not objCraft.bolLeaving and (_distance(objCraft) > reach() + FLT_BEYOND or (objCraft.fltUntil == INF and _distance(objCraft) > 250.0)):
 		objCraft.bolLeaving = true
+	# An ambulance has its hatch open for as long as it stands there.
+	var bolOpen: bool = objCraft.objFlight == null and objCraft.objPad != null and not objCraft.objPad.bolAir and objCraft.fltUntil - fltClock > 4.0
+	objCraft.fltHatch = move_toward(objCraft.fltHatch, 1.0 if bolOpen else 0.0, fltDelta / 2.5)
 	objCraft.fltShown = move_toward(objCraft.fltShown, 0.0 if objCraft.bolLeaving else 1.0, fltDelta / FLT_FADE)
 	objCraft.bolGone = objCraft.bolLeaving and objCraft.fltShown <= 0.0
 	objCraft.fltSpin = move_toward(objCraft.fltSpin, 1.0 if bolBlades else 0.0, fltDelta * 0.4)
 	objCraft.fltBlades = fposmod(objCraft.fltBlades + objCraft.fltSpin * resSettings.fltBladeTurns * fltDelta, 1.0)
 	nodDraw.show_craft(objCraft, fltTrail)
+	nodSearch.show_craft(objCraft)
 
 
 func _distance(objCraft: AirCraft) -> float:

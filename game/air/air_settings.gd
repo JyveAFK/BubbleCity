@@ -1,6 +1,6 @@
 class_name AirSettings
 extends Resource
-## The everyday traffic in the air: which kinds of craft fly over the city, how many and how. The values in use are in
+## The traffic in the air: which kinds of craft fly over the city, how many and how. The values in use are in
 ## game/air/air_settings.tres: open it in the inspector.
 
 const STR_PATH: String = "res://game/air/air_settings.tres"

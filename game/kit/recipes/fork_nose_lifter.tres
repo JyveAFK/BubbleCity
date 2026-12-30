@@ -30,13 +30,8 @@ strMount = "Lift_Back"
 
 [sub_resource type="Resource" id="Resource_mp8u5"]
 script = ExtResource("1_6oqnj")
-strPart = "gear_foot"
-strMount = "Gear_Front"
-
-[sub_resource type="Resource" id="Resource_cb0yj"]
-script = ExtResource("1_6oqnj")
-strPart = "gear_foot"
-strMount = "Gear_Back"
+strPart = "gear_skid"
+strMount = "Skid"
 
 [sub_resource type="Resource" id="Resource_mctlw"]
 script = ExtResource("1_6oqnj")
@@ -72,7 +67,7 @@ strMount = "Antenna"
 script = ExtResource("2_cl41m")
 strName = "fork nose lifter"
 strBody = "fork_nose"
-arrFittings = Array[ExtResource("1_6oqnj")]([SubResource("Resource_dqcin"), SubResource("Resource_tudbv"), SubResource("Resource_k3c3l"), SubResource("Resource_51e3l"), SubResource("Resource_ufpqj"), SubResource("Resource_mp8u5"), SubResource("Resource_cb0yj"), SubResource("Resource_mctlw"), SubResource("Resource_jfivn"), SubResource("Resource_xbxtg"), SubResource("Resource_741ih"), SubResource("Resource_ytdag"), SubResource("Resource_o8bxe")])
+arrFittings = Array[ExtResource("1_6oqnj")]([SubResource("Resource_dqcin"), SubResource("Resource_tudbv"), SubResource("Resource_k3c3l"), SubResource("Resource_51e3l"), SubResource("Resource_ufpqj"), SubResource("Resource_mp8u5"), SubResource("Resource_mctlw"), SubResource("Resource_jfivn"), SubResource("Resource_xbxtg"), SubResource("Resource_741ih"), SubResource("Resource_ytdag"), SubResource("Resource_o8bxe")])
 intDrive = 6
 intCarries = 300
 intRole = 3

@@ -15,13 +15,8 @@ strMount = "Tip"
 
 [sub_resource type="Resource" id="Resource_6yfxs"]
 script = ExtResource("1_h15ns")
-strPart = "gear_leg"
-strMount = "Gear_Front"
-
-[sub_resource type="Resource" id="Resource_66lh6"]
-script = ExtResource("1_h15ns")
-strPart = "gear_leg"
-strMount = "Gear_Back"
+strPart = "gear_skid"
+strMount = "Skid"
 
 [sub_resource type="Resource" id="Resource_uwegt"]
 script = ExtResource("1_h15ns")
@@ -67,7 +62,7 @@ strMount = "Hardpoint"
 script = ExtResource("2_usd7s")
 strName = "security fan carrier"
 strBody = "air_apc"
-arrFittings = Array[ExtResource("1_h15ns")]([SubResource("Resource_wubyj"), SubResource("Resource_e828q"), SubResource("Resource_6yfxs"), SubResource("Resource_66lh6"), SubResource("Resource_uwegt"), SubResource("Resource_ipb01"), SubResource("Resource_bvaog"), SubResource("Resource_dpuv1"), SubResource("Resource_to5wo"), SubResource("Resource_adw4u"), SubResource("Resource_v2t8h"), SubResource("Resource_gtdnt")])
+arrFittings = Array[ExtResource("1_h15ns")]([SubResource("Resource_wubyj"), SubResource("Resource_e828q"), SubResource("Resource_6yfxs"), SubResource("Resource_uwegt"), SubResource("Resource_ipb01"), SubResource("Resource_bvaog"), SubResource("Resource_dpuv1"), SubResource("Resource_to5wo"), SubResource("Resource_adw4u"), SubResource("Resource_v2t8h"), SubResource("Resource_gtdnt")])
 intDrive = 6
 intCarries = 60
 intRole = 5
