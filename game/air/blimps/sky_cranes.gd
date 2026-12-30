@@ -94,6 +94,7 @@ func _look_round() -> void:
 
 ## A crane with a few stacks of a district to work on, or null if there is no room round the one picked.
 func _place_in(objData: CityCellData, fltNearest: float) -> SkyCrane:
+	@warning_ignore("integer_division")
 	var intStacks: int = objData.pckStacks.size() / CityCellData.INT_STACK
 	var intMid: int = (_objDice.randi() % intStacks) * CityCellData.INT_STACK
 	var objNew: SkyCrane = SkyCrane.new()

@@ -324,6 +324,7 @@ func _draw_text(objData: CityCellData, strText: String) -> void:
 	var intScale: int = 2 if intSize >= 1024 else 1
 	var intW: int = strText.length() * 4 * intScale
 	var vc2Centre: Vector2 = _pixel(objData, objData.vc2Site)
+	@warning_ignore("integer_division")
 	var intLeft: int = floori(vc2Centre.x) - intW / 2
 	var intTop: int = floori(vc2Centre.y) - 3 * intScale
 	var rctBack: Rect2i = Rect2i(intLeft - intScale, intTop - intScale, intW + intScale, 7 * intScale).intersection(Rect2i(0, 0, intSize, intSize))
@@ -336,6 +337,7 @@ func _draw_text(objData: CityCellData, strText: String) -> void:
 			if strBits[intBit] != "1":
 				continue
 			var intX: int = intLeft + (intC * 4 + intBit % 3) * intScale
+			@warning_ignore("integer_division")
 			var intY: int = intTop + (intBit / 3) * intScale
 			var rctDot: Rect2i = Rect2i(intX, intY, intScale, intScale).intersection(Rect2i(0, 0, intSize, intSize))
 			if rctDot.size.x > 0 and rctDot.size.y > 0:

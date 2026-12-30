@@ -325,6 +325,7 @@ func _fly(objOut: Massive, pckRing: PackedVector2Array, intStop: int, vc2Stop: V
 		pckTwo.append(Vector2(fltHigh, 0.0))
 	pckTwo = _rounded(pckTwo, 10)
 	# From half way round from the port, so it never stops at a seam.
+	@warning_ignore("integer_division")
 	var intFirst: int = posmod(intStop + intMany / 2, intMany) if intStop >= 0 else 0
 	var intStopAt: int = posmod(intStop - intFirst, intMany) if intStop >= 0 else -1
 	var objFlight: AirFlight = AirFlight.new()
