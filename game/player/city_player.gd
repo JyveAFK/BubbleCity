@@ -1227,7 +1227,7 @@ func _highway_below(fltX: float, fltZ: float, fltY: float) -> Array[float]:
 	var objData: CityCellData = nodChunk.objData
 	var arrOut: Array[float] = CityHighways.road_below(objData, Vector2(fltX - objData.fltOriginX, fltZ - objData.fltOriginZ), fltY)
 	if arrOut.is_empty():
-		arrOut = CityWallGates.top_below(objLayout.objHighways, objData, Vector2(fltX - objData.fltOriginX, fltZ - objData.fltOriginZ), fltY)
+		arrOut = CityWallGates.top_below(objLayout.objWalls, objData, Vector2(fltX - objData.fltOriginX, fltZ - objData.fltOriginZ), fltY)
 	if not arrOut.is_empty():
 		arrOut[0] += objData.fltOriginX
 		arrOut[1] += objData.fltOriginZ

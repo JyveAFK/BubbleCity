@@ -377,24 +377,18 @@ func _wet_corner(fltX: float, fltZ: float) -> bool:
 
 ## True if a border of the corner is on a highway route (a station can't sit under one).
 func _on_route(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i) -> bool:
-	var objHighways: CityHighways = objLayout.objHighways
-	if objHighways == null or not objHighways.enabled():
-		return false
-	return objHighways.edge_level(vc2iA, vc2iB) != CityHighways.Level.NONE \
-		or objHighways.edge_level(vc2iA, vc2iC) != CityHighways.Level.NONE \
-		or objHighways.edge_level(vc2iB, vc2iC) != CityHighways.Level.NONE
+	return objLayout.on_route(vc2iA, vc2iB) or objLayout.on_route(vc2iA, vc2iC) or objLayout.on_route(vc2iB, vc2iC)
 
 
 ## True if a highway route or interchange comes within FLT_HIGHWAY_CLEAR of a world point (the
 ## routes are smoothed and wander off the district borders, so the border test is not enough).
 ## The three districts at the corner are asked, each looks 90 m beyond its own outline.
 func _near_highway(vc2iA: Vector2i, vc2iB: Vector2i, vc2iC: Vector2i, fltX: float, fltZ: float) -> bool:
-	var objHighways: CityHighways = objLayout.objHighways
-	if objHighways == null or not objHighways.enabled():
+	if not objLayout.has_routes():
 		return false
 	for vc2iCell: Vector2i in [vc2iA, vc2iB, vc2iC]:
 		var vc2At: Vector2 = Vector2(fltX - float(vc2iCell.x) * objLayout.fltCell, fltZ - float(vc2iCell.y) * objLayout.fltCell)
-		var dicNear: Dictionary = objHighways.near(vc2iCell, objLayout.voronoi(vc2iCell)[0], true)
+		var dicNear: Dictionary = objLayout.routes_near(vc2iCell, objLayout.voronoi(vc2iCell)[0], true)
 		for arrRoute: Array in dicNear["routes"]:
 			var objRoute: CityHighways.Route = arrRoute[0]
 			var vc2Shift: Vector2 = arrRoute[1]

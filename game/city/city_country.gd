@@ -414,7 +414,7 @@ func station_of(objRoute: CityHighways.Route) -> Station:
 ## The service stations whose middle is inside a box, world metres.
 func stations_in(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> Array[Station]:
 	var arrOut: Array[Station] = []
-	if resSettings.fltServiceStations <= 0.0 or objLayout.objHighways.walled():
+	if resSettings.fltServiceStations <= 0.0 or not objLayout.objHighways.enabled():
 		return arrOut
 	for objRoute: CityHighways.Route in objLayout.objHighways.routes_in(fltX0, fltZ0, fltX1, fltZ1):
 		var objStation: Station = station_of(objRoute)
@@ -678,8 +678,7 @@ func _free(pckState: PackedByteArray, pckHeight: PackedFloat32Array, intAt: int,
 func _block(pckState: PackedByteArray, intW: int, intH: int, fltX: float, fltZ: float) -> void:
 	var fltX1: float = fltX + float(intW) * FLT_GRID
 	var fltZ1: float = fltZ + float(intH) * FLT_GRID
-	var objHighways: CityHighways = objLayout.objHighways
-	for objRoute: CityHighways.Route in objHighways.routes_in(fltX - 500.0, fltZ - 500.0, fltX1 + 500.0, fltZ1 + 500.0):
+	for objRoute: CityHighways.Route in objLayout.routes_in(fltX - 500.0, fltZ - 500.0, fltX1 + 500.0, fltZ1 + 500.0):
 		var vc2Shift: Vector2 = Vector2(float(objRoute.vc2iFrame.x) * objLayout.fltCell - fltX, float(objRoute.vc2iFrame.y) * objLayout.fltCell - fltZ)
 		for vc2P: Vector2 in objRoute.pckFine:
 			_block_disc(pckState, intW, intH, vc2P + vc2Shift, FLT_HIGHWAY_CLEAR)

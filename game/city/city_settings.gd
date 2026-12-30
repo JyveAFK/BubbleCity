@@ -15,9 +15,6 @@ extends Resource
 ## a road.
 const STR_SYSTEMS: Array[String] = ["layout", "buildings", "cables", "traffic", "sewer"]
 const INT_MASK_32: int = 0xFFFFFFFF
-## What the big loops are (CityHighways): nothing, raised highways, or walls (walls come in a
-## later PR).
-enum RouteKind { NONE, HIGHWAY, WALL }
 
 ## The master seed: one number makes the whole city. The title screen sets it for each session
 ## (GameSettings.intCitySeed).
@@ -87,9 +84,14 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 @export var bolDriveOnLeft: bool = false
 
 @export_group("Highways and walls")
-## What the huge loops that split the city up are. Downtown routes are highways in a walled
-## city too.
-@export var intRouteKind: int = RouteKind.HIGHWAY
+## Huge loops of raised highway that split the city up, and giant walls. Each may be on or off. With
+## both, the walls have loops of their own, about half a loop to the side of the highways', and a
+## highway goes through a wall at an extra-wide gate.
+@export var bolHighways: bool = true
+@export var bolWalls: bool = false
+## Walls without highways as they were before the two were set apart: on the highways' loops, with
+## raised downtown highways that end at their gates. Only for cities saved then (SavedGame).
+@export var bolOldWalls: bool = false
 ## How far across a main loop is, about (the honeycomb the loops follow), metres. 9656 m is
 ## 6 miles.
 @export var fltLoopSize: float = 9656.0

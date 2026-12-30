@@ -53,7 +53,9 @@ static func settings_now(resBase: CitySettings) -> CitySettings:
 	var resOut: CitySettings = resBase if resBase != null else load(STR_CITY_SETTINGS) as CitySettings
 	resOut = resOut.duplicate(true) as CitySettings
 	resOut.intMasterSeed = GameSettings.intCitySeed
-	resOut.intRouteKind = GameSettings.intRouteKind
+	resOut.bolHighways = GameSettings.bolHighways
+	resOut.bolWalls = GameSettings.bolWalls
+	resOut.bolOldWalls = GameSettings.bolOldWalls
 	resOut.bolSubway = GameSettings.bolSubway
 	resOut.bolSewers = GameSettings.bolSewers
 	if GameSettings.is_light():

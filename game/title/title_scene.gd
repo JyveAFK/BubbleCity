@@ -174,7 +174,7 @@ func _load_some(intMs: int) -> bool:
 ## Has the land of the city picked in the menu surveyed meanwhile, once the choice has stood for a moment.
 func _survey_ahead(fltDelta: float) -> void:
 	LandSurvey.keep()
-	var arrNow: Array[int] = [GameSettings.intCitySeed, GameSettings.intRegionPreset, GameSettings.intRouteKind]
+	var arrNow: Array[int] = [GameSettings.intCitySeed, GameSettings.intRegionPreset, int(GameSettings.bolHighways), int(GameSettings.bolWalls)]
 	if arrNow != arrPicked:
 		arrPicked = arrNow
 		fltSurveyWait = LandSurvey.FLT_SETTLE

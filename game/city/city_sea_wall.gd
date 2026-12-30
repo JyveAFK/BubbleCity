@@ -286,7 +286,7 @@ static func _clip(arrPoly: Array[Vector4], fltLevel: float, fltSign: float) -> A
 # ---------------------------------------------------------------- ways through
 
 ## The openings bridges need in or near a district: the street bridges over its water and along
-## its borders (whichever district draws them), and the downtown highways.
+## its borders (whichever district draws them), and the highways with their ramps and interchanges.
 func openings(objData: CityCellData) -> Array[Opening]:
 	var arrOut: Array[Opening] = []
 	for objRoad: CityCellData.Road in objHighways.objLayout.bridges_near(objData, 60.0):
@@ -305,14 +305,27 @@ func openings(objData: CityCellData) -> Array[Opening]:
 			continue
 		for intK: int in range(objRoute.pckC.size() - 1):
 			if rctNear.has_point(objRoute.pckC[intK] + vc2Shift):
-				arrOut.append(_opening(objRoute.pckC[intK] + vc2Shift, objRoute.pckC[intK + 1] + vc2Shift, objRoute.fltHalf,
+				var bolRamp: bool = objHighways.own_walls() and objRoute.ramp_u(objRoute.pckS[intK]) < CityHighways.FLT_RAMP_ZONE
+				arrOut.append(_opening(objRoute.pckC[intK] + vc2Shift, objRoute.pckC[intK + 1] + vc2Shift, objRoute.fltHalf + (CityHighways.FLT_RAMP_WIDTH + 2.0 if bolRamp else 0.0),
 					maxf(maxf(objRoute.pckTopR[intK], objRoute.pckTopL[intK]), maxf(objRoute.pckTopR[intK + 1], objRoute.pckTopL[intK + 1]))))
+	if not objHighways.own_walls():
+		return arrOut
+	for arrNear: Array in objData.arrInterchanges:
+		var objX: CityHighways.Interchange = arrNear[0]
+		var vc2Shift: Vector2 = arrNear[1]
+		if objX.bolWall:
+			continue
+		for objLink: CityHighways.Link in objX.arrLinks:
+			for intK: int in range(objLink.pckC.size() - 1):
+				if rctNear.has_point(objLink.pckC[intK] + vc2Shift):
+					arrOut.append(_opening(objLink.pckC[intK] + vc2Shift, objLink.pckC[intK + 1] + vc2Shift, objLink.fltWidth * 0.5 + CityHighways.FLT_PARAPET, maxf(objLink.pckTop[intK], objLink.pckTop[intK + 1])))
 	return arrOut
 
 
 static func _opening(vc2A: Vector2, vc2B: Vector2, fltHalf: float, fltDeck: float) -> Opening:
 	var objOpening: Opening = Opening.new()
-	var vc2D: Vector2 = (vc2B - vc2A).normalized() * 0.05
+	# A bit over its ends: on a bend the next one would leave a sliver of wall between them.
+	var vc2D: Vector2 = (vc2B - vc2A).normalized() * 0.6
 	var vc2N: Vector2 = CityHighways.right_of(vc2D.normalized()) * (fltHalf + FLT_SIDEROOM)
 	objOpening.pckPoly = CityGeom.positive(PackedVector2Array([vc2A - vc2D - vc2N, vc2B + vc2D - vc2N, vc2B + vc2D + vc2N, vc2A - vc2D + vc2N]))
 	objOpening.fltUnder = fltDeck + FLT_HEADROOM

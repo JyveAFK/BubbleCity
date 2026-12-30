@@ -291,10 +291,10 @@ static func _fits(objData: CityCellData, objLayout: CityLayout, objWay: WayOut, 
 		fltOut += 5.0
 	if objWay.intKind == Kind.BEACH and not _shore_holds_sand(objData, objWay):
 		return false
-	if objLayout.objHighways.objSeaWall.enabled():
+	if objLayout.objWalls.objSeaWall.enabled():
 		for fltSea: float in [5.0, objWay.fltLength, 45.0]:
 			var vc2Sea: Vector2 = objWay.to_cell(0.0, fltSea)
-			if objLayout.objHighways.objSeaWall.is_sea(objData.fltOriginX + vc2Sea.x, objData.fltOriginZ + vc2Sea.y):
+			if objLayout.objWalls.objSeaWall.is_sea(objData.fltOriginX + vc2Sea.x, objData.fltOriginZ + vc2Sea.y):
 				return false
 	if objWay.intKind == Kind.RAMP and not _room_behind(objData, objWay):
 		return false

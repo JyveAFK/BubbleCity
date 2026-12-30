@@ -377,7 +377,7 @@ static func _stands_at(objRoute: CityHighways.Route, fltS: float) -> bool:
 ## alone, without laying out any district. Slow the first time: for a worker thread. cbStop: gives up once it returns true.
 static func near(objLayout: CityLayout, fltX: float, fltZ: float, fltFar: float, intMost: int, cbStop: Callable = Callable()) -> Array[Gate]:
 	var arrOut: Array[Gate] = []
-	var objHighways: CityHighways = objLayout.objHighways
+	var objHighways: CityHighways = objLayout.objWalls
 	if not objHighways.walled():
 		return arrOut
 	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)

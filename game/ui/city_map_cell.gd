@@ -207,7 +207,8 @@ func _highways(objData: CityCellData) -> void:
 		var objRoute: CityHighways.Route = arrNear[0]
 		var vc2Shift: Vector2 = arrNear[1]
 		for intK: int in range(objRoute.pckC.size() - 1):
-			if objRoute.stands(intK) and objRoute.stands(intK + 1):
+			# A wall is open where a highway goes through.
+			if objRoute.stands(intK) and objRoute.stands(intK + 1) and not objRoute.in_pass((objRoute.pckS[intK] + objRoute.pckS[intK + 1]) * 0.5):
 				_road_inside(objData, objRoute.pckC[intK] + vc2Shift, objRoute.pckC[intK + 1] + vc2Shift, 26.0,
 					COL_WALL if objRoute.bolWall else COL_HIGHWAY)
 	for arrNear: Array in objData.arrInterchanges:

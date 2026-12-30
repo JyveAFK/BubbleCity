@@ -81,7 +81,7 @@ func setup(nodOriginIn: CityOrigin, nodStreamerIn: CityStreamer, nodPlayerIn: Ci
 	nodDelivery = nodDeliveryIn
 	objFactions = nodDelivery.objFactions
 	nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: _put_in_place())
-	if not nodStreamer.objLayout.objHighways.walled():
+	if not nodStreamer.objLayout.objWalls.walled():
 		set_process(false)
 		return
 	# Steel, and the stripes at its foot: a light one and a dark one.
@@ -325,7 +325,7 @@ func _make(objGate: CityWallGates.Gate) -> Standing:
 	nodWay.position = Vector3(CityWallGates.FLT_DOOR_IN - objGate.objRoute.fltHalf, _ground(objGate, objGate.vc2Mid) + CityWallGates.FLT_DOORWAY_HIGH + 1.5, -objGate.fltClimb * (CityHighways.FLT_GATE_HALF - 0.12))
 	nodWay.rotation.y = 0.0 if objGate.fltClimb > 0.0 else PI
 	nodRoot.add_child(nodWay)
-	var arrPosts: Array[CityWallGates.Post] = CityWallGates.door_posts(objGate) + CityWallGates.top_posts(nodStreamer.objLayout.objHighways, objGate)
+	var arrPosts: Array[CityWallGates.Post] = CityWallGates.door_posts(objGate) + CityWallGates.top_posts(nodStreamer.objLayout.objWalls, objGate)
 	for intI: int in range(arrPosts.size()):
 		var objGuard: Guard = Guard.new()
 		objGuard.objPost = arrPosts[intI]

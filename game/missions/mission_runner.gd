@@ -974,7 +974,7 @@ func _is_part_open(resPart: Mission) -> bool:
 
 ## Whether what it brings is still to be had, and what it lends is free.
 func is_wanted(resMission: Mission) -> bool:
-	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.GUARDS and not objLayout.objHighways.walled():
+	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.GUARDS and not objLayout.objWalls.walled():
 		return false # No walls, no guards.
 	if resMission.lends() and (objKit.arrLent.has(resMission.intLend) or nodPlayer.intMode == CityPlayer.Mode.LENT):
 		return false
@@ -1309,7 +1309,7 @@ func _find_guards(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float
 			continue
 		var objDoor: CityAddresses.Address = _guard(objGate, CityWallGates.door_posts(objGate)[0], "The guard at %s" % objGate.title().replace("The ", "the "))
 		objOut.arrStops = []
-		for objPost: CityWallGates.Post in CityWallGates.top_posts(objLayout.objHighways, objGate):
+		for objPost: CityWallGates.Post in CityWallGates.top_posts(objLayout.objWalls, objGate):
 			if objOut.arrStops.size() < resMission.intStops - 1:
 				objOut.arrStops.append(_guard(objGate, objPost, ""))
 		if objOut.arrStops.size() + 1 < mini(resMission.intEnough, resMission.intStops):

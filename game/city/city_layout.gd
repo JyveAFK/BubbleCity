@@ -111,8 +111,9 @@ var dicCellOverrides: Dictionary[Vector2i, CityCellOverride] = {}
 ## Block overrides by Vector4i(cell x, cell y, block x, block y).
 var dicBlockOverrides: Dictionary[Vector4i, CityBlockOverride] = {}
 var imgHeightMap: Image
-## The big highway / wall loops (CityHighways).
+## The big highway loops and the giant walls' loops (CityHighways). Either may be off (enabled()).
 var objHighways: CityHighways
+var objWalls: CityHighways
 ## The subway's stations and loop lines (CitySubway).
 var objSubway: CitySubway
 ## Beaches on the open coast.
@@ -135,7 +136,8 @@ func _init(resSettingsIn: CitySettings) -> void:
 	fltMinDensity = resPreset.fltMinCityDensity
 	objRegion = CityRegion.new(resPreset, intLayoutSeed, resSettings.arrWaterOverrides)
 	_place_roads(resPreset.arrRoadOverrides)
-	objHighways = CityHighways.new(self, resSettings, objRegion, intLayoutSeed)
+	objHighways = CityHighways.new(self, resSettings, objRegion, intLayoutSeed, false)
+	objWalls = CityHighways.new(self, resSettings, objRegion, intLayoutSeed, true)
 	objSubway = CitySubway.new(self, resSettings, intLayoutSeed)
 	objBeach = CityBeach.new(self, intLayoutSeed)
 	objAirports = CityAirports.new(self, resSettings, intLayoutSeed)
@@ -788,6 +790,35 @@ func _avenue_dropped(arrAv: Array, fltOx: float, fltOz: float) -> bool:
 	return bolDrop
 
 
+# ---------------------------------------------------------------- highways and walls
+
+## True if there are highways, giant walls or both.
+func has_routes() -> bool:
+	return objHighways.enabled() or objWalls.enabled()
+
+
+## The highways and walls that reach a district (CityHighways.near), the walls first.
+func routes_near(vc2iCell: Vector2i, pckPoly: PackedVector2Array, bolPlan: bool = false) -> Dictionary:
+	var dicOut: Dictionary = objWalls.near(vc2iCell, pckPoly, bolPlan)
+	var dicMore: Dictionary = objHighways.near(vc2iCell, pckPoly, bolPlan)
+	(dicOut["routes"] as Array).append_array(dicMore["routes"])
+	(dicOut["interchanges"] as Array).append_array(dicMore["interchanges"])
+	return dicOut
+
+
+## The plans of the highways and walls that may come into a box (CityHighways.routes_in).
+func routes_in(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> Array[CityHighways.Route]:
+	var arrOut: Array[CityHighways.Route] = objWalls.routes_in(fltX0, fltZ0, fltX1, fltZ1)
+	arrOut.append_array(objHighways.routes_in(fltX0, fltZ0, fltX1, fltZ1))
+	return arrOut
+
+
+## True if a highway or wall follows the border between two districts.
+func on_route(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
+	return (objHighways.enabled() and objHighways.edge_level(vc2iA, vc2iB) != CityHighways.Level.NONE) \
+		or (objWalls.enabled() and objWalls.edge_level(vc2iA, vc2iB) != CityHighways.Level.NONE)
+
+
 # ---------------------------------------------------------------- one cell
 
 ## Makes one district's layout. Safe on worker threads.
@@ -807,10 +838,10 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objData.bolDriveOnLeft = resSettings.bolDriveOnLeft
 	objData.fltDensity = _best_density(vc2iCell, objData.pckPolygon)
 	_make_ground(objData)
-	var dicNear: Dictionary = objHighways.near(vc2iCell, objData.pckPolygon)
+	var dicNear: Dictionary = routes_near(vc2iCell, objData.pckPolygon)
 	objData.arrRoutes = dicNear["routes"]
 	objData.arrInterchanges = dicNear["interchanges"]
-	CityWallGates.plan(objData, objHighways)
+	CityWallGates.plan(objData, objWalls)
 	objData.bolBuilt = cell_builds(vc2iCell)
 	objData.intTerrain = cell_terrain(vc2iCell)
 	if not objData.bolBuilt:
@@ -855,8 +886,8 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		CityPort.plan(objData, objRegion, resSettings.fltWaterGarages)
 		CityAirports.clear_piers(objData)
 		CityHighwayStreets.clear_piers(objData, objHighways)
-		if objHighways.objSeaWall.enabled():
-			objHighways.objSeaWall.clear_piers(objData)
+		if objWalls.objSeaWall.enabled():
+			objWalls.objSeaWall.clear_piers(objData)
 	objSubway.resolve_entrances(objData)
 	CityLandmarks.plan(objData, self)
 	CityLandmarkAreas.plan(objData, self)

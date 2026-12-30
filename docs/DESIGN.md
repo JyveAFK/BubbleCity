@@ -938,8 +938,9 @@ Written, not yet run (Jyve runs it first).
 ### Highways and walls (as built)
 
 Jyve 2026-12-22: huge smoothed loops that roughly follow the district borders and split the
-city up, about 6 miles (9.7 km) across, with an occasional route through downtown. One type per
-city (highway or wall, below). Downtown is always raised highway, in a walled city too. A car must be able to drive all of it: on, along, between highways, and off.
+city up, about 6 miles (9.7 km) across, with an occasional route through downtown. Highways and giant
+walls (below) are two settings since 2026-12-30, and a city can have either, both or neither: highways
+are on by default, walls off (Jyve). A car must be able to drive all of it: on, along, between highways, and off.
 Over water a highway is a bridge.
 
 - **Network** (`CityHighways`): regions on a honeycomb `fltLoopSize` apart, each site moved a
@@ -986,7 +987,7 @@ Over water a highway is a bridge.
 - **Check** (`tools/check_highways.gd`): builds the real cells near a spot, drives a car's shape along
   every link, ramp, frontage road, crossing and street mouth there, and reports anything in the way.
 - The PNG map tool draws main routes green, downtown routes cyan, links orange, ramps white and
-  crossings yellow. Title, New game, More: "Big loops" Off / Highways / Walls (`GameSettings.intRouteKind`).
+  crossings yellow. Title, New game, More: "Highways" Off / On (`GameSettings.bolHighways`).
 - **Open**: highways over open sea run on endless pillars; in the mountains some pillars are over
   200 m tall; mountain lakes aren't treated as water yet; street
   bridges over water aren't checked against a highway crossing the same water; crossings aren't yet
@@ -995,8 +996,22 @@ Over water a highway is a bridge.
 
 ### Giant walls, gates and the sea wall (as built)
 
-`CitySettings.intRouteKind` WALL (title: "Big loops" Walls). The same honeycomb loops as the highways,
-as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settings).
+`CitySettings.bolWalls` (title, New game, More: "Giant walls" Off / On; off by default). Honeycomb loops
+like the highways', as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settings).
+
+- **Two networks**: `CityLayout.objHighways` and `CityLayout.objWalls` are two `CityHighways`, the second made
+  for walls. The walls' loops lie half a loop to the side of the highways' and have their own seed, so the
+  two only cross. Ask `routes_near`, `routes_in` or `on_route` of `CityLayout` for both. Whether a city has
+  walls is `objWalls.walled()`, and a mission that needs them asks that (`MissionRunner.is_wanted`).
+- **Extra-wide gates** (`Route.arrPasses`): where a highway goes through a wall, on its raised deck. The opening is
+  as wide as the deck and lit, with no door and no guards, and the walls' side roads run underneath. The wall
+  bends to be crossed squarely (`_square_up`); gates, drains, ramps and stations keep clear of the spot.
+  Where it can't be done (an interchange, a ramp or a slanting crossing too near), the wall stops in a round
+  tower each side of the highway, and its side road runs round the tower's foot. That is mostly on the Miami
+  map, whose highway loops are small.
+- **Cities from before**: a saved game from when it was one choice keeps its city, stone for stone. "Walls"
+  then meant walls on the highways' loops and downtown highways that end at a gate, which is `bolOldWalls`:
+  saved games carry it, a new game never has it. "Downtown highways" below is about those cities only.
 
 - **Routes**: a wall is a `CityHighways.Route` with `bolWall`. It is smoothed far less than a highway
   (bends down to about 110 m), so it keeps to the district borders. It runs from corner to corner past
@@ -1019,8 +1034,10 @@ as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settin
 - **Sea wall** (`bolSeaWall`, off; `CitySeaWall`): a wall as big as the others in the water 14 to 44 m off
   the coast: the band between two contours of a blurred map of the sea on a 20 m grid. Lakes and islands
   under 9 sq km are left out. It opens under itself for bridges, and there are no piers behind it.
-- **Check**: `tools/check_highways.gd --walls` (and `--sea`) also drives the gates, the corners' side roads
-  and the downtown highways' ends. `tools/city_map.gd --walls` draws walls dark red, gates yellow.
+- **Check**: `tools/check_highways.gd --walls` (and `--sea`) also drives the highways through the extra-wide gates,
+  the gates and the corners' side roads; `--old-walls` a city from before, with the downtown highways' ends.
+  `--no-highways` leaves the highways out. `tools/city_map.gd --walls` draws walls dark red, gates yellow, extra-wide
+  gates magenta.
   It also rides a bike's shape up every ramp and along the top, and through the corner towers.
 - **Doors** (Jyve's go 2026-12-30; `WallGates`): one leaf for each way, which goes up. The gate belongs to the
   faction of the area it stands in (`Gate.intFaction`), and it depends on how they like you:
@@ -1046,7 +1063,7 @@ as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settin
   faction that dislikes you. One pizza for the guard at the door, then three along the top; they lend a hoverbike.
   The mission editor has them as a place: "the guards of a gate in a giant wall", with "Gate up to".
 - **Finding one**: gates are on the maps by name and in the debug "Find nearest".
-- **Open**: steep side roads on steep shore hills. Gates out in the farmland: "Farmland".
+- **Open**: steep side roads on steep shore hills; with both on, a city takes about a third longer to build. Gates out in the farmland: "Farmland".
 
 ### M7 sewers (as built, first pass)
 

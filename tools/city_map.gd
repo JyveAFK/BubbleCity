@@ -11,7 +11,9 @@ extends SceneTree
 ##   --size=PX         the picture's width and height in pixels (default 1024)
 ##   --out=PATH        where to save (default user://city_map.png)
 ##   --ids=0           leave out the cell ids
-##   --walls           the big loops as giant walls
+##   --walls           giant walls too
+##   --no-highways     no highways
+##   --old-walls       a walled city as before highways and walls were set apart
 ##   --peoples         buildings coloured by whose they are (the colour of their light; humans
 ##                     dark grey), and how many each people has
 ## e.g. godot --headless -s tools/city_map.gd -- --area=1000000,0,3000 --preset=2
@@ -62,7 +64,13 @@ func _run() -> void:
 			fltAreaX = arrV[0].to_float() - fltAreaSize * 0.5
 			fltAreaZ = arrV[1].to_float() - fltAreaSize * 0.5
 		elif strArg == "--walls":
-			resSettings.intRouteKind = CitySettings.RouteKind.WALL
+			resSettings.bolWalls = true
+		elif strArg == "--no-highways":
+			resSettings.bolHighways = false
+		elif strArg == "--old-walls":
+			resSettings.bolHighways = false
+			resSettings.bolWalls = true
+			resSettings.bolOldWalls = true
 		elif strArg == "--peoples":
 			bolPeoples = true
 		elif strArg.begins_with("--seed="):
@@ -234,7 +242,7 @@ func _draw_m3(objData: CityCellData) -> void:
 
 ## The big loops (CityHighways): main loops bright green, downtown routes cyan, interchange
 ## links orange, ramps white dots, crossings under the deck yellow dots. Giant walls are dark red
-## where they stand, their gates yellow dots, and the side roads round their corners orange.
+## where they stand, their gates yellow dots (the extra-wide ones for highways magenta), and the side roads round their corners orange.
 func _draw_highways(objData: CityCellData) -> void:
 	var fltWidth: float = maxf(45.0 / fltMpp, 2.0)
 	for arrNear: Array in objData.arrRoutes:
@@ -254,6 +262,8 @@ func _draw_highways(objData: CityCellData) -> void:
 			var vc2P: Vector2 = _pixel(objData, objRoute.point_at(fltX) + vc2Shift)
 			var bolRamp: bool = objRoute.pckRamps.has(fltX)
 			_line(vc2P, vc2P, maxf(120.0 / fltMpp, 4.0) if bolRamp else maxf(30.0 / fltMpp, 1.0), Color.WHITE if bolRamp else Color(1.0, 0.8, 0.2))
+		for objPass: CityHighways.Pass in objRoute.arrPasses:
+			_line(_pixel(objData, objRoute.point_at(objPass.fltFrom) + vc2Shift), _pixel(objData, objRoute.point_at(objPass.fltTo) + vc2Shift), fltWidth, Color(1.0, 0.2, 1.0))
 	for arrNear: Array in objData.arrInterchanges:
 		var objX: CityHighways.Interchange = arrNear[0]
 		if dicDrawn.has(objX.strKey):
