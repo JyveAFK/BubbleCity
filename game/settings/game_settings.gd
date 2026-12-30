@@ -34,16 +34,17 @@ const ARR_STEER_TIMES: Array[float] = [1.6, 1.0, 0.4]
 const STR_REFLECTION_NAMES: Array[String] = ["Off: fastest", "Low", "High: sharper, more signs"]
 ## Actions the player can rebind, with their names on the options screen.
 const DIC_ACTIONS: Dictionary[String, String] = {
+	"move_forward": "Walk, drive forward", "move_back": "Back, brake",
+	"move_left": "Left, steer left", "move_right": "Right, steer right", "move_fast": "Run, boost", "move_jump": "Jump, thruster",
+	"move_use": "Get on / off", "city_phone": "Phone (map, vehicles)", "city_map": "Map", "city_pause": "Menu",
+	"move_slide": "Hoverbike slide", "city_view_lock": "Lock the view (driving)",
+	"city_unstick": "Back to the road", "city_gadget": "Gadget (night sight, side step)",
+	"city_ride": "Board / leave a subway train", "city_play": "Down to the street / fly",
 	"fly_forward": "Fly forward", "fly_back": "Fly back", "fly_left": "Fly left", "fly_right": "Fly right",
-	"fly_up": "Up", "fly_down": "Down", "fly_fast": "Fast",
-	"city_pause": "Menu", "city_borders": "District borders and ids", "city_teleport": "Teleport to coordinates",
+	"fly_up": "Fly up", "fly_down": "Fly down", "fly_fast": "Fly fast",
+	"city_underground": "Fly underground (drains)", "city_borders": "District borders and ids", "city_teleport": "Teleport to coordinates",
 	"city_jump_10": "Jump 10 km ahead", "city_jump_100": "Jump 100 km ahead", "city_jump_1000": "Jump 1000 km ahead",
-	"city_hud": "Show / hide the debug overlay", "city_underground": "Fly underground (drains)", "city_ride": "Board / leave a subway train",
-	"city_play": "Down to the street / fly", "move_forward": "Walk, drive forward", "move_back": "Back, brake",
-	"move_left": "Left", "move_right": "Right", "move_fast": "Run, boost", "move_jump": "Jump, thruster",
-	"move_slide": "Hoverbike slide", "move_use": "Get on / off", "city_phone": "Phone (map, vehicles)",
-	"city_view_lock": "Lock the view (driving)",
-	"city_unstick": "Back to the road", "city_map": "Map", "city_gadget": "Gadget (night sight, side step)",
+	"city_hud": "Show / hide the debug overlay",
 }
 ## What to call them on a touch screen (the names on TouchControls' buttons).
 const DIC_TOUCH_PROMPTS: Dictionary[String, String] = {

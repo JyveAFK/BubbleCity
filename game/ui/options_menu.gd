@@ -142,6 +142,7 @@ func _make_controls(nodColumn: VBoxContainer) -> void:
 		func(intIndex: int) -> void:
 			GameSettings.intTouch = intIndex
 			_changed()))
+	nodRest.add_child(Ui.soft("On a touch screen, the stick and buttons show once you start."))
 	nodRest.add_child(Ui.text("Fly camera", 26))
 	nodRest.add_child(Ui.row("Mouse look", Ui.slider(GameSettings.fltMouseSensitivity, 0.2, 3.0, 0.05,
 		func(fltValue: float) -> void:

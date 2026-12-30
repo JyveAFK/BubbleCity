@@ -2,7 +2,7 @@ class_name TitleMenu
 extends Control
 ## The title screen, over the empty city ground at night. With a saved game (SavedGame), Continue is the big button,
 ## with what you carry on with above it: the city played last. SavesMenu has all of them, by map. Without one it is Play, with the map and kind of game as they were last set.
-## New game opens NewGameMenu, which leads to MapsMenu; Options opens the settings card. The keys are at the bottom right.
+## New game opens NewGameMenu, which leads to MapsMenu; Options opens the settings card. The keys are there, on its Controls tab.
 ## Every choice is kept from launch to launch (GameSettings).
 
 signal start_pressed
@@ -14,8 +14,6 @@ var nodMenu: PanelContainer
 var nodNewGame: NewGameMenu
 var nodMaps: MapsMenu
 var nodOptions: OptionsMenu
-var nodKeys: PanelContainer
-var nodKeyWords: Label
 var nodSaves: SavesMenu
 ## The cities with a saved game, the one played last first (SavedGame.list).
 var arrSaved: Array[Dictionary] = []
@@ -31,7 +29,6 @@ func _ready() -> void:
 	theme = Ui.theme()
 	arrSaved = SavedGame.list()
 	_make_menu()
-	_make_keys()
 	nodSaves = SavesMenu.new()
 	add_child(nodSaves)
 	nodSaves.closed.connect(_show_menu)
@@ -100,18 +97,6 @@ func _fill_menu() -> void:
 	nodColumn.add_child(nodButtons)
 
 
-func _make_keys() -> void:
-	nodKeys = PanelContainer.new()
-	nodKeys.add_theme_stylebox_override("panel", Ui.box(Color(Ui.COL_CARD, 0.84), Ui.COL_LINE, 2, 18.0))
-	nodKeys.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nodKeyWords = Ui.text("", 17)
-	nodKeys.add_child(nodKeyWords)
-	add_child(nodKeys)
-	nodKeys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(FLT_EDGE))
-	nodKeys.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	nodKeys.grow_vertical = Control.GROW_DIRECTION_BEGIN
-
-
 ## On the left, half way down whatever its height, leaving the right for the view.
 func _put_left(nodCard: Control) -> void:
 	var nodSide: MarginContainer = MarginContainer.new()
@@ -127,15 +112,13 @@ func _put_left(nodCard: Control) -> void:
 # ---------------------------------------------------------------- one card at a time
 
 func _hide_cards() -> void:
-	for nodCard: Control in [nodMenu, nodKeys, nodNewGame, nodMaps, nodSaves, nodOptions] as Array[Control]:
+	for nodCard: Control in [nodMenu, nodNewGame, nodMaps, nodSaves, nodOptions] as Array[Control]:
 		nodCard.hide()
 
 
 func _show_menu() -> void:
 	_hide_cards()
 	nodMenu.show()
-	nodKeys.show()
-	nodKeyWords.text = _keys_text()
 	if not arrSaved.is_empty():
 		nodStartWords.text = "Pick your vehicle, then out for the next shift"
 	else:
@@ -160,26 +143,6 @@ func _start_new() -> void:
 	SavedGame.bolContinue = false
 	GameSettings.save_settings()
 	start_pressed.emit()
-
-
-# ---------------------------------------------------------------- the keys
-
-## The few you need first, as they are set in Options.
-static func _keys_text() -> String:
-	if GameSettings.uses_touch():
-		return "The stick and buttons are on the screen once you start."
-	var strMove: String = " ".join(["move_forward", "move_left", "move_back", "move_right"].map(_key))
-	return "%s  move and steer      %s  run, boost      %s  jump\n%s  get on or off      %s  phone      %s  map      %s  menu" % [strMove,
-		_key("move_fast"), _key("move_jump"), _key("move_use"), _key("city_phone"), _key("city_map"), _key("city_pause")]
-
-
-## The first key of an action, or whatever it has.
-static func _key(strAction: String) -> String:
-	for evBinding: InputEvent in InputMap.action_get_events(strAction):
-		var evKey: InputEventKey = evBinding as InputEventKey
-		if evKey != null:
-			return OS.get_keycode_string(evKey.physical_keycode if evKey.physical_keycode != 0 else evKey.keycode)
-	return GameSettings.binding_text(strAction)
 
 
 func _unhandled_input(evInput: InputEvent) -> void:
