@@ -196,10 +196,11 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `air_traffic.gd`: the hub: how many of each kind there are round you, which roof each starts from, giving out flights, waiting while you stand on a pad, jumps and origin shifts.
 - `air_settings.gd` (+ `air_settings.tres`): how far out, and the kinds (`air_kind.gd`): role, how many, speed, heights, trips, waits.
-- `air_plan.gd`: plans one flight on a worker: a way round the towers, rounded corners, heights, speeds, clear of the other flights. `air_flight.gd`: the finished flight, where a craft is at a moment. `air_craft.gd`: one craft's state.
+- `air_plan.gd`: plans one flight on a worker: a way round the towers, rounded corners, heights, speeds, clear of the other flights; where police and security hover (`_pick_place`), a limo's escorts (`_escorts`). `air_flight.gd`: the finished flight, where a craft is at a moment. `air_craft.gd`: one craft's state.
 - `sky_tops.gd`: how high things are in each 10 m square of a district, gathered at the end of `CityBlockout.build`. `sky_map.gd`: those joined into one map round you, with the pads.
 - `roof_pads.gd`: which flat roofs get a landing pad, and its model; called by `_roof` in `city_buildings.gd`, kept in `CityCellData.arrRoofPads`.
-- `air_draw.gd`: draws them (a MultiMesh per design), their lamps, the couriers' trails, and solid bodies for the nearest.
+- `air_draw.gd`: draws them (a MultiMesh per design), their lamps, the couriers' trails, an ambulance's opening hatch, and solid bodies for the nearest.
+- `air_search.gd` (+ `searchlight.gdshader`): police and private security's searchlights: where each points, what it falls on, the beams and patches, real lights for the nearest.
 
 ## game/traffic/ (the other cars, M10)
 
