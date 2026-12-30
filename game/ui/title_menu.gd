@@ -1,7 +1,7 @@
 class_name TitleMenu
 extends Control
 ## The title screen, over the empty city ground at night. With a saved game (SavedGame), Continue is the big button,
-## with what you carry on with above it: the city played last. SavesMenu has the others. Without one it is Play, with the map and kind of game as they were last set.
+## with what you carry on with above it: the city played last. SavesMenu has all of them, by map. Without one it is Play, with the map and kind of game as they were last set.
 ## New game opens NewGameMenu, which leads to MapsMenu; Options opens the settings card. The keys are at the bottom right.
 ## Every choice is kept from launch to launch (GameSettings).
 
@@ -33,10 +33,12 @@ func _ready() -> void:
 	_make_menu()
 	_make_keys()
 	nodSaves = SavesMenu.new()
-	nodSaves.arrSaved = arrSaved.slice(1)
-	_put_left(nodSaves)
+	add_child(nodSaves)
 	nodSaves.closed.connect(_show_menu)
 	nodSaves.picked.connect(_continue)
+	nodSaves.changed.connect(func() -> void:
+		arrSaved = SavedGame.list()
+		_fill_menu())
 	nodNewGame = NewGameMenu.new()
 	_put_left(nodNewGame)
 	nodNewGame.closed.connect(_show_menu)
@@ -61,8 +63,16 @@ func _make_menu() -> void:
 	nodMenu = Ui.card(null, 0.84)
 	nodMenu.custom_minimum_size = Vector2(FLT_WIDE, 0.0)
 	_put_left(nodMenu)
+	(nodMenu.get_child(0) as VBoxContainer).add_theme_constant_override("separation", 16)
+	_fill_menu()
+
+
+## Again when a save was named or deleted.
+func _fill_menu() -> void:
 	var nodColumn: VBoxContainer = nodMenu.get_child(0) as VBoxContainer
-	nodColumn.add_theme_constant_override("separation", 16)
+	for nodOld: Node in nodColumn.get_children():
+		nodColumn.remove_child(nodOld)
+		nodOld.queue_free()
 	nodColumn.add_child(Ui.title("BubbleCity", 58))
 	var nodSub: Label = Ui.text("An endless city, all night long.", 20)
 	nodSub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -75,8 +85,8 @@ func _make_menu() -> void:
 	nodStartWords = Ui.soft("")
 	nodStartWords.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nodColumn.add_child(nodStartWords)
-	if arrSaved.size() > 1:
-		nodColumn.add_child(Ui.side_button("Your other cities (%d)" % (arrSaved.size() - 1), func() -> void:
+	if bolSaved:
+		nodColumn.add_child(Ui.side_button("Your saves (%d)" % arrSaved.size(), func() -> void:
 			_hide_cards()
 			nodSaves.open(), 56.0))
 	nodColumn.add_child(Ui.side_button("New game" if bolSaved else "New game with options", _show_new_game, 56.0))

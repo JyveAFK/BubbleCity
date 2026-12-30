@@ -1476,9 +1476,13 @@ Jyve's go 2026-12-29, after NoisyRacer's: carrying on takes one press, and the s
   has shifts and is saved. If the picked city has a saved game it says that a new one replaces it at the first break.
 - **A save for each city** (Jyve's go 2026-12-29). A city is a map and its city number, and has one saved game with its own
   nights, credits, vehicles and standing; the loops, subway, sewers and weather are kept in it, not part of which city it is.
-  Continue carries on in the city saved last; "Your other cities" (`SavesMenu`), there once two have one, carries on in
-  another. Change map says whether the city looked at has one. They are `user://saves/<map>_<number>.cfg`; the one saved game
+  Continue carries on in the city saved last; "Your saves" (`SavesMenu`) has all of them. Change map says whether the city looked at has one. They are `user://saves/<map>_<number>.cfg`; the one saved game
   of older versions (`user://night.cfg`) becomes its city's by itself, and stays as `night.cfg.bak`.
+- **Your saves** (`SavesMenu`, Jyve's go 2026-12-30): the maps on the left with how many saves each has; the picked map's
+  saves on the right, the one played last first, with the next shift, credits, vehicles and when it was saved. Each can be
+  carried on with, named or deleted. It opens on the map played last, and looking round changes nothing. A name is up to 32
+  letters, kept in the save (`meta/name`), and belongs to the city: it stays through later breaks, and through a new game
+  that replaces the save; an empty one gives the city number back. Deleting asks first, with "Keep it" ready, and is for good.
 - **Change map** (`MapsMenu`): the regions, each with a picture, and the city number (the seed). Only "Use this map" changes
   anything, so looking round never sets off the land survey.
 - **The pictures** (`RegionPicture`) are worked out from the region and seed on a worker, 26 km across: city by density, water
