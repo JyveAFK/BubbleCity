@@ -64,12 +64,12 @@ static func _standing(vc3At: Vector3 = Vector3.ZERO) -> Transform3D:
 	return Transform3D(Basis(Vector3.RIGHT, PI * 0.5), vc3At)
 
 
-## Blades round the y axis, each tilted a little.
+## Blades round the y axis, each tilted a little. They turn in the air (TrafficModels.Part.SPIN).
 static func _propeller(objTool: SurfaceTool, intBlades: int, fltFrom: float, fltTo: float, fltWide: float, fltY: float, strCode: String = "t") -> void:
 	for intK: int in range(intBlades):
 		var basTurn: Basis = Basis(Vector3.UP, TAU * (float(intK) + 0.25) / float(intBlades)) * Basis(Vector3.RIGHT, 0.22)
 		var vc3Mid: Vector3 = basTurn * Vector3((fltFrom + fltTo) * 0.5, 0.0, 0.0) + Vector3(0.0, fltY, 0.0)
-		_turned(objTool, strCode, basTurn, vc3Mid, Vector3(fltTo - fltFrom, 0.015, fltWide))
+		KitParts.turned_box(objTool, Transform3D(basTurn, vc3Mid), Vector3.ZERO, Vector3(fltTo - fltFrom, 0.015, fltWide), KitFlyer.colour(strCode), TrafficModels.Part.SPIN)
 
 
 # ---------------------------------------------------------------- what keeps it up
@@ -106,7 +106,7 @@ static func _blades(objTool: SurfaceTool, strPart: String) -> void:
 			_round(objTool, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO), [[-0.2, 0.0, "m"], [-0.18, 0.1, "m"], [0.1, 0.12, "t"], [0.1, 0.0]], 8)
 			for intK: int in range(4):
 				var basBlade: Basis = Basis(Vector3.RIGHT, TAU * (float(intK) + 0.5) / 4.0) * Basis(Vector3.UP, 0.25)
-				_turned(objTool, "a" if intK % 2 == 0 else "t", basBlade * basSide, Basis(Vector3.RIGHT, TAU * (float(intK) + 0.5) / 4.0) * Vector3(0.1, 0.52, 0.0), Vector3(0.94, 0.02, 0.17))
+				KitParts.turned_box(objTool, Transform3D(basBlade * basSide, Basis(Vector3.RIGHT, TAU * (float(intK) + 0.5) / 4.0) * Vector3(0.1, 0.52, 0.0)), Vector3.ZERO, Vector3(0.94, 0.02, 0.17), KitFlyer.colour("a" if intK % 2 == 0 else "t"), TrafficModels.Part.SPIN_SIDE)
 
 
 static func _thruster(objTool: SurfaceTool, strPart: String) -> void:

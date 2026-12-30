@@ -20,7 +20,8 @@ const FLT_SAME: float = 0.012
 static func of_recipe(mshIn: ArrayMesh, resRecipe: VehicleRecipe) -> ArrayMesh:
 	if not resRecipe.bolOwnPaint and not resRecipe.bolOwnTrim and not resRecipe.bolOwnLights and not resRecipe.bolOwnSecond:
 		return mshIn
-	return _changed(mshIn, func(intPart: int, colWas: Color) -> Color:
+	return _changed(mshIn, func(intMade: int, colWas: Color) -> Color:
+		var intPart: int = _plain(intMade)
 		if intPart == TrafficModels.Part.PAINT or intPart == TrafficModels.Part.UNDERGLOW:
 			return Color(resRecipe.colPaint, 0.0) if resRecipe.bolOwnPaint else colWas
 		if intPart == TrafficModels.Part.HEADLIGHT:
@@ -42,12 +43,13 @@ static func of_part(mshIn: ArrayMesh, colTo: Color) -> ArrayMesh:
 			continue
 		var arrData: Array = mshIn.surface_get_arrays(intI)
 		for intV: int in range((arrData[Mesh.ARRAY_COLOR] as PackedColorArray).size()):
-			var intPart: int = roundi((arrData[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[intV].x)
+			var intPart: int = _plain(roundi((arrData[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[intV].x))
 			bolLit = bolLit or _is_light(intPart)
 			bolPainted = bolPainted or intPart == TrafficModels.Part.PAINT
 			if intPart == TrafficModels.Part.FIXED:
 				fltBrightest = maxf(fltBrightest, (arrData[Mesh.ARRAY_COLOR] as PackedColorArray)[intV].v)
-	var mshOut: ArrayMesh = _changed(mshIn, func(intPart: int, colWas: Color) -> Color:
+	var mshOut: ArrayMesh = _changed(mshIn, func(intMade: int, colWas: Color) -> Color:
+		var intPart: int = _plain(intMade)
 		if bolLit:
 			return Color(colTo, 1.0) if _is_light(intPart) else colWas
 		if bolPainted:
@@ -61,6 +63,11 @@ static func of_part(mshIn: ArrayMesh, colTo: Color) -> ArrayMesh:
 			matOwn.albedo_color = Color(colTo, matOwn.albedo_color.a)
 			mshOut.surface_set_material(intI, matOwn)
 	return mshOut
+
+
+## Blades that turn are coloured like the rest of what they are on.
+static func _plain(intPart: int) -> int:
+	return TrafficModels.Part.FIXED if intPart >= TrafficModels.Part.SPIN else intPart
 
 
 static func _is_like(colWas: Color, colOf: Color) -> bool:

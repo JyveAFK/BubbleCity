@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="AirSettings" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://game/air/air_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://game/air/air_kind.gd" id="2_kind"]
+
+[sub_resource type="Resource" id="personal"]
+script = ExtResource("2_kind")
+strName = "Personal craft"
+intRole = 2
+intRoute = 0
+intCount = 30
+intDesigns = 7
+intDesignsLight = 4
+fltSpeed = 27.0
+fltSpeedOpen = 27.0
+fltAccel = 4.5
+fltBend = 6.0
+fltClimb = 8.0
+vc2Wait = Vector2(4, 24)
+
+[sub_resource type="Resource" id="taxis"]
+script = ExtResource("2_kind")
+strName = "Air taxis"
+intRole = 0
+intRoute = 0
+intCount = 20
+intDesigns = 5
+intDesignsLight = 3
+fltSpeed = 19.0
+fltSpeedOpen = 19.0
+vc2Trip = Vector2(250, 1200)
+vc2Wait = Vector2(6, 28)
+
+[sub_resource type="Resource" id="larger"]
+script = ExtResource("2_kind")
+strName = "Larger craft"
+intRole = 3
+intRoute = 1
+intCount = 6
+intDesigns = 5
+intDesignsLight = 2
+fltSpeed = 16.0
+fltSpeedOpen = 55.0
+fltAccel = 2.5
+fltBend = 2.5
+vc2Height = Vector2(75, 200)
+
+[sub_resource type="Resource" id="couriers"]
+script = ExtResource("2_kind")
+strName = "Rocket couriers"
+intRole = 1
+intRoute = 2
+intCount = 5
+intDesigns = 4
+intDesignsLight = 2
+fltSpeed = 95.0
+fltSpeedOpen = 95.0
+fltAccel = 16.0
+fltBend = 14.0
+fltClimb = 12.0
+vc2Height = Vector2(260, 420)
+
+[resource]
+script = ExtResource("1_settings")
+arrKinds = Array[ExtResource("2_kind")]([SubResource("personal"), SubResource("taxis"), SubResource("larger"), SubResource("couriers")])

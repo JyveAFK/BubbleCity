@@ -40,8 +40,8 @@ Any body goes with any controller, so a coupe without wheels driven as a hoverbi
 
 ## Flying craft
 
-**New**, then **Flying craft**. The flying parts come first in the list on the left. They aren't in the city yet, so there is no Drive, shop or traffic for them: this makes them
-for the traffic in the air.
+**New**, then **Flying craft**. The flying parts come first in the list on the left. You can't fly or buy them, so there is no Drive or shop for them. The
+craft over the city are the game's own combinations, not the ones you save here.
 
 - **Role**, in the **Vehicle** tab, is what it is for: taxi, rocket courier, personal, larger craft, police, private security, ambulance, corporate limo, skimmer, passenger plane, cargo ship,
   cargo blimp or skycrane. Under it is where that role flies. Only police and private security may show weapons; the others have empty mounting points (`hardpoint`).

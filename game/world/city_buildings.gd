@@ -173,7 +173,7 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, objOut: Ci
 			objDetails.fltPad = fltDoorLevel
 			_door(objData, objLot, objDetails, intSeed)
 		objDetails.fltPad = fltRoofLevel
-		_roof(objData, objLot, pckRoofPiece, fltTop, objDetails, intSeed)
+		_roof(objData, objLot, pckRoofPiece, fltTop, objDetails, objCol, intSeed)
 		objOut.clear_pad()
 		objDetails.clear_pad()
 		objCol.clear_pad()
@@ -190,7 +190,7 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, objOut: Ci
 		objOut.building(objLot.pckPolygon, Y_SLAB, fltTop, colLot, colRoof, intStyle, objLot.fltLit, fltSeed, ARR_COLUMNS[intStyle], objLot.intPeople)
 	if objLot.strAddress != "":
 		_door(objData, objLot, objDetails, intSeed)
-	_roof(objData, objLot, objLot.pckPolygon, fltTop, objDetails, intSeed)
+	_roof(objData, objLot, objLot.pckPolygon, fltTop, objDetails, objCol, intSeed)
 	objOut.clear_pad()
 	objDetails.clear_pad()
 
@@ -399,10 +399,13 @@ static func _roof_spot(pckPoly: PackedVector2Array, intSeed: int, intSalt: int, 
 
 ## Roof clutter by type: towers get a plant room and antennas with red beacons, others plant
 ## boxes and water tanks, gothic houses a small spire now and then, gothic landmarks a tall one.
+## Some have a landing pad for flying craft instead (RoofPads).
 ## On a people's building all of it is in their metal, but for the beacons, the runes and the
 ## wooden tanks.
 static func _roof(objData: CityCellData, objLot: CityCellData.Lot, pckRoof: PackedVector2Array, fltTop: float, objOut: CityMeshBuilder,
-		intSeed: int) -> void:
+		objCol: CityMeshBuilder, intSeed: int) -> void:
+	if RoofPads.build(objData, objLot, pckRoof, fltTop, objOut, objCol, intSeed):
+		return
 	objOut.set_people(objLot.intPeople, true)
 	_roof_parts(objData, objLot, pckRoof, fltTop, objOut, intSeed)
 	objOut.set_people(CityPeople.Kind.HUMAN)
