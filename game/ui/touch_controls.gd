@@ -124,9 +124,7 @@ func _mode() -> String:
 		return "ride %d%s" % [nodPlayer.intMode, " gadget" if nodGadget.is_useful() else ""]
 	if nodPlayer.nearest_vehicle() != CityPlayer.Mode.FOOT:
 		return "foot use"
-	if nodTrains.can_board():
-		return "foot board"
-	return "foot" if nodPlayer.manhole_way().is_empty() else "foot climb"
+	return "foot board" if nodTrains.can_board() else "foot"
 
 
 # ---------------------------------------------------------------- the buttons
@@ -152,8 +150,6 @@ func _lay_out() -> void:
 			_hold(DIC_HOVER)
 	if strMode == "foot use" or intRide >= 0:
 		_add("move_use", "Get off" if intRide >= 0 else "Get on", size - VC2_USE * _unit(), FLT_USE, false)
-	elif strMode == "foot climb":
-		_add("move_use", "Climb", size - VC2_USE * _unit(), FLT_USE, false)
 	elif strMode.ends_with("board") or strMode == "train":
 		_add("city_ride", "Train", size - VC2_USE * _unit(), FLT_USE, false)
 	var arrTop: Array[Array] = [["city_phone", "Put away" if strMode == "phone" else "Phone"]]
