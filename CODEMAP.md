@@ -205,6 +205,16 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `roof_pads.gd`: which flat roofs get a landing pad, and its model; called by `_roof` in `city_buildings.gd`, kept in `CityCellData.arrRoofPads`.
 - `air_draw.gd`: draws them (a MultiMesh per design), their lamps, the couriers' trails, an ambulance's opening hatch, and solid bodies for the nearest.
 - `air_search.gd` (+ `searchlight.gdshader`): police and private security's searchlights: where each points, what it falls on, the beams and patches, real lights for the nearest.
+- `far_look.gd`: how very large craft are seen from kilometres off, through the haze (`shdFar`, the cars' shader with `FAR_LOOK`). `air_giant.gd`: a very large craft the everyday flights keep clear of (`AirTraffic.arrGiants`).
+
+`game/air/blimps/` (cargo blimps, docking spires, flying cranes, massive blimps):
+
+- `blimps.gd`: the hub: the map and plans on workers, docking and undocking, the massive blimps and their hoists over a quay, drawing, solid bodies, origin shifts. `blimp.gd`: one cargo blimp's state.
+- `blimp_settings.gd` (+ `blimp_settings.tres`): the numbers: how many, speeds, how long docked, how large (`fltMassive`) and how rare a massive one is.
+- `blimp_plan.gd`: plans a cargo blimp's flight on a worker: mast to mast or drifting by, clear of buildings and of the strips airliners use (`is_in_strip`). `massive_plan.gd`: a massive blimp's way along the highways' curves, its height and the port it pauses over.
+- `docking_spires.gd`: the masts on a few corporate towers (called by `_roof` in `city_buildings.gd`) and beside each airport's runway (`at_airport`, called by `city_airport_mesh.gd`), kept in `CityCellData.arrDocks`.
+- `sky_cranes.gd`: the flying cranes: where they work (`CityCellData.pckStacks`), their round, the rope and the container. `sky_crane.gd`: one crane's state.
+- `blimp_models.gd`: the meshes: cargo blimp (the kit's own), skycrane, rope, spreader, container, trolley, massive blimp.
 
 ### game/air/airports/ (planes and giant cargo ships)
 
@@ -293,7 +303,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change which small streets are left out beside a bigger road: `_lost_streets` in `city_layout.gd`.
 - Change where roundabouts stand: `corner_junction`, `avenue_crossing` and `rings_near` (one where several would overlap) in `city_layout.gd`.
 - Change how traffic takes roundabouts: `FLT_RING_...` and `_go_round` in `traffic_graph.gd` (which lane, the path), `_ring_clear` in `traffic_driver.gd` (giving way).
-- Change the craft in the air (how many, how fast, how high): `game/air/air_settings.tres`. How often a roof has a pad: the chances at the top of `roof_pads.gd`.
+- Change the craft in the air (how many, how fast, how high): `game/air/air_settings.tres`. How often a roof has a pad: the chances at the top of `roof_pads.gd`. The blimps and flying cranes: `game/air/blimps/blimp_settings.tres`; how often a tower has a spire: the top of `docking_spires.gd`.
 - Change the planes and cargo ships at the airports (how many, how long they stay, how fast, how high): `game/air/airports/airport_settings.tres`.
 - Change the traffic: `game/traffic/traffic_settings.tres`: how many cars, how it thins out, and the "Bands" list (when, how many, how fast, how well they drive).
 - Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.
