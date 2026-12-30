@@ -1876,6 +1876,9 @@ without real names or logos.
   Mirror...). Change one in the Inspector, or duplicate it for a new kind of car and add it to "More vehicles" in `traffic_settings.tres`. Any part can
   be your own model, and so can new ones: docs/OWN_MODELS.md. All of a recipe is joined into one mesh while loading, so each kind is
   still drawn in one go. Up to four axles, or two wheels in line; the back wheels can differ from the front ones.
+- **Turning wheels** (Jyve, 2026-12-30): in the traffic `traffic.gdshader` turns the kit's wheels by how far each vehicle has gone (`TrafficCar.fltWheelTurn`), still
+  in one go for each kind. The older box-shaped traffic (saloon, bus, lorry...) has plain black wheels with nothing to see turning, so those stay still. Traffic's and your
+  own wheels turn at most 0.04 of a turn a frame (`CarController.FLT_WHEEL_STEP`): at speed, spokes would otherwise seem to stand still or go backwards, as in films.
 
 ### The cyberpunk vehicles and the era option (as built)
 
