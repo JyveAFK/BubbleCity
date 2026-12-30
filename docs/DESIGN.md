@@ -1068,27 +1068,10 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
   their low building (which can then be picked as the district's pizza shop), and no other lot or
   road changes.
 - **Depths shared with the subway** (agreed with that thread): everything sewer is within 8.5 m of
-  the surface, but for the cisterns (14.5 m, kept clear of the subway's stairs); subway concourse ceiling 17 m, tunnel crowns 22 m or deeper. The subway's entrance
+  the surface; subway concourse ceiling 17 m, tunnel crowns 22 m or deeper. The subway's entrance
   stairs (6 by 12 m shafts beside the road) are the only things that pass the sewer level.
-- **Storm drains, second pass** (written 2026-12-29, not run in Godot; the shapes were checked outside it):
-  - *Arched roofs*: up from 2.2 m on the walls to 4 m in the middle (`CitySewer.vault_y`), six flat strips. Every tunnel's
-    arch starts and ends at the same heights, so where two cross their roofs meet along straight diagonals. The chambers
-    have domes 1.5 m higher, and water across their floors.
-  - *Manholes*: a shaft and ladder about every 100 m under every street, clear of junctions, with the cover in the road
-    above it (`street/manhole`). On foot, E climbs down or up. With the drains on there are no other covers. The climb goes
-    through the road; there is no real hole, so nothing can fall in.
-  - *Cisterns*: under every park with room for one (28 by 16 m at least, 60 by 36 m at most), not by the shore. A hall
-    on columns, floor 14.5 m down, with ledges where the tunnels come in and ramps down (1 in 2).
-  - *Floods*: in a flash flood the cisterns under that district fill to 5.2 m in 75 s, and empty in 3 minutes after it
-    (`CityCisterns`). You swim, the hoverbike floats. The tunnels stay as they are, and the street's flood does not
-    get any lower for it.
-  - *See-through tunnels* (Alan saw it in game, 2026-12-29; fixed, not run yet): the drains faded with the distance from their district's
-    middle, sooner still on light quality, so at a district's corners they went see-through round you. They are now
-    drawn whole to 250 m past the district (`CityChunk.FLT_SEWER_VIEW`), on every quality.
-  - *Web*: all made in code in the "sewer" surface, no new shader or picture. About three times the triangles the drains
-    had (12,000 against 3,600 in a 300 m test district), only with Sewers on.
-- **Left open**: water rising in the tunnels in a flood, stairs and grates on small lots, open concrete channels between districts,
-  outfalls to the water (shore districts have no drains), the `sewer_access` "no tunnels
+- **Left open**: stairs and grates on small lots, open concrete channels between districts, junction
+  chambers, outfalls to the water (shore districts have no drains), the `sewer_access` "no tunnels
   here" override beyond the existing block one, drains on the PNG map, walking and riding (M5), and a
   check of trenches against the subway's `entrance_shafts` once that exists.
 

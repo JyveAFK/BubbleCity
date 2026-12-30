@@ -133,8 +133,6 @@ var nodStreamer: CityStreamer
 var bolSlowed: bool = false
 ## The flood in the streets, or null.
 var nodFlood: NewsFlood = null
-## The flood's water in the cisterns under the parks, or null.
-var nodCisterns: CityCisterns = null
 var nodTrains: CityTrains
 ## The vehicles' damage and fuel, or null: they never wear.
 var nodWear: VehicleWear = null
@@ -980,7 +978,7 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 		_catch_fall(vc3At, fltX, fltZ)
 		return
 	fltSafeWait -= fltDelta
-	if bolGrounded and fltSafeWait <= 0.0 and is_nan(fltWater) and not in_water() and not (intMode == Mode.FOOT and nodWalker.bolClimbing):
+	if bolGrounded and fltSafeWait <= 0.0 and is_nan(fltWater) and not in_water():
 		fltSafeWait = 0.5
 		bolHasSafe = true
 		fltSafeX = fltX
@@ -1033,14 +1031,13 @@ func _water_near(vc3At: Vector3) -> float:
 	return NAN
 
 
-## That water's height, or where there is none, the flood's in the street (NewsFlood) or in a cistern (CityCisterns), or NAN.
+## That water's height, or where there is none, the flood's in the street (NewsFlood), or NAN.
 func _or_flood(vc3At: Vector3, fltWater: float) -> float:
 	return _flood_at(vc3At) if is_nan(fltWater) else fltWater
 
 
 func _flood_at(vc3At: Vector3) -> float:
-	var fltFlood: float = nodFlood.surface(vc3At) if nodFlood != null else NAN
-	return nodCisterns.surface(vc3At) if is_nan(fltFlood) and nodCisterns != null else fltFlood
+	return nodFlood.surface(vc3At) if nodFlood != null else NAN
 
 
 ## Slows the car or bicycle to a speed along the ground, by at most fltBy this tick, metres a second.
@@ -1488,7 +1485,7 @@ func _park(intWhich: int, vc3Spot: Vector3) -> void:
 
 # ---------------------------------------------------------------- getting on and off
 
-## E: on to the nearest vehicle, or off this one. On foot with none near, through a manhole.
+## E: on to the nearest vehicle, or off this one.
 func use() -> void:
 	if not bolPlaying or bolWaiting or bolHeld or bolRiding:
 		return
@@ -1496,10 +1493,7 @@ func use() -> void:
 		_get_off()
 		return
 	var intNear: int = nearest_vehicle()
-	if nodWalker.bolClimbing:
-		return
-	if intNear == Mode.FOOT:
-		_climb_manhole()
+	if intNear == Mode.FOOT or nodWalker.bolClimbing:
 		return
 	if is_too_full(intNear):
 		say("%s: %s" % [title_of(intNear), _full_text(intNear)])
@@ -1510,24 +1504,6 @@ func use() -> void:
 	if intNear == Mode.MICROLIGHT:
 		say("%s: engine, and take off   ·   %s / %s: nose up / down   ·   %s / %s: turn" % [_key("move_fast"),
 			_key("move_back"), _key("move_forward"), _key("move_left"), _key("move_right")], 8.0)
-
-
-## The way through the manhole you stand at, or empty (CityManholes).
-func manhole_way() -> PackedVector3Array:
-	if intMode != Mode.FOOT or nodWalker.bolClimbing or nodWalker.bolSwimming:
-		return PackedVector3Array()
-	var vc3Feet: Vector3 = nodWalker.global_position
-	return CityManholes.way_from(vc3Feet, nodStreamer, nodOrigin, objLayout.cell_at(nodOrigin.world_x(vc3Feet.x), nodOrigin.world_z(vc3Feet.z)))
-
-
-func _climb_manhole() -> void:
-	var pckWay: PackedVector3Array = manhole_way()
-	if pckWay.is_empty():
-		return
-	if not _fits(pckWay[1]):
-		say("Something is in the way at the other end")
-		return
-	nodWalker.climb_way(pckWay)
 
 
 ## The vehicle close enough to get on, or Mode.FOOT for none.
@@ -1842,7 +1818,4 @@ func _prompt() -> String:
 		return "%s: get %s the %s" % [GameSettings.prompt_text("move_use"), "in" if is_car(intNear) else "on", name_of(intNear)]
 	if nodTrains.can_board():
 		return "%s: board the train" % GameSettings.prompt_text("city_ride")
-	var pckWay: PackedVector3Array = manhole_way()
-	if not pckWay.is_empty():
-		return "%s: climb %s" % [GameSettings.prompt_text("move_use"), "down into the storm drain" if CityManholes.goes_down(pckWay) else "up to the street"]
 	return ""
