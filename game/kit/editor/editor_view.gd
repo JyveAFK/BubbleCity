@@ -24,7 +24,10 @@ const FLT_ARROW: float = 0.13
 const FLT_ON_ARROW: float = 11.0
 const FLT_TURN: float = 0.007
 const FLT_CLOSEST: float = 0.6
-const FLT_FURTHEST: float = 30.0
+const FLT_FURTHEST: float = 260.0
+## The floor is this wide, or this many times as long as what is on it, metres.
+const FLT_FLOOR: float = 60.0
+const FLT_FLOOR_ROUND: float = 3.0
 
 ## One mesh on show: which part it is, and for one that can be moved, which way its mount faces.
 class Piece:
@@ -47,6 +50,7 @@ var matArrow: StandardMaterial3D
 var nodCamera: Camera3D
 var nodStand: Node3D
 var nodFloor: MeshInstance3D
+var nodSun: DirectionalLight3D
 var nodBox: MeshInstance3D
 var nodName: Label3D
 var nodArrows: Node3D
@@ -146,14 +150,14 @@ func _make_room() -> void:
 	var nodLook: WorldEnvironment = WorldEnvironment.new()
 	nodLook.environment = resLook
 	add_child(nodLook)
-	var nodSun: DirectionalLight3D = DirectionalLight3D.new()
+	nodSun = DirectionalLight3D.new()
 	nodSun.rotation = Vector3(-0.9, 0.7, 0.0)
 	nodSun.light_energy = 1.3
 	nodSun.shadow_enabled = true
 	add_child(nodSun)
 	nodFloor = MeshInstance3D.new()
 	var mshFloor: PlaneMesh = PlaneMesh.new()
-	mshFloor.size = Vector2(60.0, 60.0)
+	mshFloor.size = Vector2(FLT_FLOOR, FLT_FLOOR)
 	var matFloor: ShaderMaterial = ShaderMaterial.new()
 	matFloor.shader = load("res://game/player/test/test_grid.gdshader") as Shader
 	matFloor.set_shader_parameter("base_colour", Color(0.25, 0.27, 0.31))
@@ -192,6 +196,7 @@ func show_recipe(resRecipe: VehicleRecipe) -> void:
 	if resRecipe.intDrive == VehicleRecipe.Drive.HOVERBIKE:
 		fltUnder = -float(resHandling.get("fltHoverHeight")) if "fltHoverHeight" in resHandling else -1.1
 	nodFloor.position.y = fltUnder
+	(nodFloor.mesh as PlaneMesh).size = Vector2.ONE * maxf(FLT_FLOOR, _bounds().size.length() * FLT_FLOOR_ROUND)
 	choose(intChosen)
 
 
@@ -201,8 +206,9 @@ func _add(intWhich: int, mshOf: ArrayMesh, trnAt: Transform3D) -> Piece:
 	objPiece.nodMesh = MultiMeshInstance3D.new()
 	objPiece.nodMesh.multimesh = TrafficDraw.make_copies(mshOf, 1)
 	objPiece.nodMesh.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
-	# White, no lamps flashing, all of it there, and its stripes.
-	objPiece.nodMesh.multimesh.set_instance_custom_data(0, Color(float(TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size()), 0.0, 1.0, float(maxi(resShown.intStripes, 0))))
+	# White, no lamps flashing but a flying craft's beacons, all of it there, and its stripes.
+	var fltLamps: float = 8.0 if resShown.intDrive == VehicleRecipe.Drive.FLYING else 0.0
+	objPiece.nodMesh.multimesh.set_instance_custom_data(0, Color(float(TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size()), fltLamps, 1.0, float(maxi(resShown.intStripes, 0))))
 	objPiece.nodMesh.transform = trnAt
 	nodStand.add_child(objPiece.nodMesh)
 	arrPieces.append(objPiece)
@@ -274,18 +280,25 @@ func _mark() -> void:
 func look_from(fltYawDeg: float, fltPitchDeg: float) -> void:
 	fltYaw = deg_to_rad(fltYawDeg)
 	fltPitch = deg_to_rad(fltPitchDeg)
-	var aabbAll: AABB = AABB()
-	for intI: int in range(arrPieces.size()):
-		var aabbOne: AABB = arrPieces[intI].nodMesh.transform * arrPieces[intI].nodMesh.multimesh.mesh.get_aabb()
-		aabbAll = aabbOne if intI == 0 else aabbAll.merge(aabbOne)
+	var aabbAll: AABB = _bounds()
 	vc3Middle = aabbAll.get_center()
 	fltAway = clampf(aabbAll.size.length() * 1.5, 2.5, FLT_FURTHEST)
 	_aim()
 
 
+## What everything on show takes up.
+func _bounds() -> AABB:
+	var aabbAll: AABB = AABB()
+	for intI: int in range(arrPieces.size()):
+		var aabbOne: AABB = arrPieces[intI].nodMesh.transform * arrPieces[intI].nodMesh.multimesh.mesh.get_aabb()
+		aabbAll = aabbOne if intI == 0 else aabbAll.merge(aabbOne)
+	return aabbAll
+
+
 func _aim() -> void:
 	var basView: Basis = Basis.from_euler(Vector3(fltPitch, fltYaw, 0.0))
 	nodCamera.transform = Transform3D(basView, vc3Middle + basView.z * fltAway)
+	nodSun.directional_shadow_max_distance = maxf(100.0, fltAway * 2.0)
 
 
 func _process(_fltDelta: float) -> void:
@@ -408,7 +421,7 @@ func _spot_under(vc2At: Vector2) -> Vector3:
 	var vc3Way: Vector3 = nodCamera.project_ray_normal(vc2At)
 	if intAxis >= 0:
 		var vc3Reach: Vector3 = vc3Way * (FLT_FURTHEST * 4.0)
-		return Geometry3D.get_closest_points_between_segments(vc3HeldFrom - VC3_AXES[intAxis] * 50.0, vc3HeldFrom + VC3_AXES[intAxis] * 50.0, vc3From, vc3From + vc3Reach)[0]
+		return Geometry3D.get_closest_points_between_segments(vc3HeldFrom - VC3_AXES[intAxis] * 200.0, vc3HeldFrom + VC3_AXES[intAxis] * 200.0, vc3From, vc3From + vc3Reach)[0]
 	var varSpot: Variant = Plane(vc3PlaneOut, vc3HeldFrom).intersects_ray(vc3From, vc3Way)
 	return varSpot if varSpot != null else vc3DragFrom
 

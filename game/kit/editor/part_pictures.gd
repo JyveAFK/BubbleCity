@@ -59,7 +59,7 @@ func _run() -> void:
 				var vc3Seen: Vector3 = basView.inverse() * (aabbOf.get_endpoint(intI) - aabbOf.get_center())
 				vc2Half = vc2Half.max(Vector2(absf(vc3Seen.x), absf(vc3Seen.y)))
 			nodCamera.size = maxf(maxf(vc2Half.x, vc2Half.y) * 2.15, 0.05)
-			nodCamera.transform = Transform3D(basView, aabbOf.get_center() + basView.z * 20.0)
+			nodCamera.transform = Transform3D(basView, aabbOf.get_center() + basView.z * maxf(20.0, aabbOf.size.length()))
 			await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
 			if not is_inside_tree():

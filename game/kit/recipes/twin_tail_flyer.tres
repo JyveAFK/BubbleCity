@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://game/kit/kit_fitting.gd" id="1_vaf6q"]
+[ext_resource type="Script" path="res://game/kit/vehicle_recipe.gd" id="2_1ut6y"]
+
+[sub_resource type="Resource" id="Resource_ls40l"]
+script = ExtResource("1_vaf6q")
+strPart = "arm_beam"
+strMount = "Arm"
+
+[sub_resource type="Resource" id="Resource_ub0v1"]
+script = ExtResource("1_vaf6q")
+strPart = "thruster_slim"
+strMount = "Tip"
+
+[sub_resource type="Resource" id="Resource_hgdlx"]
+script = ExtResource("1_vaf6q")
+strPart = "lift_jet"
+strMount = "Lift_Front"
+
+[sub_resource type="Resource" id="Resource_nkrtk"]
+script = ExtResource("1_vaf6q")
+strPart = "lift_jet"
+strMount = "Lift_Back"
+
+[sub_resource type="Resource" id="Resource_8o7f6"]
+script = ExtResource("1_vaf6q")
+strPart = "gear_skid"
+strMount = "Skid"
+
+[sub_resource type="Resource" id="Resource_iret1"]
+script = ExtResource("1_vaf6q")
+strPart = "tailfin_swept"
+strMount = "Tailfin"
+
+[sub_resource type="Resource" id="Resource_lnvxt"]
+script = ExtResource("1_vaf6q")
+strPart = "hardpoint"
+strMount = "Hardpoint"
+
+[sub_resource type="Resource" id="Resource_bayb5"]
+script = ExtResource("1_vaf6q")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_v8ghp"]
+script = ExtResource("1_vaf6q")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[resource]
+script = ExtResource("2_1ut6y")
+strName = "twin tail flyer"
+strBody = "twin_tail"
+arrFittings = Array[ExtResource("1_vaf6q")]([SubResource("Resource_ls40l"), SubResource("Resource_ub0v1"), SubResource("Resource_hgdlx"), SubResource("Resource_nkrtk"), SubResource("Resource_8o7f6"), SubResource("Resource_iret1"), SubResource("Resource_lnvxt"), SubResource("Resource_bayb5"), SubResource("Resource_v8ghp")])
+intDrive = 6
+intCarries = 15
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.46, 0.45, 0.41, 1)
+bolOwnSecond = true
+colSecond = Color(0.7, 0.13, 0.1, 1)
+intEra = 2
+fltWeight = 2200.0

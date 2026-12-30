@@ -28,7 +28,7 @@ Saving one of the game's own (the coupe, say) asks first, as it changes it in th
 
 ## What drives it
 
-**Driven as** picks the controller: car, hoverbike, jetski, microlight, bicycle or motorbike. **Drives like** picks another handling file for the same
+**Driven as** picks the controller: car, hoverbike, jetski, microlight, bicycle or motorbike. (Flying craft: see below.) **Drives like** picks another handling file for the same
 controller, such as `wedge.tres` for a car. The motorbike is the bicycle's controller with its own, `game/player/handling/motorbike.tres`.
 
 Any body goes with any controller, so a coupe without wheels driven as a hoverbike is a flying car. Raise or lower it with **Raised by**.
@@ -37,6 +37,23 @@ Any body goes with any controller, so a coupe without wheels driven as a hoverbi
 
 **In the city's traffic** adds a saved car to the ordinary traffic, as often as **How common** says. Only cars: the rest have nobody to drive them there.
 **Looks** is old, contemporary or futuristic, for the option "Road vehicles". **Drives** is any road, highways only, or outside the city only.
+
+## Flying craft
+
+**New**, then **Flying craft**. The flying parts come first in the list on the left. They aren't in the city yet, so there is no Drive, shop or traffic for them: this makes them
+for the traffic in the air.
+
+- **Role**, in the **Vehicle** tab, is what it is for: taxi, rocket courier, personal, larger craft, police, private security, ambulance, corporate limo, skimmer, passenger plane, cargo ship,
+  cargo blimp or skycrane. Under it is where that role flies. Only police and private security may show weapons; the others have empty mounting points (`hardpoint`).
+- **Make one up** puts together another one for that role, as the game does. Every press is a new one; **Undo** brings back the last. Change it as you like, and save it.
+- **Safe to fly**, under the name, or **NOT SAFE TO FLY** and why: nothing keeps it up, it would tip or roll over, blades would hit something, two parts are in the same place, something hangs lower than its
+  landing gear, or it has weapons it shouldn't. It only tells you: you can save it anyway.
+- Arms go on first (`Arm`, or `Arm Front` and `Arm Back` for four), then a fan or thruster on their ends (`Tip`). `Thrust` is against the hull, `Main` at the back, `Lift` under it.
+- Landing gear reaches the ground by itself: its mount stretches it.
+- There are 29 ready-made ones under **Open**.
+
+The game's own choices, colours and which part goes on which hull are in `game/kit/flyer_maker.gd`, the roles in `game/kit/flyer_roles.gd`. After changing those, run
+`godot --headless --path . -s tools/check_flyers.gd`: it says if anything it makes isn't safe.
 
 ## In the shop
 
@@ -78,4 +95,4 @@ number. "As it comes" leaves it alone. A stripe pattern can be fixed too, or lef
 ## Your own parts
 
 Files in `user_models/scenes/kit/` show up by themselves the next time the editor runs, sorted by how their names start: `body_`, `wheel_`, `engine_`,
-`lamp_`, `rack_`, `wing_`, `bumper_`, `seat_` and so on. How to make them: [OWN_MODELS.md](OWN_MODELS.md).
+`lamp_`, `rack_`, `wing_`, `bumper_`, `seat_`, `fan_`, `thruster_`, `arm_`, `tailfin_` and so on. How to make them: [OWN_MODELS.md](OWN_MODELS.md).
