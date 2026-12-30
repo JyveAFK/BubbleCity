@@ -76,6 +76,8 @@ static var bolFullscreen: bool = false
 ## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
 static var bolPuddles: bool = true
 static var intReflections: int = Reflections.LOW
+## The nearest searchlights throw shadows (AirSearch). Not on phones and the web, whatever this says.
+static var bolSearchShadows: bool = true
 ## The minimap, switched on the phone's map.
 static var bolMinimap: bool = true
 ## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
@@ -223,6 +225,7 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "detail", intDetail)
 	objConfig.set_value("view", "fullscreen", bolFullscreen)
 	objConfig.set_value("view", "puddles", bolPuddles)
+	objConfig.set_value("view", "search_shadows", bolSearchShadows)
 	objConfig.set_value("view", "reflections", intReflections)
 	objConfig.set_value("view", "traffic", intTraffic)
 	objConfig.set_value("view", "vehicle_era", intVehicleEra)
@@ -263,6 +266,7 @@ static func load_settings() -> void:
 	intDetail = clampi(int(objConfig.get_value("view", "detail", intDetail)), 0, STR_DETAIL_NAMES.size() - 1)
 	bolFullscreen = bool(objConfig.get_value("view", "fullscreen", bolFullscreen))
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
+	bolSearchShadows = bool(objConfig.get_value("view", "search_shadows", bolSearchShadows))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
 	intVehicleEra = clampi(int(objConfig.get_value("view", "vehicle_era", intVehicleEra)), 0, STR_VEHICLE_ERA_NAMES.size() - 1)

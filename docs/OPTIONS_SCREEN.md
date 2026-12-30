@@ -17,7 +17,7 @@ The title, the tabs and Back never scroll, so they are always in view.
 | Tab | In BubbleCity | In another game |
 | --- | --- | --- |
 | Sound | Master, music and effects volume | The same |
-| Picture | Quality, detail, road reflections, traffic, road vehicles, screen shake, puddles, fullscreen | What changes how it looks or how fast it runs |
+| Picture | Quality, detail, road reflections, traffic, road vehicles, screen shake, puddles, searchlight shadows, fullscreen | What changes how it looks or how fast it runs |
 | Driving | Steering, crashes, spoiled pizzas, vehicle damage | Swap for that game's own play settings, and name the tab after them |
 | Controls | Keys and pad, reset, touch buttons, fly camera | The same, without what the game doesn't have |
 | Testing | All vehicles, boxes and trinkets | Whatever helps trying things out; leave the tab out if there is nothing |

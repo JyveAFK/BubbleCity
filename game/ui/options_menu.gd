@@ -77,6 +77,10 @@ func _make_picture(nodColumn: VBoxContainer) -> void:
 	nodColumn.add_child(Ui.check("Puddles on the roads", GameSettings.bolPuddles, func(bolOn: bool) -> void:
 		GameSettings.bolPuddles = bolOn
 		_changed()))
+	if AirSearch.has_lights():
+		nodColumn.add_child(Ui.check("Searchlights throw shadows", GameSettings.bolSearchShadows, func(bolOn: bool) -> void:
+			GameSettings.bolSearchShadows = bolOn
+			_changed()))
 	nodColumn.add_child(Ui.check("Fullscreen", GameSettings.bolFullscreen, func(bolOn: bool) -> void:
 		GameSettings.bolFullscreen = bolOn
 		_changed()))

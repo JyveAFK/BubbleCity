@@ -204,7 +204,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `sky_tops.gd`: how high things are in each 10 m square of a district, gathered at the end of `CityBlockout.build`. `sky_map.gd`: those joined into one map round you, with the pads.
 - `roof_pads.gd`: which flat roofs get a landing pad, and its model; called by `_roof` in `city_buildings.gd`, kept in `CityCellData.arrRoofPads`.
 - `air_draw.gd`: draws them (a MultiMesh per design), their lamps, the couriers' trails, an ambulance's opening hatch, and solid bodies for the nearest.
-- `air_search.gd` (+ `searchlight.gdshader`): police and private security's searchlights: where each points, what it falls on, the beams and patches, real lights for the nearest.
+- `air_search.gd` (+ `searchlight.gdshader`, the beam; `searchlight_lit.gdshader`, what is in it): police and private security's searchlights: where each points, how far it gets, lighting up what is in the beam, real lights with shadows for the nearest.
 - `far_look.gd`: how very large craft are seen from kilometres off, through the haze (`shdFar`, the cars' shader with `FAR_LOOK`). `air_giant.gd`: a very large craft the everyday flights keep clear of (`AirTraffic.arrGiants`).
 
 `game/air/blimps/` (cargo blimps, docking spires, flying cranes, massive blimps):

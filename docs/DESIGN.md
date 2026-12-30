@@ -2007,8 +2007,12 @@ Jyve's go 2026-12-30 ("go for the round 3 of builds"); tested in Godot in the cl
 
 - **Police** (4) and **private security** (3) patrol: over the roofs to a place, down lower, and hover there for 25 to 60 seconds, swaying a little. Then up, a slow turn, the nose goes down, and only after that do they
   move off (`fltTiltFirst`, `fltTilt`). They pick streets and squares where they can come down lowest; police go to the news' checkpoints, lockdowns and closed roads first. Weapons are for show.
-- **Searchlights** (`AirSearch`): each sweeps the ground under it, or the way ahead in flight. The beam ends where it falls, on a street, a roof or a wall. It is drawn, not cast; the two nearest are real lights too, but not on phones and
-  the web. Off by day.
+- **Searchlights** (`AirSearch`): each sweeps the ground under it, or the way ahead in flight. The beam ends where its middle falls, on a street, a roof or a wall, and slides
+  there over an edge. Off by day.
+  - *What is in the beam is lit up* (`searchlight_lit.gdshader`, everywhere): a hull round each beam, whose pixels ask the depth picture what is seen there and light it if it is inside the cone and faces the lamp. So the light
+    spills over ground, walls, roofs and cars at once and has no flat patch to flip at a wall. Godot's own decals would do much the same, but not on the web. It goes on a few metres past the beam's end and casts no shadows.
+  - *Shadows* (Jyve, 2026-12-30; options card, Picture, "Searchlights throw shadows", on by default): the two nearest beams within 260 m are real lights and light things up by themselves instead, with shadows. They hand over to the shader
+    smoothly further away or as another beam gets nearer. Not on phones and the web. Godot 4.8's new contact shadows are for the sun and moon only, so they do nothing here.
 - **Ambulances** (3): white, fast and smooth over the roofs, in from out of town to a corporate pad. The back hatch swings up, light falls out, it shuts again after 20 to 30 seconds and off they go, mostly out of town. The sign is a made-up
   company's heartbeat, not a red cross, which is protected.
 - **Limos** (4): glossy black, level all the way, from one corporate pad to another (`SkyMap.arrCorporate`), so there are none where there are no such pads. Half of them have two private security craft, 30 m before and behind and 11 m
