@@ -298,6 +298,11 @@ func _ready() -> void:
 	nodTraffic.nodNews = nodNews
 	nodTrains.nodNews = nodNews
 	nodPlayer.nodFlood = nodNews.nodFlood
+	var nodCisterns: CityCisterns = CityCisterns.new()
+	nodCisterns.name = "Cisterns"
+	add_child(nodCisterns)
+	nodCisterns.setup(nodNews, nodOrigin, nodStreamer, nodPlayer)
+	nodPlayer.nodCisterns = nodCisterns
 	nodNews.nodWind.nodRain = nodRain
 	nodNews.nodWind.nodSound = nodSound
 	nodNews.started.connect(func(_objEvent: NewsEvent) -> void: _rain_for_news())

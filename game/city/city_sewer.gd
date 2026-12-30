@@ -10,12 +10,21 @@ extends RefCounted
 ## into each other where they cross. Each trench entrance (a low lot with a sewer candidate)
 ## gets a straight connector tunnel from its pipe mouth to the first tunnel it meets.
 ##
-## Depths are metres below the ground at that spot. Subway tunnels stay deeper than 17 m, so
-## the two never meet (BubbleCity DESIGN.md 7 and 8).
+## They are storm drains, for a city where it pours: arched roofs (vault_y), a manhole up to the street
+## about every FLT_MANHOLE_EVERY metres, and a cistern under each park with room for one, which a flood runs
+## off into (CityCisterns, at run time).
+##
+## Depths are metres below the ground at that spot. The cisterns are the deepest (FLT_CISTERN_FLOOR); the
+## subway's halls stay under 17 m, so the two never meet (BubbleCity DESIGN.md 7 and 8).
 
 ## The tunnels' floor and height: everything shares them, so crossings need no joints.
 const FLT_FLOOR: float = 8.5
 const FLT_HEIGHT: float = 4.0
+## The roof is an arch from this high on the walls up to FLT_HEIGHT in the middle, metres over the floor. All
+## tunnels start and end it at the same heights, whatever their width, so where two cross their roofs meet along
+## clean diagonals (CitySewerMesh). FLT_VAULT is where its flat strips meet, as shares of the half width.
+const FLT_SPRING: float = 2.2
+const FLT_VAULT: Array[float] = [-1.0, -0.8660254, -0.5, 0.0, 0.5, 0.8660254, 1.0]
 const FLT_TRUNK_WIDTH: float = 5.0
 const FLT_BRANCH_WIDTH: float = 3.2
 ## Roads shorter than this get no tunnel.
@@ -48,6 +57,37 @@ const FLT_HIGHWAY_CLEAR: float = 5.0
 const FLT_ENTRANCE_CHANCE: float = 0.55
 const FLT_MAX_CONNECTOR: float = 70.0
 
+## Manholes: about this far apart along a tunnel under a street, none in one shorter than the second, and this
+## far from its ends, from where another opens into it, and from junctions, metres.
+const FLT_MANHOLE_EVERY: float = 100.0
+const FLT_MANHOLE_LEAST: float = 30.0
+const FLT_MANHOLE_CLEAR: float = 6.0
+## The strip of the roof the shaft goes up from (from FLT_VAULT[4] to [5], clear of an avenue's median), and half its
+## length along the tunnel, metres.
+const INT_MANHOLE_STRIP: int = 4
+const FLT_MANHOLE_HALF: float = 0.4
+
+## Cisterns under the parks: the floor's depth, the depth the roof's arches start at and reach, metres. The
+## tunnels come in at FLT_FLOOR, onto a ledge this wide, with a ramp down along the wall.
+const FLT_CISTERN_FLOOR: float = 14.5
+const FLT_CISTERN_SPRING: float = 4.6
+const FLT_CISTERN_TOP: float = 2.4
+const FLT_CISTERN_LEDGE: float = 5.0
+const FLT_CISTERN_RAMP: float = 4.0
+## How deep the water gets in a flood, metres: it stays under the ledges.
+const FLT_CISTERN_FULL: float = 5.2
+## Half its length and width, least and most, and the room kept from the park's edge, from tunnels' middles, and from
+## highways and the subway's stairs, metres.
+const VC2_CISTERN_MIN: Vector2 = Vector2(14.0, 8.0)
+const VC2_CISTERN_MAX: Vector2 = Vector2(30.0, 18.0)
+const FLT_CISTERN_MARGIN: float = 2.0
+const FLT_CISTERN_CLEAR: float = 6.0
+## A cistern's tunnel joins another at least this far from that one's ends, metres.
+const FLT_JOIN_CLEAR: float = 5.0
+## How far a subway stair runs from its top until it is under the cisterns, and half the width kept clear, metres.
+const FLT_STAIR_RUN: float = 34.0
+const FLT_STAIR_HALF: float = 5.0
+
 
 ## A straight tunnel along vc2A to vc2B.
 class Tube:
@@ -76,6 +116,11 @@ class Tube:
 	## of the direction of travel), pairs of metres along the tube from vc2A.
 	var arrOpenLeft: Array[Vector2] = []
 	var arrOpenRight: Array[Vector2] = []
+	## The tunnels that open into this one there, by their place in arrTubes (two tunnels holding each other would
+	## never be freed): its roof is cut to meet theirs (CitySewerMesh).
+	var pckMet: PackedInt32Array = PackedInt32Array()
+	## Under a street, so it has manholes (not a connector, nor a drain under a giant wall).
+	var bolStreet: bool = false
 
 	func length() -> float:
 		return vc2A.distance_to(vc2B)
@@ -113,6 +158,47 @@ class Entrance:
 		return CityGeom.positive(PackedVector2Array([at(-fltL, -fltW), at(fltL, -fltW), at(fltL, fltW), at(-fltL, fltW)]))
 
 
+## A manhole's shaft, from a tunnel's roof up to its cover in the street.
+class Manhole:
+	extends RefCounted
+	## The shaft's middle, and how far along the tunnel it is.
+	var vc2P: Vector2
+	var fltAt: float = 0.0
+	## Along the tunnel, and across it from the tunnel's middle to the shaft (the ladder is on that side).
+	var vc2Along: Vector2
+	var vc2Side: Vector2
+	var objTube: Tube
+
+
+## A cistern under a park: a hall with a sunken floor, on columns. vc2U is along it, vc2V across it.
+class Cistern:
+	extends RefCounted
+	var vc2Centre: Vector2
+	var vc2U: Vector2
+	var vc2V: Vector2
+	## Half its length and width, metres.
+	var vc2Half: Vector2
+	## Whether a tunnel comes in at each end, with a ledge and a ramp: at -vc2Half.x, and at +vc2Half.x.
+	var bolMouthA: bool = false
+	var bolMouthB: bool = false
+
+	func at(fltU: float, fltV: float) -> Vector2:
+		return vc2Centre + vc2U * fltU + vc2V * fltV
+
+	func outline(fltGrow: float = 0.0) -> PackedVector2Array:
+		var fltL: float = vc2Half.x + fltGrow
+		var fltW: float = vc2Half.y + fltGrow
+		return CityGeom.positive(PackedVector2Array([at(-fltL, -fltW), at(fltL, -fltW), at(fltL, fltW), at(-fltL, fltW)]))
+
+	## From where to where the sunken floor goes, along vc2U.
+	func pit() -> Vector2:
+		return Vector2(-vc2Half.x + (FLT_CISTERN_LEDGE if bolMouthA else 0.0), vc2Half.x - (FLT_CISTERN_LEDGE if bolMouthB else 0.0))
+
+	## How many bays wide it is: an odd number, so that no row of columns stands in front of the tunnels.
+	func bays() -> int:
+		return 3 if vc2Half.y < 13.0 else 5
+
+
 ## A round chamber where tunnels end on one another: the middle, and each arm as Vector2(the
 ## direction out from the middle as an angle, the half angle its mouth takes up).
 class Hub:
@@ -125,10 +211,25 @@ var arrTubes: Array[Tube] = []
 var arrEntrances: Array[Entrance] = []
 ## The hubs this cell draws (a hub on a border or corner is drawn by one of the districts only).
 var arrHubs: Array[Hub] = []
+var arrManholes: Array[Manhole] = []
+var arrCisterns: Array[Cistern] = []
 
 
 func is_empty() -> bool:
 	return arrTubes.is_empty() and arrEntrances.is_empty() and arrHubs.is_empty()
+
+
+## The roof's height over the floor, fltShare of the half width from the tunnel's middle (either way).
+static func vault_y(fltShare: float) -> float:
+	var fltAt: float = clampf(absf(fltShare), 0.0, 1.0)
+	for intI: int in range(3, FLT_VAULT.size() - 1):
+		if fltAt <= FLT_VAULT[intI + 1]:
+			return lerpf(_arch(FLT_VAULT[intI]), _arch(FLT_VAULT[intI + 1]), inverse_lerp(FLT_VAULT[intI], FLT_VAULT[intI + 1], fltAt))
+	return FLT_SPRING
+
+
+static func _arch(fltShare: float) -> float:
+	return FLT_SPRING + (FLT_HEIGHT - FLT_SPRING) * sqrt(maxf(1.0 - fltShare * fltShare, 0.0))
 
 
 ## Makes the cell's drains and puts the entrance lots' buildings out of the way (the lots'
@@ -147,7 +248,9 @@ static func plan(objData: CityCellData) -> void:
 			continue
 		if objRoad.length() < FLT_MIN_ROAD:
 			continue
-		objPlan.arrTubes.append(_tube_for(objRoad, true))
+		var objOwn: Tube = _tube_for(objRoad, true)
+		objOwn.bolStreet = not objData.arrDrains.has(objRoad)
+		objPlan.arrTubes.append(objOwn)
 	# The tunnels under what the neighbours draw: the borders (the lower-numbered district draws
 	# them) and the stubs of their streets that end on this district's borders.
 	for objRoad: CityCellData.Road in objData.arrVirtualRoads + objData.arrVirtualDrains:
@@ -170,9 +273,11 @@ static func plan(objData: CityCellData) -> void:
 			objPlan.arrTubes.append(objVirtual)
 	_make_hubs(objData, objPlan)
 	if not objData.bolShore:
+		_plan_cisterns(objData, objPlan)
 		_plan_entrances(objData, objPlan)
 	_find_openings(objPlan)
 	_open_border_ends(objData, objPlan)
+	_plan_manholes(objData, objPlan)
 
 
 ## The parts of a neighbour's tunnel (not drawn here) that are well inland: sampled every 8 m,
@@ -605,6 +710,162 @@ static func _ray_hit(vc2From: Vector2, vc2Dir: Vector2, objTube: Tube) -> float:
 	return fltT
 
 
+# ---------------------------------------------------------------- cisterns
+
+## A cistern under each park with room for one and a street's tunnel to join. Not by the shore, where the sea is
+## higher than its floor.
+static func _plan_cisterns(objData: CityCellData, objPlan: CitySewer) -> void:
+	if objData.intArea >= 0:
+		return
+	var arrStairs: Array[PackedVector2Array] = []
+	if CityGen.objLayout != null:
+		for objHole: Entrance in CityGen.objLayout.objSubway.holes_for(objData.vc2iCell):
+			# From behind the stair's top until it is deep enough.
+			var vc2Top: Vector2 = objHole.at(-objHole.fltHalfLength - FLT_STAIR_HALF, 0.0)
+			arrStairs.append(CityGeom.ribbon(vc2Top, vc2Top + objHole.vc2U * (FLT_STAIR_RUN + FLT_STAIR_HALF), FLT_STAIR_HALF * 2.0))
+	for objBlock: CityCellData.Block in objData.arrBlocks:
+		if objBlock.intType != CityCellData.BlockType.PARK or objBlock.bolWet:
+			continue
+		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if objLot.intType != CityCellData.LotType.PARK or objLot.fltHeight > 0.0:
+				continue
+			var objCistern: Cistern = _fit_cistern(objLot.pckPolygon)
+			if objCistern == null or not _cistern_clear(objData, objPlan, arrStairs, objCistern):
+				continue
+			objCistern.bolMouthA = _join_cistern(objPlan, arrStairs, objCistern, -1.0)
+			objCistern.bolMouthB = _join_cistern(objPlan, arrStairs, objCistern, 1.0)
+			if objCistern.bolMouthA or objCistern.bolMouthB:
+				objPlan.arrCisterns.append(objCistern)
+
+
+## The largest cistern that fits under a park, along its longest edge or across that; null if none does.
+static func _fit_cistern(pckPark: PackedVector2Array) -> Cistern:
+	if pckPark.size() < 3:
+		return null
+	var pckRoom: PackedVector2Array = CityGeom.inset_convex(pckPark, FLT_CISTERN_MARGIN)
+	if pckRoom.size() < 3:
+		return null
+	var vc2Long: Vector2 = Vector2.ZERO
+	for intI: int in range(pckRoom.size()):
+		var vc2Edge: Vector2 = pckRoom[(intI + 1) % pckRoom.size()] - pckRoom[intI]
+		if vc2Edge.length_squared() > vc2Long.length_squared():
+			vc2Long = vc2Edge
+	vc2Long = vc2Long.normalized()
+	var objTry: Cistern = Cistern.new()
+	objTry.vc2Centre = CityGeom.centroid(pckRoom)
+	var fltBest: float = 0.0
+	var vc2BestU: Vector2 = Vector2.ZERO
+	var vc2BestHalf: Vector2 = Vector2.ZERO
+	for vc2Way: Vector2 in [vc2Long, Vector2(-vc2Long.y, vc2Long.x)]:
+		objTry.vc2U = vc2Way
+		objTry.vc2V = Vector2(-vc2Way.y, vc2Way.x)
+		var fltL: float = VC2_CISTERN_MIN.x
+		while fltL <= VC2_CISTERN_MAX.x:
+			var fltW: float = VC2_CISTERN_MIN.y
+			while fltW <= VC2_CISTERN_MAX.y:
+				objTry.vc2Half = Vector2(fltL, fltW)
+				if fltL * fltW > fltBest and _all_inside(pckRoom, objTry.outline()):
+					fltBest = fltL * fltW
+					vc2BestU = vc2Way
+					vc2BestHalf = objTry.vc2Half
+				fltW += 2.0
+			fltL += 2.0
+	if fltBest <= 0.0:
+		return null
+	objTry.vc2U = vc2BestU
+	objTry.vc2V = Vector2(-vc2BestU.y, vc2BestU.x)
+	objTry.vc2Half = vc2BestHalf
+	return objTry
+
+
+static func _all_inside(pckRoom: PackedVector2Array, pckShape: PackedVector2Array) -> bool:
+	for vc2P: Vector2 in pckShape:
+		if not CityGeom.contains_convex(pckRoom, vc2P):
+			return false
+	return true
+
+
+## True if nothing else is under that part of the park.
+static func _cistern_clear(objData: CityCellData, objPlan: CitySewer, arrStairs: Array[PackedVector2Array], objCistern: Cistern) -> bool:
+	var pckRoom: PackedVector2Array = objCistern.outline(FLT_CISTERN_CLEAR)
+	for objTube: Tube in objPlan.arrTubes:
+		if not CityGeom.clip_segment_convex(objTube.vc2A, objTube.vc2B, pckRoom).is_empty():
+			return false
+	for pckArea: PackedVector2Array in objData.arrCorridors + arrStairs:
+		if not Geometry2D.intersect_polygons(pckRoom, pckArea).is_empty():
+			return false
+	return true
+
+
+## The tunnel from one end of a cistern (fltSign along vc2U) to the first one it meets. False if that is too far, is
+## drawn by a neighbour (who knows nothing of this cistern, so its wall would stay shut), or ends just there.
+static func _join_cistern(objPlan: CitySewer, arrStairs: Array[PackedVector2Array], objCistern: Cistern, fltSign: float) -> bool:
+	var vc2From: Vector2 = objCistern.at(objCistern.vc2Half.x * fltSign, 0.0)
+	var vc2Way: Vector2 = objCistern.vc2U * fltSign
+	var objFirst: Tube = null
+	var fltFirst: float = FLT_MAX_CONNECTOR
+	for objTube: Tube in objPlan.arrTubes:
+		var fltFar: float = _ray_hit(vc2From, vc2Way, objTube)
+		if fltFar >= 3.0 and fltFar < fltFirst:
+			fltFirst = fltFar
+			objFirst = objTube
+	if objFirst == null or not objFirst.bolDraw:
+		return false
+	var vc2Meet: Vector2 = vc2From + vc2Way * fltFirst
+	if minf(vc2Meet.distance_to(objFirst.vc2A), vc2Meet.distance_to(objFirst.vc2B)) < FLT_JOIN_CLEAR:
+		return false
+	for pckStair: PackedVector2Array in arrStairs:
+		if not CityGeom.clip_segment_convex(vc2From, vc2Meet, pckStair).is_empty():
+			return false
+	var objJoin: Tube = Tube.new()
+	objJoin.vc2A = vc2From
+	objJoin.vc2B = vc2Meet
+	objJoin.fltWidth = FLT_BRANCH_WIDTH
+	objJoin.bolOpenA = true
+	objPlan.arrTubes.append(objJoin)
+	return true
+
+
+# ---------------------------------------------------------------- manholes
+
+## Shafts up to the street along every tunnel under one, about FLT_MANHOLE_EVERY apart. Each is moved along until it is
+## clear of the junctions, or left out.
+static func _plan_manholes(objData: CityCellData, objPlan: CitySewer) -> void:
+	for objTube: Tube in objPlan.arrTubes:
+		var fltLength: float = objTube.length()
+		if not objTube.bolDraw or not objTube.bolStreet or fltLength < FLT_MANHOLE_LEAST:
+			continue
+		var intCount: int = maxi(1, roundi(fltLength / FLT_MANHOLE_EVERY))
+		var fltShare: float = (FLT_VAULT[INT_MANHOLE_STRIP] + FLT_VAULT[INT_MANHOLE_STRIP + 1]) * 0.5
+		var vc2Side: Vector2 = objTube.side()
+		for intI: int in range(intCount):
+			for fltMove: float in [0.0, 6.0, -6.0, 12.0, -12.0, 18.0, -18.0, 26.0, -26.0, 34.0, -34.0]:
+				var fltAt: float = fltLength * (float(intI) + 0.5) / float(intCount) + fltMove
+				var vc2P: Vector2 = objTube.vc2A + objTube.direction() * fltAt + vc2Side * (objTube.fltWidth * 0.5 * fltShare)
+				if not _manhole_clear(objData, objTube, fltAt, vc2P):
+					continue
+				var objNew: Manhole = Manhole.new()
+				objNew.vc2P = vc2P
+				objNew.fltAt = fltAt
+				objNew.vc2Along = objTube.direction()
+				objNew.vc2Side = vc2Side
+				objNew.objTube = objTube
+				objPlan.arrManholes.append(objNew)
+				break
+
+
+static func _manhole_clear(objData: CityCellData, objTube: Tube, fltAt: float, vc2P: Vector2) -> bool:
+	if fltAt < FLT_MANHOLE_CLEAR or fltAt > objTube.length() - FLT_MANHOLE_CLEAR:
+		return false
+	for vc2Range: Vector2 in objTube.arrOpenLeft + objTube.arrOpenRight:
+		if fltAt > vc2Range.x - FLT_MANHOLE_CLEAR and fltAt < vc2Range.y + FLT_MANHOLE_CLEAR:
+			return false
+	for objJunction: CityCellData.Junction in objData.arrJunctions:
+		if objJunction.vc2Position.distance_to(vc2P) < maxf(objJunction.fltRadius, 5.0) + FLT_MANHOLE_CLEAR:
+			return false
+	return true
+
+
 # ---------------------------------------------------------------- openings
 
 ## Works out, for every drawn tunnel, where its walls stand inside another tunnel (so they are
@@ -637,6 +898,9 @@ static func _find_openings(objPlan: CitySewer) -> void:
 				var fltTo: float = minf(vc2Lat.y, vc2Lon.y)
 				if fltTo - fltFrom < 0.05 or fltTo < -0.1 or fltFrom > objTube.length() + 0.1:
 					continue
+				var intOther: int = objPlan.arrTubes.find(objOther)
+				if not objTube.pckMet.has(intOther):
+					objTube.pckMet.append(intOther)
 				if fltSide > 0.0:
 					objTube.arrOpenLeft.append(Vector2(fltFrom, fltTo))
 				else:
