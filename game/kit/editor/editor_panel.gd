@@ -29,6 +29,11 @@ var nodWeight: SpinBox
 var nodCarries: SpinBox
 var nodCooling: SpinBox
 var nodSize: Label
+var nodRole: OptionButton
+var nodFlies: Label
+## What only shows for a flying craft, and what only for the rest.
+var arrAir: Array[Control] = []
+var arrGround: Array[Control] = []
 
 var nodPart: Label
 var nodCost: SpinBox
@@ -174,6 +179,12 @@ func _make_vehicle(nodColumn: VBoxContainer) -> void:
 		nodEditor.resRecipe.resHandling = null
 		nodEditor.changed())
 	nodColumn.add_child(EditorPanel.row("Driven as", nodDrive, FLT_LABEL))
+	nodRole = Ui.options(FlyerRoles.names(), 0, func(intRole: int) -> void:
+		nodEditor.resRecipe.intRole = intRole as FlyerRoles.Role
+		nodEditor.changed())
+	nodColumn.add_child(EditorPanel.row("Role", nodRole, FLT_LABEL))
+	nodFlies = _note(nodColumn, "")
+	arrAir = [nodRole.get_parent(), nodFlies]
 	nodHandling = OptionButton.new()
 	nodHandling.item_selected.connect(func(intLine: int) -> void:
 		nodEditor.resRecipe.resHandling = arrHandling[intLine]
@@ -184,7 +195,8 @@ func _make_vehicle(nodColumn: VBoxContainer) -> void:
 	nodCarries = _number(nodColumn, "Carries", spin(1.0, 1000.0, 1.0, "units"), func(fltValue: float) -> void: nodEditor.resRecipe.intCarries = roundi(fltValue), true)
 	_note(nodColumn, "A pizza is 1 unit. The big box adds a quarter.")
 	nodCooling = _number(nodColumn, "Pizzas cool", spin(0.0, 2.0, 0.05, "times as fast"), func(fltValue: float) -> void: nodEditor.resRecipe.fltCooling = fltValue, true)
-	nodColumn.add_child(HSeparator.new())
+	var nodLine: HSeparator = HSeparator.new()
+	nodColumn.add_child(nodLine)
 	nodForSale = CheckBox.new()
 	nodForSale.toggled.connect(func(bolOn: bool) -> void:
 		if not bolFilling:
@@ -197,7 +209,8 @@ func _make_vehicle(nodColumn: VBoxContainer) -> void:
 		nodEditor.resRecipe.strGoodFor = strText
 		nodEditor.changed("good for", true))
 	nodColumn.add_child(EditorPanel.row("Shop says", nodGoodFor, FLT_LABEL))
-	nodColumn.add_child(HSeparator.new())
+	var nodLineBelow: HSeparator = HSeparator.new()
+	nodColumn.add_child(nodLineBelow)
 	nodTraffic = CheckBox.new()
 	nodTraffic.text = "In the city's traffic, once saved"
 	nodTraffic.toggled.connect(func(bolOn: bool) -> void:
@@ -214,7 +227,8 @@ func _make_vehicle(nodColumn: VBoxContainer) -> void:
 		nodEditor.changed("", true))
 	nodColumn.add_child(row("Drives", nodWhere, FLT_LABEL))
 	nodCommon = _number(nodColumn, "How common", spin(0.0, 10.0, 0.05, "(saloon 5)"), func(fltValue: float) -> void: nodEditor.resRecipe.fltCommon = fltValue, true)
-	nodWeight = _number(nodColumn, "Weight", spin(50.0, 20000.0, 10.0, "kg"), func(fltValue: float) -> void: nodEditor.resRecipe.fltWeight = fltValue, true)
+	nodWeight = _number(nodColumn, "Weight", spin(50.0, 500000.0, 10.0, "kg"), func(fltValue: float) -> void: nodEditor.resRecipe.fltWeight = fltValue, true)
+	arrGround = [nodHandling.get_parent(), nodCooling.get_parent(), nodLine, nodForSale, nodGoodFor.get_parent(), nodLineBelow, nodTraffic, nodEra.get_parent(), nodWhere.get_parent(), nodCommon.get_parent()]
 
 
 func _make_part(nodColumn: VBoxContainer) -> void:
@@ -244,7 +258,7 @@ func _make_part(nodColumn: VBoxContainer) -> void:
 			nodEditor.changed())
 	nodFitting.add_child(nodBoth)
 	for intI: int in range(3):
-		arrOffset.append(_number(nodFitting, ["Move right", "Move up", "Move back"][intI], spin(-10.0, 10.0, 0.01, "m"),
+		arrOffset.append(_number(nodFitting, ["Move right", "Move up", "Move back"][intI], spin(-60.0, 60.0, 0.01, "m"),
 			func(fltValue: float) -> void: nodEditor.fitting().vc3Offset[intI] = fltValue, true))
 	for intI: int in range(3):
 		arrTurn.append(_number(nodFitting, ["Tip up", "Turn", "Lean"][intI], spin(-180.0, 180.0, 1.0, "°"),
@@ -330,6 +344,13 @@ func refresh() -> void:
 	if nodName.text != resRecipe.strName:
 		nodName.text = resRecipe.strName
 	nodDrive.selected = resRecipe.intDrive
+	nodRole.selected = resRecipe.intRole
+	nodFlies.text = "%s %s\nIt is for the traffic in the air, which isn't in the city yet." % [FlyerRoles.flies(resRecipe.intRole),
+		"It may show weapons." if FlyerRoles.is_armed(resRecipe.intRole) else "No weapons, only empty mounting points."]
+	for nodEach: Control in arrAir:
+		nodEach.visible = nodEditor.is_flying()
+	for nodEach: Control in arrGround:
+		nodEach.visible = not nodEditor.is_flying()
 	_fill_handling(resRecipe)
 	nodLift.value = resRecipe.fltLift
 	if not nodEditor.nodView.bolDragging:

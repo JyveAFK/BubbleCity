@@ -24,7 +24,7 @@ extends Node3D
 const ARR_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_8, KEY_9, KEY_0, KEY_MINUS]
 ## The vehicle editor's vehicle, well past the CityPlayer.Modes; and which of those each VehicleRecipe.Drive is like.
 const INT_TRY: int = 1000
-const ARR_LIKE: Array[int] = [CityPlayer.Mode.CAR, CityPlayer.Mode.HOVERBIKE, CityPlayer.Mode.JETSKI, CityPlayer.Mode.MICROLIGHT, CityPlayer.Mode.BICYCLE, CityPlayer.Mode.BICYCLE]
+const ARR_LIKE: Array[int] = [CityPlayer.Mode.CAR, CityPlayer.Mode.HOVERBIKE, CityPlayer.Mode.JETSKI, CityPlayer.Mode.MICROLIGHT, CityPlayer.Mode.BICYCLE, CityPlayer.Mode.BICYCLE, CityPlayer.Mode.HOVERBIKE]
 ## How often the files are looked at for changes, seconds.
 const FLT_LOOK_EVERY: float = 0.5
 ## Below this height it has fallen off the edge, metres.
