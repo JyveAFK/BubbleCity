@@ -1218,7 +1218,7 @@ func _own_rids() -> Array[RID]:
 	return arrOut
 
 
-## The highway road under world x, z and below height fltY (NAN: none wanted), if its district is
+## The highway road (or the top of a giant wall) under world x, z and below height fltY (NAN: none wanted), if its district is
 ## built: [world x, world z, surface height, heading] in a lane there; empty if there is none.
 func _highway_below(fltX: float, fltZ: float, fltY: float) -> Array[float]:
 	var nodChunk: CityChunk = _chunk(objLayout.cell_at(fltX, fltZ))
@@ -1226,6 +1226,8 @@ func _highway_below(fltX: float, fltZ: float, fltY: float) -> Array[float]:
 		return []
 	var objData: CityCellData = nodChunk.objData
 	var arrOut: Array[float] = CityHighways.road_below(objData, Vector2(fltX - objData.fltOriginX, fltZ - objData.fltOriginZ), fltY)
+	if arrOut.is_empty():
+		arrOut = CityWallGates.top_below(objLayout.objHighways, objData, Vector2(fltX - objData.fltOriginX, fltZ - objData.fltOriginZ), fltY)
 	if not arrOut.is_empty():
 		arrOut[0] += objData.fltOriginX
 		arrOut[1] += objData.fltOriginZ

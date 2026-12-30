@@ -78,6 +78,8 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 		var objCrossing: CityCellData.Crossing = CityCrossings.first_in(objData, intKind)
 		if objCrossing != null:
 			arrLandmarks.append([CityCrossings.name_of(objCrossing), objCrossing.vc2Mid])
+	for objWallGate: CityWallGates.Gate in objData.arrWallGates:
+		arrLandmarks.append(["%s, and the way up" % objWallGate.title(), objWallGate.vc2Mid])
 	if objData.intArea >= 0:
 		arrLandmarks.append([CityLandmarkAreas.STR_NAMES[objData.intArea], CityGeom.centroid(objData.pckPolygon)])
 	if objData.objSewer != null:
