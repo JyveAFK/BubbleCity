@@ -6,6 +6,7 @@ extends RefCounted
 ## - AirKind.Route.ROOFS: a level height among the towers, over most roofs on the way. The way round what is taller is found on a grid,
 ##   pulled tight and rounded off.
 ## - OVER: the same from edge to edge over the roofs; over open country and mountains it follows the land.
+## - PORTS: as OVER, now and then up from a skyport's pad or down on one.
 ## - STRAIGHT: one line over the lot.
 ## - CORPORATE: as OVER, from pad to pad or from and to the edge. For a limo with an escort, arrEscortFlights has theirs.
 ## - PATROL: as OVER, to a place to hover at: over what the news has to do with police, or else where the light has open streets to sweep.
@@ -45,7 +46,7 @@ var intSeed: int = 0
 var objFrom: RoofPads.Pad = null
 var fltFacing: float = 0.0
 var objBefore: AirFlight = null
-## The pads it could go to that nobody has taken (SkyMap.arrLow, or arrTowers for couriers).
+## The pads it could go to that nobody has taken (SkyMap.arrLow, arrTowers for couriers, arrPorts for skimmers).
 var arrFree: Array[RoofPads.Pad] = []
 ## Places in the air that others hover at or are on their way to.
 var arrTaken: Array[RoofPads.Pad] = []
@@ -202,6 +203,8 @@ func _over() -> AirFlight:
 			return null
 	elif resKind.intRoute == AirKind.Route.CORPORATE and (objFrom == null or _objDice.randf() >= resKind.fltAway):
 		objTo = _pick_pad(vc2A)
+	elif resKind.intRoute == AirKind.Route.PORTS and objFrom == null:
+		objTo = _port_ahead(vc2A)
 	if objTo != null:
 		vc2B = objMap.spot(objTo.fltX, objTo.fltZ)
 	elif objFrom == null:
@@ -220,6 +223,9 @@ func _over() -> AirFlight:
 		var fltGround: float = pckRoofs[int(float(pckRoofs.size()) * 0.08)]
 		fltLevel = clampf(pckRoofs[int(float(pckRoofs.size() - 1) * 0.72)] + 20.0, fltGround + resKind.vc2Height.x, fltGround + resKind.vc2Height.y)
 		fltLevel += float(_objDice.randi() % 4) * 9.0
+	for objPad: RoofPads.Pad in [objFrom, objTo]:
+		if objPad != null and resKind.intRoute == AirKind.Route.PORTS:
+			fltLevel = maxf(fltLevel, objPad.fltY + resKind.vc2Height.x)
 	# On from where it is, it takes a while to climb.
 	if objBefore != null:
 		fltLevel = clampf(fltLevel, objBefore.pckAt[-1].y - 60.0, objBefore.pckAt[-1].y + 60.0)
@@ -236,10 +242,40 @@ func _over() -> AirFlight:
 		if not pckWay.is_empty():
 			pckWay = _rounded(_led_in(_spaced(pckWay, FLT_POINT)), fltLevel - FLT_OVER_LARGE, 0 if objBefore == null else 6)
 			var pckHeights: PackedFloat32Array = _over_land(pckWay, fltLevel)
+			if resKind.intRoute == AirKind.Route.PORTS and (objFrom != null or objTo != null):
+				# Up and down on a slant, if nothing is in the way of that; else straight up over the pad.
+				for fltSteep: float in [0.35, 0.7]:
+					var objSlant: AirFlight = _flown(pckWay, _slanted(pckHeights, fltSteep, objTo), objTo)
+					if _is_clear(objSlant, 4.0):
+						return objSlant
 			var objOut: AirFlight = _flown(pckWay, pckHeights, objTo)
 			return objOut if _is_clear(objOut, 4.0) else null
 		fltLevel += 22.0
 	return null
+
+
+## A free pad of a skyport to go down on, more often than not if there is one and it isn't behind the craft. Else null.
+func _port_ahead(vc2A: Vector2) -> RoofPads.Pad:
+	if arrFree.is_empty() or _objDice.randf() > 0.75:
+		return null
+	var objPad: RoofPads.Pad = arrFree[_objDice.randi() % arrFree.size()]
+	var vc2To: Vector2 = objMap.spot(objPad.fltX, objPad.fltZ) - vc2A
+	if vc2To.length() < 350.0 or (objBefore != null and absf(vc2To.angle_to(_way_of(objBefore.pckTurn[-1].y))) > 1.2):
+		return null
+	return objPad
+
+
+## The same heights, but only slowly up from the pad it starts on, this steeply, and down to the other.
+func _slanted(pckHeights: PackedFloat32Array, fltSteep: float, objTo: RoofPads.Pad) -> PackedFloat32Array:
+	var pckOut: PackedFloat32Array = PackedFloat32Array()
+	for intI: int in range(pckHeights.size()):
+		var fltY: float = pckHeights[intI]
+		if objFrom != null:
+			fltY = minf(fltY, objFrom.fltY + FLT_LIFT + _climbed(float(intI) * FLT_POINT) / FLT_STEEP * fltSteep)
+		if objTo != null:
+			fltY = minf(fltY, objTo.fltY + FLT_LIFT + _climbed(float(pckHeights.size() - 1 - intI) * FLT_POINT) / FLT_STEEP * fltSteep)
+		pckOut.append(fltY)
+	return _evened(pckOut, 3)
 
 
 ## Somewhere to hover, a trip away: where the news has to do with police, or else at the one of some places in the city where it can come down

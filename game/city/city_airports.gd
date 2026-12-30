@@ -314,6 +314,14 @@ func site(intKind: int, vc2iSquare: Vector2i) -> Site:
 	return objKnown
 
 
+## A square's airport, skyport or golf course if it has been found already, else null. Never searches.
+func known_at(intKind: int, vc2iSquare: Vector2i) -> Site:
+	objMutex.lock()
+	var objOut: Site = arrSites[intKind].get(vc2iSquare)
+	objMutex.unlock()
+	return objOut
+
+
 ## The airport or skyport of the square a spot is in, or null.
 func site_at(intKind: int, fltX: float, fltZ: float) -> Site:
 	return site(intKind, square_at(intKind, fltX, fltZ)) if arrSquare[intKind] > 0 else null

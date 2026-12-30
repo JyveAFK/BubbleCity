@@ -33,6 +33,8 @@ class Pad:
 	var fltY: float = 0.0
 	## On a corporation's tower: rocket couriers use these.
 	var bolCorporate: bool = false
+	## At a skyport, on the ground: skimmers use these (CityAirportMesh._skyport).
+	var bolPort: bool = false
 	## No pad at all but a place in the air, where police and private security hover (AirPlan).
 	var bolAir: bool = false
 

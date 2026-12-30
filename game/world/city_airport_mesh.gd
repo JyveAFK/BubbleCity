@@ -492,6 +492,12 @@ static func _skyport(objPart: Part) -> void:
 	for intI: int in range(3):
 		var vc2At: Vector2 = Vector2((float(intI) - 1.0) * 50.0, -28.0)
 		_ring(objPart, objPart.objGround, vc2At, 0.0, 19.0, Y_RUNWAY, COL_RUNWAY)
+		var objPad: RoofPads.Pad = RoofPads.Pad.new()
+		objPad.fltX = objSite.world_x(vc2At)
+		objPad.fltZ = objSite.world_z(vc2At)
+		objPad.fltY = objSite.fltLevel + Y_RUNWAY
+		objPad.bolPort = true
+		objPart.objData.arrRoofPads.append(objPad)
 		_ring(objPart, objPart.objPaint, vc2At, 17.2, 18.2, Y_PAINT, COL_PAINT)
 		_ring(objPart, objPart.objPaint, vc2At, 6.0, 6.7, Y_PAINT, COL_YELLOW)
 		for intK: int in range(12):

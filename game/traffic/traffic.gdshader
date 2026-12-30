@@ -80,21 +80,21 @@ void vertex() {
 
 void fragment() {
 	int part = int(UV.x + 0.5);
+	bool wheel = part >= 20;
+	if (wheel) {
+		part %= 20;
+	}
 	float shown = there;
 #ifdef FAR_LOOK
 	shown *= 1.0 - smoothstep(far_reach * 0.85, far_reach, far_away);
 	float haze = 1.0 - exp(-max(far_away - far_begin, 0.0) / far_scale);
 	FOG = vec4(far_colour, haze);
-	bool lamp = part == 17 || part == 18;
+	bool lamp = !wheel && part >= 17;
 	float lamp_lit = part == 18 && (lamps & 1) == 0 ? 0.04 : 1.0;
 	if (lamp && dot(UV2, UV2) > 1.0) {
 		discard;
 	}
 #endif
-	bool wheel = part >= 20;
-	if (wheel) {
-		part %= 20;
-	}
 	if (part >= 15) { // Blades: like any other fixed part, once turned.
 		part = 0;
 	}

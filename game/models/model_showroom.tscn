@@ -1263,6 +1263,11 @@ script = ExtResource("2_slot")
 strModelId = "kit/body_airliner"
 bolAllowOverride = false
 
+[node name="KitBodyFreighter" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "kit/body_freighter"
+bolAllowOverride = false
+
 [node name="KitBodyCargoShip" type="Node3D" parent="Slots"]
 script = ExtResource("2_slot")
 strModelId = "kit/body_cargo_ship"

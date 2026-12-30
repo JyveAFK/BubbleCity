@@ -292,6 +292,10 @@ func _ready() -> void:
 	nodAir.name = "AirTraffic"
 	add_child(nodAir)
 	nodAir.setup(resAir, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
+	var nodAirports: AirportTraffic = AirportTraffic.new()
+	nodAirports.name = "AirportTraffic"
+	add_child(nodAirports)
+	nodAirports.setup(AirportSettings.load_shared(), nodAir, objLayout)
 	nodBlimps = Blimps.new()
 	nodBlimps.name = "Blimps"
 	add_child(nodBlimps)

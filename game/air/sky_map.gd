@@ -22,6 +22,8 @@ var pckBuilt: PackedByteArray = PackedByteArray()
 ## Pads among the towers, with nothing much taller next to them: for taxis and personal craft. And the ones up on corporate towers.
 var arrLow: Array[RoofPads.Pad] = []
 var arrTowers: Array[RoofPads.Pad] = []
+## The pads of skyports.
+var arrPorts: Array[RoofPads.Pad] = []
 ## All corporate ones with nothing close by that is much taller, for ambulances and limos. Some are in one of the others too.
 var arrCorporate: Array[RoofPads.Pad] = []
 ## Share of the known squares that are city.
@@ -62,7 +64,10 @@ static func make(arrTops: Array[SkyTops], arrPadsIn: Array[RoofPads.Pad], intMid
 	for objPad: RoofPads.Pad in arrPadsIn:
 		var vc2At: Vector2 = objOut.spot(objPad.fltX, objPad.fltZ)
 		var fltNear: float = objOut.near(vc2At)
-		if fltNear < minf(objOut._street_near(vc2At) + FLT_LOW, objPad.fltY + 45.0):
+		if objPad.bolPort:
+			if fltNear < INF:
+				objOut.arrPorts.append(objPad)
+		elif fltNear < minf(objOut._street_near(vc2At) + FLT_LOW, objPad.fltY + 45.0):
 			objOut.arrLow.append(objPad)
 		elif objPad.bolCorporate and fltNear < objPad.fltY + 12.0:
 			objOut.arrTowers.append(objPad)

@@ -73,7 +73,7 @@ static func _check_lift(resRecipe: VehicleRecipe, arrPieces: Array[Array], pckOu
 		pckOut.append("It would roll over to the %s: its lift is not the same on both sides." % ("left" if vc3Middle.x > 0.0 else "right"))
 	# A thruster at the back is fine if something else lifts; one that is all there is must be near the middle, unless jets under it do that.
 	# A plane has wings and a runway.
-	if bolGas or _hovers(resRecipe) or resRecipe.intRole == FlyerRoles.Role.PLANE:
+	if bolGas or _hovers(resRecipe) or FlyerRoles.has_runway(resRecipe.intRole):
 		return
 	if absf(vc3Middle.z - aabbHull.get_center().z) > aabbHull.size.z * FLT_ALONG:
 		pckOut.append("It would tip %s: its lift is too far %s. Lift jets under it help." % (["over backwards", "forward"] if vc3Middle.z < aabbHull.get_center().z else ["down at the front", "back"]))

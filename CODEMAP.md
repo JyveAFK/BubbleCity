@@ -110,7 +110,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `kit_colours.gd`: a recipe's and a part's own colours put into the mesh (own paint: vertex colour with alpha 0, see `traffic.gdshader`), and colours in words.
 - `kit_craft.gd`: the bodies that aren't cars: hoverbike, jetski, microlight, bicycle, motorbike, and their mounts.
 - `kit_cyber.gd`: the 23 bodies with four wheels or more of the cyberpunk set, and their mounts, and the tank's; `kit_cyber_bikes.gd`: its seven bikes and jets.
-- Flying craft (in the city they fly by `game/air/`): `flyer_roles.gd`: what each is for (taxi, police, blimp...), where it flies, its hulls, whether it may show weapons. `flyer_maker.gd`: makes one up for a role from a number (`make`; what fits which hull: `DIC_FITS`). `flyer_check.gd`: says what is unsafe about one (`problems`: lift, balance, blades, overlaps, weapons). `kit_flyer.gd`: the 19 hulls and their mounts. `kit_flyer_parts.gd`: fans, rotors, thrusters, arms, fins, landing gear, weapons, markings and the rest.
+- Flying craft (in the city they fly by `game/air/`): `flyer_roles.gd`: what each is for (taxi, police, blimp...), where it flies, its hulls, whether it may show weapons. `flyer_maker.gd`: makes one up for a role from a number (`make`; what fits which hull: `DIC_FITS`). `flyer_check.gd`: says what is unsafe about one (`problems`: lift, balance, blades, overlaps, weapons). `kit_flyer.gd`: the 20 hulls and their mounts. `kit_flyer_parts.gd`: fans, rotors, thrusters, arms, fins, landing gear, weapons, markings and the rest.
 - `kit_bodies.gd`: the seven striped car and van bodies and the hearse's as cross-sections, and where their mounts are. `kit_parts.gd`: the wheels, lamps, bumpers, racks, wings, engines, tanks, turret and the rest. A new part needs its name in `STR_PARTS` and a ModelSlot in `model_showroom.tscn`.
 
 ## game/models/ (your own models, ModelOverride)
@@ -216,6 +216,14 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `sky_cranes.gd`: the flying cranes: where they work (`CityCellData.pckStacks`), their round, the rope and the container. `sky_crane.gd`: one crane's state.
 - `blimp_models.gd`: the meshes: cargo blimp (the kit's own), skycrane, rope, spreader, container, trolley, massive blimp.
 
+### game/air/airports/ (planes and giant cargo ships)
+
+- `airport_traffic.gd`: the hub, a node of its own beside `AirTraffic`: which airports near you are busy, who stands where, who comes and goes, ships passing overhead, planes that roll waiting for you.
+- `airport_settings.gd` (+ `airport_settings.tres`): how many, how long they stay, speeds and heights.
+- `airport_lines.gd`: once for each airport, on a worker: how high the city stands under the runway's line, so how steeply to come and go, and which way round the runway is used.
+- `airport_plan.gd`: plans one move on a worker: from far off to a stand, hangar or the ship's place, or out again, or a ship on to another airport; when to start so that nobody meets. `airport_craft.gd`: one craft's state.
+- `airport_draw.gd`: draws them with `FarLook` (seen for kilometres), their lamps, what is solid of them, and the loaders that carry containers between a ship and its hangar.
+
 ## game/traffic/ (the other cars, M10)
 
 - `city_traffic.gd`: the traffic itself: how many cars and which bands are out by the hour, putting them on the road out of sight and taking them off, keeping count of you (`objYou`), what happens when you and one of them hit each other (`_check_hit`, `_hit`, `_nudge`, `_knock_both`; each vehicle's `nudge()` or `knock()` moves it), and the lights' clock.
@@ -296,6 +304,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change where roundabouts stand: `corner_junction`, `avenue_crossing` and `rings_near` (one where several would overlap) in `city_layout.gd`.
 - Change how traffic takes roundabouts: `FLT_RING_...` and `_go_round` in `traffic_graph.gd` (which lane, the path), `_ring_clear` in `traffic_driver.gd` (giving way).
 - Change the craft in the air (how many, how fast, how high): `game/air/air_settings.tres`. How often a roof has a pad: the chances at the top of `roof_pads.gd`. The blimps and flying cranes: `game/air/blimps/blimp_settings.tres`; how often a tower has a spire: the top of `docking_spires.gd`.
+- Change the planes and cargo ships at the airports (how many, how long they stay, how fast, how high): `game/air/airports/airport_settings.tres`.
 - Change the traffic: `game/traffic/traffic_settings.tres`: how many cars, how it thins out, and the "Bands" list (when, how many, how fast, how well they drive).
 - Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.
 - Change the beaches: `fltBeachChance`, `fltBeachWidth` and `fltBeachSea` in a region preset, "Beaches"; the shape of the sand, the constants in `city_beach.gd`; its colours and lamps, `city_beach_mesh.gd`.

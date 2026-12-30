@@ -1,7 +1,7 @@
 class_name AirTraffic
 extends Node3D
 ## The traffic in the air: personal craft and taxis from roof to roof between the towers, larger craft over the roofs, rocket couriers high above
-## them, police and private security that hover with their searchlights (AirSearch), ambulances, and limos, some with an escort. How many and how they fly: game/air/air_settings.tres (AirSettings).
+## them, police and private security that hover with their searchlights (AirSearch), ambulances, skimmers from and to the skyports, and limos, some with an escort. How many and how they fly: game/air/air_settings.tres (AirSettings).
 ##
 ## Craft only exist round the camera. Each flight is worked out in full on a worker thread (AirPlan) from a map of how high things stand
 ## (SkyMap, made on another from the districts' SkyTops), so a craft in the air costs next to nothing. AirDraw draws them.
@@ -231,6 +231,8 @@ func pads_for(resKind: AirKind) -> Array[RoofPads.Pad]:
 			return objMap.arrLow
 		AirKind.Route.CORPORATE:
 			return objMap.arrCorporate
+		AirKind.Route.PORTS:
+			return objMap.arrPorts
 	return objMap.arrTowers
 
 

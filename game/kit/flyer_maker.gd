@@ -60,6 +60,9 @@ const DIC_FITS: Dictionary[String, Dictionary] = {
 	"airliner": {
 		"ways": [{"Arm": "arm_wing_swept,arm_wing", "Thrust": "thruster_round,thruster_square"}],
 		"dress": {"Gear_Front,Gear_Back": "gear_leg", "Tailfin": "tailfin_tall,tailfin_swept", "Tailfin_Low": "tailfin_tall,tailfin_plate", "Marking": "marking_hexagon,marking_bands,", "Lamp": "lamp_square", "Tail": "lamp_tail"}},
+	"freighter": {
+		"ways": [{"Arm": "arm_wing,arm_wing_swept", "Thrust": "thruster_round,thruster_square"}],
+		"dress": {"Gear_Front,Gear_Back": "gear_leg", "Tailfin": "tailfin_tall,tailfin_swept", "Tailfin_Low": "tailfin_plate,tailfin_tall", "Marking": "marking_bands,marking_hexagon,", "Hatch": "hatch", "Lamp": "lamp_square,lamp_round", "Tail": "lamp_tail"}},
 	"cargo_ship": {
 		"ways": [{"Arm_Front,Arm_Mid,Arm_Back": "arm_beam", "Tip_Front,Tip_Mid,Tip_Back": "fan_cowled", "Main": "rocket_engine"}, {"Arm_Front,Arm_Back": "arm_beam", "Tip_Front,Tip_Back": "fan_cowled", "Lift_Front,Lift_Back": "lift_jet", "Main": "rocket_engine"}, {"Arm_Front,Arm_Mid,Arm_Back": "arm_beam", "Tip_Front,Tip_Mid,Tip_Back": "thruster_slim,thruster_square", "Lift_Front,Lift_Back": "lift_jet"}],
 		"dress": {"Gear_Front,Gear_Back": "gear_foot", "Cargo_1": "cargo_stack,", "Cargo_2": "cargo_stack", "Cargo_3": "cargo_stack,", "Tailfin_Low": ",tailfin_tall", "Marking": "marking_bands,marking_hexagon,", "Glow": "running_light", "Lamp": "lamp_row", "Tail": "lamp_tail", "Antenna": "antenna", "Roof_Front": "lamps_roof"}},
@@ -94,11 +97,12 @@ const DIC_COLOURS: Dictionary[int, Array] = {
 	FlyerRoles.Role.CARGO_SHIP: [[Color(0.3, 0.33, 0.35), Color(0.85, 0.42, 0.06), Color(1.0, 0.6, 0.2)], [Color(0.4, 0.13, 0.09), Color(0.8, 0.76, 0.64), Color(1.0, 0.6, 0.2)], [Color(0.1, 0.2, 0.3), Color(0.9, 0.7, 0.1), Color(0.2, 0.85, 1.0)]],
 	FlyerRoles.Role.BLIMP: [[Color(0.62, 0.63, 0.62), Color(0.75, 0.32, 0.08), Color(1.0, 0.7, 0.3)], [Color(0.76, 0.7, 0.56), Color(0.45, 0.1, 0.1), Color(1.0, 0.7, 0.3)], [Color(0.14, 0.2, 0.28), Color(0.2, 0.62, 0.66), Color(0.2, 0.85, 1.0)]],
 	FlyerRoles.Role.SKYCRANE: [[Color(0.92, 0.6, 0.05), Color(0.1, 0.1, 0.11), Color(1.0, 0.6, 0.2)], [Color(0.75, 0.2, 0.08), Color(0.85, 0.84, 0.78), Color(1.0, 0.6, 0.2)], [Color(0.3, 0.36, 0.34), Color(0.95, 0.75, 0.1), Color(0.2, 0.85, 1.0)]],
+	FlyerRoles.Role.CARGO_PLANE: [[Color(0.55, 0.57, 0.56), Color(0.9, 0.5, 0.06), Color(1.0, 0.6, 0.2)], [Color(0.2, 0.26, 0.3), Color(0.85, 0.8, 0.66), Color(0.2, 0.85, 1.0)], [Color(0.74, 0.68, 0.5), Color(0.5, 0.12, 0.1), Color(1.0, 0.7, 0.3)]],
 }
 ## Kilograms and room in units, by role: first guesses.
 const DIC_NUMBERS: Dictionary[int, Array] = {
 	FlyerRoles.Role.TAXI: [1800.0, 30], FlyerRoles.Role.COURIER: [600.0, 6], FlyerRoles.Role.PERSONAL: [2200.0, 15], FlyerRoles.Role.LARGE: [16000.0, 300], FlyerRoles.Role.POLICE: [9000.0, 60], FlyerRoles.Role.SECURITY: [9000.0, 60],
-	FlyerRoles.Role.AMBULANCE: [8000.0, 60], FlyerRoles.Role.LIMO: [3500.0, 30], FlyerRoles.Role.SKIMMER: [6000.0, 120], FlyerRoles.Role.PLANE: [60000.0, 600], FlyerRoles.Role.CARGO_SHIP: [300000.0, 1000], FlyerRoles.Role.BLIMP: [30000.0, 1000], FlyerRoles.Role.SKYCRANE: [12000.0, 400],
+	FlyerRoles.Role.AMBULANCE: [8000.0, 60], FlyerRoles.Role.LIMO: [3500.0, 30], FlyerRoles.Role.SKIMMER: [6000.0, 120], FlyerRoles.Role.PLANE: [60000.0, 600], FlyerRoles.Role.CARGO_SHIP: [300000.0, 1000], FlyerRoles.Role.BLIMP: [30000.0, 1000], FlyerRoles.Role.SKYCRANE: [12000.0, 400], FlyerRoles.Role.CARGO_PLANE: [70000.0, 900],
 }
 
 
