@@ -30,6 +30,9 @@ const FLT_BRAKE_MAX: float = 9.0
 const FLT_RING_PACE: float = 0.4
 ## A road with a police checkpoint is taken this many times as often, or there would hardly be a queue.
 const FLT_TO_CHECK: float = 3.0
+## A gate's door goes up for a car this near, metres, and stays up this long after it, seconds.
+const FLT_GATE_SEES: float = 26.0
+const FLT_GATE_AFTER: float = 1.6
 ## How far a car looks in this many stretches.
 const INT_STRETCHES: int = 7
 
@@ -55,6 +58,8 @@ static func think(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: float) 
 		fltPull = minf(fltPull, _for_junction(objCar, nodTraffic, fltSince))
 	if not objCar.bolTurning and not objCar.objPath.arrChecks.is_empty():
 		fltPull = minf(fltPull, _for_check(objCar, nodTraffic, fltSince))
+	if objGraph.bolGates:
+		fltPull = minf(fltPull, _for_gate(objCar, objGraph))
 	objCar.fltAccel = clampf(fltPull, -FLT_BRAKE_MAX, objCar.fltPull)
 	if objCar.fltStood > 20.0 and objCar.fltPushes <= 0.0 and (objCar.bolTurning or objCar.bolGoing):
 		objCar.fltPushes = 3.0
@@ -523,6 +528,37 @@ static func _for_check(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: fl
 				objCheck.pckUp[0 if objCar.objPath.way(float(arrCheck[0])).dot(objCheck.vc2Way) > 0.0 else 1] = NewsClosure.FLT_ARM_UP
 				return objCar.fltPull
 		return _follow(objCar, maxf(fltTo, 0.0) + FLT_GAP - 0.3, 0.0)
+	return objCar.fltPull
+
+
+## How hard to pull with a giant wall's gate ahead: up to its door, which opens as you come, and on. Where the guards keep it shut it
+## waits. A roundabout can be so near the door that the turn off it, or onto it, goes through the gate: so it looks at the road it is on
+## and at the next one.
+static func _for_gate(objCar: TrafficCar, objGraph: TrafficGraph) -> float:
+	var fltPull: float = objCar.fltPull
+	var objEdge: TrafficGraph.Edge = objGraph.arrEdges[objCar.intEdge]
+	if not objEdge.arrGates.is_empty():
+		fltPull = _at_gates(objCar, objEdge, -objEdge.fltLeave - objCar.fltS if objCar.bolTurning else -objCar.fltS)
+	var objTurn: TrafficGraph.Edge = objCar.objPath if objCar.bolTurning else objCar.objTurn
+	if objTurn != null and objCar.intNext >= 0:
+		var objNext: TrafficGraph.Edge = objGraph.arrEdges[objCar.intNext]
+		if not objNext.arrGates.is_empty():
+			fltPull = minf(fltPull, _at_gates(objCar, objNext, objTurn.fltLength - objNext.fltStart - objCar.fltS + (0.0 if objCar.bolTurning else objEdge.fltLeave)))
+	return fltPull
+
+
+## fltFrom: how far off the beginning of the Edge is, metres.
+static func _at_gates(objCar: TrafficCar, objEdge: TrafficGraph.Edge, fltFrom: float) -> float:
+	for arrGate: Array in objEdge.arrGates:
+		var objGate: CityWallGates.Gate = arrGate[1]
+		var intLeaf: int = arrGate[2]
+		var fltTo: float = fltFrom + float(arrGate[0]) - 1.6 - objCar.fltHalf
+		if fltTo > 90.0 or fltTo < -objCar.fltHalf - objCar.fltTail - 4.0:
+			continue
+		if fltTo < FLT_GATE_SEES and objGate.pckShut[intLeaf] == 0:
+			objGate.pckUp[intLeaf] = maxf(objGate.pckUp[intLeaf], FLT_GATE_AFTER)
+		if fltTo > -1.0 and objGate.pckOpen[intLeaf] < 0.62:
+			return _follow(objCar, maxf(fltTo, 0.0) + FLT_GAP - 0.3, 0.0)
 	return objCar.fltPull
 
 

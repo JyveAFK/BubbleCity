@@ -28,6 +28,13 @@ const STR_PATH: String = "res://game/world/faction_settings.tres"
 @export_range(1.0, 5.0, 0.05) var fltTimeWorst: float = 1.75
 @export_range(0.1, 1.0, 0.05) var fltTimeBest: float = 0.5
 
+@export_group("Wall gates")
+## At a gate in the giant walls (WallGates): with those who like you the door opens as you come. With the others you stop and wait this
+## long, seconds; where they dislike you it is the longer one and costs so many credits; and where they hate you it stays shut.
+@export_range(0.0, 60.0, 0.5) var fltGateWait: float = 4.0
+@export_range(0.0, 60.0, 0.5) var fltGateLong: float = 10.0
+@export_range(0, 500) var intGateToll: int = 15
+
 
 static func load_shared() -> FactionSettings:
 	var resOut: FactionSettings = load(STR_PATH) as FactionSettings

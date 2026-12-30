@@ -24,7 +24,9 @@ enum Pickup { PIZZA_PLACE, THEIR_DOOR, NOTHING }
 ## AREA: ordinary doors in the area. ROOFS: over the tops of its towers. DRAINS: down in the storm drains under it; at doors where the
 ## city has none. NEAR: doors that far from where you pick up. VILLAGE: the houses of a village out past the city; doors that far from
 ## where you pick up, close together, where there is no village near enough. GRAVEYARD: tombs of the nearest graveyard, and its mausoleum last.
-enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE, GRAVEYARD }
+## GUARDS: the guards of a gate in the giant walls, the first at its door and the others along the top. The gate's faction asks. Only in a
+## city with walls.
+enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE, GRAVEYARD, GUARDS }
 
 const INT_NOBODY: int = -1
 const INT_NO_VEHICLE: int = -1
@@ -65,6 +67,8 @@ const FLT_LUCK: float = 0.3
 @export_range(1000.0, 30000.0, 500.0) var fltVillageFar: float = 12000.0
 ## GRAVEYARD: no graveyard further from the pickup than this, metres in a straight line. It doesn't come where there is none.
 @export_range(500.0, 30000.0, 500.0) var fltGraveyardFar: float = 6000.0
+## GUARDS: no gate further from the pickup than this, metres in a straight line. It doesn't come where there is none.
+@export_range(500.0, 30000.0, 500.0) var fltGateFar: float = 8000.0
 ## The towers of ROOFS are at most this tall, metres.
 @export_range(20.0, 400.0, 5.0) var fltTallest: float = 180.0
 ## How many there are, one for each stop, and how many have to get there.
@@ -244,7 +248,7 @@ func reward_text(bolNamed: bool, intMisses: int = 0) -> String:
 		arrOut.append(("%d credits each" if intAtEach == 1 or is_rampage() else "%d credits at each place") % intPay if is_rampage() or intStops > 1 else "%d credits" % (intPay + intBonus))
 	if intBonus > 0 and (intPay == 0 or is_rampage() or intStops > 1):
 		arrOut.append("%d credits%s" % [intBonus, " at the end" if intPay > 0 else ""])
-	if intStanding > 0 and (intFaction >= 0 or intPickup == Pickup.THEIR_DOOR):
+	if intStanding > 0 and (intFaction >= 0 or intPickup == Pickup.THEIR_DOOR or intWhere == Where.GUARDS):
 		arrOut.append("%d more standing with %s" % [intStanding, CityFactions.STR_NAMES[intFaction] if intFaction >= 0 else "whoever asked"])
 	if strTrinket != "":
 		arrOut.append("the trinket %s" % strTrinket if bolNamed else "something odd")

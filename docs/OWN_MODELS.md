@@ -69,6 +69,14 @@ Parts move if they are separate objects with these names, each with its origin w
 
 A character with a skeleton is shown, but its walk cycle isn't played: only the four limbs above move.
 
+## The guards on the walls
+
+| Id | Placeholder's width x height x length | Origin |
+| --- | --- | --- |
+| `people/wall_guard` | about 0.9 x 2.6 x 0.5 m with the halberd | on the ground, between the feet, looking along -Z |
+
+The placeholder wears its faction's colours; a model of your own is the same for every faction.
+
 ## The traffic
 
 | Id | Width x height x length |

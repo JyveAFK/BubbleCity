@@ -433,6 +433,8 @@ var arrPlaces: Array = []
 ## to this cell's metres]. Both are empty where there are none.
 var arrRoutes: Array = []
 var arrInterchanges: Array = []
+## The gates in the giant walls whose middle is in this cell, city or not (CityWallGates).
+var arrWallGates: Array[CityWallGates.Gate] = []
 ## The ground the highways take, out to the far kerb of their frontage roads (any shape,
 ## they may overlap): the block slabs are cut back to it.
 var arrCorridors: Array[PackedVector2Array] = []

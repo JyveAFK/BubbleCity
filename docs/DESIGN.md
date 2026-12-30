@@ -1011,7 +1011,7 @@ as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settin
 - **Side roads**: one along each side, as the highways' frontage roads (`CityHighwayStreets`); all
   other streets end there in junctions.
 - **Under it**: drains pass beneath about every 380 m (`arrDrains`, read by `CitySewer`), and the subway
-  runs under as it does everywhere. Guards come later.
+  runs under as it does everywhere.
 - **Downtown highways**: the route turns to meet its gate squarely. The deck comes down to the ground
   160 m short of the wall, at a cross street with lights that joins both frontage roads; an avenue
   carries on through the gate. Where the water is in the way, the highway ends the same way at the
@@ -1021,8 +1021,32 @@ as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settin
   under 9 sq km are left out. It opens under itself for bridges, and there are no piers behind it.
 - **Check**: `tools/check_highways.gd --walls` (and `--sea`) also drives the gates, the corners' side roads
   and the downtown highways' ends. `tools/city_map.gd --walls` draws walls dark red, gates yellow.
-- **Open**: gates always stand open (doors and guards later); no way up onto the walls; no gates or
-  roads in farmland, where the walls carry on; steep side roads on steep shore hills.
+  It also rides a bike's shape up every ramp and along the top, and through the corner towers.
+- **Doors** (Jyve's go 2026-12-30; `WallGates`): one leaf for each way, which goes up. The gate belongs to the
+  faction of the area it stands in (`Gate.intFaction`), and it depends on how they like you:
+
+  | They | The sign says | What happens |
+  | --- | --- | --- |
+  | like you (10 or more) | DRIVE UP | the door goes up as you come |
+  | don't mind you | STOP AND WAIT | stop at it, 4 seconds (`fltGateWait`) |
+  | don't like you (-10 or less) | STOP: TOLL 15 | stop at it, 10 seconds (`fltGateLong`) and 15 credits (`intGateToll`), or what you have |
+  | hate you (-30 or less) | KEEP OUT | it stays shut for everybody while you are within 45 m |
+
+  The numbers are in `faction_settings.tres`. While you run the guards' own job every door they keep opens. A door never
+  comes down on you. The city's traffic asks for the door as it comes (`TrafficDriver._for_gate`), and you can slip
+  through behind it. The next gate along often belongs to somebody else.
+- **Guards**: four at the door and up to four along the top, in the faction's cloth, with a halberd. For looks: nobody
+  fights. Swap them with your own model: `people/wall_guard`.
+- **The way up**: the tower beside each gate is hollow. A lit doorway ("WAY UP") in the gate's passage leads to a
+  spiral ramp, 5 m wide and 18% steep, five to seven turns, which comes out on top. Room for a bicycle, a motorbike, the
+  hoverbike or a car. F over a wall lands you on its top.
+- **Along the top**: the round towers at corners and ends are open halls now, with an archway for each wall and
+  look-outs, so you can ride from gate to gate all the way round.
+- **The night watch's supper** (`wall_guards.tres`): a rare job by phone, only in a city with walls and never from a
+  faction that dislikes you. One pizza for the guard at the door, then three along the top; they lend a hoverbike.
+  The mission editor has them as a place: "the guards of a gate in a giant wall", with "Gate up to".
+- **Finding one**: gates are on the maps by name and in the debug "Find nearest".
+- **Open**: no gates or roads in farmland, where the walls carry on; steep side roads on steep shore hills.
 
 ### M7 sewers (as built, first pass)
 
