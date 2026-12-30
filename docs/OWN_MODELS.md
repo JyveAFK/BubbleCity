@@ -248,7 +248,10 @@ Hulls: `body_air_taxi` 1.9 x 1.6 x 4.7, `body_rocket_frame` 1.6 x 1.4 x 4.1, `bo
 Mounts of a hull, besides the ones above: `Mount_Arm_R` and `Mount_Tip_R` (or `_Front`, `_Mid`, `_Back` between, as `Mount_Arm_Front_R`), `Mount_Thrust_R`, `Mount_Main`, `Mount_Rotor`, `Mount_Rotor_Tail`,
 `Mount_Lift_Front_R`, `Mount_Lift_Back_R`, `Mount_Tailfin`, `Mount_Tailfin_Low_R`, `Mount_Gear_Front_R`, `Mount_Gear_Back_R`, `Mount_Skid_R`, `Mount_Hardpoint_R`, `Mount_Chin`, `Mount_Search`, `Mount_Belly`, `Mount_Hatch`,
 `Mount_Marking_R`, `Mount_Glow_R` and `Mount_Cargo`. Scale an arm's mount to the arm's length and a landing gear's to its height above the ground. Without any, a hull that replaces one of
-mine keeps that one's mounts. Blades don't turn yet.
+mine keeps that one's mounts.
+
+Blades turn in the city if their material is named `Blades` (they turn about the line straight up through the part's own origin) or `SideBlades` (about the line from side to side
+through it). Put the part's origin at the hub.
 
 The material names above work on every part: `Striped Paint` on a body takes the faction's stripes, and `IndicatorRight` on a right-hand part becomes
 the left one's by itself. A recipe is joined into one model while the game loads. Each extra material on your parts is one more

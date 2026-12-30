@@ -743,7 +743,6 @@ func _make_track(vc2iSquare: Vector2i, vc3Farm: Vector3) -> Way:
 	var vc2Out: Vector2 = Vector2(sin(vc3Farm.z), cos(vc3Farm.z)) * 26.0
 	var arrHouses: Array[Vector2] = _houses(vc2iSquare, vc3Farm.x, vc3Farm.y)
 	for arrGoal: Array in arrTo:
-		var vc2Shift: Vector2 = Vector2.ZERO
 		var vc2Goal: Vector2 = Vector2(float(arrGoal[1]) - vc3Farm.x, float(arrGoal[2]) - vc3Farm.y)
 		# On to a neighbour only if there is a way on from there.
 		if arrGoal.size() > 3 and arrGoal[3] is Vector2i and track_of(arrGoal[3]) == null:

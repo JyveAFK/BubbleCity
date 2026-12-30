@@ -33,7 +33,7 @@ static func mesh(resRecipe: VehicleRecipe, matCar: Material) -> ArrayMesh:
 	var arrAll: Array[ArrayMesh] = [body(resRecipe, matCar)]
 	for arrWheel: Array in wheels(resRecipe, matCar):
 		arrAll.append(moved(arrWheel[2], Transform3D(Basis.IDENTITY, arrWheel[1])))
-	return _joined(arrAll)
+	return joined(arrAll)
 
 
 ## All of it but the wheels, or only what moves together in it (Moves).
@@ -42,7 +42,7 @@ static func body(resRecipe: VehicleRecipe, matCar: Material, intOnly: int = Move
 	for arrPiece: Array in pieces(resRecipe, matCar):
 		if intOnly == Moves.ALL or intOnly == moves_of(resRecipe, arrPiece[0]):
 			arrAll.append(moved(arrPiece[1], arrPiece[2]))
-	return _joined(arrAll)
+	return joined(arrAll)
 
 
 ## Which of Moves a piece belongs to, by its number in pieces().
@@ -214,7 +214,20 @@ static func kit_part(strPart: String) -> ArrayMesh:
 		return objTool.commit()
 	if KitCraft.DIC_MOUNTS.has(strBody):
 		return KitCraft.make(strBody)
-	return KitParts.make(strPart)
+	var mshPart: ArrayMesh = KitParts.make(strPart)
+	return _with_hub(mshPart) if strPart.begins_with("fan_") or strPart.begins_with("rotor_") else mshPart
+
+
+## Notes on each point of a fan's or rotor's blades how far it is from the hub, the part's origin, for traffic.gdshader to turn it round: UV.y
+## and UV2. moved() keeps that right wherever the part goes.
+static func _with_hub(mshIn: ArrayMesh) -> ArrayMesh:
+	if mshIn == null:
+		return null
+	var arrData: Array = mshIn.surface_get_arrays(0)
+	OwnModels.note_hub(arrData[Mesh.ARRAY_VERTEX], arrData[Mesh.ARRAY_TEX_UV], arrData[Mesh.ARRAY_TEX_UV2])
+	var mshOut: ArrayMesh = ArrayMesh.new()
+	mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrData)
+	return mshOut
 
 
 ## Every part there is in the kit, bodies first.
@@ -301,6 +314,8 @@ static func moved(mshIn: ArrayMesh, trnTo: Transform3D) -> ArrayMesh:
 				if bolMirrored:
 					pckTangents[intV + 3] = -pckTangents[intV + 3]
 			arrData[Mesh.ARRAY_TANGENT] = pckTangents
+		if arrData[Mesh.ARRAY_COLOR] != null and arrData[Mesh.ARRAY_TEX_UV] != null and arrData[Mesh.ARRAY_TEX_UV2] != null and OwnModels.is_car_surface(mshIn, intI):
+			_move_hubs(arrData, trnTo.basis)
 		if bolMirrored:
 			var pckOrder: PackedInt32Array = PackedInt32Array()
 			if arrData[Mesh.ARRAY_INDEX] != null:
@@ -320,8 +335,24 @@ static func moved(mshIn: ArrayMesh, trnTo: Transform3D) -> ArrayMesh:
 	return mshOut
 
 
+## The way from the hub to each point of the blades, turned and stretched with them.
+static func _move_hubs(arrData: Array, basTo: Basis) -> void:
+	var pckParts: PackedVector2Array = arrData[Mesh.ARRAY_TEX_UV]
+	var pckSpots: PackedVector2Array = arrData[Mesh.ARRAY_TEX_UV2]
+	var bolBlades: bool = false
+	for intV: int in range(pckParts.size()):
+		if pckParts[intV].x > float(TrafficModels.Part.SPIN) - 0.5:
+			var vc3From: Vector3 = basTo * Vector3(pckParts[intV].y, pckSpots[intV].x, pckSpots[intV].y)
+			pckParts[intV].y = vc3From.x
+			pckSpots[intV] = Vector2(vc3From.y, vc3From.z)
+			bolBlades = true
+	if bolBlades:
+		arrData[Mesh.ARRAY_TEX_UV] = pckParts
+		arrData[Mesh.ARRAY_TEX_UV2] = pckSpots
+
+
 ## Several meshes as one, with a surface for each material.
-static func _joined(arrMeshes: Array[ArrayMesh]) -> ArrayMesh:
+static func joined(arrMeshes: Array[ArrayMesh]) -> ArrayMesh:
 	var nodAll: Node3D = Node3D.new()
 	for mshEach: ArrayMesh in arrMeshes:
 		var nodMesh: MeshInstance3D = MeshInstance3D.new()

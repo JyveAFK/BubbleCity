@@ -3,7 +3,8 @@ shader_type spatial;
 // which part it is (TrafficModels.Part): painted parts take the car's paint instead, unless COLOR.a is 0: then
 // the vehicle has a paint of its own, in COLOR (KitColours).
 // The instance's custom data: which paint; the brake lights (1) plus the indicators (2 left, 4 right)
-// plus the police lights (8), or a crushed car, black and with no lights (16); how much of the car is there (it fades in and out in dots); its stripes (CarStripes.Kind).
+// plus the police lights (8), or a crushed car, black and with no lights (16); how much of the car is there (it fades in and out in dots); its stripes (CarStripes.Kind), or
+// below 0 how far a flying craft's blades have turned, in whole turns (0 to -1). On blades UV.y and UV2 are how far a point is from its hub.
 
 #include "res://game/world/colour.gdshaderinc"
 #include "res://game/traffic/car_stripes.gdshaderinc"
@@ -34,11 +35,24 @@ void vertex() {
 	paint = paints[int(INSTANCE_CUSTOM.x + 0.5)];
 	lamps = int(INSTANCE_CUSTOM.y + 0.5);
 	there = INSTANCE_CUSTOM.z;
-	striped = int(INSTANCE_CUSTOM.w + 0.5);
+	striped = int(max(INSTANCE_CUSTOM.w, 0.0) + 0.5);
+	if (UV.x > 14.5 && INSTANCE_CUSTOM.w < 0.0) {
+		vec3 from_hub = vec3(UV.y, UV2);
+		bool on_side = UV.x > 15.5; // A tail rotor, about the line from side to side, and faster.
+		float turn = -INSTANCE_CUSTOM.w * TAU * (on_side ? 3.0 : 1.0);
+		float c = cos(turn);
+		float s = sin(turn);
+		mat3 spin = on_side ? mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c, s), vec3(0.0, -s, c)) : mat3(vec3(c, 0.0, -s), vec3(0.0, 1.0, 0.0), vec3(s, 0.0, c));
+		VERTEX += spin * from_hub - from_hub;
+		NORMAL = spin * NORMAL;
+	}
 }
 
 void fragment() {
 	int part = int(UV.x + 0.5);
+	if (part >= 15) { // Blades: like any other fixed part, once turned.
+		part = 0;
+	}
 	int stripe = part == 1 ? car_stripe(striped, int(UV.y + 0.5), UV2) : 0;
 	if (part >= 12) { // On a model of your own.
 		stripe = striped > 0 ? part - 11 : 0;

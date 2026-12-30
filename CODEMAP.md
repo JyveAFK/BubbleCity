@@ -109,7 +109,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `kit_colours.gd`: a recipe's and a part's own colours put into the mesh (own paint: vertex colour with alpha 0, see `traffic.gdshader`), and colours in words.
 - `kit_craft.gd`: the bodies that aren't cars: hoverbike, jetski, microlight, bicycle, motorbike, and their mounts.
 - `kit_cyber.gd`: the 23 bodies with four wheels or more of the cyberpunk set, and their mounts, and the tank's; `kit_cyber_bikes.gd`: its seven bikes and jets.
-- Flying craft, only in the editor so far: `flyer_roles.gd`: what each is for (taxi, police, blimp...), where it flies, its hulls, whether it may show weapons. `flyer_maker.gd`: makes one up for a role from a number (`make`; what fits which hull: `DIC_FITS`). `flyer_check.gd`: says what is unsafe about one (`problems`: lift, balance, blades, overlaps, weapons). `kit_flyer.gd`: the 19 hulls and their mounts. `kit_flyer_parts.gd`: fans, rotors, thrusters, arms, fins, landing gear, weapons, markings and the rest.
+- Flying craft (in the city they fly by `game/air/`): `flyer_roles.gd`: what each is for (taxi, police, blimp...), where it flies, its hulls, whether it may show weapons. `flyer_maker.gd`: makes one up for a role from a number (`make`; what fits which hull: `DIC_FITS`). `flyer_check.gd`: says what is unsafe about one (`problems`: lift, balance, blades, overlaps, weapons). `kit_flyer.gd`: the 19 hulls and their mounts. `kit_flyer_parts.gd`: fans, rotors, thrusters, arms, fins, landing gear, weapons, markings and the rest.
 - `kit_bodies.gd`: the seven striped car and van bodies and the hearse's as cross-sections, and where their mounts are. `kit_parts.gd`: the wheels, lamps, bumpers, racks, wings, engines, tanks, turret and the rest. A new part needs its name in `STR_PARTS` and a ModelSlot in `model_showroom.tscn`.
 
 ## game/models/ (your own models, ModelOverride)
@@ -189,6 +189,15 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `news_map_marks.gd`: draws all of it on the maps.
 - In `game/ui/`: `news_banner.gd` (the banner), `news_label.gd` (the line under the clock), `phone/phone_news_app.gd` (the News app).
 
+## game/air/ (the craft in the air)
+
+- `air_traffic.gd`: the hub: how many of each kind there are round you, which roof each starts from, giving out flights, waiting while you stand on a pad, jumps and origin shifts.
+- `air_settings.gd` (+ `air_settings.tres`): how far out, and the kinds (`air_kind.gd`): role, how many, speed, heights, trips, waits.
+- `air_plan.gd`: plans one flight on a worker: a way round the towers, rounded corners, heights, speeds, clear of the other flights. `air_flight.gd`: the finished flight, where a craft is at a moment. `air_craft.gd`: one craft's state.
+- `sky_tops.gd`: how high things are in each 10 m square of a district, gathered at the end of `CityBlockout.build`. `sky_map.gd`: those joined into one map round you, with the pads.
+- `roof_pads.gd`: which flat roofs get a landing pad, and its model; called by `_roof` in `city_buildings.gd`, kept in `CityCellData.arrRoofPads`.
+- `air_draw.gd`: draws them (a MultiMesh per design), their lamps, the couriers' trails, and solid bodies for the nearest.
+
 ## game/traffic/ (the other cars, M10)
 
 - `city_traffic.gd`: the traffic itself: how many cars and which bands are out by the hour, putting them on the road out of sight and taking them off, keeping count of you (`objYou`), what happens when you and one of them hit each other (`_check_hit`, `_hit`, `_nudge`, `_knock_both`; each vehicle's `nudge()` or `knock()` moves it), and the lights' clock.
@@ -221,7 +230,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 ## Everything else
 
 - `game/title/title_scene.gd`, `game/ui/`: title, options, pause, teleport and confirm popups, loading cover (`ui/loading_cover.gd`, with the turning `ui/loading_pizza.gd`), the "too bright" screen (`ui/too_bright_screen.gd`: machine time by day); `ui.gd` is the shared look. `ui/compass.gd`: the compass at the top right of the world (N/E/S/W and a hand to world 0, 0), added by `world.gd`. `ui/direction_arrow.gd`: a small arrow with its letters for a list, one of eight directions, turning with the view like the compass (the phone's orders). `ui/city_map_view.gd`: the minimap, the full map (M5) and the phone's map (`open_on`), with street names, pizza shops, landmarks, airports, service stations, the doors of the orders you carry and your waypoint (M6; click to set it); `ui/city_map_cell.gd`: one district drawn on it. The title also starts the land survey of the city picked in its menu (`_survey_ahead`).
-- `game/ui/title_menu.gd`: the title's cards: Continue (or Play), the city played last in a few words, the keys. `ui/saves_menu.gd` (`SavesMenu`): Your saves: pick a map, see every save on it, carry on with, name or delete one. `ui/new_game_menu.gd`: New game (night shifts or exploring, weather, loops, subway, sewers). `ui/maps_menu.gd`: Change map (region and seed; the names come from `CityRegionPreset.STR_PRESET_NAMES`). `ui/region_picture.gd`: the small map of a region and seed, made from `CityRegion` on a worker.
+- `game/ui/title_menu.gd`: the title's cards: Continue (or Play), the city played last in a few words. `ui/saves_menu.gd` (`SavesMenu`): Your saves: pick a map, see every save on it, carry on with, name or delete one. `ui/new_game_menu.gd`: New game (night shifts or exploring, weather, loops, subway, sewers). `ui/maps_menu.gd`: Change map (region and seed; the names come from `CityRegionPreset.STR_PRESET_NAMES`). `ui/region_picture.gd`: the small map of a region and seed, made from `CityRegion` on a worker.
 - `game/ui/options_menu.gd` (`OptionsMenu`): the options card, one function for each tab (Sound, Picture, Driving, Controls, Testing). `ui/tabbed_card.gd` (`TabbedCard`): the card under it, with the tabs and Back always in view; made to be copied to other games, see `docs/OPTIONS_SCREEN.md`.
 - `game/ui/dials.gd`: the dials for speed, fuel and height, and the damage plate.
 - `game/ui/start_screen.gd`: the start of a shift: pick a vehicle and a loadout, configure and buy, put on trinkets, change the stripes or repaint one from a mission (shown by `ui/stripes_preview.gd`, + `stripes_preview.gdshader`); opened by `world.gd` (`_open_start`, `_start_shift`), and `CityPlayer.start_shift` puts you at the pizza place.
@@ -268,6 +277,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Change which small streets are left out beside a bigger road: `_lost_streets` in `city_layout.gd`.
 - Change where roundabouts stand: `corner_junction`, `avenue_crossing` and `rings_near` (one where several would overlap) in `city_layout.gd`.
 - Change how traffic takes roundabouts: `FLT_RING_...` and `_go_round` in `traffic_graph.gd` (which lane, the path), `_ring_clear` in `traffic_driver.gd` (giving way).
+- Change the craft in the air (how many, how fast, how high): `game/air/air_settings.tres`. How often a roof has a pad: the chances at the top of `roof_pads.gd`.
 - Change the traffic: `game/traffic/traffic_settings.tres`: how many cars, how it thins out, and the "Bands" list (when, how many, how fast, how well they drive).
 - Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.
 - Change the beaches: `fltBeachChance`, `fltBeachWidth` and `fltBeachSea` in a region preset, "Beaches"; the shape of the sand, the constants in `city_beach.gd`; its colours and lamps, `city_beach_mesh.gd`.

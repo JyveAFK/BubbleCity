@@ -551,13 +551,7 @@ func _make_ui() -> void:
 	nodUi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nodUi.theme = Theme.new()
 	nodUi.theme.default_font_size = 16
-	# Or an empty tick box is black on black.
-	var resTick: StyleBoxFlat = StyleBoxFlat.new()
-	resTick.bg_color = Color(0.3, 0.32, 0.42)
-	resTick.set_content_margin_all(6)
-	resTick.set_corner_radius_all(4)
-	for strLook: String in ["normal", "pressed", "hover", "hover_pressed"]:
-		nodUi.theme.set_stylebox(strLook, "CheckBox", resTick)
+	Ui.tick_boxes(nodUi.theme)
 	nodLayer.add_child(nodUi)
 	_make_parts()
 	nodPanel = EditorPanel.new()

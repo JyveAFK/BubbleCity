@@ -418,6 +418,9 @@ var pckStreetSolid: PackedVector3Array = PackedVector3Array()
 ## The traffic lights on the roads this cell draws, for the traffic (TrafficLights.INT_FLOATS numbers
 ## each). Filled while meshing too.
 var pckSignals: PackedFloat32Array = PackedFloat32Array()
+## The landing pads on its roofs, and how high everything in it stands, for the traffic in the air. Filled while meshing too.
+var arrRoofPads: Array[RoofPads.Pad] = []
+var objTops: SkyTops = null
 ## Out past the city (M3): village and farm buildings standing in this cell (each in the one
 ## cell its middle is in), and the village lanes that cross it (whole dry pieces; the mesher
 ## clips their ribbons to the outline, so they meet the next cell's exactly).

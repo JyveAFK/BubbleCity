@@ -106,6 +106,7 @@ static func build(objData: CityCellData) -> Dictionary:
 	objData.pckStreetSolid = objSolid.pckVerts
 	CityClutter.sort_out(objData, objInstances)
 	objData.objFields = null
+	objData.objTops = SkyTops.gather(objData, dicBuilders)
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
 		if dicBuilders[strName].is_empty():
