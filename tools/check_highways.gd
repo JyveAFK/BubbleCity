@@ -5,6 +5,7 @@ extends SceneTree
 ## - every lane of every link of the interchanges nearest --at (from one highway to the next),
 ## - the on and off ramps nearest --at, from the highway to the street and back,
 ## - with --routes, the whole decks of the routes nearest --at from interchange to interchange,
+## - with --country, so many of the roads between villages (both lanes) and of the farm tracks nearest --at,
 ## - the roads under the deck, the frontage roads, and every street that ends at one.
 ##
 ## In a walled city (--walls): the side roads round the wall's corners nearest --at, the gates
@@ -12,7 +13,7 @@ extends SceneTree
 ## in the corners' towers, where the downtown highways end at a wall, and the streets by all of them.
 ##
 ## godot --headless --path . -s tools/check_highways.gd -- --seed=55305 --preset=2 --at=0,0
-##   [--interchanges=1] [--ramps=1] [--routes=0] [--left] [--walls] [--sea] [--gates=2] [--ends=1]
+##   [--country=0] [--interchanges=1] [--ramps=1] [--routes=0] [--left] [--walls] [--sea] [--gates=2] [--ends=1]
 ## Prints each failure with its world position, and a count; the exit code is 1 if any failed.
 
 const FLT_STEP: float = 2.0
@@ -56,6 +57,7 @@ func _run() -> void:
 	var intRamps: int = 1
 	var intRoutes: int = 0
 	var intGates: int = 2
+	var intCountry: int = 0
 	var intEnds: int = 1
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--seed="):
@@ -72,6 +74,8 @@ func _run() -> void:
 			intRamps = strArg.trim_prefix("--ramps=").to_int()
 		elif strArg.begins_with("--routes="):
 			intRoutes = strArg.trim_prefix("--routes=").to_int()
+		elif strArg.begins_with("--country="):
+			intCountry = strArg.trim_prefix("--country=").to_int()
 		elif strArg.begins_with("--gates="):
 			intGates = strArg.trim_prefix("--gates=").to_int()
 		elif strArg.begins_with("--ends="):
@@ -148,6 +152,8 @@ func _run() -> void:
 			for intK: int in range(1, objRoute.pckC.size() - 1):
 				pckPath.append(objRoute.pckC[intK] + CityHighways.right_of(objRoute.pckT[intK]) * fltSide + _shift(objRoute.vc2iFrame))
 			arrDrives.append(["highway end to end", pckPath, objRoute.pckTopR[1] if fltSide > 0.0 else objRoute.pckTopL[1]])
+	if intCountry > 0:
+		_country_drives(fltX, fltZ, intCountry, arrDrives)
 	# Build every cell the drives pass through, and those round them.
 	var intAt: int = Time.get_ticks_msec()
 	for arrDrive: Array in arrDrives:
@@ -355,6 +361,25 @@ func _hall_drives(objX: CityHighways.Interchange, arrDrives: Array) -> void:
 
 
 ## How near a route's deck comes to a spot.
+## The country roads nearest a spot, up both lanes, and the farm tracks nearest it, up the middle.
+func _country_drives(fltX: float, fltZ: float, intCount: int, arrDrives: Array) -> void:
+	var objRoads: CityCountryRoads = objLayout.objCountry.objRoads
+	for bolTracks: bool in [false, true]:
+		var arrWays: Array[CityCountryRoads.Way] = objRoads.tracks_in(fltX, fltZ, fltX, fltZ, 2500.0) if bolTracks else objRoads.ways_in(fltX, fltZ, fltX, fltZ, 2500.0)
+		arrWays.sort_custom(func(objA: CityCountryRoads.Way, objB: CityCountryRoads.Way) -> bool: return objA.nearest(fltX, fltZ).z < objB.nearest(fltX, fltZ).z)
+		for objWay: CityCountryRoads.Way in arrWays.slice(0, intCount):
+			var vc2Base: Vector2 = Vector2(objWay.fltBaseX - float(vc2iBase.x) * objLayout.fltCell, objWay.fltBaseZ - float(vc2iBase.y) * objLayout.fltCell)
+			print("[Check] %s from %s to %s" % ["Track" if bolTracks else "Country road", _name(objWay.pckLine[0] + vc2Base), _name(objWay.pckLine[objWay.pckLine.size() - 1] + vc2Base)])
+			for fltSide: float in ([0.0] if bolTracks else [1.6, -1.6]):
+				var pckPath: PackedVector2Array = PackedVector2Array()
+				# Track: not into the farm's own yard.
+				for intK: int in range(1 if bolTracks else 0, objWay.pckLine.size() - 1):
+					var vc2D: Vector2 = (objWay.pckLine[intK + 1] - objWay.pckLine[intK]).normalized()
+					pckPath.append(objWay.pckLine[intK] + vc2D.orthogonal() * fltSide + vc2Base)
+				if pckPath.size() > 1:
+					arrDrives.append(["farm track" if bolTracks else "country road", pckPath, NAN])
+
+
 func _route_gap(objRoute: CityHighways.Route, vc2At: Vector2) -> float:
 	var fltBest: float = INF
 	for vc2P: Vector2 in objRoute.pckC:

@@ -36,6 +36,13 @@ const GRAVE_SLAB: String = "grave_slab"
 const GRAVE_RAILING: String = "grave_railing"
 const GRAVE_LANTERN: String = "grave_lantern"
 const MIST: String = "mist"
+## Out in the farmland (CityFieldsMesh).
+const FIELD_GATE: String = "field_gate"
+const HAY_BALE: String = "hay_bale"
+const SCARECROW: String = "scarecrow"
+const TROUGH: String = "water_trough"
+const TRACTOR: String = "tractor"
+const MAILBOX: String = "mailbox"
 const BARRIER: String = "barrier"
 const ROADWORK: String = "road_hole"
 const POWER_BOX: String = "power_box"
@@ -96,6 +103,12 @@ const DIC_KINDS: Dictionary[String, Array] = {
 	"grave_railing": [FLT_FAR, Vector3.ZERO, false, 0.0, false],
 	"grave_lantern": [FLT_FAR, Vector3.ZERO, true, 40.0, false],
 	"mist": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"field_gate": [FLT_FAR, Vector3.ZERO, true, 60.0, false],
+	"hay_bale": [FLT_FAR, Vector3.ZERO, true, 220.0, true],
+	"scarecrow": [FLT_MIDDLE, Vector3.ZERO, true, 15.0, true],
+	"water_trough": [FLT_MIDDLE, Vector3(2.2, 0.75, 0.8), false, 0.0, false],
+	"tractor": [FLT_FAR, Vector3(2.0, 2.4, 3.6), false, 0.0, true],
+	"mailbox": [FLT_MIDDLE, Vector3.ZERO, true, 12.0, false],
 	"cone": [FLT_NEAR, Vector3.ZERO, true, 4.0, false],
 	"barrier": [FLT_MIDDLE, Vector3.ZERO, true, 20.0, false],
 	"road_hole": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],

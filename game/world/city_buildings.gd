@@ -60,6 +60,8 @@ const COL_SPIRE: Color = Color(0.25, 0.22, 0.28, 0.0)
 const COL_CABLE: Color = Color(0.04, 0.04, 0.05, 0.0)
 const COL_LANTERNS: Array[Color] = [Color(1.0, 0.6, 0.25, 3.0), Color(1.0, 0.2, 0.3, 3.0), Color(0.3, 0.9, 1.0, 3.0), Color(0.8, 0.4, 1.0, 3.0)]
 const COL_LANE: Color = Color(0.11, 0.105, 0.1, 0.0)
+## Farm tracks: bare earth.
+const COL_TRACK: Color = Color(0.2, 0.15, 0.1, 0.0)
 const COL_LAMP: Color = Color(1.0, 0.85, 0.6, 3.0)
 const COL_POLE: Color = Color(0.12, 0.12, 0.13, 0.0)
 
@@ -779,5 +781,5 @@ static func rural(objData: CityCellData, objVillage: CityMeshBuilder, objRoads: 
 	for objRoad: CityCellData.Road in objData.arrVillageRoads:
 		var pckLane: PackedVector2Array = CityGeom.clip_convex(CityGeom.ribbon(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth), objData.pckPolygon)
 		if pckLane.size() >= 3:
-			# The cross lane a hair above the main one, where they overlap at the crossroads.
-			objRoads.flat(pckLane, 0.03 if objRoad.intClass == CityCellData.RoadClass.STREET else 0.045, COL_LANE)
+			var fltTop: float = 0.03 if objRoad.intClass == CityCellData.RoadClass.STREET else 0.05
+			objRoads.flat(pckLane, objRoad.fltTop if objRoad.fltTop > 0.0 else fltTop, COL_TRACK if objRoad.bolDirt else COL_LANE)

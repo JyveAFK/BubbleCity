@@ -57,6 +57,12 @@ class Road:
 	var bolCurved: bool = false
 	## One-way, from vc2A to vc2B (the feet of the highways' ramps).
 	var bolOneWay: bool = false
+	## Out in the country (arrVillageRoads): two cars can pass on it, so the traffic and the way finder use it.
+	var bolThrough: bool = false
+	## Out in the country: how high over the ground it is drawn, metres, so roads that lie over each other don't
+	## flicker (0: by its class), and whether it is bare earth.
+	var fltTop: float = 0.0
+	var bolDirt: bool = false
 
 	func length() -> float:
 		return vc2A.distance_to(vc2B)
@@ -420,6 +426,10 @@ var objTops: SkyTops = null
 ## clips their ribbons to the outline, so they meet the next cell's exactly).
 var arrRural: Array[RuralBuilding] = []
 var arrVillageRoads: Array[Road] = []
+## The roads between villages and the farm tracks near this cell (CityCountryRoads): whole, for keeping clear of them.
+var arrWays: Array[CityCountryRoads.Way] = []
+## Its fields, only while it is meshed.
+var objFields: CityFields = null
 ## Garages (CityGarages): fuel and repairs.
 var arrGarages: Array[Garage] = []
 ## Bus stops on this district's pavements (CityBusStops).

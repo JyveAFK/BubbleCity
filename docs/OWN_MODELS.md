@@ -304,6 +304,12 @@ front to its back; the front faces **-Z**. Origins are on the ground in the midd
 | `street/grave_railing` | 2.5 x 1.7 x 0.05 | on the graveyard's stone wall, end to end; origin on the wall's top |
 | `street/grave_lantern` | 0.4 x 2.9 x 0.4 | beside a graveyard's paths |
 | `street/tree_bare` | about 6 m high | a graveyard's lawns |
+| `street/field_gate` | 3.9 x 1.2 x 0.1 | a gap in a hedge or fence, closed or swung open |
+| `street/hay_bale` | 1.2 x 1.4 x 1.4 | stubble fields |
+| `street/scarecrow` | 1.7 x 2.2 x 0.8 | crops |
+| `street/water_trough` | 2.2 x 0.75 x 0.8 | pasture |
+| `street/tractor` | 2.0 x 2.4 x 3.6 | fields; solid |
+| `street/mailbox` | 0.3 x 1.4 x 0.5 | where a farm's track meets the road |
 | `street/sign_` with `stop_all_way`, `give_way`, `roundabout`, `left_only`, `right_only`, `left_or_right`, `no_left_turn`, `no_right_turn`, `do_not_enter`, `one_way`, `dead_end`, `no_passing`, `road_work` | about 0.9 x 2.9 x 0.1 m | the kerb, front to the traffic |
 
 Each is drawn many at a time as one still mesh, like the traffic. Keep near these sizes: the solid ones (dumpsters, benches, bus shelters, hydrants,

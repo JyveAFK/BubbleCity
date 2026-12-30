@@ -95,6 +95,30 @@ static func _mesh(strKind: String) -> ArrayMesh:
 	return mshOut
 
 
+## A farm tractor facing -Z, its lamps on.
+static func _tractor(objB: CityMeshBuilder) -> void:
+	var colBody: Color = Color(0.1, 0.3, 0.14, 0.0)
+	_box(objB, Vector3(0.0, 1.15, -0.95), Vector3(0.8, 0.75, 1.7), colBody)
+	_box(objB, Vector3(0.0, 1.05, -1.82), Vector3(0.7, 0.55, 0.06), COL_DARK)
+	_box(objB, Vector3(0.0, 0.7, -0.2), Vector3(0.6, 0.35, 3.0), COL_DARK)
+	# The cab: posts, dim glass and a roof.
+	_box(objB, Vector3(0.0, 1.75, 0.6), Vector3(1.15, 1.1, 1.2), Color(0.08, 0.1, 0.12, 0.0))
+	for fltX: float in [-0.58, 0.58]:
+		for fltZ: float in [0.02, 1.18]:
+			_box(objB, Vector3(fltX, 1.75, fltZ), Vector3(0.08, 1.2, 0.08), colBody)
+	_box(objB, Vector3(0.0, 2.4, 0.6), Vector3(1.4, 0.12, 1.45), colBody)
+	_box(objB, Vector3(0.36, 1.85, -1.2), Vector3(0.08, 0.9, 0.08), COL_DARK)
+	for fltSide: float in [-1.0, 1.0]:
+		for arrWheel: Array in [[0.8, 0.75, 0.4, 0.75], [0.62, 0.42, 0.28, -1.35]]:
+			var vc3In: Vector3 = Vector3(float(arrWheel[0]) * fltSide - float(arrWheel[2]) * 0.5, float(arrWheel[1]), float(arrWheel[3]))
+			var vc3Out: Vector3 = vc3In + Vector3.RIGHT * float(arrWheel[2])
+			objB.tube(vc3In, vc3Out, float(arrWheel[1]), float(arrWheel[1]), 12, COL_BLACK)
+			objB.tube(vc3In - Vector3.RIGHT * 0.015, vc3Out + Vector3.RIGHT * 0.015, float(arrWheel[1]) * 0.5, float(arrWheel[1]) * 0.5, 8, COL_SIGN_YELLOW * Color(0.8, 0.8, 0.8, 0.1))
+		_box(objB, Vector3(0.82 * fltSide, 1.56, 0.75), Vector3(0.5, 0.07, 1.2), colBody)
+		_box(objB, Vector3(0.24 * fltSide, 1.25, -1.86), Vector3(0.18, 0.14, 0.03), COL_LAMP)
+		_box(objB, Vector3(0.5 * fltSide, 2.5, 0.0), Vector3(0.2, 0.12, 0.08), COL_LAMP)
+
+
 static func _box(objB: CityMeshBuilder, vc3At: Vector3, vc3Size: Vector3, colIn: Color) -> void:
 	objB.box_xf(Transform3D(Basis(), vc3At), vc3Size, colIn)
 
@@ -170,6 +194,39 @@ static func _make(strKind: String, objB: CityMeshBuilder) -> void:
 				var fltX: float = -1.25 + 2.5 * (float(intI) + 0.5) / 9.0
 				_box(objB, Vector3(fltX, 0.76, 0.0), Vector3(0.03, 1.52, 0.03), COL_IRON)
 				objB.cone(Vector3(fltX, 1.52, 0.0), 0.045, 0.0, 0.16, 4, COL_IRON, COL_IRON)
+		StreetKinds.FIELD_GATE:
+			# 4 m of five bars, a brace across them.
+			for intI: int in range(5):
+				_box(objB, Vector3(0.0, 0.3 + 0.21 * float(intI), 0.0), Vector3(3.9, 0.09, 0.05), COL_WOOD)
+			for fltX: float in [-1.92, 0.0, 1.92]:
+				_box(objB, Vector3(fltX, 0.72, -0.04), Vector3(0.1, 1.0, 0.05), COL_WOOD * 0.85)
+			for fltSide: float in [-1.0, 1.0]:
+				objB.box_xf(Transform3D(Basis(Vector3.BACK, 0.41 * fltSide), Vector3(0.96 * fltSide, 0.72, -0.05)), Vector3(2.05, 0.08, 0.04), COL_WOOD * 0.85)
+		StreetKinds.HAY_BALE:
+			# A round one, lying on its side.
+			objB.tube(Vector3(-0.62, 0.68, 0.0), Vector3(0.62, 0.68, 0.0), 0.7, 0.7, 12, Color(0.56, 0.43, 0.17, 0.02))
+			for fltX: float in [-0.4, 0.0, 0.4]:
+				objB.tube(Vector3(fltX - 0.02, 0.68, 0.0), Vector3(fltX + 0.02, 0.68, 0.0), 0.71, 0.71, 12, Color(0.32, 0.25, 0.1, 0.0), false)
+		StreetKinds.SCARECROW:
+			_box(objB, Vector3(0.0, 0.95, 0.0), Vector3(0.08, 1.9, 0.08), COL_WOOD)
+			_box(objB, Vector3(0.0, 1.45, 0.0), Vector3(1.7, 0.07, 0.07), COL_WOOD)
+			_box(objB, Vector3(0.0, 1.25, 0.0), Vector3(0.5, 0.72, 0.24), Color(0.36, 0.1, 0.08, 0.0))
+			for fltX: float in [-0.5, 0.5]:
+				_box(objB, Vector3(fltX, 1.4, 0.0), Vector3(0.6, 0.26, 0.18), Color(0.36, 0.1, 0.08, 0.0))
+			_box(objB, Vector3(0.0, 1.8, 0.0), Vector3(0.28, 0.32, 0.28), Color(0.52, 0.42, 0.26, 0.0))
+			objB.cone(Vector3(0.0, 1.93, 0.0), 0.4, 0.4, 0.04, 9, COL_DARK, COL_DARK)
+			objB.cone(Vector3(0.0, 1.97, 0.0), 0.2, 0.13, 0.24, 8, COL_DARK, COL_DARK)
+		StreetKinds.TROUGH:
+			_box(objB, Vector3(0.0, 0.42, 0.0), Vector3(2.2, 0.6, 0.8), COL_STEEL)
+			_box(objB, Vector3(0.0, 0.725, 0.0), Vector3(2.06, 0.02, 0.66), Color(0.04, 0.09, 0.12, 0.05))
+			for fltX: float in [-0.85, 0.85]:
+				_box(objB, Vector3(fltX, 0.06, 0.0), Vector3(0.12, 0.14, 0.7), COL_WOOD)
+		StreetKinds.TRACTOR:
+			_tractor(objB)
+		StreetKinds.MAILBOX:
+			_box(objB, Vector3(0.0, 0.5, 0.0), Vector3(0.09, 1.0, 0.09), COL_WOOD)
+			_box(objB, Vector3(0.0, 1.12, 0.0), Vector3(0.24, 0.26, 0.5), COL_STEEL)
+			_box(objB, Vector3(0.14, 1.26, 0.08), Vector3(0.02, 0.2, 0.1), COL_SIGN_RED)
 		StreetKinds.GRAVE_LANTERN:
 			objB.cone(Vector3.ZERO, 0.17, 0.09, 0.3, 6, COL_IRON, COL_IRON)
 			_box(objB, Vector3(0.0, 1.2, 0.0), Vector3(0.08, 2.0, 0.08), COL_IRON)

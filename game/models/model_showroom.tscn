@@ -1103,6 +1103,36 @@ script = ExtResource("2_slot")
 strModelId = "street/tree_bare"
 bolAllowOverride = false
 
+[node name="StreetFieldGate" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/field_gate"
+bolAllowOverride = false
+
+[node name="StreetHayBale" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/hay_bale"
+bolAllowOverride = false
+
+[node name="StreetScarecrow" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/scarecrow"
+bolAllowOverride = false
+
+[node name="StreetWaterTrough" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/water_trough"
+bolAllowOverride = false
+
+[node name="StreetTractor" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/tractor"
+bolAllowOverride = false
+
+[node name="StreetMailbox" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/mailbox"
+bolAllowOverride = false
+
 [node name="PlayerHearse" type="Node3D" parent="Slots"]
 script = ExtResource("2_slot")
 strModelId = "player/hearse"
