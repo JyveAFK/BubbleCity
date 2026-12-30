@@ -2,7 +2,8 @@ class_name CityWallMesh
 extends RefCounted
 ## The giant walls in 3D (CityHighways routes with bolWall): sheer sides with a heavier foot, a
 ## ledge under a walkway with parapets, buttresses, warning lights, gates with a raised door,
-## and round towers at the corners and at the water's edge. Also the sea wall (CitySeaWall).
+## and round towers beside the gates, at the corners and at the water's edge, which CityWallTowers
+## builds: the plain wall stops short of those. Also the sea wall (CitySeaWall).
 ## CityHighwayMesh calls these with the builders set for absolute heights.
 ##
 ## Like the highways, a wall is cut into short stretches and each cell draws the ones whose
@@ -40,50 +41,87 @@ const COL_LIGHT: Color = Color(1.0, 0.72, 0.38, 3.0)
 # ---------------------------------------------------------------- along a wall
 
 static func route(objData: CityCellData, objHighways: CityHighways, objRoute: CityHighways.Route, vc2Shift: Vector2, objOut: CityHighwayMesh.Out) -> void:
+	var arrBreaks: Array[CityWallGates.Break] = CityWallGates.breaks(objHighways, objRoute)
 	var intLast: int = objRoute.pckS.size() - 1
 	for intK: int in range(intLast):
 		if objRoute.stands(intK) and objRoute.stands(intK + 1):
-			_stretch(objData, objHighways, objRoute, vc2Shift, objRoute.pckS[intK], objRoute.pckS[intK + 1], intK, objOut)
+			_stretch(objData, objHighways, objRoute, vc2Shift, arrBreaks, objRoute.pckS[intK], objRoute.pckS[intK + 1], intK, objOut)
 	# On to the corners' towers.
 	var intEnds: int = ceili(objRoute.fltInset0 / CityHighways.FLT_STEP)
 	for intK: int in range(intEnds):
 		var fltS0: float = objRoute.fltInset0 * float(intK) / float(intEnds)
 		var fltS1: float = objRoute.fltInset0 * float(intK + 1) / float(intEnds)
 		if objRoute.bolTie0:
-			_stretch(objData, objHighways, objRoute, vc2Shift, fltS0, fltS1, 1, objOut)
+			_stretch(objData, objHighways, objRoute, vc2Shift, arrBreaks, fltS0, fltS1, 1, objOut)
 		if objRoute.bolTie1:
-			_stretch(objData, objHighways, objRoute, vc2Shift, objRoute.fltLength - fltS1, objRoute.fltLength - fltS0, 1, objOut)
-	# A tower wherever it stops.
-	for intK: int in range(intLast + 1):
-		if not objRoute.stands(intK):
+			_stretch(objData, objHighways, objRoute, vc2Shift, arrBreaks, objRoute.fltLength - fltS1, objRoute.fltLength - fltS0, 1, objOut)
+	# A tower wherever it stops, open towards the wall and with a look-out the other way.
+	for intK: int in CityWallGates.ends(objRoute):
+		var vc2C: Vector2 = objRoute.pckC[intK] + vc2Shift
+		if not CityHighwayMesh._mine(objData, vc2C):
 			continue
-		var bolBack: bool = objRoute.stands(intK - 1) if intK > 0 else objRoute.bolTie0
-		var bolOn: bool = objRoute.stands(intK + 1) if intK < intLast else objRoute.bolTie1
-		if not (bolBack and bolOn):
-			_tower(objData, objHighways, objRoute.pckC[intK] + vc2Shift, FLT_END_RADIUS, 6.0, objOut)
-	for fltGate: float in objRoute.pckCross:
-		if CityHighwayMesh._mine(objData, objRoute.point_at(fltGate) + vc2Shift):
-			_gate(objHighways, objData, objRoute, vc2Shift, fltGate, objOut)
+		var objHere: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrBreaks, objRoute.pckS[intK])
+		var arrOpen: Array[CityWallTowers.Opening] = []
+		for intStep: int in [-1, 1]:
+			var fltWay: float = (objRoute.tangent_at(objRoute.pckS[intK]) * float(intStep)).angle()
+			if CityWallGates.goes_on(objRoute, intK, intStep):
+				arrOpen.append(CityWallTowers.Opening.new(fltWay, 0.0, CityWallTowers.FLT_ARCH_END))
+				_apron(objHighways, objData, objRoute, vc2Shift, arrBreaks, objRoute.pckS[intK], float(intStep), CityWallGates.FLT_FLOOR_END, objHere.fltTop, objOut)
+			else:
+				arrOpen.append(CityWallTowers.Opening.new(fltWay, CityWallTowers.FLT_SILL, CityWallTowers.FLT_ARCH_END))
+		CityWallTowers.hall(vc2C, FLT_END_RADIUS, CityWallGates.FLT_HALL_END, 6.0, CityWallTowers.FLT_CEILING_END, objHere.fltTop, objHere.fltLevel, _tower_low(objHighways, vc2C, FLT_END_RADIUS, objOut), arrOpen, objOut)
+		_tower_lights(vc2C, FLT_END_RADIUS, objHere.fltTop + 6.0, objOut)
+	for objGate: CityWallGates.Gate in objData.arrWallGates:
+		if objGate.objRoute == objRoute:
+			_gate(objHighways, objData, objGate, objOut)
+			_climb_floor(objHighways, objData, objGate, objOut)
 
 
-## The tower where three walls meet.
+## The walkway either side of the tower with a gate's ramp: drawn with the gate, even if the tower is in the next district.
+static func _climb_floor(objHighways: CityHighways, objData: CityCellData, objGate: CityWallGates.Gate, objOut: CityHighwayMesh.Out) -> void:
+	for fltWay: float in [1.0, -1.0]:
+		_apron(objHighways, objData, objGate.objRoute, objGate.vc2Shift, objGate.arrBreaks, objGate.fltAt + objGate.fltClimb * CityWallGates.FLT_CLIMB_OFF, fltWay, CityWallGates.FLT_CLIMB_FLOOR, objGate.fltTop, objOut)
+
+
+## Joins the walkway to the round floor of the tower at fltAt, on its side fltWay (1 or -1).
+static func _apron(objHighways: CityHighways, objData: CityCellData, objRoute: CityHighways.Route, vc2Shift: Vector2, arrBreaks: Array[CityWallGates.Break], fltAt: float, fltWay: float, fltRadius: float, fltFloor: float, objOut: CityHighwayMesh.Out) -> void:
+	var objCut: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrBreaks, fltAt + fltWay * (fltRadius + 0.2))
+	CityWallTowers.apron(objCut, objRoute.point_at(fltAt) + vc2Shift, fltRadius, fltFloor, objRoute.fltHalf - 0.4, objOut)
+
+
+## The tower where three walls meet: a hall with an archway to each.
 static func corner(objData: CityCellData, objHighways: CityHighways, objX: CityHighways.Interchange, vc2Shift: Vector2, objOut: CityHighwayMesh.Out) -> void:
-	if objX.bolStands:
-		_tower(objData, objHighways, objX.vc2At + vc2Shift, FLT_TOWER_RADIUS, 12.0, objOut)
+	var vc2C: Vector2 = objX.vc2At + vc2Shift
+	if not objX.bolStands or not CityHighwayMesh._mine(objData, vc2C):
+		return
+	var fltX: float = objData.fltOriginX + vc2C.x
+	var fltZ: float = objData.fltOriginZ + vc2C.y
+	var fltWalk: float = CityWallGates.walk_height(objHighways, fltX, fltZ)
+	var arrOpen: Array[CityWallTowers.Opening] = []
+	for intI: int in range(objX.arrRoutes.size()):
+		var objRoute: CityHighways.Route = objX.arrRoutes[intI]
+		if objRoute == null or not (objRoute.bolTie0 if objX.arrAtStart[intI] else objRoute.bolTie1):
+			continue
+		arrOpen.append(CityWallTowers.Opening.new((objX.arrDirs[intI] as Vector2).angle(), 0.0, CityWallTowers.FLT_ARCH_CORNER))
+		# The route's own metres may start from another district.
+		var fltAt: float = 0.0 if objX.arrAtStart[intI] else objRoute.fltLength
+		_apron(objHighways, objData, objRoute, vc2C - objRoute.point_at(fltAt), CityWallGates.breaks(objHighways, objRoute), fltAt, 1.0 if objX.arrAtStart[intI] else -1.0, CityWallGates.FLT_FLOOR_CORNER, fltWalk, objOut)
+	CityWallTowers.hall(vc2C, FLT_TOWER_RADIUS, CityWallGates.FLT_HALL_CORNER, 12.0, CityWallTowers.FLT_CEILING_CORNER, fltWalk, objHighways.wall_base(fltX, fltZ), _tower_low(objHighways, vc2C, FLT_TOWER_RADIUS, objOut), arrOpen, objOut)
+	_tower_lights(vc2C, FLT_TOWER_RADIUS, fltWalk + 12.0, objOut)
 
 
-static func _cut(objHighways: CityHighways, objData: CityCellData, objRoute: CityHighways.Route, vc2Shift: Vector2, fltS: float) -> CityHighwayMesh.Cut:
+static func _cut(objHighways: CityHighways, objData: CityCellData, objRoute: CityHighways.Route, vc2Shift: Vector2, arrBreaks: Array[CityWallGates.Break], fltS: float) -> CityHighwayMesh.Cut:
 	var vc2C: Vector2 = objRoute.point_at(fltS) + vc2Shift
 	var fltX: float = objData.fltOriginX + vc2C.x
 	var fltZ: float = objData.fltOriginZ + vc2C.y
 	var objCut: CityHighwayMesh.Cut = CityHighwayMesh._cut(vc2C, objRoute.right_at(fltS), 0.0)
 	objCut.fltLevel = objHighways.wall_base(fltX, fltZ)
-	objCut.fltTop = objCut.fltLevel + objHighways.wall_height(fltX, fltZ)
+	objCut.fltTop = CityWallGates.top_at(objHighways, arrBreaks, fltS, fltX, fltZ)
 	return objCut
 
 
-## One stretch, cut again where a gate's opening starts and ends.
-static func _stretch(objData: CityCellData, objHighways: CityHighways, objRoute: CityHighways.Route, vc2Shift: Vector2, fltS0: float, fltS1: float, intK: int, objOut: CityHighwayMesh.Out) -> void:
+## One stretch, cut again where a gate's opening starts and ends and where a tower takes over.
+static func _stretch(objData: CityCellData, objHighways: CityHighways, objRoute: CityHighways.Route, vc2Shift: Vector2, arrBreaks: Array[CityWallGates.Break], fltS0: float, fltS1: float, intK: int, objOut: CityHighwayMesh.Out) -> void:
 	if not CityHighwayMesh._mine(objData, objRoute.point_at((fltS0 + fltS1) * 0.5) + vc2Shift):
 		return
 	var arrAt: Array[float] = [fltS0, fltS1]
@@ -91,21 +129,35 @@ static func _stretch(objData: CityCellData, objHighways: CityHighways, objRoute:
 		for fltEdge: float in [fltGate - CityHighways.FLT_GATE_HALF, fltGate + CityHighways.FLT_GATE_HALF]:
 			if fltEdge > fltS0 + 0.01 and fltEdge < fltS1 - 0.01:
 				arrAt.append(fltEdge)
+	for objBreak: CityWallGates.Break in arrBreaks:
+		for fltOff: float in [-objBreak.fltFloor, -objBreak.fltBody, objBreak.fltBody, objBreak.fltFloor]:
+			if objBreak.fltAt + fltOff > fltS0 + 0.01 and objBreak.fltAt + fltOff < fltS1 - 0.01:
+				arrAt.append(objBreak.fltAt + fltOff)
 	arrAt.sort()
 	for intI: int in range(arrAt.size() - 1):
 		var fltMid: float = (arrAt[intI] + arrAt[intI + 1]) * 0.5
+		var bolBody: bool = true
+		var bolWalk: bool = true
+		for objBreak: CityWallGates.Break in arrBreaks:
+			bolBody = bolBody and absf(fltMid - objBreak.fltAt) > objBreak.fltBody
+			bolWalk = bolWalk and absf(fltMid - objBreak.fltAt) > objBreak.fltFloor
+		if not bolBody:
+			continue
 		var fltUnder: float = -INF
 		for fltGate: float in objRoute.pckCross:
 			if absf(fltMid - fltGate) < CityHighways.FLT_GATE_HALF:
 				fltUnder = gate_top(objRoute, vc2Shift, fltGate, objOut)
-		var objA: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrAt[intI])
-		var objB: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrAt[intI + 1])
-		_slab(objA, objB, objRoute.fltHalf, fltUnder, objOut)
+		var objA: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrBreaks, arrAt[intI])
+		var objB: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrBreaks, arrAt[intI + 1])
+		_slab(objA, objB, objRoute.fltHalf, fltUnder, bolWalk, objOut)
+	for objBreak: CityWallGates.Break in arrBreaks:
+		if absf(fltS0 - objBreak.fltAt) < objBreak.fltFloor + 3.0:
+			return
 	var fltNear: float = CityHighways._gap_to(fltS0, objRoute.pckCross)
 	if intK % INT_RIB_EVERY == 0 and fltNear > CityHighways.FLT_GATE_HALF + 16.0:
-		_ribs(_cut(objHighways, objData, objRoute, vc2Shift, fltS0), objRoute.fltHalf, objOut)
+		_ribs(_cut(objHighways, objData, objRoute, vc2Shift, arrBreaks, fltS0), objRoute.fltHalf, objOut)
 	if intK % INT_LIGHT_EVERY == 0:
-		var objCut: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, fltS0)
+		var objCut: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrBreaks, fltS0)
 		for fltSide: float in [1.0, -1.0]:
 			_light(objCut.at3(fltSide * (objRoute.fltHalf + 0.6), FLT_PARAPET_HEIGHT + 0.4), 0.5, COL_WARN, objOut)
 
@@ -122,8 +174,8 @@ static func _outline(objCut: CityHighwayMesh.Cut, fltHalf: float, fltBottom: flo
 
 
 ## A stretch of plain wall between two cuts. fltUnder: the height it is open up to, for a gate
-## (-INF: down into the ground).
-static func _slab(objA: CityHighwayMesh.Cut, objB: CityHighwayMesh.Cut, fltHalf: float, fltUnder: float, objOut: CityHighwayMesh.Out) -> void:
+## (-INF: down into the ground). bolWalk: false beside a round tower, whose own floor comes this far.
+static func _slab(objA: CityHighwayMesh.Cut, objB: CityHighwayMesh.Cut, fltHalf: float, fltUnder: float, bolWalk: bool, objOut: CityHighwayMesh.Out) -> void:
 	var arrCol: Array[Color] = [COL_LEDGE, COL_LEDGE, COL_WALL, COL_LEDGE, COL_FOOT]
 	var bolGate: bool = is_finite(fltUnder)
 	for objTo: CityMeshBuilder in [objOut.objHigh, objOut.objCol]:
@@ -148,11 +200,12 @@ static func _slab(objA: CityHighwayMesh.Cut, objB: CityHighwayMesh.Cut, fltHalf:
 			var vc2Pa: Vector2 = pckA[0]
 			var vc2Pb: Vector2 = pckB[0]
 			var vc2In: Vector2 = Vector2(-1.2, 0.0)
-			var vc2Down: Vector2 = Vector2(-1.2, -FLT_PARAPET_HEIGHT)
+			var vc2Down: Vector2 = Vector2(-1.2, -FLT_PARAPET_HEIGHT - (0.0 if bolWalk else 0.8))
 			objTo.quad_out(_at(objA, vc2Pa, fltSide), _at(objB, vc2Pb, fltSide), _at(objB, vc2Pb + vc2In, fltSide), _at(objA, vc2Pa + vc2In, fltSide), Vector3.UP, COL_LEDGE)
 			objTo.quad_out(_at(objA, vc2Pa + vc2In, fltSide), _at(objB, vc2Pb + vc2In, fltSide), _at(objB, vc2Pb + vc2Down, fltSide), _at(objA, vc2Pa + vc2Down, fltSide), -vc3Out, COL_LEDGE)
 		var fltWalk: float = fltHalf - 0.4
-		objTo.quad_out(objA.at3(-fltWalk), objA.at3(fltWalk), objB.at3(fltWalk), objB.at3(-fltWalk), Vector3.UP, COL_WALL)
+		if bolWalk:
+			objTo.quad_out(objA.at3(-fltWalk), objA.at3(fltWalk), objB.at3(fltWalk), objB.at3(-fltWalk), Vector3.UP, COL_WALL)
 		if not bolGate:
 			continue
 		# The opening's roof, and its sides where it starts and stops.
@@ -194,22 +247,15 @@ static func _light(vc3At: Vector3, fltSize: float, colIn: Color, objOut: CityHig
 	objOut.objHigh.box(vc3At, Vector3.RIGHT * fltSize, Vector3.UP * fltSize, Vector3.BACK * fltSize, colIn)
 
 
-static func _tower(objData: CityCellData, objHighways: CityHighways, vc2C: Vector2, fltRadius: float, fltOver: float, objOut: CityHighwayMesh.Out) -> void:
-	if not CityHighwayMesh._mine(objData, vc2C):
-		return
-	var fltX: float = objData.fltOriginX + vc2C.x
-	var fltZ: float = objData.fltOriginZ + vc2C.y
-	var fltLevel: float = objHighways.wall_base(fltX, fltZ)
-	var fltTop: float = fltLevel + objHighways.wall_height(fltX, fltZ) + fltOver
+## How deep a round tower's foundations go.
+static func _tower_low(objHighways: CityHighways, vc2C: Vector2, fltRadius: float, objOut: CityHighwayMesh.Out) -> float:
 	var fltLow: float = INF
 	for intK: int in range(8):
 		fltLow = minf(fltLow, objOut.ground(vc2C + Vector2.from_angle(TAU * float(intK) / 8.0) * fltRadius))
-	fltLow = minf(fltLow - FLT_DEEP, objHighways.objRegion.resPreset.fltWaterLevel - 6.0)
-	for objTo: CityMeshBuilder in [objOut.objHigh, objOut.objCol]:
-		objTo.cone(Vector3(vc2C.x, fltLow, vc2C.y), fltRadius, fltRadius, fltLevel + FLT_FOOT - fltLow, INT_TOWER_SIDES, COL_FOOT, COL_FOOT)
-		objTo.cone(Vector3(vc2C.x, fltLevel + FLT_FOOT, vc2C.y), fltRadius - 1.0, fltRadius - 3.0, fltTop - 9.0 - fltLevel - FLT_FOOT, INT_TOWER_SIDES, COL_WALL, COL_WALL)
-		objTo.cone(Vector3(vc2C.x, fltTop - 9.0, vc2C.y), fltRadius - 3.0, fltRadius, 3.0, INT_TOWER_SIDES, COL_LEDGE, COL_LEDGE)
-		objTo.cone(Vector3(vc2C.x, fltTop - 6.0, vc2C.y), fltRadius, fltRadius, 6.0, INT_TOWER_SIDES, COL_LEDGE, COL_LEDGE)
+	return minf(fltLow - FLT_DEEP, objHighways.objRegion.resPreset.fltWaterLevel - 6.0)
+
+
+static func _tower_lights(vc2C: Vector2, fltRadius: float, fltTop: float, objOut: CityHighwayMesh.Out) -> void:
 	for intK: int in range(8):
 		var vc2Rim: Vector2 = vc2C + Vector2.from_angle(TAU * (float(intK) + 0.5) / 8.0) * (fltRadius - 0.6)
 		_light(Vector3(vc2Rim.x, fltTop + 0.5, vc2Rim.y), 0.6, COL_WARN, objOut)
@@ -229,17 +275,26 @@ static func gate_top(objRoute: CityHighways.Route, vc2Shift: Vector2, fltGate: f
 
 ## The gate's sides, the towers either side of it on both faces, the lintel between them, its
 ## raised door and its lights.
-static func _gate(objHighways: CityHighways, objData: CityCellData, objRoute: CityHighways.Route, vc2Shift: Vector2, fltGate: float, objOut: CityHighwayMesh.Out) -> void:
+## The door on the route's right is the one that works, so WallGates makes it instead; and one of the sides has the doorway to the
+## ramp (CityWallTowers).
+static func _gate(objHighways: CityHighways, objData: CityCellData, objGate: CityWallGates.Gate, objOut: CityHighwayMesh.Out) -> void:
+	var objRoute: CityHighways.Route = objGate.objRoute
+	var vc2Shift: Vector2 = objGate.vc2Shift
+	var fltGate: float = objGate.fltAt
+	var arrBreaks: Array[CityWallGates.Break] = objGate.arrBreaks
 	var fltUnder: float = gate_top(objRoute, vc2Shift, fltGate, objOut)
 	var fltHalf: float = objRoute.fltHalf
 	var fltOpen: float = CityHighways.FLT_GATE_HALF
-	var objMid: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, fltGate)
+	var objMid: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrBreaks, fltGate)
 	var vc2T: Vector2 = objRoute.tangent_at(fltGate)
 	var vc3T: Vector3 = Vector3(vc2T.x, 0.0, vc2T.y)
 	var vc3N: Vector3 = Vector3(objMid.vc2N.x, 0.0, objMid.vc2N.y)
 	var fltLow: float = _low(objMid, fltHalf + 5.0, objOut)
+	CityWallTowers.climb(objGate, objHighways.wall_base(objGate.world_x(objGate.vc2Climb), objGate.world_z(objGate.vc2Climb)), fltLow, objOut)
 	for fltEnd: float in [-1.0, 1.0]:
-		var objEdge: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, fltGate + fltEnd * fltOpen)
+		if fltEnd == objGate.fltClimb:
+			continue
+		var objEdge: CityHighwayMesh.Cut = _cut(objHighways, objData, objRoute, vc2Shift, arrBreaks, fltGate + fltEnd * fltOpen)
 		var fltW: float = fltHalf + FLT_FOOT_OUT
 		for objTo: CityMeshBuilder in [objOut.objHigh, objOut.objCol]:
 			objTo.quad_out(_at(objEdge, Vector2(fltW, fltLow), -1.0), _at(objEdge, Vector2(fltW, fltLow), 1.0), _at(objEdge, Vector2(fltW, fltUnder), 1.0), _at(objEdge, Vector2(fltW, fltUnder), -1.0),
@@ -254,9 +309,10 @@ static func _gate(objHighways: CityHighways, objData: CityCellData, objRoute: Ci
 				objTo.box(Vector3(vc2P.x, (fltLow + fltHigh) * 0.5, vc2P.y), vc3T * 4.0, Vector3(0.0, (fltHigh - fltLow) * 0.5, 0.0), vc3N * 3.8, COL_RIB)
 				objTo.box(Vector3(vc2P.x, fltHigh + 0.8, vc2P.y), vc3T * 4.6, Vector3(0.0, 0.8, 0.0), vc3N * 4.4, COL_LEDGE)
 			objTo.box(Vector3(vc2Face.x, fltUnder + 5.0, vc2Face.y), vc3T * (fltOpen + 0.4), Vector3(0.0, 4.4, 0.0), vc3N * 2.6, COL_LEDGE)
-		# The door, up in its slot, its lower edge showing.
-		var vc2Door: Vector2 = objMid.at(fltSide * (fltHalf - 4.0))
-		objOut.objHigh.box(Vector3(vc2Door.x, fltUnder + 0.2, vc2Door.y), vc3T * (fltOpen - 0.1), Vector3(0.0, 1.2, 0.0), vc3N * 0.7, COL_DOOR)
+		# The door on the far side, up in its slot for good, its lower edge showing.
+		var vc2Door: Vector2 = objMid.at(fltSide * (fltHalf - CityWallGates.FLT_DOOR_IN))
+		if fltSide < 0.0:
+			objOut.objHigh.box(Vector3(vc2Door.x, fltUnder + 0.2, vc2Door.y), vc3T * (fltOpen - 0.1), Vector3(0.0, 1.2, 0.0), vc3N * 0.7, COL_DOOR)
 		for intL: int in range(-2, 3):
 			var vc2L: Vector2 = objMid.at(fltSide * (fltHalf + 4.2)) + vc2T * (float(intL) * 3.2)
 			_light(Vector3(vc2L.x, fltUnder + 1.2, vc2L.y), 0.35, COL_LIGHT, objOut)

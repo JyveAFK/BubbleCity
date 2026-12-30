@@ -94,6 +94,8 @@ class Edge:
 	var bolFlood: bool = false
 	## The police checkpoints on it: metres along it, and the checkpoint.
 	var arrChecks: Array[Array] = []
+	## The gates in the giant walls on it: metres along it to the door, the gate (CityWallGates.Gate), and which leaf is for this way.
+	var arrGates: Array[Array] = []
 	## How many cars are on it, or about to be (CityTraffic counts them).
 	var intCars: int = 0
 
@@ -171,6 +173,8 @@ var fltBaseZ: float = 0.0
 var vc2iCell: Vector2i
 var arrEdges: Array[Edge] = []
 var arrJunctions: Array[Junction] = []
+## Some road goes through a gate in a giant wall (Edge.arrGates).
+var bolGates: bool = false
 ## 1, or -1 where the city drives on the left.
 var fltKeep: float = 1.0
 ## The fastest through a flood (NewsRoads.fltFloodSpeed).
@@ -257,6 +261,23 @@ func mark_news(objNews: NewsRoads) -> void:
 		for objClosure: NewsClosure in objNews.arrClosures:
 			if objClosure.intKind == NewsClosure.Kind.CHECK:
 				_note_check(objEdge, objClosure)
+
+
+## Notes on the roads which go through a giant wall's gate. Once, after build().
+func mark_gates(arrCells: Array[CityCellData]) -> void:
+	for objData: CityCellData in arrCells:
+		for objGate: CityWallGates.Gate in objData.arrWallGates:
+			var vc2At: Vector2 = Vector2(objGate.world_x(objGate.door()) - fltBaseX, objGate.world_z(objGate.door()) - fltBaseZ)
+			for objEdge: Edge in arrEdges:
+				if objEdge.bolHighway:
+					continue
+				for intK: int in range(objEdge.pckP.size() - 1):
+					var vc2On: Vector2 = CityGeom.closest_on_segment(vc2At, objEdge.pckP[intK], objEdge.pckP[intK + 1])
+					var fltWay: float = (objEdge.pckP[intK + 1] - objEdge.pckP[intK]).normalized().dot(objGate.vc2N)
+					if vc2On.distance_to(vc2At) < 4.0 and absf(fltWay) > 0.9:
+						bolGates = true
+						objEdge.arrGates.append([objEdge.pckS[intK] + objEdge.pckP[intK].distance_to(vc2On), objGate, 0 if fltWay > 0.0 else 1])
+						break
 
 
 func _note_check(objEdge: Edge, objCheck: NewsClosure) -> void:

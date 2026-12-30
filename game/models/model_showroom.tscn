@@ -1437,3 +1437,8 @@ bolAllowOverride = false
 script = ExtResource("2_slot")
 strModelId = "kit/missile_rack"
 bolAllowOverride = false
+
+[node name="WallGuard" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "people/wall_guard"
+bolAllowOverride = false

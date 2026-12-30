@@ -103,6 +103,8 @@ var nodWear: VehicleWear
 var nodGarages: GarageService
 ## What makes it all react: sparks, screen shake, steam, the fuss when you deliver.
 var nodJuice: GameJuice
+## The doors in the giant walls' gates, and their guards.
+var nodWallGates: WallGates
 ## Your pizza place, where the breaks between shifts are, and the break's screen.
 var nodHome: CityHome
 var nodBreak: BreakScreen
@@ -328,6 +330,10 @@ func _ready() -> void:
 	nodPlayer.knocked.connect(nodDelivery.touch)
 	nodWear.crashed.connect(func(_objHit: VehicleHit) -> void: _spoil_suit(objKit.objTrinkets.crash()))
 	objKit.objTrinkets.changed.connect(nodPlayer.wear_trinkets)
+	nodWallGates = WallGates.new()
+	nodWallGates.name = "WallGates"
+	add_child(nodWallGates)
+	nodWallGates.setup(nodOrigin, nodStreamer, nodPlayer, nodDelivery)
 	if resMissions == null:
 		resMissions = MissionSettings.load_shared()
 	for bolPhone: bool in [false, true]:
