@@ -1854,7 +1854,8 @@ Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDIT
 
 ### Flying craft (as built)
 
-Jyve's go 2026-12-30 ("start round 1"); tested in Godot in the cloud. The parts, the editor and the game's own combinations only: nothing flies over the city yet. Look: cyberpunk and Shadowrun, from
+Jyve's go 2026-12-30 ("start round 1"); tested in Godot in the cloud. The parts, the editor and the game's own combinations; what flies over the city is
+in "Everyday craft in the air (as built)" below. Look: cyberpunk and Shadowrun, from
 Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.md](VEHICLE_EDITOR.md) "Flying craft".
 
 - **Made from the vehicle kit**: 19 hulls (`KitFlyer`) and 39 parts (`KitFlyerParts`), all swappable. A recipe driven as `FLYING` has a **role** (`FlyerRoles`), which says where it flies,
@@ -1865,7 +1866,24 @@ Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.
   large parts share a place; nothing hangs under the landing gear. One that fails is made again, and the plainest of each hull always passes.
 - **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
 - **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
-- **Not yet**: the traffic in the air, roof pads, turning blades, moving searchlights, docking blimps, flying one yourself.
+- **Not yet**: moving searchlights, docking blimps, flying one yourself.
+
+### Everyday craft in the air (as built)
+
+Jyve's go 2026-12-30 ("ok, round 2 next then please"); tested in Godot in the cloud. Code: `game/air/`. Numbers: `air_settings.tres`; those are Claude's picks.
+
+- **Four kinds**, lowest first (Jyve's order): personal craft (30) and air taxis (20) go between the towers from roof to roof; larger craft (6) pass just above most roofs, slowly over the city and fast outside it;
+  rocket couriers (5) go high and nearly straight between corporate towers, with a glowing trail. None carries weapons. Fewer late at night, never under 60%; light quality has about a quarter as many.
+- **Roof pads**: some flat roofs have a lit pad, with an H, a ring of lamps and a hut or machinery beside it. Towers over 110 m only have one if they are corporate; those are the couriers'.
+  A craft rises, turns, flies off, and lands on another the same way in reverse. It waits above a pad you stand on.
+- **How they find the way**: each district keeps the highest point of every 10 m square (`SkyTops`), joined into a map round you (`SkyMap`). A flight is planned whole on a worker (`AirPlan`): round the towers,
+  corners rounded, clear of buildings and of the other flights. The game then only reads where each craft is. When new districts load, flights that go through something new are ended if it is still ahead.
+- **Floating origin**: flights are kept from a base in world metres, so a shift moves nothing. A jump of over 500 m starts afresh.
+- **Cheap to draw**: one MultiMesh per design with the cars' shader, no shadows, no real lights; the five nearest are solid and push you aside.
+- **Lamps**: red on the left, green on the right, as on real aircraft, and a flashing one on top and under.
+- **Turning blades**: the materials `Blades` and `SideBlades` (OWN_MODELS.md) turn in the shader.
+- **Not yet**: police, private security, ambulances, limos, airliners, cargo ships, blimps and skycranes (the next round), sounds, crashes with them, hiring one.
+
 
 ### Crashes, garages and factions (as built)
 
