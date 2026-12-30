@@ -5,6 +5,8 @@ shader_type spatial;
 // The instance's custom data: which paint; the brake lights (1) plus the indicators (2 left, 4 right)
 // plus the police lights (8), or a crushed car, black and with no lights (16); how much of the car is there (it fades in and out in dots); its stripes (CarStripes.Kind), or
 // below 0 how far a flying craft's blades have turned, in whole turns (0 to -1). On blades UV.y and UV2 are how far a point is from its hub.
+// FarLook makes a second one of this for large craft seen from far off, with FAR_LOOK defined: it has a haze of its own instead of the
+// city's fog, and lamps that never get smaller than a few pixels.
 
 #include "res://game/world/colour.gdshaderinc"
 #include "res://game/traffic/car_stripes.gdshaderinc"
@@ -22,6 +24,16 @@ uniform float inside_glow = 1.6;
 // Bodies shine a little by themselves, for the light of the city all round them.
 uniform float city_shine = 0.22;
 
+#ifdef FAR_LOOK
+uniform vec3 far_colour; // As light, not as on a screen.
+uniform float far_begin = 700.0;
+uniform float far_scale = 4500.0; // This much further on, about two thirds is haze.
+uniform float far_reach = 9000.0; // Nothing is drawn from here on.
+uniform float far_lamp_glow = 7.0;
+uniform float far_lamp_pixels = 1.3; // A lamp is never narrower than twice this.
+varying float far_away;
+#endif
+
 varying flat vec3 paint;
 varying flat int lamps;
 varying flat float there;
@@ -36,7 +48,15 @@ void vertex() {
 	lamps = int(INSTANCE_CUSTOM.y + 0.5);
 	there = INSTANCE_CUSTOM.z;
 	striped = int(max(INSTANCE_CUSTOM.w, 0.0) + 0.5);
-	if (UV.x > 14.5 && INSTANCE_CUSTOM.w < 0.0) {
+#ifdef FAR_LOOK
+	if (UV.x > 16.5) { // A lamp (FarLook.add_lamp): all its corners are at its middle, UV.y is its size and UV2 which corner.
+		vec4 middle = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+		float pixel = 2.0 * -middle.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		VERTEX += inverse(mat3(MODELVIEW_MATRIX)) * vec3(UV2 * max(UV.y, pixel * far_lamp_pixels), 0.0);
+	}
+	far_away = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+#endif
+	if (UV.x > 14.5 && UV.x < 16.5 && INSTANCE_CUSTOM.w < 0.0) {
 		vec3 from_hub = vec3(UV.y, UV2);
 		bool on_side = UV.x > 15.5; // A tail rotor, about the line from side to side, and faster.
 		float turn = -INSTANCE_CUSTOM.w * TAU * (on_side ? 3.0 : 1.0);
@@ -50,6 +70,17 @@ void vertex() {
 
 void fragment() {
 	int part = int(UV.x + 0.5);
+	float shown = there;
+#ifdef FAR_LOOK
+	shown *= 1.0 - smoothstep(far_reach * 0.85, far_reach, far_away);
+	float haze = 1.0 - exp(-max(far_away - far_begin, 0.0) / far_scale);
+	FOG = vec4(far_colour, haze);
+	bool lamp = part >= 17;
+	float lamp_lit = part == 18 && (lamps & 1) == 0 ? 0.04 : 1.0;
+	if (lamp && dot(UV2, UV2) > 1.0) {
+		discard;
+	}
+#endif
 	if (part >= 15) { // Blades: like any other fixed part, once turned.
 		part = 0;
 	}
@@ -92,9 +123,17 @@ void fragment() {
 		lit = inside_glow;
 	}
 	EMISSION = wrecked ? vec3(0.0) : scene_colour(body * lit);
-	if (there < 0.99) {
+#ifdef FAR_LOOK
+	if (lamp) {
+		// A lamp shines through the haze better than what it is on.
+		ALBEDO = vec3(0.0);
+		EMISSION = scene_colour(to_linear(COLOR.rgb) * far_lamp_glow * lamp_lit);
+		FOG.a = haze * (lamp_lit > 0.5 ? 0.55 : 1.0);
+	}
+#endif
+	if (shown < 0.99) {
 		vec2 at = floor(FRAGCOORD.xy);
-		if (fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))) > there) {
+		if (fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))) > shown) {
 			discard;
 		}
 	}

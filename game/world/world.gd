@@ -465,6 +465,7 @@ func _update_weather_look() -> void:
 	if nodStreamer != null and nodStreamer.fltRing > 0.0:
 		fltReach = nodStreamer.fltRing / resCitySettings.fltRingRadius
 	CityNight.set_fog(resEnv, fltTimeHaze * nodWeather.haze(), fltReach)
+	FarLook.follow(resEnv.fog_light_color, fltTimeHaze * nodWeather.haze())
 	if intShownReflections != GameSettings.intReflections:
 		intShownReflections = GameSettings.intReflections
 		CityNight.set_reflections(resEnv, intShownReflections)

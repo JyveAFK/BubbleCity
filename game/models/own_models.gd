@@ -243,7 +243,7 @@ static func _place_stripes(arrData: Array, aabbAll: AABB, pckParts: PackedVector
 ## Drawn by the traffic's material (TrafficDraw.make_car_material), so UV.x says what its parts are.
 static func is_car_surface(mshIn: Mesh, intSurface: int) -> bool:
 	var matUsed: ShaderMaterial = mshIn.surface_get_material(intSurface) as ShaderMaterial
-	return matUsed != null and matUsed.shader != null and matUsed.shader.resource_path == STR_CAR_SHADER
+	return matUsed != null and matUsed.shader != null and (matUsed.shader.resource_path == STR_CAR_SHADER or matUsed.shader == FarLook.shdFar)
 
 
 ## All of a model's meshes as one, with a surface for each material. With matCar, the materials named in DIC_PARTS are swapped for it.
