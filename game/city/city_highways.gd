@@ -2863,8 +2863,8 @@ static func _along(vc2A: Vector2, vc2B: Vector2, vc2P: Vector2) -> float:
 
 
 ## Every route that may come into a box (world metres), and maybe some more: their plans, which
-## may not have their heights yet.
-func routes_in(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> Array[Route]:
+## may not have their heights yet. bolCurves: only their curves (_curve_of), which is much quicker.
+func routes_in(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float, bolCurves: bool = false) -> Array[Route]:
 	var arrOut: Array[Route] = []
 	if not enabled():
 		return arrOut
@@ -2876,7 +2876,7 @@ func routes_in(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> Array[
 	var dicSeen: Dictionary[String, bool] = {}
 	for intZ: int in range(floori(fltZ0 / fltCell) - intRings, floori(fltZ1 / fltCell) + intRings + 1):
 		for intX: int in range(floori(fltX0 / fltCell) - intRings, floori(fltX1 / fltCell) + intRings + 1):
-			for objRoute: Route in routes_by(Vector2i(intX, intZ)):
+			for objRoute: Route in routes_by(Vector2i(intX, intZ), bolCurves):
 				if not dicSeen.has(objRoute.strKey):
 					dicSeen[objRoute.strKey] = true
 					arrOut.append(objRoute)
@@ -2884,7 +2884,7 @@ func routes_in(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> Array[
 
 
 ## The plans of the routes that follow a district's own borders.
-func routes_by(vc2iCell: Vector2i) -> Array[Route]:
+func routes_by(vc2iCell: Vector2i, bolCurves: bool = false) -> Array[Route]:
 	var arrOut: Array[Route] = []
 	if not enabled():
 		return arrOut
@@ -2899,7 +2899,7 @@ func routes_by(vc2iCell: Vector2i) -> Array[Route]:
 	for vc2iN: Vector2i in _vor(vc2iCell)[1]:
 		if vc2iN == VC2I_NONE or region_of(vc2iN) == vc3iMine:
 			continue
-		var objRoute: Route = _plan_of(vc2iCell, vc2iN)
+		var objRoute: Route = _curve_of(vc2iCell, vc2iN) if bolCurves else _plan_of(vc2iCell, vc2iN)
 		if objRoute != null and not arrOut.has(objRoute):
 			arrOut.append(objRoute)
 	return arrOut

@@ -420,6 +420,12 @@ var pckStreetSolid: PackedVector3Array = PackedVector3Array()
 var pckSignals: PackedFloat32Array = PackedFloat32Array()
 ## The landing pads on its roofs, and how high everything in it stands, for the traffic in the air. Filled while meshing too.
 var arrRoofPads: Array[RoofPads.Pad] = []
+## The masts blimps dock at, on roofs and at airports. Filled while meshing too.
+var arrDocks: Array[DockingSpires.Dock] = []
+## The places for stacks of containers on its yards and quays, for the cranes in the air (SkyCranes): INT_STACK numbers each, x, z, the height
+## of the ground under it, the way it lies (x, z), and how many containers stand there. Filled while meshing too (note_stack).
+const INT_STACK: int = 6
+var pckStacks: PackedFloat32Array = PackedFloat32Array()
 var objTops: SkyTops = null
 ## Out past the city (M3): village and farm buildings standing in this cell (each in the one
 ## cell its middle is in), and the village lanes that cross it (whole dry pieces; the mesher
@@ -503,3 +509,8 @@ func near_bridge_corridor(vc2P: Vector2, vc2Q: Vector2, fltMargin: float) -> boo
 				or CityGeom.closest_on_segment(vc2B, vc2P, vc2Q).distance_to(vc2B) < fltReach:
 			return true
 	return false
+
+
+## Notes a place for a stack of containers, its middle at vc2At and lying along vc2Way.
+func note_stack(vc2At: Vector2, vc2Way: Vector2, fltY: float, intMany: int) -> void:
+	pckStacks.append_array(PackedFloat32Array([vc2At.x, vc2At.y, fltY, vc2Way.x, vc2Way.y, float(intMany)]))

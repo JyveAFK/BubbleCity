@@ -38,6 +38,8 @@ var nodSearch: AirSearch
 var intSeed: int = 0
 
 var arrCraft: Array[AirCraft] = []
+## The very big ones, flown by others (blimps, ships): the everyday craft go round them. Take yours off again when it is gone.
+var arrGiants: Array[AirGiant] = []
 var objMap: SkyMap = null
 ## Seconds since the start.
 var fltClock: float = 0.0
@@ -347,6 +349,8 @@ func _plan(intKind: int, objCraft: AirCraft) -> void:
 			_objPlan.arrOthers.append([objOther.objFlight, objOther.fltStart])
 			if objOther.objNext != null:
 				_objPlan.arrOthers.append([objOther.objNext, objOther.fltStart + objOther.objFlight.seconds()])
+	for objGiant: AirGiant in arrGiants:
+		_objPlan.arrGiants.append(objGiant.kept())
 	_objPlanFor = objCraft
 	_intPlanKind = intKind
 	_intPlanTask = WorkerThreadPool.add_task(_objPlan.run, false, "Plan a flight")

@@ -31,6 +31,8 @@ const STR_TITLE_SCENE: String = "res://game/title.tscn"
 @export var resTraffic: TrafficSettings
 ## The everyday traffic in the air. Left empty: res://game/air/air_settings.tres.
 @export var resAir: AirSettings
+## The blimps and the flying cranes; null: game/air/blimps/blimp_settings.tres.
+@export var resBlimps: BlimpSettings
 ## The news events. Left empty: res://game/news/news_settings.tres.
 @export var resNews: NewsSettings
 ## The deliveries: distances, times, pay. Left empty: res://game/world/delivery_settings.tres.
@@ -89,6 +91,8 @@ var nodStreetThings: StreetThings
 var nodTraffic: CityTraffic
 ## The taxis and other flying craft over the city.
 var nodAir: AirTraffic
+## Cargo blimps, massive ones, and flying cranes.
+var nodBlimps: Blimps
 var nodMap: CityMapView
 ## Where you are heading, and the orders.
 var nodWaypoint: CityWaypoint
@@ -288,6 +292,10 @@ func _ready() -> void:
 	nodAir.name = "AirTraffic"
 	add_child(nodAir)
 	nodAir.setup(resAir, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
+	nodBlimps = Blimps.new()
+	nodBlimps.name = "Blimps"
+	add_child(nodBlimps)
+	nodBlimps.setup(resBlimps if resBlimps != null else BlimpSettings.load_shared(), nodAir, objLayout)
 	nodWaypoint = CityWaypoint.new()
 	nodWaypoint.name = "Waypoint"
 	add_child(nodWaypoint)
@@ -465,6 +473,7 @@ func _update_weather_look() -> void:
 	if nodStreamer != null and nodStreamer.fltRing > 0.0:
 		fltReach = nodStreamer.fltRing / resCitySettings.fltRingRadius
 	CityNight.set_fog(resEnv, fltTimeHaze * nodWeather.haze(), fltReach)
+	FarLook.follow(resEnv.fog_light_color, fltTimeHaze * nodWeather.haze())
 	if intShownReflections != GameSettings.intReflections:
 		intShownReflections = GameSettings.intReflections
 		CityNight.set_reflections(resEnv, intShownReflections)

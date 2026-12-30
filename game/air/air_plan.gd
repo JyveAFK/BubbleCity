@@ -59,6 +59,8 @@ var fltYouX: float = 0.0
 var fltYouZ: float = 0.0
 ## The others: [AirFlight, when it started], and now, all on AirTraffic's clock.
 var arrOthers: Array[Array] = []
+## The very big ones, each a copy of its own (AirGiant.kept).
+var arrGiants: Array[AirGiant] = []
 var fltNow: float = 0.0
 ## At the start and after a jump: it is somewhere along its way already.
 var bolUnderWay: bool = false
@@ -119,6 +121,9 @@ func _meets_nobody(objTry: AirFlight, fltFrom: float) -> bool:
 			vc3Between.y *= 2.0
 			if vc3Between.length_squared() < FLT_APART * FLT_APART:
 				return false
+	for objGiant: AirGiant in arrGiants:
+		if objGiant.is_hit_by(objTry, fltFrom, FLT_APART):
+			return false
 	for objPad: RoofPads.Pad in arrTaken:
 		var vc3Pad: Vector3 = Vector3(objPad.fltX - objTry.fltBaseX, objPad.fltY, objPad.fltZ - objTry.fltBaseZ)
 		for vc3P: Vector3 in objTry.pckTrack:

@@ -319,6 +319,17 @@ func site_at(intKind: int, fltX: float, fltZ: float) -> Site:
 	return site(intKind, square_at(intKind, fltX, fltZ)) if arrSquare[intKind] > 0 else null
 
 
+## All of a kind that have been found so far. Never searches, so it never waits.
+func known(intKind: int) -> Array[Site]:
+	var arrOut: Array[Site] = []
+	objMutex.lock()
+	for objSite: Site in arrSites[intKind].values():
+		if objSite != null:
+			arrOut.append(objSite)
+	objMutex.unlock()
+	return arrOut
+
+
 ## The sites whose ground, or the low buildings round it, reach a district.
 func near_cell(vc2iCell: Vector2i) -> Array[Site]:
 	var arrOut: Array[Site] = []
