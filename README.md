@@ -9,7 +9,7 @@ in Godot 4.8 with GDScript. This project covers the city generation only. The de
 **M1, infinite explorable city (flat blockout)** (this branch), on top of M0 (title,
 options, pause, loading cover, fly camera, city settings).
 
-Press Play. The title comes up over the empty ground. **Continue** carries on your saved game. **New game**
+Press Play. The title comes up over the empty ground. **Continue** carries on your saved game; **Your saves** has all of them, map by map. **New game**
 asks for night shifts or exploring (at a time of night you pick, or following the machine's clock), the weather and
 the map; **Change map** has the regions with a picture of each and the city number (the seed). The seed starts at 1 and
 stays as you last set it, from launch to launch; **Previous** brings back the one before the last change, **Random** rolls one.

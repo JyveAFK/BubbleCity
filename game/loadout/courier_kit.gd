@@ -322,13 +322,27 @@ static func bought_files(dicSaved: Dictionary) -> PackedStringArray:
 
 ## The name of the vehicle picked last in a saved game, or "".
 static func last_name(dicSaved: Dictionary) -> String:
-	var intLast: int = int(dicSaved.get("vehicle", CityPlayer.Mode.LENT))
+	return _saved_name(int(dicSaved.get("vehicle", CityPlayer.Mode.LENT)), dicSaved)
+
+
+## The names of the vehicles that are yours in a saved game.
+static func vehicle_names(dicSaved: Dictionary) -> PackedStringArray:
+	var pckOut: PackedStringArray = PackedStringArray()
+	for varWhich: Variant in dicSaved.get("vehicles", []):
+		var strVehicle: String = _saved_name(int(varWhich), dicSaved)
+		if strVehicle != "":
+			pckOut.append(strVehicle)
+	return pckOut
+
+
+## A vehicle's name by its number in a saved game, or "" if it is gone or only lent.
+static func _saved_name(intWhich: int, dicSaved: Dictionary) -> String:
 	var dicFiles: Dictionary = dicSaved.get("own", {})
-	if dicFiles.has(intLast):
-		var strFile: String = str(dicFiles[intLast])
+	if dicFiles.has(intWhich):
+		var strFile: String = str(dicFiles[intWhich])
 		var resRecipe: VehicleRecipe = load(strFile) as VehicleRecipe if ResourceLoader.exists(strFile) else null
 		return resRecipe.strName if resRecipe != null else ""
-	return CityPlayer.STR_NAMES[intLast] if CityPlayer.ARR_VEHICLES.has(intLast) and intLast != CityPlayer.Mode.LENT else ""
+	return CityPlayer.STR_NAMES[intWhich] if CityPlayer.ARR_VEHICLES.has(intWhich) and intWhich != CityPlayer.Mode.LENT else ""
 
 
 ## The same with the numbers yours from the vehicle editor have now, as those change when you make more or the game gets more.
