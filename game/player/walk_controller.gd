@@ -347,6 +347,11 @@ func climb_way(pckWay: PackedVector3Array) -> void:
 	fltSpeed = 0.0
 
 
+## How far up the ladder still goes, metres: below 0 on the way down, 0 when not on one.
+func ladder_left() -> float:
+	return _pckWay[_pckWay.size() - 1].y - global_position.y if bolClimbing and not _pckWay.is_empty() else 0.0
+
+
 func _climb_on(fltDelta: float) -> void:
 	global_position = global_position.move_toward(_pckWay[0], fltLadderSpeed * fltDelta)
 	if global_position.is_equal_approx(_pckWay[0]):

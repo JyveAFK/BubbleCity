@@ -104,6 +104,21 @@ const FLT_CAM_SWIM_HEIGHT: float = 0.55
 ## Near the water's edge, water within this distance still counts: the walls stand up to a metre or
 ## two off the exact line, metres.
 const FLT_WATER_EDGE: float = 3.0
+## In a manhole the view is from inside the shaft: this far over the feet going down, and this far under them coming up,
+## metres. It takes this long to get there and back, seconds.
+const FLT_LADDER_OVER: float = 2.9
+const FLT_LADDER_UNDER: float = 1.5
+const FLT_LADDER_EASE: float = 0.45
+## How far under the street the view is clear of the cover, metres.
+const FLT_LADDER_COVER: float = 0.35
+## Coming up, it starts beside the ladder's foot, this far out and this far over the floor, and is under you by the time
+## you are the third and fourth over the floor, metres.
+const FLT_LADDER_BESIDE: float = 1.3
+const FLT_LADDER_LOW: float = 0.35
+const FLT_LADDER_IN_FROM: float = 0.8
+const FLT_LADDER_IN_BY: float = 3.6
+## With this little to go up, your head is over the street, and the view is the usual one again, metres.
+const FLT_LADDER_OUT: float = 1.3
 
 ## Used when the Models dock has none of yours.
 @export var scnPerson: PackedScene
@@ -197,6 +212,10 @@ var fltSafeZ: float = 0.0
 var fltCamYaw: float = 0.0
 var fltCamPitch: float = FLT_CAM_PITCH
 var fltCamDistance: float = 4.0
+## In a manhole: how far the view has gone over from behind you (0) to the shaft (1), and where it is from there.
+var fltLadder: float = 0.0
+var vc3LadderCam: Vector3 = Vector3.ZERO
+var fltLadderPitch: float = 0.0
 var fltLookHold: float = 0.0
 ## In a vehicle the view is these two together: the way it goes by itself, following the vehicle
 ## (radians, world), and how far you have looked round from that.
@@ -832,6 +851,7 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	# Until the next frame Godot still gives the bodies' interpolated positions from before the
 	# shift. Following those would carry the camera back out, and set off shift after shift.
 	bolShifted = true
+	vc3LadderCam -= vc3Offset
 	nodWalker.shift(vc3Offset)
 	nodJetski.shift(vc3Offset)
 	for intI: int in range(PlayerVehicles.count()):
@@ -1720,6 +1740,7 @@ func _set_view(fltHeading: float) -> void:
 	fltCamPitch = FLT_CAM_PITCH
 	fltLookHold = 0.0
 	fltDrift = 0.0
+	fltLadder = 0.0
 
 
 ## V: in a vehicle, keeps the view where you have turned it, or lets it drift back again.
@@ -1790,10 +1811,45 @@ func _follow(fltDelta: float) -> void:
 		nodCamera.global_position.y = maxf(nodCamera.global_position.y, fltSurface + FLT_CAM_OVER_WATER)
 	nodCamera.fltYaw = fltCamYaw
 	nodCamera.fltPitch = fltCamPitch
-	nodCamera._apply_rotation()
-	# Right up against a wall the camera is inside the person: don't draw them.
 	if intMode == Mode.FOOT:
-		nodWalker.visible = fltCamDistance > 0.7
+		_follow_ladder(fltDelta)
+		# Right up against a wall the camera is inside the person: don't draw them.
+		nodWalker.visible = fltCamDistance > 0.7 or fltLadder > 0.0
+	nodCamera._apply_rotation()
+
+
+## Through a manhole: from over your head looking down on the way down, and from under your feet looking up on the way up.
+## Behind you there is only earth, and the shaft's walls don't stop the camera.
+func _follow_ladder(fltDelta: float) -> void:
+	var fltLeft: float = nodWalker.ladder_left()
+	if fltLeft > 0.0 and fltLeft < FLT_LADDER_OUT:
+		fltLadder = 0.0 # At once: on the way back it would go through the street.
+		return
+	fltLadder = move_toward(fltLadder, 0.0 if is_zero_approx(fltLeft) else 1.0, fltDelta / FLT_LADDER_EASE)
+	if fltLadder <= 0.0:
+		return
+	var vc3Feet: Vector3 = nodWalker.feet_drawn()
+	if fltLeft < 0.0:
+		var fltDown: float = maxf(CitySewer.FLT_FLOOR + fltLeft, 0.0)
+		var fltOver: float = FLT_LADDER_OVER
+		if fltDown > nodWalker.fltHeight + FLT_LADDER_COVER + 0.3:
+			fltOver = minf(fltOver, fltDown - FLT_LADDER_COVER) # Under the cover as soon as there is room over your head.
+		vc3LadderCam = vc3Feet + Vector3.UP * fltOver
+		fltLadderPitch = -PI * 0.5
+	elif fltLeft > 0.0:
+		var fltUp: float = maxf(CitySewer.FLT_FLOOR - fltLeft, 0.0)
+		var vc3Out: Vector3 = Basis(Vector3.UP, fltCamYaw).z
+		var vc3Low: Vector3 = vc3Feet + Vector3.UP * maxf(FLT_LADDER_LOW - fltUp, -FLT_LADDER_UNDER)
+		var fltOut: float = FLT_LADDER_BESIDE * (1.0 - smoothstep(FLT_LADDER_IN_FROM, FLT_LADDER_IN_BY, fltUp))
+		var dicWall: Dictionary = _ray(vc3Low, vc3Low + vc3Out * (fltOut + 0.3))
+		if not dicWall.is_empty():
+			fltOut = clampf(vc3Low.distance_to(dicWall["position"]) - 0.3, 0.0, fltOut)
+		vc3LadderCam = vc3Low + vc3Out * fltOut
+		# At the middle of you from beside, straight up from below.
+		fltLadderPitch = atan2(vc3Feet.y + nodWalker.fltHeight * 0.6 - vc3LadderCam.y, fltOut)
+	var fltShare: float = smoothstep(0.0, 1.0, fltLadder)
+	nodCamera.global_position = nodCamera.global_position.lerp(vc3LadderCam, fltShare)
+	nodCamera.fltPitch = lerpf(fltCamPitch, fltLadderPitch, fltShare)
 
 
 func _update_ui(fltDelta: float) -> void:
