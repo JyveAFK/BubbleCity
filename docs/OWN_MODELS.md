@@ -69,6 +69,14 @@ Parts move if they are separate objects with these names, each with its origin w
 
 A character with a skeleton is shown, but its walk cycle isn't played: only the four limbs above move.
 
+## The guards on the walls
+
+| Id | Placeholder's width x height x length | Origin |
+| --- | --- | --- |
+| `people/wall_guard` | about 0.9 x 2.6 x 0.5 m with the halberd | on the ground, between the feet, looking along -Z |
+
+The placeholder wears its faction's colours; a model of your own is the same for every faction.
+
 ## The traffic
 
 | Id | Width x height x length |
@@ -248,7 +256,10 @@ Hulls: `body_air_taxi` 1.9 x 1.6 x 4.7, `body_rocket_frame` 1.6 x 1.4 x 4.1, `bo
 Mounts of a hull, besides the ones above: `Mount_Arm_R` and `Mount_Tip_R` (or `_Front`, `_Mid`, `_Back` between, as `Mount_Arm_Front_R`), `Mount_Thrust_R`, `Mount_Main`, `Mount_Rotor`, `Mount_Rotor_Tail`,
 `Mount_Lift_Front_R`, `Mount_Lift_Back_R`, `Mount_Tailfin`, `Mount_Tailfin_Low_R`, `Mount_Gear_Front_R`, `Mount_Gear_Back_R`, `Mount_Skid_R`, `Mount_Hardpoint_R`, `Mount_Chin`, `Mount_Search`, `Mount_Belly`, `Mount_Hatch`,
 `Mount_Marking_R`, `Mount_Glow_R` and `Mount_Cargo`. Scale an arm's mount to the arm's length and a landing gear's to its height above the ground. Without any, a hull that replaces one of
-mine keeps that one's mounts. Blades don't turn yet.
+mine keeps that one's mounts.
+
+Blades turn in the city if their material is named `Blades` (they turn about the line straight up through the part's own origin) or `SideBlades` (about the line from side to side
+through it). Put the part's origin at the hub.
 
 The material names above work on every part: `Striped Paint` on a body takes the faction's stripes, and `IndicatorRight` on a right-hand part becomes
 the left one's by itself. A recipe is joined into one model while the game loads. Each extra material on your parts is one more
@@ -293,6 +304,12 @@ front to its back; the front faces **-Z**. Origins are on the ground in the midd
 | `street/grave_railing` | 2.5 x 1.7 x 0.05 | on the graveyard's stone wall, end to end; origin on the wall's top |
 | `street/grave_lantern` | 0.4 x 2.9 x 0.4 | beside a graveyard's paths |
 | `street/tree_bare` | about 6 m high | a graveyard's lawns |
+| `street/field_gate` | 3.9 x 1.2 x 0.1 | a gap in a hedge or fence, closed or swung open |
+| `street/hay_bale` | 1.2 x 1.4 x 1.4 | stubble fields |
+| `street/scarecrow` | 1.7 x 2.2 x 0.8 | crops |
+| `street/water_trough` | 2.2 x 0.75 x 0.8 | pasture |
+| `street/tractor` | 2.0 x 2.4 x 3.6 | fields; solid |
+| `street/mailbox` | 0.3 x 1.4 x 0.5 | where a farm's track meets the road |
 | `street/sign_` with `stop_all_way`, `give_way`, `roundabout`, `left_only`, `right_only`, `left_or_right`, `no_left_turn`, `no_right_turn`, `do_not_enter`, `one_way`, `dead_end`, `no_passing`, `road_work` | about 0.9 x 2.9 x 0.1 m | the kerb, front to the traffic |
 
 Each is drawn many at a time as one still mesh, like the traffic. Keep near these sizes: the solid ones (dumpsters, benches, bus shelters, hydrants,

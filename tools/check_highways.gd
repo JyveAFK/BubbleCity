@@ -5,25 +5,33 @@ extends SceneTree
 ## - every lane of every link of the interchanges nearest --at (from one highway to the next),
 ## - the on and off ramps nearest --at, from the highway to the street and back,
 ## - with --routes, the whole decks of the routes nearest --at from interchange to interchange,
+## - with --country, so many of the roads between villages (both lanes) and of the farm tracks nearest --at,
 ## - the roads under the deck, the frontage roads, and every street that ends at one.
 ##
 ## In a walled city (--walls): the side roads round the wall's corners nearest --at, the gates
-## (through the wall), where the downtown highways end at a wall, and the streets by all of them.
+## (through the wall, and from the passage up the ramp and along the top both ways), the halls
+## in the corners' towers, where the downtown highways end at a wall, and the streets by all of them.
 ##
 ## godot --headless --path . -s tools/check_highways.gd -- --seed=55305 --preset=2 --at=0,0
-##   [--interchanges=1] [--ramps=1] [--routes=0] [--left] [--walls] [--sea] [--gates=2] [--ends=1]
+##   [--country=0] [--interchanges=1] [--ramps=1] [--routes=0] [--left] [--walls] [--sea] [--gates=2] [--ends=1]
 ## Prints each failure with its world position, and a count; the exit code is 1 if any failed.
 
 const FLT_STEP: float = 2.0
 ## The car: width, length, how high its floor is over the road, its height above that.
 const VC3_CAR: Vector3 = Vector3(2.0, 1.4, 4.2)
 const FLT_FLOOR: float = 0.32
+const VC3_BIKE: Vector3 = Vector3(1.6, 1.6, 2.6)
 ## The most the road's slope may change between two steps (a kerb is 0.15), the most it may
 ## fall or climb in one, and the highways' and ramps' steepest over 20 m, as a share (streets
 ## follow the hills, whatever they are; in the mountains it is the settings' grade and a bit).
 const FLT_BUMP: float = 0.13
 const FLT_JUMP: float = 0.4
 const FLT_STEEP: float = 0.09
+## The same for the ramps up the walls.
+const FLT_STEEP_WALL: float = 0.21
+## Along the top of a wall, and the kerb up to its ramp's doorway.
+const FLT_STEEP_TOP: float = 0.15
+const FLT_BUMP_WALL: float = 0.36
 
 var objLayout: CityLayout
 var objHighways: CityHighways
@@ -49,6 +57,7 @@ func _run() -> void:
 	var intRamps: int = 1
 	var intRoutes: int = 0
 	var intGates: int = 2
+	var intCountry: int = 0
 	var intEnds: int = 1
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--seed="):
@@ -65,6 +74,8 @@ func _run() -> void:
 			intRamps = strArg.trim_prefix("--ramps=").to_int()
 		elif strArg.begins_with("--routes="):
 			intRoutes = strArg.trim_prefix("--routes=").to_int()
+		elif strArg.begins_with("--country="):
+			intCountry = strArg.trim_prefix("--country=").to_int()
 		elif strArg.begins_with("--gates="):
 			intGates = strArg.trim_prefix("--gates=").to_int()
 		elif strArg.begins_with("--ends="):
@@ -122,6 +133,7 @@ func _run() -> void:
 					for intK: int in range(objLink.pckC.size()):
 						pckPath.append(objLink.pckC[intK] + objLink.pckN[intK] * fltSide + _shift(objX.vc2iFrame))
 					arrDrives.append(["street round a wall's corner", pckPath, NAN])
+			_hall_drives(objX, arrDrives)
 			continue
 		print("[Check] Interchange at %s" % _name(objX.vc2At + _shift(objX.vc2iFrame)))
 		for objLink: CityHighways.Link in objX.arrLinks:
@@ -140,6 +152,8 @@ func _run() -> void:
 			for intK: int in range(1, objRoute.pckC.size() - 1):
 				pckPath.append(objRoute.pckC[intK] + CityHighways.right_of(objRoute.pckT[intK]) * fltSide + _shift(objRoute.vc2iFrame))
 			arrDrives.append(["highway end to end", pckPath, objRoute.pckTopR[1] if fltSide > 0.0 else objRoute.pckTopL[1]])
+	if intCountry > 0:
+		_country_drives(fltX, fltZ, intCountry, arrDrives)
 	# Build every cell the drives pass through, and those round them.
 	var intAt: int = Time.get_ticks_msec()
 	for arrDrive: Array in arrDrives:
@@ -257,6 +271,7 @@ func _wall_drives(arrRoutes: Array, vc2At: Vector2, intGates: int, intEnds: int,
 			var vc2Side: Vector2 = CityHighways.right_of(vc2N) * 3.0 * fltWay
 			var vc2Far: Vector2 = vc2N * (objRoute.frontage_at(arrGate[1]) * fltWay)
 			arrDrives.append(["through a gate", PackedVector2Array([(arrGate[2] as Vector2) - vc2Far + vc2Side, (arrGate[2] as Vector2) + vc2Far + vc2Side]), NAN])
+		_climb_drives(objRoute, arrGate[1], arrDrives)
 	for arrEnd: Array in arrEnds.slice(0, intEnds):
 		print("[Check] Highway's end at %s" % _name(arrEnd[2]))
 		var objRoute: CityHighways.Route = arrEnd[0]
@@ -283,7 +298,88 @@ func _wall_drives(arrRoutes: Array, vc2At: Vector2, intGates: int, intEnds: int,
 				arrDrives.append(["onto a highway's end", pckBack, NAN])
 
 
+## From the road outside a gate in by the doorway in its passage, up the ramp and along the top of the wall, both ways.
+func _climb_drives(objRoute: CityHighways.Route, fltGate: float, arrDrives: Array) -> void:
+	var vc2Shift: Vector2 = _shift(objRoute.vc2iFrame)
+	var fltX: float = float(vc2iBase.x) * objLayout.fltCell
+	var fltZ: float = float(vc2iBase.y) * objLayout.fltCell
+	var objGate: CityWallGates.Gate = CityWallGates.make_gate(objHighways, objRoute, vc2Shift, fltGate, fltX, fltZ)
+	var objClimb: CityWallGates.Climb = CityWallGates.climb_of(objGate, func(vc2P: Vector2) -> float: return CityGen.ground_height(fltX + vc2P.x, fltZ + vc2P.y))
+	print("[Check] Its ramp: %.0f m up in %.1f turns, %.0f%% in the middle, whose guards: %s" % [objClimb.fltTop - objClimb.fltFloor, objClimb.fltEnd / TAU, objClimb.fltRise / 11.6 * 100.0, CityFactions.STR_NAMES[objGate.intFaction]])
+	for fltWay: float in [1.0, -1.0]:
+		var pckPath: PackedVector2Array = PackedVector2Array()
+		for intK: int in range(11):
+			var fltT: float = float(intK) / 10.0
+			var vc2From: Vector2 = objGate.inside(objGate.fltClimb * -3.0, fltWay * 26.0)
+			var vc2Turn: Vector2 = objGate.inside(objGate.fltClimb * -1.0, 0.0)
+			var vc2To: Vector2 = objGate.inside(objGate.fltClimb * 9.0, 0.0)
+			pckPath.append(vc2From.lerp(vc2Turn, fltT).lerp(vc2Turn.lerp(vc2To, fltT), fltT))
+		pckPath.append(objClimb.at(-0.02, 14.6))
+		var fltAngle: float = 0.16
+		while fltAngle < objClimb.fltEnd:
+			pckPath.append(objClimb.at(fltAngle, lerpf(14.0, 11.6, clampf(fltAngle * 2.0, 0.0, 1.0))))
+			fltAngle += 0.1
+		# Out of the hole, then round to the wall's middle line and off.
+		var fltU: float = (objClimb.at(objClimb.fltEnd, 11.6) - objClimb.vc2Mid).dot(objGate.vc2N)
+		var fltHead: float = signf((objClimb.at(objClimb.fltEnd + 0.1, 11.6) - objClimb.at(objClimb.fltEnd, 11.6)).dot(objGate.vc2T))
+		pckPath.append(objClimb.at(objClimb.fltEnd, 11.6))
+		var fltAt: float = fltGate + objGate.fltClimb * CityWallGates.FLT_CLIMB_OFF
+		if fltHead != fltWay:
+			# The other way: past the hut, on the far side from the hole.
+			for arrVia: Array in [[fltHead * 4.0, fltU * 0.92], [fltHead * 9.0, fltU * 0.7], [fltHead * 10.5, 0.0], [fltHead * 6.0, fltU * -0.6], [0.0, fltU * -0.75], [-fltHead * 8.0, fltU * -0.9], [-fltHead * 15.0, fltU * -0.82]]:
+				pckPath.append(objGate.spot(objGate.fltClimb * CityWallGates.FLT_CLIMB_OFF + float(arrVia[0]), float(arrVia[1])))
+			fltU *= -1.0
+		else:
+			pckPath.append(objGate.spot(objGate.fltClimb * CityWallGates.FLT_CLIMB_OFF + fltHead * 5.0, fltU * 0.88))
+			pckPath.append(objGate.spot(objGate.fltClimb * CityWallGates.FLT_CLIMB_OFF + fltHead * 12.0, fltU * 0.7))
+		for intD: int in range(6, 81):
+			var fltS: float = fltAt + fltWay * float(intD) * 5.0
+			if fltS < 0.0 or fltS > objRoute.fltLength:
+				break
+			pckPath.append(objRoute.point_at(fltS) + vc2Shift + objRoute.right_at(fltS) * (fltU * 0.9))
+		arrDrives.append(["up onto a wall and along it", pckPath, NAN])
+
+
+## From each wall's top through the hall at a corner to the next one's.
+func _hall_drives(objX: CityHighways.Interchange, arrDrives: Array) -> void:
+	for intFrom: int in range(objX.arrRoutes.size()):
+		var intTo: int = (intFrom + 1) % objX.arrRoutes.size()
+		var pckPath: PackedVector2Array = PackedVector2Array()
+		for intK: int in range(-20, 21):
+			var intArm: int = intFrom if intK < 0 else intTo
+			var objRoute: CityHighways.Route = objX.arrRoutes[intArm]
+			if objRoute == null or not (objRoute.bolTie0 if objX.arrAtStart[intArm] else objRoute.bolTie1):
+				pckPath.clear()
+				break
+			var fltS: float = absf(float(intK)) * 8.0
+			pckPath.append(objRoute.point_at(fltS if objX.arrAtStart[intArm] else objRoute.fltLength - fltS) + _shift(objRoute.vc2iFrame))
+		if pckPath.is_empty():
+			continue
+		var fltX: float = float(vc2iBase.x) * objLayout.fltCell
+		var fltZ: float = float(vc2iBase.y) * objLayout.fltCell
+		arrDrives.append(["along the walls through a corner", pckPath, CityWallGates.walk_height(objHighways, fltX + pckPath[0].x, fltZ + pckPath[0].y)])
+
+
 ## How near a route's deck comes to a spot.
+## The country roads nearest a spot, up both lanes, and the farm tracks nearest it, up the middle.
+func _country_drives(fltX: float, fltZ: float, intCount: int, arrDrives: Array) -> void:
+	var objRoads: CityCountryRoads = objLayout.objCountry.objRoads
+	for bolTracks: bool in [false, true]:
+		var arrWays: Array[CityCountryRoads.Way] = objRoads.tracks_in(fltX, fltZ, fltX, fltZ, 2500.0) if bolTracks else objRoads.ways_in(fltX, fltZ, fltX, fltZ, 2500.0)
+		arrWays.sort_custom(func(objA: CityCountryRoads.Way, objB: CityCountryRoads.Way) -> bool: return objA.nearest(fltX, fltZ).z < objB.nearest(fltX, fltZ).z)
+		for objWay: CityCountryRoads.Way in arrWays.slice(0, intCount):
+			var vc2Base: Vector2 = Vector2(objWay.fltBaseX - float(vc2iBase.x) * objLayout.fltCell, objWay.fltBaseZ - float(vc2iBase.y) * objLayout.fltCell)
+			print("[Check] %s from %s to %s" % ["Track" if bolTracks else "Country road", _name(objWay.pckLine[0] + vc2Base), _name(objWay.pckLine[objWay.pckLine.size() - 1] + vc2Base)])
+			for fltSide: float in ([0.0] if bolTracks else [1.6, -1.6]):
+				var pckPath: PackedVector2Array = PackedVector2Array()
+				# Track: not into the farm's own yard.
+				for intK: int in range(1 if bolTracks else 0, objWay.pckLine.size() - 1):
+					var vc2D: Vector2 = (objWay.pckLine[intK + 1] - objWay.pckLine[intK]).normalized()
+					pckPath.append(objWay.pckLine[intK] + vc2D.orthogonal() * fltSide + vc2Base)
+				if pckPath.size() > 1:
+					arrDrives.append(["farm track" if bolTracks else "country road", pckPath, NAN])
+
+
 func _route_gap(objRoute: CityHighways.Route, vc2At: Vector2) -> float:
 	var fltBest: float = INF
 	for vc2P: Vector2 in objRoute.pckC:
@@ -390,7 +486,7 @@ func _on(objRoad: CityCellData.Road, fltS: float, fltSide: float) -> Vector2:
 
 func _drive(strKind: String, pckPath: PackedVector2Array, fltTop: float) -> void:
 	intDrives += 1
-	var strFail: String = _drive_fault(pckPath, fltTop, not (strKind.begins_with("ramp") or strKind.begins_with("interchange") or strKind.begins_with("highway") or strKind.contains("highway's end")))
+	var strFail: String = _drive_fault(pckPath, fltTop, not (strKind.begins_with("ramp") or strKind.begins_with("interchange") or strKind.begins_with("highway") or strKind.contains("highway's end") or strKind.contains("wall and") or strKind.contains("walls")), FLT_STEEP_WALL if strKind.contains("wall and") else (FLT_STEEP_TOP if strKind.contains("walls") else FLT_STEEP), FLT_BUMP_WALL if strKind.contains("wall and") else (FLT_BUMP * 1.4 if strKind.contains("walls") else FLT_BUMP))
 	var vc2iCount: Vector2i = dicKinds.get(strKind, Vector2i.ZERO)
 	dicKinds[strKind] = vc2iCount + Vector2i(1, 0 if strFail == "" else 1)
 	if strFail != "":
@@ -401,9 +497,10 @@ func _drive(strKind: String, pckPath: PackedVector2Array, fltTop: float) -> void
 
 
 ## bolStreet: at street level all the way (measured over the hills).
-func _drive_fault(pckPath: PackedVector2Array, fltTop: float, bolStreet: bool) -> String:
+func _drive_fault(pckPath: PackedVector2Array, fltTop: float, bolStreet: bool, fltSteepest: float, fltBump: float) -> String:
 	var objBox: BoxShape3D = BoxShape3D.new()
-	objBox.size = VC3_CAR
+	# Up the walls it is a bike that has to fit.
+	objBox.size = VC3_BIKE if fltSteepest == FLT_STEEP_WALL else VC3_CAR
 	var objQuery: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	objQuery.shape = objBox
 	var pckEven: PackedVector2Array = CityHighways._even(pckPath, FLT_STEP)
@@ -429,14 +526,14 @@ func _drive_fault(pckPath: PackedVector2Array, fltTop: float, bolStreet: bool) -
 		var fltBend: float = fltNow - fltY - (pckY[intK - 1] - pckY[intK - 2] if intK > 1 else fltNow - fltY)
 		if intK == 0 or (intK == 1 and not bolStreet):
 			fltLiftWas = fltLift
-		if intK > 0 and (absf(fltNow - fltY) > FLT_JUMP or (absf(fltLift - fltLiftWas) > FLT_BUMP and absf(fltBend) > FLT_BUMP * 0.8)):
+		if intK > 0 and (absf(fltNow - fltY) > maxf(FLT_JUMP, fltSteepest * FLT_STEP * 1.2) or (absf(fltLift - fltLiftWas) > fltBump and absf(fltBend) > fltBump * 0.8)):
 			return "a %.2f m step at %s (height %.1f, %d m along)" % [fltLift - fltLiftWas, _name(vc2P), fltY, roundi(float(intK) * FLT_STEP)]
 		fltY = fltNow
 		fltLiftWas = fltLift
 		pckY.append(fltY)
-		var fltSteep: float = FLT_STEEP
+		var fltSteep: float = fltSteepest
 		if objLayout.objRegion.mountain_height(float(vc2iBase.x) * objLayout.fltCell + vc2P.x, float(vc2iBase.y) * objLayout.fltCell + vc2P.y) > CityHighways.FLT_MOUNTAIN_LOW:
-			fltSteep = maxf(FLT_STEEP, objLayout.resSettings.fltMountainGrade + 0.02)
+			fltSteep = maxf(fltSteepest, objLayout.resSettings.fltMountainGrade + 0.02)
 		if not bolStreet and intK >= 10 and absf(fltY - pckY[intK - 10]) > fltSteep * FLT_STEP * 10.0:
 			return "too steep at %s (%.0f%%, %d m along)" % [_name(vc2P), absf(fltY - pckY[intK - 10]) / (FLT_STEP * 10.0) * 100.0, roundi(float(intK) * FLT_STEP)]
 	for intK: int in range(1, pckEven.size() - 1):
@@ -446,7 +543,7 @@ func _drive_fault(pckPath: PackedVector2Array, fltTop: float, bolStreet: bool) -
 		var vc3Z: Vector3 = (vc3B - vc3A).normalized()
 		var vc3X: Vector3 = Vector3.UP.cross(vc3Z).normalized()
 		var vc3Y: Vector3 = vc3Z.cross(vc3X)
-		objQuery.transform = Transform3D(Basis(vc3X, vc3Y, vc3Z), Vector3(pckEven[intK].x, pckY[intK], pckEven[intK].y) + vc3Y * (FLT_FLOOR + VC3_CAR.y * 0.5))
+		objQuery.transform = Transform3D(Basis(vc3X, vc3Y, vc3Z), Vector3(pckEven[intK].x, pckY[intK], pckEven[intK].y) + vc3Y * (FLT_FLOOR + objBox.size.y * 0.5))
 		if not objSpace.intersect_shape(objQuery, 1).is_empty():
 			return "something in the way at %s (height %.1f, %d m along)" % [_name(pckEven[intK]), pckY[intK], roundi(float(intK) * FLT_STEP)]
 	return ""

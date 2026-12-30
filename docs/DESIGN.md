@@ -928,7 +928,7 @@ Written, not yet run (Jyve runs it first).
   them, a chapel on a corner and a farmstead or two out along the main lane. Lone farmsteads
   (a farmhouse, a barn, maybe a silo and a shed round a yard) are scattered over the farmland
   650 m apart. Each cell places the buildings whose middle is in it, so villages carry on
-  across cells. Country roads from the city's arterials to the villages are not done yet.
+  across cells. The roads between them, and the fields: "Farmland".
   The Endless preset has no bands, so no villages.
 - **Distance**: details stop at 700 m, cables at 1.1 km, low buildings at 1.8 km, village
   buildings at 3.5 km; towers and cranes are drawn to the horizon.
@@ -1011,7 +1011,7 @@ as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settin
 - **Side roads**: one along each side, as the highways' frontage roads (`CityHighwayStreets`); all
   other streets end there in junctions.
 - **Under it**: drains pass beneath about every 380 m (`arrDrains`, read by `CitySewer`), and the subway
-  runs under as it does everywhere. Guards come later.
+  runs under as it does everywhere.
 - **Downtown highways**: the route turns to meet its gate squarely. The deck comes down to the ground
   160 m short of the wall, at a cross street with lights that joins both frontage roads; an avenue
   carries on through the gate. Where the water is in the way, the highway ends the same way at the
@@ -1021,8 +1021,32 @@ as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settin
   under 9 sq km are left out. It opens under itself for bridges, and there are no piers behind it.
 - **Check**: `tools/check_highways.gd --walls` (and `--sea`) also drives the gates, the corners' side roads
   and the downtown highways' ends. `tools/city_map.gd --walls` draws walls dark red, gates yellow.
-- **Open**: gates always stand open (doors and guards later); no way up onto the walls; no gates or
-  roads in farmland, where the walls carry on; steep side roads on steep shore hills.
+  It also rides a bike's shape up every ramp and along the top, and through the corner towers.
+- **Doors** (Jyve's go 2026-12-30; `WallGates`): one leaf for each way, which goes up. The gate belongs to the
+  faction of the area it stands in (`Gate.intFaction`), and it depends on how they like you:
+
+  | They | The sign says | What happens |
+  | --- | --- | --- |
+  | like you (10 or more) | DRIVE UP | the door goes up as you come |
+  | don't mind you | STOP AND WAIT | stop at it, 4 seconds (`fltGateWait`) |
+  | don't like you (-10 or less) | STOP: TOLL 15 | stop at it, 10 seconds (`fltGateLong`) and 15 credits (`intGateToll`), or what you have |
+  | hate you (-30 or less) | KEEP OUT | it stays shut for everybody while you are within 45 m |
+
+  The numbers are in `faction_settings.tres`. While you run the guards' own job every door they keep opens. A door never
+  comes down on you. The city's traffic asks for the door as it comes (`TrafficDriver._for_gate`), and you can slip
+  through behind it. The next gate along often belongs to somebody else.
+- **Guards**: four at the door and up to four along the top, in the faction's cloth, with a halberd. For looks: nobody
+  fights. Swap them with your own model: `people/wall_guard`.
+- **The way up**: the tower beside each gate is hollow. A lit doorway ("WAY UP") in the gate's passage leads to a
+  spiral ramp, 5 m wide and 18% steep, five to seven turns, which comes out on top. Room for a bicycle, a motorbike, the
+  hoverbike or a car. F over a wall lands you on its top.
+- **Along the top**: the round towers at corners and ends are open halls now, with an archway for each wall and
+  look-outs, so you can ride from gate to gate all the way round.
+- **The night watch's supper** (`wall_guards.tres`): a rare job by phone, only in a city with walls and never from a
+  faction that dislikes you. One pizza for the guard at the door, then three along the top; they lend a hoverbike.
+  The mission editor has them as a place: "the guards of a gate in a giant wall", with "Gate up to".
+- **Finding one**: gates are on the maps by name and in the debug "Find nearest".
+- **Open**: steep side roads on steep shore hills. Gates out in the farmland: "Farmland".
 
 ### M7 sewers (as built, first pass)
 
@@ -1305,8 +1329,8 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 
 **Service stations and mountain roads** (`city_country.gd`; not run in Godot when written):
 
-- **Service stations** (`fltServiceStations`, 0.35 of the highways that run through open country): one on
-  a highway at most, where the ground is dry, nearly level and 600 m or more from a village. An ordinary set of
+- **Service stations** (`fltServiceStations`, 0.35 of the highways that run through open country, and every one with a
+  village within 4.2 km: "Farmland"): one on a highway at most, where the ground is dry, nearly level and 600 m or more from a village. An ordinary set of
   on/off ramps, a cross street under the deck, and a forecourt with pumps under a lit canopy, a diner and
   a 26 m sign. None in a walled city, whose loops are walls, and none if `bolRamps` is off.
 - **Mountain roads** (`fltMountainRoads`, 0.5 of the service stations and villages near mountains): 4 m wide,
@@ -1317,6 +1341,38 @@ airports, service stations and single-lane mountain roads, then whole landmark d
   road lies on the ground as it is (no cuttings), so short bits can be steeper and it tilts on side slopes.
 - **Seattle preset**: no villages lie near its mountains, so mountain roads there start at service stations.
 - **Maps and Find nearest** show and find both.
+
+**Farmland** (`city_country_roads.gd`, `city_fields.gd`, `city_fields_mesh.gd`; Jyve's go 2026-12-30, tested in Godot):
+
+- **Country roads** (`CityCountryRoads`, `bolCountryRoads`): 6.5 m, two lanes, no kerb. Each village is joined to its nearest
+  neighbours and to the nearest service station (within 5 km), else to a wall gate or the city's edge, so you can always reach
+  on/off ramps where there are any. A highway with no station by chance gets one if a village is within 4.2 km. Stations are
+  joined on both sides of the highway; nothing crosses it but the road under its deck.
+- **Their way** is looked for on a 70 m grid (A*, again at 35 m if that fails): round water, houses, steep ground, highways,
+  walls, airports and golf courses, wandering a little so they are not ruler-straight. They are found around the district
+  being made, from the seed alone, and kept (`objLock`); any district finds the same ones.
+- **Farm tracks**: 3.6 m of dirt from each lone farm's yard to the nearest road, round its own buildings, with a mailbox at the
+  end. A farm with no road within 1.8 km has none.
+- **Traffic, the phone and the maps** know them: `CityRoute` and `TrafficGraph` read them from the district like any road
+  (`Road.bolThrough` joins the pieces at a district's border).
+- **Openings in the giant walls**: about one every 2.4 km out in the country, where the wall is straight and the ground level
+  with a village in reach (`CityHighways._place_open_gates`), 16 m wide, each with a road through, and
+  a door, guards and a way up like any other gate ("Highways and walls").
+- **Fields** (`CityFields`, `bolFields`): an uneven, turned 150 m grid, some squares halved: pasture, ploughed, stubble, wheat,
+  greens, rape, maize, orchard, solar panels, greenhouses, woods; on the plains mostly pasture, near villages and farms only.
+  Between them hedges, lines of trees, fences or stone walls, with gaps for field gates. Crop rows are drawn by the ground's
+  own shader (`blockout.gdshaderinc`: UV.x under -1.5), so there is no new material to prepare in a browser.
+- **Things in them**: field gates (open or shut), hay bales, scarecrows, troughs, tractors, power lines; hedges, fences and walls
+  can't be driven through. All six kinds of thing can be your own models (docs/OWN_MODELS.md).
+- **Villages** have a name (`CityCountry.village_name`), on signs where the roads come in, and street lamps. "Village" is in
+  Find nearest.
+- **What it costs**: the first farmland district of a game takes longer, while the roads round it are found (about 9 s on a slow
+  cloud machine, 2.5 s before); after that about 10 ms each. Meshing a farmland district: about 130 ms, 55 ms before.
+- **What moved for the same seed**: airports, skyports and golf courses did not (12 squares each, seed 1 on Inland, Seattle and
+  Miami). New: the stations near villages.
+- **Check**: `tools/check_country_roads.gd` counts what is joined to what; `tools/check_highways.gd --country=N` drives the roads.
+- **Open**: about one road in an area finds no way and is left out; a village with no highway within 5 km has roads to its
+  neighbours only.
 
 **Whole landmark districts** (`city_landmark_areas.gd`, `city_landmark_area_mesh.gd`; not run in Godot when written):
 
@@ -1871,7 +1927,8 @@ Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDIT
 
 ### Flying craft (as built)
 
-Jyve's go 2026-12-30 ("start round 1"); tested in Godot in the cloud. The parts, the editor and the game's own combinations only: nothing flies over the city yet. Look: cyberpunk and Shadowrun, from
+Jyve's go 2026-12-30 ("start round 1"); tested in Godot in the cloud. The parts, the editor and the game's own combinations; what flies over the city is
+in "Everyday craft in the air (as built)" below. Look: cyberpunk and Shadowrun, from
 Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.md](VEHICLE_EDITOR.md) "Flying craft".
 
 - **Made from the vehicle kit**: 19 hulls (`KitFlyer`) and 39 parts (`KitFlyerParts`), all swappable. A recipe driven as `FLYING` has a **role** (`FlyerRoles`), which says where it flies,
@@ -1882,7 +1939,24 @@ Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.
   large parts share a place; nothing hangs under the landing gear. One that fails is made again, and the plainest of each hull always passes.
 - **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
 - **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
-- **Not yet**: the traffic in the air, roof pads, turning blades, moving searchlights, docking blimps, flying one yourself.
+- **Not yet**: moving searchlights, docking blimps, flying one yourself.
+
+### Everyday craft in the air (as built)
+
+Jyve's go 2026-12-30 ("ok, round 2 next then please"); tested in Godot in the cloud. Code: `game/air/`. Numbers: `air_settings.tres`; those are Claude's picks.
+
+- **Four kinds**, lowest first (Jyve's order): personal craft (30) and air taxis (20) go between the towers from roof to roof; larger craft (6) pass just above most roofs, slowly over the city and fast outside it;
+  rocket couriers (5) go high and nearly straight between corporate towers, with a glowing trail. None carries weapons. Fewer late at night, never under 60%; light quality has about a quarter as many.
+- **Roof pads**: some flat roofs have a lit pad, with an H, a ring of lamps and a hut or machinery beside it. Towers over 110 m only have one if they are corporate; those are the couriers'.
+  A craft rises, turns, flies off, and lands on another the same way in reverse. It waits above a pad you stand on.
+- **How they find the way**: each district keeps the highest point of every 10 m square (`SkyTops`), joined into a map round you (`SkyMap`). A flight is planned whole on a worker (`AirPlan`): round the towers,
+  corners rounded, clear of buildings and of the other flights. The game then only reads where each craft is. When new districts load, flights that go through something new are ended if it is still ahead.
+- **Floating origin**: flights are kept from a base in world metres, so a shift moves nothing. A jump of over 500 m starts afresh.
+- **Cheap to draw**: one MultiMesh per design with the cars' shader, no shadows, no real lights; the five nearest are solid and push you aside.
+- **Lamps**: red on the left, green on the right, as on real aircraft, and a flashing one on top and under.
+- **Turning blades**: the materials `Blades` and `SideBlades` (OWN_MODELS.md) turn in the shader.
+- **Not yet**: police, private security, ambulances, limos, airliners, cargo ships, blimps and skycranes (the next round), sounds, crashes with them, hiring one.
+
 
 ### Crashes, garages and factions (as built)
 

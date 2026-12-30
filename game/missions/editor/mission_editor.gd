@@ -459,13 +459,7 @@ func _pick(strTitle: String, arrLines: Array[String], strDo: String, cbPicked: C
 func _make_ui() -> void:
 	theme = Theme.new()
 	theme.default_font_size = 16
-	# Or an empty tick box is black on black.
-	var resTick: StyleBoxFlat = StyleBoxFlat.new()
-	resTick.bg_color = Color(0.3, 0.32, 0.42)
-	resTick.set_content_margin_all(6)
-	resTick.set_corner_radius_all(4)
-	for strLook: String in ["normal", "pressed", "hover", "hover_pressed"]:
-		theme.set_stylebox(strLook, "CheckBox", resTick)
+	Ui.tick_boxes(theme)
 	var nodBack: ColorRect = ColorRect.new()
 	nodBack.color = Color(0.07, 0.06, 0.12)
 	nodBack.set_anchors_preset(Control.PRESET_FULL_RECT)

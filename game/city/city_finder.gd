@@ -1,6 +1,6 @@
 class_name CityFinder
 extends RefCounted
-## Finds the nearest airport, skyport, golf course, beach, landmark, service station or mountain road to a spot (M6): the debug "Find nearest" on the
+## Finds the nearest airport, skyport, golf course, beach, landmark, service station, mountain road or village to a spot (M6): the debug "Find nearest" on the
 ## teleport card. Airports and skyports come from CityAirports and the districts to try from
 ## CityLandmarks.kinds_of, neither of which lays a district out; only a likely district is laid
 ## out, to see where its landmark really stands. Slow the first time: call find() on a worker
@@ -26,7 +26,11 @@ const INT_WALLED_BLOCK: int = 21
 ## CityCrossings.Kind, in order.
 const INT_BRIDGED: int = 22
 const INT_GATE_TOWER: int = 23
-const INT_FIRST_KIND: int = 24
+const INT_WALL_GATE: int = 24
+const INT_VILLAGE: int = 25
+const INT_FIRST_KIND: int = 26
+## Gates in the giant walls are looked for this far, metres.
+const FLT_GATE_FAR: float = 20000.0
 ## How far out it looks: squares (airports, skyports, golf courses) and districts (landmarks) each way.
 const ARR_RINGS: Array[int] = [5, 8, 8]
 const INT_CELL_RINGS: int = 45
@@ -53,6 +57,8 @@ static func names() -> Array[String]:
 		"Dwarf community", "Orc community", "Goblin community", "Elf community", "High elf community", "Dark elf community", "Undead community",
 		"Troll community", "Gnome community", "Mindflayer community", "Dark order community", "Otherworld community", "Dragon tower", "Walled block"]
 	arrOut.append_array(CityCrossings.STR_NAMES)
+	arrOut.append("Gate in a giant wall")
+	arrOut.append("Village")
 	arrOut.append_array(CityLandmarks.STR_NAMES)
 	arrOut.append_array(CityLandmarkAreas.STR_NAMES)
 	return arrOut
@@ -77,6 +83,10 @@ func find(objLayout: CityLayout, intWhat: int, fltX: float, fltZ: float) -> Arra
 		return _find_walled_block(objLayout, fltX, fltZ)
 	if intWhat == INT_BRIDGED or intWhat == INT_GATE_TOWER:
 		return _find_crossing(objLayout, intWhat - INT_BRIDGED, fltX, fltZ)
+	if intWhat == INT_WALL_GATE:
+		return _find_wall_gate(objLayout, fltX, fltZ)
+	if intWhat == INT_VILLAGE:
+		return _find_village(objLayout, fltX, fltZ)
 	if intWhat >= INT_NIGHTCLUB and intWhat < INT_FIRST_KIND:
 		var bolClub: bool = intWhat == INT_NIGHTCLUB
 		return _find_people(objLayout, CityPeople.Kind.ORC if bolClub else ARR_PEOPLES[intWhat - INT_FIRST_PEOPLE], bolClub, fltX, fltZ)
@@ -327,6 +337,24 @@ func _find_country(objLayout: CityLayout, bolRoad: bool, fltX: float, fltZ: floa
 					fltBest = fltFar
 					arrBest = [strName, objStation.fltX, objStation.fltZ, fltFar]
 	return arrBest
+
+
+## The road in front of the nearest gate in the giant walls; none in a city without them.
+func _find_wall_gate(objLayout: CityLayout, fltX: float, fltZ: float) -> Array:
+	for objGate: CityWallGates.Gate in CityWallGates.near(objLayout, fltX, fltZ, FLT_GATE_FAR, 2, func() -> bool: return bolStop):
+		var vc2At: Vector2 = objGate.inside(-3.0, objGate.objRoute.fltHalf + 9.0)
+		var fltFar: float = Vector2(objGate.world_x(vc2At) - fltX, objGate.world_z(vc2At) - fltZ).length()
+		if fltFar > FLT_HERE:
+			return [objGate.title(), objGate.world_x(vc2At), objGate.world_z(vc2At), fltFar]
+	return []
+
+
+func _find_village(objLayout: CityLayout, fltX: float, fltZ: float) -> Array:
+	for vc3Village: Vector3 in objLayout.objCountry.villages_near(fltX, fltZ, objLayout.objRegion.resPreset.fltVillageSpacing * float(INT_VILLAGE_RINGS)):
+		var fltFar: float = Vector2(vc3Village.x - fltX, vc3Village.y - fltZ).length()
+		if fltFar > FLT_HERE:
+			return [CityCountry.village_name(objLayout, vc3Village.x, vc3Village.y), vc3Village.x, vc3Village.y, fltFar]
+	return []
 
 
 ## intKind: a CityLandmarks.Kind, or below 0 for any.

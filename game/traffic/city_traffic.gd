@@ -836,6 +836,7 @@ func _build(arrCells: Array[CityCellData]) -> void:
 	var objBuilt: TrafficGraph = TrafficGraph.new()
 	objBuilt.build(arrCells, resSettings)
 	objBuilt.mark_news(NewsRoads.current())
+	objBuilt.mark_gates(arrCells)
 	_objNew = objBuilt
 
 

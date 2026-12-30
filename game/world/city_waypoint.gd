@@ -285,12 +285,14 @@ static func ready_layouts(nodFrom: CityStreamer) -> Dictionary[Vector2i, CityCel
 ## On a worker thread.
 func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address, bolByCar: bool, bolPasses: bool) -> void:
 	var objRoute: CityRoute = CityRoute.new()
+	objRoute.bolVillages = true
 	objRoute.bolCar = bolByCar
 	objRoute.bolPasses = bolPasses
 	var pckFound: PackedVector2Array = objRoute.find(_cells_between(objLayout, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
 	if pckFound.is_empty() and bolByCar and NewsRoads.current().minds_cars():
 		# Not by car just now: the way there, to walk or ride the last bit.
 		objRoute = CityRoute.new()
+		objRoute.bolVillages = true
 		pckFound = objRoute.find(_cells_between(objLayout, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
 	objMutex.lock()
 	varResult = {"route": pckFound, "x": objRoute.fltBaseX, "z": objRoute.fltBaseZ}
@@ -300,7 +302,9 @@ func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: floa
 ## The way by road from world x, z to an address, only good for its length; empty if there is none. For
 ## a worker thread. Districts it has to lay out are added to dicReady.
 static func route_between(objFrom: CityLayout, dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address) -> PackedVector2Array:
-	return CityRoute.new().find(_cells_between(objFrom, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
+	var objRoute: CityRoute = CityRoute.new()
+	objRoute.bolVillages = true
+	return objRoute.find(_cells_between(objFrom, dicReady, fltX, fltZ, objTo), fltX, fltZ, objTo.fltX, objTo.fltZ)
 
 
 ## The layouts of the districts between here and there, with one more all round so the way can go

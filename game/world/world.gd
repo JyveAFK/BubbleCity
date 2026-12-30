@@ -29,6 +29,8 @@ const STR_TITLE_SCENE: String = "res://game/title.tscn"
 @export var resWeather: WeatherSettings
 ## The traffic. Left empty: res://game/traffic/traffic_settings.tres.
 @export var resTraffic: TrafficSettings
+## The everyday traffic in the air. Left empty: res://game/air/air_settings.tres.
+@export var resAir: AirSettings
 ## The news events. Left empty: res://game/news/news_settings.tres.
 @export var resNews: NewsSettings
 ## The deliveries: distances, times, pay. Left empty: res://game/world/delivery_settings.tres.
@@ -85,6 +87,8 @@ var nodSoundSpots: CitySoundSpots
 var nodStreetThings: StreetThings
 ## The other cars on the road, and the traffic lights' clock.
 var nodTraffic: CityTraffic
+## The taxis and other flying craft over the city.
+var nodAir: AirTraffic
 var nodMap: CityMapView
 ## Where you are heading, and the orders.
 var nodWaypoint: CityWaypoint
@@ -103,6 +107,8 @@ var nodWear: VehicleWear
 var nodGarages: GarageService
 ## What makes it all react: sparks, screen shake, steam, the fuss when you deliver.
 var nodJuice: GameJuice
+## The doors in the giant walls' gates, and their guards.
+var nodWallGates: WallGates
 ## Your pizza place, where the breaks between shifts are, and the break's screen.
 var nodHome: CityHome
 var nodBreak: BreakScreen
@@ -276,6 +282,12 @@ func _ready() -> void:
 	nodTraffic.name = "Traffic"
 	add_child(nodTraffic)
 	nodTraffic.setup(resTraffic, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodNightClock)
+	if resAir == null:
+		resAir = AirSettings.load_shared()
+	nodAir = AirTraffic.new()
+	nodAir.name = "AirTraffic"
+	add_child(nodAir)
+	nodAir.setup(resAir, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
 	nodWaypoint = CityWaypoint.new()
 	nodWaypoint.name = "Waypoint"
 	add_child(nodWaypoint)
@@ -333,6 +345,10 @@ func _ready() -> void:
 	nodPlayer.knocked.connect(nodDelivery.touch)
 	nodWear.crashed.connect(func(_objHit: VehicleHit) -> void: _spoil_suit(objKit.objTrinkets.crash()))
 	objKit.objTrinkets.changed.connect(nodPlayer.wear_trinkets)
+	nodWallGates = WallGates.new()
+	nodWallGates.name = "WallGates"
+	add_child(nodWallGates)
+	nodWallGates.setup(nodOrigin, nodStreamer, nodPlayer, nodDelivery)
 	if resMissions == null:
 		resMissions = MissionSettings.load_shared()
 	for bolPhone: bool in [false, true]:

@@ -39,6 +39,8 @@ const DIC_PARTS: Dictionary[String, int] = {
 	"stripea": TrafficModels.Part.STRIPE_A,
 	"stripeb": TrafficModels.Part.STRIPE_B,
 	"stripec": TrafficModels.Part.STRIPE_C,
+	"blades": TrafficModels.Part.SPIN,
+	"sideblades": TrafficModels.Part.SPIN_SIDE,
 }
 const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.PAINT: Color.WHITE,
@@ -54,6 +56,8 @@ const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.STRIPE_A: Color.WHITE,
 	TrafficModels.Part.STRIPE_B: Color.WHITE,
 	TrafficModels.Part.STRIPE_C: Color.WHITE,
+	TrafficModels.Part.SPIN: TrafficModels.COL_TRIM,
+	TrafficModels.Part.SPIN_SIDE: TrafficModels.COL_TRIM,
 }
 
 
@@ -282,6 +286,8 @@ static func merge(nodModel: Node3D, matCar: Material) -> ArrayMesh:
 		pckSpots.resize(intCount)
 		if letters_of(matEach) == STR_STRIPED_PAINT:
 			_place_stripes(arrData, _bounds(dicTools), pckParts, pckSpots)
+		if intPart >= TrafficModels.Part.SPIN:
+			note_hub(arrData[Mesh.ARRAY_VERTEX], pckParts, pckSpots)
 		arrData[Mesh.ARRAY_TEX_UV2] = pckSpots
 		arrData[Mesh.ARRAY_COLOR] = pckColours
 		arrData[Mesh.ARRAY_TEX_UV] = pckParts
@@ -295,6 +301,14 @@ static func merge(nodModel: Node3D, matCar: Material) -> ArrayMesh:
 		objParts.commit(mshOut)
 		mshOut.surface_set_material(mshOut.get_surface_count() - 1, matCar)
 	return mshOut
+
+
+## Writes how far each point of the blades is from their hub, the origin, into pckParts' y and pckSpots (traffic.gdshader).
+static func note_hub(pckPoints: PackedVector3Array, pckParts: PackedVector2Array, pckSpots: PackedVector2Array) -> void:
+	for intV: int in range(pckParts.size()):
+		if pckParts[intV].x > float(TrafficModels.Part.SPIN) - 0.5:
+			pckParts[intV].y = pckPoints[intV].x
+			pckSpots[intV] = Vector2(pckPoints[intV].y, pckPoints[intV].z)
 
 
 ## The same triangles in the same order, each facing the other way.

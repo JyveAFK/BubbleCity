@@ -18,7 +18,25 @@ const COL_INK: Color = Color(0.08, 0.03, 0.12)
 static func theme() -> Theme:
 	var resTheme: Theme = Theme.new()
 	resTheme.default_font_size = 22
+	tick_boxes(resTheme)
 	return resTheme
+
+
+## Gives a theme's tick boxes a light outline: Godot's own empty one is black, so it can't be seen on a dark card.
+## Ticked, the box is filled and has a tick.
+static func tick_boxes(resTheme: Theme) -> void:
+	for bolFaint: bool in [false, true] as Array[bool]:
+		var strEnd: String = "_disabled" if bolFaint else ""
+		resTheme.set_icon("unchecked" + strEnd, "CheckBox", _tick_box(false, bolFaint))
+		resTheme.set_icon("checked" + strEnd, "CheckBox", _tick_box(true, bolFaint))
+
+
+## Drawn as an SVG, so that it stays sharp at any window size.
+static func _tick_box(bolTicked: bool, bolFaint: bool) -> DPITexture:
+	var strFill: String = (COL_ACCENT if bolTicked else COL_BLOCK).to_html(false)
+	var strTick: String = "<path d='M6.5 12.5 L10.5 16.5 L17.5 8' fill='none' stroke='#%s' stroke-width='3'/>" % COL_INK.to_html(false) if bolTicked else ""
+	return DPITexture.create_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><g opacity='%s'><rect x='2' y='2' width='20' height='20' rx='4' fill='#%s' stroke='#%s' stroke-width='2.5'/>%s</g></svg>" % [
+		"0.45" if bolFaint else "1", strFill, COL_TEXT.to_html(false), strTick])
 
 
 ## The card's panel style, at a given opacity.

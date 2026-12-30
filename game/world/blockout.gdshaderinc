@@ -60,6 +60,19 @@ void fragment() {
 #ifdef SURFACE_WEB
 	dry_ground = dry_ground || look == 1;
 #endif
+	float row_blur = fwidth(UV.y);
+	if (UV.x < -1.5) {
+		// The rows of a field (CityFieldsMesh): UV.y is how far across them, metres, and UV.x how far apart they are.
+		// Over 8 m apart it is two wheel tracks. Far off they melt into their average.
+		float apart = -UV.x - 2.0;
+		float across = UV.y / apart;
+		float blur = max(row_blur / apart, 0.0001);
+		bool tracks = apart > 8.0;
+		float at = abs(fract(across) - 0.5) * 2.0;
+		float row = tracks ? 1.0 - smoothstep(0.05, 0.05 + blur * 2.0 + 0.02, abs(at - 0.12)) : smoothstep(0.35, 0.65 + blur, at);
+		float near = 1.0 - smoothstep(0.15, 0.6, tracks ? blur * 3.0 : blur);
+		ALBEDO *= 1.0 - (tracks ? 0.45 : 0.5) * mix(tracks ? 0.08 : 0.5, row, near);
+	}
 	ROUGHNESS = dry_ground ? ground_roughness : (wall ? 0.6 : 0.22);
 	SPECULAR = dry_ground ? ground_specular : 0.5;
 	vec3 emit = COLOR.rgb * COLOR.a * glow;

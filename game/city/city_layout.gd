@@ -810,6 +810,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	var dicNear: Dictionary = objHighways.near(vc2iCell, objData.pckPolygon)
 	objData.arrRoutes = dicNear["routes"]
 	objData.arrInterchanges = dicNear["interchanges"]
+	CityWallGates.plan(objData, objHighways)
 	objData.bolBuilt = cell_builds(vc2iCell)
 	objData.intTerrain = cell_terrain(vc2iCell)
 	if not objData.bolBuilt:
@@ -817,7 +818,7 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 		# city there may be villages and farms (M3).
 		_make_water_bridges(objData)
 		_trace_coast(objData)
-		CityVillages.plan(objData, objRegion, resSettings.system_seed("villages"))
+		CityVillages.plan(objData, objRegion, resSettings.system_seed("villages"), objCountry.objRoads)
 		objCountry.plan(objData)
 		CityHighwayStreets.clear_rural(objData, objHighways)
 		return objData

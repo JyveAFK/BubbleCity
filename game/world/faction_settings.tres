@@ -13,3 +13,6 @@ fltPriceWorst = 1.6
 fltPriceBest = 0.6
 fltTimeWorst = 1.75
 fltTimeBest = 0.5
+fltGateWait = 4.0
+fltGateLong = 10.0
+intGateToll = 15

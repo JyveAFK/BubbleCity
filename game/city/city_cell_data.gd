@@ -57,6 +57,12 @@ class Road:
 	var bolCurved: bool = false
 	## One-way, from vc2A to vc2B (the feet of the highways' ramps).
 	var bolOneWay: bool = false
+	## Out in the country (arrVillageRoads): two cars can pass on it, so the traffic and the way finder use it.
+	var bolThrough: bool = false
+	## Out in the country: how high over the ground it is drawn, metres, so roads that lie over each other don't
+	## flicker (0: by its class), and whether it is bare earth.
+	var fltTop: float = 0.0
+	var bolDirt: bool = false
 
 	func length() -> float:
 		return vc2A.distance_to(vc2B)
@@ -412,11 +418,18 @@ var pckStreetSolid: PackedVector3Array = PackedVector3Array()
 ## The traffic lights on the roads this cell draws, for the traffic (TrafficLights.INT_FLOATS numbers
 ## each). Filled while meshing too.
 var pckSignals: PackedFloat32Array = PackedFloat32Array()
+## The landing pads on its roofs, and how high everything in it stands, for the traffic in the air. Filled while meshing too.
+var arrRoofPads: Array[RoofPads.Pad] = []
+var objTops: SkyTops = null
 ## Out past the city (M3): village and farm buildings standing in this cell (each in the one
 ## cell its middle is in), and the village lanes that cross it (whole dry pieces; the mesher
 ## clips their ribbons to the outline, so they meet the next cell's exactly).
 var arrRural: Array[RuralBuilding] = []
 var arrVillageRoads: Array[Road] = []
+## The roads between villages and the farm tracks near this cell (CityCountryRoads): whole, for keeping clear of them.
+var arrWays: Array[CityCountryRoads.Way] = []
+## Its fields, only while it is meshed.
+var objFields: CityFields = null
 ## Garages (CityGarages): fuel and repairs.
 var arrGarages: Array[Garage] = []
 ## Bus stops on this district's pavements (CityBusStops).
@@ -430,6 +443,8 @@ var arrPlaces: Array = []
 ## to this cell's metres]. Both are empty where there are none.
 var arrRoutes: Array = []
 var arrInterchanges: Array = []
+## The gates in the giant walls whose middle is in this cell, city or not (CityWallGates).
+var arrWallGates: Array[CityWallGates.Gate] = []
 ## The ground the highways take, out to the far kerb of their frontage roads (any shape,
 ## they may overlap): the block slabs are cut back to it.
 var arrCorridors: Array[PackedVector2Array] = []

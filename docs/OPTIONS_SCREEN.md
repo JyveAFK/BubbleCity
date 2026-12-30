@@ -30,6 +30,8 @@ Rules it follows:
 - One setting to a row: its name on the left, the control on the right. Tick boxes have their name beside them.
 - A small line under a setting only where its name doesn't say enough.
 - A long list (the keys) scrolls by itself, with the tab's other settings beside it, never under it.
+- An empty tick box has a light outline; a ticked one is filled and has a tick (`Ui.tick_boxes`, for any theme).
+- The keys start with the ones you need first (moving, phone, map, menu). They are only here, not on the title.
 - Works by mouse, touch, keys (arrows and Enter) and pad (LB and RB change tab). Esc closes it.
 
 ## How it is made

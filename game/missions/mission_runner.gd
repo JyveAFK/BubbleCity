@@ -31,6 +31,12 @@ const FLT_ROOF_OVER: float = 55.0
 ## The same for a spot in the drains.
 const FLT_DRAIN_NEAR: float = 6.0
 const FLT_DRAIN_UP: float = 5.0
+## The same for a guard on a wall or at its gate, and how high over the street you have to be to be on your way along the top.
+const FLT_GUARD_NEAR: float = 7.0
+const FLT_GUARD_UP: float = 4.0
+const FLT_ON_WALL: float = 15.0
+## One of this many of the nearest gates is picked.
+const INT_GATES: int = 3
 ## Stops are no closer together than this, metres.
 const FLT_APART: float = 60.0
 ## The way by road is about this much longer than the straight line.
@@ -86,7 +92,7 @@ class Plan:
 	var arrStops: Array[CityAddresses.Address] = []
 	## The stop that has to wait until the others are done, also in arrStops, always at its end; or null.
 	var objLast: CityAddresses.Address = null
-	## Where the stops are after all (Mission.Where), and for the drains the way down to them.
+	## Where the stops are after all (Mission.Where), and for the drains the way down to them, for the guards the way up.
 	var intWhere: int = Mission.Where.NEAR
 	var objDown: CityAddresses.Address = null
 	## The middle of the area, to head for.
@@ -117,6 +123,7 @@ class Search:
 	## Who likes you well enough to ask, for a mission anybody can ask for: by faction. And the trinkets you have.
 	var arrLiked: Array[int] = []
 	var arrTrusted: Array[int] = []
+	var arrDisliked: Array[int] = []
 	var arrEarned: Array[String] = []
 	## Seconds left of the shift.
 	var fltShift: float = INF
@@ -386,7 +393,7 @@ func target() -> CityAddresses.Address:
 		return objPlan.objFrom if objPlan.objFrom != null or objPlan.resMission.intPickup == Mission.Pickup.NOTHING else nodHome.objHome
 	if objPlan.resMission.is_rampage():
 		return null if bolThere else objPlan.objMiddle
-	if objPlan.objDown != null and not bolThere:
+	if objPlan.objDown != null and not bolThere and (objPlan.intWhere != Mission.Where.GUARDS or (not objPlan.arrStops.is_empty() and objPlan.arrStops[0].fltRise > FLT_ON_WALL)):
 		return objPlan.objDown
 	return objPlan.arrStops[0] if not objPlan.arrStops.is_empty() else null
 
@@ -612,7 +619,7 @@ func _run() -> void:
 			nodPlayer.say("You are in %s: this is the place" % objPlan.strPlace, 5.0)
 			changed.emit()
 		return
-	if objPlan.objDown != null and not bolThere and _depth() > CityPlayer.FLT_UNDERGROUND:
+	if objPlan.objDown != null and not bolThere and (_depth() < -FLT_ON_WALL if objPlan.intWhere == Mission.Where.GUARDS else _depth() > CityPlayer.FLT_UNDERGROUND):
 		bolThere = true
 		_head_on()
 	for objStop: CityAddresses.Address in objPlan.arrStops:
@@ -651,6 +658,8 @@ func _is_at(objStop: CityAddresses.Address) -> bool:
 	var fltOver: float = nodPlayer.where().y - CityGen.ground_height(objStop.fltX, objStop.fltZ) - objStop.fltRise
 	if objPlan.intWhere == Mission.Where.DRAINS:
 		return fltAway < FLT_DRAIN_NEAR and absf(fltOver) < FLT_DRAIN_UP
+	if objPlan.intWhere == Mission.Where.GUARDS:
+		return fltAway < FLT_GUARD_NEAR and absf(fltOver) < FLT_GUARD_UP
 	return fltAway < FLT_ROOF_NEAR and fltOver > -FLT_ROOF_UNDER and fltOver < FLT_ROOF_OVER
 
 
@@ -965,6 +974,8 @@ func _is_part_open(resPart: Mission) -> bool:
 
 ## Whether what it brings is still to be had, and what it lends is free.
 func is_wanted(resMission: Mission) -> bool:
+	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.GUARDS and not objLayout.objHighways.walled():
+		return false # No walls, no guards.
 	if resMission.lends() and (objKit.arrLent.has(resMission.intLend) or nodPlayer.intMode == CityPlayer.Mode.LENT):
 		return false
 	if resMission.intKeep != Mission.INT_NO_VEHICLE and not objKit.can_earn(resMission.intKeep):
@@ -1040,6 +1051,8 @@ func start(arrFor: Array[Mission], objEvent: NewsEvent) -> void:
 			objSearch.arrLiked.append(intFaction)
 		if objFactions.arrStanding[intFaction] >= objFactions.resSettings.intTrusted:
 			objSearch.arrTrusted.append(intFaction)
+		if objFactions.arrStanding[intFaction] <= -objFactions.resSettings.intLiked:
+			objSearch.arrDisliked.append(intFaction)
 	objSearch.arrEarned = objKit.objTrinkets.arrEarned.duplicate()
 	objSearch.fltShift = nodClock.shift_left()
 	intTask = WorkerThreadPool.add_task(_work.bind(objSearch, arrFor, objEvent), false, "Mission")
@@ -1130,6 +1143,8 @@ func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
 		fltFar = _find_village(objSearch, objOut, arrAt)
 	elif resMission.intWhere == Mission.Where.GRAVEYARD:
 		fltFar = _find_graves(objSearch, objOut, arrAt)
+	elif resMission.intWhere == Mission.Where.GUARDS:
+		fltFar = _find_guards(objSearch, objOut, arrAt)
 	else:
 		fltFar = _find_stops(objSearch, objOut, arrAt)
 	if fltFar < 0.0 or (resMission.intJob == Mission.Job.DELIVER and objOut.arrStops.size() < mini(resMission.intEnough, resMission.intStops)):
@@ -1229,7 +1244,7 @@ func _find_village(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> floa
 	var arrVillages: Array[Vector3] = objLayout.objCountry.villages_near(arrAt[0], arrAt[1], resMission.fltVillageFar)
 	if not arrVillages.is_empty():
 		var vc3Village: Vector3 = arrVillages[objSearch.objRandom.randi() % mini(arrVillages.size(), INT_VILLAGES)]
-		var strName: String = CityNames.district_name(CitySettings.hash_ints([objLayout.intLayoutSeed, roundi(vc3Village.x), roundi(vc3Village.y)]))
+		var strName: String = CityCountry.village_name(objLayout, vc3Village.x, vc3Village.y)
 		var arrHouses: Array[CityAddresses.Address] = _houses(objSearch, vc3Village, strName, maxi(CityFactions.ARR_OF_PEOPLE.find(objOut.intAsker), 0))
 		while not arrHouses.is_empty() and objOut.arrStops.size() < resMission.intStops:
 			var objHouse: CityAddresses.Address = arrHouses.pop_at(objSearch.objRandom.randi() % arrHouses.size())
@@ -1280,6 +1295,53 @@ func _find_graves(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float
 		objOut.objLast = objMausoleum
 		return _put_in_order(objOut, arrAt, func(arrFrom: Array[float], objTo: CityAddresses.Address) -> float: return _crow(arrFrom, [objTo.fltX, objTo.fltZ]) * FLT_DETOUR)
 	return -1.0
+
+
+## The guards of one of the nearest gates in the giant walls: the one at its door first, then some along the top; and about how far it is
+## there, up the ramp and along. Below 0 if there is no gate near enough, or only of those who don't like you.
+func _find_guards(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float:
+	var resMission: Mission = objOut.resMission
+	var arrGates: Array[CityWallGates.Gate] = CityWallGates.near(objLayout, arrAt[0], arrAt[1], resMission.fltGateFar, INT_GATES)
+	while not arrGates.is_empty():
+		var objGate: CityWallGates.Gate = arrGates.pop_at(objSearch.objRandom.randi() % arrGates.size())
+		if (resMission.intFaction >= 0 and objGate.intFaction != resMission.intFaction) or (not MissionTry.is_on() and objSearch.arrDisliked.has(objGate.intFaction)) \
+				or (resMission.intNeeds == Mission.Needs.LIKED and not objSearch.arrLiked.has(objGate.intFaction)) or (resMission.intNeeds == Mission.Needs.TRUSTED and not objSearch.arrTrusted.has(objGate.intFaction)):
+			continue
+		var objDoor: CityAddresses.Address = _guard(objGate, CityWallGates.door_posts(objGate)[0], "The guard at %s" % objGate.title().replace("The ", "the "))
+		objOut.arrStops = []
+		for objPost: CityWallGates.Post in CityWallGates.top_posts(objLayout.objHighways, objGate):
+			if objOut.arrStops.size() < resMission.intStops - 1:
+				objOut.arrStops.append(_guard(objGate, objPost, ""))
+		if objOut.arrStops.size() + 1 < mini(resMission.intEnough, resMission.intStops):
+			continue
+		objOut.intAsker = objGate.intFaction
+		objOut.strPlace = objGate.title().replace("The ", "the ")
+		var objWay: CityWallGates.Post = CityWallGates.Post.new()
+		objWay.vc2At = objGate.inside(objGate.fltClimb * (CityHighways.FLT_GATE_HALF - 3.0), 0.0)
+		objWay.fltY = CityGen.ground_height(objGate.world_x(objWay.vc2At), objGate.world_z(objWay.vc2At))
+		objOut.objDown = _guard(objGate, objWay, "The way up, in the gate")
+		# The one at the door first, then up and along the top.
+		var fltFar: float = _crow(arrAt, [objDoor.fltX, objDoor.fltZ]) * FLT_DETOUR
+		if not objOut.arrStops.is_empty():
+			fltFar += maxf(objGate.fltTop - objWay.fltY, 0.0) / CityWallGates.FLT_CLIMB_GRADE + _put_in_order(objOut, [objOut.objDown.fltX, objOut.objDown.fltZ],
+					func(arrFrom: Array[float], objTo: CityAddresses.Address) -> float: return _crow(arrFrom, [objTo.fltX, objTo.fltZ]))
+			for intPost: int in range(objOut.arrStops.size()):
+				objOut.arrStops[intPost].strAddress = "Guard %d on the wall" % (intPost + 1)
+		objOut.arrStops.push_front(objDoor)
+		return fltFar
+	return -1.0
+
+
+func _guard(objGate: CityWallGates.Gate, objPost: CityWallGates.Post, strCalled: String) -> CityAddresses.Address:
+	var objOut: CityAddresses.Address = CityAddresses.Address.new()
+	objOut.strAddress = strCalled
+	objOut.fltX = objGate.world_x(objPost.vc2At)
+	objOut.fltZ = objGate.world_z(objPost.vc2At)
+	objOut.vc2iCell = objLayout.cell_at(objOut.fltX, objOut.fltZ)
+	objOut.vc2Out = Vector2.ZERO
+	objOut.fltRise = objPost.fltY - CityGen.ground_height(objOut.fltX, objOut.fltZ)
+	objOut.intPeople = maxi(CityFactions.ARR_OF_PEOPLE.find(objGate.intFaction), 0)
+	return objOut
 
 
 ## The front doors of a village's cottages and farms.
