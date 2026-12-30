@@ -20,13 +20,8 @@ strMount = "Lift_Back"
 
 [sub_resource type="Resource" id="Resource_y4bj8"]
 script = ExtResource("1_8truh")
-strPart = "gear_leg"
-strMount = "Gear_Front"
-
-[sub_resource type="Resource" id="Resource_21i0v"]
-script = ExtResource("1_8truh")
-strPart = "gear_leg"
-strMount = "Gear_Back"
+strPart = "gear_skid"
+strMount = "Skid"
 
 [sub_resource type="Resource" id="Resource_pq4xw"]
 script = ExtResource("1_8truh")
@@ -64,7 +59,7 @@ colOwn = Color(0.4, 1, 0.6, 1)
 script = ExtResource("2_0kan3")
 strName = "needle flyer"
 strBody = "needle"
-arrFittings = Array[ExtResource("1_8truh")]([SubResource("Resource_1vmq5"), SubResource("Resource_84kk2"), SubResource("Resource_aq287"), SubResource("Resource_y4bj8"), SubResource("Resource_21i0v"), SubResource("Resource_pq4xw"), SubResource("Resource_c3cw2"), SubResource("Resource_xhxbb"), SubResource("Resource_iegok"), SubResource("Resource_4w3xl"), SubResource("Resource_qi63e")])
+arrFittings = Array[ExtResource("1_8truh")]([SubResource("Resource_1vmq5"), SubResource("Resource_84kk2"), SubResource("Resource_aq287"), SubResource("Resource_y4bj8"), SubResource("Resource_pq4xw"), SubResource("Resource_c3cw2"), SubResource("Resource_xhxbb"), SubResource("Resource_iegok"), SubResource("Resource_4w3xl"), SubResource("Resource_qi63e")])
 intDrive = 6
 intCarries = 15
 strWheel = ""

@@ -1954,6 +1954,7 @@ Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.
   traffic only needs to keep a number. It takes about 10 ms, 25 ms for a cargo ship.
 - **Safe** (`FlyerCheck`), measured on the real parts, so your own models count too: something lifts it, the same on both sides and near the middle (a plane has wings, a blimp gas); turning blades hit nothing; no two
   large parts share a place; nothing hangs under the landing gear. One that fails is made again, and the plainest of each hull always passes.
+- **Skids, not wheels** (Jyve, 2026-12-30): everything the game makes up lands on skids, but for planes (they need wheels for a runway), skycranes (their long legs stand clear of the container), cargo ships (feet) and blimps. The ready-made ones too. Wheels and feet are still parts in the editor.
 - **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
 - **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
 - **Not yet**: moving searchlights, docking blimps, flying one yourself.
