@@ -132,6 +132,7 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
 - **Title screen** (Jyve's go 2026-12-29, tested in Godot in the cloud): Continue is the big button, New game and Change map have their own screens; `title_menu.gd`, `new_game_menu.gd`, `maps_menu.gd`, `region_picture.gd`; DESIGN.md "The title screen (as built)". Not tested: a gamepad, a phone or browser.
 - **A save for each city** (Jyve's go 2026-12-29, tested in Godot in the cloud): each map and city number has its own saved game, and the title lists them; an older save moves over by itself. `saved_game.gd`, `saves_menu.gd`; DESIGN.md "The title screen (as built)". Not tested: a gamepad, a phone or browser.
 - **Your saves, by map** (Jyve's go 2026-12-30, tested in Godot in the cloud): on the title, pick a map and see every save on it, to continue, rename or delete (with a warning); `saves_menu.gd`, `saved_game.gd`; DESIGN.md "The title screen (as built)". Not tested: a gamepad, a phone or browser.
+- **Options in tabs** (Jyve's go 2026-12-30, tested in Godot in the cloud): Sound, Picture, Driving, Controls, Testing, with Back always in view; `game/ui/tabbed_card.gd`, `options_menu.gd`. A possible standard for Jyve's other games: docs/OPTIONS_SCREEN.md. Not tested: a real phone or pad.
 - **Title options**: "Subway" and "Sewers" are both off by default (Jyve, 2026-12-24); turn them on under New game, More, to work on either.
 Ferries are a noted later feature. The milestone table is in DESIGN.md section 11.
 
