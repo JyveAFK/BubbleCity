@@ -1034,7 +1034,7 @@ as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settin
 
   The numbers are in `faction_settings.tres`. While you run the guards' own job every door they keep opens. A door never
   comes down on you. The city's traffic asks for the door as it comes (`TrafficDriver._for_gate`), and you can slip
-  through behind it. There are always other gates, so nobody is ever shut in.
+  through behind it. The next gate along often belongs to somebody else.
 - **Guards**: four at the door and up to four along the top, in the faction's cloth, with a halberd. For looks: nobody
   fights. Swap them with your own model: `people/wall_guard`.
 - **The way up**: the tower beside each gate is hollow. A lit doorway ("WAY UP") in the gate's passage leads to a

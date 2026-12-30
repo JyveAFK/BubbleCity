@@ -65,6 +65,7 @@ static func route(objData: CityCellData, objHighways: CityHighways, objRoute: Ci
 		for intStep: int in [-1, 1]:
 			var fltWay: float = (objRoute.tangent_at(objRoute.pckS[intK]) * float(intStep)).angle()
 			if CityWallGates.goes_on(objRoute, intK, intStep):
+				fltWay = (objRoute.point_at(objRoute.pckS[intK] + CityWallGates.FLT_HALL_END * float(intStep)) - objRoute.pckC[intK]).angle()
 				arrOpen.append(CityWallTowers.Opening.new(fltWay, 0.0, CityWallTowers.FLT_ARCH_END))
 				_apron(objHighways, objData, objRoute, vc2Shift, arrBreaks, objRoute.pckS[intK], float(intStep), CityWallGates.FLT_FLOOR_END, objHere.fltTop, objOut)
 			else:
@@ -102,9 +103,11 @@ static func corner(objData: CityCellData, objHighways: CityHighways, objX: CityH
 		var objRoute: CityHighways.Route = objX.arrRoutes[intI]
 		if objRoute == null or not (objRoute.bolTie0 if objX.arrAtStart[intI] else objRoute.bolTie1):
 			continue
-		arrOpen.append(CityWallTowers.Opening.new((objX.arrDirs[intI] as Vector2).angle(), 0.0, CityWallTowers.FLT_ARCH_CORNER))
 		# The route's own metres may start from another district.
 		var fltAt: float = 0.0 if objX.arrAtStart[intI] else objRoute.fltLength
+		# Towards where the wall really is at the hall's rim: it can bend on its way in.
+		var fltRim: float = CityWallGates.FLT_HALL_CORNER * (1.0 if objX.arrAtStart[intI] else -1.0)
+		arrOpen.append(CityWallTowers.Opening.new((objRoute.point_at(fltAt + fltRim) - objRoute.point_at(fltAt)).angle(), 0.0, CityWallTowers.FLT_ARCH_CORNER))
 		_apron(objHighways, objData, objRoute, vc2C - objRoute.point_at(fltAt), CityWallGates.breaks(objHighways, objRoute), fltAt, 1.0 if objX.arrAtStart[intI] else -1.0, CityWallGates.FLT_FLOOR_CORNER, fltWalk, objOut)
 	CityWallTowers.hall(vc2C, FLT_TOWER_RADIUS, CityWallGates.FLT_HALL_CORNER, 12.0, CityWallTowers.FLT_CEILING_CORNER, fltWalk, objHighways.wall_base(fltX, fltZ), _tower_low(objHighways, vc2C, FLT_TOWER_RADIUS, objOut), arrOpen, objOut)
 	_tower_lights(vc2C, FLT_TOWER_RADIUS, fltWalk + 12.0, objOut)
