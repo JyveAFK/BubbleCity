@@ -20,6 +20,8 @@ var objFrom: RoofPads.Pad = null
 var objTo: RoofPads.Pad = null
 ## When it starts to come down on objTo.
 var fltDown: float = INF
+## At its end the craft hangs in the air there until it has another flight: an escort.
+var bolHolds: bool = false
 ## Its speed at the end, metres a second, for one that flies on from there.
 var fltEndSpeed: float = 0.0
 

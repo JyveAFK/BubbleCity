@@ -1967,7 +1967,7 @@ Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.
 - **Skids, not wheels** (Jyve, 2026-12-30): everything the game makes up lands on skids, but for planes (they need wheels for a runway), skycranes (their long legs stand clear of the container), cargo ships (feet) and blimps. The ready-made ones too. Wheels and feet are still parts in the editor.
 - **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
 - **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
-- **Not yet**: moving searchlights, docking blimps, flying one yourself.
+- **Not yet**: docking blimps, flying one yourself.
 
 ### Everyday craft in the air (as built)
 
@@ -1983,7 +1983,21 @@ Jyve's go 2026-12-30 ("ok, round 2 next then please"); tested in Godot in the cl
 - **Cheap to draw**: one MultiMesh per design with the cars' shader, no shadows, no real lights; the five nearest are solid and push you aside.
 - **Lamps**: red on the left, green on the right, as on real aircraft, and a flashing one on top and under.
 - **Turning blades**: the materials `Blades` and `SideBlades` (OWN_MODELS.md) turn in the shader.
-- **Not yet**: police, private security, ambulances, limos, airliners, cargo ships, blimps and skycranes (the next round), sounds, crashes with them, hiring one.
+- **Not yet**: airliners, cargo ships, blimps and skycranes (the rest of the next round), sounds, crashes with them, hiring one.
+
+### Police, private security, ambulances and limos (as built)
+
+Jyve's go 2026-12-30 ("go for the round 3 of builds"); tested in Godot in the cloud. They are four more kinds in `air_settings.tres`; the numbers are Claude's picks.
+
+- **Police** (4) and **private security** (3) patrol: over the roofs to a place, down lower, and hover there for 25 to 60 seconds, swaying a little. Then up, a slow turn, the nose goes down, and only after that do they
+  move off (`fltTiltFirst`, `fltTilt`). They pick streets and squares where they can come down lowest; police go to the news' checkpoints, lockdowns and closed roads first. Weapons are for show.
+- **Searchlights** (`AirSearch`): each sweeps the ground under it, or the way ahead in flight. The beam ends where it falls, on a street, a roof or a wall. It is drawn, not cast; the two nearest are real lights too, but not on phones and
+  the web. Off by day.
+- **Ambulances** (3): white, fast and smooth over the roofs, in from out of town to a corporate pad. The back hatch swings up, light falls out, it shuts again after 20 to 30 seconds and off they go, mostly out of town. The sign is a made-up
+  company's heartbeat, not a red cross, which is protected.
+- **Limos** (4): glossy black, level all the way, from one corporate pad to another (`SkyMap.arrCorporate`), so there are none where there are no such pads. Half of them have two private security craft, 30 m before and behind and 11 m
+  higher, that hover by the pad while it stands there. The three flights are planned together (`AirPlan._escorts`).
+- **Not yet**: patients and stretchers, sounds, weapons that do anything, being chased or searched for.
 
 
 ### Crashes, garages and factions (as built)

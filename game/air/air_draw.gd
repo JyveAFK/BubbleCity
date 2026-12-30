@@ -1,6 +1,6 @@
 class_name AirDraw
 extends Node3D
-## Draws the everyday flying craft (AirTraffic): a few designs of each kind, made up by FlyerMaker, one MultiMesh for each, in the cars'
+## Draws the craft in the air (AirTraffic): a few designs of each kind, made up by FlyerMaker, one MultiMesh for each, in the cars'
 ## material. The nearest are solid, so you bump into them in the microlight.
 
 const INT_MOST: int = 24
@@ -15,6 +15,15 @@ const COL_RIGHT: Color = Color(0.1, 1.0, 0.35, 0.0)
 const COL_JACKET: Color = Color(0.09, 0.1, 0.13)
 const COL_TROUSERS: Color = Color(0.05, 0.06, 0.08)
 const COL_HELMET: Color = Color(0.82, 0.83, 0.8)
+## An ambulance's hatch swings up this far, radians. What shines out, and its patch on the roof behind the deck, metres.
+const FLT_HATCH: float = 1.75
+const COL_INSIDE: Color = Color(1.0, 0.84, 0.6)
+const VC3_SPILL: Vector3 = Vector3(1.9, 1.0, 2.7)
+const FLT_SPILL: float = 0.35
+## Beacons on the roof, for the car material's lamps.
+const FLT_BEACONS: float = 8.0
+## Hovering, it drifts this far to and fro, metres.
+const FLT_SWAY: float = 0.7
 
 
 class Design:
@@ -27,6 +36,12 @@ class Design:
 	var vc3Size: Vector3 = Vector3.ZERO
 	## Where a courier's trail begins, or zero.
 	var vc3Engine: Vector3 = Vector3.ZERO
+	## Where its searchlight is, or zero.
+	var vc3Lamp: Vector3 = Vector3.ZERO
+	var bolBeacons: bool = false
+	## An ambulance's hatch, with its hinge at the origin, and where that is. Null: it has none that opens.
+	var mmsHatch: MultiMesh = null
+	var vc3Hinge: Vector3 = Vector3.ZERO
 
 
 var nodAir: AirTraffic
@@ -36,6 +51,9 @@ var arrDesigns: Array[Design] = []
 var arrTodo: Array[Vector2i] = []
 var mmsTrail: MultiMesh
 var intTrails: int = 0
+## Light on the roofs behind open hatches.
+var mmsSpill: MultiMesh
+var intSpills: int = 0
 var arrBodies: Array[AnimatableBody3D] = []
 var arrBodyOf: Array[AirCraft] = []
 var bolShifted: bool = false
@@ -47,6 +65,9 @@ func setup(nodAirIn: AirTraffic, matCarIn: ShaderMaterial) -> void:
 	nodAir = nodAirIn
 	matCar = matCarIn
 	mmsTrail = _add_copies("Trails", _trail())
+	var mshSpill: ArrayMesh = AirSearch.patch()
+	mshSpill.surface_set_material(0, AirSearch.make_material())
+	mmsSpill = _add_copies("Hatchlight", mshSpill)
 	for intKind: int in range(nodAir.resSettings.arrKinds.size()):
 		var resKind: AirKind = nodAir.resSettings.arrKinds[intKind]
 		for intI: int in range(resKind.intDesignsLight if GameSettings.is_light() else resKind.intDesigns):
@@ -80,16 +101,62 @@ func make_next() -> bool:
 	objNew.intKind = vc2iNext.x
 	objNew.resRecipe = FlyerMaker.make(resKind.intRole, nodAir.intSeed * 100 + vc2iNext.y)
 	objNew.vc3Size = VehicleKit.measure(objNew.resRecipe)
-	var arrAll: Array[ArrayMesh] = [VehicleKit.mesh(objNew.resRecipe, matCar), _lamps(objNew.resRecipe)]
+	var arrAll: Array[ArrayMesh] = [_whole(objNew), _lamps(objNew.resRecipe)]
 	var dicMounts: Dictionary[String, Transform3D] = VehicleKit.mounts(objNew.resRecipe.strBody)
 	if dicMounts.has("Rider"):
 		arrAll.append(_rider(dicMounts, objNew.resRecipe.fltLift))
 	var mshCraft: ArrayMesh = VehicleKit.joined(arrAll)
 	if dicMounts.has("Main") and resKind.intRoute == AirKind.Route.STRAIGHT:
 		objNew.vc3Engine = Vector3(0.0, dicMounts["Main"].origin.y + objNew.resRecipe.fltLift, objNew.vc3Size.z * 0.5 - 0.1)
+	_find_lights(objNew, dicMounts)
 	objNew.mmsAll = _add_copies(objNew.resRecipe.strName.to_pascal_case(), mshCraft)
 	arrDesigns.append(objNew)
 	return true
+
+
+## The craft as one mesh. An ambulance's hatch is one of its own, with a lit cabin behind it.
+func _whole(objDesign: Design) -> ArrayMesh:
+	if objDesign.resRecipe.intRole != FlyerRoles.Role.AMBULANCE:
+		return VehicleKit.mesh(objDesign.resRecipe, matCar)
+	var arrAll: Array[ArrayMesh] = []
+	for arrPiece: Array in VehicleKit.pieces(objDesign.resRecipe, matCar):
+		if arrPiece[0] < 0 or objDesign.resRecipe.arrFittings[arrPiece[0]].strMount != "Hatch":
+			arrAll.append(VehicleKit.moved(arrPiece[1], arrPiece[2]))
+			continue
+		var trnAt: Transform3D = arrPiece[2]
+		var aabbDoor: AABB = Transform3D(trnAt.basis, Vector3.ZERO) * (arrPiece[1] as ArrayMesh).get_aabb()
+		var vc3Hinge: Vector3 = Vector3(0.0, aabbDoor.end.y, aabbDoor.position.z)
+		objDesign.vc3Hinge = trnAt.origin + vc3Hinge
+		objDesign.mmsHatch = _add_copies("Hatch", VehicleKit.moved(arrPiece[1], Transform3D(trnAt.basis, -vc3Hinge)))
+		# Shut, it hides all of the cabin.
+		var vc2Half: Vector2 = Vector2(aabbDoor.size.x, aabbDoor.size.y) * 0.5
+		var objTool: SurfaceTool = SurfaceTool.new()
+		objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		objTool.set_smooth_group(-1)
+		var vc3In: Vector3 = trnAt.origin + Vector3(0.0, 0.0, aabbDoor.position.z)
+		KitParts.box(objTool, vc3In, Vector3(vc2Half.x * 1.8, vc2Half.y * 1.8, 0.04), COL_INSIDE, TrafficModels.Part.INSIDE)
+		# A stretcher, seen from its end, and a cupboard on each side.
+		KitParts.box(objTool, vc3In + Vector3(0.0, -vc2Half.y * 0.35, 0.02), Vector3(vc2Half.x * 0.75, 0.1, 0.03), COL_HELMET)
+		KitParts.box(objTool, vc3In + Vector3(0.0, -vc2Half.y * 0.65, 0.02), Vector3(vc2Half.x * 0.5, vc2Half.y * 0.45, 0.02), COL_TROUSERS)
+		for fltSide: float in [-1.0, 1.0]:
+			KitParts.box(objTool, vc3In + Vector3(fltSide * vc2Half.x * 0.72, 0.0, 0.02), Vector3(vc2Half.x * 0.3, vc2Half.y * 1.7, 0.03), COL_JACKET)
+		objTool.generate_normals()
+		var mshCabin: ArrayMesh = objTool.commit()
+		mshCabin.surface_set_material(0, matCar)
+		arrAll.append(mshCabin)
+	return VehicleKit.joined(arrAll)
+
+
+## Where its searchlight is, and whether it has beacons.
+func _find_lights(objDesign: Design, dicMounts: Dictionary[String, Transform3D]) -> void:
+	for resFitting: KitFitting in objDesign.resRecipe.arrFittings:
+		if resFitting.strPart.begins_with("beacons"):
+			objDesign.bolBeacons = true
+		elif resFitting.strPart == "searchlight" and FlyerRoles.is_armed(objDesign.resRecipe.intRole):
+			var arrSpots: Array[Transform3D] = VehicleKit.places(resFitting, VehicleKit.spots(dicMounts, resFitting.strMount))
+			if not arrSpots.is_empty():
+				# The lamp hangs under its mount and looks out in front.
+				objDesign.vc3Lamp = arrSpots[0] * Vector3(0.0, -0.46, -0.2) + Vector3(0.0, objDesign.resRecipe.fltLift, 0.0)
 
 
 func _add_copies(strName: String, mshOf: Mesh) -> MultiMesh:
@@ -177,6 +244,10 @@ func _trail() -> ArrayMesh:
 func scene_place(objCraft: AirCraft) -> Transform3D:
 	var trnOut: Transform3D = objCraft.trnAt
 	trnOut.origin += Vector3(nodAir.nodOrigin.scene_x(objCraft.fltBaseX), 0.0, nodAir.nodOrigin.scene_z(objCraft.fltBaseZ))
+	if objCraft.fltSway > 0.0:
+		var fltTime: float = nodAir.fltClock + objCraft.fltBeat * 50.0
+		trnOut.origin += Vector3(sin(fltTime * 0.43), sin(fltTime * 0.71) * 0.8, sin(fltTime * 0.57 + 1.0)) * FLT_SWAY * objCraft.fltSway
+		trnOut.basis *= Basis.from_euler(Vector3(sin(fltTime * 0.57 - 0.6), 0.0, sin(fltTime * 0.43 + 2.5)) * 0.03 * objCraft.fltSway)
 	return trnOut
 
 
@@ -188,8 +259,18 @@ func show_craft(objCraft: AirCraft, fltTrail: float) -> void:
 	var trnAt: Transform3D = scene_place(objCraft)
 	# Its red lamps flash, as an aircraft's do.
 	var fltLamps: float = 1.0 if fmod(nodAir.fltClock + objCraft.fltBeat, 1.15) < 0.14 else 0.0
+	if objDesign.bolBeacons:
+		fltLamps += FLT_BEACONS
 	objDesign.mmsAll.set_instance_transform(objDesign.intShown, trnAt)
 	objDesign.mmsAll.set_instance_custom_data(objDesign.intShown, Color(0.0, fltLamps, objCraft.fltShown, -objCraft.fltBlades))
+	if objDesign.mmsHatch != null:
+		var fltOpen: float = smoothstep(0.0, 1.0, objCraft.fltHatch)
+		objDesign.mmsHatch.set_instance_transform(objDesign.intShown, trnAt * Transform3D(Basis(Vector3.RIGHT, -FLT_HATCH * fltOpen), objDesign.vc3Hinge))
+		objDesign.mmsHatch.set_instance_custom_data(objDesign.intShown, Color(0.0, 0.0, objCraft.fltShown, 0.0))
+		if fltOpen > 0.01 and intSpills < INT_MOST:
+			mmsSpill.set_instance_transform(intSpills, trnAt * Transform3D(Basis.from_scale(VC3_SPILL), Vector3(0.0, 0.08 - RoofPads.FLT_DECK, objDesign.vc3Hinge.z + VC3_SPILL.z * 0.9)))
+			mmsSpill.set_instance_custom_data(intSpills, Color(COL_INSIDE, FLT_SPILL * fltOpen * objCraft.fltShown))
+			intSpills += 1
 	objDesign.intShown += 1
 	if fltTrail > 0.02 and objDesign.vc3Engine != Vector3.ZERO and intTrails < INT_MOST:
 		var fltThick: float = 0.6 + 0.4 * fltTrail
@@ -204,9 +285,13 @@ func finish(fltDelta: float) -> void:
 	for objDesign: Design in arrDesigns:
 		if objDesign.mmsAll.visible_instance_count != objDesign.intShown:
 			objDesign.mmsAll.visible_instance_count = objDesign.intShown
+		if objDesign.mmsHatch != null:
+			objDesign.mmsHatch.visible_instance_count = objDesign.intShown
 		objDesign.intShown = 0
 	mmsTrail.visible_instance_count = intTrails
 	intTrails = 0
+	mmsSpill.visible_instance_count = intSpills
+	intSpills = 0
 	_fltPick -= fltDelta
 	if _fltPick <= 0.0:
 		_fltPick = 0.25
