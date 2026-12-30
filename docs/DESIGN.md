@@ -928,7 +928,7 @@ Written, not yet run (Jyve runs it first).
   them, a chapel on a corner and a farmstead or two out along the main lane. Lone farmsteads
   (a farmhouse, a barn, maybe a silo and a shed round a yard) are scattered over the farmland
   650 m apart. Each cell places the buildings whose middle is in it, so villages carry on
-  across cells. Country roads from the city's arterials to the villages are not done yet.
+  across cells. The roads between them, and the fields: "Farmland".
   The Endless preset has no bands, so no villages.
 - **Distance**: details stop at 700 m, cables at 1.1 km, low buildings at 1.8 km, village
   buildings at 3.5 km; towers and cranes are drawn to the horizon.
@@ -1021,8 +1021,8 @@ as walls 60 to 100 m tall and 30 m thick ("Giant walls" group in the city settin
   under 9 sq km are left out. It opens under itself for bridges, and there are no piers behind it.
 - **Check**: `tools/check_highways.gd --walls` (and `--sea`) also drives the gates, the corners' side roads
   and the downtown highways' ends. `tools/city_map.gd --walls` draws walls dark red, gates yellow.
-- **Open**: gates always stand open (doors and guards later); no way up onto the walls; no gates or
-  roads in farmland, where the walls carry on; steep side roads on steep shore hills.
+- **Open**: gates always stand open (doors and guards later); no way up onto the walls; steep side roads on
+  steep shore hills. Openings out in the farmland: "Farmland".
 
 ### M7 sewers (as built, first pass)
 
@@ -1288,8 +1288,8 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 
 **Service stations and mountain roads** (`city_country.gd`; not run in Godot when written):
 
-- **Service stations** (`fltServiceStations`, 0.35 of the highways that run through open country): one on
-  a highway at most, where the ground is dry, nearly level and 600 m or more from a village. An ordinary set of
+- **Service stations** (`fltServiceStations`, 0.35 of the highways that run through open country, and every one with a
+  village within 4.2 km: "Farmland"): one on a highway at most, where the ground is dry, nearly level and 600 m or more from a village. An ordinary set of
   on/off ramps, a cross street under the deck, and a forecourt with pumps under a lit canopy, a diner and
   a 26 m sign. None in a walled city, whose loops are walls, and none if `bolRamps` is off.
 - **Mountain roads** (`fltMountainRoads`, 0.5 of the service stations and villages near mountains): 4 m wide,
@@ -1300,6 +1300,37 @@ airports, service stations and single-lane mountain roads, then whole landmark d
   road lies on the ground as it is (no cuttings), so short bits can be steeper and it tilts on side slopes.
 - **Seattle preset**: no villages lie near its mountains, so mountain roads there start at service stations.
 - **Maps and Find nearest** show and find both.
+
+**Farmland** (`city_country_roads.gd`, `city_fields.gd`, `city_fields_mesh.gd`; Jyve's go 2026-12-30, tested in Godot):
+
+- **Country roads** (`CityCountryRoads`, `bolCountryRoads`): 6.5 m, two lanes, no kerb. Each village is joined to its nearest
+  neighbours and to the nearest service station (within 5 km), else to a wall gate or the city's edge, so you can always reach
+  on/off ramps where there are any. A highway with no station by chance gets one if a village is within 4.2 km. Stations are
+  joined on both sides of the highway; nothing crosses it but the road under its deck.
+- **Their way** is looked for on a 70 m grid (A*, again at 35 m if that fails): round water, houses, steep ground, highways,
+  walls, airports and golf courses, wandering a little so they are not ruler-straight. They are found around the district
+  being made, from the seed alone, and kept (`objLock`); any district finds the same ones.
+- **Farm tracks**: 3.6 m of dirt from each lone farm's yard to the nearest road, round its own buildings, with a mailbox at the
+  end. A farm with no road within 1.8 km has none.
+- **Traffic, the phone and the maps** know them: `CityRoute` and `TrafficGraph` read them from the district like any road
+  (`Road.bolThrough` joins the pieces at a district's border).
+- **Openings in the giant walls**: about one every 2.4 km out in the country, where the wall is straight and the ground level
+  with a village in reach (`CityHighways._place_open_gates`), 16 m wide, each with a road through.
+- **Fields** (`CityFields`, `bolFields`): an uneven, turned 150 m grid, some squares halved: pasture, ploughed, stubble, wheat,
+  greens, rape, maize, orchard, solar panels, greenhouses, woods; on the plains mostly pasture, near villages and farms only.
+  Between them hedges, lines of trees, fences or stone walls, with gaps for field gates. Crop rows are drawn by the ground's
+  own shader (`blockout.gdshaderinc`: UV.x under -1.5), so there is no new material to prepare in a browser.
+- **Things in them**: field gates (open or shut), hay bales, scarecrows, troughs, tractors, power lines; hedges, fences and walls
+  can't be driven through. All six kinds of thing can be your own models (docs/OWN_MODELS.md).
+- **Villages** have a name (`CityCountry.village_name`), on signs where the roads come in, and street lamps. "Village" is in
+  Find nearest.
+- **What it costs**: the first farmland district of a game takes longer, while the roads round it are found (about 9 s on a slow
+  cloud machine, 2.5 s before); after that about 10 ms each. Meshing a farmland district: about 130 ms, 55 ms before.
+- **What moved for the same seed**: airports, skyports and golf courses did not (12 squares each, seed 1 on Inland, Seattle and
+  Miami). New: the stations near villages.
+- **Check**: `tools/check_country_roads.gd` counts what is joined to what; `tools/check_highways.gd --country=N` drives the roads.
+- **Open**: about one road in an area finds no way and is left out; a village with no highway within 5 km has roads to its
+  neighbours only.
 
 **Whole landmark districts** (`city_landmark_areas.gd`, `city_landmark_area_mesh.gd`; not run in Godot when written):
 
