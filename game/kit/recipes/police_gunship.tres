@@ -25,13 +25,8 @@ strMount = "Tip"
 
 [sub_resource type="Resource" id="Resource_poql0"]
 script = ExtResource("1_ue3of")
-strPart = "gear_leg"
-strMount = "Gear_Front"
-
-[sub_resource type="Resource" id="Resource_06wiv"]
-script = ExtResource("1_ue3of")
-strPart = "gear_leg"
-strMount = "Gear_Back"
+strPart = "gear_skid"
+strMount = "Skid"
 
 [sub_resource type="Resource" id="Resource_gx3qf"]
 script = ExtResource("1_ue3of")
@@ -72,7 +67,7 @@ strMount = "Hardpoint"
 script = ExtResource("2_grc06")
 strName = "police gunship"
 strBody = "gunship"
-arrFittings = Array[ExtResource("1_ue3of")]([SubResource("Resource_6bj47"), SubResource("Resource_us00x"), SubResource("Resource_yhfws"), SubResource("Resource_ec4hb"), SubResource("Resource_poql0"), SubResource("Resource_06wiv"), SubResource("Resource_gx3qf"), SubResource("Resource_wwa1b"), SubResource("Resource_fejh0"), SubResource("Resource_0bucq"), SubResource("Resource_2frm6"), SubResource("Resource_hnab7"), SubResource("Resource_tgnas")])
+arrFittings = Array[ExtResource("1_ue3of")]([SubResource("Resource_6bj47"), SubResource("Resource_us00x"), SubResource("Resource_yhfws"), SubResource("Resource_ec4hb"), SubResource("Resource_poql0"), SubResource("Resource_gx3qf"), SubResource("Resource_wwa1b"), SubResource("Resource_fejh0"), SubResource("Resource_0bucq"), SubResource("Resource_2frm6"), SubResource("Resource_hnab7"), SubResource("Resource_tgnas")])
 intDrive = 6
 intCarries = 60
 intRole = 4
