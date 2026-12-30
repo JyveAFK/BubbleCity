@@ -49,6 +49,10 @@ const FLT_GAP_WIDE: float = 2.6
 const FLT_GAP_THIN: float = 1.1
 ## A wall sees its neighbour, a street or an alley this far off, metres.
 const FLT_LOOK: float = 7.0
+## The police station's car stands this far in from the kerb, its middle: inside the lamps and the signs.
+const FLT_PATROL: float = 2.0
+## The paint of the traffic's police cars (CityTraffic), in TrafficModels.ARR_PAINT.
+const INT_POLICE_PAINT: int = 1
 ## Storeys, for what hangs on walls: the first one up, and from one to the next, metres.
 const FLT_FIRST_FLOOR: float = 3.4
 const FLT_BENCH_STEP: float = 13.0
@@ -79,6 +83,7 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMe
 		if not _is_airport(objData):
 			_drives(objPlot)
 			_corners(objPlot)
+			_kiosks(objPlot)
 			_benches(objPlot)
 			_shore_benches(objPlot)
 			for objBlock: CityCellData.Block in objData.arrBlocks:
@@ -370,6 +375,50 @@ static func _out_of_door(objData: CityCellData, vc2Door: Vector2) -> Vector2:
 				if CityGeom.closest_on_segment(vc2Door, vc2A, vc2B).distance_to(vc2Door) < 0.3 and (vc2B - vc2Door).dot(vc2D) > 3.2:
 					return Vector2(vc2D.y, -vc2D.x)
 	return Vector2.ZERO
+
+
+# ---------------------------------------------------------------- the leftover corners
+
+## What goes with the small buildings there (CityKiosks): their steam, a car outside the police station, a news stand's boxes, and
+## room in front of the shops.
+static func _kiosks(objPlot: StreetPlot) -> void:
+	for objShop: CityKiosks.Shop in objPlot.objData.arrKiosks:
+		if objPlot.resSettings.bolSteam:
+			for intI: int in range(objShop.pckVents.size()):
+				var vc3Vent: Vector3 = objShop.pckVents[intI]
+				var vc2Vent: Vector2 = Vector2(vc3Vent.x, vc3Vent.z)
+				# A cup steams less than a chimney.
+				var fltSize: float = 0.45 if objShop.intKind == CityKiosks.Kind.COFFEE else lerpf(0.75, 1.1, objShop.roll(60 + intI))
+				objPlot.put(StreetKinds.STEAM, vc2Vent, objShop.fltLevel + vc3Vent.y - objPlot.objOut.ground_at(vc2Vent.x, vc2Vent.y), Vector2.UP,
+					Color(objShop.roll(70 + intI), fltSize, 1.0, 1.0), 0.0, false)
+		if objShop.intKind == CityKiosks.Kind.PLANT:
+			continue
+		if objShop.intKind == CityKiosks.Kind.POLICE:
+			_patrol_car(objPlot, objShop)
+		elif objShop.intKind == CityKiosks.Kind.NEWS:
+			for intI: int in range(2):
+				_try(objPlot, StreetKinds.NEWSPAPER, objShop.before(-minf(objShop.front() * 0.5 - 0.3, 2.5) + 0.62 * float(intI), 0.95), objShop.way_out(), 0.28,
+					ARR_NEWS_COLOURS[objShop.pick(ARR_NEWS_COLOURS.size(), 80 + intI)])
+		var fltAlong: float = 1.0 - objShop.front() * 0.5
+		while fltAlong < objShop.front() * 0.5:
+			objPlot.take(objShop.before(fltAlong, 0.6), 0.9)
+			fltAlong += 1.6
+
+
+## A police car on the pavement in front, out of the traffic's way, beside the doors rather than across them.
+static func _patrol_car(objPlot: StreetPlot, objShop: CityKiosks.Shop) -> void:
+	if objShop.fltKerb < FLT_PATROL + 1.9:
+		return
+	var vc2Along: Vector2 = (objShop.vc2Right - objShop.vc2Left).normalized()
+	var fltFirst: float = 1.0 if objShop.roll(90) < 0.5 else -1.0
+	for fltAside: float in [4.4 * fltFirst, -4.4 * fltFirst, 6.5 * fltFirst, -6.5 * fltFirst]:
+		var vc2At: Vector2 = objShop.before(fltAside, objShop.fltKerb - FLT_PATROL)
+		if absf(fltAside) + 1.0 > objShop.front() * 0.5 or not objPlot.is_free(vc2At + vc2Along * 1.4, 1.1) or not objPlot.is_free(vc2At - vc2Along * 1.4, 1.1):
+			continue
+		objPlot.put(StreetKinds.PARKED[TrafficModels.Kind.POLICE], vc2At, CityBlockout.Y_SLAB, vc2Along * fltFirst, TrafficModels.ARR_PAINT[INT_POLICE_PAINT].srgb_to_linear())
+		objPlot.take(vc2At + vc2Along * 1.4, 1.2)
+		objPlot.take(vc2At - vc2Along * 1.4, 1.2)
+		return
 
 
 # ---------------------------------------------------------------- walls, gaps and alleys

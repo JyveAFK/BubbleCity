@@ -57,6 +57,7 @@ const PARKED: Dictionary[int, String] = {
 	TrafficModels.Kind.HATCHBACK: "parked_hatchback",
 	TrafficModels.Kind.SPORTS: "parked_sports_car",
 	TrafficModels.Kind.VAN: "parked_van",
+	TrafficModels.Kind.POLICE: "parked_police",
 }
 const SIGN_ALL_WAY: String = "sign_stop_all_way"
 const SIGN_GIVE_WAY: String = "sign_give_way"
@@ -124,6 +125,7 @@ const DIC_KINDS: Dictionary[String, Array] = {
 	"parked_hatchback": [FLT_FAR, Vector3(1.7, 1.45, 3.8), false, 0.0, true],
 	"parked_sports_car": [FLT_FAR, Vector3(1.85, 1.1, 4.4), false, 0.0, true],
 	"parked_van": [FLT_FAR, Vector3(1.95, 2.2, 5.2), false, 0.0, true],
+	"parked_police": [FLT_FAR, Vector3(1.8, 1.4, 4.5), false, 0.0, true],
 	"sign_stop_all_way": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
 	"sign_give_way": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],
 	"sign_roundabout": [FLT_MIDDLE, Vector3.ZERO, true, 25.0, false],

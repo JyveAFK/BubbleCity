@@ -343,6 +343,11 @@ script = ExtResource("2_slot")
 strModelId = "street/parked_van"
 bolAllowOverride = false
 
+[node name="ParkedPolice" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/parked_police"
+bolAllowOverride = false
+
 [node name="SignStopAllWay" type="Node3D" parent="Slots"]
 script = ExtResource("2_slot")
 strModelId = "street/sign_stop_all_way"

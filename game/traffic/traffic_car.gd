@@ -38,6 +38,9 @@ var objPuller: TrafficCar = null
 ## The road's height every metre or so behind it, for the trailer: (how far it had driven, height), oldest first.
 var pckTrack: PackedVector2Array = PackedVector2Array()
 var fltDriven: float = 0.0
+## The radius of its largest wheels (0: they don't turn), and how far those have turned, in whole turns, 0 to 1.
+var fltWheel: float = 0.0
+var fltWheelTurn: float = 0.0
 ## Buses: seconds left at the stop it stands at.
 var fltAtStop: float = 0.0
 ## How far it had driven (fltDriven) when it left the last one.
@@ -311,6 +314,7 @@ func move(objGraph: TrafficGraph, fltDelta: float) -> float:
 	fltHitWait = maxf(fltHitWait - fltDelta, 0.0)
 	if bolKnocked:
 		_slide_on(fltDelta)
+		_roll(fltDelta)
 		_pass_on(objGraph)
 		return 0.0
 	if fltYaw != 0.0:
@@ -318,6 +322,7 @@ func move(objGraph: TrafficGraph, fltDelta: float) -> float:
 	fltSpeed = maxf(fltSpeed + fltAccel * fltDelta, 0.0)
 	fltS += fltSpeed * fltDelta
 	fltDriven += fltSpeed * fltDelta
+	_roll(fltDelta)
 	var fltMost: float = minf(FLT_SIDEWAYS * (1.0 + 2.0 * float(fltTwitchLeft > 0.0)) * (1.6 if bolOvertakes else 1.0), fltSpeed * FLT_SIDEWAYS_SHARE)
 	var fltWas: float = fltSide
 	# Eased, so it doesn't swing over like a gate.
@@ -325,6 +330,12 @@ func move(objGraph: TrafficGraph, fltDelta: float) -> float:
 	var fltSideways: float = (fltSide - fltWas) / maxf(fltDelta, 0.0001)
 	_pass_on(objGraph)
 	return fltSideways
+
+
+## Turns its wheels as far as it has gone, but never so far in one frame that they seem to stand still or go backwards.
+func _roll(fltDelta: float) -> void:
+	if fltWheel > 0.0:
+		fltWheelTurn = fposmod(fltWheelTurn + clampf(fltSpeed * fltDelta / (TAU * fltWheel), -CarController.FLT_WHEEL_STEP, CarController.FLT_WHEEL_STEP), 1.0)
 
 
 ## From its road into its turn, or out of that onto the next road, once it is there.

@@ -102,7 +102,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/kit/ (vehicles from shared parts)
 
-- `vehicle_kit.gd`: puts a vehicle together (`mesh`, or `body` and `wheels` apart for yours) from a recipe: finds each part (yours or the kit's), the body's mounts (`mounts`, `spots`), mirrors the left side, joins it all into one mesh (or gives it piece by piece: `pieces`), measures it (`size`), counts its parts and adds up what they cost (`count_parts`, `cost`).
+- `vehicle_kit.gd`: puts a vehicle together (`mesh`, or `body` and `wheels` apart for yours) from a recipe: finds each part (yours or the kit's), the body's mounts (`mounts`, `spots`), mirrors the left side, joins it all into one mesh (or gives it piece by piece: `pieces`), measures it (`size`), counts its parts and adds up what they cost (`count_parts`, `cost`). Marks the traffic's wheels for `traffic.gdshader` to turn (`_note_wheel`).
 - `vehicle_recipe.gd` with `kit_fitting.gd`: what a recipe says: body, wheels, parts, colours, which controller drives it (`Drive`, `handling`). How fast pizzas cool in it (`fltCooling`). `recipes/*.tres`: the seven striped cars and vans, the hearse, the 30 cyberpunk vehicles, a hoverbike, jetski, microlight, bicycle and motorbike to start from in the editor, and 29 flying craft (`Drive.FLYING`, with `intRole`). Also when it is from (`Era`) and where it drives (`Where`). Yours are saved in `vehicles/`; `bolForSale` puts one in the shop (`PlayerVehicles.load_own`).
 - `editor/vehicle_editor.tscn` (+ `vehicle_editor.gd`): the vehicle editor, F6, not in the game: undo, saving, costs table, Drive (to `vehicle_test.tscn` and back). `editor_view.gd`: its 3D side (picking, dragging, arrows, camera). `editor_panel.gd`: its right-hand side. For flying craft: a role, "Safe to fly", Make one up. `part_pictures.gd`: the parts' little pictures. How to use it: [docs/VEHICLE_EDITOR.md](docs/VEHICLE_EDITOR.md).
 - `kit_library.gd`: all parts (the kit's and yours) by group, which mount a part goes on, the saved vehicles, saving, and which of yours are in the traffic (`in_traffic`).
@@ -139,11 +139,15 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_shore_ways_mesh.gd`: meshes the ramps, stairs and beaches of `city_shore_ways.gd`, and their lamps, with collision.
 - `city_beach_mesh.gd`: the sand of `city_beach.gd` (surface "ground"), its collision, and the lamps along the footpath.
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
+- `city_kiosks.gd` (`CityKiosks`): what stands on the leftover corners where an avenue cuts a block (`LotType.KIOSK`), by size: ventilation plant, a news stand, barber or coffee shop, a row of shops, a restaurant, one police station a district. Only decides (`plan`, `CityCellData.arrKiosks`, while a district is meshed).
+- `city_kiosk_mesh.gd` (`CityKioskMesh`): builds those: walls into "low", the rest into "details" (louvres, windows, awnings, signs in `SignFace` letters, roof plant). Their steam, the patrol car and the room in front are `CityClutter._kiosks`; their sounds `CitySoundSpots.gather`.
 - `city_highway_mesh.gd`: meshes the highways in a district (decks, barriers, lines, lamps, pillars, ramps, interchange links) into the roads, markings, "highway" and collision surfaces.
 - `city_wall_mesh.gd`: meshes the giant walls (sides, walkway, buttresses, towers, gates, extra-wide gates for highways) and the sea wall into the "highway" and collision surfaces; called by `city_highway_mesh.gd`.
 - `city_wall_towers.gd` (`CityWallTowers`): the hollow towers of the walls: the one by a gate with its doorway, ramp and top (`climb`), and the open halls at corners and ends (`hall`). Called by `city_wall_mesh.gd`.
 - `wall_gates.gd` (`WallGates`): the working doors of the walls' gates near you, their signs, the guards, and what they make of you by your standing with their faction (`mood`). Its numbers are in `faction_settings.tres`.
-- `city_sewer_mesh.gd`: meshes the drains into the "sewer" surface (render layer 2, not lit by the Sun) and the trench entrances (walls, ramp, mouth, railings) into "low" and "details", with collision.
+- `city_sewer_mesh.gd`: meshes the drains into the "sewer" surface (render layer 2, not lit by the Sun) and the trench entrances (walls, ramp, mouth, railings) into "low" and "details", with collision. Arched roofs that meet along diagonals where tunnels cross (`_vault`), domed chambers (`_hub`), manhole shafts (`_shaft`; the covers are `CityClutter._manholes`) and the cisterns (`_cistern`).
+- `city_manholes.gd` (`CityManholes`): the manhole you stand at on foot, in the street or down in the drain, and the way through it. Asked by `CityPlayer.manhole_way`; `WalkController.climb_way` climbs. The view from inside the shaft is `CityPlayer._follow_ladder`.
+- `city_cisterns.gd` (`CityCisterns`): the water in the cisterns while a flash flood is on (`NewsFlood`): the ones under the flooded district fill and later empty; `surface` for swimming, the hoverbike and the jetski. Nothing without a flood.
 - `city_subway_mesh.gd`: meshes the subway into the "subway" surface (render layer 2) and collision: tunnels, platform halls, concourse hub and extra interchange rooms with their corridors, stairs (with sealed doorway portals), entrance buildings.
 - `city_trains.gd`: moving subway trains near the camera (built from `CitySubway.train_at`) and riding them (R key, `FlyCamera.bolFrozen`).
 - `city_people_mesh.gd`: buildings in their people's own shape (dwarves, orcs, goblins, the orc nightclub), one function a people, and the parts they are made from (tiers, wedges, fins, tusks); asked first by `CityBuildings.building`.
@@ -196,10 +200,11 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 - `air_traffic.gd`: the hub: how many of each kind there are round you, which roof each starts from, giving out flights, waiting while you stand on a pad, jumps and origin shifts.
 - `air_settings.gd` (+ `air_settings.tres`): how far out, and the kinds (`air_kind.gd`): role, how many, speed, heights, trips, waits.
-- `air_plan.gd`: plans one flight on a worker: a way round the towers, rounded corners, heights, speeds, clear of the other flights. `air_flight.gd`: the finished flight, where a craft is at a moment. `air_craft.gd`: one craft's state.
+- `air_plan.gd`: plans one flight on a worker: a way round the towers, rounded corners, heights, speeds, clear of the other flights; where police and security hover (`_pick_place`), a limo's escorts (`_escorts`). `air_flight.gd`: the finished flight, where a craft is at a moment. `air_craft.gd`: one craft's state.
 - `sky_tops.gd`: how high things are in each 10 m square of a district, gathered at the end of `CityBlockout.build`. `sky_map.gd`: those joined into one map round you, with the pads.
 - `roof_pads.gd`: which flat roofs get a landing pad, and its model; called by `_roof` in `city_buildings.gd`, kept in `CityCellData.arrRoofPads`.
-- `air_draw.gd`: draws them (a MultiMesh per design), their lamps, the couriers' trails, and solid bodies for the nearest.
+- `air_draw.gd`: draws them (a MultiMesh per design), their lamps, the couriers' trails, an ambulance's opening hatch, and solid bodies for the nearest.
+- `air_search.gd` (+ `searchlight.gdshader`): police and private security's searchlights: where each points, what it falls on, the beams and patches, real lights for the nearest.
 
 ### game/air/airports/ (planes and giant cargo ships)
 

@@ -741,6 +741,7 @@ func _make_car(intBand: int, resBand: TrafficBand, intKind: int = -1, bolWilds: 
 	var intLoud: int = TrafficModels.ARR_LOUD.size()
 	objCar.intPaint = intQuiet + randi() % intLoud if objCar.intKind == TrafficModels.Kind.SPORTS else randi() % intQuiet
 	if TrafficModels.has_recipe(objCar.intKind):
+		objCar.fltWheel = VehicleKit.largest_wheel(TrafficModels.recipe(objCar.intKind))
 		objCar.intPaint = intQuiet + intLoud + randi() % TrafficModels.ARR_STRIPED.size()
 	if objCar.intKind == TrafficModels.Kind.POLICE:
 		objCar.intPaint = 1

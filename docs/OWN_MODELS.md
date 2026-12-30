@@ -118,7 +118,8 @@ The placeholder wears its faction's colours; a model of your own is the same for
 
 Origins are on the ground, in the middle. Keep near these sizes: the space cars leave each other, and what you crash into, stay the same.
 The trailer hangs on a pin 1.7 m behind the middle of the cab and 4.7 m in front of its own middle, so leave the cab's back low there.
-Each kind is drawn as one still mesh, many at a time, so wheels don't turn and animations and particles don't show. Every material is one
+Each kind is drawn as one still mesh, many at a time, so the wheels of a whole vehicle of yours don't turn, and animations and particles don't show.
+(On vehicles from the kit they do turn. A wheel part of yours, `kit/wheel_...`, turns in the traffic only where its materials have the names below.) Every material is one
 more thing to draw for each kind, so a few are better than many.
 
 Materials keep their own look, except those with these names, which the game paints and lights (capitals, spaces and numbers don't matter):
@@ -298,7 +299,7 @@ front to its back; the front faces **-Z**. Origins are on the ground in the midd
 | `street/fire_escape` | 4.3 x 4.3 x 1.1 | a wall; one storey, stacked every 3.5 m; origin on the landing's floor |
 | `street/wall_pipe` | 0.2 x 3.0 x 0.2 | a wall; stacked every 3.0 m; origin at its foot |
 | `street/poster_gig`, `street/poster_noodles`, `street/poster_wanted` | about 0.8 x 1.1 x 0.03 | a wall; origin at its middle |
-| `street/parked_saloon`, `street/parked_hatchback`, `street/parked_sports_car`, `street/parked_van` | as the traffic's | half on the kerb. Without a model here they use yours for `traffic/saloon` and so on |
+| `street/parked_saloon`, `street/parked_hatchback`, `street/parked_sports_car`, `street/parked_van`, `street/parked_police` | as the traffic's | half on the kerb. Without a model here they use yours for `traffic/saloon` and so on |
 | `street/headstone`, `street/headstone_cross` | 0.8 x 1.0 x 0.3, 0.7 x 1.4 x 0.4 | rows in a graveyard, some leaning; a slab may lie in front |
 | `street/grave_slab` | 1.0 x 0.3 x 2.0 | in front of a headstone |
 | `street/grave_railing` | 2.5 x 1.7 x 0.05 | on the graveyard's stone wall, end to end; origin on the wall's top |

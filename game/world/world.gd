@@ -681,7 +681,7 @@ func _update_clocks() -> void:
 
 
 ## A lamp on the camera while it is underground (in the drains or a trench), where the city's
-## own light does not reach.
+## own light does not reach, and all the way through a manhole.
 func _update_headlamp(fltDelta: float) -> void:
 	fltLampWait -= fltDelta
 	if fltLampWait > 0.0 or nodHeadlamp == null or nodCamera == null or nodOrigin == null:
@@ -689,7 +689,7 @@ func _update_headlamp(fltDelta: float) -> void:
 	fltLampWait = 0.15
 	var vc3At: Vector3 = nodCamera.global_position
 	var fltGround: float = CityGen.ground_height(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z))
-	nodHeadlamp.visible = vc3At.y < fltGround - 2.5
+	nodHeadlamp.visible = vc3At.y < fltGround - 2.5 or (nodPlayer != null and nodPlayer.fltLadder > 0.0)
 
 
 func _spoil_suit(bolSpoilt: bool) -> void:

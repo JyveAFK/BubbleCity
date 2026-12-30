@@ -14,7 +14,7 @@ const INT_TRIES: int = 16
 const DIC_FITS: Dictionary[String, Dictionary] = {
 	"air_taxi": {
 		"ways": [{"Arm_Front,Arm_Back": "arm_strut,arm_beam", "Tip_Front,Tip_Back": "fan_cowled,fan_open"}, {"Arm_Front,Arm_Mid,Arm_Back": "arm_beam,arm_strut", "Tip_Front,Tip_Mid,Tip_Back": "fan_open,fan_cowled"}, {"Rotor": "rotor_twin,rotor_main", "Rotor_Tail": "rotor_tail"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_leg,gear_foot", "Tailfin_Low": "tailfin_plate,tailfin_swept,", "Marking": "marking_bands,", "Glow": "running_light", "Lamp": "lamp_square,lamp_twin"}},
+		"dress": {"Skid": "gear_skid", "Tailfin_Low": "tailfin_plate,tailfin_swept,", "Marking": "marking_bands,", "Glow": "running_light", "Lamp": "lamp_square,lamp_twin"}},
 	"rocket_frame": {
 		"ways": [{"Main": "rocket_engine", "Lift_Front,Lift_Back": "lift_jet"}],
 		"dress": {"Seat": "seat", "Bars": "handlebars", "Skid": "gear_skid", "Tailfin": ",tailfin_swept,tailfin_plate", "Tailfin_Low": "tailfin_plate,tailfin_swept,", "Marking": "marking_bands,marking_teeth,", "Hardpoint": ",hardpoint", "Lamp": "lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna,"}},
@@ -26,37 +26,37 @@ const DIC_FITS: Dictionary[String, Dictionary] = {
 		"dress": {"Skid": "gear_skid", "Tailfin": ",tailfin_swept", "Tailfin_Low": ",tailfin_plate,tailfin_swept", "Marking": "marking_bands,marking_teeth,", "Hardpoint": "hardpoint", "Lamp": "lamp_twin,lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna,", "Glow": ",running_light"}},
 	"needle": {
 		"ways": [{"Thrust": "thruster_round,thruster_square,thruster_slim", "Lift_Front,Lift_Back": "lift_jet"}, {"Arm": "arm_wing_swept,arm_wing", "Thrust": "thruster_slim,thruster_round", "Lift_Front,Lift_Back": "lift_jet"}, {"Arm": "arm_wing,arm_beam", "Tip": "thruster_slim,fan_cowled", "Main": "rocket_engine", "Lift_Front,Lift_Back": "lift_jet"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_leg,gear_foot", "Tailfin_Low": "tailfin_swept,tailfin_plate,tailfin_tall", "Marking": "marking_bands,", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna,", "Glow": ",running_light"}},
+		"dress": {"Skid": "gear_skid", "Tailfin_Low": "tailfin_swept,tailfin_plate,tailfin_tall", "Marking": "marking_bands,", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna,", "Glow": ",running_light"}},
 	"twin_tail": {
 		"ways": [{"Thrust": "thruster_round,thruster_slim", "Lift_Front,Lift_Back": "lift_jet"}, {"Rotor": "rotor_main,rotor_twin", "Thrust": "thruster_slim,thruster_round"}, {"Arm": "arm_beam,arm_wing", "Tip": "fan_cowled,fan_open,thruster_slim", "Lift_Front,Lift_Back": "lift_jet"}],
 		"dress": {"Skid": "gear_skid", "Tailfin": "tailfin_swept,tailfin_tall,tailfin_plate", "Marking": "marking_bands,", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna,"}},
 	"sky_truck": {
 		"ways": [{"Thrust": "thruster_round,thruster_square", "Lift_Front,Lift_Back": "lift_jet"}, {"Arm": "arm_beam,arm_wing,arm_strut", "Tip": "fan_cowled,thruster_round,fan_open", "Lift_Front,Lift_Back": "lift_jet"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_foot,gear_leg", "Tailfin_Low": ",tailfin_plate,tailfin_tall", "Marking": "marking_bands,marking_hexagon,", "Hardpoint": "hardpoint", "Roof_Front": "lamps_roof,light_bar", "Lamp": "lamp_square,lamp_twin", "Tail": "lamp_tail", "Antenna": "antenna,", "Glow": ",running_light", "Belly": ",cargo_pod"}},
+		"dress": {"Skid": "gear_skid", "Tailfin_Low": ",tailfin_plate,tailfin_tall", "Marking": "marking_bands,marking_hexagon,", "Hardpoint": "hardpoint", "Roof_Front": "lamps_roof,light_bar", "Lamp": "lamp_square,lamp_twin", "Tail": "lamp_tail", "Antenna": "antenna,", "Glow": ",running_light", "Belly": ",cargo_pod"}},
 	"long_lifter": {
 		"ways": [{"Arm": "arm_wing", "Thrust": "thruster_round,thruster_slim", "Lift_Front,Lift_Back": "lift_jet"}, {"Arm": "arm_wing,arm_beam", "Tip": "fan_cowled,thruster_slim,thruster_round", "Lift_Front,Lift_Back": "lift_jet"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_leg,gear_foot", "Tailfin": "tailfin_tall,tailfin_swept", "Tailfin_Low": "tailfin_plate,tailfin_tall", "Marking": "marking_teeth,marking_bands,", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna", "Hatch": "hatch", "Glow": ",running_light"}},
+		"dress": {"Skid": "gear_skid", "Tailfin": "tailfin_tall,tailfin_swept", "Tailfin_Low": "tailfin_plate,tailfin_tall", "Marking": "marking_teeth,marking_bands,", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna", "Hatch": "hatch", "Glow": ",running_light"}},
 	"bubble_lifter": {
 		"ways": [{"Thrust": "thruster_round,thruster_square", "Lift_Front,Lift_Back": "lift_jet"}, {"Arm": "arm_wing,arm_wing_swept,arm_beam", "Tip": "thruster_round,fan_cowled,thruster_slim", "Lift_Front,Lift_Back": "lift_jet"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_foot,gear_leg", "Tailfin_Low": "tailfin_tall,tailfin_swept,tailfin_plate", "Marking": "marking_teeth,marking_bands,", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_twin", "Tail": "lamp_tail", "Antenna": "antenna,", "Glow": ",running_light"}},
+		"dress": {"Skid": "gear_skid", "Tailfin_Low": "tailfin_tall,tailfin_swept,tailfin_plate", "Marking": "marking_teeth,marking_bands,", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_twin", "Tail": "lamp_tail", "Antenna": "antenna,", "Glow": ",running_light"}},
 	"fork_nose": {
 		"ways": [{"Thrust": "thruster_round,thruster_square", "Lift_Front,Lift_Back": "lift_jet"}, {"Arm": "arm_wing_swept,arm_wing", "Tip": "thruster_slim,fan_cowled", "Main": "rocket_engine", "Lift_Front,Lift_Back": "lift_jet"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_foot,gear_leg", "Tailfin": "tailfin_tall,tailfin_swept,", "Marking_Nose": "marking_teeth,", "Marking": ",marking_bands", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna", "Glow": ",running_light"}},
+		"dress": {"Skid": "gear_skid", "Tailfin": "tailfin_tall,tailfin_swept,", "Marking_Nose": "marking_teeth,", "Marking": ",marking_bands", "Hardpoint": "hardpoint", "Lamp": "lamp_round,lamp_square", "Tail": "lamp_tail", "Antenna": "antenna", "Glow": ",running_light"}},
 	"gunship": {
 		"ways": [{"Rotor": "rotor_main,rotor_twin", "Rotor_Tail": "rotor_tail", "Thrust": "thruster_round,thruster_square", "Arm": "arm_wing,arm_beam"}, {"Rotor": "rotor_main,rotor_twin", "Rotor_Tail": "rotor_tail", "Arm": "arm_wing,arm_beam", "Tip": "thruster_round,thruster_slim"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_leg,gear_foot", "Tailfin_Low": "tailfin_plate,tailfin_tall", "Marking": "marking_bands,", "Lamp": "lamp_twin,lamp_round", "Tail": "lamp_tail", "Antenna": ","}},
+		"dress": {"Skid": "gear_skid", "Tailfin_Low": "tailfin_plate,tailfin_tall", "Marking": "marking_bands,", "Lamp": "lamp_twin,lamp_round", "Tail": "lamp_tail", "Antenna": ","}},
 	"air_apc": {
 		"ways": [{"Arm": "arm_beam,arm_wing", "Tip": "fan_cowled"}, {"Arm_Front,Arm_Back": "arm_beam,arm_strut", "Tip_Front,Tip_Back": "fan_cowled,thruster_slim,thruster_round"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_foot,gear_leg", "Tailfin_Low": ",tailfin_plate,tailfin_tall", "Marking": "marking_bands,", "Lamp": "lamp_row,lamp_twin", "Tail": "lamp_tail", "Antenna": "antenna"}},
+		"dress": {"Skid": "gear_skid", "Tailfin_Low": ",tailfin_plate,tailfin_tall", "Marking": "marking_bands,", "Lamp": "lamp_row,lamp_twin", "Tail": "lamp_tail", "Antenna": "antenna"}},
 	"sky_ambulance": {
 		"ways": [{"Rotor": "rotor_main,rotor_twin", "Thrust": "thruster_round,thruster_slim"}, {"Thrust": "thruster_round,thruster_square", "Lift_Front,Lift_Back": "lift_jet"}, {"Arm": "arm_wing,arm_beam", "Tip": "fan_cowled,thruster_round", "Lift_Front,Lift_Back": "lift_jet"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_leg,gear_foot", "Tailfin_Low": "tailfin_plate,tailfin_tall", "Marking": "marking_pulse", "Glow": "running_light", "Hatch": "hatch", "Lamp": "lamp_square,lamp_twin", "Tail": "lamp_tail"}},
+		"dress": {"Skid": "gear_skid", "Tailfin_Low": "tailfin_plate,tailfin_tall", "Marking": "marking_pulse", "Glow": "running_light", "Hatch": "hatch", "Lamp": "lamp_square,lamp_twin", "Tail": "lamp_tail"}},
 	"sky_limo": {
 		"ways": [{"Arm_Front,Arm_Back": "arm_beam,arm_wing", "Tip_Front,Tip_Back": "fan_tucked"}],
 		"dress": {"Skid": "gear_skid", "Tailfin": "tailfin_plate", "Tailfin_Low": ",tailfin_plate,tailfin_swept", "Marking": "marking_hexagon", "Glow": "running_light", "Lamp": "lamp_square,lamp_twin", "Tail": "lamp_tail"}},
 	"skimmer": {
 		"ways": [{"Arm_Front,Arm_Back": "arm_beam,arm_strut", "Tip_Front,Tip_Back": "fan_cowled,fan_tucked"}, {"Thrust": "thruster_round,thruster_square", "Lift_Front,Lift_Back": "lift_jet"}],
-		"dress": {"Gear_Front,Gear_Back": "gear_foot,gear_leg", "Tailfin_Low": "tailfin_plate,tailfin_tall,", "Marking": ",marking_hexagon", "Glow": "running_light,", "Lamp": "lamp_square,lamp_twin", "Tail": "lamp_tail"}},
+		"dress": {"Skid": "gear_skid", "Tailfin_Low": "tailfin_plate,tailfin_tall,", "Marking": ",marking_hexagon", "Glow": "running_light,", "Lamp": "lamp_square,lamp_twin", "Tail": "lamp_tail"}},
 	"airliner": {
 		"ways": [{"Arm": "arm_wing_swept,arm_wing", "Thrust": "thruster_round,thruster_square"}],
 		"dress": {"Gear_Front,Gear_Back": "gear_leg", "Tailfin": "tailfin_tall,tailfin_swept", "Tailfin_Low": "tailfin_tall,tailfin_plate", "Marking": "marking_hexagon,marking_bands,", "Lamp": "lamp_square", "Tail": "lamp_tail"}},

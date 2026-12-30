@@ -20,13 +20,8 @@ strMount = "Lift_Back"
 
 [sub_resource type="Resource" id="Resource_esclk"]
 script = ExtResource("1_5qi48")
-strPart = "gear_leg"
-strMount = "Gear_Front"
-
-[sub_resource type="Resource" id="Resource_v6cgb"]
-script = ExtResource("1_5qi48")
-strPart = "gear_leg"
-strMount = "Gear_Back"
+strPart = "gear_skid"
+strMount = "Skid"
 
 [sub_resource type="Resource" id="Resource_ieqvk"]
 script = ExtResource("1_5qi48")
@@ -61,7 +56,7 @@ strMount = "Tail"
 script = ExtResource("2_cp7o6")
 strName = "jet skimmer"
 strBody = "skimmer"
-arrFittings = Array[ExtResource("1_5qi48")]([SubResource("Resource_1wex0"), SubResource("Resource_xnirh"), SubResource("Resource_f6c3y"), SubResource("Resource_esclk"), SubResource("Resource_v6cgb"), SubResource("Resource_ieqvk"), SubResource("Resource_y8qha"), SubResource("Resource_jja15"), SubResource("Resource_ud402"), SubResource("Resource_7teoy")])
+arrFittings = Array[ExtResource("1_5qi48")]([SubResource("Resource_1wex0"), SubResource("Resource_xnirh"), SubResource("Resource_f6c3y"), SubResource("Resource_esclk"), SubResource("Resource_ieqvk"), SubResource("Resource_y8qha"), SubResource("Resource_jja15"), SubResource("Resource_ud402"), SubResource("Resource_7teoy")])
 intDrive = 6
 intCarries = 120
 intRole = 8

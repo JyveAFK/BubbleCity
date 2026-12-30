@@ -24,6 +24,8 @@ var arrLow: Array[RoofPads.Pad] = []
 var arrTowers: Array[RoofPads.Pad] = []
 ## The pads of skyports.
 var arrPorts: Array[RoofPads.Pad] = []
+## All corporate ones with nothing close by that is much taller, for ambulances and limos. Some are in one of the others too.
+var arrCorporate: Array[RoofPads.Pad] = []
 ## Share of the known squares that are city.
 var fltBuilt: float = 0.0
 
@@ -69,6 +71,8 @@ static func make(arrTops: Array[SkyTops], arrPadsIn: Array[RoofPads.Pad], intMid
 			objOut.arrLow.append(objPad)
 		elif objPad.bolCorporate and fltNear < objPad.fltY + 12.0:
 			objOut.arrTowers.append(objPad)
+		if objPad.bolCorporate and fltNear < objPad.fltY + 12.0:
+			objOut.arrCorporate.append(objPad)
 	return objOut
 
 
@@ -154,7 +158,7 @@ func is_blocked(objFlight: AirFlight, fltFrom: float) -> bool:
 			# Over a pad the square may have the edge of the next building in it.
 			var bolAtPad: bool = false
 			for objPad: RoofPads.Pad in [objFlight.objFrom, objFlight.objTo]:
-				bolAtPad = bolAtPad or (objPad != null and spot(objPad.fltX, objPad.fltZ).distance_to(vc2At) < 3.0)
+				bolAtPad = bolAtPad or (objPad != null and not objPad.bolAir and spot(objPad.fltX, objPad.fltZ).distance_to(vc2At) < 3.0)
 			if not bolAtPad:
 				return true
 	return false

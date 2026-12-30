@@ -185,6 +185,11 @@ data.
 - Lots are cut **on the district grid**, not the block's outline: a block clipped by a
   diagonal still has square lots, and the leftover triangle at the cut becomes a small
   plaza, a kiosk, a car park, a sewer access or a tree.
+- **The leftover corners (as built)** (Alan's idea, 2026-12-30; checked outside Godot, not run in it): what an avenue leaves of a
+  lot (`LotType.KIOSK`) was a plain glowing box. By its size it is now ventilation plant with a steaming stack (under 45 m2, or with no
+  street in front), a news stand, a barber or a coffee shop, or from 150 m2 and 11 m of front a row of shops, a restaurant, or in about two
+  districts of three with one that large, a police station with a car on the pavement outside. Each people's light is the trim's and
+  the signs'. No new materials or shaders; 500 to 2,000 triangles each, nearly all in "details". `CityKiosks`, `CityKioskMesh`.
 - Each lot gets a type from the district's height profile and the block seed: skyscraper,
   mid-rise, gothic, low shop, courtyard, plaza, empty.
 - A lot with no tall building, set back from an arterial and close to an alley, is a
@@ -1119,13 +1124,15 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
 - **Depths shared with the subway** (agreed with that thread): everything sewer is within 8.5 m of
   the surface, but for the cisterns (14.5 m, kept clear of the subway's stairs); subway concourse ceiling 17 m, tunnel crowns 22 m or deeper. The subway's entrance
   stairs (6 by 12 m shafts beside the road) are the only things that pass the sewer level.
-- **Storm drains, second pass** (written 2026-12-29, not run in Godot; the shapes were checked outside it):
+- **Storm drains, second pass** (written 2026-12-29, tested in Godot in the cloud 2026-12-30):
   - *Arched roofs*: up from 2.2 m on the walls to 4 m in the middle (`CitySewer.vault_y`), six flat strips. Every tunnel's
     arch starts and ends at the same heights, so where two cross their roofs meet along straight diagonals. The chambers
     have domes 1.5 m higher, and water across their floors.
   - *Manholes*: a shaft and ladder about every 100 m under every street, clear of junctions, with the cover in the road
     above it (`street/manhole`). On foot, E climbs down or up. With the drains on there are no other covers. The climb goes
-    through the road; there is no real hole, so nothing can fall in.
+    through the road; there is no real hole, so nothing can fall in. The view is from inside the shaft (Jyve, 2026-12-30):
+    over your head looking down on the way down, under your feet looking up on the way up, and behind you again once your
+    head is over the street (`CityPlayer._follow_ladder`, the `FLT_LADDER_*` numbers). Behind you there is only earth.
   - *Cisterns*: under every park with room for one (28 by 16 m at least, 60 by 36 m at most), not by the shore. A hall
     on columns, floor 14.5 m down, with ledges where the tunnels come in and ramps down (1 in 2).
   - *Floods*: in a flash flood the cisterns under that district fill to 5.2 m in 75 s, and empty in 3 minutes after it
@@ -1876,6 +1883,9 @@ without real names or logos.
   Mirror...). Change one in the Inspector, or duplicate it for a new kind of car and add it to "More vehicles" in `traffic_settings.tres`. Any part can
   be your own model, and so can new ones: docs/OWN_MODELS.md. All of a recipe is joined into one mesh while loading, so each kind is
   still drawn in one go. Up to four axles, or two wheels in line; the back wheels can differ from the front ones.
+- **Turning wheels** (Jyve, 2026-12-30): in the traffic `traffic.gdshader` turns the kit's wheels by how far each vehicle has gone (`TrafficCar.fltWheelTurn`), still
+  in one go for each kind. The older box-shaped traffic (saloon, bus, lorry...) has plain black wheels with nothing to see turning, so those stay still. Traffic's and your
+  own wheels turn at most 0.04 of a turn a frame (`CarController.FLT_WHEEL_STEP`): at speed, spokes would otherwise seem to stand still or go backwards, as in films.
 
 ### The cyberpunk vehicles and the era option (as built)
 
@@ -1954,9 +1964,10 @@ Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.
   traffic only needs to keep a number. It takes about 10 ms, 25 ms for a cargo ship.
 - **Safe** (`FlyerCheck`), measured on the real parts, so your own models count too: something lifts it, the same on both sides and near the middle (a plane has wings, a blimp gas); turning blades hit nothing; no two
   large parts share a place; nothing hangs under the landing gear. One that fails is made again, and the plainest of each hull always passes.
+- **Skids, not wheels** (Jyve, 2026-12-30): everything the game makes up lands on skids, but for planes (they need wheels for a runway), skycranes (their long legs stand clear of the container), cargo ships (feet) and blimps. The ready-made ones too. Wheels and feet are still parts in the editor.
 - **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
 - **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
-- **Not yet**: moving searchlights, docking blimps, flying one yourself.
+- **Not yet**: docking blimps, flying one yourself.
 
 ### Everyday craft in the air (as built)
 
@@ -1972,9 +1983,23 @@ Jyve's go 2026-12-30 ("ok, round 2 next then please"); tested in Godot in the cl
 - **Cheap to draw**: one MultiMesh per design with the cars' shader, no shadows, no real lights; the five nearest are solid and push you aside.
 - **Lamps**: red on the left, green on the right, as on real aircraft, and a flashing one on top and under.
 - **Turning blades**: the materials `Blades` and `SideBlades` (OWN_MODELS.md) turn in the shader.
-- **Not yet**: police, private security, ambulances, limos, blimps and skycranes (the next round), sounds, crashes with them, hiring one.
-- **Skimmers** (Jyve, "skimmers landing at the skyport, taking off, and flying over the city"): a fifth kind, 5 of them, over the roofs from one side to the other. Where there is a skyport they land on
+- **Not yet**: blimps and skycranes (the rest of the next round), sounds, crashes with them, hiring one.
+- **Skimmers** (Jyve, "skimmers landing at the skyport, taking off, and flying over the city"): a kind of their own, 5 of them, over the roofs from one side to the other. Where there is a skyport they land on
   its three pads and leave again, on a slant if nothing is in the way, else straight up (`AirKind.Route.PORTS`). They fly with everything else here, so they keep clear of it all.
+
+### Police, private security, ambulances and limos (as built)
+
+Jyve's go 2026-12-30 ("go for the round 3 of builds"); tested in Godot in the cloud. They are four more kinds in `air_settings.tres`; the numbers are Claude's picks.
+
+- **Police** (4) and **private security** (3) patrol: over the roofs to a place, down lower, and hover there for 25 to 60 seconds, swaying a little. Then up, a slow turn, the nose goes down, and only after that do they
+  move off (`fltTiltFirst`, `fltTilt`). They pick streets and squares where they can come down lowest; police go to the news' checkpoints, lockdowns and closed roads first. Weapons are for show.
+- **Searchlights** (`AirSearch`): each sweeps the ground under it, or the way ahead in flight. The beam ends where it falls, on a street, a roof or a wall. It is drawn, not cast; the two nearest are real lights too, but not on phones and
+  the web. Off by day.
+- **Ambulances** (3): white, fast and smooth over the roofs, in from out of town to a corporate pad. The back hatch swings up, light falls out, it shuts again after 20 to 30 seconds and off they go, mostly out of town. The sign is a made-up
+  company's heartbeat, not a red cross, which is protected.
+- **Limos** (4): glossy black, level all the way, from one corporate pad to another (`SkyMap.arrCorporate`), so there are none where there are no such pads. Half of them have two private security craft, 30 m before and behind and 11 m
+  higher, that hover by the pad while it stands there. The three flights are planned together (`AirPlan._escorts`).
+- **Not yet**: patients and stretchers, sounds, weapons that do anything, being chased or searched for.
 
 ### Planes and cargo ships (as built)
 

@@ -25,13 +25,8 @@ strMount = "Tip_Back"
 
 [sub_resource type="Resource" id="Resource_xs0lm"]
 script = ExtResource("1_hwtyq")
-strPart = "gear_leg"
-strMount = "Gear_Front"
-
-[sub_resource type="Resource" id="Resource_vesny"]
-script = ExtResource("1_hwtyq")
-strPart = "gear_leg"
-strMount = "Gear_Back"
+strPart = "gear_skid"
+strMount = "Skid"
 
 [sub_resource type="Resource" id="Resource_yukp8"]
 script = ExtResource("1_hwtyq")
@@ -59,7 +54,7 @@ strMount = "Lamp"
 script = ExtResource("2_84le4")
 strName = "sky taxi"
 strBody = "air_taxi"
-arrFittings = Array[ExtResource("1_hwtyq")]([SubResource("Resource_0hit0"), SubResource("Resource_j6nbp"), SubResource("Resource_3j4b5"), SubResource("Resource_02swd"), SubResource("Resource_xs0lm"), SubResource("Resource_vesny"), SubResource("Resource_yukp8"), SubResource("Resource_trh84"), SubResource("Resource_egf7g"), SubResource("Resource_5aj3s")])
+arrFittings = Array[ExtResource("1_hwtyq")]([SubResource("Resource_0hit0"), SubResource("Resource_j6nbp"), SubResource("Resource_3j4b5"), SubResource("Resource_02swd"), SubResource("Resource_xs0lm"), SubResource("Resource_yukp8"), SubResource("Resource_trh84"), SubResource("Resource_egf7g"), SubResource("Resource_5aj3s")])
 intDrive = 6
 intCarries = 30
 intRole = 0

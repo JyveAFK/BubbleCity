@@ -8,6 +8,8 @@ extends RefCounted
 ## - OVER: the same from edge to edge over the roofs; over open country and mountains it follows the land.
 ## - PORTS: as OVER, now and then up from a skyport's pad or down on one.
 ## - STRAIGHT: one line over the lot.
+## - CORPORATE: as OVER, from pad to pad or from and to the edge. For a limo with an escort, arrEscortFlights has theirs.
+## - PATROL: as OVER, to a place to hover at: over what the news has to do with police, or else where the light has open streets to sweep.
 
 ## Points along the way are this far apart, metres.
 const FLT_POINT: float = 8.0
@@ -26,6 +28,15 @@ const FLT_APART: float = 17.0
 ## Seconds it may wait for others to pass.
 const ARR_WAITS: Array[float] = [0.0, 3.0, 6.0, 10.0, 15.0]
 const FLT_GRAVITY: float = 9.8
+## Where police and private security hover: this far over what is under them if they can, and no closer to each other, metres.
+const FLT_HOVER: float = 48.0
+const FLT_HOVER_APART: float = 130.0
+## How often police go where the news is, if there is any that has to do with them.
+const FLT_TO_NEWS: float = 0.65
+## Escorts: how far over a limo, how far before and behind it, and how near to its pad they go, metres.
+const FLT_ESCORT_OVER: float = 11.0
+const FLT_ESCORT_AWAY: float = 30.0
+const FLT_ESCORT_PAD: float = 16.0
 
 # What it goes by.
 var objMap: SkyMap
@@ -37,6 +48,13 @@ var fltFacing: float = 0.0
 var objBefore: AirFlight = null
 ## The pads it could go to that nobody has taken (SkyMap.arrLow, arrTowers for couriers, arrPorts for skimmers).
 var arrFree: Array[RoofPads.Pad] = []
+## Places in the air that others hover at or are on their way to.
+var arrTaken: Array[RoofPads.Pad] = []
+## Where the news has to do with police: x and z, world metres.
+var arrWatch: Array[Vector2] = []
+## How many escorts it needs a flight for, and where each is now and which way it faces: [world x, world z, height, radians]. Empty: they are new.
+var intEscorts: int = 0
+var arrEscortsAt: Array[Array] = []
 ## Where you are, world metres.
 var fltYouX: float = 0.0
 var fltYouZ: float = 0.0
@@ -51,8 +69,14 @@ var bolUnderWay: bool = false
 # What comes out.
 var objFlight: AirFlight = null
 var fltStart: float = 0.0
+var arrEscortFlights: Array[AirFlight] = []
 
 var _objDice: RandomNumberGenerator = RandomNumberGenerator.new()
+# Of the last flight _flown() worked out: its way, how far along each point is, when it is there, and how high.
+var _pckWay: PackedVector2Array
+var _pckAlong: PackedFloat32Array
+var _pckWhen: PackedFloat32Array
+var _pckHigh: PackedFloat32Array
 
 
 ## On a worker thread.
@@ -63,13 +87,20 @@ func run() -> void:
 		if objTry == null:
 			continue
 		objTry.finish()
+		var arrGroup: Array[AirFlight] = [objTry]
+		if intEscorts > 0:
+			var arrFound: Array[AirFlight] = _escorts(objTry)
+			if arrFound.is_empty():
+				continue
+			arrGroup.append_array(arrFound)
 		for fltWait: float in ARR_WAITS:
 			var fltFrom: float = fltNow + fltWait
 			if bolUnderWay:
 				fltFrom = fltNow - _objDice.randf_range(0.08, 0.75) * objTry.seconds()
-			if _meets_nobody(objTry, fltFrom):
+			if arrGroup.all(func(objOne: AirFlight) -> bool: return _meets_nobody(objOne, fltFrom)):
 				objFlight = objTry
 				fltStart = fltFrom
+				arrEscortFlights = arrGroup.slice(1)
 				return
 			if objBefore != null:
 				break # It is already flying.
@@ -80,18 +111,33 @@ func _meets_nobody(objTry: AirFlight, fltFrom: float) -> bool:
 		var objOther: AirFlight = arrOther[0]
 		var vc3Shift: Vector3 = Vector3(objOther.fltBaseX - objTry.fltBaseX, 0.0, objOther.fltBaseZ - objTry.fltBaseZ)
 		var intShift: int = roundi((fltFrom - float(arrOther[1])) / AirFlight.FLT_STEP)
-		for intI: int in range(maxi(0, -intShift), mini(objTry.pckTrack.size(), objOther.pckTrack.size() - intShift)):
-			var vc3Between: Vector3 = objOther.pckTrack[intI + intShift] + vc3Shift - objTry.pckTrack[intI]
+		# One that hangs in the air at its end is still there afterwards.
+		var intMine: int = objTry.pckTrack.size()
+		var intTheirs: int = objOther.pckTrack.size()
+		var intTo: int = maxi(intMine, intTheirs - intShift) if _stays(objTry) else intMine
+		if not _stays(objOther):
+			intTo = mini(intTo, intTheirs - intShift)
+		for intI: int in range(maxi(0, -intShift), intTo):
+			var vc3Between: Vector3 = objOther.pckTrack[mini(intI + intShift, intTheirs - 1)] + vc3Shift - objTry.pckTrack[mini(intI, intMine - 1)]
 			vc3Between.y *= 2.0
 			if vc3Between.length_squared() < FLT_APART * FLT_APART:
 				return false
 	for objGiant: AirGiant in arrGiants:
 		if objGiant.is_hit_by(objTry, fltFrom, FLT_APART):
 			return false
+	for objPad: RoofPads.Pad in arrTaken:
+		var vc3Pad: Vector3 = Vector3(objPad.fltX - objTry.fltBaseX, objPad.fltY, objPad.fltZ - objTry.fltBaseZ)
+		for vc3P: Vector3 in objTry.pckTrack:
+			if ((vc3P - vc3Pad) * Vector3(1.0, 2.0, 1.0)).length_squared() < FLT_APART * FLT_APART:
+				return false
 	return true
 
 
-# ---------------------------------------------------------------- the three kinds of way
+static func _stays(objOf: AirFlight) -> bool:
+	return objOf.bolHolds or (objOf.objTo != null and objOf.objTo.bolAir)
+
+
+# ---------------------------------------------------------------- the kinds of way
 
 func _roofs() -> AirFlight:
 	if objFrom == null:
@@ -139,19 +185,38 @@ func _pick_pad(vc2A: Vector2) -> RoofPads.Pad:
 	return objBest
 
 
-func _goes_over() -> bool:
-	return resKind.intRoute == AirKind.Route.OVER or resKind.intRoute == AirKind.Route.PORTS
+## Whether it goes over the roofs, and over open country follows the land.
+func _is_over() -> bool:
+	return resKind.intRoute != AirKind.Route.ROOFS and resKind.intRoute != AirKind.Route.STRAIGHT
 
 
 func _over() -> AirFlight:
-	var arrEnds: PackedVector2Array = _edge_to_edge(0.75) if objFrom == null else _from_port()
+	var arrEnds: PackedVector2Array = PackedVector2Array([objMap.spot(objFrom.fltX, objFrom.fltZ)]) if objFrom != null else _edge_to_edge(0.75)
 	if arrEnds.is_empty():
 		return null
 	var vc2A: Vector2 = arrEnds[0]
-	var vc2B: Vector2 = arrEnds[1]
-	var objTo: RoofPads.Pad = _port_ahead(vc2A) if resKind.intRoute == AirKind.Route.PORTS and objFrom == null else null
+	var vc2B: Vector2 = Vector2.ZERO
+	var objTo: RoofPads.Pad = null
+	if resKind.intRoute == AirKind.Route.PATROL:
+		objTo = _pick_place(vc2A)
+		if objTo == null:
+			return null
+	elif resKind.intRoute == AirKind.Route.CORPORATE and (objFrom == null or _objDice.randf() >= resKind.fltAway):
+		objTo = _pick_pad(vc2A)
+	elif resKind.intRoute == AirKind.Route.PORTS and objFrom == null:
+		objTo = _port_ahead(vc2A)
 	if objTo != null:
 		vc2B = objMap.spot(objTo.fltX, objTo.fltZ)
+	elif objFrom == null:
+		if resKind.fltAway <= 0.0 and resKind.intRoute != AirKind.Route.OVER:
+			return null
+		vc2B = arrEnds[1]
+	else:
+		if resKind.fltAway <= 0.0:
+			return null
+		vc2B = _on_edge(vc2A, _objDice.randf() * TAU, objMap.middle(), objMap.middle().x - 30.0)
+		if vc2A.distance_to(vc2B) < 300.0:
+			return null
 	var pckRoofs: PackedFloat32Array = _tops_along(vc2A, vc2B, true)
 	var fltLevel: float = -INF
 	if pckRoofs.size() > 8:
@@ -159,11 +224,15 @@ func _over() -> AirFlight:
 		fltLevel = clampf(pckRoofs[int(float(pckRoofs.size() - 1) * 0.72)] + 20.0, fltGround + resKind.vc2Height.x, fltGround + resKind.vc2Height.y)
 		fltLevel += float(_objDice.randi() % 4) * 9.0
 	for objPad: RoofPads.Pad in [objFrom, objTo]:
-		if objPad != null:
+		if objPad != null and resKind.intRoute == AirKind.Route.PORTS:
 			fltLevel = maxf(fltLevel, objPad.fltY + resKind.vc2Height.x)
 	# On from where it is, it takes a while to climb.
 	if objBefore != null:
 		fltLevel = clampf(fltLevel, objBefore.pckAt[-1].y - 60.0, objBefore.pckAt[-1].y + 60.0)
+	# High enough over the pads, or the place it hovers at, to go straight up from there and straight down.
+	for objPad: RoofPads.Pad in [objFrom, objTo]:
+		if objPad != null:
+			fltLevel = maxf(fltLevel, maxf(objPad.fltY + 8.0, objMap.near(objMap.spot(objPad.fltX, objPad.fltZ)) + FLT_OVER_LARGE + 0.5))
 	for intTry: int in range(3):
 		if objBefore == null and objFrom == null:
 			vc2A = _free_near(vc2A, fltLevel - FLT_OVER_LARGE)
@@ -173,7 +242,7 @@ func _over() -> AirFlight:
 		if not pckWay.is_empty():
 			pckWay = _rounded(_led_in(_spaced(pckWay, FLT_POINT)), fltLevel - FLT_OVER_LARGE, 0 if objBefore == null else 6)
 			var pckHeights: PackedFloat32Array = _over_land(pckWay, fltLevel)
-			if objFrom != null or objTo != null:
+			if resKind.intRoute == AirKind.Route.PORTS and (objFrom != null or objTo != null):
 				# Up and down on a slant, if nothing is in the way of that; else straight up over the pad.
 				for fltSteep: float in [0.35, 0.7]:
 					var objSlant: AirFlight = _flown(pckWay, _slanted(pckHeights, fltSteep, objTo), objTo)
@@ -183,16 +252,6 @@ func _over() -> AirFlight:
 			return objOut if _is_clear(objOut, 4.0) else null
 		fltLevel += 22.0
 	return null
-
-
-## From a skyport's pad to the edge of the map.
-func _from_port() -> PackedVector2Array:
-	var vc2Mid: Vector2 = objMap.middle()
-	var vc2A: Vector2 = objMap.spot(objFrom.fltX, objFrom.fltZ)
-	if objMap.square(vc2A) < 0:
-		return PackedVector2Array()
-	var vc2B: Vector2 = _on_edge(vc2A, _objDice.randf() * TAU, vc2Mid, vc2Mid.x - 30.0)
-	return PackedVector2Array([vc2A, vc2B]) if vc2A.distance_to(vc2B) > 300.0 else PackedVector2Array()
 
 
 ## A free pad of a skyport to go down on, more often than not if there is one and it isn't behind the craft. Else null.
@@ -217,6 +276,156 @@ func _slanted(pckHeights: PackedFloat32Array, fltSteep: float, objTo: RoofPads.P
 			fltY = minf(fltY, objTo.fltY + FLT_LIFT + _climbed(float(pckHeights.size() - 1 - intI) * FLT_POINT) / FLT_STEEP * fltSteep)
 		pckOut.append(fltY)
 	return _evened(pckOut, 3)
+
+
+## Somewhere to hover, a trip away: where the news has to do with police, or else at the one of some places in the city where it can come down
+## lowest, which is a square or a wide street. Null: nowhere.
+func _pick_place(vc2A: Vector2) -> RoofPads.Pad:
+	var vc2You: Vector2 = objMap.spot(fltYouX, fltYouZ)
+	var arrTries: Array[Vector2] = []
+	# Not all of them go there, and one from far away comes nearer each time.
+	if _objDice.randf() < FLT_TO_NEWS:
+		for vc2At: Vector2 in arrWatch:
+			if objMap.wide(objMap.spot(vc2At.x, vc2At.y)) < INF:
+				arrTries.append(objMap.spot(vc2At.x, vc2At.y))
+	var intNews: int = arrTries.size()
+	for intI: int in range(40):
+		arrTries.append(vc2A + Vector2.from_angle(_objDice.randf() * TAU) * _objDice.randf_range(resKind.vc2Trip.x, resKind.vc2Trip.y))
+	var objBest: RoofPads.Pad = null
+	var fltBest: float = INF
+	for intI: int in range(arrTries.size()):
+		var vc2At: Vector2 = arrTries[intI]
+		var bolNews: bool = intI < intNews
+		var fltAround: float = objMap.wide(vc2At)
+		var fltFar: float = vc2At.distance_to(vc2A)
+		if fltAround == INF or fltFar < resKind.vc2Trip.x or fltFar > resKind.vc2Trip.y or not (bolNews or objMap.is_built(vc2At)):
+			continue
+		var objTry: RoofPads.Pad = RoofPads.Pad.new()
+		objTry.bolAir = true
+		objTry.fltX = objMap.base_x() + float(vc2At.x)
+		objTry.fltZ = objMap.base_z() + float(vc2At.y)
+		objTry.fltY = maxf(objMap.top(vc2At) + FLT_HOVER, fltAround + 10.0)
+		var fltScore: float = objTry.fltY * 3.0 + _nearest(vc2At, arrTries.slice(0, intNews) if intNews > 0 else [vc2You]) * (1.0 if intNews > 0 else 0.35) + _objDice.randf() * 150.0 - (1000.0 if bolNews else 0.0)
+		for objOther: RoofPads.Pad in arrTaken:
+			if objMap.spot(objOther.fltX, objOther.fltZ).distance_to(vc2At) < FLT_HOVER_APART:
+				fltScore = INF
+		if fltScore < fltBest:
+			fltBest = fltScore
+			objBest = objTry
+	return objBest
+
+
+static func _nearest(vc2From: Vector2, arrOf: Array) -> float:
+	var fltOut: float = INF
+	for vc2At: Vector2 in arrOf:
+		fltOut = minf(fltOut, vc2At.distance_to(vc2From))
+	return fltOut
+
+
+## The flights of a limo's escorts: the way it goes, higher, one before it and one behind, both well clear of the pads. Where they are now they
+## go straight up or down and across to it. Empty: something is in their way.
+func _escorts(objLimo: AirFlight) -> Array[AirFlight]:
+	var arrAhead: Array[float] = [FLT_ESCORT_AWAY, -FLT_ESCORT_AWAY]
+	var arrOut: Array[AirFlight] = []
+	var arrFrom: Array[Vector3] = []
+	for arrAt: Array in arrEscortsAt:
+		var vc2At: Vector2 = objMap.spot(arrAt[0], arrAt[1])
+		arrFrom.append(Vector3(vc2At.x, arrAt[2], vc2At.y))
+	if arrFrom.size() > 1:
+		# Whoever is nearer goes first.
+		var vc3First: Vector3 = _escort_at(0.0, arrAhead[0])
+		var vc3Second: Vector3 = _escort_at(0.0, arrAhead[1])
+		if arrFrom[0].distance_to(vc3First) + arrFrom[1].distance_to(vc3Second) > arrFrom[0].distance_to(vc3Second) + arrFrom[1].distance_to(vc3First):
+			arrAhead.reverse()
+	for intI: int in range(intEscorts):
+		var objOut: AirFlight = AirFlight.new()
+		objOut.fltBaseX = objLimo.fltBaseX
+		objOut.fltBaseZ = objLimo.fltBaseZ
+		objOut.bolHolds = true
+		var bolNew: bool = intI >= arrFrom.size()
+		var fltJoin: float = 0.0 if bolNew else maxf(9.0, arrFrom[intI].distance_to(_escort_at(0.0, arrAhead[intI])) / 5.0)
+		var fltLong: float = maxf(objLimo.seconds(), fltJoin)
+		var intSteps: int = ceili(fltLong / 0.5)
+		var fltStep: float = fltLong / float(intSteps)
+		var pckAt: PackedVector3Array = PackedVector3Array()
+		for intK: int in range(intSteps + 1):
+			var fltTime: float = float(intK) * fltStep
+			var vc3At: Vector3 = _escort_at(_gone(fltTime), arrAhead[intI])
+			if fltTime < fltJoin:
+				var vc3Was: Vector3 = arrFrom[intI]
+				var fltPart: float = fltTime / fltJoin
+				var fltTop: float = maxf(vc3Was.y, vc3At.y)
+				var fltAcross: float = smoothstep(0.25, 0.85, fltPart)
+				vc3At = Vector3(lerpf(vc3Was.x, vc3At.x, fltAcross), lerpf(lerpf(vc3Was.y, fltTop, smoothstep(0.0, 0.35, fltPart)), vc3At.y, smoothstep(0.7, 1.0, fltPart)),
+					lerpf(vc3Was.z, vc3At.z, fltAcross))
+			pckAt.append(vc3At)
+		_face(objOut, pckAt, fltStep, NAN if bolNew else float(arrEscortsAt[intI][3]))
+		if not _is_clear(objOut, 4.0):
+			return []
+		objOut.finish()
+		arrOut.append(objOut)
+	return arrOut
+
+
+## Fills a flight from places alone: it faces the way it goes, turning no quicker than it can, its nose down as it gathers speed.
+func _face(objOut: AirFlight, pckAt: PackedVector3Array, fltStep: float, fltFacingNow: float) -> void:
+	var fltYaw: float = fltFacingNow
+	var vc3Turn: Vector3 = Vector3.ZERO
+	var fltTurned: float = 0.0
+	for intI: int in range(pckAt.size()):
+		var intA: int = maxi(intI - 1, 0)
+		var intB: int = mini(intI + 1, pckAt.size() - 1)
+		var vc2Goes: Vector2 = Vector2(pckAt[intB].x - pckAt[intA].x, pckAt[intB].z - pckAt[intA].z) / (fltStep * float(intB - intA))
+		var fltFast: float = vc2Goes.length()
+		var fltGain: float = 0.0
+		if intI > 0 and intI < pckAt.size() - 1:
+			var vc3Gain: Vector3 = (pckAt[intB] + pckAt[intA] - pckAt[intI] * 2.0) / (fltStep * fltStep)
+			fltGain = Vector2(vc3Gain.x, vc3Gain.z).dot(vc2Goes) / maxf(fltFast, 1.0)
+		if is_nan(fltYaw):
+			fltYaw = _way_at_start()
+		if fltFast > 1.5:
+			var fltWant: float = clampf(angle_difference(fltYaw, _turned(vc2Goes)) * 0.8, -0.6, 0.6)
+			fltTurned = move_toward(fltTurned, fltWant, 0.5 * fltStep)
+		else:
+			fltTurned = move_toward(fltTurned, 0.0, 0.5 * fltStep)
+		fltYaw += fltTurned * fltStep
+		var vc3Want: Vector3 = Vector3(clampf(-atan(fltGain / FLT_GRAVITY) * 1.6 - fltFast * 0.004, -0.35, 0.35), 0.0, clampf(atan(fltFast * fltTurned / FLT_GRAVITY), -0.4, 0.4))
+		vc3Turn = vc3Turn.lerp(vc3Want, 1.0 - exp(-fltStep * 1.6))
+		objOut.add(float(intI) * fltStep, pckAt[intI], Vector3(vc3Turn.x, fltYaw, vc3Turn.z))
+
+
+func _way_at_start() -> float:
+	return _turned(_pckWay[2] - _pckWay[0])
+
+
+## How far along its way that flight is at a moment, metres.
+func _gone(fltTime: float) -> float:
+	if fltTime <= _pckWhen[0]:
+		return 0.0
+	var intI: int = clampi(_pckWhen.bsearch(fltTime, false) - 1, 0, _pckWhen.size() - 2)
+	return lerpf(_pckAlong[intI], _pckAlong[intI + 1], clampf((fltTime - _pckWhen[intI]) / maxf(_pckWhen[intI + 1] - _pckWhen[intI], 0.001), 0.0, 1.0))
+
+
+## Where an escort is, fltAhead before the limo, once that is fltGone along its way. Near the ends it waits, and gently sets off and stops.
+func _escort_at(fltGone: float, fltAhead: float) -> Vector3:
+	var fltLast: float = _pckAlong[-1] - FLT_ESCORT_PAD
+	# The one behind doesn't go right to where the one before it stops.
+	var fltMost: float = fltLast if fltAhead > 0.0 else fltLast - FLT_ESCORT_AWAY
+	var fltLeast: float = FLT_ESCORT_PAD + FLT_ESCORT_AWAY if fltAhead > 0.0 else FLT_ESCORT_PAD
+	var fltAt: float = fltLeast + _eased(fltGone + fltAhead - fltLeast)
+	fltAt = fltMost - _eased(fltMost - fltAt)
+	var intI: int = clampi(_pckAlong.bsearch(fltAt, false) - 1, 0, _pckAlong.size() - 2)
+	var fltPart: float = clampf((fltAt - _pckAlong[intI]) / maxf(_pckAlong[intI + 1] - _pckAlong[intI], 0.001), 0.0, 1.0)
+	var vc2At: Vector2 = _pckWay[intI].lerp(_pckWay[intI + 1], fltPart)
+	return Vector3(vc2At.x, lerpf(_pckHigh[intI], _pckHigh[intI + 1], fltPart) + FLT_ESCORT_OVER, vc2At.y)
+
+
+## Nothing below 0 and the same above, but for a smooth bend between.
+static func _eased(fltIn: float) -> float:
+	const FLT_BEND_LONG: float = 15.0
+	if fltIn >= FLT_BEND_LONG:
+		return fltIn
+	return 0.0 if fltIn <= -FLT_BEND_LONG else (fltIn + FLT_BEND_LONG) ** 2 / (4.0 * FLT_BEND_LONG)
 
 
 func _straight() -> AirFlight:
@@ -290,7 +499,7 @@ func _edge_to_edge(fltShare: float) -> PackedVector2Array:
 	if objBefore != null:
 		vc2A = objMap.spot(objBefore.fltBaseX + objBefore.pckAt[-1].x, objBefore.fltBaseZ + objBefore.pckAt[-1].z)
 		fltWay = _way_of(objBefore.pckTurn[-1].y).angle()
-		if _goes_over():
+		if _is_over():
 			# Back towards you, if it can without turning hard.
 			fltWay += clampf(angle_difference(fltWay, (vc2Mid - vc2A).angle()), -0.6, 0.6) + _objDice.randf_range(-0.15, 0.15)
 	else:
@@ -438,7 +647,7 @@ func _led_in(pckWay: PackedVector2Array) -> PackedVector2Array:
 func _rounded(pckWay: PackedVector2Array, fltLimit: float, intKeep: int) -> PackedVector2Array:
 	# Larger craft are in no hurry to turn. Made too wide, a bend can end up on the wrong side of a tower: then less wide.
 	var arrTries: Array[Array] = [[60, 35, 20, 12, 7, 4, 2, 1], [14, 9, 6, 4, 2, 1, 1], [5, 3, 2, 1], [1]]
-	for intTry: int in range(0 if _goes_over() else 1, arrTries.size()):
+	for intTry: int in range(0 if _is_over() else 1, arrTries.size()):
 		var pckOut: PackedVector2Array = pckWay.duplicate()
 		for intReach: int in arrTries[intTry]:
 			_ease(pckOut, fltLimit, intKeep, intReach, 7, false)
@@ -471,7 +680,7 @@ func _is_free(vc2At: Vector2, fltLimit: float, bolTight: bool) -> bool:
 		return false
 	if objMap.pckNear[intSquare] < fltLimit:
 		return true
-	if _goes_over() and objMap.pckBuilt[intSquare] == 0 and objMap.pckNear[intSquare] < INF:
+	if _is_over() and objMap.pckBuilt[intSquare] == 0 and objMap.pckNear[intSquare] < INF:
 		return true
 	return bolTight and _highest_round(vc2At) < fltLimit
 
@@ -532,7 +741,7 @@ func _is_clear(objOut: AirFlight, fltOver: float) -> bool:
 		var vc2P: Vector2 = Vector2(vc3P.x, vc3P.z)
 		var bolAtPad: bool = false
 		for objPad: RoofPads.Pad in [objOut.objFrom, objOut.objTo]:
-			bolAtPad = bolAtPad or (objPad != null and objMap.spot(objPad.fltX, objPad.fltZ).distance_to(vc2P) < 3.0)
+			bolAtPad = bolAtPad or (objPad != null and not objPad.bolAir and objMap.spot(objPad.fltX, objPad.fltZ).distance_to(vc2P) < 3.0)
 		if not bolAtPad and vc3P.y < _highest_round(vc2P) + fltOver:
 			return false
 	return true
@@ -602,13 +811,14 @@ func _flown(pckWay: PackedVector2Array, pckHeights: PackedFloat32Array, objTo: R
 		var intB: int = mini(intI + 1, intCount - 1)
 		var fltTook: float = maxf(pckTimes[intB] - pckTimes[intA], 0.05)
 		var fltRate: float = (pckYaw[intB] - pckYaw[intA]) / fltTook
-		pckLean.append(clampf(atan(pckSpeed[intI] * fltRate / FLT_GRAVITY) * 1.15, -0.8, 0.8))
+		pckLean.append(clampf(atan(pckSpeed[intI] * fltRate / FLT_GRAVITY) * resKind.fltLean, -0.8, 0.8))
 		var fltSlope: float = (pckHeights[intB] - pckHeights[intA]) / maxf(pckLong[intI] + pckLong[intB], 0.1)
 		var fltGain: float = (pckSpeed[intB] - pckSpeed[intA]) / fltTook
-		pckTip.append(clampf(atan(fltSlope) * 0.75 - atan(fltGain / FLT_GRAVITY) * (0.7 if resKind.intRoute != AirKind.Route.STRAIGHT else 0.1), -0.4, 0.5))
+		pckTip.append(clampf(atan(fltSlope) * 0.75 - atan(fltGain / FLT_GRAVITY) * resKind.fltTilt, -0.4, 0.5))
 	if objFrom != null:
 		pckLean[0] = 0.0
-		pckTip[0] = 0.0
+		# One that tilts before it moves off starts as it will be when it has.
+		pckTip[0] = 0.0 if resKind.fltTiltFirst <= 0.0 else clampf(-atan(resKind.fltAccel / FLT_GRAVITY) * resKind.fltTilt, -0.4, 0.0)
 	if objTo != null:
 		pckLean[-1] = 0.0
 		pckTip[-1] = 0.0
@@ -620,6 +830,18 @@ func _flown(pckWay: PackedVector2Array, pckHeights: PackedFloat32Array, objTo: R
 	var fltOff: float = 0.0
 	if objFrom != null:
 		fltOff = _lift(objOut, 0.0, pckWay[0], objFrom.fltY, pckHeights[0], pckYaw[0] + angle_difference(pckYaw[0], fltFacing), pckYaw[0])
+		if resKind.fltTiltFirst > 0.0:
+			for intK: int in range(1, 7):
+				var fltPart: float = float(intK) / 6.0
+				objOut.add(fltOff + resKind.fltTiltFirst * fltPart, Vector3(pckWay[0].x, pckHeights[0], pckWay[0].y), Vector3(pckTip[0] * smoothstep(0.0, 1.0, fltPart), pckYaw[0], 0.0))
+			fltOff += resKind.fltTiltFirst
+	_pckWay = pckWay
+	_pckHigh = pckHeights
+	_pckAlong = PackedFloat32Array()
+	_pckWhen = PackedFloat32Array()
+	for intI: int in range(intCount):
+		_pckAlong.append(0.0 if intI == 0 else _pckAlong[intI - 1] + pckLong[intI])
+		_pckWhen.append(fltOff + pckTimes[intI])
 	for intI: int in range(intCount):
 		if intI > 0 or objFrom == null:
 			objOut.add(fltOff + pckTimes[intI], Vector3(pckWay[intI].x, pckHeights[intI], pckWay[intI].y), Vector3(pckTip[intI], pckYaw[intI], pckLean[intI]))
@@ -634,7 +856,7 @@ func _lift(objOut: AirFlight, fltFrom: float, vc2At: Vector2, fltY0: float, fltY
 	var fltUp: float = maxf(absf(fltY1 - fltY0) * 1.6 / resKind.fltClimb, 1.5)
 	# It starts to turn before it is quite at its height, and takes as long as it needs.
 	var fltTurnFrom: float = fltUp * 0.62
-	var fltTurning: float = maxf(absf(fltYaw1 - fltYaw0) * 1.5 / 1.1, 0.8)
+	var fltTurning: float = maxf(absf(fltYaw1 - fltYaw0) * 1.5 / resKind.fltTurning, 0.8)
 	var fltAll: float = maxf(fltUp, fltTurnFrom + fltTurning) if fltYaw0 != fltYaw1 else fltUp
 	var intSteps: int = ceili(fltAll / 0.4)
 	for intI: int in range(1 if fltFrom > 0.0 else 0, intSteps + 1):
