@@ -110,6 +110,15 @@ static func slider(fltValue: float, fltMin: float, fltMax: float, fltStep: float
 	return nodSlider
 
 
+## A box to tick, calling cbOnToggle(on).
+static func check(strText: String, bolOn: bool, cbOnToggle: Callable) -> CheckBox:
+	var nodCheck: CheckBox = CheckBox.new()
+	nodCheck.text = strText
+	nodCheck.button_pressed = bolOn
+	nodCheck.toggled.connect(cbOnToggle)
+	return nodCheck
+
+
 ## Words that matter less, breaking where they need to.
 static func soft(strText: String, intSize: int = 17) -> Label:
 	var nodLabel: Label = text(strText, intSize)

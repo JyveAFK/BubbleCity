@@ -94,7 +94,7 @@ area to `user://city_map.png` from the same layout (see the script's header for 
 | `game/city/overrides/` | `CityCellOverride`, `CityBlockOverride`, `CityWaterOverride`, `CityOverrideProvider` |
 | `game/city/city_gen.gd` | `CityGen`: the one place the game asks about the city (ground height, overrides from scripts) |
 | `game/settings/` | `GameSettings` (saved options, seed, time, region), `CityControls` (input actions) |
-| `game/ui/` | `Ui` helpers, `TitleMenu`, `NewGameMenu`, `MapsMenu`, `RegionPicture`, `OptionsMenu`, `PauseMenu`, `ConfirmPopup`, `LoadingCover`, `TeleportPopup` |
+| `game/ui/` | `Ui` helpers, `TitleMenu`, `NewGameMenu`, `MapsMenu`, `RegionPicture`, `TabbedCard`, `OptionsMenu`, `PauseMenu`, `ConfirmPopup`, `LoadingCover`, `TeleportPopup` |
 | `tools/city_map.gd` | The PNG map tool |
 
 ## Coding rules
