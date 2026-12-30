@@ -78,7 +78,8 @@ func open_tab(intTab: int) -> void:
 	intOpen = intTab
 	for intI: int in arrPages.size():
 		arrPages[intI].visible = intI == intTab
-	arrTabs[intTab].set_pressed_no_signal(true)
+		# Without a signal the group doesn't let go of the last one, so every tab is set (LB and RB come this way).
+		arrTabs[intI].set_pressed_no_signal(intI == intTab)
 
 
 func go_back() -> void:
