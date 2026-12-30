@@ -26,6 +26,7 @@ Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night m
 - **Never run a build** (this includes headless or editor checks) unless Jyve explicitly OKs it. Code is written unrun; the first open in Godot is its first test. `gdparse` (gdtoolkit, from pip) is allowed for syntax checks.
 - All work goes up as a PR to BubbleCity. Jyve approves before anything merges to main. Never merge directly.
 - Code style: datatype prefixes from VehicleControllers (`flt`, `bol`, `int`, `vc3`...) plus explicit types, e.g. `var intHealth: int = 100`. Never use `:=` or inferred declarations. SolarPunkGlider and NoisyTerrain use `:=`, so convert when copying.
+- No GDScript warnings in a PR (Jyve, 2026-12-30): run `tools/check_warnings.gd` first (how: CLAUDE.md). It only loads the scripts, so it needs no separate OK.
 - Districts are never hand-built. Override only by values (block size, height, type) in the inspector or scripts, plus a height texture that raises building heights.
 - Build the city flat first. Terrain is M4, after streets and buildings are settled; code asks one `ground_height(x, z)` which is 0 for now.
 

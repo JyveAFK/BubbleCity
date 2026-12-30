@@ -95,7 +95,11 @@ func _make_line(nodColumn: VBoxContainer, dicRow: Dictionary) -> void:
 			nodControl = nodPick
 		MissionFields.Kind.NUMBER:
 			var nodSpin: SpinBox = EditorPanel.spin(dicRow["from"], dicRow["to"], dicRow["by"], dicRow["unit"])
-			nodSpin.value_changed.connect(func(fltValue: float) -> void: _set_to(strKey, roundi(fltValue) if resMission.get(strKey) is int else fltValue))
+			nodSpin.value_changed.connect(func(fltValue: float) -> void:
+				if resMission.get(strKey) is int:
+					_set_to(strKey, roundi(fltValue))
+				else:
+					_set_to(strKey, fltValue))
 			cbFill = func(resNow: Mission) -> void: nodSpin.value = resNow.get(strKey)
 			nodControl = nodSpin
 		MissionFields.Kind.RANGE:
