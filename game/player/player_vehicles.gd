@@ -157,9 +157,10 @@ static func _row(intMode: int) -> Dictionary:
 	return dicLent if intMode == CityPlayer.Mode.LENT else ARR_ROWS[_index(intMode)]
 
 
-## Whether one from the vehicle editor can be lent, or sold: those for the water and the air have only the game's own.
+## Whether one from the vehicle editor can be lent, or sold: those for the water and the microlight have only the game's own,
+## and nobody drives a flying craft.
 static func can_lend(resRecipe: VehicleRecipe) -> bool:
-	return resRecipe != null and resRecipe.intDrive != VehicleRecipe.Drive.JETSKI and resRecipe.intDrive != VehicleRecipe.Drive.MICROLIGHT
+	return resRecipe != null and not [VehicleRecipe.Drive.JETSKI, VehicleRecipe.Drive.MICROLIGHT, VehicleRecipe.Drive.FLYING].has(resRecipe.intDrive)
 
 
 ## Takes up the one that is lent, or null. By way of CityPlayer.lend(), which lets the last one's body go.

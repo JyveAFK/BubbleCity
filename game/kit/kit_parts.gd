@@ -249,7 +249,8 @@ static func make(strPart: String) -> ArrayMesh:
 			tube(objTool, Vector3(0.0, 0.32, -0.45), 0.035, 0.035, 0.7, TrafficModels.COL_TRIM)
 			box(objTool, Vector3(0.22, 0.36, -0.14), Vector3(0.07, 0.07, 0.02), TrafficModels.COL_TAIL, TrafficModels.Part.BLIND)
 		_:
-			return null
+			if not KitFlyerParts.build(objTool, strPart):
+				return null
 	objTool.generate_normals()
 	return objTool.commit()
 

@@ -10,15 +10,24 @@ const STR_YOURS: String = "res://game/kit/vehicles/"
 const STR_OTHERS: String = "Others"
 ## The groups in the editor's list, by how a part's name starts. Your own fit in by the same names.
 const DIC_GROUPS: Dictionary[String, String] = {
+	"gear": "Legs and skids", "rotor": "Fans and rotors", "fan": "Fans and rotors", "thruster": "Thrusters", "rocket": "Thrusters", "lift": "Thrusters", "arm": "Arms, wings and tails", "tailfin": "Arms, wings and tails",
+	"hardpoint": "Mounting points and weapons", "gun": "Mounting points and weapons", "missile": "Mounting points and weapons", "cargo": "Cargo and markings", "container": "Cargo and markings", "crane": "Cargo and markings",
+	"hatch": "Cargo and markings", "marking": "Cargo and markings", "searchlight": "Lights", "running": "Lights",
 	"body_": "Bodies", "wheel": "Wheels", "engine": "Engines", "exhaust": "Engines", "stacks": "Engines", "tank": "Engines", "propeller": "Engines", "hover": "Engines",
 	"lamp": "Lights", "light": "Lights", "indicator": "Lights", "glow": "Lights", "beacons": "Lights", "rack": "Racks and roof", "slats": "Racks and roof", "porthole": "Racks and roof",
 	"antenna": "Racks and roof", "cases": "Racks and roof", "jerrycans": "Racks and roof", "spare": "Racks and roof", "roll": "Racks and roof", "turret": "Racks and roof",
 	"wing": "Wings and scoops", "scoop": "Wings and scoops", "sail": "Wings and scoops", "fin": "Wings and scoops", "bull": "Front and back", "bumper": "Front and back", "fairing": "Front and back", "cowl": "Front and back",
 	"mirror": "Front and back", "seat": "Seats and bars", "saddle": "Seats and bars", "handlebars": "Seats and bars",
 }
-const STR_GROUPS: Array[String] = ["Bodies", "Wheels", "Engines", "Lights", "Racks and roof", "Wings and scoops", "Front and back", "Seats and bars", STR_OTHERS]
+const STR_HULLS: String = "Flying hulls"
+## The ones for flying craft: first in the list when that is what is being made.
+const STR_FLYING: Array[String] = [STR_HULLS, "Fans and rotors", "Thrusters", "Arms, wings and tails", "Legs and skids", "Mounting points and weapons", "Cargo and markings"]
+const STR_GROUPS: Array[String] = ["Bodies", "Wheels", "Engines", "Lights", "Racks and roof", "Wings and scoops", "Front and back", "Seats and bars", STR_HULLS, "Fans and rotors", "Thrusters", "Arms, wings and tails", "Legs and skids", "Mounting points and weapons", "Cargo and markings", STR_OTHERS]
 ## The mounts a new part goes on, by how its name starts: the first the body has that is still empty.
 const DIC_MOUNTS: Dictionary[String, String] = {
+	"gear_skid": "Skid", "gear": "Gear_Back,Gear_Front", "rotor_tail": "Rotor_Tail", "rotor": "Rotor", "fan": "Tip,Tip_Front,Tip_Back,Tip_Mid", "thruster_slim": "Tip,Thrust,Tip_Front,Tip_Back,Tip_Mid", "thruster": "Thrust,Tip", "rocket": "Main", "lift": "Lift_Front,Lift_Back",
+	"arm": "Arm,Arm_Front,Arm_Back,Arm_Mid", "tailfin": "Tailfin,Tailfin_Low", "hardpoint": "Hardpoint", "gun_chin": "Chin", "gun": "Hardpoint", "missile": "Hardpoint", "searchlight": "Search,Belly", "running": "Glow", "hatch": "Hatch", "marking": "Marking",
+	"container": "Cargo", "cargo_stack": "Cargo_1,Cargo_2,Cargo_3", "cargo": "Belly", "crane": "Belly",
 	"antenna": "Antenna,Roof", "beacons": "Roof,Roof_Front", "bull": "Bumper_Front", "cases": "Rack,Bed", "fin": "Fin,Wing", "jerrycans": "Bed,Rack", "lamps_roof": "Roof_Front,Nose",
 	"roll": "Cage", "spare": "Bed,Rack", "stacks": "Exhaust", "tank_big": "Tank", "tank": "Side", "turret": "Roof", "engine_turbine": "Side,Engine",
 	"bumper": "Bumper_Front,Bumper_Back", "engine": "Engine", "exhaust": "Exhaust,Side", "propeller": "Propeller", "hover": "Pad_Front,Pad_Back",
@@ -57,10 +66,16 @@ static func all_parts() -> PackedStringArray:
 
 
 static func group_of(strPart: String) -> String:
+	if KitFlyer.has(strPart.trim_prefix(VehicleKit.STR_BODY)):
+		return STR_HULLS
 	for strStart: String in DIC_GROUPS:
 		if strPart.begins_with(strStart):
 			return DIC_GROUPS[strStart]
 	return STR_OTHERS
+
+
+static func is_body(strPart: String) -> bool:
+	return strPart.begins_with(VehicleKit.STR_BODY)
 
 
 ## "scoop_hood" as "Scoop hood", and "body_coupe" as "Coupe".

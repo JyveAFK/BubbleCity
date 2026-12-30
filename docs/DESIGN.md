@@ -285,8 +285,16 @@ made in Godot 4.5.1, so check it in 4.8 when it arrives). What the city uses fro
 
 **As built (2026-12-23).** Rather than cuttings per road, the hills themselves are cut back to
 a single limit (`fltRoadGradeMax`, 8%), so arterials are not held to 5%. Buildings on lots that
-rise more than 1.2 m step up in up to four terraces; plazas and courtyards still slope. The far
+rise more than 1.2 m step up in up to four terraces; courtyards still slope. The far
 ground is `CityFarGround`'s own coarse mesh, not the `NoiseTerrain` node.
+
+**Terraced plazas (as built, 2026-12-30).** A plaza that rises 0.6 m or more is level terraces, about
+1.2 m apart in height and at least 6 m deep, square to one of its edges where the slope allows
+(`world/city_plaza_mesh.gd`). Each stands on the block's slab, as high as the highest ground under it,
+so it is flush with the pavement uphill and has a wall downhill, with a 0.45 m wall on top where the
+drop is that much. Steps are cut back into the higher terrace, with a ramp (1 in 7, up to about 1 in 4
+where it is tight) beside them if there is room, and lamps at their heads. Plazas under 80 square
+metres, partly in water, or with something else on them (a landmark, a highway) still slope.
 
 **Sewer.** Depths are measured from the street above.
 
@@ -1856,6 +1864,21 @@ Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDIT
   `CityPlayer.vehicles()`. Those numbers move as you make more, so a saved game also keeps their files, and `CourierKit._renumbered` and
   `VehicleWear.restore` go by those. One that was bought stays yours when it is no longer for sale, and is remembered while its file is gone.
 - **Not yet**: motorbikes in the traffic, picking the stripes of your own vehicles in the shop.
+
+### Flying craft (as built)
+
+Jyve's go 2026-12-30 ("start round 1"); tested in Godot in the cloud. The parts, the editor and the game's own combinations only: nothing flies over the city yet. Look: cyberpunk and Shadowrun, from
+Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.md](VEHICLE_EDITOR.md) "Flying craft".
+
+- **Made from the vehicle kit**: 19 hulls (`KitFlyer`) and 39 parts (`KitFlyerParts`), all swappable. A recipe driven as `FLYING` has a **role** (`FlyerRoles`), which says where it flies,
+  which hulls it may have and whether it may show weapons (police and private security only; the rest have empty mounting points).
+- **The game's own** (`FlyerMaker.make(role, number)`): a hull for the role, one of that hull's ways to fly, then the rest from what fits, and colours. The same number always gives the same craft, so the
+  traffic only needs to keep a number. It takes about 10 ms, 25 ms for a cargo ship.
+- **Safe** (`FlyerCheck`), measured on the real parts, so your own models count too: something lifts it, the same on both sides and near the middle (a plane has wings, a blimp gas); turning blades hit nothing; no two
+  large parts share a place; nothing hangs under the landing gear. One that fails is made again, and the plainest of each hull always passes.
+- **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
+- **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
+- **Not yet**: the traffic in the air, roof pads, turning blades, moving searchlights, docking blimps, flying one yourself.
 
 ### Crashes, garages and factions (as built)
 
