@@ -181,6 +181,11 @@ enum RouteKind { NONE, HIGHWAY, WALL }
 ## Share of the service stations and villages near mountains that have a single-lane road up to
 ## a lone farm, cabin, chapel, radio mast or observatory. 0: none.
 @export_range(0.0, 1.0, 0.01) var fltMountainRoads: float = 0.5
+## Roads out in the country (CityCountryRoads): between villages, to the nearest service station, gate or edge of the
+## city, and tracks to the farms. A highway with no service station gets one where a village has none near.
+@export var bolCountryRoads: bool = true
+## Fields with crops, hedges, fences and gates in the farmland, and by the villages of the plains (CityFields).
+@export var bolFields: bool = true
 
 ## Share of districts with a garage (CityGarages: fuel pumps in front, a repair bay behind), besides the
 ## one in every district with a pizza shop. Fewer do: it needs a block side with room. 0: only those.

@@ -87,10 +87,13 @@ static func build(objData: CityCellData) -> Dictionary:
 		CityBuildings.cables(objData, dicBuilders["cables"])
 		CityBuildings.piers(objData, dicBuilders["low"], dicBuilders["tall"], dicBuilders["details"], dicBuilders["collision"])
 	else:
+		objData.objFields = CityFields.of_cell(objData, CityGen.objLayout)
 		_build_ground(objData, dicBuilders["ground"], dicBuilders["collision"])
 		_build_mountain_lakes(objData, dicBuilders["water"])
 		CityStreets.build_bridges(objData, dicBuilders)
 		CityBuildings.rural(objData, dicBuilders["village"], dicBuilders["roads"], dicBuilders["collision"])
+		CityFieldsMesh.build(objData, dicBuilders)
+		CityFieldsMesh.villages(objData, dicBuilders["details"], dicBuilders["collision"])
 	CityBeachMesh.build(objData, dicBuilders)
 	CityHighwayMesh.build(objData, dicBuilders)
 	CitySewerMesh.build(objData, dicBuilders)
@@ -102,6 +105,7 @@ static func build(objData: CityCellData) -> Dictionary:
 	CityClutter.build(objData, dicBuilders["details"], objSolid)
 	objData.pckStreetSolid = objSolid.pckVerts
 	CityClutter.sort_out(objData, objInstances)
+	objData.objFields = null
 	var dicOut: Dictionary = {}
 	for strName: String in STR_SURFACES:
 		if dicBuilders[strName].is_empty():
@@ -145,8 +149,11 @@ static func _build_ground(objData: CityCellData, objOut: CityMeshBuilder, objCol
 		if not bolInside:
 			# Squares on the outline are clipped to it, so they meet the next cell exactly.
 			pckSquare = CityGeom.clip_convex(pckSquare, objData.pckPolygon)
-		objOut.flat(pckSquare, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)],
-			Vector2.ZERO if intBand == CityRegion.Band.WATER else VC2_UV_DRY)
+		if objData.objFields != null and intBand != CityRegion.Band.WATER:
+			CityFieldsMesh.ground(objData.objFields, pckSquare, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)], objOut)
+		else:
+			objOut.flat(pckSquare, fltY, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)],
+				Vector2.ZERO if intBand == CityRegion.Band.WATER else VC2_UV_DRY)
 		if intBand != CityRegion.Band.WATER:
 			objCol.flat(pckSquare, fltY, Color.WHITE)
 
@@ -177,7 +184,10 @@ static func _build_coast(objData: CityCellData, objOut: CityMeshBuilder, objCol:
 	objOut.flat(objData.pckPolygon, objData.fltWaterLevel, COL_BANDS[CityRegion.Band.WATER])
 	for intI: int in range(objData.arrLandPieces.size()):
 		var intBand: int = objData.pckLandBands[intI] if intI < objData.pckLandBands.size() else CityRegion.Band.PLAINS
-		objOut.flat(objData.arrLandPieces[intI], 0.0, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)], VC2_UV_DRY)
+		if objData.objFields != null:
+			CityFieldsMesh.ground(objData.objFields, objData.arrLandPieces[intI], COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)], objOut)
+		else:
+			objOut.flat(objData.arrLandPieces[intI], 0.0, COL_BANDS[clampi(intBand, 0, COL_BANDS.size() - 1)], VC2_UV_DRY)
 		objCol.flat(objData.arrLandPieces[intI], 0.0, Color.WHITE)
 	var fltLow: float = objData.fltWaterLevel - 2.5
 	for intI: int in range(0, objData.pckShore.size() - 1, 2):

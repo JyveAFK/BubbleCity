@@ -1229,7 +1229,7 @@ func _find_village(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> floa
 	var arrVillages: Array[Vector3] = objLayout.objCountry.villages_near(arrAt[0], arrAt[1], resMission.fltVillageFar)
 	if not arrVillages.is_empty():
 		var vc3Village: Vector3 = arrVillages[objSearch.objRandom.randi() % mini(arrVillages.size(), INT_VILLAGES)]
-		var strName: String = CityNames.district_name(CitySettings.hash_ints([objLayout.intLayoutSeed, roundi(vc3Village.x), roundi(vc3Village.y)]))
+		var strName: String = CityCountry.village_name(objLayout, vc3Village.x, vc3Village.y)
 		var arrHouses: Array[CityAddresses.Address] = _houses(objSearch, vc3Village, strName, maxi(CityFactions.ARR_OF_PEOPLE.find(objOut.intAsker), 0))
 		while not arrHouses.is_empty() and objOut.arrStops.size() < resMission.intStops:
 			var objHouse: CityAddresses.Address = arrHouses.pop_at(objSearch.objRandom.randi() % arrHouses.size())

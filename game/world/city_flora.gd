@@ -56,6 +56,9 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder) -> void:
 			_lawns(objPlot)
 	else:
 		_wild(objPlot)
+		if objData.objFields != null:
+			for vc2At: Vector2 in CityFieldsMesh.tree_spots(objData.objFields):
+				_plant(objPlot, vc2At, 0.0, false)
 
 
 static func _roll(objPlot: Plot, intSalt: int, vc2At: Vector2) -> float:
@@ -350,7 +353,7 @@ static func _wild(objPlot: Plot) -> void:
 			var fltDice: float = _roll(objPlot, 103, vc2Grid)
 			if fltDice > CityForest.keep_limit(CityForest.moisture_cover(fltMoist)):
 				continue
-			if not _wild_clear(objPlot, vc2At):
+			if not _wild_clear(objPlot, vc2At) or _in_crops(objPlot, vc2At):
 				continue
 			var vc4S: Vector4 = objRegion.sample_packed(fltWorldX, fltWorldZ)
 			if vc4S.x > 0.5 or int(vc4S.y) == CityRegion.Band.DESERT:
@@ -366,6 +369,15 @@ static func _wild(objPlot: Plot) -> void:
 				continue
 			_plant(objPlot, vc2At, 0.0, _roll(objPlot, 104, vc2At) < 0.25)
 		fltZ += FLT_WILD_SPACING
+
+
+## True in a field where no tree would be left standing: only woods and some of the grass have any.
+static func _in_crops(objPlot: Plot, vc2At: Vector2) -> bool:
+	if objPlot.objData.objFields == null:
+		return false
+	var objField: CityFields.Field = objPlot.objData.objFields.field_at(vc2At)
+	return objField != null and objField.intKind != CityFields.Kind.NONE and objField.intKind != CityFields.Kind.WOOD \
+		and (objField.intKind != CityFields.Kind.PASTURE or _roll(objPlot, 105, vc2At) < 0.75)
 
 
 ## Inside the cell, on land, and clear of its edges, roads, lanes, buildings and highways.

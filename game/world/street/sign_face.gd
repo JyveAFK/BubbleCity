@@ -7,11 +7,24 @@ extends RefCounted
 ## Letters as strokes on a grid 4 wide and 6 high: pairs of points in one line, "x y x y", strokes apart.
 const DIC_LETTERS: Dictionary[String, String] = {
 	"A": "00 04 26 44 40,02 42", "B": "00 06 36 45 44 33 03,33 42 41 30 00", "C": "46 06 00 40", "D": "00 06 26 44 42 20 00",
-	"E": "46 06 00 40,03 33", "F": "46 06 00,03 33", "G": "46 06 00 40 43 23", "H": "00 06,40 46,03 43", "I": "20 26",
+	"E": "46 06 00 40,03 33", "F": "46 06 00,03 33", "G": "46 06 00 40 43 23", "H": "00 06,40 46,03 43", "I": "20 26", "J": "26 46 40 00 02",
 	"K": "00 06,46 03 40", "L": "06 00 40", "M": "00 06 23 46 40", "N": "00 06 40 46", "O": "00 06 46 40 00",
-	"P": "00 06 46 43 03", "R": "00 06 46 43 03,23 40", "S": "46 06 03 43 40 00", "T": "06 46,26 20", "U": "06 00 40 46",
+	"P": "00 06 46 43 03", "Q": "00 06 46 40 00,22 40", "R": "00 06 46 43 03,23 40", "S": "46 06 03 43 40 00", "T": "06 46,26 20", "U": "06 00 40 46",
 	"V": "06 20 46", "W": "06 10 23 30 46", "X": "00 46,06 40", "Y": "06 23 46,23 20", "Z": "06 46 00 40", " ": "",
 }
+
+
+## Letters it has no strokes for, as ones it has.
+const DIC_ACCENTS: Dictionary[String, String] = {"À": "A", "Á": "A", "È": "E", "É": "E", "Í": "I", "Ï": "I", "Ò": "O", "Ó": "O", "Ú": "U", "Ü": "U", "Ç": "C", "Ñ": "N"}
+
+
+## A name in letters that text() can draw.
+static func plain(strIn: String) -> String:
+	var strOut: String = ""
+	for strLetter: String in strIn.to_upper():
+		var strAs: String = DIC_ACCENTS.get(strLetter, strLetter)
+		strOut += strAs if DIC_LETTERS.has(strAs) else " "
+	return strOut
 
 
 static func at(vc2P: Vector2, fltZ: float) -> Vector3:

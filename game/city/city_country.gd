@@ -19,6 +19,9 @@ extends RefCounted
 const FLT_FORECOURT_OUT: float = 97.0
 const VC2_FORECOURT: Vector2 = Vector2(104.0, 66.0)
 const FLT_CROSS_WIDTH: float = 9.0
+## How high over the ground the roads between villages and the farm tracks are drawn, metres.
+const FLT_WAY_TOP: float = 0.037
+const FLT_TRACK_TOP: float = 0.022
 ## The ground may differ this much over the forecourt, and this much from it out along the ramps.
 const FLT_RELIEF: float = 3.0
 const FLT_RAMP_RELIEF: float = 15.0
@@ -90,6 +93,10 @@ var objMutex: Mutex = Mutex.new()
 var objSearchMutex: Mutex = Mutex.new()
 ## Where it starts ("v x,z" or "s route") -> Lane, or null for none.
 var dicLanes: Dictionary[String, Lane] = {}
+## Grid square -> 1 if no district near it is built, else 0.
+var dicWild: Dictionary[Vector2i, int] = {}
+## The two-lane roads and the farm tracks.
+var objRoads: CityCountryRoads
 
 
 func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings, intSeedIn: int) -> void:
@@ -97,13 +104,16 @@ func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings, intSeedIn: int)
 	resSettings = resSettingsIn
 	intSeed = intSeedIn
 	intVillageSeed = resSettings.system_seed("villages")
+	objRoads = CityCountryRoads.new(self)
 
 
 ## The water changed: look for every road again.
 func clear() -> void:
 	objMutex.lock()
 	dicLanes.clear()
+	dicWild.clear()
 	objMutex.unlock()
+	objRoads.clear()
 
 
 # ---------------------------------------------------------------- filling a cell
@@ -118,9 +128,16 @@ func plan(objData: CityCellData) -> void:
 	var fltZ1: float = objData.fltOriginZ + rctCell.end.y
 	var arrStations: Array[Station] = stations_in(fltX0 - 220.0, fltZ0 - 220.0, fltX1 + 220.0, fltZ1 + 220.0)
 	var arrLanes: Array[Lane] = lanes_in(fltX0, fltZ0, fltX1, fltZ1)
-	if arrStations.is_empty() and arrLanes.is_empty():
+	var arrWays: Array[CityCountryRoads.Way] = objRoads.ways_in(fltX0, fltZ0, fltX1, fltZ1, 70.0)
+	var arrTracks: Array[CityCountryRoads.Way] = objRoads.tracks_in(fltX0, fltZ0, fltX1, fltZ1, 70.0)
+	objData.arrWays = arrWays + arrTracks
+	_add_wall_roads(objData)
+	_name_villages(objData, fltX0, fltZ0, fltX1, fltZ1)
+	for objWay: CityCountryRoads.Way in objData.arrWays:
+		_add_way(objData, objWay)
+	if arrStations.is_empty() and arrLanes.is_empty() and arrWays.is_empty():
 		return
-	_clear_rural(objData, arrStations, arrLanes)
+	_clear_rural(objData, arrStations, arrLanes, arrWays)
 	for objStation: Station in arrStations:
 		_add_station(objData, objStation)
 	for objLane: Lane in arrLanes:
@@ -128,7 +145,8 @@ func plan(objData: CityCellData) -> void:
 
 
 ## Farm and village buildings in the way go.
-func _clear_rural(objData: CityCellData, arrStations: Array[Station], arrLanes: Array[Lane]) -> void:
+func _clear_rural(objData: CityCellData, arrStations: Array[Station], arrLanes: Array[Lane],
+		arrWays: Array[CityCountryRoads.Way]) -> void:
 	var arrKept: Array[CityCellData.RuralBuilding] = []
 	for objB: CityCellData.RuralBuilding in objData.arrRural:
 		var fltX: float = objData.fltOriginX + objB.vc2Position.x
@@ -147,16 +165,61 @@ func _clear_rural(objData: CityCellData, arrStations: Array[Station], arrLanes: 
 				if CityGeom.closest_on_segment(vc2At, objLane.pckLine[intI], objLane.pckLine[intI + 1]).distance_to(vc2At) < 13.0:
 					bolFree = false
 					break
+		for objWay: CityCountryRoads.Way in arrWays:
+			# A barn needs more room than a cottage.
+			if objWay.reaches(fltX, fltZ, fltX, fltZ, 20.0) and objWay.nearest(fltX, fltZ).z < 14.0:
+				bolFree = false
 		if bolFree:
 			arrKept.append(objB)
 	objData.arrRural = arrKept
 
 
-## A straight piece of road, if any of it is in the cell.
-static func _add_road(objData: CityCellData, vc2A: Vector2, vc2B: Vector2, fltWidth: float, intClass: int) -> void:
+## A two-lane road or a farm track, in the straight pieces it is made of.
+static func _add_way(objData: CityCellData, objWay: CityCountryRoads.Way) -> void:
+	var vc2Base: Vector2 = Vector2(objWay.fltBaseX - objData.fltOriginX, objWay.fltBaseZ - objData.fltOriginZ)
+	var pckLine: PackedVector2Array = objWay.pckLine
+	var intLast: int = pckLine.size() - 1
+	for intI: int in range(intLast):
+		var vc2D: Vector2 = (pckLine[intI + 1] - pckLine[intI]).normalized()
+		# Run on a little at each bend, so there is no gap on its outside.
+		var vc2A: Vector2 = pckLine[intI] + vc2Base - vc2D * (0.4 if intI > 0 else 0.0)
+		var vc2B: Vector2 = pckLine[intI + 1] + vc2Base + vc2D * (0.4 if intI < intLast - 1 else 0.0)
+		var objRoad: CityCellData.Road = _add_road(objData, vc2A, vc2B, CityCountryRoads.FLT_TRACK_WIDTH if objWay.bolTrack else CityCountryRoads.FLT_WIDTH,
+			CityCellData.RoadClass.STREET)
+		if objRoad == null:
+			continue
+		objRoad.bolCurved = true
+		objRoad.intRoadId = objWay.intId
+		objRoad.bolThrough = not objWay.bolTrack
+		objRoad.bolDirt = objWay.bolTrack
+		objRoad.fltTop = FLT_TRACK_TOP if objWay.bolTrack else FLT_WAY_TOP
+
+
+func _name_villages(objData: CityCellData, fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> void:
+	if objLayout.objRegion.resPreset.fltVillageSpacing <= 0.0:
+		return
+	for objVillage: CityCountryRoads.Stop in objRoads.villages_near(fltX0, fltZ0, fltX1, fltZ1):
+		_add_place(objData, village_name(objLayout, objVillage.fltX, objVillage.fltZ), Vector2(objVillage.fltX - objData.fltOriginX, objVillage.fltZ - objData.fltOriginZ))
+
+
+## The road through each gate of a giant wall out in open land.
+func _add_wall_roads(objData: CityCellData) -> void:
+	for arrNear: Array in objData.arrRoutes:
+		var objRoute: CityHighways.Route = arrNear[0]
+		for fltGate: float in objRoute.pckOpenGates:
+			var vc2C: Vector2 = objRoute.point_at(fltGate) + (arrNear[1] as Vector2)
+			var vc2N: Vector2 = objRoute.right_at(fltGate) * (objRoute.fltHalf + 5.0)
+			var objRoad: CityCellData.Road = _add_road(objData, vc2C - vc2N, vc2C + vc2N, CityCountryRoads.FLT_WIDTH, CityCellData.RoadClass.STREET)
+			if objRoad != null:
+				objRoad.fltTop = FLT_WAY_TOP
+				objRoad.bolThrough = true
+
+
+## A straight piece of road, if any of it is in the cell (else null).
+static func _add_road(objData: CityCellData, vc2A: Vector2, vc2B: Vector2, fltWidth: float, intClass: int) -> CityCellData.Road:
 	var pckRibbon: PackedVector2Array = CityGeom.ribbon(vc2A, vc2B, fltWidth)
 	if pckRibbon.size() < 3 or CityGeom.clip_convex(pckRibbon, objData.pckPolygon).size() < 3:
-		return
+		return null
 	var objRoad: CityCellData.Road = CityCellData.Road.new()
 	objRoad.vc2A = vc2A
 	objRoad.vc2B = vc2B
@@ -164,6 +227,12 @@ static func _add_road(objData: CityCellData, vc2A: Vector2, vc2B: Vector2, fltWi
 	objRoad.fltWidth = fltWidth
 	objRoad.intLanes = 1
 	objData.arrVillageRoads.append(objRoad)
+	return objRoad
+
+
+## What the village with its middle at world x, z is called: on its signs, on the map and in the missions.
+static func village_name(objIn: CityLayout, fltX: float, fltZ: float) -> String:
+	return CityNames.district_name(CitySettings.hash_ints([objIn.intLayoutSeed, roundi(fltX), roundi(fltZ)]))
 
 
 ## Notes a named place for the map, if its middle is in the cell.
@@ -185,7 +254,16 @@ func _add_station(objData: CityCellData, objStation: Station) -> void:
 	var vc2C: Vector2 = objRoute.point_at(fltAt) + vc2Shift
 	var fltFoot: float = objRoute.ramp_side(CityHighways.FLT_RAMP_FOOT)
 	# The cross street, from the far ramps' feet under the deck to the forecourt.
-	_add_road(objData, vc2C + vc2F * (fltFoot + CityHighways.FLT_RAMP_WIDTH * 0.5), vc2Mid + vc2F * (VC2_FORECOURT.y * 0.5 - 1.0), FLT_CROSS_WIDTH, STREET)
+	var objCross: CityCellData.Road = _add_road(objData, vc2C + vc2F * (fltFoot + CityHighways.FLT_RAMP_WIDTH * 0.5), vc2Mid + vc2F * (VC2_FORECOURT.y * 0.5 - 1.0),
+		FLT_CROSS_WIDTH, STREET)
+	# The way on over the forecourt, for the traffic (hidden under its paving), to the road out of its back.
+	var objOver: CityCellData.Road = _add_road(objData, vc2Mid + vc2F * (VC2_FORECOURT.y * 0.5 - 1.0), vc2Mid - vc2F * (VC2_FORECOURT.y * 0.5 - 1.0),
+		CityCountryRoads.FLT_WIDTH, STREET)
+	for objRoad: CityCellData.Road in [objCross, objOver]:
+		if objRoad != null:
+			objRoad.bolThrough = objRoads.enabled()
+	if objOver != null:
+		objOver.fltTop = FLT_TRACK_TOP
 	# The ramps' feet, on both sides, in short pieces so they follow the highway's bend.
 	for fltSide: float in [1.0, -1.0]:
 		for fltWay: float in [1.0, -1.0]:
@@ -296,8 +374,26 @@ func station_fits(objRoute: CityHighways.Route, fltAt: float, fltSide: float) ->
 
 ## True on dry land with no city on it.
 func is_open(fltX: float, fltZ: float) -> bool:
-	return not objLayout.objRegion.is_water(fltX, fltZ) and not objLayout.cell_builds(objLayout.cell_at(fltX, fltZ)) \
+	return not objLayout.objRegion.is_water(fltX, fltZ) and (_is_wild(fltX, fltZ) or not objLayout.cell_builds(objLayout.cell_at(fltX, fltZ))) \
 		and is_nan(CityGen.mountain_lake_at(fltX, fltZ, 20.0))
+
+
+## True well away from the city: no district is built round there, so which one a spot is in (slow to say) doesn't matter.
+func _is_wild(fltX: float, fltZ: float) -> bool:
+	var vc2iAt: Vector2i = Vector2i(floori(fltX / objLayout.fltCell), floori(fltZ / objLayout.fltCell))
+	objMutex.lock()
+	var intKnown: int = dicWild.get(vc2iAt, -1)
+	objMutex.unlock()
+	if intKnown >= 0:
+		return intKnown == 1
+	var bolWild: bool = true
+	for intZ: int in range(-2, 3):
+		for intX: int in range(-2, 3):
+			bolWild = bolWild and not objLayout.cell_builds(vc2iAt + Vector2i(intX, intZ))
+	objMutex.lock()
+	dicWild[vc2iAt] = 1 if bolWild else 0
+	objMutex.unlock()
+	return bolWild
 
 
 ## A route's service station, or null.

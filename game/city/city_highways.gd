@@ -163,6 +163,10 @@ const FLT_WALL_FRONT: float = 13.0
 ## Half the width of a gate's opening, and the least it is from the wall's ends.
 const FLT_GATE_HALF: float = 8.0
 const FLT_GATE_END: float = 170.0
+## Out in open land: how far apart a giant wall's gates are, and how near a village must be for one, or for a service
+## station on a highway that got none by chance, metres.
+const FLT_OPEN_GATES: float = 2400.0
+const FLT_VILLAGE_STATION: float = 4200.0
 ## Dry stretches of wall shorter than this aren't built.
 const FLT_WALL_LEAST: float = 100.0
 ## It is built straight across water narrower than this many stretches.
@@ -254,6 +258,8 @@ class Route:
 	var bolTie0: bool = false
 	var bolTie1: bool = false
 	var pckTermini: PackedFloat32Array = PackedFloat32Array()
+	## Those of its gates (in pckCross too) that stand out in open land, for the roads between villages (CityCountryRoads).
+	var pckOpenGates: PackedFloat32Array = PackedFloat32Array()
 	var pckDrains: PackedFloat32Array = PackedFloat32Array()
 	## Highways that end at a wall: the end's cross street (-1: an interchange there), whether
 	## the avenue reaches the wall's side road, and there the points where the frontage roads
@@ -1456,10 +1462,11 @@ func _place_ramp(objRoute: Route, vc2iP: Vector2i, vc2iQ: Vector2i) -> void:
 ## Gives some routes a service station out in open land (CityCountry): a set of ramps like any
 ## other, clear of the rest, where the ground is dry and nearly level.
 func _place_station(objRoute: Route) -> void:
-	if CitySettings.rand01([intSeed, 78, objRoute.intId, 1]) >= resSettings.fltServiceStations:
-		return
 	var intCount: int = floori((objRoute.fltLength - FLT_RAMP_END * 2.0) / 100.0)
-	if intCount < 1:
+	if intCount < 1 or resSettings.fltServiceStations <= 0.0:
+		return
+	if CitySettings.rand01([intSeed, 78, objRoute.intId, 1]) >= resSettings.fltServiceStations:
+		_place_village_station(objRoute, intCount)
 		return
 	var intFirst: int = CitySettings.hash_ints([intSeed, 78, objRoute.intId, 2]) % intCount
 	var fltSide: float = 1.0 if CitySettings.rand01([intSeed, 78, objRoute.intId, 3]) < 0.5 else -1.0
@@ -1469,6 +1476,39 @@ func _place_station(objRoute: Route) -> void:
 		if objRoute.ramp_u(fltS) < FLT_RAMP_GAP or not _in_open_land(objRoute, fltS):
 			continue
 		for fltTry: float in [fltSide, -fltSide]:
+			if objLayout.objCountry.station_fits(objRoute, fltS, fltTry):
+				objRoute.fltStation = fltS
+				objRoute.fltStationSide = fltTry
+				objRoute.pckRamps.append(fltS)
+				objRoute.pckSqueeze.append(1.0)
+				return
+
+
+## A service station on a route that got none, where a village is close enough for its road to come to it: as near to
+## that village as there is room.
+func _place_village_station(objRoute: Route, intCount: int) -> void:
+	if not resSettings.bolCountryRoads:
+		return
+	var arrMid: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(objRoute.fltLength * 0.5))
+	var arrVillages: Array[Vector3] = objLayout.objCountry.villages_near(arrMid[0], arrMid[1], objRoute.fltLength * 0.5 + FLT_VILLAGE_STATION)
+	# Every spot by how far it is from a village: [distance, distance along the route, side the village is on].
+	var arrSpots: Array[Array] = []
+	for intI: int in range(intCount):
+		var fltS: float = roundf(FLT_RAMP_END + 100.0 * float(intI))
+		var arrW: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(fltS))
+		var arrSpot: Array = [FLT_VILLAGE_STATION, fltS, 1.0]
+		for vc3V: Vector3 in arrVillages:
+			var vc2To: Vector2 = Vector2(vc3V.x - arrW[0], vc3V.y - arrW[1])
+			if vc2To.length() < float(arrSpot[0]):
+				arrSpot = [vc2To.length(), fltS, 1.0 if vc2To.dot(objRoute.right_at(fltS)) > 0.0 else -1.0]
+		if float(arrSpot[0]) < FLT_VILLAGE_STATION:
+			arrSpots.append(arrSpot)
+	arrSpots.sort_custom(func(arrA: Array, arrB: Array) -> bool: return float(arrA[0]) < float(arrB[0]))
+	for arrSpot: Array in arrSpots:
+		var fltS: float = arrSpot[1]
+		if objRoute.ramp_u(fltS) < FLT_RAMP_GAP or not _in_open_land(objRoute, fltS):
+			continue
+		for fltTry: float in [float(arrSpot[2]), -float(arrSpot[2])]:
 			if objLayout.objCountry.station_fits(objRoute, fltS, fltTry):
 				objRoute.fltStation = fltS
 				objRoute.fltStationSide = fltTry
@@ -1906,6 +1946,51 @@ func _place_gates(objRoute: Route, dicWalk: Dictionary) -> void:
 		if _gap_to(fltAt, objRoute.pckCross) > 90.0 and _gate_room(objRoute, fltAt):
 			objRoute.pckDrains.append(fltAt)
 		fltAt += FLT_DRAIN_SPACING
+	if fltSpacing > 0.0 and resSettings.bolCountryRoads:
+		_place_open_gates(objRoute)
+
+
+## Gates where a wall runs through open land, for the roads between the villages on either side: about
+## FLT_OPEN_GATES apart, on level ground, where there is a village within reach.
+func _place_open_gates(objRoute: Route) -> void:
+	var arrMid: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(objRoute.fltLength * 0.5))
+	var arrVillages: Array[Vector3] = objLayout.objCountry.villages_near(arrMid[0], arrMid[1], objRoute.fltLength * 0.5 + FLT_VILLAGE_STATION)
+	if arrVillages.is_empty():
+		return
+	var intCount: int = maxi(floori(objRoute.fltLength / FLT_OPEN_GATES), 1)
+	for intI: int in range(intCount):
+		var fltMiddle: float = objRoute.fltLength * (float(intI) + 0.5) / float(intCount)
+		for intTry: int in range(17):
+			@warning_ignore("integer_division")
+			var fltS: float = roundf(fltMiddle + float((intTry + 1) / 2) * 60.0 * (1.0 if intTry % 2 == 0 else -1.0))
+			if _open_gate_fits(objRoute, fltS, arrVillages):
+				objRoute.pckOpenGates.append(fltS)
+				break
+	objRoute.pckCross.append_array(objRoute.pckOpenGates)
+	objRoute.pckCross.sort()
+
+
+func _open_gate_fits(objRoute: Route, fltS: float, arrVillages: Array[Vector3]) -> bool:
+	if fltS < FLT_GATE_END + 60.0 or fltS > objRoute.fltLength - FLT_GATE_END - 60.0 or _gap_to(fltS, objRoute.pckCross) < FLT_OPEN_GATES * 0.4:
+		return false
+	var fltStep: float = objRoute.pckS[1] - objRoute.pckS[0]
+	for intK: int in range(floori((fltS - 90.0 - objRoute.pckS[0]) / fltStep), ceili((fltS + 90.0 - objRoute.pckS[0]) / fltStep) + 1):
+		if intK < 0 or intK >= objRoute.pckS.size() or not objRoute.stands(intK):
+			return false
+	var vc2C: Vector2 = objRoute.point_at(fltS)
+	var vc2N: Vector2 = objRoute.right_at(fltS)
+	var arrC: Array[float] = _world(objRoute.vc2iFrame, vc2C)
+	var fltG: float = CityGen.natural_height(arrC[0], arrC[1])
+	for fltOut: float in [0.0, 30.0, -30.0, 70.0, -70.0, 130.0, -130.0]:
+		for fltAlong: float in [0.0, 45.0, -45.0]:
+			var vc2P: Vector2 = vc2N * fltOut + vc2N.orthogonal() * fltAlong
+			if not objLayout.objCountry.is_open(arrC[0] + vc2P.x, arrC[1] + vc2P.y) \
+					or absf(CityGen.natural_height(arrC[0] + vc2P.x, arrC[1] + vc2P.y) - fltG) > 1.5 + absf(fltOut) * 0.06:
+				return false
+	for vc3V: Vector3 in arrVillages:
+		if Vector2(vc3V.x - arrC[0], vc3V.y - arrC[1]).length() < FLT_VILLAGE_STATION:
+			return true
+	return false
 
 
 static func _gap_to(fltS: float, pckList: PackedFloat32Array) -> float:
