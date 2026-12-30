@@ -11,7 +11,7 @@ extends Node3D
 const STR_SCENE: String = "res://game/kit/editor/vehicle_editor.tscn"
 const STR_TEST: String = "res://game/player/test/vehicle_test.tscn"
 ## New: which of the kit's vehicles each kind starts from, by VehicleRecipe.Drive.
-const STR_STARTS: Array[String] = ["two_door", "hoverbike", "jetski", "microlight", "bicycle", "motorbike"]
+const STR_STARTS: Array[String] = ["two_door", "hoverbike", "jetski", "microlight", "bicycle", "motorbike", "sky_taxi"]
 const INT_UNDO_MOST: int = 200
 ## Changes of the same kind within this long are one step to undo, seconds.
 const FLT_ONE_STEP: float = 0.8
@@ -19,6 +19,8 @@ const FLT_ONE_STEP: float = 0.8
 const FLT_COSTS_WAIT: float = 1.0
 const FLT_LEFT: float = 372.0
 const FLT_RIGHT: float = 408.0
+## A flying craft is looked over this long after the last change, seconds.
+const FLT_CHECK_WAIT: float = 0.15
 const ARR_STEPS: Array[float] = [0.01, 0.05, 0.1, 0.001]
 
 ## What was open when Drive was pressed, to come back to.
@@ -35,7 +37,11 @@ var intSaved: int = -1
 var strLastChange: String = ""
 var fltSinceChange: float = 0.0
 var fltCostsWait: float = 0.0
+var fltCheckWait: float = 0.0
 var dicButtons: Dictionary[String, Button] = {}
+## The parts' groups on the left, and whether those for flying craft are on top.
+var dicGroups: Dictionary[String, Control] = {}
+var bolFlyingFirst: bool = false
 var fltMessage: float = 0.0
 
 var nodView: EditorView
@@ -44,6 +50,10 @@ var nodPictures: PartPictures
 var nodUi: Control
 var nodTitle: Label
 var nodTotal: Label
+var nodSafe: Label
+var nodParts: ScrollContainer
+var nodDrive: Button
+var nodMakeUp: Button
 var nodMessage: Label
 var nodUndo: Button
 var nodRedo: Button
@@ -99,6 +109,10 @@ func _process(fltDelta: float) -> void:
 	fltMessage -= fltDelta
 	if fltMessage <= 0.0:
 		nodMessage.text = ""
+	if fltCheckWait > 0.0 and not nodView.bolDragging:
+		fltCheckWait -= fltDelta
+		if fltCheckWait <= 0.0:
+			_look_over()
 	if fltCostsWait > 0.0:
 		fltCostsWait -= fltDelta
 		if fltCostsWait <= 0.0:
@@ -196,6 +210,35 @@ func refresh() -> void:
 	nodTotal.text = "Parts cost %d credits" % VehicleKit.cost(resRecipe)
 	nodUndo.disabled = intNow == 0
 	nodRedo.disabled = intNow == arrHistory.size() - 1
+	var bolFlying: bool = is_flying()
+	nodDrive.disabled = bolFlying
+	nodDrive.tooltip_text = "Nobody drives a flying craft: it is for the air over the city" if bolFlying else ""
+	nodMakeUp.visible = bolFlying
+	nodSafe.visible = bolFlying
+	if bolFlying:
+		fltCheckWait = FLT_CHECK_WAIT
+	if bolFlying != bolFlyingFirst:
+		_sort_groups(bolFlying)
+
+
+func is_flying() -> bool:
+	return resRecipe.intDrive == VehicleRecipe.Drive.FLYING
+
+
+## Says whether a flying craft would work, and what is wrong if not.
+func _look_over() -> void:
+	if not is_flying():
+		return
+	var pckWrong: PackedStringArray = FlyerCheck.problems(resRecipe)
+	nodSafe.text = "Safe to fly" if pckWrong.is_empty() else "NOT SAFE TO FLY\n- %s" % "\n- ".join(pckWrong)
+
+
+## Puts another craft for the same role together, as the game does for the air over the city. Undo brings the last one back.
+func make_one_up() -> void:
+	resRecipe = FlyerMaker.make(resRecipe.intRole, randi_range(1, 99999))
+	nodView.intChosen = EditorView.INT_BODY
+	changed()
+	nodView.look_from(rad_to_deg(nodView.fltYaw), rad_to_deg(nodView.fltPitch))
 
 
 func say(strText: String) -> void:
@@ -220,11 +263,15 @@ func choose(intWhich: int) -> void:
 
 ## A part from the list: a body or a set of wheels takes the place of the one there is, the rest are added.
 func add_part(strPart: String) -> void:
+	if KitLibrary.is_body(strPart):
+		resRecipe.strBody = strPart.trim_prefix(VehicleKit.STR_BODY)
+		nodView.intChosen = EditorView.INT_BODY
+		_say_lost()
+		changed()
+		nodView.look_from(rad_to_deg(nodView.fltYaw), rad_to_deg(nodView.fltPitch))
+		nodPanel.show_part()
+		return
 	match KitLibrary.group_of(strPart):
-		"Bodies":
-			resRecipe.strBody = strPart.trim_prefix(VehicleKit.STR_BODY)
-			nodView.intChosen = EditorView.INT_BODY
-			_say_lost()
 		"Wheels":
 			resRecipe.strWheel = strPart
 			resRecipe.strBackWheel = ""
@@ -322,7 +369,10 @@ func ask_open() -> void:
 ## A saved vehicle in one line.
 static func describe(resOf: VehicleRecipe) -> String:
 	var bolKit: bool = resOf.resource_path.begins_with(KitLibrary.STR_KIT)
-	return "%s  ·  %s  ·  carries %d  ·  %d credits%s" % [resOf.strName, VehicleRecipe.STR_DRIVES[resOf.intDrive].to_lower(), resOf.carries(), VehicleKit.cost(resOf),
+	var strKind: String = VehicleRecipe.STR_DRIVES[resOf.intDrive].to_lower()
+	if resOf.intDrive == VehicleRecipe.Drive.FLYING:
+		strKind += ", " + FlyerRoles.name_of(resOf.intRole).to_lower()
+	return "%s  ·  %s  ·  carries %d  ·  %d credits%s" % [resOf.strName, strKind, resOf.carries(), VehicleKit.cost(resOf),
 		"  ·  the game's own, and its price in the shop" if bolKit and LoadoutSettings.load_shared().sells_by_parts(resOf) else "  ·  the game's own" if bolKit else "  ·  yours%s%s" % [
 		", in the shop" if resOf.bolForSale and PlayerVehicles.can_lend(resOf) else "", ", in traffic" if resOf.bolInTraffic and resOf.intDrive == VehicleRecipe.Drive.CAR else ""]]
 
@@ -381,6 +431,8 @@ func _write(strTo: String, cbAfter: Callable) -> void:
 
 ## Tries it on the test track. Esc there comes back.
 func drive() -> void:
+	if is_flying():
+		return
 	dicKept = {"history": arrHistory, "now": intNow, "saved": intSaved, "path": strPath}
 	VehicleTest.resTry = resRecipe.copy()
 	get_tree().change_scene_to_file(STR_TEST)
@@ -532,13 +584,19 @@ func _make_ui() -> void:
 	nodRedo = Ui.button("Redo", step_back.bind(1))
 	nodButtons.add_child(nodRedo)
 	nodButtons.add_child(Ui.button("Costs", show_costs))
-	nodButtons.add_child(Ui.button("Drive", drive))
+	nodDrive = Ui.button("Drive", drive)
+	nodButtons.add_child(nodDrive)
+	nodMakeUp = Ui.button("Make one up", make_one_up)
+	nodButtons.add_child(nodMakeUp)
 	for nodEach: Node in nodButtons.get_children():
 		(nodEach as Button).focus_mode = Control.FOCUS_NONE # Or Space would press it again.
 	nodTitle = Ui.text("", 26)
 	nodTop.add_child(nodTitle)
 	nodTotal = Ui.text("", 20)
 	nodTop.add_child(nodTotal)
+	nodSafe = Ui.text("", 18)
+	nodSafe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nodTop.add_child(nodSafe)
 	# And along the bottom: messages, the views and how to use the mouse.
 	var nodBottom: VBoxContainer = VBoxContainer.new()
 	nodBottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -584,6 +642,7 @@ func _make_parts() -> void:
 	var nodScroll: ScrollContainer = ScrollContainer.new()
 	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	nodCard.add_child(nodScroll)
+	nodParts = nodScroll
 	var nodColumn: VBoxContainer = VBoxContainer.new()
 	nodColumn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodScroll.add_child(nodColumn)
@@ -595,10 +654,13 @@ func _make_parts() -> void:
 			if KitLibrary.group_of(strPart) != strGroup:
 				continue
 			if nodGrid == null:
-				nodColumn.add_child(Ui.text(strGroup, 20))
+				var nodGroup: VBoxContainer = VBoxContainer.new()
+				nodColumn.add_child(nodGroup)
+				dicGroups[strGroup] = nodGroup
+				nodGroup.add_child(Ui.text(strGroup, 20))
 				nodGrid = GridContainer.new()
 				nodGrid.columns = 3
-				nodColumn.add_child(nodGrid)
+				nodGroup.add_child(nodGrid)
 			var nodButton: Button = Ui.button("", add_part.bind(strPart), 146.0)
 			nodButton.custom_minimum_size.x = 110.0
 			nodButton.clip_text = true
@@ -609,6 +671,19 @@ func _make_parts() -> void:
 			nodGrid.add_child(nodButton)
 			dicButtons[strPart] = nodButton
 			_label_button(strPart)
+
+
+## Puts the groups for flying craft on top of the list, or back at the end.
+func _sort_groups(bolFlying: bool) -> void:
+	bolFlyingFirst = bolFlying
+	var arrOrder: Array[String] = KitLibrary.STR_GROUPS.duplicate()
+	if bolFlying:
+		arrOrder = KitLibrary.STR_FLYING.duplicate()
+		arrOrder.append_array(KitLibrary.STR_GROUPS.filter(func(strGroup: String) -> bool: return not KitLibrary.STR_FLYING.has(strGroup)))
+	for strGroup: String in arrOrder:
+		if dicGroups.has(strGroup):
+			dicGroups[strGroup].move_to_front()
+	nodParts.scroll_vertical = 0
 
 
 func _label_button(strPart: String) -> void:

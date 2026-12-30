@@ -3,8 +3,8 @@ extends Resource
 ## One part fitted on a vehicle (VehicleRecipe): which, on which of the body's mounts, and moved, turned or stretched
 ## from there if you like.
 
-## A part of the kit (KitParts), or the name of one of your own in user_models/scenes/kit/.
-@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, KitParts.STR_PARTS) var strPart: String = ""
+## A part of the kit (KitParts, KitFlyerParts), or the name of one of your own in user_models/scenes/kit/.
+@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, KitParts.STR_PARTS + "," + KitFlyerParts.STR_PARTS) var strPart: String = ""
 ## Where it goes. A mount with a right and a left, such as "Mirror", takes one on each side; "Mirror_R" is only the right one.
 ## Empty: no mount, measured from the ground in the middle of the body.
 @export_custom(PROPERTY_HINT_ENUM_SUGGESTION, VehicleKit.STR_MOUNTS) var strMount: String = ""

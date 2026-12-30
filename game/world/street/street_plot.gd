@@ -23,6 +23,10 @@ var rngRoll: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Where nothing may stand: highways, garages, stairs and trenches, and buildings over the road.
 var arrKeep: Array[PackedVector2Array] = []
 var arrKeepBoxes: Array[Rect2] = []
+## Plazas in terraces (CityPlazaMesh), which stand higher than the ground: only what asks for its height
+## there may stand on them, with bolOnTerraces.
+var arrTerraced: Array[PackedVector2Array] = []
+var bolOnTerraces: bool = false
 ## The district's alleys. The pavement stops at them, so nothing stands there, unless bolInAlleys (what
 ## lies along a building's walls).
 var arrAlleys: Array[CityCellData.Road] = []
@@ -63,6 +67,12 @@ func _gather() -> void:
 		keep((varHole as CitySewer.Entrance).outline(3.0))
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
+			if not objLot.arrTerraces.is_empty():
+				arrTerraced.append(objLot.pckPolygon)
+			for objTerrace: CityPlazaMesh.Terrace in objLot.arrTerraces:
+				for objFlight: CityPlazaMesh.Flight in objTerrace.arrFlights:
+					# The way onto its steps and ramps.
+					keep(objFlight.outline(2.5))
 			if objLot.bolPizza:
 				# Room to stop, and for the sign and the bay in front.
 				take(objLot.vc2Door, 9.0)
@@ -96,7 +106,7 @@ func take(vc2At: Vector2, fltR: float) -> void:
 
 ## True if something fltR metres round has room at vc2At, on dry land and clear of the bus stops and alleys.
 func is_free(vc2At: Vector2, fltR: float) -> bool:
-	if CityBusStops.near(objData, vc2At, fltR) or (not bolInAlleys and _is_alley(vc2At, fltR)):
+	if CityBusStops.near(objData, vc2At, fltR) or (not bolInAlleys and _is_alley(vc2At, fltR)) or (not bolOnTerraces and is_terraced(vc2At)):
 		return false
 	var vc2iLow: Vector2i = Vector2i(((vc2At - Vector2.ONE * fltR) / FLT_SQUARE).floor())
 	var vc2iHigh: Vector2i = Vector2i(((vc2At + Vector2.ONE * fltR) / FLT_SQUARE).floor())
@@ -115,6 +125,14 @@ func is_free(vc2At: Vector2, fltR: float) -> bool:
 				return true
 		return false
 	return true
+
+
+## True on a plaza in terraces.
+func is_terraced(vc2At: Vector2) -> bool:
+	for pckPlaza: PackedVector2Array in arrTerraced:
+		if CityGeom.contains_convex(pckPlaza, vc2At):
+			return true
+	return false
 
 
 ## True within fltR metres of an alley, or of its mouth.

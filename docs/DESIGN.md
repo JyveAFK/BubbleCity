@@ -285,8 +285,16 @@ made in Godot 4.5.1, so check it in 4.8 when it arrives). What the city uses fro
 
 **As built (2026-12-23).** Rather than cuttings per road, the hills themselves are cut back to
 a single limit (`fltRoadGradeMax`, 8%), so arterials are not held to 5%. Buildings on lots that
-rise more than 1.2 m step up in up to four terraces; plazas and courtyards still slope. The far
+rise more than 1.2 m step up in up to four terraces; courtyards still slope. The far
 ground is `CityFarGround`'s own coarse mesh, not the `NoiseTerrain` node.
+
+**Terraced plazas (as built, 2026-12-30).** A plaza that rises 0.6 m or more is level terraces, about
+1.2 m apart in height and at least 6 m deep, square to one of its edges where the slope allows
+(`world/city_plaza_mesh.gd`). Each stands on the block's slab, as high as the highest ground under it,
+so it is flush with the pavement uphill and has a wall downhill, with a 0.45 m wall on top where the
+drop is that much. Steps are cut back into the higher terrace, with a ramp (1 in 7, up to about 1 in 4
+where it is tight) beside them if there is room, and lamps at their heads. Plazas under 80 square
+metres, partly in water, or with something else on them (a landmark, a highway) still slope.
 
 **Sewer.** Depths are measured from the street above.
 
@@ -1068,27 +1076,10 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
   their low building (which can then be picked as the district's pizza shop), and no other lot or
   road changes.
 - **Depths shared with the subway** (agreed with that thread): everything sewer is within 8.5 m of
-  the surface, but for the cisterns (14.5 m, kept clear of the subway's stairs); subway concourse ceiling 17 m, tunnel crowns 22 m or deeper. The subway's entrance
+  the surface; subway concourse ceiling 17 m, tunnel crowns 22 m or deeper. The subway's entrance
   stairs (6 by 12 m shafts beside the road) are the only things that pass the sewer level.
-- **Storm drains, second pass** (written 2026-12-29, not run in Godot; the shapes were checked outside it):
-  - *Arched roofs*: up from 2.2 m on the walls to 4 m in the middle (`CitySewer.vault_y`), six flat strips. Every tunnel's
-    arch starts and ends at the same heights, so where two cross their roofs meet along straight diagonals. The chambers
-    have domes 1.5 m higher, and water across their floors.
-  - *Manholes*: a shaft and ladder about every 100 m under every street, clear of junctions, with the cover in the road
-    above it (`street/manhole`). On foot, E climbs down or up. With the drains on there are no other covers. The climb goes
-    through the road; there is no real hole, so nothing can fall in.
-  - *Cisterns*: under every park with room for one (28 by 16 m at least, 60 by 36 m at most), not by the shore. A hall
-    on columns, floor 14.5 m down, with ledges where the tunnels come in and ramps down (1 in 2).
-  - *Floods*: in a flash flood the cisterns under that district fill to 5.2 m in 75 s, and empty in 3 minutes after it
-    (`CityCisterns`). You swim, the hoverbike floats. The tunnels stay as they are, and the street's flood does not
-    get any lower for it.
-  - *See-through tunnels* (Alan saw it in game, 2026-12-29; fixed, not run yet): the drains faded with the distance from their district's
-    middle, sooner still on light quality, so at a district's corners they went see-through round you. They are now
-    drawn whole to 250 m past the district (`CityChunk.FLT_SEWER_VIEW`), on every quality.
-  - *Web*: all made in code in the "sewer" surface, no new shader or picture. About three times the triangles the drains
-    had (12,000 against 3,600 in a 300 m test district), only with Sewers on.
-- **Left open**: water rising in the tunnels in a flood, stairs and grates on small lots, open concrete channels between districts,
-  outfalls to the water (shore districts have no drains), the `sewer_access` "no tunnels
+- **Left open**: stairs and grates on small lots, open concrete channels between districts, junction
+  chambers, outfalls to the water (shore districts have no drains), the `sewer_access` "no tunnels
   here" override beyond the existing block one, drains on the PNG map, walking and riding (M5), and a
   check of trenches against the subway's `entrance_shafts` once that exists.
 
@@ -1485,9 +1476,13 @@ Jyve's go 2026-12-29, after NoisyRacer's: carrying on takes one press, and the s
   has shifts and is saved. If the picked city has a saved game it says that a new one replaces it at the first break.
 - **A save for each city** (Jyve's go 2026-12-29). A city is a map and its city number, and has one saved game with its own
   nights, credits, vehicles and standing; the loops, subway, sewers and weather are kept in it, not part of which city it is.
-  Continue carries on in the city saved last; "Your other cities" (`SavesMenu`), there once two have one, carries on in
-  another. Change map says whether the city looked at has one. They are `user://saves/<map>_<number>.cfg`; the one saved game
+  Continue carries on in the city saved last; "Your saves" (`SavesMenu`) has all of them. Change map says whether the city looked at has one. They are `user://saves/<map>_<number>.cfg`; the one saved game
   of older versions (`user://night.cfg`) becomes its city's by itself, and stays as `night.cfg.bak`.
+- **Your saves** (`SavesMenu`, Jyve's go 2026-12-30): the maps on the left with how many saves each has; the picked map's
+  saves on the right, the one played last first, with the next shift, credits, vehicles and when it was saved. Each can be
+  carried on with, named or deleted. It opens on the map played last, and looking round changes nothing. A name is up to 32
+  letters, kept in the save (`meta/name`), and belongs to the city: it stays through later breaks, and through a new game
+  that replaces the save; an empty one gives the city number back. Deleting asks first, with "Keep it" ready, and is for good.
 - **Change map** (`MapsMenu`): the regions, each with a picture, and the city number (the seed). Only "Use this map" changes
   anything, so looking round never sets off the land survey.
 - **The pictures** (`RegionPicture`) are worked out from the region and seed on a worker, 26 km across: city by density, water
@@ -1856,6 +1851,21 @@ Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDIT
   `CityPlayer.vehicles()`. Those numbers move as you make more, so a saved game also keeps their files, and `CourierKit._renumbered` and
   `VehicleWear.restore` go by those. One that was bought stays yours when it is no longer for sale, and is remembered while its file is gone.
 - **Not yet**: motorbikes in the traffic, picking the stripes of your own vehicles in the shop.
+
+### Flying craft (as built)
+
+Jyve's go 2026-12-30 ("start round 1"); tested in Godot in the cloud. The parts, the editor and the game's own combinations only: nothing flies over the city yet. Look: cyberpunk and Shadowrun, from
+Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.md](VEHICLE_EDITOR.md) "Flying craft".
+
+- **Made from the vehicle kit**: 19 hulls (`KitFlyer`) and 39 parts (`KitFlyerParts`), all swappable. A recipe driven as `FLYING` has a **role** (`FlyerRoles`), which says where it flies,
+  which hulls it may have and whether it may show weapons (police and private security only; the rest have empty mounting points).
+- **The game's own** (`FlyerMaker.make(role, number)`): a hull for the role, one of that hull's ways to fly, then the rest from what fits, and colours. The same number always gives the same craft, so the
+  traffic only needs to keep a number. It takes about 10 ms, 25 ms for a cargo ship.
+- **Safe** (`FlyerCheck`), measured on the real parts, so your own models count too: something lifts it, the same on both sides and near the middle (a plane has wings, a blimp gas); turning blades hit nothing; no two
+  large parts share a place; nothing hangs under the landing gear. One that fails is made again, and the plainest of each hull always passes.
+- **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
+- **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
+- **Not yet**: the traffic in the air, roof pads, turning blades, moving searchlights, docking blimps, flying one yourself.
 
 ### Crashes, garages and factions (as built)
 

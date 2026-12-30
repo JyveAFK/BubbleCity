@@ -71,7 +71,7 @@ func _make_list(nodSides: HBoxContainer) -> void:
 	nodGrid.add_theme_constant_override("v_separation", 16)
 	nodMargin.add_child(nodGrid)
 	var objGroup: ButtonGroup = ButtonGroup.new()
-	for intPreset: int in _listed():
+	for intPreset: int in listed():
 		nodGrid.add_child(_make_row(intPreset, objGroup))
 
 
@@ -186,7 +186,7 @@ func _use() -> void:
 # ---------------------------------------------------------------- the regions' names
 
 ## The regions to pick from: the city settings' own only if it is none of the others.
-static func _listed() -> Array[int]:
+static func listed() -> Array[int]:
 	var arrOut: Array[int] = []
 	for intPreset: int in range(1, CityRegionPreset.STR_PRESET_PATHS.size()):
 		arrOut.append(intPreset)

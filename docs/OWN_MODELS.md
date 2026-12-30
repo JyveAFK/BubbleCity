@@ -196,6 +196,60 @@ An empty that is turned or scaled turns and stretches the part. Only the `_R` on
 or `_L` there is just one, in the middle: `Mount_Wheel_Front` and `Mount_Wheel_Back` for something on two wheels. You can invent mounts:
 an empty `Mount_Turret` is `Turret` in a fitting.
 
+### Flying craft
+
+Hulls and parts for flying craft are swapped the same way. Metres; mounts make them larger or smaller.
+
+| Id | Width x height x length | Origin |
+| --- | --- | --- |
+| `kit/fan_cowled` | 1.98 x 0.46 x 1.99 | the hub |
+| `kit/fan_open` | 1.95 x 0.80 x 1.85 | the hub |
+| `kit/fan_tucked` | 1.85 x 0.31 x 1.85 | the hub |
+| `kit/rotor_main` | 1.92 x 0.40 x 1.83 | the foot of its mast; blades turn about the line up |
+| `kit/rotor_twin` | 1.92 x 0.65 x 1.83 | the foot of its mast |
+| `kit/rotor_tail` | 0.30 x 1.52 x 1.52 | where it meets the fin; turns about the line from side to side |
+| `kit/thruster_round` | 0.98 x 1.03 x 2.00 | the middle |
+| `kit/thruster_square` | 1.00 x 0.84 x 2.03 | the middle |
+| `kit/thruster_slim` | 0.92 x 0.81 x 2.00 | the middle |
+| `kit/rocket_engine` | 0.86 x 0.86 x 1.95 | the middle of its front end; flame at the back (+Z) |
+| `kit/lift_jet` | 0.70 x 0.30 x 0.70 | the middle of its top |
+| `kit/arm_strut` | 1.06 x 0.17 x 0.37 | the end at the hull, reaching to the right; its mount stretches it to its length |
+| `kit/arm_beam` | 1.05 x 0.22 x 0.48 | the end at the hull, reaching to the right; its mount stretches it to its length |
+| `kit/arm_wing` | 1.05 x 0.16 x 1.19 | the end at the hull, reaching to the right; its mount stretches it to its length |
+| `kit/arm_wing_swept` | 1.05 x 0.14 x 1.57 | the end at the hull, reaching to the right; its mount stretches it to its length |
+| `kit/tailfin_tall` | 0.11 x 1.05 x 1.12 | the middle of its foot; the mount leans it |
+| `kit/tailfin_swept` | 0.12 x 1.05 x 1.50 | the middle of its foot; the mount leans it |
+| `kit/tailfin_plate` | 0.10 x 0.69 x 1.50 | the middle of its foot; the mount leans it |
+| `kit/gear_leg` | 0.31 x 1.05 x 0.54 | the top, exactly 1 m above the ground; its mount stretches it to reach |
+| `kit/gear_foot` | 0.39 x 1.06 x 0.54 | the top, exactly 1 m above the ground; its mount stretches it to reach |
+| `kit/gear_skid` | 0.11 x 1.05 x 1.00 | the top, exactly 1 m above the ground; its mount stretches it to reach |
+| `kit/lamp_row` | 0.80 x 0.18 x 0.10 | the middle |
+| `kit/searchlight` | 0.59 x 0.71 x 0.60 | the middle of its top |
+| `kit/beacons_air` | 1.10 x 0.24 x 0.26 | the middle of its foot |
+| `kit/beacons_white` | 1.10 x 0.18 x 0.26 | the middle of its foot |
+| `kit/running_light` | 0.06 x 0.07 x 1.00 | the middle |
+| `kit/hatch` | 1.00 x 0.90 x 0.11 | the middle, facing back |
+| `kit/hardpoint` | 0.20 x 0.32 x 0.74 | the middle of its top |
+| `kit/cargo_pod` | 0.96 x 0.79 x 2.55 | the middle of its top |
+| `kit/cargo_stack` | 4.84 x 5.22 x 12.04 | the middle of its foot |
+| `kit/container` | 2.40 x 2.60 x 5.94 | the middle of its top |
+| `kit/crane_sling` | 2.18 x 1.03 x 5.90 | the top, 1 m above its frame |
+| `kit/marking_bands` | 0.04 x 1.00 x 1.00 | the middle, flat, facing +X |
+| `kit/marking_teeth` | 0.05 x 0.52 x 1.00 | the middle, flat, facing +X |
+| `kit/marking_hexagon` | 0.07 x 0.87 x 1.00 | the middle, flat, facing +X |
+| `kit/marking_pulse` | 0.06 x 0.48 x 1.00 | the middle, flat, facing +X |
+| `kit/gun_chin` | 0.49 x 0.35 x 1.46 | the middle of its top |
+| `kit/gun_pod` | 0.38 x 0.54 x 2.05 | the middle of its top |
+| `kit/missile_rack` | 0.62 x 0.61 x 1.24 | the middle of its top |
+| `kit/body_air_taxi` and the other hulls | see the next line | under its middle, on the ground it stands on: the hull itself is up in the air, on its landing gear |
+
+Hulls: `body_air_taxi` 1.9 x 1.6 x 4.7, `body_rocket_frame` 1.6 x 1.4 x 4.1, `body_dart_frame` 0.8 x 1.3 x 4.7, `body_sky_racer` 1.7 x 1.7 x 5.5, `body_needle` 1.7 x 1.5 x 7.3, `body_twin_tail` 2.2 x 1.6 x 6.0, `body_sky_truck` 4.3 x 3.1 x 12.4, `body_long_lifter` 3.8 x 2.9 x 18.0, `body_bubble_lifter` 4.2 x 2.6 x 10.0, `body_fork_nose` 3.8 x 2.3 x 14.0, `body_gunship` 2.5 x 2.7 x 11.0, `body_air_apc` 3.4 x 2.8 x 8.1, `body_sky_ambulance` 2.8 x 2.3 x 12.0, `body_sky_limo` 2.5 x 1.5 x 9.6, `body_skimmer` 3.0 x 2.3 x 9.9, `body_airliner` 4.1 x 4.2 x 34.0, `body_cargo_ship` 20.0 x 16.8 x 72.0, `body_blimp` 17.3 x 20.0 x 60.4, `body_skycrane` 5.6 x 3.4 x 15.4.
+
+Mounts of a hull, besides the ones above: `Mount_Arm_R` and `Mount_Tip_R` (or `_Front`, `_Mid`, `_Back` between, as `Mount_Arm_Front_R`), `Mount_Thrust_R`, `Mount_Main`, `Mount_Rotor`, `Mount_Rotor_Tail`,
+`Mount_Lift_Front_R`, `Mount_Lift_Back_R`, `Mount_Tailfin`, `Mount_Tailfin_Low_R`, `Mount_Gear_Front_R`, `Mount_Gear_Back_R`, `Mount_Skid_R`, `Mount_Hardpoint_R`, `Mount_Chin`, `Mount_Search`, `Mount_Belly`, `Mount_Hatch`,
+`Mount_Marking_R`, `Mount_Glow_R` and `Mount_Cargo`. Scale an arm's mount to the arm's length and a landing gear's to its height above the ground. Without any, a hull that replaces one of
+mine keeps that one's mounts. Blades don't turn yet.
+
 The material names above work on every part: `Striped Paint` on a body takes the faction's stripes, and `IndicatorRight` on a right-hand part becomes
 the left one's by itself. A recipe is joined into one model while the game loads. Each extra material on your parts is one more
 thing to draw for each kind of car, so share a few materials between your parts.
