@@ -1,7 +1,7 @@
 class_name NewGameMenu
 extends PanelContainer
 ## The title's New game card: the map (MapsMenu changes it), night shifts or exploring, the weather, and behind
-## "More" the big loops, subway and sewers. The time of night is only asked for exploring: only the full night has
+## "More" the highways, giant walls, subway and sewers. The time of night is only asked for exploring: only the full night has
 ## shifts (NightClock.has_shifts). Says so when the picked city's saved game would be replaced. Every choice goes straight into
 ## GameSettings; the title scene's view follows the time.
 ##
@@ -13,7 +13,6 @@ signal maps_pressed
 
 const FLT_WIDE: float = 720.0
 const FLT_LABEL: float = 116.0
-const STR_LOOPS: Array[String] = ["Off", "Highways", "Walls"]
 const STR_OFF_ON: Array[String] = ["Off", "On"]
 ## The times to explore at, by CityNight.TimeOfNight, as short as a button needs.
 const ARR_TIMES: Array[int] = [CityNight.TimeOfNight.MIDNIGHT, CityNight.TimeOfNight.DUSK, CityNight.TimeOfNight.BEFORE_DAWN,
@@ -74,8 +73,10 @@ func _ready() -> void:
 	nodColumn.add_child(nodMore)
 	nodMoreRows = VBoxContainer.new()
 	nodMoreRows.add_theme_constant_override("separation", 10)
-	nodMoreRows.add_child(Ui.row("Big loops", Ui.picks(STR_LOOPS, GameSettings.intRouteKind, func(intPick: int) -> void:
-		GameSettings.intRouteKind = intPick), FLT_LABEL))
+	nodMoreRows.add_child(Ui.row("Highways", Ui.picks(STR_OFF_ON, int(GameSettings.bolHighways), func(intPick: int) -> void:
+		GameSettings.bolHighways = intPick == 1), FLT_LABEL))
+	nodMoreRows.add_child(Ui.row("Giant walls", Ui.picks(STR_OFF_ON, int(GameSettings.bolWalls), func(intPick: int) -> void:
+		GameSettings.bolWalls = intPick == 1), FLT_LABEL))
 	nodMoreRows.add_child(Ui.row("Subway", Ui.picks(STR_OFF_ON, int(GameSettings.bolSubway), func(intPick: int) -> void:
 		GameSettings.bolSubway = intPick == 1), FLT_LABEL))
 	nodMoreRows.add_child(Ui.row("Sewers", Ui.picks(STR_OFF_ON, int(GameSettings.bolSewers), func(intPick: int) -> void:
@@ -118,6 +119,7 @@ static func exploring() -> bool:
 
 
 func open() -> void:
+	GameSettings.bolOldWalls = false # A new city gets the walls as they are now.
 	bolOthers = SavedGame.list().any(func(dicSave: Dictionary) -> bool:
 		return SavedGame.path_of(int(dicSave["region_preset"]), int(dicSave["city"])) != SavedGame.path_of(GameSettings.intRegionPreset, GameSettings.intCitySeed))
 	show()
@@ -148,8 +150,8 @@ func _refresh() -> void:
 		nodAbout.text += " Your other cities keep their own saves."
 	nodTimes.visible = bolExplore
 	nodMoreRows.visible = bolMore
-	nodMore.text = "Less" if bolMore else "More: %s, subway %s, sewers %s" % [["no big loops", "highways", "walls"][GameSettings.intRouteKind],
-		"on" if GameSettings.bolSubway else "off", "on" if GameSettings.bolSewers else "off"]
+	nodMore.text = "Less" if bolMore else "More: highways %s, giant walls %s, subway %s, sewers %s" % ["on" if GameSettings.bolHighways else "off",
+		"on" if GameSettings.bolWalls else "off", "on" if GameSettings.bolSubway else "off", "on" if GameSettings.bolSewers else "off"]
 	nodStart.text = "Explore %s" % nodMap.text if bolExplore else "Start night 1"
 	var dicSaved: Dictionary = SavedGame.night()
 	nodWarning.visible = not bolExplore and not dicSaved.is_empty()

@@ -3,6 +3,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . -s tools/check_country_roads.gd -- --seed=1 --preset=5 --area=0,-9000,16000
 ##
+## --walls: with giant walls too. --no-highways: without the highways.
 ## --area is the middle (world x, z) and the size, metres. Prints each group of villages that hang together with the
 ## service stations, wall gates and city edges it reaches, the villages that reach none, roads that found no way,
 ## and how long it all took.
@@ -13,6 +14,7 @@ func _init() -> void:
 	var intPreset: int = 5
 	var pckArea: PackedFloat64Array = PackedFloat64Array([0.0, -9000.0, 16000.0])
 	var bolWalls: bool = false
+	var bolHighways: bool = true
 	for strArg: String in OS.get_cmdline_user_args():
 		var strValue: String = strArg.get_slice("=", 1)
 		if strArg.begins_with("--seed="):
@@ -23,12 +25,16 @@ func _init() -> void:
 			pckArea = strValue.split_floats(",")
 		elif strArg == "--walls":
 			bolWalls = true
+		elif strArg == "--no-highways":
+			bolHighways = false
 	GameSettings.setup()
 	GameSettings.intCitySeed = intSeed
 	GameSettings.intRegionPreset = intPreset
 	var resSettings: CitySettings = LandSurvey.settings_now(null)
 	resSettings.intMasterSeed = intSeed
-	resSettings.intRouteKind = CitySettings.RouteKind.WALL if bolWalls else CitySettings.RouteKind.HIGHWAY
+	resSettings.bolWalls = bolWalls
+	resSettings.bolHighways = bolHighways
+	resSettings.bolOldWalls = false
 	var objLayout: CityLayout = CityLayout.new(resSettings)
 	CityGen.objLayout = objLayout
 	CityGen.setup_terrain(objLayout, resSettings.intMasterSeed)

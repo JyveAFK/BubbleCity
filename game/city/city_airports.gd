@@ -801,12 +801,11 @@ func _clear_of_stations(objSite: Site) -> bool:
 ## No highway, interchange or giant wall over it or on the ground eased round it, and no giant
 ## wall across the way in.
 func _clear_of_routes(objSite: Site) -> bool:
-	var objHighways: CityHighways = objLayout.objHighways
-	if objHighways == null or not objHighways.enabled():
+	if not objLayout.has_routes():
 		return true
 	var fltClear: float = ARR_FLAT[objSite.intKind] + ARR_EASE[objSite.intKind] + FLT_ROUTE_CLEAR
 	var bolAirport: bool = objSite.intKind == Kind.AIRPORT
-	var fltPast: float = FLT_WALL_CLEAR if bolAirport and objHighways.walled() else fltClear
+	var fltPast: float = FLT_WALL_CLEAR if bolAirport and objLayout.objWalls.enabled() else fltClear
 	var vc2Reach: Vector2 = objSite.vc2Half + Vector2(fltPast, fltClear)
 	# Every district out there is asked for the routes that reach it.
 	var dicAsk: Dictionary[Vector2i, bool] = {}
@@ -819,7 +818,7 @@ func _clear_of_routes(objSite: Site) -> bool:
 	for vc2iCell: Vector2i in dicAsk:
 		var fltOx: float = float(vc2iCell.x) * objLayout.fltCell
 		var fltOz: float = float(vc2iCell.y) * objLayout.fltCell
-		var dicNear: Dictionary = objHighways.near(vc2iCell, objLayout.voronoi(vc2iCell)[0], true)
+		var dicNear: Dictionary = objLayout.routes_near(vc2iCell, objLayout.voronoi(vc2iCell)[0], true)
 		for arrNear: Array in dicNear["routes"]:
 			var objRoute: CityHighways.Route = arrNear[0]
 			var vc2Shift: Vector2 = arrNear[1]

@@ -57,7 +57,9 @@ static func save(intNight: int, intShift: int, intNightSeed: int, fltHomeX: floa
 	objConfig.set_value("city", "seed", GameSettings.intCitySeed)
 	objConfig.set_value("city", "weather", GameSettings.intWeather)
 	objConfig.set_value("city", "region_preset", MapsMenu.shown_preset(GameSettings.intRegionPreset))
-	objConfig.set_value("city", "route_kind", GameSettings.intRouteKind)
+	objConfig.set_value("city", "highways", GameSettings.bolHighways)
+	objConfig.set_value("city", "walls", GameSettings.bolWalls)
+	objConfig.set_value("city", "old_walls", GameSettings.bolOldWalls)
 	objConfig.set_value("city", "subway", GameSettings.bolSubway)
 	objConfig.set_value("city", "sewers", GameSettings.bolSewers)
 	objConfig.set_value("night", "night", intNight)
@@ -99,7 +101,10 @@ static func apply(intPreset: int, intSeed: int) -> bool:
 	GameSettings.intCitySeed = clampi(int(objConfig.get_value("city", "seed", 1)), 0, GameSettings.INT_MAX_SEED)
 	GameSettings.intWeather = clampi(int(objConfig.get_value("city", "weather", 0)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)
 	GameSettings.intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", 0)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
-	GameSettings.intRouteKind = clampi(int(objConfig.get_value("city", "route_kind", 0)), 0, CitySettings.RouteKind.WALL)
+	GameSettings.bolHighways = false
+	GameSettings.bolWalls = false
+	GameSettings.bolOldWalls = false
+	GameSettings.read_loops(objConfig)
 	GameSettings.bolSubway = bool(objConfig.get_value("city", "subway", false))
 	GameSettings.bolSewers = bool(objConfig.get_value("city", "sewers", false))
 	GameSettings.intTimeOfNight = CityNight.TimeOfNight.FULL_NIGHT

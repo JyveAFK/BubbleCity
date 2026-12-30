@@ -119,9 +119,11 @@ static var intWeather: int = CityWeather.Choice.ANY
 ## The region preset picked on the title screen (CityRegionPreset.STR_PRESET_PATHS): 0 keeps
 ## the one in the city settings.
 static var intRegionPreset: int = 0
-## The big loops picked on the title screen (CitySettings.RouteKind): none, highways or
-## walls.
-static var intRouteKind: int = CitySettings.RouteKind.HIGHWAY
+## The big highway loops and the giant walls, on or off, from the title screen.
+static var bolHighways: bool = true
+static var bolWalls: bool = false
+## A walled city saved before the two were set apart (CitySettings.bolOldWalls). Never for a new game.
+static var bolOldWalls: bool = false
 ## The subway (stations, tunnels) on or off, from the title screen.
 static var bolSubway: bool = false
 ## The sewers (drains and their trench entrances) on or off, from the title screen.
@@ -241,7 +243,8 @@ static func save_settings() -> void:
 	objConfig.set_value("city", "time_of_night", intTimeOfNight)
 	objConfig.set_value("city", "weather", intWeather)
 	objConfig.set_value("city", "region_preset", intRegionPreset)
-	objConfig.set_value("city", "route_kind", intRouteKind)
+	objConfig.set_value("city", "highways", bolHighways)
+	objConfig.set_value("city", "walls", bolWalls)
 	objConfig.set_value("city", "subway", bolSubway)
 	objConfig.set_value("city", "sewers", bolSewers)
 	for strAction: String in DIC_ACTIONS:
@@ -286,7 +289,8 @@ static func load_settings() -> void:
 	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
 	intWeather = clampi(int(objConfig.get_value("city", "weather", intWeather)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)
 	intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", intRegionPreset)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
-	intRouteKind = clampi(int(objConfig.get_value("city", "route_kind", intRouteKind)), 0, CitySettings.RouteKind.WALL)
+	read_loops(objConfig)
+	bolOldWalls = false
 	if int(objConfig.get_value("meta", "version", 1)) >= 2:
 		bolSubway = bool(objConfig.get_value("city", "subway", bolSubway))
 	bolSewers = bool(objConfig.get_value("city", "sewers", bolSewers))
@@ -301,6 +305,20 @@ static func load_settings() -> void:
 			for varEvent: Variant in varEvents:
 				if varEvent is InputEvent:
 					InputMap.action_add_event(strAction, varEvent as InputEvent)
+
+
+## Reads the highways and walls from settings or a saved game. Older versions had one choice, "route_kind":
+## neither (0), highways (1) or walls (2). With none of it there they stay as they are.
+static func read_loops(objConfig: ConfigFile) -> void:
+	if objConfig.has_section_key("city", "highways"):
+		bolHighways = bool(objConfig.get_value("city", "highways", bolHighways))
+		bolWalls = bool(objConfig.get_value("city", "walls", bolWalls))
+		bolOldWalls = bool(objConfig.get_value("city", "old_walls", false))
+	elif objConfig.has_section_key("city", "route_kind"):
+		var intWas: int = int(objConfig.get_value("city", "route_kind", 1))
+		bolHighways = intWas == 1
+		bolWalls = intWas == 2
+		bolOldWalls = bolWalls
 
 
 ## True for an input event that means someone is playing (a key or button press; not the

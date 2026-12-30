@@ -8,8 +8,8 @@ extends RefCounted
 ## CityMeshBuilder arrays.
 ##
 ## Nothing may stand where a car drives: parapets are left out where a ramp's lane leaves the
-## deck and where two links split or join (they end in a rounded nose there), pillars where a road crosses underneath or another
-## link runs below (tools/check_highways.gd drives a car's shape along all of it).
+## deck and where two links split or join (they end in a rounded nose there), pillars where a road crosses underneath, where a
+## giant wall's side road does (CityHighways.Pass) or where another link runs below (tools/check_highways.gd drives a car's shape along all of it).
 ##
 ## Surfaces: deck tops in "roads" (the road shader, wet like the streets), lane lines in
 ## "markings", concrete, pillars and lamps in "highway" (drawn to the horizon); all but the
@@ -68,8 +68,8 @@ class Cut:
 
 
 static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilder]) -> void:
-	var objHighways: CityHighways = CityGen.objLayout.objHighways
-	if objData.arrRoutes.is_empty() and objData.arrInterchanges.is_empty() and not objHighways.objSeaWall.enabled():
+	var objWalls: CityHighways = CityGen.objLayout.objWalls
+	if objData.arrRoutes.is_empty() and objData.arrInterchanges.is_empty() and not objWalls.objSeaWall.enabled():
 		return
 	var objOut: Out = Out.new()
 	objOut.objRoads = dicB["roads"]
@@ -84,16 +84,16 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 		objB.bolTerrain = false # Heights here are absolute.
 	for arrNear: Array in objData.arrRoutes:
 		if (arrNear[0] as CityHighways.Route).bolWall:
-			CityWallMesh.route(objData, objHighways, arrNear[0], arrNear[1], objOut)
+			CityWallMesh.route(objData, objWalls, arrNear[0], arrNear[1], objOut)
 		else:
-			_route(objData, objHighways, arrNear[0], arrNear[1], objOut)
+			_route(objData, arrNear[0], arrNear[1], objOut)
 	for arrNear: Array in objData.arrInterchanges:
 		if (arrNear[0] as CityHighways.Interchange).bolWall:
-			CityWallMesh.corner(objData, objHighways, arrNear[0], arrNear[1], objOut)
+			CityWallMesh.corner(objData, objWalls, arrNear[0], arrNear[1], objOut)
 		else:
 			_interchange(objData, arrNear[0], arrNear[1], objOut)
-	if objHighways.objSeaWall.enabled():
-		CityWallMesh.sea_wall(objData, objHighways, objOut)
+	if objWalls.objSeaWall.enabled():
+		CityWallMesh.sea_wall(objData, objWalls, objOut)
 	for intI: int in range(arrAll.size()):
 		arrAll[intI].bolTerrain = arrWas[intI]
 
@@ -192,8 +192,9 @@ static func _pillar(objA: Cut, objB: Cut, fltSide: float, fltWidth: float, fltTh
 
 # ---------------------------------------------------------------- routes
 
-static func _route(objData: CityCellData, _objHighways: CityHighways, objRoute: CityHighways.Route, vc2Shift: Vector2, objOut: Out) -> void:
+static func _route(objData: CityCellData, objRoute: CityHighways.Route, vc2Shift: Vector2, objOut: Out) -> void:
 	var intLast: int = objRoute.pckC.size() - 1
+	var arrThrough: Array[Array] = _through(objData, objRoute)
 	for intK: int in range(intLast):
 		if not _mine(objData, (objRoute.pckC[intK] + objRoute.pckC[intK + 1]) * 0.5 + vc2Shift):
 			continue
@@ -209,7 +210,7 @@ static func _route(objData: CityCellData, _objHighways: CityHighways, objRoute: 
 			var objMb: Cut = _cut(arrB[0].vc2C, arrB[0].vc2N, minf(arrB[0].fltTop, arrB[1].fltTop))
 			_barrier(objMa, objMb, 0.0, 0.0, FLT_MEDIAN_THICK, objOut)
 		for intSide: int in range(2):
-			_carriageway(objRoute, arrA[intSide], arrB[intSide], intK, bolLevel, objOut)
+			_carriageway(objRoute, arrA[intSide], arrB[intSide], intK, bolLevel, arrThrough, objOut)
 			if not objRoute.pckRamps.is_empty():
 				_ramp(objRoute, arrA[intSide], arrB[intSide], intK, objOut)
 		# The girders' ends at the gates, where the thinner links take over.
@@ -218,6 +219,27 @@ static func _route(objData: CityCellData, _objHighways: CityHighways, objRoute: 
 				var vc3Out: Vector3 = Vector3(objRoute.pckT[intK].x, 0.0, objRoute.pckT[intK].y) * (-1.0 if intK == 0 else 1.0)
 				objOut.objHigh.quad_out(objEnd.at3(0.0), objEnd.at3(objRoute.fltHalf), objEnd.at3(objRoute.fltHalf, -CityHighways.FLT_DECK_THICKNESS),
 					objEnd.at3(0.0, -CityHighways.FLT_DECK_THICKNESS), vc3Out, COL_CONCRETE)
+
+
+## The giant walls a highway goes through (CityHighways.Pass) in or near a district: [the wall's Route, its shift].
+static func _through(objData: CityCellData, objRoute: CityHighways.Route) -> Array[Array]:
+	var arrOut: Array[Array] = []
+	if objRoute.pckWalls.is_empty():
+		return arrOut
+	for arrNear: Array in objData.arrRoutes:
+		for objPass: CityHighways.Pass in (arrNear[0] as CityHighways.Route).arrPasses:
+			if objPass.objHighway.strKey == objRoute.strKey:
+				arrOut.append(arrNear)
+				break
+	return arrOut
+
+
+## How far a spot in a district is from the middle of the walls in arrThrough, metres (INF: none near).
+static func _wall_gap(arrThrough: Array[Array], vc2At: Vector2) -> float:
+	var fltBest: float = INF
+	for arrWall: Array in arrThrough:
+		fltBest = minf(fltBest, CityHighways._gap_from(arrWall[0], vc2At - (arrWall[1] as Vector2)))
+	return fltBest
 
 
 ## A route's cuts at point intK: the right carriageway's (offsets to the right), then the
@@ -245,7 +267,7 @@ static func _ramp_mouth(objRoute: CityHighways.Route, intK: int) -> bool:
 	return maxf(fltU0, fltU1) > CityHighways.FLT_RAMP_CLEAR and minf(fltU0, fltU1) < CityHighways.FLT_RAMP_OUT
 
 
-static func _carriageway(objRoute: CityHighways.Route, objA: Cut, objB: Cut, intK: int, bolLevel: bool, objOut: Out) -> void:
+static func _carriageway(objRoute: CityHighways.Route, objA: Cut, objB: Cut, intK: int, bolLevel: bool, arrThrough: Array[Array], objOut: Out) -> void:
 	var fltHalf: float = objRoute.fltHalf
 	var fltThick: float = CityHighways.FLT_DECK_THICKNESS
 	_surface(objA, objB, 0.0, fltHalf, 0.0, fltHalf, objOut)
@@ -259,7 +281,8 @@ static func _carriageway(objRoute: CityHighways.Route, objA: Cut, objB: Cut, int
 	var fltEdge: float = fltHalf - CityHighways.FLT_PARAPET * 0.5
 	if not bolMouth:
 		_barrier(objA, objB, fltEdge, fltEdge, CityHighways.FLT_PARAPET, objOut)
-		if intK % INT_LAMP_EVERY == 0:
+		# None inside a wall's gate: they would come up to its roof.
+		if intK % INT_LAMP_EVERY == 0 and (arrThrough.is_empty() or _wall_gap(arrThrough, objA.at(fltEdge)) > CityHighways.FLT_PASS_FOOT):
 			_lamp(objA, fltEdge, objOut)
 	# Lines: the inner edge, two between the lanes, the outer edge (dashed beside a ramp's lane).
 	var fltFirst: float = CityHighways.FLT_FIRST_LANE
@@ -272,6 +295,11 @@ static func _carriageway(objRoute: CityHighways.Route, objA: Cut, objB: Cut, int
 	if intK % INT_PILLAR_EVERY == 1:
 		for fltX: float in objRoute.pckCross:
 			if absf(fltX - (objRoute.pckS[intK] + objRoute.pckS[intK + 1]) * 0.5) < CityHighways.FLT_CROSS_WIDTH * 0.5 + 4.0:
+				return
+		# Nor on a wall's side road, which runs on under the deck.
+		if not arrThrough.is_empty():
+			var fltRoad: float = (arrThrough[0][0] as CityHighways.Route).fltHalf + CityHighways.FLT_WALL_FRONT
+			if absf(_wall_gap(arrThrough, (objA.at(fltHalf * 0.5) + objB.at(fltHalf * 0.5)) * 0.5) - fltRoad) < CityHighways.FLT_FRONTAGE_WIDTH * 0.5 + 3.0:
 				return
 		_pillar(objA, objB, fltHalf * 0.5, fltHalf, fltThick, objOut)
 

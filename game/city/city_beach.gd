@@ -55,7 +55,7 @@ func _init(objLayoutIn: CityLayout, intSeed: int) -> void:
 
 ## False on maps with no beaches. The giant sea wall takes their place.
 func enabled() -> bool:
-	return objRegion.resPreset.fltBeachChance > 0.0 and not objLayout.objHighways.objSeaWall.enabled()
+	return objRegion.resPreset.fltBeachChance > 0.0 and not objLayout.objWalls.objSeaWall.enabled()
 
 
 ## Forgets what it worked out (the water has changed).

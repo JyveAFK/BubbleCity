@@ -254,7 +254,7 @@ func _routes(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float) -> Array[Ci
 		for intX: int in range(floori(fltX0 / FLT_BLOCK), floori(fltX1 / FLT_BLOCK) + 1):
 			var vc2iBlock: Vector2i = Vector2i(intX, intZ)
 			if not dicBlocks.has(vc2iBlock):
-				dicBlocks[vc2iBlock] = objLayout.objHighways.routes_in(float(intX) * FLT_BLOCK, float(intZ) * FLT_BLOCK,
+				dicBlocks[vc2iBlock] = objLayout.routes_in(float(intX) * FLT_BLOCK, float(intZ) * FLT_BLOCK,
 					float(intX + 1) * FLT_BLOCK, float(intZ + 1) * FLT_BLOCK)
 			for objRoute: CityHighways.Route in dicBlocks[vc2iBlock]:
 				if not arrOut.has(objRoute):

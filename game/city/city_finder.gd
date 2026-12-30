@@ -308,7 +308,7 @@ func _find_country(objLayout: CityLayout, bolRoad: bool, fltX: float, fltZ: floa
 					if fltFar > FLT_HERE and fltFar < fltBest:
 						fltBest = fltFar
 						arrBest = [objLane.strName, objLane.fltBaseX, objLane.fltBaseZ, fltFar]
-	if objLayout.resSettings.fltServiceStations <= 0.0 or objLayout.objHighways.walled():
+	if objLayout.resSettings.fltServiceStations <= 0.0 or not objLayout.objHighways.enabled():
 		return arrBest
 	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
 	var dicSeen: Dictionary[String, bool] = {}
