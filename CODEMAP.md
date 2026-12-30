@@ -129,6 +129,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `trees/city_trees.gd`: trees as models up close and impostor cards far out (baked on the first start and saved in `user://`, baked again when their options or the trees change; raise `INT_BAKE_VERSION` when the baker or its shaders change; shared materials, the two MultiMeshInstance3D per tree kind per cell). `trees/tree_impostor*.gd` and shaders: the impostor baker from NoisyTerrain (`trees/impostor_mips.gdshader` makes the smaller copies seen far away, averaged as light); `trees/city_tree_*.gdshader*`: model, impostor and flat-card shaders. Options: `city_settings.gd`, "Trees".
 - `city_flora.gd`: where the placeholder trees and bushes go (M4b): a mix per green area in the city, `CityForest`'s rules out past it.
 - `city_blockout.gd`: the base blockout (ground slabs, parks, debug), plus the shared mesh entry point.
+- `city_plaza_mesh.gd` (`CityPlazaMesh`): plazas on a slope as level terraces with low walls, steps and ramps (`plan`, called by `city_blockout.gd`; kept in `Lot.arrTerraces`). Anything put on a plaza asks `level_at` for its height; `StreetPlot.is_free` keeps the rest off.
 - `city_streets.gd`: roads, pavements, markings, signals, shore, bridges, collision triangles.
 - `city_shore_ways_mesh.gd`: meshes the ramps, stairs and beaches of `city_shore_ways.gd`, and their lamps, with collision.
 - `city_beach_mesh.gd`: the sand of `city_beach.gd` (surface "ground"), its collision, and the lamps along the footpath.

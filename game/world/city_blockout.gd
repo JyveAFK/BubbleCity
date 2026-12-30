@@ -195,7 +195,7 @@ static func _build_coast(objData: CityCellData, objOut: CityMeshBuilder, objCol:
 
 
 ## The lots on the blocks (the blocks' pavements and kerbs are CityStreets' since M2): flat
-## lots (plazas, parks, courtyards, container yards with their stacks) and the buildings
+## lots (plazas, in terraces on a slope: CityPlazaMesh, parks, courtyards, container yards with their stacks) and the buildings
 ## (CityBuildings, M3: the blockout prism with shader windows, and its details).
 static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objLow: CityMeshBuilder, objTall: CityMeshBuilder,
 		objDetails: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
@@ -210,7 +210,10 @@ static func _build_blocks(objData: CityCellData, objSlabs: CityMeshBuilder, objL
 				continue
 			var colLot: Color = COL_LOTS.get(objLot.intType, COL_LOTS[CityCellData.LotType.EMPTY])
 			if objLot.fltHeight <= 0.0:
-				if objBlock.bolWet and objData.bolShore:
+				CityPlazaMesh.plan(objData, objBlock, objLot, objSlabs)
+				if not objLot.arrTerraces.is_empty():
+					CityPlazaMesh.build(objLot, colLot, objSlabs, objDetails, objCol)
+				elif objBlock.bolWet and objData.bolShore:
 					# Lots that reach the water draw only the part that is on land.
 					for pckDry: PackedVector2Array in CityStreets.on_land(objData, objLot.pckPolygon):
 						objSlabs.flat(pckDry, Y_SLAB + 0.05, colLot)
