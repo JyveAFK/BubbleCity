@@ -397,7 +397,8 @@ static func _walls(objPlot: StreetPlot, objBlock: CityCellData.Block) -> void:
 			var vc2N: Vector2 = Vector2(vc2D.y, -vc2D.x)
 			var arrSide: Array = _side(objBlock, intLot, vc2A + vc2D * fltLong * 0.5, vc2N, arrAlleys)
 			var intSide: Side = arrSide[0]
-			if intSide == Side.SHUT:
+			# A terraced plaza is higher than the ground at the wall's foot.
+			if intSide == Side.SHUT or (intSide == Side.YARD and objPlot.is_terraced(vc2A + vc2D * fltLong * 0.5 + vc2N * 1.5)):
 				continue
 			if intSide == Side.STREET:
 				_front(objPlot, objLot, vc2A, vc2D, vc2N, fltLong)
@@ -630,23 +631,38 @@ static func _benches(objPlot: StreetPlot) -> void:
 				if fltLong < 7.0:
 					continue
 				vc2D /= fltLong
-				_bench_row(objPlot, vc2A, vc2D, Vector2(vc2D.y, -vc2D.x), fltLong, objBlock)
+				_bench_row(objPlot, vc2A, vc2D, Vector2(vc2D.y, -vc2D.x), fltLong, objBlock, objLot)
 
 
-static func _bench_row(objPlot: StreetPlot, vc2A: Vector2, vc2D: Vector2, vc2N: Vector2, fltLong: float, objBlock: CityCellData.Block) -> void:
+static func _bench_row(objPlot: StreetPlot, vc2A: Vector2, vc2D: Vector2, vc2N: Vector2, fltLong: float, objBlock: CityCellData.Block,
+		objLot: CityCellData.Lot) -> void:
 	var rngRoll: RandomNumberGenerator = objPlot.rngRoll
 	var fltS: float = rngRoll.randf_range(3.0, minf(FLT_BENCH_STEP, fltLong - 3.0))
 	while fltS < fltLong - 2.5:
 		if objPlot.roll(0.55, objPlot.resSettings.fltBenches):
 			var bolOutside: bool = rngRoll.randf() < 0.3
 			var vc2At: Vector2 = vc2A + vc2D * fltS + vc2N * (0.75 if bolOutside else -0.95)
-			if objPlot.is_free(vc2At, 0.95) and CityGeom.contains_convex(objBlock.pckPolygon, vc2At + vc2N * 0.5):
-				objPlot.put(StreetKinds.BENCH, vc2At, CityBlockout.Y_SLAB if bolOutside else FLT_LOT_TOP, vc2N if bolOutside else -vc2N, _shade(objPlot, Color.WHITE, 0.3), 1.0)
+			var bolTerraced: bool = not bolOutside and not objLot.arrTerraces.is_empty()
+			objPlot.bolOnTerraces = bolTerraced
+			var fltUp: float = _bench_up(objPlot, objLot, vc2At, 0.95, bolOutside)
+			if not is_nan(fltUp) and objPlot.is_free(vc2At, 0.95) and CityGeom.contains_convex(objBlock.pckPolygon, vc2At + vc2N * 0.5):
+				objPlot.put(StreetKinds.BENCH, vc2At, fltUp, vc2N if bolOutside else -vc2N, _shade(objPlot, Color.WHITE, 0.3), 1.0, not bolTerraced)
 				if rngRoll.randf() < 0.35:
 					var vc2Bin: Vector2 = vc2At + vc2D * 1.5
-					if objPlot.is_free(vc2Bin, 0.4):
-						objPlot.put(StreetKinds.BIN, vc2Bin, CityBlockout.Y_SLAB if bolOutside else FLT_LOT_TOP, vc2N, _shade(objPlot), 0.4)
+					fltUp = _bench_up(objPlot, objLot, vc2Bin, 0.4, bolOutside)
+					if not is_nan(fltUp) and objPlot.is_free(vc2Bin, 0.4):
+						objPlot.put(StreetKinds.BIN, vc2Bin, fltUp, vc2N, _shade(objPlot), 0.4, not bolTerraced)
+			objPlot.bolOnTerraces = false
 		fltS += FLT_BENCH_STEP * rngRoll.randf_range(0.8, 1.3)
+
+
+## How high over the ground a bench stands: on the pavement, the lot, or its terrace (NAN: no room there).
+static func _bench_up(objPlot: StreetPlot, objLot: CityCellData.Lot, vc2At: Vector2, fltR: float, bolOutside: bool) -> float:
+	if bolOutside:
+		return CityBlockout.Y_SLAB
+	if objLot.arrTerraces.is_empty():
+		return FLT_LOT_TOP
+	return CityPlazaMesh.level_at(objLot, vc2At, fltR) - objPlot.objOut.ground_at(vc2At.x, vc2At.y)
 
 
 ## On the footpath along the water, looking out over the parapet.

@@ -4,8 +4,9 @@ extends Resource
 ## change them in the vehicle editor (game/kit/editor/vehicle_editor.tscn, F6), or open one in the Inspector. The kit's
 ## own are in game/kit/recipes/, yours in game/kit/vehicles/ (KitLibrary). VehicleKit puts them together.
 
-## Which controller drives it. The bicycle and the motorbike are both BicycleController, with their own numbers.
-enum Drive { CAR, HOVERBIKE, JETSKI, MICROLIGHT, BICYCLE, MOTORBIKE }
+## Which controller drives it. The bicycle and the motorbike are both BicycleController, with their own numbers. Nobody drives a
+## flying craft: it is for the air over the city, and intRole says what it does there.
+enum Drive { CAR, HOVERBIKE, JETSKI, MICROLIGHT, BICYCLE, MOTORBIKE, FLYING }
 
 enum Era { OLD, CONTEMPORARY, FUTURISTIC }
 ## In the traffic: on any road; only on highways, which it never leaves for the streets; only outside the city; only as one of a
@@ -14,19 +15,19 @@ enum Where { ANYWHERE, HIGHWAYS, WILDS, SPECIAL }
 
 const STR_ERAS: Array[String] = ["Old", "Contemporary", "Futuristic"]
 const STR_WHERES: Array[String] = ["On any road", "Highways only", "Outside the city", "Never by itself"]
-const STR_DRIVES: Array[String] = ["Car", "Hoverbike", "Jetski", "Microlight", "Bicycle", "Motorbike"]
-## How each drives unless resHandling says otherwise: game/player/handling/<this>.tres.
-const STR_HANDLING: Array[String] = ["car", "hoverbike", "jetski", "microlight", "bicycle", "motorbike"]
-const STR_BODIES: String = "coupe,cruiser_van,fastback,lifted_van,two_door,wagon,wedge,hearse,hoverbike,jetski,microlight,bicycle,motorbike,fat_sports,long_buggy,hauler,armoured_truck,crew_pickup,offroad_coupe,small_truck,armoured_carrier,six_wheel_van,rover_buggy,giant_camper,tiny_car,interceptor,open_buggy,salt_racer,armoured_coupe,long_hood,stretched_van,raised_camper,engine_racer,dragster,desert_hauler,tanker,tank,big_wheel_bike,street_fat,scrambler,sleek_bike,light_bike,jet_bike,jet_pod"
+const STR_DRIVES: Array[String] = ["Car", "Hoverbike", "Jetski", "Microlight", "Bicycle", "Motorbike", "Flying craft"]
+## How each drives unless resHandling says otherwise: game/player/handling/<this>.tres. The last only fills the place of a flying craft.
+const STR_HANDLING: Array[String] = ["car", "hoverbike", "jetski", "microlight", "bicycle", "motorbike", "hoverbike"]
+const STR_BODIES: String = "coupe,cruiser_van,fastback,lifted_van,two_door,wagon,wedge,hearse,hoverbike,jetski,microlight,bicycle,motorbike,fat_sports,long_buggy,hauler,armoured_truck,crew_pickup,offroad_coupe,small_truck,armoured_carrier,six_wheel_van,rover_buggy,giant_camper,tiny_car,interceptor,open_buggy,salt_racer,armoured_coupe,long_hood,stretched_van,raised_camper,engine_racer,dragster,desert_hauler,tanker,tank,big_wheel_bike,street_fat,scrambler,sleek_bike,light_bike,jet_bike,jet_pod,air_taxi,rocket_frame,dart_frame,sky_racer,needle,twin_tail,sky_truck,long_lifter,bubble_lifter,fork_nose,gunship,air_apc,sky_ambulance,sky_limo,skimmer,airliner,cargo_ship,blimp,skycrane"
 const STR_HANDLING_FOLDER: String = "res://game/player/handling/"
 ## The units each kind of vehicle has room for unless intCarries says otherwise, in the order of Drive.
-const INT_USUAL_ROOM: Array[int] = [20, 6, 6, 4, 4, 6]
+const INT_USUAL_ROOM: Array[int] = [20, 6, 6, 4, 4, 6, 20]
 ## intStripes: whatever the traffic or the player picks.
 const INT_ANY_STRIPES: int = -1
 
 ## What it is called: "wedge".
 @export var strName: String = ""
-## One of the kit's bodies (KitBodies, KitCraft), or the name of one of your own in user_models/scenes/kit/, "body_" left off.
+## One of the kit's bodies (KitBodies, KitCraft, KitFlyer), or the name of one of your own in user_models/scenes/kit/, "body_" left off.
 @export_custom(PROPERTY_HINT_ENUM_SUGGESTION, STR_BODIES) var strBody: String = "two_door"
 ## Raises the body over its wheels, metres.
 @export var fltLift: float = 0.0
@@ -40,6 +41,10 @@ const INT_ANY_STRIPES: int = -1
 @export_range(0, 1000) var intCarries: int = 0
 ## How fast a pizza cools in it, as times the usual, on top of what the box does (PizzaBox.fltCooling). The hearse is warm.
 @export_range(0.0, 2.0, 0.05) var fltCooling: float = 1.0
+
+@export_group("In the air")
+## What a flying craft is for, which says where it flies and whether it may carry weapons (FlyerRoles).
+@export var intRole: FlyerRoles.Role = FlyerRoles.Role.PERSONAL
 
 @export_group("In the shop")
 ## One of yours (KitLibrary.STR_YOURS) is for sale at the start of a shift with this on, for what its parts cost. Not those for the

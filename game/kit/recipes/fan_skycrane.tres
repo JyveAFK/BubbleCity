@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://game/kit/kit_fitting.gd" id="1_w7yj5"]
+[ext_resource type="Script" path="res://game/kit/vehicle_recipe.gd" id="2_4a7l3"]
+
+[sub_resource type="Resource" id="Resource_4cn12"]
+script = ExtResource("1_w7yj5")
+strPart = "arm_beam"
+strMount = "Arm_Front"
+
+[sub_resource type="Resource" id="Resource_lfp3h"]
+script = ExtResource("1_w7yj5")
+strPart = "arm_beam"
+strMount = "Arm_Back"
+
+[sub_resource type="Resource" id="Resource_v1lh6"]
+script = ExtResource("1_w7yj5")
+strPart = "fan_cowled"
+strMount = "Tip_Front"
+
+[sub_resource type="Resource" id="Resource_f1q1l"]
+script = ExtResource("1_w7yj5")
+strPart = "fan_cowled"
+strMount = "Tip_Back"
+
+[sub_resource type="Resource" id="Resource_x76hg"]
+script = ExtResource("1_w7yj5")
+strPart = "gear_leg"
+strMount = "Gear_Front"
+
+[sub_resource type="Resource" id="Resource_ad263"]
+script = ExtResource("1_w7yj5")
+strPart = "gear_leg"
+strMount = "Gear_Back"
+
+[sub_resource type="Resource" id="Resource_rakio"]
+script = ExtResource("1_w7yj5")
+strPart = "crane_sling"
+strMount = "Belly"
+
+[sub_resource type="Resource" id="Resource_0jian"]
+script = ExtResource("1_w7yj5")
+strPart = "container"
+strMount = "Cargo"
+
+[sub_resource type="Resource" id="Resource_03tni"]
+script = ExtResource("1_w7yj5")
+strPart = "lamp_twin"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_3kwrf"]
+script = ExtResource("1_w7yj5")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="Resource_61edh"]
+script = ExtResource("1_w7yj5")
+strPart = "searchlight"
+strMount = "Search"
+
+[resource]
+script = ExtResource("2_4a7l3")
+strName = "fan skycrane"
+strBody = "skycrane"
+arrFittings = Array[ExtResource("1_w7yj5")]([SubResource("Resource_4cn12"), SubResource("Resource_lfp3h"), SubResource("Resource_v1lh6"), SubResource("Resource_f1q1l"), SubResource("Resource_x76hg"), SubResource("Resource_ad263"), SubResource("Resource_rakio"), SubResource("Resource_0jian"), SubResource("Resource_03tni"), SubResource("Resource_3kwrf"), SubResource("Resource_61edh")])
+intDrive = 6
+intCarries = 400
+intRole = 12
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.92, 0.6, 0.05, 1)
+bolOwnSecond = true
+colSecond = Color(0.1, 0.1, 0.11, 1)
+intEra = 2
+fltWeight = 12000.0

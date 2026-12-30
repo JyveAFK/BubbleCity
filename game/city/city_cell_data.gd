@@ -145,6 +145,9 @@ class Lot:
 	## How high its walls stand at the edge of the lot, metres, for the cables (0: all the way up).
 	## Set by CityPeopleMesh for buildings that step back.
 	var fltStreetWall: float = 0.0
+	## A plaza on a slope: its level terraces, set as the cell is built (CityPlazaMesh.plan); empty: it
+	## follows the ground.
+	var arrTerraces: Array[CityPlazaMesh.Terrace] = []
 
 
 class Block:
