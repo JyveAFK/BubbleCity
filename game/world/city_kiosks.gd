@@ -40,7 +40,7 @@ class Shop:
 		return vc2Left.distance_to(vc2Right)
 
 	func way_out() -> Vector2:
-		return out_of(vc2Left, vc2Right)
+		return CityKiosks.out_of(vc2Left, vc2Right)
 
 	## A spot in front: fltAlong metres to the right of the front's middle, fltFar out from it.
 	func before(fltAlong: float, fltFar: float) -> Vector2:
