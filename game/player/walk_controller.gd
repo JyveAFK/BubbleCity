@@ -32,6 +32,8 @@ extends CharacterBody3D
 ## are about 1.7; the parapet along the city's waterfront is about 2.6.
 @export var fltClimbReach: float = 1.95
 @export var fltClimbTime: float = 0.9
+## Up and down a manhole's ladder, metres a second.
+@export var fltLadderSpeed: float = 2.8
 
 # --- inputs ---
 ## Where to go, in the world (length up to 1).
@@ -73,6 +75,8 @@ var _fltProne: float = 0.0
 var _fltClimb: float = 0.0
 var _vc3ClimbFrom: Vector3 = Vector3.ZERO
 var _vc3ClimbTo: Vector3 = Vector3.ZERO
+## What is left of the way being climbed (climb_way), or empty.
+var _pckWay: PackedVector3Array = PackedVector3Array()
 
 
 func _ready() -> void:
@@ -101,6 +105,7 @@ func teleport(trnTo: Transform3D) -> void:
 	velocity = Vector3.ZERO
 	fltSpeed = 0.0
 	bolClimbing = false
+	_pckWay = PackedVector3Array()
 	_set_swimming(false)
 	reset_physics_interpolation()
 
@@ -109,11 +114,16 @@ func teleport(trnTo: Transform3D) -> void:
 func shift(vc3Offset: Vector3) -> void:
 	_vc3ClimbFrom -= vc3Offset
 	_vc3ClimbTo -= vc3Offset
+	for intI: int in range(_pckWay.size()):
+		_pckWay[intI] -= vc3Offset
 
 
 func _physics_process(fltDelta: float) -> void:
 	if bolClimbing:
-		_climb(fltDelta)
+		if _pckWay.is_empty():
+			_climb(fltDelta)
+		else:
+			_climb_on(fltDelta)
 		return
 	_find_water()
 	if bolSwimming:
@@ -326,6 +336,29 @@ func _climb(fltDelta: float) -> void:
 	if _fltClimb >= 1.0:
 		bolClimbing = false
 		_set_swimming(false)
+
+
+## Climbs from here through these spots, through whatever is in the way: a manhole's ladder (CityManholes).
+func climb_way(pckWay: PackedVector3Array) -> void:
+	_set_swimming(false)
+	_pckWay = pckWay
+	bolClimbing = true
+	velocity = Vector3.ZERO
+	fltSpeed = 0.0
+
+
+func _climb_on(fltDelta: float) -> void:
+	global_position = global_position.move_toward(_pckWay[0], fltLadderSpeed * fltDelta)
+	if global_position.is_equal_approx(_pckWay[0]):
+		_pckWay.remove_at(0)
+	if _pckWay.is_empty():
+		bolClimbing = false
+		return
+	# Hand over hand.
+	_fltStride = wrapf(_fltStride + 7.0 * fltDelta, 0.0, TAU)
+	for intI: int in range(_arrLimbs.size()):
+		if _arrLimbs[intI] != null:
+			_arrLimbs[intI].rotation.x = (0.35 if intI < 2 else 2.2) + sin(_fltStride) * 0.35 * (1.0 if intI % 2 == 0 else -1.0)
 
 
 ## Stretched out on the surface when moving, nearly upright when not; a front crawl.
