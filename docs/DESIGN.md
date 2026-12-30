@@ -185,6 +185,11 @@ data.
 - Lots are cut **on the district grid**, not the block's outline: a block clipped by a
   diagonal still has square lots, and the leftover triangle at the cut becomes a small
   plaza, a kiosk, a car park, a sewer access or a tree.
+- **The leftover corners (as built)** (Alan's idea, 2026-12-30; checked outside Godot, not run in it): what an avenue leaves of a
+  lot (`LotType.KIOSK`) was a plain glowing box. By its size it is now ventilation plant with a steaming stack (under 45 m2, or with no
+  street in front), a news stand, a barber or a coffee shop, or from 150 m2 and 11 m of front a row of shops, a restaurant, or in about two
+  districts of three with one that large, a police station with a car on the pavement outside. Each people's light is the trim's and
+  the signs'. No new materials or shaders; 500 to 2,000 triangles each, nearly all in "details". `CityKiosks`, `CityKioskMesh`.
 - Each lot gets a type from the district's height profile and the block seed: skyscraper,
   mid-rise, gothic, low shop, courtyard, plaza, empty.
 - A lot with no tall building, set back from an arterial and close to an alley, is a

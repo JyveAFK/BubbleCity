@@ -139,6 +139,8 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_shore_ways_mesh.gd`: meshes the ramps, stairs and beaches of `city_shore_ways.gd`, and their lamps, with collision.
 - `city_beach_mesh.gd`: the sand of `city_beach.gd` (surface "ground"), its collision, and the lamps along the footpath.
 - `city_buildings.gd`: buildings (procedural prisms with windows), details, cables, piers, village surfaces.
+- `city_kiosks.gd` (`CityKiosks`): what stands on the leftover corners where an avenue cuts a block (`LotType.KIOSK`), by size: ventilation plant, a news stand, barber or coffee shop, a row of shops, a restaurant, one police station a district. Only decides (`plan`, `CityCellData.arrKiosks`, while a district is meshed).
+- `city_kiosk_mesh.gd` (`CityKioskMesh`): builds those: walls into "low", the rest into "details" (louvres, windows, awnings, signs in `SignFace` letters, roof plant). Their steam, the patrol car and the room in front are `CityClutter._kiosks`; their sounds `CitySoundSpots.gather`.
 - `city_highway_mesh.gd`: meshes the highways in a district (decks, barriers, lines, lamps, pillars, ramps, interchange links) into the roads, markings, "highway" and collision surfaces.
 - `city_wall_mesh.gd`: meshes the giant walls (sides, walkway, buttresses, towers, gates, extra-wide gates for highways) and the sea wall into the "highway" and collision surfaces; called by `city_highway_mesh.gd`.
 - `city_wall_towers.gd` (`CityWallTowers`): the hollow towers of the walls: the one by a gate with its doorway, ramp and top (`climb`), and the open halls at corners and ends (`hall`). Called by `city_wall_mesh.gd`.
