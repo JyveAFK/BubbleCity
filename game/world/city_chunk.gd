@@ -27,10 +27,8 @@ const FLT_CABLES_RANGE: float = 1100.0
 const FLT_VILLAGE_RANGE: float = 3500.0
 ## The subway's tunnels, halls and entrance buildings, metres.
 const FLT_SUBWAY_RANGE: float = 2000.0
-## The drains under the streets stop being drawn this far past the district's own reach, metres. Not from its middle, as for the
-## rest: you are inside them, and where the big tunnels meet, at a district's corners, is the furthest from it. For the same reason they
-## never fade (they would turn see-through round you) and fltRangeShare leaves them alone.
-const FLT_SEWER_VIEW: float = 250.0
+## The drains under the streets stop being drawn this far away, metres.
+const FLT_SEWER_RANGE: float = 500.0
 
 ## The most edges a blackout's district has, and how far past them it reaches, metres (as in the shaders).
 const INT_DARK_EDGES: int = 16
@@ -209,14 +207,14 @@ func _add_surface(strSurface: String, mshSurface: ArrayMesh) -> void:
 			# the daylight does not shine through the ground into them.
 			nodMesh.layers = 2
 			nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			nodMesh.visibility_range_end = mshSurface.get_aabb().size.length() * 0.5 + FLT_SEWER_VIEW
-			nodMesh.visibility_range_end_margin = 20.0
+			nodMesh.visibility_range_end = FLT_SEWER_RANGE
+			nodMesh.visibility_range_end_margin = 60.0
+			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		"village":
 			nodMesh.visibility_range_end = FLT_VILLAGE_RANGE
 			nodMesh.visibility_range_end_margin = 200.0
 			nodMesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	if strSurface != "sewer":
-		_set_range(nodMesh, nodMesh.visibility_range_end)
+	_set_range(nodMesh, nodMesh.visibility_range_end)
 	add_child(nodMesh)
 
 
