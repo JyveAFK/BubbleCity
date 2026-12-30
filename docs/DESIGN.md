@@ -2011,8 +2011,8 @@ Jyve's go 2026-12-30 ("go for the round 3 of builds please"); tested in Godot in
   climbing about 75 m in every kilometre, and flies on to another airport if there is one near enough, else over the horizon. Up to two more pass at 800 to 960 m, wherever you are.
 - **Seen from far off**: drawn up to 9.5 km away with `FarLook`, so a ship is seen climbing for minutes. On the ground they are only drawn as far as the city is built round you.
 - **How steeply**: the city is in the way near some airports, so each has its own slopes, just enough for the buildings under the runway's line up to 6 km out (`AirportLines`). They land over the lower side.
-- **Nobody meets**: a move is planned whole, runway and all, and starts when the runway is free and nobody comes near. The everyday craft go round all of them (`AirTraffic.arrGiants`). Ships cross the city over 700 m up, higher than the
-  blimps, but for the runway's own line.
+- **Nobody meets**: a move is planned whole, runway and all, and starts when the runway is free and nobody comes near. The everyday craft go round all of them (`AirTraffic.arrGiants`). Planes and ships start only when their
+  whole way is clear of whatever else is in that list, such as blimps (`AirportPlan.arrGiants`). Ships cross the city over 700 m up, but for the runway's own line.
 - **You**: a plane that rolls stops for you, up to 25 seconds, unless one is just landing or taking off. A ship waits above you. The nearest four are solid while slow; one at full speed passes through you.
 - **When**: thinned out with the traffic, none with Traffic off; light quality has three stands, one hangar and fewer designs.
 - **Not yet**: sounds, passengers or bridges that move, crashes with them, hiring one.

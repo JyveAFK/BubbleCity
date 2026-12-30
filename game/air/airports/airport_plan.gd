@@ -33,6 +33,9 @@ const FLT_THRUST: float = 3.2
 ## Never nearer to each other than this between noses and tails, metres: on the ground, and high up.
 const FLT_APART: float = 32.0
 const FLT_APART_HIGH: float = 120.0
+## Their middles stay this far from the sides of other very big craft (blimps), metres: planes, and ships.
+const FLT_GIANTS: float = 25.0
+const FLT_GIANTS_SHIP: float = 60.0
 ## The runway is one's own for this long before and after, seconds. And the longest one waits for it.
 const FLT_RUNWAY_FREE: float = 5.0
 const FLT_LONGEST: float = 240.0
@@ -84,6 +87,8 @@ var fltPastX: float = 0.0
 var fltPastZ: float = 0.0
 ## The others: [Move, when it started].
 var arrOthers: Array[Array] = []
+## Copies of the other very big craft in the air, which aren't an airport's.
+var arrGiants: Array[AirGiant] = []
 var fltNow: float = 0.0
 ## At the start: it is somewhere on its way already.
 var bolUnderWay: bool = false
@@ -179,6 +184,9 @@ func _meets_nobody(objTry: Move, fltFrom: float) -> bool:
 				return false
 			# Far apart, no need to look every second: together they do under 230 m a second.
 			intI += maxi(1, floori((fltFar - FLT_APART_HIGH) / 230.0))
+	for objGiant: AirGiant in arrGiants:
+		if objGiant.is_hit_by(objTry.objFlight, fltFrom, FLT_GIANTS_SHIP if intKind == Kind.SHIP else FLT_GIANTS):
+			return false
 	return true
 
 

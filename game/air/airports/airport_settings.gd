@@ -29,7 +29,7 @@ const STR_PATH: String = "res://game/air/airports/airport_settings.tres"
 @export var fltShipSpeed: float = 48.0
 ## Metres a second, each second: they take kilometres to gather speed.
 @export var fltShipGain: float = 0.3
-## They cross the city this high over it, from and to, metres. Under 700 they would meet the great blimps.
+## They cross the city this high over it, from and to, metres. Under 700 they would often meet blimps.
 @export var vc2ShipHigh: Vector2 = Vector2(740.0, 900.0)
 ## How many pass over from somewhere far away to somewhere else at the busiest hour, wherever you are.
 @export_range(0, 4) var intPassing: int = 2

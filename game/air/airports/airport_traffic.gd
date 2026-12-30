@@ -119,7 +119,7 @@ func _look_for_ports() -> void:
 		var vc2iHere: Vector2i = objAirports.square_at(CityAirports.Kind.AIRPORT, nodAir.camera_x(), nodAir.camera_z())
 		for intDz: int in range(-INT_SEARCH, INT_SEARCH + 1):
 			for intDx: int in range(-INT_SEARCH, INT_SEARCH + 1):
-				var objSite: CityAirports.Site = objAirports.known(CityAirports.Kind.AIRPORT, vc2iHere + Vector2i(intDx, intDz))
+				var objSite: CityAirports.Site = objAirports.known_at(CityAirports.Kind.AIRPORT, vc2iHere + Vector2i(intDx, intDz))
 				if objSite != null and far_from_you(objSite.fltX, objSite.fltZ) < resSettings.fltNear:
 					dicNear[objSite.vc2iSquare] = objSite
 	for intI: int in range(arrPorts.size() - 1, -1, -1):
@@ -265,6 +265,9 @@ func _begin(intKind: int, objCraft: AirportCraft) -> void:
 	for objOther: AirportCraft in arrCraft:
 		if objOther.objMove != null and objOther != objCraft and not objOther.bolLeaving:
 			_objPlan.arrOthers.append([objOther.objMove, objOther.fltStart])
+	for objGiant: AirGiant in nodAir.arrGiants:
+		if not arrCraft.any(func(objOwn: AirportCraft) -> bool: return objOwn.objGiant == objGiant):
+			_objPlan.arrGiants.append(objGiant.kept())
 	_objPlanFor = objCraft
 
 
