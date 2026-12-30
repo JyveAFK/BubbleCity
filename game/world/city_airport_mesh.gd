@@ -248,6 +248,7 @@ static func _airport(objPart: Part) -> void:
 			_hangar(objPart, fltHangar)
 	if objPart.owns(objSite.fltTower, CityAirports.FLT_BUILDING_T):
 		_tower(objPart, objSite.fltTower)
+	DockingSpires.at_airport(objPart)
 
 
 static func _runway(objPart: Part) -> void:

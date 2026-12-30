@@ -175,7 +175,7 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, objOut: Ci
 			objDetails.fltPad = fltDoorLevel
 			_door(objData, objLot, objDetails, intSeed)
 		objDetails.fltPad = fltRoofLevel
-		_roof(objData, objLot, pckRoofPiece, fltTop, objDetails, objCol, intSeed)
+		_roof(objData, objLot, pckRoofPiece, fltTop, objOut, objDetails, objCol, intSeed)
 		objOut.clear_pad()
 		objDetails.clear_pad()
 		objCol.clear_pad()
@@ -192,7 +192,7 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, objOut: Ci
 		objOut.building(objLot.pckPolygon, Y_SLAB, fltTop, colLot, colRoof, intStyle, objLot.fltLit, fltSeed, ARR_COLUMNS[intStyle], objLot.intPeople)
 	if objLot.strAddress != "":
 		_door(objData, objLot, objDetails, intSeed)
-	_roof(objData, objLot, objLot.pckPolygon, fltTop, objDetails, objCol, intSeed)
+	_roof(objData, objLot, objLot.pckPolygon, fltTop, objOut, objDetails, objCol, intSeed)
 	objOut.clear_pad()
 	objDetails.clear_pad()
 
@@ -401,11 +401,14 @@ static func _roof_spot(pckPoly: PackedVector2Array, intSeed: int, intSalt: int, 
 
 ## Roof clutter by type: towers get a plant room and antennas with red beacons, others plant
 ## boxes and water tanks, gothic houses a small spire now and then, gothic landmarks a tall one.
-## Some have a landing pad for flying craft instead (RoofPads).
+## Some have a landing pad for flying craft instead (RoofPads), and a few corporate towers a mast for blimps (DockingSpires, partly into
+## objBig, which is seen from afar).
 ## On a people's building all of it is in their metal, but for the beacons, the runes and the
 ## wooden tanks.
-static func _roof(objData: CityCellData, objLot: CityCellData.Lot, pckRoof: PackedVector2Array, fltTop: float, objOut: CityMeshBuilder,
-		objCol: CityMeshBuilder, intSeed: int) -> void:
+static func _roof(objData: CityCellData, objLot: CityCellData.Lot, pckRoof: PackedVector2Array, fltTop: float, objBig: CityMeshBuilder,
+		objOut: CityMeshBuilder, objCol: CityMeshBuilder, intSeed: int) -> void:
+	if DockingSpires.build(objData, objLot, pckRoof, fltTop, objBig, objOut, objCol, intSeed):
+		return
 	if RoofPads.build(objData, objLot, pckRoof, fltTop, objOut, objCol, intSeed):
 		return
 	objOut.set_people(objLot.intPeople, true)
@@ -519,6 +522,7 @@ static func containers(objData: CityCellData, objLot: CityCellData.Lot, objOut: 
 					var intC: int = CitySettings.hash_ints([objData.intSeed, objLot.intIndex, intRow, intCol, intLevel])
 					CityPlaceholders.container(objOut, Transform3D(basC, Vector3(vc2C.x, Y_SLAB + 0.05 + float(intLevel) * vc3S.y, vc2C.y)), Vector3.ZERO, intC)
 				_solid_stack(objCol, vc2C, vc2U, vc2V, Y_SLAB + 0.05, intStack)
+				objData.note_stack(vc2C, vc2U, Y_SLAB + 0.05 + (0.0 if is_nan(objOut.fltPad) else objOut.fltPad), intStack)
 			fltU += fltStepU
 			intCol += 1
 		intRow += 1
@@ -755,6 +759,7 @@ static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objT
 							CityPlaceholders.container(objLow, Transform3D(basStack, Vector3(vc2P.x, Y_DECK + float(intLevel) * vc3S.y, vc2P.y)), Vector3.ZERO,
 								CitySettings.hash_ints([objPier.intSeed, 31, intRow, intCol, intLevel]))
 						_solid_stack(objCol, vc2P, vc2Dir, vc2Side, Y_DECK, intStack)
+						objData.note_stack(vc2P, vc2Dir, Y_DECK, intStack)
 						fltU += vc3S.x + 0.6
 						intCol += 1
 					fltV += vc3S.z + 0.25
