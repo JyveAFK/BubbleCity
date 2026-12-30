@@ -1124,13 +1124,15 @@ Written by `CitySewer` (plan, plain data, made at the end of `make_cell`; `CityC
 - **Depths shared with the subway** (agreed with that thread): everything sewer is within 8.5 m of
   the surface, but for the cisterns (14.5 m, kept clear of the subway's stairs); subway concourse ceiling 17 m, tunnel crowns 22 m or deeper. The subway's entrance
   stairs (6 by 12 m shafts beside the road) are the only things that pass the sewer level.
-- **Storm drains, second pass** (written 2026-12-29, not run in Godot; the shapes were checked outside it):
+- **Storm drains, second pass** (written 2026-12-29, tested in Godot in the cloud 2026-12-30):
   - *Arched roofs*: up from 2.2 m on the walls to 4 m in the middle (`CitySewer.vault_y`), six flat strips. Every tunnel's
     arch starts and ends at the same heights, so where two cross their roofs meet along straight diagonals. The chambers
     have domes 1.5 m higher, and water across their floors.
   - *Manholes*: a shaft and ladder about every 100 m under every street, clear of junctions, with the cover in the road
     above it (`street/manhole`). On foot, E climbs down or up. With the drains on there are no other covers. The climb goes
-    through the road; there is no real hole, so nothing can fall in.
+    through the road; there is no real hole, so nothing can fall in. The view is from inside the shaft (Jyve, 2026-12-30):
+    over your head looking down on the way down, under your feet looking up on the way up, and behind you again once your
+    head is over the street (`CityPlayer._follow_ladder`, the `FLT_LADDER_*` numbers). Behind you there is only earth.
   - *Cisterns*: under every park with room for one (28 by 16 m at least, 60 by 36 m at most), not by the shore. A hall
     on columns, floor 14.5 m down, with ledges where the tunnels come in and ramps down (1 in 2).
   - *Floods*: in a flash flood the cisterns under that district fill to 5.2 m in 75 s, and empty in 3 minutes after it
@@ -1962,6 +1964,7 @@ Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.
   traffic only needs to keep a number. It takes about 10 ms, 25 ms for a cargo ship.
 - **Safe** (`FlyerCheck`), measured on the real parts, so your own models count too: something lifts it, the same on both sides and near the middle (a plane has wings, a blimp gas); turning blades hit nothing; no two
   large parts share a place; nothing hangs under the landing gear. One that fails is made again, and the plainest of each hull always passes.
+- **Skids, not wheels** (Jyve, 2026-12-30): everything the game makes up lands on skids, but for planes (they need wheels for a runway), skycranes (their long legs stand clear of the container), cargo ships (feet) and blimps. The ready-made ones too. Wheels and feet are still parts in the editor.
 - **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
 - **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
 - **Not yet**: moving searchlights, docking blimps, flying one yourself.

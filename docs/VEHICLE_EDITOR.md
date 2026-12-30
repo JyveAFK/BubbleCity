@@ -49,7 +49,7 @@ craft over the city are the game's own combinations, not the ones you save here.
 - **Safe to fly**, under the name, or **NOT SAFE TO FLY** and why: nothing keeps it up, it would tip or roll over, blades would hit something, two parts are in the same place, something hangs lower than its
   landing gear, or it has weapons it shouldn't. It only tells you: you can save it anyway.
 - Arms go on first (`Arm`, or `Arm Front` and `Arm Back` for four), then a fan or thruster on their ends (`Tip`). `Thrust` is against the hull, `Main` at the back, `Lift` under it.
-- Landing gear reaches the ground by itself: its mount stretches it.
+- Landing gear reaches the ground by itself: its mount stretches it. Most craft come with skids (`Skid`). For wheels, take the skid off and add `gear_leg` at `Gear Front` and `Gear Back`; `gear_foot` is a leg with a flat foot.
 - There are 29 ready-made ones under **Open**.
 
 The game's own choices, colours and which part goes on which hull are in `game/kit/flyer_maker.gd`, the roles in `game/kit/flyer_roles.gd`. After changing those, run
