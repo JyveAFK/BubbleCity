@@ -307,7 +307,12 @@ static func _roadworks(objPlot: StreetPlot, vc2At: Vector2, vc2D: Vector2, vc2N:
 		objPlot.put(StreetKinds.SIGN_ROADWORKS, vc2Sign, CityBlockout.Y_SLAB, -vc2Way, Color.WHITE, 0.45, false)
 
 
+## With the drains on, the covers are where their shafts come up (CitySewer.Manhole), and there are no others.
 static func _manholes(objPlot: StreetPlot) -> void:
+	if objPlot.objData.objSewer != null:
+		for objManhole: CitySewer.Manhole in objPlot.objData.objSewer.arrManholes:
+			objPlot.put(StreetKinds.MANHOLE, objManhole.vc2P, 0.045, objManhole.vc2Along)
+		return
 	for objStretch: CityCellData.Stretch in objPlot.objData.arrStretches:
 		var objRoad: CityCellData.Road = objStretch.objRoad
 		if objRoad.intDeck != CityCellData.Deck.GROUND or objRoad.intClass == CityCellData.RoadClass.DIAGONAL:
