@@ -1967,7 +1967,7 @@ Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.
 - **Skids, not wheels** (Jyve, 2026-12-30): everything the game makes up lands on skids, but for planes (they need wheels for a runway), skycranes (their long legs stand clear of the container), cargo ships (feet) and blimps. The ready-made ones too. Wheels and feet are still parts in the editor.
 - **29 ready-made ones** in `game/kit/recipes/`. Costs of parts are guesses.
 - **Heights** (Jyve): personal craft and taxis between the towers, larger ones just above the roofs, couriers higher, cargo ships highest.
-- **Not yet**: docking blimps, flying one yourself.
+- **Not yet**: flying one yourself.
 
 ### Everyday craft in the air (as built)
 
@@ -1983,7 +1983,21 @@ Jyve's go 2026-12-30 ("ok, round 2 next then please"); tested in Godot in the cl
 - **Cheap to draw**: one MultiMesh per design with the cars' shader, no shadows, no real lights; the five nearest are solid and push you aside.
 - **Lamps**: red on the left, green on the right, as on real aircraft, and a flashing one on top and under.
 - **Turning blades**: the materials `Blades` and `SideBlades` (OWN_MODELS.md) turn in the shader.
-- **Not yet**: airliners, cargo ships, blimps and skycranes (the rest of the next round), sounds, crashes with them, hiring one.
+- **Not yet**: sounds, crashes with them, hiring one.
+
+### Blimps, docking spires and flying cranes (as built)
+
+Jyve's go 2026-12-30 ("go for the round 3 of builds"); tested in Godot in the cloud. Code: `game/air/blimps/`. Numbers: `blimp_settings.tres`; those are Claude's picks, but for the 10x size and the 1.5x height, which are Jyve's.
+
+- **Cargo blimps** (6 round you): the blimp from the vehicle kit, as it was (Jyve: "keep the existing blimps, they look good"). The slowest of the craft, 9 m/s, climbing 2.6 m/s. Most go from mast to mast and stay docked for 2 to 6 minutes, some drift by.
+- **Docking spires**: a lit mast on about 1 in 20 corporate towers of 200 m or more, and two low ones beside each airport's runway, where the blimps come down.
+- **Skycranes** (4 round you) work at container yards and quays: they hover, let down a rope, lift a container, carry it over and set it down. About a quarter hang under a small blimp. The containers they move are their own; the stacks stay as they are.
+- **Massive blimps**: rare, 10 times the size (`fltMassive`), with a short runway, an airport's control tower and lamps on top, and a gantry with hoists underneath. They drift at 5.5 m/s along the highways' curves, at 1.5 times the height
+  of the skyscrapers near their way, until over a port. There they pause for 8 minutes and lower containers, then go on. With highways switched off they follow where the highways would have been.
+- **Seen from far off**: a massive blimp is drawn out to several kilometres, fading into the haze (`FarLook`); the everyday craft fly round it (`AirGiant`).
+- **Clear of each other**: flights are planned whole on a worker over the same map of heights as the everyday craft. Cargo blimps stay out of the strips where airliners come in.
+- **No adverts yet** (Jyve): they come later, together with billboards round the city.
+- **Not yet**: sounds, crashes with them, boarding or landing on a massive blimp as a mission.
 
 ### Police, private security, ambulances and limos (as built)
 
