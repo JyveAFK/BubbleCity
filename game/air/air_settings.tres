@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="AirSettings" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="AirSettings" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/air/air_settings.gd" id="1_settings"]
 [ext_resource type="Script" path="res://game/air/air_kind.gd" id="2_kind"]
@@ -60,6 +60,22 @@ fltBend = 14.0
 fltClimb = 12.0
 vc2Height = Vector2(260, 420)
 
+[sub_resource type="Resource" id="skimmers"]
+script = ExtResource("2_kind")
+strName = "Skimmers"
+intRole = 8
+intRoute = 3
+intCount = 5
+intDesigns = 3
+intDesignsLight = 2
+fltSpeed = 24.0
+fltSpeedOpen = 45.0
+fltAccel = 3.0
+fltBend = 3.5
+fltClimb = 6.0
+vc2Height = Vector2(60, 170)
+vc2Wait = Vector2(15, 60)
+
 [resource]
 script = ExtResource("1_settings")
-arrKinds = Array[ExtResource("2_kind")]([SubResource("personal"), SubResource("taxis"), SubResource("larger"), SubResource("couriers")])
+arrKinds = Array[ExtResource("2_kind")]([SubResource("personal"), SubResource("taxis"), SubResource("larger"), SubResource("couriers"), SubResource("skimmers")])

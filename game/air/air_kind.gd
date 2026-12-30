@@ -5,7 +5,8 @@ extends Resource
 
 ## ROOFS: between the towers, up from a landing pad on one roof and down to another. OVER: just above the roofs from one side of the map to the
 ## other, round what is taller. STRAIGHT: high over everything in a straight line, now and then from or to a corporate tower's pad.
-enum Route { ROOFS, OVER, STRAIGHT }
+## PORTS: as OVER, but from and to the pads of a skyport where there is one.
+enum Route { ROOFS, OVER, STRAIGHT, PORTS }
 
 @export var strName: String = "Craft"
 @export var intRole: FlyerRoles.Role = FlyerRoles.Role.PERSONAL

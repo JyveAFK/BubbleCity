@@ -6,6 +6,7 @@ extends RefCounted
 ## - AirKind.Route.ROOFS: a level height among the towers, over most roofs on the way. The way round what is taller is found on a grid,
 ##   pulled tight and rounded off.
 ## - OVER: the same from edge to edge over the roofs; over open country and mountains it follows the land.
+## - PORTS: as OVER, now and then up from a skyport's pad or down on one.
 ## - STRAIGHT: one line over the lot.
 
 ## Points along the way are this far apart, metres.
@@ -34,7 +35,7 @@ var intSeed: int = 0
 var objFrom: RoofPads.Pad = null
 var fltFacing: float = 0.0
 var objBefore: AirFlight = null
-## The pads it could go to that nobody has taken (SkyMap.arrLow, or arrTowers for couriers).
+## The pads it could go to that nobody has taken (SkyMap.arrLow, arrTowers for couriers, arrPorts for skimmers).
 var arrFree: Array[RoofPads.Pad] = []
 ## Where you are, world metres.
 var fltYouX: float = 0.0
@@ -58,7 +59,7 @@ var _objDice: RandomNumberGenerator = RandomNumberGenerator.new()
 func run() -> void:
 	_objDice.seed = intSeed
 	for intTry: int in range(4):
-		var objTry: AirFlight = _roofs() if resKind.intRoute == AirKind.Route.ROOFS else _over() if resKind.intRoute == AirKind.Route.OVER else _straight()
+		var objTry: AirFlight = _roofs() if resKind.intRoute == AirKind.Route.ROOFS else _straight() if resKind.intRoute == AirKind.Route.STRAIGHT else _over()
 		if objTry == null:
 			continue
 		objTry.finish()
@@ -138,33 +139,84 @@ func _pick_pad(vc2A: Vector2) -> RoofPads.Pad:
 	return objBest
 
 
+func _goes_over() -> bool:
+	return resKind.intRoute == AirKind.Route.OVER or resKind.intRoute == AirKind.Route.PORTS
+
+
 func _over() -> AirFlight:
-	var arrEnds: PackedVector2Array = _edge_to_edge(0.75)
+	var arrEnds: PackedVector2Array = _edge_to_edge(0.75) if objFrom == null else _from_port()
 	if arrEnds.is_empty():
 		return null
 	var vc2A: Vector2 = arrEnds[0]
 	var vc2B: Vector2 = arrEnds[1]
+	var objTo: RoofPads.Pad = _port_ahead(vc2A) if resKind.intRoute == AirKind.Route.PORTS and objFrom == null else null
+	if objTo != null:
+		vc2B = objMap.spot(objTo.fltX, objTo.fltZ)
 	var pckRoofs: PackedFloat32Array = _tops_along(vc2A, vc2B, true)
 	var fltLevel: float = -INF
 	if pckRoofs.size() > 8:
 		var fltGround: float = pckRoofs[int(float(pckRoofs.size()) * 0.08)]
 		fltLevel = clampf(pckRoofs[int(float(pckRoofs.size() - 1) * 0.72)] + 20.0, fltGround + resKind.vc2Height.x, fltGround + resKind.vc2Height.y)
 		fltLevel += float(_objDice.randi() % 4) * 9.0
+	for objPad: RoofPads.Pad in [objFrom, objTo]:
+		if objPad != null:
+			fltLevel = maxf(fltLevel, objPad.fltY + resKind.vc2Height.x)
 	# On from where it is, it takes a while to climb.
 	if objBefore != null:
 		fltLevel = clampf(fltLevel, objBefore.pckAt[-1].y - 60.0, objBefore.pckAt[-1].y + 60.0)
 	for intTry: int in range(3):
-		if objBefore == null:
+		if objBefore == null and objFrom == null:
 			vc2A = _free_near(vc2A, fltLevel - FLT_OVER_LARGE)
-		vc2B = _free_near(vc2B, fltLevel - FLT_OVER_LARGE)
+		if objTo == null:
+			vc2B = _free_near(vc2B, fltLevel - FLT_OVER_LARGE)
 		var pckWay: PackedVector2Array = _way_round(vc2A, vc2B, fltLevel, FLT_OVER_LARGE, true)
 		if not pckWay.is_empty():
 			pckWay = _rounded(_led_in(_spaced(pckWay, FLT_POINT)), fltLevel - FLT_OVER_LARGE, 0 if objBefore == null else 6)
 			var pckHeights: PackedFloat32Array = _over_land(pckWay, fltLevel)
-			var objOut: AirFlight = _flown(pckWay, pckHeights, null)
+			if objFrom != null or objTo != null:
+				# Up and down on a slant, if nothing is in the way of that; else straight up over the pad.
+				for fltSteep: float in [0.35, 0.7]:
+					var objSlant: AirFlight = _flown(pckWay, _slanted(pckHeights, fltSteep, objTo), objTo)
+					if _is_clear(objSlant, 4.0):
+						return objSlant
+			var objOut: AirFlight = _flown(pckWay, pckHeights, objTo)
 			return objOut if _is_clear(objOut, 4.0) else null
 		fltLevel += 22.0
 	return null
+
+
+## From a skyport's pad to the edge of the map.
+func _from_port() -> PackedVector2Array:
+	var vc2Mid: Vector2 = objMap.middle()
+	var vc2A: Vector2 = objMap.spot(objFrom.fltX, objFrom.fltZ)
+	if objMap.square(vc2A) < 0:
+		return PackedVector2Array()
+	var vc2B: Vector2 = _on_edge(vc2A, _objDice.randf() * TAU, vc2Mid, vc2Mid.x - 30.0)
+	return PackedVector2Array([vc2A, vc2B]) if vc2A.distance_to(vc2B) > 300.0 else PackedVector2Array()
+
+
+## A free pad of a skyport to go down on, more often than not if there is one and it isn't behind the craft. Else null.
+func _port_ahead(vc2A: Vector2) -> RoofPads.Pad:
+	if arrFree.is_empty() or _objDice.randf() > 0.75:
+		return null
+	var objPad: RoofPads.Pad = arrFree[_objDice.randi() % arrFree.size()]
+	var vc2To: Vector2 = objMap.spot(objPad.fltX, objPad.fltZ) - vc2A
+	if vc2To.length() < 350.0 or (objBefore != null and absf(vc2To.angle_to(_way_of(objBefore.pckTurn[-1].y))) > 1.2):
+		return null
+	return objPad
+
+
+## The same heights, but only slowly up from the pad it starts on, this steeply, and down to the other.
+func _slanted(pckHeights: PackedFloat32Array, fltSteep: float, objTo: RoofPads.Pad) -> PackedFloat32Array:
+	var pckOut: PackedFloat32Array = PackedFloat32Array()
+	for intI: int in range(pckHeights.size()):
+		var fltY: float = pckHeights[intI]
+		if objFrom != null:
+			fltY = minf(fltY, objFrom.fltY + FLT_LIFT + _climbed(float(intI) * FLT_POINT) / FLT_STEEP * fltSteep)
+		if objTo != null:
+			fltY = minf(fltY, objTo.fltY + FLT_LIFT + _climbed(float(pckHeights.size() - 1 - intI) * FLT_POINT) / FLT_STEEP * fltSteep)
+		pckOut.append(fltY)
+	return _evened(pckOut, 3)
 
 
 func _straight() -> AirFlight:
@@ -238,7 +290,7 @@ func _edge_to_edge(fltShare: float) -> PackedVector2Array:
 	if objBefore != null:
 		vc2A = objMap.spot(objBefore.fltBaseX + objBefore.pckAt[-1].x, objBefore.fltBaseZ + objBefore.pckAt[-1].z)
 		fltWay = _way_of(objBefore.pckTurn[-1].y).angle()
-		if resKind.intRoute == AirKind.Route.OVER:
+		if _goes_over():
 			# Back towards you, if it can without turning hard.
 			fltWay += clampf(angle_difference(fltWay, (vc2Mid - vc2A).angle()), -0.6, 0.6) + _objDice.randf_range(-0.15, 0.15)
 	else:
@@ -386,7 +438,7 @@ func _led_in(pckWay: PackedVector2Array) -> PackedVector2Array:
 func _rounded(pckWay: PackedVector2Array, fltLimit: float, intKeep: int) -> PackedVector2Array:
 	# Larger craft are in no hurry to turn. Made too wide, a bend can end up on the wrong side of a tower: then less wide.
 	var arrTries: Array[Array] = [[60, 35, 20, 12, 7, 4, 2, 1], [14, 9, 6, 4, 2, 1, 1], [5, 3, 2, 1], [1]]
-	for intTry: int in range(0 if resKind.intRoute == AirKind.Route.OVER else 1, arrTries.size()):
+	for intTry: int in range(0 if _goes_over() else 1, arrTries.size()):
 		var pckOut: PackedVector2Array = pckWay.duplicate()
 		for intReach: int in arrTries[intTry]:
 			_ease(pckOut, fltLimit, intKeep, intReach, 7, false)
@@ -419,7 +471,7 @@ func _is_free(vc2At: Vector2, fltLimit: float, bolTight: bool) -> bool:
 		return false
 	if objMap.pckNear[intSquare] < fltLimit:
 		return true
-	if resKind.intRoute == AirKind.Route.OVER and objMap.pckBuilt[intSquare] == 0 and objMap.pckNear[intSquare] < INF:
+	if _goes_over() and objMap.pckBuilt[intSquare] == 0 and objMap.pckNear[intSquare] < INF:
 		return true
 	return bolTight and _highest_round(vc2At) < fltLimit
 

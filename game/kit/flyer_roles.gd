@@ -3,7 +3,7 @@ extends RefCounted
 ## What flying craft are for (VehicleRecipe.intRole). A role says where a craft flies, which hulls the game makes one from (FlyerMaker), and
 ## whether it may carry weapons: only police and private security do, the others have empty mounting points.
 
-enum Role { TAXI, COURIER, PERSONAL, LARGE, POLICE, SECURITY, AMBULANCE, LIMO, SKIMMER, PLANE, CARGO_SHIP, BLIMP, SKYCRANE }
+enum Role { TAXI, COURIER, PERSONAL, LARGE, POLICE, SECURITY, AMBULANCE, LIMO, SKIMMER, PLANE, CARGO_SHIP, BLIMP, SKYCRANE, CARGO_PLANE }
 
 ## In the order of Role: its name, where it flies (words for the editor), and its hulls.
 const ARR_ROLES: Array[Dictionary] = [
@@ -20,6 +20,7 @@ const ARR_ROLES: Array[Dictionary] = [
 	{"name": "Cargo ship", "flies": "Highest of all, from airport to airport, climbing and coming down slowly.", "hulls": ["cargo_ship"]},
 	{"name": "Cargo blimp", "flies": "Slowest of all, drifting between airports and docking spires.", "hulls": ["blimp"]},
 	{"name": "Skycrane", "flies": "Hovers over the container port, warehouses and hangars, lifting containers.", "hulls": ["skycrane"]},
+	{"name": "Cargo plane", "flies": "In to and out of the airports, to their hangars.", "hulls": ["freighter"]},
 ]
 
 
@@ -40,6 +41,11 @@ static func flies(intRole: int) -> String:
 
 static func is_armed(intRole: int) -> bool:
 	return intRole == Role.POLICE or intRole == Role.SECURITY
+
+
+## Needs a runway: wings keep it up, not fans or jets under it.
+static func has_runway(intRole: int) -> bool:
+	return intRole == Role.PLANE or intRole == Role.CARGO_PLANE
 
 
 static func hulls(intRole: int) -> Array[String]:

@@ -1948,7 +1948,7 @@ Jyve's go 2026-12-30 ("start round 1"); tested in Godot in the cloud. The parts,
 in "Everyday craft in the air (as built)" below. Look: cyberpunk and Shadowrun, from
 Jyve's 20 pictures, without real names or logos. How to use it: [VEHICLE_EDITOR.md](VEHICLE_EDITOR.md) "Flying craft".
 
-- **Made from the vehicle kit**: 19 hulls (`KitFlyer`) and 39 parts (`KitFlyerParts`), all swappable. A recipe driven as `FLYING` has a **role** (`FlyerRoles`), which says where it flies,
+- **Made from the vehicle kit**: 20 hulls (`KitFlyer`) and 39 parts (`KitFlyerParts`), all swappable. A recipe driven as `FLYING` has a **role** (`FlyerRoles`), which says where it flies,
   which hulls it may have and whether it may show weapons (police and private security only; the rest have empty mounting points).
 - **The game's own** (`FlyerMaker.make(role, number)`): a hull for the role, one of that hull's ways to fly, then the rest from what fits, and colours. The same number always gives the same craft, so the
   traffic only needs to keep a number. It takes about 10 ms, 25 ms for a cargo ship.
@@ -1972,7 +1972,25 @@ Jyve's go 2026-12-30 ("ok, round 2 next then please"); tested in Godot in the cl
 - **Cheap to draw**: one MultiMesh per design with the cars' shader, no shadows, no real lights; the five nearest are solid and push you aside.
 - **Lamps**: red on the left, green on the right, as on real aircraft, and a flashing one on top and under.
 - **Turning blades**: the materials `Blades` and `SideBlades` (OWN_MODELS.md) turn in the shader.
-- **Not yet**: police, private security, ambulances, limos, airliners, cargo ships, blimps and skycranes (the next round), sounds, crashes with them, hiring one.
+- **Not yet**: police, private security, ambulances, limos, blimps and skycranes (the next round), sounds, crashes with them, hiring one.
+- **Skimmers** (Jyve, "skimmers landing at the skyport, taking off, and flying over the city"): a fifth kind, 5 of them, over the roofs from one side to the other. Where there is a skyport they land on
+  its three pads and leave again, on a slant if nothing is in the way, else straight up (`AirKind.Route.PORTS`). They fly with everything else here, so they keep clear of it all.
+
+### Planes and cargo ships (as built)
+
+Jyve's go 2026-12-30 ("go for the round 3 of builds please"); tested in Godot in the cloud. Code: `game/air/airports/`. Numbers: `airport_settings.tres`; those are Claude's picks.
+
+- **Passenger planes** land, roll off the runway and round to the five stands at the terminal, nose to the building, stay one to three minutes, are pushed back and leave.
+- **Cargo planes**, a new wide hull with a high wing (`body_freighter`), do the same at the hangars, and stand inside the two outer ones. All planes have wheels.
+- **Container ships** come straight down on the apron before the middle hangar. Two loaders that drive themselves fetch containers from under it into the hangar. It lifts off, goes out along the runway's line,
+  climbing about 75 m in every kilometre, and flies on to another airport if there is one near enough, else over the horizon. Up to two more pass at 800 to 960 m, wherever you are.
+- **Seen from far off**: drawn up to 9.5 km away with `FarLook`, so a ship is seen climbing for minutes. On the ground they are only drawn as far as the city is built round you.
+- **How steeply**: the city is in the way near some airports, so each has its own slopes, just enough for the buildings under the runway's line up to 6 km out (`AirportLines`). They land over the lower side.
+- **Nobody meets**: a move is planned whole, runway and all, and starts when the runway is free and nobody comes near. The everyday craft go round all of them (`AirTraffic.arrGiants`). Ships cross the city over 700 m up, higher than the
+  blimps, but for the runway's own line.
+- **You**: a plane that rolls stops for you, up to 25 seconds, unless one is just landing or taking off. A ship waits above you. The nearest four are solid while slow; one at full speed passes through you.
+- **When**: thinned out with the traffic, none with Traffic off; light quality has three stands, one hangar and fewer designs.
+- **Not yet**: sounds, passengers or bridges that move, crashes with them, hiring one.
 
 
 ### Crashes, garages and factions (as built)

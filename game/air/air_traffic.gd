@@ -1,7 +1,7 @@
 class_name AirTraffic
 extends Node3D
-## The everyday traffic in the air: personal craft and taxis from roof to roof between the towers, larger craft over the roofs, and rocket
-## couriers high above them. How many and how they fly: game/air/air_settings.tres (AirSettings).
+## The everyday traffic in the air: personal craft and taxis from roof to roof between the towers, larger craft over the roofs, skimmers
+## from and to the skyports, and rocket couriers high above them. How many and how they fly: game/air/air_settings.tres (AirSettings).
 ##
 ## Craft only exist round the camera. Each flight is worked out in full on a worker thread (AirPlan) from a map of how high things stand
 ## (SkyMap, made on another from the districts' SkyTops), so a craft in the air costs next to nothing. AirDraw draws them.
@@ -306,7 +306,7 @@ func _plan(intKind: int, objCraft: AirCraft) -> void:
 	_objPlan.objMap = objMap
 	_objPlan.resKind = resSettings.arrKinds[intKind]
 	_objPlan.intSeed = _objDice.randi()
-	_objPlan.arrFree = _free_pads(objMap.arrLow if _objPlan.resKind.intRoute == AirKind.Route.ROOFS else objMap.arrTowers)
+	_objPlan.arrFree = _free_pads(objMap.arrLow if _objPlan.resKind.intRoute == AirKind.Route.ROOFS else objMap.arrPorts if _objPlan.resKind.intRoute == AirKind.Route.PORTS else objMap.arrTowers)
 	_objPlan.fltYouX = camera_x()
 	_objPlan.fltYouZ = camera_z()
 	_objPlan.fltNow = fltClock + 0.3

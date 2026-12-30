@@ -33,6 +33,8 @@ class Pad:
 	var fltY: float = 0.0
 	## On a corporation's tower: rocket couriers use these.
 	var bolCorporate: bool = false
+	## At a skyport, on the ground: skimmers use these (CityAirportMesh._skyport).
+	var bolPort: bool = false
 
 	## The same pad always has the same key, also once its district has been made again.
 	func key() -> Vector2i:
