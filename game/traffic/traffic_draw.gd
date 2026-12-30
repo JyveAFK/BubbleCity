@@ -15,6 +15,8 @@ const FLT_TALL: float = 4.0
 const INT_LAYER: int = 4
 ## For the car material's lamps: a crushed car, dark all over.
 const INT_WRECKED: int = 16
+## The web keeps custom data in half precision: nearer to a whole turn than this could count as the next kind of stripes.
+const FLT_TURN_MOST: float = 0.99
 ## Real headlights only this near, metres.
 const FLT_LIT: float = 90.0
 ## Out on the roads whatever the "Road vehicles" option says (TrafficModels.Kind).
@@ -156,7 +158,7 @@ func _show(objCar: TrafficCar, fltSideways: float, intLamps: int) -> void:
 	if mmsKind.mesh == null:
 		_make_mesh(objCar.intKind)
 	mmsKind.set_instance_transform(intAt, trnAt)
-	mmsKind.set_instance_custom_data(intAt, Color(float(objCar.intPaint), float(intLamps), objCar.fltShown, float(objCar.intStripes)))
+	mmsKind.set_instance_custom_data(intAt, Color(float(objCar.intPaint), float(intLamps), objCar.fltShown, float(objCar.intStripes) + minf(objCar.fltWheelTurn, FLT_TURN_MOST)))
 	arrCounts[objCar.intKind] = intAt + 1
 
 

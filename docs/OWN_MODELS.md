@@ -118,7 +118,8 @@ The placeholder wears its faction's colours; a model of your own is the same for
 
 Origins are on the ground, in the middle. Keep near these sizes: the space cars leave each other, and what you crash into, stay the same.
 The trailer hangs on a pin 1.7 m behind the middle of the cab and 4.7 m in front of its own middle, so leave the cab's back low there.
-Each kind is drawn as one still mesh, many at a time, so wheels don't turn and animations and particles don't show. Every material is one
+Each kind is drawn as one still mesh, many at a time, so the wheels of a whole vehicle of yours don't turn, and animations and particles don't show.
+(On vehicles from the kit they do turn. A wheel part of yours, `kit/wheel_...`, turns in the traffic only where its materials have the names below.) Every material is one
 more thing to draw for each kind, so a few are better than many.
 
 Materials keep their own look, except those with these names, which the game paints and lights (capitals, spaces and numbers don't matter):
