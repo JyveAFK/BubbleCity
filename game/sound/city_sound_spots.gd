@@ -63,10 +63,17 @@ static func gather(objData: CityCellData, objGround: CityMeshBuilder) -> PackedF
 				continue
 			if objLot.bolNightclub:
 				_add(pckOut, objGround, objLot.vc2Door, 2.0, Kind.CLUB)
-			elif objLot.bolOnStreet and (objLot.bolPizza or objLot.intType == CityCellData.LotType.SHOP or objLot.intType == CityCellData.LotType.KIOSK):
+			elif objLot.bolOnStreet and (objLot.bolPizza or objLot.intType == CityCellData.LotType.SHOP
+					or (objLot.intType == CityCellData.LotType.KIOSK and not CityKiosks.is_one(objLot))):
 				_add(pckOut, objGround, objLot.vc2Door, 1.5, Kind.SHOP)
 			elif objLot.intType == CityCellData.LotType.WAREHOUSE and _roll(objData, objLot.vc2Door) < FLT_PLOT_STEAM:
 				_add(pckOut, objGround, objLot.vc2Door, 3.0, Kind.STEAM)
+	for objShop: CityKiosks.Shop in objData.arrKiosks:
+		if objShop.intKind == CityKiosks.Kind.PLANT:
+			# High enough not to be taken for a grate in the pavement (CityClutter._steam).
+			_add(pckOut, objGround, CityGeom.centroid(objShop.pckWalls), 3.8, Kind.STEAM)
+		elif objShop.intKind != CityKiosks.Kind.POLICE:
+			_add(pckOut, objGround, objShop.before(0.0, 0.0), 1.5, Kind.SHOP)
 	for objRoad: CityCellData.Road in objData.arrRoads:
 		if objRoad.intDeck != CityCellData.Deck.GROUND or objRoad.length() < 12.0:
 			continue
