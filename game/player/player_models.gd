@@ -28,8 +28,23 @@ const COL_BAND: Color = Color(0.85, 0.88, 0.92)
 const ARR_STRIPED_PAINT: Array[int] = [2, 0, 0, 1]
 
 
-## By CityPlayer.Mode.
+## By CityPlayer.Mode, painted from your texture sheet if there is one.
 static func make(intMode: int) -> Node3D:
+	var nodOut: Node3D = _made(intMode)
+	if intMode != CityPlayer.Mode.FOOT:
+		SheetVehicles.dress_model(nodOut)
+	return nodOut
+
+
+## Whether a colour of the ones made of boxes is their paint, and not bare metal or rubber.
+static func is_paint(colIn: Color) -> bool:
+	for colPaint: Color in [COL_CAR, COL_BIKE, COL_BIKE.lightened(0.2), COL_HOVER, COL_HOVER.lightened(0.2), COL_JETSKI, COL_JACKET]:
+		if colIn.is_equal_approx(colPaint):
+			return true
+	return false
+
+
+static func _made(intMode: int) -> Node3D:
 	match intMode:
 		CityPlayer.Mode.FOOT:
 			return person()

@@ -46,9 +46,15 @@ const DIC_MIST: Dictionary[String, Variant] = {"rise": 0.5, "seconds": 19.0, "wi
 
 
 static func mesh_for(strKind: String) -> Mesh:
-	if not dicMeshes.has(strKind):
-		dicMeshes[strKind] = _mesh(strKind) if not is_steam(strKind) else _steam(6 if strKind == StreetKinds.STEAM else 3)
-	return dicMeshes[strKind]
+	# The cars have others for your texture sheet.
+	var strKey: String = strKind + (" on the sheet" if _is_on_sheet(strKind) else "")
+	if not dicMeshes.has(strKey):
+		dicMeshes[strKey] = _mesh(strKind) if not is_steam(strKind) else _steam(6 if strKind == StreetKinds.STEAM else 3)
+	return dicMeshes[strKey]
+
+
+static func _is_on_sheet(strKind: String) -> bool:
+	return SharedSheet.bolOn and StreetKinds.PARKED.values().has(strKind)
 
 
 static func is_steam(strKind: String) -> bool:
@@ -57,6 +63,8 @@ static func is_steam(strKind: String) -> bool:
 
 ## The material a kind's placeholder is drawn with.
 static func material_for(strKind: String) -> Material:
+	if _is_on_sheet(strKind):
+		return SheetVehicles.parked()
 	if not is_steam(strKind):
 		return CityChunk.matBlockout
 	if strKind == StreetKinds.MIST:
@@ -550,6 +558,7 @@ static func _parked(intKind: int) -> ArrayMesh:
 	var pckUvs: PackedVector2Array = arrCar[Mesh.ARRAY_TEX_UV]
 	for intI: int in range(pckColours.size()):
 		var intPart: int = roundi(pckUvs[intI].x)
+		var intLook: int = SheetVehicles.look_of(intPart, pckColours[intI])
 		var colPart: Color = pckColours[intI].srgb_to_linear()
 		if intPart == TrafficModels.Part.PAINT:
 			colPart = Color.WHITE
@@ -559,7 +568,7 @@ static func _parked(intKind: int) -> ArrayMesh:
 			colPart = colPart * 0.4
 		colPart.a = 0.0
 		pckColours[intI] = colPart
-		pckUvs[intI] = Vector2.ZERO
+		pckUvs[intI] = Vector2(float(intLook), 0.0) if SharedSheet.bolOn else Vector2.ZERO
 	var arrOut: Array = []
 	arrOut.resize(Mesh.ARRAY_MAX)
 	arrOut[Mesh.ARRAY_VERTEX] = arrCar[Mesh.ARRAY_VERTEX]

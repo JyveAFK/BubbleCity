@@ -51,9 +51,15 @@ strName = "planks"
 rctArea = Rect2(2422, 14, 797, 355)
 vc2Metres = Vector2(4, 1.8)
 
+[sub_resource type="Resource" id="tyre_tread"]
+script = ExtResource("2_area")
+strName = "tyre tread"
+rctArea = Rect2(2420, 3064, 340, 570)
+vc2Metres = Vector2(0.9, 1.5)
+
 [resource]
 script = ExtResource("1_layout")
-arrAreas = Array[ExtResource("2_area")]([SubResource("concrete"), SubResource("red_panels"), SubResource("yellow_panels"), SubResource("steel_sheet"), SubResource("cabinets"), SubResource("tread_plate"), SubResource("truss"), SubResource("planks")])
+arrAreas = Array[ExtResource("2_area")]([SubResource("concrete"), SubResource("red_panels"), SubResource("yellow_panels"), SubResource("steel_sheet"), SubResource("cabinets"), SubResource("tread_plate"), SubResource("truss"), SubResource("planks"), SubResource("tyre_tread")])
 arrWalls = Array[String](["concrete", "concrete", "concrete", "steel sheet", "red panels", "yellow panels"])
 dicPeopleWalls = Dictionary[int, String]({
 4: "planks",
@@ -64,6 +70,9 @@ strTrim = "concrete"
 strRoof = "concrete"
 strMetal = "tread plate"
 strStruts = "steel sheet"
+strCarPaint = "red panels"
+strCarMetal = "steel sheet"
+strCarTyre = "tyre tread"
 rctGlass = Rect2(1118, 1310, 76, 14)
 vc2Warm = Vector2(356, 3696)
 vc2Cool = Vector2(390, 3696)

@@ -19,7 +19,8 @@ const FLT_REACH: float = 9500.0
 const FLT_BEGIN: float = 700.0
 const FLT_SCALE: float = 4800.0
 
-static var shdFar: Shader = null
+## Made from the cars' shader, with your texture sheet or without (SheetVehicles).
+static var dicFar: Dictionary[Shader, Shader] = {}
 ## The one made last, and what it was made from.
 static var matFar: ShaderMaterial = null
 static var matFrom: ShaderMaterial = null
@@ -35,14 +36,15 @@ static func reach() -> float:
 static func material(matCar: ShaderMaterial) -> ShaderMaterial:
 	if WebLooks.is_on():
 		return matCar
-	if shdFar == null:
-		var shdCar: Shader = load(OwnModels.STR_CAR_SHADER) as Shader
-		shdFar = Shader.new()
-		shdFar.code = shdCar.code.replace("shader_type spatial;", "shader_type spatial;\n#define FAR_LOOK")
+	if not dicFar.has(matCar.shader):
+		var shdFar: Shader = Shader.new()
+		shdFar.code = matCar.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define FAR_LOOK")
+		dicFar[matCar.shader] = shdFar
 	if matFrom != matCar: # Another world's.
 		matFrom = matCar
 		matFar = matCar.duplicate() as ShaderMaterial
-		matFar.shader = shdFar
+		matFar.shader = dicFar[matCar.shader]
+		SheetVehicles.dress(matFar, true)
 		_apply()
 	return matFar
 

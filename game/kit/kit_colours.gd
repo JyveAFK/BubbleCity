@@ -26,9 +26,9 @@ static func of_recipe(mshIn: ArrayMesh, resRecipe: VehicleRecipe) -> ArrayMesh:
 			return Color(resRecipe.colPaint, 0.0) if resRecipe.bolOwnPaint else colWas
 		if intPart == TrafficModels.Part.HEADLIGHT:
 			return resRecipe.colLights if resRecipe.bolOwnLights else colWas
-		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnTrim and _is_like(colWas, TrafficModels.COL_TRIM):
+		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnTrim and is_like(colWas, TrafficModels.COL_TRIM):
 			return Color(resRecipe.colTrim, 1.0)
-		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnSecond and _is_like(colWas, KitParts.COL_ACCENT):
+		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnSecond and is_like(colWas, KitParts.COL_ACCENT):
 			return Color(resRecipe.colSecond, 1.0)
 		return colWas)
 
@@ -72,7 +72,7 @@ static func _plain(intPart: int) -> int:
 	return TrafficModels.Part.FIXED if intPart >= TrafficModels.Part.SPIN else intPart
 
 
-static func _is_like(colWas: Color, colOf: Color) -> bool:
+static func is_like(colWas: Color, colOf: Color) -> bool:
 	return absf(colWas.r - colOf.r) < FLT_SAME and absf(colWas.g - colOf.g) < FLT_SAME and absf(colWas.b - colOf.b) < FLT_SAME
 
 

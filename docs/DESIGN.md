@@ -1488,6 +1488,10 @@ where, on the buildings the city already has; new building shapes come later.
   of it is in each spot, so rivets and gaps stay and edges stay smooth. The paint comes by vertex colour (`SharedSheet.let_paint`, `paint`, `KitColours`): a paint of
   its own, or none, or the copy's (the number in the traffic's custom data, or a parked car's colour). Not an instance uniform: the web has room for
   few of those, and every building with the material would take one.
+- **The game's own vehicles** (2026-12-31, `SheetVehicles`): `traffic.gdshader` with `VEHICLE_SHEET` defined, so paints, stripes, lamps, wheels and blades are the same
+  code. It lays the same area layers on by the vehicle's own sides, in metres, from where each point was before wheels and blades turn, so the meshes need no
+  UVs. Glass and tyres are known by their colour. `FarLook` adds its haze on top. It is a second material beside the buildings', and saves no draw calls:
+  each kind of vehicle is a mesh of its own. Without the sheet the plain shader is used, unchanged.
 - **Windows** stay drawn by the shader: glass from one spot of the sheet, light from the columns of the glow map, each window at its own brightness.
 
 ### Peoples (as built, part 2b: elves, high elves, dark elves, the undead)

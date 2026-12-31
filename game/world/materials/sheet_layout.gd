@@ -24,6 +24,17 @@ const INT_PAINT: int = 16
 @export var strMetal: String = ""
 @export var strStruts: String = ""
 
+@export_group("The game's own vehicles")
+## By the areas' names: the panels that take each one's paint and stripes, the metal, and the tyres' tread. Empty: one plain colour.
+@export var strCarPaint: String = ""
+@export var strCarMetal: String = ""
+@export var strCarTyre: String = ""
+## How big an area is on them: times its size on a building. The second is for blimps, cargo ships and planes.
+@export_range(0.05, 10.0) var fltCarSize: float = 0.4
+@export_range(0.05, 10.0) var fltGiantSize: float = 2.0
+## How metallic they are, times the metallic map. The glass has all of it.
+@export_range(0.0, 1.0) var fltCarShine: float = 0.4
+
 @export_group("Windows")
 ## The glass: one colour, taken from the middle of this area, as is how metallic and rough it is.
 @export var rctGlass: Rect2 = Rect2()
@@ -69,3 +80,8 @@ func area(strName: String) -> int:
 		if arrAreas[intI].strName == strName:
 			return intI
 	return -1
+
+
+## The areas of the vehicles' looks (SheetVehicles.Look).
+func looks() -> PackedInt32Array:
+	return PackedInt32Array([area(strCarMetal), area(strCarPaint), -1, area(strCarTyre)])
