@@ -1615,7 +1615,19 @@ Jyve's go 2026-12-31, part one: "but all done in game with sliders and live view
 - **Mountains on such a map** begin where the ground starts to rise. They reach full height 10 m further out for every metre of
   height (`FLT_RISE`), as the highways could not climb anything steeper. Where they meet the sea they come down to the shore over 2 km
   (`CityRegion.FLT_SEA_SLOPE`) instead of ending in a cliff.
-- **Not in it yet**: pits, mounds, canyons and mesas; islands in the sea, or more than one kind of land behind another, on a new map. Airports, golf courses and mountain lakes only show with the city.
+- **Drawn land** (Jyve's go 2026-12-31: "is there a way to draw a curve", "add this and build"; `CityLandCurve`, `CityDrawnLand`, `LandLineEdit`):
+  under "Made by" on New map, the land can be a line seen from the side: below 0 sea, 0 to 10 flat city, up to 30 hills, then mountains to 100.
+  Past the line's ends the land carries on as it is there.
+  - **Straight line** runs west to east. A second one, north to south, lifts or sinks the first: level, the land is the same all the way; dipped at one
+    end, a peninsula runs out into the sea.
+  - **Middle out** runs from a middle outwards: a big lake with the city round it and mountains for ever, or an island.
+  - **Random noise** runs the line through noise, from its lowest spots to its highest.
+  - **Wobble** moves the line up and down, and coasts to and fro, so a line that lies at 0 becomes scattered islands. It does less high in the mountains.
+  - The player still starts at world 0, 0, so the land is slid along until flat city lies there: where the Start flag was dragged, or the nearest flat
+    land, or else 2.5 km in from the sea on the widest flat stretch. The first kilometre round it is always flat land. With no flat land anywhere
+    the map can't be saved, and the card says so.
+  - Mountains rise about 9% at most (`FLT_STEEPEST`; the wobble adds some), so narrow ones come out lower than the slider says; the highways could not climb them else.
+- **Not in it yet**: pits, mounds, canyons and mesas. Airports, golf courses and mountain lakes only show with the city.
 
 ### Night and dawn (as built)
 
