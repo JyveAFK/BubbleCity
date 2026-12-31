@@ -9,6 +9,9 @@ render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabl
 uniform float strength = 1.0;
 // Gone from this far away, metres, as the city is in its fog.
 uniform float gone_at = 1300.0;
+// A beam fades out over this much in front of what is behind it, metres, or its skins would draw rings where they go into a wall.
+uniform float soft_end = 5.0;
+uniform sampler2D depth_seen : hint_depth_texture, repeat_disable, filter_nearest;
 
 varying flat vec4 light;
 varying flat vec3 axis;
@@ -29,6 +32,13 @@ void fragment() {
 		vec3 across = to_eye - axis * dot(to_eye, axis);
 		soft = abs(dot(normalize(outward), across / max(length(across), 0.01)));
 		soft *= soft;
+		float depth = textureLod(depth_seen, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		vec4 behind = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, depth) * 2.0 - 1.0, 1.0);
+#else
+		vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+#endif
+		soft *= smoothstep(0.0, soft_end, VERTEX.z - behind.z / behind.w);
 	}
 	float near = 1.0 - smoothstep(gone_at * 0.45, gone_at, length(to_eye));
 	float much = COLOR.r * soft * near * light.a * strength;

@@ -3,7 +3,7 @@ extends Node3D
 ## The searchlights of police and private security craft: a beam that sweeps the streets under one that hovers, and the way ahead of one that
 ## flies (searchlight.gdshader), and whatever is in the beam brightly lit: streets, roofs, walls and cars (searchlight_lit.gdshader, from the depth
 ## picture, so it bends round corners). The nearest are real lights as well, but on phones and the web: with GameSettings.bolSearchShadows they
-## throw shadows and do all the lighting there, as what the shader lights has none. Off by day.
+## throw shadows and do most of the lighting there, as what the shader lights has none. Off by day.
 
 const INT_MOST: int = 24
 ## Real lights, for the nearest beams up to this far away, metres.
@@ -33,8 +33,11 @@ const FLT_GONE: float = 1300.0
 const FLT_LONGER: float = 10.0
 const FLT_SHORTER: float = 18.0
 const FLT_ENERGY: float = 5.0
-## The same for a light that throws shadows, which lights things up by itself.
-const FLT_ENERGY_ALONE: float = 18.0
+const FLT_FALL_OFF: float = 0.3
+## How brightly a light that throws shadows lights what its beam falls on, however far away that is, and how much the shader still does there: some,
+## so that dark things light up as they do without shadows, but not so much that it fills the shadows in.
+const FLT_BRIGHT_ALONE: float = 5.0
+const FLT_FILL: float = 0.35
 ## A light hands over to the shader over this much, metres, as another beam gets nearer than its own.
 const FLT_HAND_OVER: float = 30.0
 ## On between these hours, the first in the evening.
@@ -63,7 +66,7 @@ func setup(nodAirIn: AirTraffic) -> void:
 		var nodLight: SpotLight3D = SpotLight3D.new()
 		nodLight.name = "Light%d" % intI
 		nodLight.light_color = COL_LIGHT
-		nodLight.spot_attenuation = 0.3
+		nodLight.spot_attenuation = FLT_FALL_OFF
 		nodLight.spot_angle_attenuation = 0.5
 		nodLight.light_specular = 0.3
 		nodLight.light_volumetric_fog_energy = 0.0
@@ -249,14 +252,22 @@ func finish() -> void:
 			var fltNear: float = 1.0 - smoothstep(FLT_LIT * 0.7, FLT_LIT, float(_arrBeams[intI][0]))
 			if nodLight.shadow_enabled != GameSettings.bolSearchShadows:
 				nodLight.shadow_enabled = GameSettings.bolSearchShadows
+				# Godot's usual 16 bits are too coarse for a beam this long: a wall it grazes would shadow itself, in bands.
+				get_viewport().positional_shadow_atlas_16_bits = not nodLight.shadow_enabled
 			if not nodLight.shadow_enabled:
 				nodLight.light_energy = FLT_ENERGY * float(_arrBeams[intI][3]) * fltNear
 				continue
 			# The shader would fill in the shadows, so it does as much less as the light does more.
 			if _arrBeams.size() > arrLights.size():
 				fltNear *= clampf((float(_arrBeams[arrLights.size()][0]) - float(_arrBeams[intI][0])) / FLT_HAND_OVER, 0.0, 1.0)
-			nodLight.light_energy = FLT_ENERGY_ALONE * float(_arrBeams[intI][3]) * fltNear
+			nodLight.spot_range = fltLong * 1.35 + 25.0 # Else the end of a long beam is much darker than what is just before it.
+			nodLight.light_energy = FLT_BRIGHT_ALONE / _left_at(fltLong, nodLight.spot_range) * float(_arrBeams[intI][3]) * fltNear
 			var colLit: Color = _arrBeams[intI][5]
-			colLit.r *= 1.0 - fltNear
+			colLit.r *= lerpf(1.0, FLT_FILL, fltNear)
 			mmsLit.set_instance_custom_data(int(_arrBeams[intI][4]), colLit)
 	_arrBeams.clear()
+
+
+## How much of a light's energy is left this far from it, as Godot reckons it.
+static func _left_at(fltFar: float, fltRange: float) -> float:
+	return pow(1.0 - pow(fltFar / fltRange, 4.0), 2.0) * pow(maxf(fltFar, 1.0), -FLT_FALL_OFF)

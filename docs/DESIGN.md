@@ -2010,8 +2010,10 @@ Jyve's go 2026-12-30 ("go for the round 3 of builds"); tested in Godot in the cl
 - **Searchlights** (`AirSearch`): each sweeps the ground under it, or the way ahead in flight. The beam ends where its middle falls, on a street, a roof or a wall, and slides
   there over an edge. Off by day.
   - *What is in the beam is lit up* (`searchlight_lit.gdshader`, everywhere): a hull round each beam, whose pixels ask the depth picture what is seen there and light it if it is inside the cone and faces the lamp. So the light
-    spills over ground, walls, roofs and cars at once and has no flat patch to flip at a wall. Godot's own decals would do much the same, but not on the web. It goes on a few metres past the beam's end and casts no shadows.
-  - *Shadows* (Jyve, 2026-12-30; options card, Picture, "Searchlights throw shadows", on by default): the two nearest beams within 260 m are real lights and light things up by themselves instead, with shadows. They hand over to the shader
+    spills over ground, walls, roofs and cars at once and has no flat patch to flip at a wall. Godot's own decals would do much the same, on the web too since 4.8, though the class docs still say not (not tried here). It goes on a few metres past the beam's end and casts no shadows.
+  - *The beam itself* fades out over the last 5 m before what is behind it, or its skins would draw rings on the wall.
+  - *Shadows* (Jyve, 2026-12-30; options card, Picture, "Searchlights throw shadows", off by default): the two nearest beams within 260 m are real lights and do most of the lighting instead, with shadows, as brightly however long the beam is. The shader keeps a third of its light
+    there, so that dark things still light up. The shadow atlas goes to 32 bits meanwhile: with 16, a wall that a long beam grazes shadows itself in bands. They hand over to the shader
     smoothly further away or as another beam gets nearer. Not on phones and the web. Godot 4.8's new contact shadows are for the sun and moon only, so they do nothing here.
 - **Ambulances** (3): white, fast and smooth over the roofs, in from out of town to a corporate pad. The back hatch swings up, light falls out, it shuts again after 20 to 30 seconds and off they go, mostly out of town. The sign is a made-up
   company's heartbeat, not a red cross, which is protected.
