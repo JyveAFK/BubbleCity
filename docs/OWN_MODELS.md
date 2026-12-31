@@ -319,6 +319,29 @@ bollards, booths, cabinets, vending machines, stalls, parked cars) keep the plac
 size of your model. The placeholders' colours vary (dumpsters, vending machines, stalls, cars); yours take that on too if their material
 uses vertex colours as albedo. The steam and the graveyards' mist can't be swapped.
 
+## One sheet for everything
+
+One texture sheet (an atlas) can paint all the buildings and any of your models with **one material**. Put the files here, in the project; git ignores
+the folder, so they never go to GitHub:
+
+| Folder | Files |
+| --- | --- |
+| `user_models/shared_sheet/` | the colour map, and the glow (emissive) map |
+| `user_models/shared_sheet/mine/` | your own metallic and roughness maps |
+| `user_models/shared_sheet/clean/` | the clean metallic, roughness and normal maps |
+
+- The names don't matter as long as each has one of these words in it: `colour`, `color`, `albedo` or `diffuse`; `emissive` or `glow`; `metallic`; `roughness`; `normal`.
+- Any size will do, and they needn't match. 4096 loads faster than 8K or 16K and looks the same, as 4096 is the most that is used.
+- **Options, Picture, Building textures** picks between your own maps, the clean ones, and off. The row is only there when the colour map is. The
+  windows' glass always has the metal and roughness of your own maps, if they are there.
+- Without the files, or with it off, the buildings look as they did before.
+
+**Your models**: name the material `Shared Sheet` in Blender, with the UVs on the sheet as usual. The game swaps it for the shared one, glow and all.
+Other materials stay as they are, and so does this one when there is no sheet, or it is off.
+
+**What is where** on the sheet is in `game/world/materials/sheet_layout.tres` (click it, and see the Inspector): the areas that repeat, how many metres each covers,
+which ones walls, roofs, trim, metal and struts get, where the glass is, and which glowing blocks light the windows. Places are in pixels of a 4096 picture.
+
 ## Exporting the game
 
 `user_models/` is in a normal export. To keep your models out of a build, add `user_models/*` to **Filters to exclude files/folders

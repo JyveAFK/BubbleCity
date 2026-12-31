@@ -59,6 +59,12 @@ func _make_picture(nodColumn: VBoxContainer) -> void:
 		func(intIndex: int) -> void:
 			GameSettings.intReflections = intIndex
 			_changed()), FLT_LABEL))
+	if SharedSheet.is_there():
+		nodColumn.add_child(Ui.row("Building textures", Ui.options(GameSettings.STR_SHEET_NAMES, GameSettings.intSheet,
+			func(intIndex: int) -> void:
+				GameSettings.intSheet = intIndex
+				_changed()), FLT_LABEL))
+		nodColumn.add_child(Ui.soft("Between the two sets of maps it changes at once; off or on again from the next Start."))
 	var nodTraffic: OptionButton = Ui.options(GameSettings.STR_TRAFFIC_NAMES, GameSettings.intTraffic,
 		func(intIndex: int) -> void:
 			GameSettings.intTraffic = intIndex

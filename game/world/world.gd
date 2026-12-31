@@ -141,6 +141,8 @@ var fltTimeHaze: float = 1.0
 var intClockMinute: int = -1
 ## The road reflections shown now (GameSettings.intReflections; -1 before the first).
 var intShownReflections: int = -1
+## The building textures picked (GameSettings.intSheet; -1 before the first).
+var intShownSheet: int = -1
 ## The light picture, for web and phones (QualitySettings): settled as the world loads.
 ## enmFullMsaa: what is put back on leaving.
 var bolLight: bool = false
@@ -481,6 +483,9 @@ func _update_weather_look() -> void:
 	if intShownReflections != GameSettings.intReflections:
 		intShownReflections = GameSettings.intReflections
 		CityNight.set_reflections(resEnv, intShownReflections)
+	if intShownSheet != GameSettings.intSheet:
+		intShownSheet = GameSettings.intSheet
+		SharedSheet.follow()
 
 
 func _make_ui() -> void:
