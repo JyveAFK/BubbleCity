@@ -105,9 +105,10 @@ static func paints() -> PackedColorArray:
 ## What paints the cars and works their lights.
 static func make_car_material() -> ShaderMaterial:
 	var matOut: ShaderMaterial = ShaderMaterial.new()
-	matOut.shader = load("res://game/traffic/traffic.gdshader") as Shader
+	matOut.shader = SheetVehicles.shader()
 	matOut.set_shader_parameter("paints", paints())
 	matOut.set_shader_parameter("stripes", PackedColorArray(CarStripes.ARR_COLOURS))
+	SheetVehicles.dress(matOut)
 	return matOut
 
 

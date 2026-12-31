@@ -30,6 +30,8 @@ static var matSheet: ShaderMaterial = null
 ## The set of maps shown now (GameSettings.Sheet).
 static var intShown: int = GameSettings.Sheet.OFF
 static var resLayout: SheetLayout = null
+## The main colour, as light, of the areas the game's own vehicles have (SheetLayout.looks).
+static var pckLooks: PackedVector3Array = PackedVector3Array()
 ## The whole sheet is only made ready once a model asks for it.
 static var bolModels: bool = false
 
@@ -268,6 +270,11 @@ static func _show(intSet: int) -> bool:
 	matSheet.set_shader_parameter("tint_amount", resLayout.fltTint)
 	matSheet.set_shader_parameter("normal_strength", resLayout.fltNormal)
 	_set_places()
+	pckLooks.clear()
+	for intLayer: int in resLayout.looks():
+		var colMost: Color = _most(_cut(imgColour, resLayout.arrAreas[intLayer].rctArea, 64)).srgb_to_linear() if intLayer >= 0 else Color.WHITE
+		pckLooks.append(Vector3(colMost.r, colMost.g, colMost.b))
+	SheetVehicles.follow()
 	var imgGlow: Image = _picture(dicSheet, "glow", Color.BLACK)
 	if dicSheet.has("glow"):
 		_set_lights(imgGlow)
