@@ -91,6 +91,8 @@ var nodStreetThings: StreetThings
 var nodTraffic: CityTraffic
 ## The taxis and other flying craft over the city.
 var nodAir: AirTraffic
+## The planes and cargo ships.
+var nodAirports: AirportTraffic
 ## Cargo blimps, massive ones, and flying cranes.
 var nodBlimps: Blimps
 var nodMap: CityMapView
@@ -294,7 +296,7 @@ func _ready() -> void:
 	nodAir.name = "AirTraffic"
 	add_child(nodAir)
 	nodAir.setup(resAir, nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
-	var nodAirports: AirportTraffic = AirportTraffic.new()
+	nodAirports = AirportTraffic.new()
 	nodAirports.name = "AirportTraffic"
 	add_child(nodAirports)
 	nodAirports.setup(AirportSettings.load_shared(), nodAir, objLayout)
@@ -635,9 +637,13 @@ func _make_ui() -> void:
 	nodCover.name = "LoadingCover"
 	var nodLoading: CityLoading = CityLoading.new()
 	nodLoading.name = "Loading"
+	var arrMakers: Array[Callable] = []
+	if nodAir.share() > 0.0:
+		arrMakers = [nodAir.nodDraw.make_next, nodAirports.nodDraw.make_next.bind(true)]
 	# From where the camera is: a saved game starts at the pizza place.
 	var vc3Start: Vector3 = nodCamera.global_position
-	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, _make_warmup())
+	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, _make_warmup(), arrMakers,
+		func() -> int: return nodAir.nodDraw.arrTodo.size() + nodAirports.nodDraw.arrTodo.size())
 	nodCover.cbIsReady = nodLoading.is_ready
 	nodCover.cleared.connect(_begin)
 	nodCoverLayer.add_child(nodCover)
@@ -883,6 +889,7 @@ func _resume() -> void:
 
 ## The cover is gone: you set up for the first shift. A night without shifts just runs.
 func _begin() -> void:
+	nodStreamer.begin_play()
 	if nodTry != null:
 		nodTry.begin()
 	elif nodNightClock.has_shifts():

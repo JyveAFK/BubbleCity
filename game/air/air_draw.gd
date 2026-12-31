@@ -91,7 +91,7 @@ func setup(nodAirIn: AirTraffic, matCarIn: ShaderMaterial) -> void:
 	nodAir.nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: bolShifted = true)
 
 
-## Makes the next design: one a frame, each takes some milliseconds. False once all are there. On the main thread, as your own models in it are.
+## Makes the next design: one a frame, each takes tens of milliseconds, so behind the loading cover (CityLoading). False once all are there. On the main thread, as your own models in it are.
 func make_next() -> bool:
 	if arrTodo.is_empty():
 		return false

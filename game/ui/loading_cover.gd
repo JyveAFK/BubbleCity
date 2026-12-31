@@ -78,8 +78,8 @@ func _ready() -> void:
 	var nodLines: CenterContainer = CenterContainer.new()
 	nodColumn.add_child(nodLines)
 	nodNote = Ui.text(strFirstStage, 22)
-	# Room for four lines, so nothing jumps when the world's cover takes over from the title's.
-	nodNote.custom_minimum_size = Vector2(FLT_WIDTH, 128)
+	# Room for five lines, so nothing jumps when the world's cover takes over from the title's.
+	nodNote.custom_minimum_size = Vector2(FLT_WIDTH, 160)
 	nodLines.add_child(nodNote)
 	var nodCentre: CenterContainer = CenterContainer.new()
 	nodColumn.add_child(nodCentre)

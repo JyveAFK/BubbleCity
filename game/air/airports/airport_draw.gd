@@ -114,10 +114,11 @@ func _add_copies(strName: String, mshOf: Mesh, intCount: int) -> MultiMesh:
 
 # ---------------------------------------------------------------- the designs
 
-## Makes the next design, some milliseconds' work. bolPlanes: the planes too, which are only wanted near an airport.
-func make_next(bolPlanes: bool) -> void:
+## Makes the next design, tens of milliseconds' work, so behind the loading cover (CityLoading). bolPlanes: the planes too, which are only
+## wanted near an airport. False if there was none to make.
+func make_next(bolPlanes: bool) -> bool:
 	if arrTodo.is_empty() or (arrTodo[0].x != AirportPlan.Kind.SHIP and not bolPlanes):
-		return
+		return false
 	var vc2iNext: Vector2i = arrTodo.pop_front()
 	var resRecipe: VehicleRecipe = FlyerMaker.make(ARR_ROLES[vc2iNext.x], nodAir.intSeed * 100 + vc2iNext.y)
 	var matFar: ShaderMaterial = FarLook.material(nodAir.nodDraw.matCar)
@@ -132,6 +133,7 @@ func make_next(bolPlanes: bool) -> void:
 			objNew.vc3Tip = vc3P
 	objNew.mmsAll = _add_copies("%s%d" % [resRecipe.strBody.to_pascal_case(), vc2iNext.y], VehicleKit.joined([mshBody, _lamps(objNew, matFar)]), INT_MOST)
 	arrDesigns.append(objNew)
+	return true
 
 
 ## Red at the left end, green at the right as on aircraft, white ahead to land by, and red ones that flash on its back and belly.

@@ -2,8 +2,8 @@ class_name CityLoading
 extends Node
 ## Starts the city behind the loading cover, and tells the cover how far it has got. The steps:
 ## surveying the land (where the airports and skyports round the start are, which every height on
-## the ground depends on), preparing the trees (CityTrees), on the web and phones getting every material
-## and the sounds ready (CityWarmup, CitySound.prepare_next), and building the first ring of
+## the ground depends on), preparing the trees (CityTrees), putting the flying craft together, on the web
+## and phones getting every material and the sounds ready (CityWarmup, CitySound.prepare_next), and building the first ring of
 ## districts (CityStreamer).
 ##
 ## The survey takes seconds, unless LandSurvey has it from an earlier start or the title has got it going. So
@@ -16,9 +16,12 @@ extends Node
 
 ## How much of the bar each step fills.
 const FLT_SURVEY: float = 0.45
-const FLT_TREES: float = 0.1
+const FLT_TREES: float = 0.05
+const FLT_CRAFT: float = 0.05
 const FLT_SHADERS: float = 0.1
 const FLT_DISTRICTS: float = 0.35
+## Putting flying craft together may take this share of a frame, but there is always one a frame.
+const FLT_CRAFT_SHARE: float = 0.3
 ## In a browser and on phones: seconds of steady frames before the cover goes.
 const FLT_SETTLE: float = 1.5
 
@@ -30,6 +33,13 @@ var nodSound: CitySound
 ## Null where nothing has to be got ready (CityWarmup.is_needed).
 var nodWarmup: CityWarmup
 var bolSoundsReady: bool = false
+## What puts the flying craft together, one a call, until each answers false: tens of milliseconds a time, which would
+## make the first seconds of play stutter. The main thread has little else to do meanwhile.
+var arrMakers: Array[Callable] = []
+## How many craft are still to be made (the same nodes may make some themselves meanwhile), and how many there were.
+var cbCraftLeft: Callable
+var intCraft: int = 0
+var intFrameUs: int = 0
 ## The searches to do: [CityAirports.Kind, square].
 var arrSearches: Array[Array] = []
 ## Searches finished (written by the survey's task).
@@ -47,13 +57,16 @@ var dicNoted: Dictionary[String, bool] = {}
 
 
 ## Call before adding it. fltX, fltZ: where the camera starts, world metres.
-func setup(nodWorldIn: Node, nodCoverIn: LoadingCover, nodStreamerIn: CityStreamer, objLayout: CityLayout, fltX: float, fltZ: float, nodSoundIn: CitySound, nodWarmupIn: CityWarmup) -> void:
+func setup(nodWorldIn: Node, nodCoverIn: LoadingCover, nodStreamerIn: CityStreamer, objLayout: CityLayout, fltX: float, fltZ: float, nodSoundIn: CitySound, nodWarmupIn: CityWarmup, arrMakersIn: Array[Callable], cbCraftLeftIn: Callable) -> void:
 	nodWorld = nodWorldIn
 	nodCover = nodCoverIn
 	nodStreamer = nodStreamerIn
 	objAirports = objLayout.objAirports
 	nodSound = nodSoundIn
 	nodWarmup = nodWarmupIn
+	arrMakers = arrMakersIn
+	cbCraftLeft = cbCraftLeftIn
+	intCraft = int(cbCraftLeft.call())
 	if nodWarmup != null:
 		nodCover.fltSettle = FLT_SETTLE
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -86,6 +99,7 @@ func _process(_fltDelta: float) -> void:
 		intTask = -1
 		LandSurvey.save(objAirports)
 		nodWorld.process_mode = Node.PROCESS_MODE_INHERIT
+	_make_craft()
 	# Drawn while the districts come in, so what the graphics card must get ready for them is done
 	# behind the cover. Also if the cover has given up waiting.
 	# The warm-up can start as soon as the trees are in: until it is done, it is all the camera sees.
@@ -105,12 +119,29 @@ func _process(_fltDelta: float) -> void:
 		queue_free()
 
 
+## The next flying craft: one a frame so the cover keeps moving, more where frames are slow anyway. Left to be made in play
+## if the cover has gone already.
+func _make_craft() -> void:
+	var intNow: int = Time.get_ticks_usec()
+	var intBudget: int = int(float(intNow - intFrameUs) * FLT_CRAFT_SHARE) if intFrameUs > 0 else 0
+	intFrameUs = intNow
+	if nodCover.bolIsCleared:
+		return
+	while not arrMakers.is_empty():
+		if not bool(arrMakers[0].call()):
+			arrMakers.pop_front()
+		elif Time.get_ticks_usec() - intNow >= intBudget:
+			return
+
+
 ## Prints each step once, the frame it is seen to be done. They overlap, so their times do not add up.
 func _note_steps() -> void:
 	if intTask < 0:
 		_note_once("Land surveyed", intBeganUs)
 	if CityTrees.is_ready():
 		_note_once("Trees ready", intBeganUs)
+	if arrMakers.is_empty():
+		_note_once("Flying craft ready (%d)" % intCraft, intBeganUs)
 	if nodStreamer.first_ring_ready():
 		_note_once("Districts ready (%d)" % nodStreamer.first_ring_count().y, intBeganUs)
 	if bolSoundsReady:
@@ -160,7 +191,7 @@ func _exit_tree() -> void:
 
 ## For the cover's cbIsReady: everything it waits for is in.
 func is_ready() -> bool:
-	return intTask < 0 and not bolHiding and CityTrees.is_ready() and (nodWarmup == null or nodWarmup.bolDone) and nodStreamer.first_ring_ready() and bolSoundsReady
+	return intTask < 0 and not bolHiding and CityTrees.is_ready() and (nodWarmup == null or nodWarmup.bolDone) and nodStreamer.first_ring_ready() and bolSoundsReady and arrMakers.is_empty()
 
 
 func _show() -> void:
@@ -174,7 +205,10 @@ func _show() -> void:
 	var strDistricts: String = "waiting"
 	if vc2iRing.y > 0:
 		strDistricts = "done" if vc2iRing.x >= vc2iRing.y else "%d of %d" % [vc2iRing.x, vc2iRing.y]
+	var intMade: int = intCraft if arrMakers.is_empty() else intCraft - int(cbCraftLeft.call())
+	var strCraft: String = "done" if arrMakers.is_empty() else "%d of %d" % [intMade, intCraft]
+	var fltCraft: float = 1.0 if arrMakers.is_empty() else float(intMade) / float(maxi(intCraft, 1))
 	var strShaders: String = "" if nodWarmup == null else "Preparing materials: %s\n" % nodWarmup.progress_text()
 	var fltShaders: float = 1.0 if nodWarmup == null else nodWarmup.progress()
-	nodCover.set_stage("Surveying the land: %s\nPreparing trees: %s\n%sBuilding districts: %s" % [strSurvey, CityTrees.progress_text(), strShaders, strDistricts],
-		FLT_SURVEY * fltSurvey + FLT_TREES * CityTrees.progress() + FLT_SHADERS * fltShaders + FLT_DISTRICTS * nodStreamer.first_ring_progress())
+	nodCover.set_stage("Surveying the land: %s\nPreparing trees: %s\nPreparing flying craft: %s\n%sBuilding districts: %s" % [strSurvey, CityTrees.progress_text(), strCraft, strShaders, strDistricts],
+		FLT_SURVEY * fltSurvey + FLT_TREES * CityTrees.progress() + FLT_CRAFT * fltCraft + FLT_SHADERS * fltShaders + FLT_DISTRICTS * nodStreamer.first_ring_progress())
