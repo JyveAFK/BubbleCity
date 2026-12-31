@@ -166,6 +166,12 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("It only comes in a city with giant walls, and with a gate within %.1f km of the start whose faction doesn't dislike you. They ask." % (resMission.fltGateFar / 1000.0))
 		if resMission.intStops > 5:
 			arrOut.append("A gate has one guard to take it to at the door and at most 4 along the top, so 5 places are the most.")
+	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.BLIMP:
+		arrOut.append("It only comes while a massive blimp is within %.1f km of your pizza place, and only if you have something that flies or this lends it." % (resMission.fltBlimpFar / 1000.0))
+		if resMission.lends() and not CityPlayer.is_flyer(resMission.intLend):
+			arrOut.append("The %s doesn't get up there." % resMission.lent_name())
+		if resMission.intStops > 1:
+			arrOut.append("There is one door up there, so 1 place is the most.")
 	if resMission.intStanding > 0 and resMission.has_job() and resMission.intFaction < 0 and resMission.intPickup != Mission.Pickup.THEIR_DOOR and resMission.intWhere != Mission.Where.GUARDS:
 		arrOut.append("Nobody in particular asks, so nobody likes you better for it. Pick a faction, or start at the door of whoever asks.")
 	if resMission.has_job() and resMission.intJob == Mission.Job.DELIVER and not resMission.lends() and resMission.units_needed(resMission.intStops) > 4:

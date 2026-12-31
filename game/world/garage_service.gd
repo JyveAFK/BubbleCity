@@ -8,6 +8,9 @@ extends Node3D
 ## Where they stand comes from CityGarages. The service stations out by the highways have pumps too,
 ## the humans', but nobody to do repairs. Water garages, at the end of a pier, are for the jetski: its pumps are
 ## along the pier's sides and its bay is the dock in the end. The prices are in GarageSettings.
+##
+## What flies (CityPlayer.is_flyer) is filled up and mended on a landing pad too: those of the skyports and airports (CityAirports.pads) and the
+## one on top of a massive blimp (BlimpDeck). There both are done in the one spot. The humans run them, and they never run dry.
 
 enum Job { NONE, FUEL, REPAIR }
 
@@ -20,6 +23,9 @@ const FLT_UP: float = 4.0
 const FLT_SIGNS: float = 260.0
 ## A service station's pumps, from its canopy's middle, metres.
 const FLT_STATION: float = 15.0
+## The end of a landing pad's hose, from its post, and how high up, metres.
+const FLT_HOSE: float = 0.7
+const FLT_HOSE_UP: float = 1.3
 
 
 ## A garage near you, in world metres.
@@ -35,8 +41,18 @@ class Stop:
 	var fltAngle: float = 0.0
 	var intFaction: int = CityFactions.Faction.HUMAN
 	var nodSigns: Node3D = null
+	## A landing pad: of the skyport or airport called strPad, or on a massive blimp (bolDeck), which moves. How far out it counts, how high up it
+	## is, and where its post stands from its middle, world metres.
+	var bolPad: bool = false
+	var bolDeck: bool = false
+	var strPad: String = ""
+	var fltRadius: float = 0.0
+	var fltLevel: float = 0.0
+	var vc2Post: Vector2 = Vector2.ZERO
 
 	func title() -> String:
+		if bolPad:
+			return strPad
 		return "Service station" if objGarage == null else GarageService.name_of(objGarage)
 
 	func on_water() -> bool:
@@ -54,6 +70,8 @@ var nodWear: VehicleWear
 var objFactions: CityFactions
 ## The news, or null: a fuel shortage.
 var nodNews: CityNews = null
+## The top of the massive blimp near you, or null.
+var nodDeck: BlimpDeck = null
 
 ## The garages in the districts that are built, by "x,z".
 var dicStops: Dictionary[String, Stop] = {}
@@ -112,10 +130,10 @@ func why_not(intWhich: int) -> String:
 	if objHere == null:
 		return "Not at a garage"
 	if vehicle() == CityPlayer.Mode.FOOT:
-		return "Bring your vehicle here"
+		return "Only for what flies" if objHere.bolPad else "Bring your vehicle here"
 	if intWhich == Job.FUEL and not VehicleWear.has_engine(vehicle()):
 		return "Needs no fuel"
-	if intWhich == Job.REPAIR and objHere.objGarage == null:
+	if intWhich == Job.REPAIR and objHere.objGarage == null and not objHere.bolPad:
 		return "No repairs here"
 	if _amount(intWhich) <= 0.0:
 		return "Tank is full" if intWhich == Job.FUEL else "No damage"
@@ -130,7 +148,7 @@ func why_not(intWhich: int) -> String:
 
 ## Whether a garage has no fuel just now.
 func is_dry(objStop: Stop) -> bool:
-	return nodNews != null and nodNews.is_dry(objStop.fltX, objStop.fltZ)
+	return nodNews != null and not objStop.bolPad and nodNews.is_dry(objStop.fltX, objStop.fltZ)
 
 
 ## A burn-anything tank fills up on whatever there is.
@@ -167,7 +185,7 @@ func wants_water() -> bool:
 func nearest() -> Array[Stop]:
 	var arrOut: Array[Stop] = []
 	for objStop: Stop in dicStops.values():
-		if objStop.objGarage != null and objStop.on_water() == wants_water():
+		if (objStop.bolPad and not objStop.bolDeck and nodPlayer.bolPlaying and CityPlayer.is_flyer(nodPlayer.intMode)) or (objStop.objGarage != null and objStop.on_water() == wants_water()):
 			arrOut.append(objStop)
 	arrOut.sort_custom(func(objA: Stop, objB: Stop) -> bool: return distance(objA) < distance(objB))
 	return arrOut
@@ -224,6 +242,8 @@ func _rate(intWhich: int) -> float:
 func _process(fltDelta: float) -> void:
 	if nodPlayer == null:
 		return
+	if dicStops.has("deck") and nodDeck.objOf != null:
+		_move_deck(dicStops["deck"])
 	fltLook -= fltDelta
 	if fltLook <= 0.0:
 		fltLook = FLT_LOOK
@@ -273,6 +293,15 @@ func _find_stops() -> void:
 		for objRural: CityCellData.RuralBuilding in objData.arrRural:
 			if objRural.intKind == CityCellData.RuralKind.FUEL_CANOPY:
 				_stop_at(dicNow, objData, objRural.vc2Position).fltAngle = objRural.fltAngle
+		for varSite: Variant in objData.arrLowSites:
+			_find_pads(dicNow, objData, varSite)
+	if nodDeck != null and nodDeck.objOf != null:
+		var objDeck: Stop = dicStops["deck"] if dicStops.has("deck") else Stop.new()
+		objDeck.bolPad = true
+		objDeck.bolDeck = true
+		objDeck.strPad = "Massive blimp"
+		dicNow["deck"] = objDeck
+		_move_deck(objDeck)
 	for strKey: String in dicStops:
 		if not dicNow.has(strKey) and dicStops[strKey].nodSigns != null:
 			dicStops[strKey].nodSigns.queue_free()
@@ -285,6 +314,30 @@ func _find_stops() -> void:
 		elif not bolNear and objStop.nodSigns != null:
 			objStop.nodSigns.queue_free()
 			objStop.nodSigns = null
+
+
+## The landing pads of a skyport or an airport that lie in a district.
+func _find_pads(dicNow: Dictionary[String, Stop], objData: CityCellData, objSite: CityAirports.Site) -> void:
+	for objPad: CityAirports.Pad in CityAirports.pads(objSite):
+		var vc2At: Vector2 = objSite.in_cell(objData, objPad.vc2At)
+		if not CityGeom.contains_convex(objData.pckPolygon, vc2At):
+			continue
+		var objStop: Stop = _stop_at(dicNow, objData, vc2At)
+		objStop.bolPad = true
+		objStop.strPad = "Skyport" if objSite.intKind == CityAirports.Kind.SKYPORT else "Airport"
+		objStop.fltRadius = objPad.fltRadius
+		objStop.fltLevel = objSite.fltLevel
+		objStop.vc2Post = objSite.vc2Along * (objPad.vc2Post.x - objPad.vc2At.x) + objSite.vc2Front * (objPad.vc2Post.y - objPad.vc2At.y)
+		objStop.fltAngle = atan2(objSite.vc2Front.x, objSite.vc2Front.y)
+
+
+## Where the pad on the blimp is now.
+func _move_deck(objStop: Stop) -> void:
+	var vc3Pad: Vector3 = nodDeck.pad_at()
+	objStop.fltX = nodOrigin.world_x(vc3Pad.x)
+	objStop.fltZ = nodOrigin.world_z(vc3Pad.z)
+	objStop.fltLevel = vc3Pad.y
+	objStop.fltRadius = BlimpDeck.FLT_PAD_NEAR
 
 
 func _stop_at(dicNow: Dictionary[String, Stop], objData: CityCellData, vc2At: Vector2) -> Stop:
@@ -322,15 +375,23 @@ func _look_for_you() -> void:
 	for intI: int in CityPlayer.vehicles():
 		if not nodPlayer.arrPlaced[intI] or (nodPlayer.intMode != CityPlayer.Mode.FOOT and nodPlayer.intMode != intI):
 			continue
+		if objHere.bolPad and not CityPlayer.is_flyer(intI):
+			continue
 		var vc3At: Vector3 = nodPlayer._body(intI).global_position
 		var intPart: int = _part_of(objHere, vc3At)
 		if intPart != Job.NONE and vc3At.distance_to(_you()) < fltNearest:
 			fltNearest = vc3At.distance_to(_you())
 			intVehicle = intI
-			bolAtPumps = intPart == Job.FUEL
-			bolAtBay = intPart == Job.REPAIR
+			bolAtPumps = intPart & Job.FUEL != 0
+			bolAtBay = intPart & Job.REPAIR != 0
+	if objHere.bolPad and intVehicle == CityPlayer.Mode.FOOT and nodPlayer.intMode != CityPlayer.Mode.FOOT:
+		objHere = null # Nothing here for what drives.
+		return
 	if objWas != objHere and nodPlayer.intMode != CityPlayer.Mode.FOOT and nodPlayer.velocity().length() < 12.0 \
 			and (_amount(Job.FUEL) > 0.05 or _amount(Job.REPAIR) > 0.0):
+		if objHere.bolPad:
+			nodPlayer.say("%s. Stop on the pad for fuel and repairs  ·  %s: pay with your phone" % [objHere.title(), GameSettings.prompt_text("city_phone")], 6.0)
+			return
 		nodPlayer.say("%s. Stop at the pumps for fuel%s  ·  %s: pay with your phone" % [objHere.title(),
 			"" if objHere.objGarage == null else ", in the dock for repairs" if objHere.on_water() else ", in the bay for repairs", GameSettings.prompt_text("city_phone")], 6.0)
 
@@ -339,12 +400,14 @@ func _is_stopped() -> bool:
 	return nodPlayer.velocity().length() < FLT_STOPPED or nodPlayer.intMode == CityPlayer.Mode.FOOT
 
 
-## Which part of a garage a scene position is at: its pumps (Job.FUEL), its bay, or neither.
+## Which part of a garage a scene position is at: its pumps (Job.FUEL), its bay (Job.REPAIR), neither, or on a landing pad both together.
 func _part_of(objStop: Stop, vc3At: Vector3) -> int:
 	var fltX: float = nodOrigin.world_x(vc3At.x)
 	var fltZ: float = nodOrigin.world_z(vc3At.z)
 	if absf(vc3At.y - _level(objStop)) > FLT_UP:
 		return Job.NONE
+	if objStop.bolPad:
+		return Job.FUEL | Job.REPAIR if Vector2(fltX - objStop.fltX, fltZ - objStop.fltZ).length() < objStop.fltRadius else Job.NONE
 	if objStop.objGarage == null:
 		return Job.FUEL if Vector2(fltX - objStop.fltX, fltZ - objStop.fltZ).length() < FLT_STATION else Job.NONE
 	var vc2Off: Vector2 = Vector2(fltX - objStop.fltX, fltZ - objStop.fltZ)
@@ -358,6 +421,11 @@ func _part_of(objStop: Stop, vc3At: Vector3) -> int:
 ## The end of the nearest pump's hose to a scene position, at the garage you are at (as CityGarageMesh and
 ## CityPlaceholders.fuel_canopy build them).
 func pump_near(vc3At: Vector3) -> Vector3:
+	if objHere.bolDeck and nodDeck.objOf != null:
+		return nodDeck.hose_at()
+	if objHere.bolPad:
+		var vc2Hose: Vector2 = objHere.vc2Post - objHere.vc2Post.normalized() * FLT_HOSE
+		return Vector3(nodOrigin.scene_x(objHere.fltX + vc2Hose.x), objHere.fltLevel + FLT_HOSE_UP, nodOrigin.scene_z(objHere.fltZ + vc2Hose.y))
 	var arrPumps: Array[Vector3] = []
 	for intI: int in range(-1, 2):
 		if objHere.objGarage == null:
@@ -380,6 +448,8 @@ func pump_near(vc3At: Vector3) -> Vector3:
 
 ## The height its ground or deck is at.
 func _level(objStop: Stop) -> float:
+	if objStop.bolPad:
+		return objStop.fltLevel
 	return CityGarageMesh.Y_DECK if objStop.on_water() else CityGen.ground_height(objStop.fltX, objStop.fltZ) + CityGarageMesh.Y_SLAB
 
 
@@ -389,6 +459,15 @@ func _level(objStop: Stop) -> float:
 func _make_signs(objStop: Stop) -> Node3D:
 	var nodSigns: Node3D = Node3D.new()
 	add_child(nodSigns)
+	if objStop.bolDeck:
+		return nodSigns # BlimpDeck has them.
+	if objStop.bolPad:
+		var vc2Along: Vector2 = Vector2(cos(objStop.fltAngle), -sin(objStop.fltAngle))
+		var vc3Post: Vector3 = Vector3(objStop.vc2Post.dot(vc2Along), 0.0, objStop.vc2Post.dot(Vector2(-vc2Along.y, vc2Along.x)))
+		for fltSide: float in [-1.0, 1.0]:
+			_text(nodSigns, "FUEL + REPAIRS", vc3Post + Vector3(0.0, CityAirportMesh.FLT_BOARD, fltSide * 0.14), 92, 0.0 if fltSide > 0.0 else PI)
+		_light(nodSigns, vc3Post + Vector3(0.0, 3.6, -2.5))
+		return nodSigns
 	if objStop.objGarage == null:
 		return nodSigns # Its own model has signs.
 	if objStop.on_water():

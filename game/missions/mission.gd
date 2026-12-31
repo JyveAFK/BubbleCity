@@ -25,8 +25,8 @@ enum Pickup { PIZZA_PLACE, THEIR_DOOR, NOTHING }
 ## city has none. NEAR: doors that far from where you pick up. VILLAGE: the houses of a village out past the city; doors that far from
 ## where you pick up, close together, where there is no village near enough. GRAVEYARD: tombs of the nearest graveyard, and its mausoleum last.
 ## GUARDS: the guards of a gate in the giant walls, the first at its door and the others along the top. The gate's faction asks. Only in a
-## city with walls.
-enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE, GRAVEYARD, GUARDS }
+## city with walls. BLIMP: the door on top of the nearest massive blimp (BlimpDeck), one stop. You have to fly there.
+enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE, GRAVEYARD, GUARDS, BLIMP }
 
 const INT_NOBODY: int = -1
 const INT_NO_VEHICLE: int = -1
@@ -69,6 +69,8 @@ const FLT_LUCK: float = 0.3
 @export_range(500.0, 30000.0, 500.0) var fltGraveyardFar: float = 6000.0
 ## GUARDS: no gate further from the pickup than this, metres in a straight line. It doesn't come where there is none.
 @export_range(500.0, 30000.0, 500.0) var fltGateFar: float = 8000.0
+## BLIMP: it doesn't come unless a massive blimp is as near your pizza place as this, metres in a straight line.
+@export_range(500.0, 10000.0, 250.0) var fltBlimpFar: float = 5000.0
 ## The towers of ROOFS are at most this tall, metres.
 @export_range(20.0, 400.0, 5.0) var fltTallest: float = 180.0
 ## How many there are, one for each stop, and how many have to get there.

@@ -2060,7 +2060,14 @@ Jyve's go 2026-12-30 ("go for the round 3 of builds"); tested in Godot in the cl
 - **Seen from far off**: a massive blimp is drawn out to several kilometres, fading into the haze (`FarLook`); the everyday craft fly round it (`AirGiant`).
 - **Clear of each other**: flights are planned whole on a worker over the same map of heights as the everyday craft. Cargo blimps stay out of the strips where airliners come in.
 - **No adverts yet** (Jyve): they come later, together with billboards round the city.
-- **Not yet**: sounds, crashes with them, boarding or landing on a massive blimp as a mission.
+- **Landing on a massive blimp** (Jyve, 2026-12-31: "the player should be able to land and get off to make a delivery here"; `BlimpDeck`): the runway on top is solid. Hoverbikes, jet bikes and the
+  microlight land there, and you get off and walk about. Whatever is near the deck is carried along with the blimp, fading out round it, so standing, walking and landing feel as on the ground. What you
+  leave there stays where it stands and flies on with it. Only what flies can be called up there. A pad by the control tower fills up and repairs ("Landing pads" under garages), so nobody is stranded.
+  Fall off and you are put back on the ground, with whatever you carried spoiled.
+- **Supper for the tower** (`blimp_tower.tres`): a rare, well-paid job by phone, only while a massive blimp is within 5 km of your pizza place (`fltBlimpFar`). Four pizzas for the lit door marked DELIVERIES at
+  the foot of the control tower, on foot; they lend a hoverbike if you have none, and it stays with you until you are down again. The marker, the distance (with how high up it is) and the map follow the blimp. The maps show each
+  massive blimp as a long badge with a B. The mission editor has it as a place: "The door on top of a massive blimp", with "Blimp up to".
+- **Not yet**: sounds, crashes with them.
 
 ### Police, private security, ambulances and limos (as built)
 
@@ -2122,6 +2129,9 @@ and `faction_settings.tres` (`game/world/`).
 - **Water garages** (Jyve, 2026-12-27) are for the jetski: the ferry terminal's hall made over, at the end of a pier. Pumps along both sides of the
   pier, under canopies, and a dock in the pier's end that you ride into for repairs. In two shore districts out of five (`fltWaterGarages`)
   where one fits with open water round it, so about one in three; `CityPort` puts it between the other piers, or in place of a plain one. The maps show a W.
+- **Landing pads** (Jyve, 2026-12-31: "if a flying vehicle lands on it, it should be able to be used to repair/refuel"): the three pads of a skyport, two new ones before each airport's control tower, and the one on
+  top of a massive blimp. Any pad, once you have stopped on it, gives fuel and repairs in the one spot, for the hoverbike, jet bikes and microlight only, from the same phone screen at the same prices. The humans run them,
+  and a fuel shortage doesn't touch them. A post with a hose and a FUEL + REPAIRS sign stands beside each. The maps show an S. On something that flies, the phone's nearest garage may be a pad.
 - **Using one**: stop at the pumps for fuel, in the bay (or the dock) for repairs. It looks after the vehicle you are on; on foot, the nearest one you
   left standing there. The phone opens at Vehicles, where you pay. Credits go as it fills, so you can drive off halfway or run out of credits and
   keep what you paid for. A full tank is 15 credits and 10 seconds, a repair from 100% damage 60 credits and 24 seconds; the bicycle a quarter.

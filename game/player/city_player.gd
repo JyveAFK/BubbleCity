@@ -151,6 +151,8 @@ var nodFlood: NewsFlood = null
 ## The flood's water in the cisterns under the parks, or null.
 var nodCisterns: CityCisterns = null
 var nodTrains: CityTrains
+## The top of a massive blimp, or null.
+var nodDeck: BlimpDeck = null
 ## The vehicles' damage and fuel, or null: they never wear.
 var nodWear: VehicleWear = null
 var objSteer: SteerRamp = SteerRamp.new()
@@ -565,7 +567,10 @@ func _dress(intWhich: int) -> void:
 	nodBody.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	add_child(nodBody)
 	if nodBody is CharacterBody3D:
-		(nodBody as CharacterBody3D).collision_mask |= TrafficDraw.INT_LAYER
+		(nodBody as CharacterBody3D).collision_mask |= TrafficDraw.INT_LAYER | BlimpDeck.INT_LAYER
+		(nodBody as CharacterBody3D).platform_floor_layers &= ~BlimpDeck.INT_LAYER # That carries by itself.
+		if intWhich == Mode.MICROLIGHT or is_hover(intWhich):
+			nodBody.set("intGroundMask", 1 | BlimpDeck.INT_LAYER)
 	_set_live(intWhich, false)
 	nodBody.visible = false
 	_solid(intWhich, false)
@@ -606,6 +611,11 @@ static func is_car(intWhich: int) -> bool:
 ## On the hoverbike, or one of the jet bikes.
 static func is_hover(intWhich: int) -> bool:
 	return intWhich == Mode.HOVERBIKE or PlayerVehicles.is_hover(intWhich)
+
+
+## What flies, or hovers high enough: the hoverbike, a jet bike or the microlight.
+static func is_flyer(intWhich: int) -> bool:
+	return intWhich == Mode.MICROLIGHT or is_hover(intWhich)
 
 
 ## On two wheels: the bicycle, or a motorbike.
@@ -810,6 +820,11 @@ func is_on_ball() -> bool:
 	return _rolling(intMode) != null
 
 
+## On top of a massive blimp, or right over it.
+func is_on_blimp() -> bool:
+	return nodDeck != null and nodDeck.is_aboard(where())
+
+
 ## Something has hit your vehicle: its speed changes by vc3Change (m/s) and it spins (radians a second).
 ## (On foot and on the jetski nothing does this.)
 func knock(vc3Change: Vector3, fltSpin: float, objHit: VehicleHit) -> void:
@@ -878,7 +893,7 @@ func _physics_process(fltDelta: float) -> void:
 	var vc3At: Vector3 = _body(intMode).global_position
 	var fltX: float = nodOrigin.world_x(vc3At.x)
 	var fltZ: float = nodOrigin.world_z(vc3At.z)
-	if not _hold_for_ground(_ground_ready(fltX, fltZ)):
+	if not _hold_for_ground(is_on_blimp() or _ground_ready(fltX, fltZ)):
 		_drive()
 		_watch(fltDelta, vc3At, fltX, fltZ)
 
@@ -1001,7 +1016,7 @@ func _watch(fltDelta: float, vc3At: Vector3, fltX: float, fltZ: float) -> void:
 		_catch_fall(vc3At, fltX, fltZ)
 		return
 	fltSafeWait -= fltDelta
-	if bolGrounded and fltSafeWait <= 0.0 and is_nan(fltWater) and not in_water() and not (intMode == Mode.FOOT and nodWalker.bolClimbing):
+	if bolGrounded and fltSafeWait <= 0.0 and not is_on_blimp() and is_nan(fltWater) and not in_water() and not (intMode == Mode.FOOT and nodWalker.bolClimbing):
 		fltSafeWait = 0.5
 		bolHasSafe = true
 		fltSafeX = fltX
@@ -1230,7 +1245,7 @@ func _floor(vc3From: Vector3, fltTo: float) -> Variant:
 
 ## A ray through the city that ignores the player and the vehicles.
 func _ray(vc3From: Vector3, vc3To: Vector3) -> Dictionary:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, 1, _own_rids()))
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, 1 | BlimpDeck.INT_LAYER, _own_rids()))
 
 
 func _own_rids() -> Array[RID]:
@@ -1355,6 +1370,8 @@ func _cannot_come(intWhich: int) -> String:
 		return "Needs dry land"
 	if is_too_full(intWhich):
 		return _full_text(intWhich)
+	if is_on_blimp() and not is_flyer(intWhich):
+		return "Can't get up here"
 	var vc3Here: Vector3 = _body(intMode).global_position
 	if (is_car(intWhich) or intWhich == Mode.MICROLIGHT) and vc3Here.y < CityGen.ground_height(nodOrigin.world_x(vc3Here.x), nodOrigin.world_z(vc3Here.z)) - FLT_UNDERGROUND:
 		return "Doesn't fit down here"
@@ -1644,7 +1661,7 @@ func _fits(vc3Feet: Vector3) -> bool:
 func _is_clear(resShape: Shape3D, trnAt: Transform3D) -> bool:
 	var prmRoom: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	prmRoom.shape = resShape
-	prmRoom.collision_mask = 1 | TrafficDraw.INT_LAYER
+	prmRoom.collision_mask = 1 | TrafficDraw.INT_LAYER | BlimpDeck.INT_LAYER
 	prmRoom.exclude = _own_rids()
 	prmRoom.transform = trnAt
 	return get_world_3d().direct_space_state.intersect_shape(prmRoom, 1).is_empty()
@@ -1731,6 +1748,12 @@ func _look(fltYaw: float, fltPitch: float) -> void:
 	fltCamPitch = clampf(fltCamPitch + fltPitch * (-1.0 if GameSettings.bolInvertY else 1.0), -1.35, 0.9)
 	fltLookHold = FLT_LOOK_HOLD
 	fltDrift = 0.0
+
+
+## The view goes round with what carries you (BlimpDeck), radians.
+func turn_view(fltTurn: float) -> void:
+	fltCamYaw = wrapf(fltCamYaw + fltTurn, -PI, PI)
+	fltCamBehind = wrapf(fltCamBehind + fltTurn, -PI, PI)
 
 
 ## The view straight behind something facing fltHeading.

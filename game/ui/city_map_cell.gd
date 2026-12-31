@@ -33,7 +33,7 @@ var pckStations: PackedVector2Array = PackedVector2Array()
 var pckDrains: PackedVector2Array = PackedVector2Array()
 ## The pizza shop's door, if the district has one (M6).
 var pckPizza: PackedVector2Array = PackedVector2Array()
-## Garages (CityGarages): [name, Vector2 middle, whether it is on the water].
+## Garages (CityGarages): and the skyports' and airports' landing pads: [name, Vector2 middle, the letter on its badge, whether it can run dry].
 var arrGarages: Array = []
 ## Landmarks, airports, service stations and lone places in the mountains (M6): [name, Vector2 middle].
 var arrLandmarks: Array = []
@@ -68,7 +68,7 @@ func setup(objData: CityCellData, objSubway: CitySubway) -> void:
 			if objLot.bolPizza:
 				pckPizza.append(objLot.vc2Door)
 	for objGarage: CityCellData.Garage in objData.arrGarages:
-		arrGarages.append([GarageService.name_of(objGarage), objGarage.vc2Mid, objGarage.bolWater])
+		arrGarages.append([GarageService.name_of(objGarage), objGarage.vc2Mid, "W" if objGarage.bolWater else "G", true])
 	for objLot: CityCellData.Lot in CityLandmarks.landmarks_in(objData):
 		arrLandmarks.append([CityLandmarks.STR_NAMES[objLot.intLandmark], CityGeom.centroid(objLot.pckPolygon)])
 	var objGate: CityCellData.Lot = CityWalledBlocks.gate_in(objData)
@@ -155,6 +155,10 @@ func _airports(objData: CityCellData) -> void:
 		var vc2Mid: Vector2 = objSite.in_cell(objData, Vector2.ZERO)
 		if CityGeom.contains_convex(objData.pckPolygon, vc2Mid):
 			arrLandmarks.append([objSite.strName, vc2Mid])
+		# One badge for all of its pads.
+		var arrPads: Array[CityAirports.Pad] = CityAirports.pads(objSite)
+		if not arrPads.is_empty() and CityGeom.contains_convex(objData.pckPolygon, objSite.in_cell(objData, arrPads[0].vc2At)):
+			arrGarages.append(["Fuel and repairs for what flies", objSite.in_cell(objData, arrPads[0].vc2At), "S", false])
 
 
 ## A golf course's ponds, holes, cart paths and clubhouse.

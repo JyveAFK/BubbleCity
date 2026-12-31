@@ -89,6 +89,23 @@ const FLT_FORECOURT_HALF: float = 85.0
 const FLT_HANGAR_STEP: float = 66.0
 const FLT_HANGARS_HALF: float = 100.0
 
+## A skyport's three landing pads: across it from its middle, how far apart, and their radius, metres. And an airport's two, on the grass before its
+## control tower, for what the player flies.
+const FLT_PORT_T: float = -28.0
+const FLT_PORT_STEP: float = 50.0
+const FLT_PORT_RADIUS: float = 19.0
+const ARR_TOWER_PADS: Array[float] = [50.0, 18.0]
+const FLT_TOWER_PAD: float = 13.0
+
+
+## A landing pad to fill up and get repairs on, in its site's own metres.
+class Pad:
+	extends RefCounted
+	var vc2At: Vector2 = Vector2.ZERO
+	var fltRadius: float = 0.0
+	## The post with the hose, beside it.
+	var vc2Post: Vector2 = Vector2.ZERO
+
 
 ## One airport or skyport.
 class Site:
@@ -947,6 +964,26 @@ func _lay_out(objSite: Site) -> bool:
 func _cell_of(objSite: Site, fltAlong: float) -> Vector2i:
 	var vc2At: Vector2 = Vector2(fltAlong, FLT_BUILDING_T)
 	return _cell_at(objSite.world_x(vc2At), objSite.world_z(vc2At))
+
+
+## The landing pads of a site: none on a golf course.
+static func pads(objSite: Site) -> Array[Pad]:
+	var arrOut: Array[Pad] = []
+	if objSite.intKind == Kind.SKYPORT:
+		for intI: int in range(3):
+			arrOut.append(_pad(Vector2((float(intI) - 1.0) * FLT_PORT_STEP, FLT_PORT_T), FLT_PORT_RADIUS, Vector2(0.0, FLT_PORT_RADIUS + 2.5)))
+	elif objSite.intKind == Kind.AIRPORT:
+		for fltT: float in ARR_TOWER_PADS:
+			arrOut.append(_pad(Vector2(objSite.fltTower, fltT), FLT_TOWER_PAD, Vector2(FLT_TOWER_PAD * 0.72, FLT_TOWER_PAD * 0.72 + 2.0)))
+	return arrOut
+
+
+static func _pad(vc2At: Vector2, fltRadius: float, vc2Post: Vector2) -> Pad:
+	var objOut: Pad = Pad.new()
+	objOut.vc2At = vc2At
+	objOut.fltRadius = fltRadius
+	objOut.vc2Post = vc2At + vc2Post
+	return objOut
 
 
 # ---------------------------------------------------------------- making room in a district

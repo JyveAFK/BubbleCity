@@ -125,6 +125,8 @@ class Search:
 	var arrTrusted: Array[int] = []
 	var arrDisliked: Array[int] = []
 	var arrEarned: Array[String] = []
+	## The doors on the massive blimps, nearest to your pizza place first. They go on moving.
+	var arrBlimps: Array[CityAddresses.Address] = []
 	## Seconds left of the shift.
 	var fltShift: float = INF
 
@@ -525,7 +527,7 @@ func _process(fltDelta: float) -> void:
 ## What was lent for a part before this one goes back once you are off it.
 func _see_off() -> void:
 	for intWhich: int in arrGoingBack.duplicate():
-		if nodPlayer.intMode == intWhich:
+		if nodPlayer.intMode == intWhich or nodPlayer.is_on_blimp():
 			continue
 		arrGoingBack.erase(intWhich)
 		if objKit.owns(intWhich):
@@ -534,9 +536,9 @@ func _see_off() -> void:
 		nodPlayer._put_away(intWhich)
 
 
-## A lent vehicle goes back once you are off it, or at once.
+## A lent vehicle goes back once you are off it, or at once; but not while you need it to get down from a massive blimp.
 func _take_back(bolNow: bool) -> void:
-	if intLent == Mission.INT_NO_VEHICLE or (nodPlayer.intMode == intLent and not bolNow):
+	if intLent == Mission.INT_NO_VEHICLE or ((nodPlayer.intMode == intLent or nodPlayer.is_on_blimp()) and not bolNow):
 		return
 	objKit.arrLent.erase(intLent)
 	if nodPlayer.intMode != intLent:
@@ -654,6 +656,8 @@ func _is_at(objStop: CityAddresses.Address) -> bool:
 		return false
 	if [Mission.Where.AREA, Mission.Where.NEAR, Mission.Where.GRAVEYARD].has(objPlan.intWhere):
 		return nodDelivery.is_handing_over(objStop)
+	if objPlan.intWhere == Mission.Where.BLIMP:
+		return nodPlayer.nodDeck != null and nodPlayer.nodDeck.is_at_door(objStop)
 	var fltAway: float = Vector2(_here()[0] - objStop.fltX, _here()[1] - objStop.fltZ).length()
 	var fltOver: float = nodPlayer.where().y - CityGen.ground_height(objStop.fltX, objStop.fltZ) - objStop.fltRise
 	if objPlan.intWhere == Mission.Where.DRAINS:
@@ -682,6 +686,8 @@ func _drop(objStop: CityAddresses.Address) -> void:
 		nodDelivery.earn(resMission.intPay)
 	print("[MissionRunner] %s: %d of %d" % [resMission.strId, intDone, _all()])
 	if objPlan.arrStops.is_empty():
+		if bolHeading:
+			nodWaypoint.clear()
 		_finish()
 		return
 	var strPay: String = ".  +%d credits" % resMission.intPay if resMission.intPay > 0 else ""
@@ -730,6 +736,11 @@ func _on_crashed(objHit: VehicleHit) -> void:
 	if intState == State.RUN and objPlan.resMission.fltCargoDamage > 1.0: # Never less than a mere touch.
 		fltPercent = maxf(fltPercent, touch_from(objHit))
 	_harm(fltPercent)
+
+
+## You have fallen off a massive blimp, with all you carry.
+func fell() -> void:
+	_harm(1000.0)
 
 
 ## With something fragile the lightest touch does too.
@@ -976,12 +987,25 @@ func _is_part_open(resPart: Mission) -> bool:
 func is_wanted(resMission: Mission) -> bool:
 	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.GUARDS and not objLayout.objWalls.walled():
 		return false # No walls, no guards.
+	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.BLIMP and not _can_reach_blimp(resMission):
+		return false
 	if resMission.lends() and (objKit.arrLent.has(resMission.intLend) or nodPlayer.intMode == CityPlayer.Mode.LENT):
 		return false
 	if resMission.intKeep != Mission.INT_NO_VEHICLE and not objKit.can_earn(resMission.intKeep):
 		return false
 	var resTrinket: Trinket = objKit.objTrinkets.resSettings.by_id(resMission.strTrinket) if resMission.strTrinket != "" else null
 	return resTrinket == null or resTrinket.bolOneEach or not objKit.objTrinkets.arrEarned.has(resTrinket.strId)
+
+
+## Whether a massive blimp is near enough, and there is something to fly there on.
+func _can_reach_blimp(resMission: Mission) -> bool:
+	if nodPlayer.nodDeck == null or not (CityPlayer.is_flyer(resMission.intLend) or CityPlayer.vehicles().any(func(intI: int) -> bool: return CityPlayer.is_flyer(intI) and objKit.owns(intI))):
+		return false
+	var arrFrom: Array[float] = _here()
+	if nodHome.objHome != null:
+		arrFrom = [nodHome.objHome.fltX, nodHome.objHome.fltZ]
+	var arrDoors: Array[CityAddresses.Address] = nodPlayer.nodDeck.doors(arrFrom[0], arrFrom[1])
+	return not arrDoors.is_empty() and _crow(arrFrom, [arrDoors[0].fltX, arrDoors[0].fltZ]) <= resMission.fltBlimpFar
 
 
 func _least(resMission: Mission) -> int:
@@ -1054,6 +1078,8 @@ func start(arrFor: Array[Mission], objEvent: NewsEvent) -> void:
 		if objFactions.arrStanding[intFaction] <= -objFactions.resSettings.intLiked:
 			objSearch.arrDisliked.append(intFaction)
 	objSearch.arrEarned = objKit.objTrinkets.arrEarned.duplicate()
+	if nodPlayer.nodDeck != null:
+		objSearch.arrBlimps = nodPlayer.nodDeck.doors(objSearch.arrHome[0], objSearch.arrHome[1])
 	objSearch.fltShift = nodClock.shift_left()
 	intTask = WorkerThreadPool.add_task(_work.bind(objSearch, arrFor, objEvent), false, "Mission")
 
@@ -1145,6 +1171,12 @@ func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
 		fltFar = _find_graves(objSearch, objOut, arrAt)
 	elif resMission.intWhere == Mission.Where.GUARDS:
 		fltFar = _find_guards(objSearch, objOut, arrAt)
+	elif resMission.intWhere == Mission.Where.BLIMP:
+		if objSearch.arrBlimps.is_empty():
+			return null
+		objOut.arrStops = [objSearch.arrBlimps[0]]
+		fltFar = _crow(arrAt, [objOut.arrStops[0].fltX, objOut.arrStops[0].fltZ])
+		objOut.strPlace = "the massive blimp"
 	else:
 		fltFar = _find_stops(objSearch, objOut, arrAt)
 	if fltFar < 0.0 or (resMission.intJob == Mission.Job.DELIVER and objOut.arrStops.size() < mini(resMission.intEnough, resMission.intStops)):

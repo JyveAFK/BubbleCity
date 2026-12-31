@@ -38,6 +38,8 @@ var resSettings: BlimpSettings
 var nodAir: AirTraffic
 var objLayout: CityLayout
 var nodCranes: SkyCranes
+## The top of the massive one near you, where you can land and walk.
+var nodDeck: BlimpDeck
 var matFar: ShaderMaterial
 var arrBlimps: Array[Blimp] = []
 var arrMassive: Array[MassivePlan.Massive] = []
@@ -94,6 +96,7 @@ func setup(resSettingsIn: BlimpSettings, nodAirIn: AirTraffic, objLayoutIn: City
 	objLayout = objLayoutIn
 	_objDice.seed = nodAir.intSeed + 7
 	process_priority = nodAir.process_priority
+	process_physics_priority = -10 # The deck has moved before anybody on it does.
 	var matCar: ShaderMaterial = nodAir.nodDraw.matCar
 	matFar = FarLook.material(matCar)
 	for intI: int in range(1 if GameSettings.is_light() else INT_DESIGNS):
@@ -105,7 +108,12 @@ func setup(resSettingsIn: BlimpSettings, nodAirIn: AirTraffic, objLayoutIn: City
 	_mmsContainer = _add_copies("Containers", BlimpModels.container(matFar), 16)
 	_nodSolid = _add_body("Solid")
 	_nodSolidMassive = _add_body("SolidMassive")
+	_nodSolidMassive.collision_layer = BlimpDeck.INT_LAYER
 	_make_solid()
+	nodDeck = BlimpDeck.new()
+	nodDeck.name = "Deck"
+	add_child(nodDeck)
+	nodDeck.setup(self)
 	nodAir.nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: _bolShifted = true)
 	_objWays = MassivePlan.ways(objLayout)
 	nodCranes = SkyCranes.new()
@@ -441,7 +449,7 @@ func _take_massive() -> void:
 
 ## Where a massive blimp is now, in the scene.
 func massive_place(objMassive: MassivePlan.Massive) -> Transform3D:
-	return scene_place(objMassive.objFlight, objMassive.objFlight.placed(objMassive.time_at(nodAir.fltClock)))
+	return nodDeck.shown_at(objMassive)
 
 
 func _show_massive(objMassive: MassivePlan.Massive, fltDelta: float) -> void:
@@ -577,6 +585,11 @@ func _make_solid() -> void:
 	_add_box(_nodSolidMassive, Vector3(0.0, BlimpModels.FLT_RUNWAY - 1.5, (BlimpModels.VC2_RUNWAY.x + BlimpModels.VC2_RUNWAY.y) * 0.5) * fltScale, Vector3(BlimpModels.FLT_RUNWAY_HALF * 2.0, 3.0, fltLong) * fltScale)
 	_add_box(_nodSolidMassive, Vector3(BlimpModels.FLT_RUNWAY_HALF + 18.0, BlimpModels.FLT_RUNWAY - 1.5, -12.0) * fltScale, Vector3(38.0, 3.0, 78.0) * fltScale)
 	_add_box(_nodSolidMassive, Vector3(BlimpModels.FLT_RUNWAY_HALF + 26.0, BlimpModels.FLT_RUNWAY + 25.0, -30.0) * fltScale, Vector3(9.0, 50.0, 9.0) * fltScale)
+	_add_box(_nodSolidMassive, (BlimpModels.VC3_TOWER + Vector3(0.0, BlimpModels.VC3_TOWER_FOOT.y * 0.5, 0.0)) * fltScale, BlimpModels.VC3_TOWER_FOOT * fltScale)
+	_add_box(_nodSolidMassive, (BlimpModels.VC3_POST + Vector3(0.0, 1.1, 0.0)) * fltScale, Vector3(1.0, 2.2, 2.2) * fltScale)
+	for arrCraft: Array in BlimpModels.arrStanding:
+		_add_box(_nodSolidMassive, Vector3.ZERO, (arrCraft[1] as Vector3) * fltScale)
+		(_nodSolidMassive.get_child(-1) as Node3D).transform = Transform3D((arrCraft[0] as Transform3D).basis, (arrCraft[0] as Transform3D) * (arrCraft[2] as Vector3) * fltScale)
 	_add_box(_nodSolidMassive, Vector3(0.0, BlimpModels.FLT_RAILS + 4.0, 0.0) * fltScale, Vector3(BlimpModels.FLT_RAILS_HALF * 2.0 + 2.0, 6.0, BlimpModels.FLT_RAILS_LONG * 2.0) * fltScale)
 
 
@@ -594,7 +607,7 @@ func _add_shape(nodBody: AnimatableBody3D, shpOf: Shape3D, vc3At: Vector3) -> vo
 	nodBody.add_child(nodShape)
 
 
-func _physics_process(_fltDelta: float) -> void:
+func _physics_process(fltDelta: float) -> void:
 	if resSettings == null:
 		return
 	var objNear: Blimp = null
@@ -613,10 +626,11 @@ func _physics_process(_fltDelta: float) -> void:
 			if fltFar < fltBest:
 				fltBest = fltFar
 				objNearMassive = objMassive
+	nodDeck.tick(fltDelta, objNearMassive)
 	if objNear != null:
 		_nodSolid.transform = scene_place(objNear.objFlight, objNear.trnAt)
 	if objNearMassive != null:
-		_nodSolidMassive.transform = massive_place(objNearMassive)
+		_nodSolidMassive.transform = nodDeck.trnNext
 	# A body moved across the map in one step would hit like a train: not solid for that one.
 	_set_solid(_nodSolid, objNear != null and objNear == _objSolidOf and not _bolShifted)
 	_set_solid(_nodSolidMassive, objNearMassive != null and objNearMassive == _objSolidMassiveOf and not _bolShifted)
