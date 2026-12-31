@@ -25,7 +25,7 @@ var intLateFrames: int = 0
 var fltLimit: float = 1.0 # Effort that last went with a late frame.
 var fltSettle: float = 0.0 # Milliseconds until another cut is allowed.
 var bolLong: bool = false # The last frame was over FLT_IGNORE_MS.
-var fltIdleMean: float = 0.0 # Frame time with no building going on, and how much it varies.
+var fltIdleMean: float = 0.0 # Frame time with no building going on, or the least, and how much it varies.
 var fltIdleSpread: float = 0.0
 
 
@@ -42,9 +42,10 @@ func update(fltFrameMs: float, bolBuilding: bool, fltDisplayFps: float = 0.0) ->
 	var fltDue: float = 1000.0 / float(intTargetFps)
 	if fltDisplayFps > 0.0:
 		fltDue = maxf(fltDue, 1000.0 / fltDisplayFps)
-	if not bolBuilding:
-		# What the game manages without us. If that misses the target anyway, slowing the
-		# building down would not help, so only frames worse than this count as late.
+	if not bolBuilding or fltEffort == 0.0:
+		# What the game manages without us, or with as little of us as there can be. If that misses
+		# the target anyway, slowing the building down would not help, so only frames worse than this
+		# count as late.
 		var fltSample: float = minf(fltFrameMs, fltDue * 4.0)
 		if fltIdleMean == 0.0:
 			fltIdleMean = fltSample
@@ -60,6 +61,18 @@ func update(fltFrameMs: float, bolBuilding: bool, fltDisplayFps: float = 0.0) ->
 	elif fltSettle == 0.0:
 		var bolKnown: bool = fltEffort < fltLimit * 0.85
 		fltEffort = minf(fltEffort + fltFrameMs / (FLT_REGROW_MS if bolKnown else FLT_PROBE_MS), 1.0)
+
+
+## Nothing to hold back for (a menu has everything stopped): full effort.
+func rest() -> void:
+	fltEffort = 1.0
+
+
+## The game starts or goes on: from the least effort up, as fast as below a known limit.
+func ease_in() -> void:
+	fltEffort = 0.0
+	fltLimit = 1.0
+	fltSettle = 0.0
 
 
 ## How many of these builders may run now (at least one, so detail always keeps coming).

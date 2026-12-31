@@ -49,13 +49,16 @@ var vc2LastCentre: Vector2 = Vector2(INF, INF)
 var fltLastRing: float = 0.0
 var fltRing: float = 0.0
 var intMaxTasks: int = 2
+## The same while you play.
+var intPlayTasks: int = 2
 ## Holds the target frame rate while cells are made (CitySettings.intTargetFps).
 var objPacer: CityPacer = CityPacer.new()
 var intFrameAt: int = 0
 var fltDisplayFps: float = 0.0
 var bolWasBuilding: bool = false
-## False until the first rush of cells is in: the start-up goes at full speed.
+## False until play starts (begin_play) or everything is built: behind the loading cover it goes at full speed.
 var bolSettled: bool = false
+var bolWasPaused: bool = false
 ## Frames to wait before the next round of adding finished cells (the pacer slows it down).
 var intRoundWait: int = 0
 ## The finished cell being put in the scene, a piece at a time (CityChunk.step), and its generation,
@@ -80,6 +83,11 @@ func setup(objLayoutIn: CityLayout, objOriginIn: CityOrigin, nodCameraIn: Node3D
 	intMaxTasks = resSettings.intWorkers
 	if intMaxTasks <= 0:
 		intMaxTasks = clampi(OS.get_processor_count() - 1, 1, 4)
+		# The physics (and the renderer) wait for the same threads each frame. With one left, the first odd job to take it
+		# holds up the frame until a district is finished.
+		intPlayTasks = clampi(OS.get_processor_count() - 2, 1, 4)
+	else:
+		intPlayTasks = intMaxTasks
 	objOrigin.origin_shifted.connect(_on_origin_shifted)
 	objLayout.cells_changed.connect(_on_cells_changed)
 
@@ -104,6 +112,14 @@ func _process(_fltDelta: float) -> void:
 	_add_collision()
 
 
+## The loading cover has gone. From now on the frame rate comes first, except while the game is paused (you are picking a
+## vehicle, say): then it goes on building, at full speed.
+func begin_play() -> void:
+	bolSettled = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	objPacer.ease_in()
+
+
 ## Measures the last frame and sets how hard to work in this one (CityPacer). The real clock:
 ## delta is smoothed by Godot, which hides late frames.
 func _pace() -> void:
@@ -117,8 +133,13 @@ func _pace() -> void:
 	var bolBuilding: bool = _is_building()
 	if not bolSettled:
 		bolSettled = not dicChunks.is_empty() and not bolBuilding
+	elif get_tree().paused:
+		objPacer.rest()
+	elif bolWasPaused:
+		objPacer.ease_in()
 	elif not bolFirst:
 		objPacer.update(fltFrameMs, bolWasBuilding, fltDisplayFps)
+	bolWasPaused = get_tree().paused
 	bolWasBuilding = bolBuilding
 
 
@@ -337,7 +358,7 @@ func _collect() -> void:
 
 func _start_tasks() -> void:
 	for vc2iCell: Vector2i in arrWanted:
-		if dicTasks.size() >= objPacer.builders(intMaxTasks):
+		if dicTasks.size() >= objPacer.builders(intPlayTasks if bolSettled and not get_tree().paused else intMaxTasks):
 			return
 		if dicChunks.has(vc2iCell) or dicCache.has(vc2iCell) or dicTasks.has(vc2iCell) or dicFailed.has(vc2iCell):
 			continue
@@ -421,6 +442,7 @@ func _next_half() -> bool:
 		if int(arrResult[2]) != int(dicGeneration.get(vc2iCell, 0)) or not dicWanted.has(vc2iCell):
 			continue # Out of date, or no longer wanted.
 		nodHalf = CityChunk.new()
+		nodHalf.process_mode = Node.PROCESS_MODE_PAUSABLE # This node itself goes on.
 		nodHalf.setup(arrResult[0], arrResult[1])
 		intHalfGeneration = int(arrResult[2])
 		strHalfTiming = arrResult[3]
