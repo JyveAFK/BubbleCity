@@ -109,6 +109,8 @@ func setup(objRegion: CityRegion, intCitySeed: int) -> void:
 	for resEdge: CityRegionEdge in objRegion.resPreset.edges():
 		if resEdge.fltMountainsAt > 0.0 and resEdge.fltMountainHeight > 0.0:
 			fltChance = objRegion.resPreset.fltMountainLakeChance
+	if objRegion.resPreset.resLandCurve != null and objRegion.resPreset.resLandCurve.has_mountains():
+		fltChance = objRegion.resPreset.fltMountainLakeChance
 	fltSizeMax = clampf(objRegion.resPreset.fltMountainLakeSize, FLT_SIZE_MIN, 800.0)
 	fltMinDensity = objRegion.resPreset.fltMinCityDensity
 	clear()

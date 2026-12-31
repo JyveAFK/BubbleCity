@@ -37,6 +37,8 @@ static func read(resPreset: CityRegionPreset) -> Dictionary[String, float]:
 
 ## The height of a preset's highest mountains, or 0 if it has none.
 static func mountains_of(resPreset: CityRegionPreset) -> float:
+	if resPreset.resLandCurve != null:
+		return resPreset.resLandCurve.fltMountainHeight if resPreset.resLandCurve.has_mountains() else 0.0
 	var fltOut: float = 0.0
 	for resEdge: CityRegionEdge in resPreset.edges():
 		if resEdge.fltMountainsAt > 0.0:

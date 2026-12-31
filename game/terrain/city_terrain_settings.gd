@@ -77,7 +77,7 @@ func clear_shore_cache() -> void:
 
 
 func _may_have_water(resPreset: CityRegionPreset) -> bool:
-	if resPreset.fltLakeChance > 0.0 or not resPreset.arrWaterOverrides.is_empty() or not objRegion.arrWater.is_empty():
+	if resPreset.resLandCurve != null or resPreset.fltLakeChance > 0.0 or not resPreset.arrWaterOverrides.is_empty() or not objRegion.arrWater.is_empty():
 		return true
 	for resEdge: CityRegionEdge in resPreset.edges():
 		if resEdge.fltWaterAt > 0.0:

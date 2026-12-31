@@ -24,6 +24,8 @@ var vc2Making: Vector2i = Vector2i(-1, -1)
 ## A map that is not saved: its preset, and how much land to show. Its picture is not kept.
 var resLoose: CityRegionPreset
 var fltAcross: float = FLT_ACROSS
+## The middle of the picture, metres from the start.
+var vc2Middle: Vector2 = Vector2.ZERO
 var intLoose: int = 0
 ## The last one made is of a map that is not saved.
 var bolLooseShown: bool = false
@@ -44,6 +46,7 @@ func show_region(intPreset: int, intSeed: int) -> void:
 	vc2Wanted = Vector2i(intPreset, intSeed)
 	resLoose = null
 	fltAcross = FLT_ACROSS
+	vc2Middle = Vector2.ZERO
 	bolLooseShown = false
 	if dicMade.has(vc2Wanted):
 		texture = dicMade[vc2Wanted]
@@ -53,12 +56,13 @@ func show_region(intPreset: int, intSeed: int) -> void:
 	set_process(true)
 
 
-## A map that is not saved, fltLand metres across. While its values change, each picture is finished before the next one starts.
-func show_preset(resPreset: CityRegionPreset, intSeed: int, fltLand: float) -> void:
+## A map that is not saved, fltLand metres across round vc2Round (metres from the start). While its values change, each picture is finished before the next one starts.
+func show_preset(resPreset: CityRegionPreset, intSeed: int, fltLand: float, vc2Round: Vector2 = Vector2.ZERO) -> void:
 	intLoose += 1
 	vc2Wanted = Vector2i(-1 - intLoose, intSeed)
 	resLoose = resPreset
 	fltAcross = fltLand
+	vc2Middle = vc2Round
 	set_process(true)
 
 
@@ -101,7 +105,7 @@ func _start() -> void:
 	elif vc2Making.x > 0:
 		resSettings.resRegionPreset = OwnMaps.preset(vc2Making.x)
 	var objRegion: CityRegion = CityRegion.new(resSettings.region_preset(), resSettings.system_seed("layout"), resSettings.arrWaterOverrides)
-	intTask = WorkerThreadPool.add_task(_make.bind(objRegion, fltAcross), false, "Draw a region")
+	intTask = WorkerThreadPool.add_task(_make.bind(objRegion, fltAcross, vc2Middle), false, "Draw a region")
 
 
 func _finish() -> void:
@@ -121,7 +125,7 @@ func _finish() -> void:
 
 
 ## On a worker thread.
-func _make(objRegion: CityRegion, fltLand: float) -> void:
+func _make(objRegion: CityRegion, fltLand: float, vc2Round: Vector2) -> void:
 	imgMade = null
 	var imgNew: Image = Image.create_empty(VC2_PIXELS.x, VC2_PIXELS.y, false, Image.FORMAT_RGB8)
 	var fltStep: float = fltLand / float(VC2_PIXELS.x)
@@ -130,8 +134,8 @@ func _make(objRegion: CityRegion, fltLand: float) -> void:
 		if bolStop:
 			return
 		for intX: int in VC2_PIXELS.x:
-			var fltX: float = (float(intX) + 0.5 - float(VC2_PIXELS.x) * 0.5) * fltStep
-			var fltZ: float = (float(intY) + 0.5 - float(VC2_PIXELS.y) * 0.5) * fltStep
+			var fltX: float = vc2Round.x + (float(intX) + 0.5 - float(VC2_PIXELS.x) * 0.5) * fltStep
+			var fltZ: float = vc2Round.y + (float(intY) + 0.5 - float(VC2_PIXELS.y) * 0.5) * fltStep
 			var intType: int = CityTerrainType.at(objRegion, fltX, fltZ, fltLeast)
 			var colSpot: Color = COL_TYPES[intType]
 			if intType == CityTerrainType.Type.CITY:
@@ -144,5 +148,6 @@ func _make(objRegion: CityRegion, fltLand: float) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Ui.COL_LINE, false, 4.0)
 	if texture != null and (bolLooseShown or dicMade.get(vc2Wanted) == texture):
-		draw_circle(size * 0.5, 7.0, Color.BLACK)
-		draw_circle(size * 0.5, 5.0, Color.WHITE)
+		var vc2Dot: Vector2 = size * 0.5 - vc2Middle * size.x / fltAcross
+		draw_circle(vc2Dot, 7.0, Color.BLACK)
+		draw_circle(vc2Dot, 5.0, Color.WHITE)
