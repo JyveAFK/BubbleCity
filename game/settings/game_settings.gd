@@ -77,7 +77,7 @@ static var bolFullscreen: bool = false
 static var bolPuddles: bool = true
 static var intReflections: int = Reflections.LOW
 ## The nearest searchlights throw shadows (AirSearch). Not on phones and the web, whatever this says.
-static var bolSearchShadows: bool = true
+static var bolSearchShadows: bool = false
 ## The minimap, switched on the phone's map.
 static var bolMinimap: bool = true
 ## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
