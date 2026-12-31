@@ -33,9 +33,8 @@ var bolEscorted: bool = false
 ## How much it sways, 0 to 1, as it hovers. How far an ambulance's hatch is open, 0 to 1.
 var fltSway: float = 0.0
 var fltHatch: float = 0.0
-## Its searchlight (AirSearch): how far it reaches before it falls on something, metres (0: on nothing), and which way that faces.
+## Its searchlight (AirSearch): how far it reaches before it falls on something, metres (0: on nothing).
 var fltBeam: float = 0.0
-var vc3Falls: Vector3 = Vector3.UP
 
 ## Where it is now: world metres of the base, and the place from there.
 var fltBaseX: float = 0.0

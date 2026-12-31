@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
-// Light that is only drawn, not cast (AirSearch, and an ambulance's open hatch in AirDraw): a searchlight's beam through the air, and the patch
-// where it falls. COLOR.r is how bright it is there; UV.x is 1 on a beam, which is soft towards its edges as seen from here.
+// Light that is only drawn, not cast (AirSearch, and an ambulance's open hatch in AirDraw): a searchlight's beam through the air, and the
+// patch of light under the hatch. What a searchlight falls on: searchlight_lit.gdshader. COLOR.r is how bright it is there; UV.x is 1 on a beam, which is soft towards its edges as seen from here.
 // The instance's custom data: its colour, and how much of it there is.
 
 #include "res://game/world/colour.gdshaderinc"
