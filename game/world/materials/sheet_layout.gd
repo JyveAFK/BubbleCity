@@ -6,6 +6,8 @@ extends Resource
 const STR_PATH: String = "res://game/world/materials/sheet_layout.tres"
 ## The most areas the shader can choose a wall from (building.gdshaderinc).
 const INT_WALLS: int = 8
+## And the most that take paint.
+const INT_PAINT: int = 16
 
 ## The size of the picture that all places below were measured on. Your files can be any size.
 @export var intPictureSize: int = 4096
@@ -32,6 +34,15 @@ const INT_WALLS: int = 8
 @export var vc2NeonA: Vector2 = Vector2.ZERO
 @export var vc2NeonB: Vector2 = Vector2.ZERO
 @export var vc2Stained: Vector2 = Vector2.ZERO
+
+@export_group("Paint on your vehicles")
+## The areas that take a vehicle's paint: a name of your choice, and where it is. In them only the area's main colour changes, so rivets,
+## gaps and vents keep theirs. At most sixteen.
+@export var dicPaint: Dictionary[String, Rect2] = {}
+## How much the paint replaces the sheet's colour: 0 not at all.
+@export_range(0.0, 1.0) var fltPaint: float = 1.0
+## The paint of the ones you ride or drive yourself. Those not here have the sheet's own colours, until you repaint them in a faction's.
+@export var dicVehicles: Dictionary[CityPlayer.Mode, Color] = {}
 
 @export_group("Look")
 ## How much a building's own colour replaces the sheet's, for buildings of no people: 0 the sheet's colours, 1 only its light and dark.

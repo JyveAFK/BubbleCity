@@ -60,6 +60,9 @@ const DIC_PART_COLOURS: Dictionary[int, Color] = {
 	TrafficModels.Part.SPIN_SIDE: TrafficModels.COL_TRIM,
 }
 
+## What takes_paint() has found, by CityPlayer.Mode.
+static var dicPaintable: Dictionary[int, bool] = {}
+
 
 # ---------------------------------------------------------------- the person and the vehicles
 
@@ -78,6 +81,18 @@ static func player(intMode: int, scnSlot: PackedScene = null) -> Node3D:
 	return PlayerModels.make(intMode)
 
 
+## Whether your own model for a CityPlayer.Mode takes paint: some of it is on the shared sheet (SharedSheet).
+static func takes_paint(intMode: int) -> bool:
+	if not SharedSheet.bolOn or not ModelOverride.has_override(player_id(intMode)):
+		return false
+	if not dicPaintable.has(intMode):
+		var nodOwn: Node3D = ModelOverride.instantiate_override(player_id(intMode))
+		dicPaintable[intMode] = nodOwn != null and SharedSheet.is_on(nodOwn)
+		if nodOwn != null:
+			nodOwn.free()
+	return dicPaintable[intMode]
+
+
 ## Puts your model under a node of its own, as the controllers set their model's position and rotation
 ## and would lose the ones from the Models dock, and gives it what it lacks.
 static func _fit(nodOwn: Node3D, intMode: int) -> Node3D:
@@ -91,6 +106,8 @@ static func _fit(nodOwn: Node3D, intMode: int) -> Node3D:
 		(nodSolid as CollisionObject3D).collision_layer = 0
 		(nodSolid as CollisionObject3D).collision_mask = 0
 	SharedSheet.swap_all(nodRoot)
+	SharedSheet.wear(nodRoot, intMode, -1)
+	dicPaintable[intMode] = SharedSheet.is_on(nodRoot)
 	for strPart: String in STR_TURNED:
 		_straighten(nodRoot, strPart)
 	var nodSpare: Node3D = PlayerModels.make(intMode)
@@ -186,8 +203,8 @@ static func traffic(intKind: int, matCar: Material, matPool: Material, mshSlot: 
 
 
 ## Your model for any id as one mesh, for things a MultiMesh draws many of, or null if there is none. With
-## matCar, the materials named in DIC_PARTS are swapped for it.
-static func mesh(strId: String, matCar: Material = null) -> ArrayMesh:
+## matCar, the materials named in DIC_PARTS are swapped for it. That, or bolVehicle, also has it take paint where it is on the shared sheet.
+static func mesh(strId: String, matCar: Material = null, bolVehicle: bool = false) -> ArrayMesh:
 	var nodOwn: Node3D = ModelOverride.instantiate_override(strId)
 	if nodOwn == null:
 		return null
@@ -196,7 +213,7 @@ static func mesh(strId: String, matCar: Material = null) -> ArrayMesh:
 	if mshOwn.get_surface_count() == 0:
 		push_warning("[OwnModels] Your model for %s has no meshes in it, using the placeholder." % strId)
 		return null
-	return mshOwn
+	return SharedSheet.let_paint(mshOwn, bolVehicle or matCar != null)
 
 
 ## The part of a car a material stands for by its name (DIC_PARTS), or FIXED: it stays as it is.

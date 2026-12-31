@@ -128,6 +128,7 @@ static func copies(nodUnder: Node, strName: String, mshOf: Mesh, intMost: int) -
 	nodCopies.multimesh = mmsOut
 	nodCopies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	nodUnder.add_child(nodCopies)
+	CopiesHider.watch(nodUnder, nodCopies)
 	return mmsOut
 
 

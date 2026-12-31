@@ -52,6 +52,7 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 		nodKind.name = TrafficModels.name_of(intKind).to_pascal_case()
 		nodKind.multimesh = mmsKind
 		add_child(nodKind)
+		CopiesHider.watch(self, nodKind)
 		arrMulti.append(mmsKind)
 		arrCounts.append(0)
 		if TrafficModels.is_wanted(intKind) or intKind in ARR_ALWAYS:
@@ -94,13 +95,18 @@ func _make_mesh(intKind: int) -> void:
 		nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
 
 
+## Every paint, by TrafficCar.intPaint.
+static func paints() -> PackedColorArray:
+	var arrPaints: Array[Color] = TrafficModels.ARR_PAINT + TrafficModels.ARR_LOUD + TrafficModels.ARR_STRIPED
+	arrPaints.resize(16)
+	return PackedColorArray(arrPaints)
+
+
 ## What paints the cars and works their lights.
 static func make_car_material() -> ShaderMaterial:
 	var matOut: ShaderMaterial = ShaderMaterial.new()
 	matOut.shader = load("res://game/traffic/traffic.gdshader") as Shader
-	var arrPaints: Array[Color] = TrafficModels.ARR_PAINT + TrafficModels.ARR_LOUD + TrafficModels.ARR_STRIPED
-	arrPaints.resize(16)
-	matOut.set_shader_parameter("paints", PackedColorArray(arrPaints))
+	matOut.set_shader_parameter("paints", paints())
 	matOut.set_shader_parameter("stripes", PackedColorArray(CarStripes.ARR_COLOURS))
 	return matOut
 

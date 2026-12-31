@@ -39,6 +39,8 @@ static func of_part(mshIn: ArrayMesh, colTo: Color) -> ArrayMesh:
 	var bolPainted: bool = false
 	var fltBrightest: float = 0.01
 	for intI: int in range(mshIn.get_surface_count()):
+		if SharedSheet.is_sheet(mshIn.surface_get_material(intI)):
+			bolPainted = true
 		if not OwnModels.is_car_surface(mshIn, intI):
 			continue
 		var arrData: Array = mshIn.surface_get_arrays(intI)
@@ -78,7 +80,8 @@ static func _is_light(intPart: int) -> bool:
 	return intPart != TrafficModels.Part.FIXED and intPart != TrafficModels.Part.PAINT and intPart < TrafficModels.Part.STRIPE_A
 
 
-## A copy with each point's colour from cbColour(TrafficModels.Part, the colour it had), in the car material's surfaces.
+## A copy with each point's colour from cbColour(TrafficModels.Part, the colour it had), in the car material's surfaces and those
+## painted from the shared sheet.
 static func _changed(mshIn: ArrayMesh, cbColour: Callable) -> ArrayMesh:
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	for intI: int in range(mshIn.get_surface_count()):
@@ -89,6 +92,11 @@ static func _changed(mshIn: ArrayMesh, cbColour: Callable) -> ArrayMesh:
 			for intV: int in range(pckColours.size()):
 				pckColours[intV] = cbColour.call(roundi(pckParts[intV].x), pckColours[intV])
 			arrData[Mesh.ARRAY_COLOR] = pckColours
+		elif SharedSheet.is_sheet(mshIn.surface_get_material(intI)) and arrData[Mesh.ARRAY_COLOR] != null:
+			var pckSheet: PackedColorArray = arrData[Mesh.ARRAY_COLOR]
+			if not pckSheet.is_empty():
+				pckSheet.fill(cbColour.call(TrafficModels.Part.PAINT, pckSheet[0])) # All of it: the shader knows which spots of the sheet take paint.
+			arrData[Mesh.ARRAY_COLOR] = pckSheet
 		mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrData)
 		mshOut.surface_set_material(intI, mshIn.surface_get_material(intI))
 	return mshOut

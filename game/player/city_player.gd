@@ -579,6 +579,7 @@ func wear_liveries() -> void:
 
 
 func _wear_livery(intWhich: int) -> void:
+	SharedSheet.wear(arrModels[intWhich], intWhich, objKit.livery(intWhich))
 	if [Mode.HOVERBIKE, Mode.JETSKI, Mode.MICROLIGHT].has(intWhich):
 		PlayerModels.fit_livery(arrModels[intWhich], objKit.livery(intWhich))
 	elif PlayerVehicles.has(intWhich) and intWhich != Mode.LENT:
