@@ -401,6 +401,7 @@ static func make_guard(intFaction: int) -> Node3D:
 	if nodOwn != null:
 		var nodHolder: Node3D = Node3D.new()
 		nodHolder.add_child(nodOwn)
+		SharedSheet.swap_all(nodHolder)
 		return nodHolder
 	var nodOut: Node3D = PlayerModels.person()
 	nodOut.name = "Guard"

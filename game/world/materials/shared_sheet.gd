@@ -1,0 +1,258 @@
+class_name SharedSheet
+extends RefCounted
+## One material for all the buildings and for your own models, painted from your texture sheet: one picture with stone, metal,
+## glass and glowing areas on it. What is where is in sheet_layout.tres.
+##
+## The sheet is never in the repo. Put it in user_models/shared_sheet/, which git ignores (docs/OWN_MODELS.md, "One sheet
+## for everything"). Without it, or with the option "Building textures" off, everything looks as it did before.
+##
+## Buildings repeat an area many times over, which one picture can't do cleanly (its neighbours show at the edges from afar), so each
+## area is cut out into a layer of its own. Models use the whole picture by their UVs, as usual. Both are in the one shader,
+## building_sheet.gdshader, which knows a model by the data that only the city's own buildings carry.
+
+const STR_FOLDER: String = "res://user_models/shared_sheet"
+## The two sets of metallic and roughness maps, by GameSettings.Sheet.
+const DIC_SETS: Dictionary[int, String] = {GameSettings.Sheet.MINE: "mine", GameSettings.Sheet.CLEAN: "clean"}
+## A material with this name in your model is swapped for the shared one (OwnModels.letters_of).
+const STR_MATERIAL: String = "sharedsheet"
+const SHD_SHEET: Shader = preload("res://game/world/building_sheet.gdshader")
+## A file is told by one of these in its name.
+const DIC_WORDS: Dictionary[String, Array] = {"normal": ["normal"], "rough": ["rough"], "metal": ["metal"], "glow": ["emissi", "glow"],
+	"colour": ["colour", "color", "albedo", "diffuse", "basecol"]}
+const COL_FLAT: Color = Color(0.5, 0.5, 1.0)
+
+## True while the buildings are drawn with it, from the start of a world to the next. Workers read it.
+static var bolOn: bool = false
+static var matSheet: ShaderMaterial = null
+## The set of maps shown now (GameSettings.Sheet).
+static var intShown: int = GameSettings.Sheet.OFF
+static var resLayout: SheetLayout = null
+## The whole sheet is only made ready once a model asks for it.
+static var bolModels: bool = false
+
+
+## The files there are, by what they are, in a folder.
+static func _files(strFolder: String) -> Dictionary[String, String]:
+	var dicOut: Dictionary[String, String] = {}
+	if not DirAccess.dir_exists_absolute(strFolder):
+		return dicOut
+	for strFile: String in ResourceLoader.list_directory(strFolder):
+		for strWhat: String in DIC_WORDS:
+			var bolIs: bool = DIC_WORDS[strWhat].any(func(strWord: String) -> bool: return strFile.to_lower().contains(strWord))
+			if bolIs and not dicOut.has(strWhat) and ResourceLoader.exists(strFolder.path_join(strFile), "Texture2D"):
+				dicOut[strWhat] = strFolder.path_join(strFile)
+				break
+	return dicOut
+
+
+## Whether there is a sheet to use.
+static func is_there() -> bool:
+	return _files(STR_FOLDER).has("colour")
+
+
+## The set to show: the one picked, or the other if only that one is there.
+static func _pick() -> int:
+	for intSet: int in [GameSettings.intSheet, GameSettings.Sheet.MINE, GameSettings.Sheet.CLEAN]:
+		if DIC_SETS.has(intSet) and not _files(STR_FOLDER.path_join(DIC_SETS[intSet])).is_empty():
+			return intSet
+	return GameSettings.intSheet
+
+
+## Before a world's first building is made, on the main thread. True if the buildings are to use the sheet.
+static func start() -> bool:
+	bolOn = false
+	if GameSettings.intSheet == GameSettings.Sheet.OFF or not is_there():
+		return false
+	resLayout = SheetLayout.load_shared()
+	if matSheet == null:
+		matSheet = ShaderMaterial.new()
+		matSheet.shader = SHD_SHEET
+	bolOn = _show(_pick())
+	return bolOn
+
+
+## Follows the option between the two sets of maps while a world runs. Off, or on again, waits for the next one.
+static func follow() -> void:
+	if bolOn and GameSettings.intSheet != GameSettings.Sheet.OFF and _pick() != intShown:
+		_show(_pick())
+
+
+## What a model's own material is swapped for: the shared one if it is named after it and there is a sheet, else itself.
+static func swapped(matIn: Material) -> Material:
+	if not bolOn or matIn == null or OwnModels.letters_of(matIn) != STR_MATERIAL:
+		return matIn
+	if not bolModels:
+		bolModels = true
+		_show(intShown)
+	return matSheet
+
+
+## The same for all of a model's meshes, kept as they are.
+static func swap_all(nodModel: Node3D) -> void:
+	for nodEach: Node in nodModel.find_children("*", "MeshInstance3D", true, false) + [nodModel]:
+		var nodMesh: MeshInstance3D = nodEach as MeshInstance3D
+		if nodMesh == null or nodMesh.mesh == null:
+			continue
+		for intI: int in range(nodMesh.mesh.get_surface_count()):
+			var matWas: Material = nodMesh.get_active_material(intI)
+			if swapped(matWas) != matWas:
+				nodMesh.set_surface_override_material(intI, matSheet)
+
+
+# ---------------------------------------------------------------- the pictures
+
+static func _show(intSet: int) -> bool:
+	var intBegan: int = Time.get_ticks_msec()
+	var bolLight: bool = GameSettings.is_light()
+	var intArea: int = resLayout.intAreaSizeLight if bolLight else resLayout.intAreaSize
+	var intWhole: int = resLayout.intModelSizeLight if bolLight else resLayout.intModelSize
+	var dicSheet: Dictionary[String, String] = _files(STR_FOLDER)
+	var dicMaps: Dictionary[String, String] = _files(STR_FOLDER.path_join(DIC_SETS.get(intSet, "")))
+	if not dicMaps.has("normal") and dicSheet.has("normal"):
+		dicMaps["normal"] = dicSheet["normal"]
+	var imgColour: Image = _picture(dicSheet, "colour", Color.WHITE)
+	if imgColour == null:
+		return false
+	var imgNormal: Image = _picture(dicMaps, "normal", COL_FLAT)
+	var imgRough: Image = _picture(dicMaps, "rough", Color(0.7, 0.7, 0.7))
+	var imgMetal: Image = _picture(dicMaps, "metal", Color.BLACK)
+	# The glass is always from your own maps, if they are there.
+	var dicMine: Dictionary[String, String] = _files(STR_FOLDER.path_join(DIC_SETS[GameSettings.Sheet.MINE]))
+	var imgMyRough: Image = _picture(dicMine, "rough", Color.BLACK) if intSet != GameSettings.Sheet.MINE and dicMine.has("rough") else imgRough
+	var imgMyMetal: Image = _picture(dicMine, "metal", Color.BLACK) if intSet != GameSettings.Sheet.MINE and dicMine.has("metal") else imgMetal
+	var vc2Glass: Vector2 = resLayout.rctGlass.get_center()
+	var colGlass: Color = _at(imgColour, vc2Glass)
+	var vc2Finish: Vector2 = Vector2(_at(imgMyMetal, vc2Glass).r, _at(imgMyRough, vc2Glass).r)
+	var arrColour: Array[Image] = []
+	var arrFinish: Array[Image] = []
+	var pckMetres: PackedVector2Array = PackedVector2Array()
+	for resArea: SheetArea in resLayout.arrAreas:
+		arrColour.append(_ready_for(_cut(imgColour, resArea.rctArea, intArea), true))
+		arrFinish.append(_ready_for(_joined(_cut(imgNormal, resArea.rctArea, intArea), _cut(imgRough, resArea.rctArea, intArea),
+			_cut(imgMetal, resArea.rctArea, intArea)), false))
+		pckMetres.append(Vector2.ONE / resArea.vc2Metres.max(Vector2(0.05, 0.05)))
+	var texColour: Texture2DArray = Texture2DArray.new()
+	var texFinish: Texture2DArray = Texture2DArray.new()
+	if arrColour.is_empty() or texColour.create_from_images(arrColour) != OK or texFinish.create_from_images(arrFinish) != OK:
+		push_warning("[SharedSheet] The areas of your sheet could not be cut out (sheet_layout.tres), so the buildings look as before.")
+		return false
+	pckMetres.resize(16)
+	matSheet.set_shader_parameter("area_colour", texColour)
+	matSheet.set_shader_parameter("area_finish", texFinish)
+	matSheet.set_shader_parameter("area_repeats", pckMetres)
+	matSheet.set_shader_parameter("glass_color", colGlass)
+	matSheet.set_shader_parameter("glass_finish", vc2Finish)
+	matSheet.set_shader_parameter("tint_amount", resLayout.fltTint)
+	matSheet.set_shader_parameter("normal_strength", resLayout.fltNormal)
+	_set_places()
+	var imgGlow: Image = _picture(dicSheet, "glow", Color.BLACK)
+	if dicSheet.has("glow"):
+		_set_lights(imgGlow)
+	if bolModels:
+		var rctGlass: Rect2 = resLayout.rctGlass
+		var imgFinish: Image = _joined(_sized(imgNormal, intWhole), _sized(imgRough, intWhole), _sized(imgMetal, intWhole))
+		var fltScale: float = float(intWhole) / float(resLayout.intPictureSize)
+		if intSet != GameSettings.Sheet.MINE:
+			# The whole slot, a little more than the area in its middle.
+			imgFinish.fill_rect(Rect2i(Rect2(rctGlass.position * fltScale, rctGlass.size * fltScale).grow(maxf(5.0 * fltScale, 1.0))), Color(0.5, 0.5, vc2Finish.y, vc2Finish.x))
+		matSheet.set_shader_parameter("sheet_colour", ImageTexture.create_from_image(_ready_for(_sized(imgColour, intWhole), true)))
+		matSheet.set_shader_parameter("sheet_finish", ImageTexture.create_from_image(_ready_for(imgFinish, false)))
+		@warning_ignore("integer_division")
+		matSheet.set_shader_parameter("sheet_glow", ImageTexture.create_from_image(_ready_for(_sized(imgGlow, intWhole / 2), true)))
+	intShown = intSet
+	print("[SharedSheet] Your sheet with the maps in %s, ready in %d ms" % [DIC_SETS.get(intSet, "no folder"), Time.get_ticks_msec() - intBegan])
+	return true
+
+
+## Which area each part of a building has, by the layers' numbers.
+static func _set_places() -> void:
+	var pckWalls: PackedInt32Array = PackedInt32Array()
+	for strName: String in resLayout.arrWalls:
+		if resLayout.area(strName) >= 0 and pckWalls.size() < SheetLayout.INT_WALLS:
+			pckWalls.append(resLayout.area(strName))
+	matSheet.set_shader_parameter("wall_count", pckWalls.size())
+	pckWalls.resize(SheetLayout.INT_WALLS)
+	matSheet.set_shader_parameter("wall_areas", pckWalls)
+	var pckPeople: PackedInt32Array = PackedInt32Array()
+	pckPeople.resize(CityPeople.INT_MAX)
+	pckPeople.fill(-1)
+	for intPeople: int in resLayout.dicPeopleWalls:
+		pckPeople[intPeople] = resLayout.area(resLayout.dicPeopleWalls[intPeople])
+	matSheet.set_shader_parameter("people_areas", pckPeople)
+	# By CityMeshBuilder.Part; the walls' are above.
+	var pckParts: PackedInt32Array = PackedInt32Array([-1, -1, resLayout.area(resLayout.strMetal), resLayout.area(resLayout.strTrim), -1,
+		resLayout.area(resLayout.strRoof), resLayout.area(resLayout.strStruts), -1])
+	matSheet.set_shader_parameter("part_areas", pckParts)
+
+
+## The lit windows' colours, from the glowing blocks.
+static func _set_lights(imgGlow: Image) -> void:
+	var dicPlaces: Dictionary[String, Vector2] = {"warm_color": resLayout.vc2Warm, "cool_color": resLayout.vc2Cool, "office_color": resLayout.vc2Office,
+		"neon_a": resLayout.vc2NeonA, "neon_b": resLayout.vc2NeonB, "stained_color": resLayout.vc2Stained}
+	for strName: String in dicPlaces:
+		if dicPlaces[strName] != Vector2.ZERO:
+			matSheet.set_shader_parameter(strName, _at(imgGlow, dicPlaces[strName]))
+
+
+## A file as a picture that can be worked on, or one plain colour if there is none. Null if it can't be read.
+static func _picture(dicFrom: Dictionary[String, String], strWhat: String, colPlain: Color) -> Image:
+	if dicFrom.has(strWhat):
+		var texFile: Texture2D = load(dicFrom[strWhat]) as Texture2D
+		var imgFile: Image = texFile.get_image() if texFile != null else null
+		if imgFile != null and (not imgFile.is_compressed() or imgFile.decompress() == OK):
+			imgFile.clear_mipmaps()
+			while imgFile.get_width() >= resLayout.intPictureSize * 2:
+				imgFile.shrink_x2() # An 8K or 16K file says no more than the size used, and takes four times as long.
+				imgFile.clear_mipmaps()
+			imgFile.convert(Image.FORMAT_RGBA8)
+			return imgFile
+		push_warning("[SharedSheet] Can't read %s. In its Import tab, set Compress > Mode to Lossless." % dicFrom[strWhat])
+		if strWhat == "colour":
+			return null
+	var imgPlain: Image = Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	imgPlain.fill(colPlain)
+	return imgPlain
+
+
+## The colour at a place, measured on a picture intPictureSize across.
+static func _at(imgFrom: Image, vc2Place: Vector2) -> Color:
+	var vc2iAt: Vector2i = Vector2i(vc2Place * float(imgFrom.get_width()) / float(resLayout.intPictureSize))
+	return imgFrom.get_pixelv(vc2iAt.clamp(Vector2i.ZERO, imgFrom.get_size() - Vector2i.ONE))
+
+
+## An area as a square picture.
+static func _cut(imgFrom: Image, rctArea: Rect2, intSize: int) -> Image:
+	var fltScale: float = float(imgFrom.get_width()) / float(resLayout.intPictureSize)
+	var rctCut: Rect2i = Rect2i(Vector2i((rctArea.position * fltScale).round()), Vector2i((rctArea.size * fltScale).round()).max(Vector2i.ONE))
+	return _sized(imgFrom.get_region(rctCut.intersection(Rect2i(Vector2i.ZERO, imgFrom.get_size()))), intSize)
+
+
+static func _sized(imgFrom: Image, intSize: int) -> Image:
+	var imgOut: Image = imgFrom.duplicate() as Image
+	if imgOut.get_size() != Vector2i(intSize, intSize):
+		# Going down a lot needs the smaller copies, or fine lines break up.
+		if imgOut.get_width() > intSize * 2 and imgOut.get_height() > intSize * 2:
+			imgOut.generate_mipmaps()
+			imgOut.resize(intSize, intSize, Image.INTERPOLATE_TRILINEAR)
+			imgOut.clear_mipmaps()
+		else:
+			imgOut.resize(intSize, intSize, Image.INTERPOLATE_BILINEAR)
+	return imgOut
+
+
+## The normal map's x and y, the roughness and the metal in one picture, to use fewer: a browser allows only so many.
+static func _joined(imgNormal: Image, imgRough: Image, imgMetal: Image) -> Image:
+	var pckOut: PackedByteArray = imgNormal.get_data()
+	var pckRough: PackedByteArray = imgRough.get_data()
+	var pckMetal: PackedByteArray = imgMetal.get_data()
+	for intI: int in range(0, pckOut.size(), 4):
+		pckOut[intI + 2] = pckRough[intI]
+		pckOut[intI + 3] = pckMetal[intI]
+	return Image.create_from_data(imgNormal.get_width(), imgNormal.get_height(), false, Image.FORMAT_RGBA8, pckOut)
+
+
+static func _ready_for(imgOut: Image, bolColour: bool) -> Image:
+	if bolColour:
+		imgOut.convert(Image.FORMAT_RGB8)
+	imgOut.generate_mipmaps()
+	return imgOut

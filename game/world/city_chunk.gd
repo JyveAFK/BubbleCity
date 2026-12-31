@@ -90,6 +90,8 @@ static func make_meshes(dicArrays: Dictionary) -> void:
 	for strSurface: String in CityBlockout.STR_SURFACES:
 		if strSurface == "collision":
 			continue
+		if SharedSheet.bolOn and CityBlockout.DIC_BUILDING.has(strSurface):
+			_join(dicArrays, strSurface)
 		var mshOut: ArrayMesh = ArrayMesh.new()
 		# Which material each of a building surface's parts has, by Mat.
 		var pckMats: PackedInt32Array = PackedInt32Array()
@@ -103,6 +105,24 @@ static func make_meshes(dicArrays: Dictionary) -> void:
 			mshOut.set_meta("mats", pckMats)
 			dicMade[strSurface] = mshOut
 	dicArrays["meshes"] = dicMade
+
+
+## With one material for all of a building (SharedSheet), its stone, metal and struts are one surface: one draw call and not three.
+static func _join(dicArrays: Dictionary, strSurface: String) -> void:
+	var arrAll: Array = []
+	for strSuffix: String in ARR_MATERIAL_SUFFIX:
+		var strArrays: String = strSurface + strSuffix
+		if not dicArrays.has(strArrays):
+			continue
+		if arrAll.is_empty():
+			arrAll = dicArrays[strArrays]
+		else:
+			for intI: int in range(arrAll.size()):
+				if arrAll[intI] != null:
+					arrAll[intI].append_array(dicArrays[strArrays][intI])
+		dicArrays.erase(strArrays)
+	if not arrAll.is_empty():
+		dicArrays[strSurface] = arrAll
 
 
 ## Starts the chunk from a worker's result: the cell's layout and what make_meshes() left. Then call
@@ -513,10 +533,12 @@ static func _building_parameter(strName: String, varValue: Variant) -> void:
 
 ## The buildings' materials by Mat, from CitySettings (null: the ones in game/world/materials).
 ## Shaders are copied, so what is set here never ends up in the saved ones. Main thread, before
-## the city shows.
+## the city shows. With your texture sheet, one material is all three.
 static func set_building_materials(arrOwn: Array[Material]) -> void:
 	arrMatBuildings = []
-	for intMat: int in range(STR_BUILDING_MATERIALS.size()):
+	if SharedSheet.start():
+		arrMatBuildings = [SharedSheet.matSheet, SharedSheet.matSheet, SharedSheet.matSheet]
+	for intMat: int in range(arrMatBuildings.size(), STR_BUILDING_MATERIALS.size()):
 		var matOne: Material = arrOwn[intMat] if arrOwn[intMat] != null else load(STR_BUILDING_MATERIALS[intMat]) as Material
 		if matOne is ShaderMaterial:
 			var matShader: ShaderMaterial = matOne.duplicate() as ShaderMaterial

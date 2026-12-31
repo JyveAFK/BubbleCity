@@ -1473,6 +1473,19 @@ where, on the buildings the city already has; new building shapes come later.
   the shader draws on walls. Roofs share the stone texture. Highways, bridges, the subway and drains have
   no texture UV.
 
+### One sheet for the buildings and your own models (as built, 2026-12-31)
+
+- With a texture sheet in `user_models/shared_sheet/`, all buildings and the models that ask for it share one material
+  (`SharedSheet`, `building_sheet.gdshader`). A district's stone, metal and struts are then one surface (`CityChunk._join`). Without it, the
+  three materials above are used.
+- **Measured** (seed 1, dusk, downtown, 180 m up, all four ways): 465 to 488 draw calls in view become 376 to 399, and 302 to 405 for shadows become 240 to 308.
+  One material by itself saves nothing: each mesh is a draw call of its own, whatever its material.
+- **Repeating**: an area repeated inside one picture shows its neighbours at the edges from afar (its smaller copies mix them), so the
+  areas are layers of a `Texture2DArray`. Both renderers have it. Models use the whole picture.
+- **Telling a model from a building**: only buildings carry CUSTOM0. The seed in it is never 0, so a mesh with none is a model.
+- **Fewer pictures**: normal x and y, roughness and metal are one picture, as a browser allows only so many in a material.
+- **Windows** stay drawn by the shader: glass from one spot of the sheet, light from the columns of the glow map, each window at its own brightness.
+
 ### Peoples (as built, part 2b: elves, high elves, dark elves, the undead)
 
 - **Shapes** (`CityPeopleMeshElves`, by the same rules as part 2a): elven art nouveau (round corners, bows,

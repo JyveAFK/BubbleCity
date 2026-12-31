@@ -2,7 +2,7 @@
 // stone trim, roofs, and all the windows, lights and small painted parts), building_metal.gdshader
 // and building_struts.gdshader (beams, braces and masts). Each defines BUILDING_STONE,
 // BUILDING_METAL or BUILDING_STRUTS, then includes this. The web's building_web.gdshader is all three in one
-// (BUILDING_WEB), told apart by made_of. Vertex colours as in the blockout
+// (BUILDING_WEB), told apart by made_of, and so is building_sheet.gdshader, for your texture sheet (BUILDING_SHEET, SharedSheet). Vertex colours as in the blockout
 // shader (the alpha is how much the colour glows, not transparency), plus windows drawn on the
 // walls rather than built, so towers stay cheap.
 //
@@ -33,7 +33,10 @@
 #include "res://game/world/colour.gdshaderinc"
 #include "res://game/world/power.gdshaderinc"
 
-#ifdef BUILDING_WEB
+#ifdef BUILDING_SHEET
+// What this part is, as below: with the sheet all three are in one mesh.
+varying flat int made_of;
+#elif defined(BUILDING_WEB)
 // What this material is: 0 stone, 1 metal, 2 struts (CityChunk.Mat).
 uniform int made_of = 0;
 #endif
@@ -76,6 +79,30 @@ uniform vec4 people_glow[16];
 // rgb: their struts' tint; a: how much of each texture's own colour their tint replaces.
 uniform vec4 people_struts[16];
 
+#ifdef BUILDING_SHEET
+// Your sheet (SharedSheet). The areas that repeat, a layer each: colour, and normal (x, y), roughness, metal.
+uniform sampler2DArray area_colour : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2DArray area_finish : repeat_enable, filter_linear_mipmap_anisotropic;
+// Repeats a metre, by layer.
+uniform vec2 area_repeats[16];
+uniform int wall_areas[8];
+uniform int wall_count = 0;
+// By CityPeople.Kind, -1 for those with walls like everyone's; and by CityMeshBuilder.Part, -1 for none.
+uniform int people_areas[16];
+uniform int part_areas[8];
+uniform vec3 glass_color : source_color = vec3(0.07);
+// Metal, roughness.
+uniform vec2 glass_finish = vec2(0.0, 0.1);
+// The whole sheet, for your own models.
+uniform sampler2D sheet_colour : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform sampler2D sheet_finish : filter_linear_mipmap_anisotropic, hint_default_black;
+uniform sampler2D sheet_glow : source_color, filter_linear_mipmap_anisotropic, hint_default_black;
+uniform float model_glow = 2.0;
+uniform float normal_strength : hint_range(0.0, 4.0) = 1.0;
+uniform float tint_amount : hint_range(0.0, 1.0) = 0.6;
+varying flat int area;
+varying flat float is_model;
+#else
 group_uniforms Textures;
 // Tiling textures with mipmaps, laid on by UV1 with no triplanar.
 uniform sampler2D albedo_texture : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
@@ -96,6 +123,7 @@ uniform float tint_amount : hint_range(0.0, 1.0) = 0.8;
 group_uniforms;
 // Which textures are filled in: set by CityChunk (x albedo, y normal, z roughness, w glow).
 uniform vec4 texture_on = vec4(0.0);
+#endif
 
 varying vec3 local_normal;
 // The window style, the building's seed and its lit share, passed flat (not interpolated):
@@ -195,6 +223,19 @@ void vertex() {
 	float turn = floor(info.w / 16.0);
 	neon = smoothstep(0.0, 0.012, neon_on - (turn + 0.3) / 16.0);
 	building_info = vec3(style_in, info.y / 256.0, info.z / 255.0);
+#ifdef BUILDING_SHEET
+	// A mesh without the buildings' data is a model of yours. A building's number is never 0 (CityMeshBuilder.arrays_building).
+	is_model = info.x < 0.5 && info.y < 0.5 ? 1.0 : 0.0;
+	int kind = int(part + 0.5);
+	made_of = kind == 2 ? 1 : (kind == 6 ? 2 : 0);
+	area = part_areas[kind];
+	if (kind == 1) {
+		area = people_areas[row];
+		if (area < 0 && wall_count > 0) {
+			area = wall_areas[int(hash12(vec2(info.y, 7.0)) * float(wall_count)) % wall_count];
+		}
+	}
+#endif
 }
 
 void fragment() {
@@ -218,7 +259,15 @@ void fragment() {
 	own = own || made_of != 0;
 #endif
 	own = own && COLOR.a < 0.5;
+#ifdef BUILDING_SHEET
+	own = own && area >= 0;
+	vec2 per_metre = area_repeats[max(area, 0)];
+	// The model's own UVs.
+	vec2 model_dx = dFdx(UV);
+	vec2 model_dy = dFdy(UV);
+#else
 	float per_metre = 1.0 / max(texture_metres, 0.01);
+#endif
 	vec2 own_uv = UV * per_metre;
 	// Pixel sizes, taken here because they can't be inside a branch.
 	vec2 own_dx = dFdx(UV) * per_metre;
@@ -227,11 +276,18 @@ void fragment() {
 	vec3 own_color = vec3(1.0);
 	// How much of the texture is left once glass and painted metal have covered it.
 	float own_left = own ? 1.0 : 0.0;
+#ifdef BUILDING_SHEET
+	if (own) {
+		own_color = source_light(textureGrad(area_colour, vec3(own_uv, float(area)), own_dx, own_dy).rgb);
+		own_detail = own_color / max(source_light(textureLod(area_colour, vec3(0.5, 0.5, float(area)), 20.0).rgb), vec3(0.02));
+	}
+#else
 	if (own && texture_on.x > 0.5) {
 		own_color = source_light(textureGrad(albedo_texture, own_uv, own_dx, own_dy).rgb);
 		// Against its own average colour (its smallest mipmap), so it adds detail and no darkness.
 		own_detail = own_color / max(source_light(textureLod(albedo_texture, vec2(0.5), 20.0).rgb), vec3(0.02));
 	}
+#endif
 	bool peoples = is_people > 0.5;
 	vec2 wall_px = fwidth(UV2);
 	if (peoples && COLOR.a > 0.5) {
@@ -263,15 +319,21 @@ void fragment() {
 	else if (style > 7.5 && style < 8.5) {
 		// Painted in big checks, dark and light, a metre a side, a little worn.
 		vec2 square = floor(UV);
-		float px = max(own_px(own_dx, own_dy) * texture_metres, 0.0001);
+		float px = max(own_px(dFdx(UV), dFdy(UV)), 0.0001);
 		float check = mix(0.5, mod(square.x + square.y, 2.0), clamp(1.5 - px * 2.0, 0.0, 1.0));
 		ALBEDO = mix(vec3(0.02), COLOR.rgb, check) * mix(0.75, 1.0, soft_noise(UV * 1.7 + seed * 31.0));
 		emit = ALBEDO * paint_sheen * window_on;
 	} else if (style > 5.5 && style < 6.5) {
 		// A pane of glass: lit or not as a whole.
 		float lit = step(seed, lit_share);
+#ifdef BUILDING_SHEET
+		ALBEDO = source_light(glass_color);
+		METALLIC = glass_finish.x;
+		ROUGHNESS = glass_finish.y;
+#else
 		ALBEDO = mix(COLOR.rgb * 0.4, vec3(0.05, 0.06, 0.08), 0.5);
 		ROUGHNESS = 0.08;
+#endif
 		emit += source_light(warm_color) * lit * window_glow * window_on;
 	} else if (style > 20.5) {
 		float px = max(max(wall_px.x, wall_px.y), 0.0001);
@@ -511,8 +573,16 @@ void fragment() {
 			emit += metal * trim * (1.0 - grime) * metal_sheen * window_on;
 		}
 		own_left *= 1.0 - in_glass;
+#ifdef BUILDING_SHEET
+		ALBEDO = mix(ALBEDO, source_light(glass_color), in_glass);
+		METALLIC = mix(METALLIC, glass_finish.x, in_glass);
+		ROUGHNESS = mix(ROUGHNESS, glass_finish.y, in_glass);
+		// No two windows equally bright, as up and down a column of the glow map.
+		lamp *= mix(0.45, 1.0, hash12(vec2(column * 2.3, storey * 1.9) + seed * 83.0));
+#else
 		ALBEDO = mix(ALBEDO, ALBEDO * 0.35 + vec3(0.02, 0.03, 0.05), in_glass);
 		ROUGHNESS = mix(ROUGHNESS, 0.12, in_glass);
+#endif
 		emit += lamp * in_glass * lit * window_glow * window_on;
 	}
 	bool blind = peoples && style < 0.5 && COLOR.a < 0.5;
@@ -532,6 +602,18 @@ void fragment() {
 		emit += ALBEDO * (their_light.rgb + 0.35) * wash * here;
 	}
 #endif
+#ifdef BUILDING_SHEET
+	if (own_left > 0.0 && own) {
+		float tint = style > 7.5 && style < 8.5 ? 1.0 : (peoples ? their_struts.a : tint_amount);
+		ALBEDO = mix(ALBEDO, mix(own_color, ALBEDO * own_detail, tint), own_left);
+		emit *= mix(vec3(1.0), own_detail, own_left);
+		vec4 finish = textureGrad(area_finish, vec3(own_uv, float(area)), own_dx, own_dy);
+		METALLIC = mix(METALLIC, finish.a, own_left);
+		ROUGHNESS = mix(ROUGHNESS, max(finish.b, 0.04), own_left);
+		NORMAL_MAP = vec3(finish.rg, 1.0);
+		NORMAL_MAP_DEPTH = normal_strength * own_left;
+	}
+#else
 	if (own_left > 0.0 && texture_on.x > 0.5) {
 		// Painted checks keep their paint, over the texture's light and dark.
 		float tint = style > 7.5 && style < 8.5 ? 1.0 : (peoples ? their_struts.a : tint_amount);
@@ -561,6 +643,22 @@ void fragment() {
 		vec3 light = peoples ? their_light.rgb * waver(seed, their_finish.z) : source_light(warm_color);
 		emit += source_light(textureGrad(glow_texture, own_uv, own_dx, own_dy).rgb) * light * (peoples ? amount : 1.0) * glow_strength * window_on * neon * own_left;
 	}
+#endif
+#ifdef BUILDING_SHEET
+	emit *= power;
+	if (is_model > 0.5) {
+		ALBEDO = source_light(textureGrad(sheet_colour, UV, model_dx, model_dy).rgb);
+		vec4 finish = textureGrad(sheet_finish, UV, model_dx, model_dy);
+		METALLIC = finish.a;
+		ROUGHNESS = finish.b;
+		NORMAL_MAP = vec3(finish.rg, 1.0);
+		NORMAL_MAP_DEPTH = normal_strength;
+		emit = source_light(textureGrad(sheet_glow, UV, model_dx, model_dy).rgb) * model_glow;
+	}
+	ALBEDO = scene_colour(ALBEDO);
+	EMISSION = scene_colour(emit);
+#else
 	ALBEDO = scene_colour(ALBEDO);
 	EMISSION = scene_colour(emit * power);
+#endif
 }

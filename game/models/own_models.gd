@@ -90,6 +90,7 @@ static func _fit(nodOwn: Node3D, intMode: int) -> Node3D:
 	for nodSolid: Node in nodRoot.find_children("*", "CollisionObject3D", true, false):
 		(nodSolid as CollisionObject3D).collision_layer = 0
 		(nodSolid as CollisionObject3D).collision_mask = 0
+	SharedSheet.swap_all(nodRoot)
 	for strPart: String in STR_TURNED:
 		_straighten(nodRoot, strPart)
 	var nodSpare: Node3D = PlayerModels.make(intMode)
@@ -260,7 +261,7 @@ static func merge(nodModel: Node3D, matCar: Material) -> ArrayMesh:
 		for intI: int in range(nodMesh.mesh.get_surface_count()):
 			if nodMesh.mesh is ArrayMesh and (nodMesh.mesh as ArrayMesh).surface_get_primitive_type(intI) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
-			var matUsed: Material = nodMesh.material_override if nodMesh.material_override != null else nodMesh.get_active_material(intI)
+			var matUsed: Material = SharedSheet.swapped(nodMesh.material_override if nodMesh.material_override != null else nodMesh.get_active_material(intI))
 			if not dicTools.has(matUsed):
 				dicTools[matUsed] = SurfaceTool.new()
 				dicTools[matUsed].begin(Mesh.PRIMITIVE_TRIANGLES)
