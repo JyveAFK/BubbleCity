@@ -5,7 +5,7 @@ extends Node3D
 ## builds the real city on it, the way the world does; moving a slider goes back to the bare land. Saving
 ## makes a map of your own (OwnMaps): the one you started from never changes.
 ##
-## TerrainPanel is the column with the sliders. Always by day, with no fog over the bare land, so that you can see it.
+## TerrainPanel is the column with the sliders; the Compass is the game's. Always by day, with no fog over the bare land, so that you can see it.
 ## Set intMap and intSeed before changing to this scene (open does that). On the way back the title opens Change map at
 ## what take_back() gives.
 
@@ -41,6 +41,8 @@ var nodConfirm: ConfirmPopup = ConfirmPopup.new()
 ## The game's map that this one is made from (its number), as it is without the values.
 var intBase: int = 0
 var resBase: CityRegionPreset
+## What a map made from scratch has each way (MapLayout). It stays as it is here.
+var dicLayout: Dictionary[String, float] = {}
 var dicValues: Dictionary[String, float] = {}
 ## The values when last saved, or as they came.
 var dicSaved: Dictionary[String, float] = {}
@@ -77,8 +79,9 @@ func _ready() -> void:
 	CityControls.ensure()
 	intMap = OwnMaps.known(intMap)
 	intBase = OwnMaps.base_of(intMap)
-	resBase = OwnMaps.made_from(intBase, {}, "")
-	dicValues = LandValues.read(OwnMaps.made_from(intBase, OwnMaps.values_of(intMap), ""))
+	dicLayout = OwnMaps.layout_of(intMap)
+	resBase = OwnMaps.made_from(intBase, {}, "", dicLayout)
+	dicValues = LandValues.read(OwnMaps.made_from(intBase, OwnMaps.values_of(intMap), "", dicLayout))
 	dicSaved = dicValues.duplicate()
 	if WebLooks.is_on():
 		WebLooks.skip_unused()
@@ -96,18 +99,24 @@ func _ready() -> void:
 	add_child(nodOrigin)
 	nodLand.name = "Land"
 	add_child(nodLand)
-	nodLand.setup(CityLayout.new(_settings({})), resBase, nodOrigin, nodCamera)
+	nodLand.setup(CityLayout.new(_settings({})), resBase, nodOrigin, nodCamera, dicLayout)
 	nodLand.show_values(dicValues)
 	nodLand.refreshed.connect(_on_land)
 	var nodLayer: CanvasLayer = CanvasLayer.new()
 	add_child(nodLayer)
 	nodPanel.name = "Panel"
 	nodLayer.add_child(nodPanel)
-	nodPanel.setup(resBase, dicValues)
+	nodPanel.setup(resBase, dicValues, "To add them: Back, then %s, and pick Mountains for a direction." % (
+		"New map" if dicLayout.is_empty() else "Edit layout"))
 	nodPanel.changed.connect(_on_changed)
 	nodPanel.city_pressed.connect(_on_city_pressed)
 	nodPanel.save_pressed.connect(_on_save)
 	nodPanel.back_pressed.connect(_leave)
+	var nodCompass: Compass = Compass.new()
+	nodCompass.name = "Compass"
+	nodCompass.fltBeside = TerrainPanel.FLT_WIDE + 16.0
+	nodCompass.setup(nodCamera, nodOrigin)
+	nodLayer.add_child(nodCompass)
 	nodLayer.add_child(nodConfirm)
 	_show_names()
 	_look_as_land(true)
@@ -119,7 +128,7 @@ func _ready() -> void:
 func _settings(dicWith: Dictionary[String, float]) -> CitySettings:
 	var resOut: CitySettings = LandSurvey.settings_now(null)
 	resOut.intMasterSeed = intSeed
-	resOut.resRegionPreset = OwnMaps.made_from(intBase, dicWith, OwnMaps.name_of(intMap))
+	resOut.resRegionPreset = OwnMaps.made_from(intBase, dicWith, OwnMaps.name_of(intMap), dicLayout)
 	return resOut
 
 
@@ -336,13 +345,13 @@ func _exit_tree() -> void:
 
 func _show_names() -> void:
 	var bolOwn: bool = OwnMaps.is_own(intMap)
-	nodPanel.show_map(MapsMenu.region_name(intMap), intSeed, MapsMenu.region_name(intBase) if bolOwn else "")
+	nodPanel.show_map(MapsMenu.region_name(intMap), intSeed, MapsMenu.made_from_name(intMap))
 	nodPanel.show_saving(not _is_as(OwnMaps.values_of(intMap)), bolOwn, SavedGame.count_on(intMap) if bolOwn else 0)
 
 
 ## Whether the sliders are where these values, on the map this one is made from, have them.
 func _is_as(dicOther: Dictionary[String, float]) -> bool:
-	return _same(dicValues, LandValues.read(OwnMaps.made_from(intBase, dicOther, "")))
+	return _same(dicValues, LandValues.read(OwnMaps.made_from(intBase, dicOther, "", dicLayout)))
 
 
 static func _same(dicA: Dictionary[String, float], dicB: Dictionary[String, float]) -> bool:
@@ -363,7 +372,7 @@ func _on_save(bolNew: bool, strName: String) -> void:
 	for strValue: String in dicValues:
 		if not is_equal_approx(dicValues[strValue], dicWas[strValue]):
 			dicKeep[strValue] = dicValues[strValue]
-	var intSaved: int = OwnMaps.save(0 if bolNew else intMap, strName if bolNew else OwnMaps.name_of(intMap), intBase, dicKeep)
+	var intSaved: int = OwnMaps.save(0 if bolNew else intMap, strName if bolNew else OwnMaps.name_of(intMap), intBase, dicKeep, dicLayout)
 	if intSaved == 0:
 		nodPanel.say_saved("The map could not be saved.")
 		return

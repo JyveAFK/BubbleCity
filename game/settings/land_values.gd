@@ -14,7 +14,7 @@ const DIC_SLIDERS: Dictionary[String, Array] = {
 	"fltBumpHeight": ["Small bumps", 0.0, 20.0, 1.0, "Little rises on top of the hills."],
 	"fltBumpSize": ["Bump size", 200.0, 1500.0, 50.0, "How far across a small bump is."],
 	"fltHillsStartAt": ["Flat round the start", 0.0, 8000.0, 250.0, "How far from the start the hills begin."],
-	"fltMountains": ["Mountain height", 200.0, 3000.0, 50.0, "Only on maps with mountains."],
+	"fltMountains": ["Mountain height", 200.0, 3000.0, 50.0, "How high the mountains are."],
 }
 ## How far the hills take to reach their full height, if they begin some way from the start.
 const FLT_FADE: float = 1500.0

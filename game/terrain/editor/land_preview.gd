@@ -48,6 +48,8 @@ class Place:
 	var pckBand: PackedByteArray = PackedByteArray()
 	## How much of the hills is left this close to water, 0 to 1.
 	var pckShore: PackedFloat32Array = PackedFloat32Array()
+	## To be looked at again: the mountains reach further or less far out.
+	var bolStale: bool = false
 	## The mountains at the map's own height, with their ridges.
 	var pckMountain: PackedFloat32Array = PackedFloat32Array()
 	var pckIndices: PackedInt32Array = PackedInt32Array()
@@ -61,6 +63,8 @@ var objLayout: CityLayout
 var objLand: CityTerrainSettings
 var resLand: CityRegionPreset
 var fltMountainsWere: float = 0.0
+## What a map made from scratch has each way (MapLayout), or nothing.
+var dicLayout: Dictionary[String, float] = {}
 var dicValues: Dictionary[String, float] = {}
 var objNear: Place = Place.new()
 var objFar: Place = Place.new()
@@ -83,14 +87,15 @@ var _arrMade: Array = []
 
 
 ## resPreset: the map as it is without the values.
-func setup(objLayoutIn: CityLayout, resPreset: CityRegionPreset, objOriginIn: CityOrigin, nodCameraIn: Node3D) -> void:
+func setup(objLayoutIn: CityLayout, resPreset: CityRegionPreset, objOriginIn: CityOrigin, nodCameraIn: Node3D, dicLayoutIn: Dictionary[String, float]) -> void:
+	dicLayout = dicLayoutIn.duplicate()
 	objLayout = objLayoutIn
 	objOrigin = objOriginIn
 	nodCamera = nodCameraIn
 	resLand = resPreset.with_overrides({"fltRoadGradeMax": 0.0}) # The limit is done here.
 	fltMountainsWere = LandValues.mountains_of(resPreset)
 	objLand = CityTerrainSettings.new()
-	objLand.setup(CityRegion.new(resLand, objLayout.intLayoutSeed, objLayout.resSettings.arrWaterOverrides), objLayout.resSettings.intMasterSeed)
+	_set_region()
 	var matLand: ShaderMaterial = ShaderMaterial.new()
 	matLand.shader = SHD_LAND
 	var matRoad: ShaderMaterial = ShaderMaterial.new()
@@ -109,6 +114,10 @@ func setup(objLayoutIn: CityLayout, resPreset: CityRegionPreset, objOriginIn: Ci
 	nodStart.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	nodStart.hide()
 	add_child(nodStart)
+
+
+func _set_region() -> void:
+	objLand.setup(CityRegion.new(resLand, objLayout.intLayoutSeed, objLayout.resSettings.arrWaterOverrides), objLayout.resSettings.intMasterSeed)
 
 
 func show_values(dicNew: Dictionary[String, float]) -> void:
@@ -166,6 +175,7 @@ func _start() -> void:
 		for strValue: String in dicValues:
 			if strValue in resLand and strValue != "fltRoadGradeMax":
 				resLand.set(strValue, dicValues[strValue])
+		_move_mountains()
 		resLand.fltHillsFullAt = resLand.fltHillsStartAt + LandValues.FLT_FADE if resLand.fltHillsStartAt > 0.0 else 0.0
 		objLand.noiHill.frequency = 1.0 / maxf(resLand.fltHillSize, 10.0)
 		objLand.noiRipple.frequency = 1.0 / maxf(resLand.fltBumpSize, 10.0)
@@ -176,6 +186,19 @@ func _start() -> void:
 	_arrMade = []
 	_intTask = WorkerThreadPool.add_task(_make.bind(vc2Mid, bolFar, float(dicValues.get("fltRoadGradeMax", 0.08)),
 		float(dicValues.get("fltMountains", fltMountainsWere)) / maxf(fltMountainsWere, 1.0)), true, "Shape the land")
+
+
+## On a map made from scratch, higher mountains also reach further out (MapLayout), as they will on the saved map.
+func _move_mountains() -> void:
+	var fltNew: float = float(dicValues.get("fltMountains", fltMountainsWere))
+	if dicLayout.is_empty() or is_equal_approx(fltNew, fltMountainsWere):
+		return
+	dicLayout["mountain_height"] = fltNew
+	resLand = resLand.with_overrides(MapLayout.overrides(dicLayout))
+	fltMountainsWere = fltNew
+	_set_region()
+	objNear.bolStale = true
+	objFar.bolStale = true
 
 
 ## Puts what the worker made in view.
@@ -212,7 +235,7 @@ static func _mesh_of(arrArrays: Array) -> ArrayMesh:
 func _make(vc2Mid: Vector2, bolFar: bool, fltGrade: float, fltMountains: float) -> void:
 	var objPlace: Place = objFar if bolFar else objNear
 	var arrLines: Array[Array] = arrRoads
-	if objPlace.vc2Mid != vc2Mid:
+	if objPlace.vc2Mid != vc2Mid or objPlace.bolStale:
 		objPlace = _look_round(vc2Mid, INT_FAR if bolFar else INT_NEAR, FLT_FAR_STEP if bolFar else FLT_NEAR_STEP, bolFar)
 		if objPlace == null:
 			return

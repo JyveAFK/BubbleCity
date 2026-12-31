@@ -23,6 +23,8 @@ const FLT_DENSITY_SCALE: float = 2600.0
 const FLT_STYLE_SCALE: float = 1800.0
 ## The size of the neighbourhoods that share a grid angle, metres.
 const FLT_ANGLE_SCALE: float = 1600.0
+## Mountains beside the sea take this far to reach their height, metres.
+const FLT_SEA_SLOPE: float = 2000.0
 
 var resPreset: CityRegionPreset
 ## Per direction (north, south, east, west): [start, band] pairs, nearest first.
@@ -186,24 +188,36 @@ func _density(fltX: float, fltZ: float, fltR: float, fltAhead: float) -> float:
 ## fltFoothillWidth ahead of the band's start and reach the edge's fltMountainHeight a
 ## foothill width into it (more steeply when its fltMountainSteepness is high). The largest
 ## of the four directions wins. Uses the same wiggled edge as sample_packed, so foothills
-## follow the band's border.
+## follow the band's border. Where the mountains of one direction meet the sea of another they come
+## down to the shore over FLT_SEA_SLOPE, instead of ending in a wall as high as they are.
 func mountain_height(fltX: float, fltZ: float) -> float:
 	var fltBest: float = 0.0
 	var arrEdges: Array[CityRegionEdge] = resPreset.edges()
 	var fltNoise: float = resPreset.fltEdgeNoiseMetres
 	var fltNoiseScale: float = maxf(resPreset.fltEdgeNoiseScale, 10.0)
+	var fltSeaInto: float = -INF
+	var fltMountainInto: float = -INF
 	for intDir: int in range(4):
 		var resEdge: CityRegionEdge = arrEdges[intDir]
+		if resEdge.fltWaterAt > 0.0 and resEdge.fltMountainsAt <= 0.0:
+			var fltSeaD: float = fltX * ARR_DIRECTIONS[intDir].x + fltZ * ARR_DIRECTIONS[intDir].y
+			fltSeaD += noise_at(noiEdge, fltX + 7919.0 * float(intDir + 1), fltZ - 4271.0 * float(intDir + 1), fltNoiseScale) * fltNoise
+			fltSeaInto = maxf(fltSeaInto, fltSeaD - resEdge.fltWaterAt)
 		if resEdge.fltMountainsAt <= 0.0 or resEdge.fltMountainHeight <= 0.0:
 			continue
 		var vc2Dir: Vector2 = ARR_DIRECTIONS[intDir]
 		var fltD: float = fltX * vc2Dir.x + fltZ * vc2Dir.y
 		fltD += noise_at(noiEdge, fltX + 7919.0 * float(intDir + 1), fltZ - 4271.0 * float(intDir + 1), fltNoiseScale) * fltNoise
+		fltMountainInto = maxf(fltMountainInto, fltD - resEdge.fltMountainsAt)
 		var fltWidth: float = maxf(resEdge.fltFoothillWidth, 200.0)
 		var fltT: float = clampf((fltD - (resEdge.fltMountainsAt - fltWidth)) / (fltWidth * 2.0), 0.0, 1.0)
 		var fltRamp: float = fltT * fltT * (3.0 - 2.0 * fltT)
 		fltRamp = pow(fltRamp, lerpf(1.6, 0.8, resEdge.fltMountainSteepness))
 		fltBest = maxf(fltBest, fltRamp * resEdge.fltMountainHeight)
+	if fltBest > 0.0 and fltSeaInto > -INF:
+		# The sea wins where it reaches further in than the mountains, so the shore is where the two are equal.
+		var fltShore: float = maxf(-fltSeaInto, (fltMountainInto - fltSeaInto) * 0.7)
+		fltBest *= smoothstep(0.0, FLT_SEA_SLOPE, fltShore)
 	return fltBest
 
 

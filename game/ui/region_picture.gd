@@ -5,9 +5,9 @@ extends TextureRect
 ## (CityRegion), so no city has to be laid out; streets and highways are not on it. A worker thread makes it,
 ## and pictures made before are kept until the game closes.
 ##
-## Drop it in: make one, give it a custom_minimum_size and call show_region().
+## Drop it in: make one, give it a custom_minimum_size and call show_region(), or show_preset() for a map that is not saved.
 
-## How much land it shows, metres, and its size in pixels.
+## How much land it shows, metres across, and its size in pixels.
 const FLT_ACROSS: float = 26000.0
 const VC2_PIXELS: Vector2i = Vector2i(168, 112)
 const INT_KEPT: int = 60
@@ -21,6 +21,12 @@ static var dicMade: Dictionary[Vector2i, ImageTexture] = {}
 ## The region (its number, as OwnMaps has it) and seed wanted, and the ones being made.
 var vc2Wanted: Vector2i = Vector2i(-1, -1)
 var vc2Making: Vector2i = Vector2i(-1, -1)
+## A map that is not saved: its preset, and how much land to show. Its picture is not kept.
+var resLoose: CityRegionPreset
+var fltAcross: float = FLT_ACROSS
+var intLoose: int = 0
+## The last one made is of a map that is not saved.
+var bolLooseShown: bool = false
 var intTask: int = -1
 var bolStop: bool = false
 var imgMade: Image
@@ -36,11 +42,23 @@ func _init() -> void:
 
 func show_region(intPreset: int, intSeed: int) -> void:
 	vc2Wanted = Vector2i(intPreset, intSeed)
+	resLoose = null
+	fltAcross = FLT_ACROSS
+	bolLooseShown = false
 	if dicMade.has(vc2Wanted):
 		texture = dicMade[vc2Wanted]
 		queue_redraw()
 		return
 	bolStop = intTask >= 0 and vc2Making != vc2Wanted
+	set_process(true)
+
+
+## A map that is not saved, fltLand metres across. While its values change, each picture is finished before the next one starts.
+func show_preset(resPreset: CityRegionPreset, intSeed: int, fltLand: float) -> void:
+	intLoose += 1
+	vc2Wanted = Vector2i(-1 - intLoose, intSeed)
+	resLoose = resPreset
+	fltAcross = fltLand
 	set_process(true)
 
 
@@ -56,7 +74,9 @@ func _process(_fltDelta: float) -> void:
 		if not WorkerThreadPool.is_task_completed(intTask):
 			return
 		_finish()
-	if dicMade.has(vc2Wanted):
+	if vc2Making == vc2Wanted and bolLooseShown:
+		set_process(false)
+	elif dicMade.has(vc2Wanted):
 		texture = dicMade[vc2Wanted]
 		queue_redraw()
 		set_process(false)
@@ -76,10 +96,12 @@ func _start() -> void:
 	bolStop = false
 	var resSettings: CitySettings = (load(LandSurvey.STR_CITY_SETTINGS) as CitySettings).duplicate() as CitySettings
 	resSettings.intMasterSeed = vc2Making.y
-	if vc2Making.x > 0:
+	if resLoose != null:
+		resSettings.resRegionPreset = resLoose
+	elif vc2Making.x > 0:
 		resSettings.resRegionPreset = OwnMaps.preset(vc2Making.x)
 	var objRegion: CityRegion = CityRegion.new(resSettings.region_preset(), resSettings.system_seed("layout"), resSettings.arrWaterOverrides)
-	intTask = WorkerThreadPool.add_task(_make.bind(objRegion), false, "Draw a region")
+	intTask = WorkerThreadPool.add_task(_make.bind(objRegion, fltAcross), false, "Draw a region")
 
 
 func _finish() -> void:
@@ -87,16 +109,22 @@ func _finish() -> void:
 	intTask = -1
 	if bolStop or imgMade == null:
 		return
+	if vc2Making.x < 0:
+		if vc2Wanted.x < 0: # Else a saved map has been asked for since.
+			texture = ImageTexture.create_from_image(imgMade)
+			bolLooseShown = true
+			queue_redraw()
+		return
 	if dicMade.size() >= INT_KEPT:
 		dicMade.erase(dicMade.keys()[0])
 	dicMade[vc2Making] = ImageTexture.create_from_image(imgMade)
 
 
 ## On a worker thread.
-func _make(objRegion: CityRegion) -> void:
+func _make(objRegion: CityRegion, fltLand: float) -> void:
 	imgMade = null
 	var imgNew: Image = Image.create_empty(VC2_PIXELS.x, VC2_PIXELS.y, false, Image.FORMAT_RGB8)
-	var fltStep: float = FLT_ACROSS / float(VC2_PIXELS.x)
+	var fltStep: float = fltLand / float(VC2_PIXELS.x)
 	var fltLeast: float = objRegion.resPreset.fltMinCityDensity
 	for intY: int in VC2_PIXELS.y:
 		if bolStop:
@@ -115,6 +143,6 @@ func _make(objRegion: CityRegion) -> void:
 ## Where you start, and an edge.
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Ui.COL_LINE, false, 4.0)
-	if texture != null and dicMade.get(vc2Wanted) == texture:
+	if texture != null and (bolLooseShown or dicMade.get(vc2Wanted) == texture):
 		draw_circle(size * 0.5, 7.0, Color.BLACK)
 		draw_circle(size * 0.5, 5.0, Color.WHITE)

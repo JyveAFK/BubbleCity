@@ -4,6 +4,7 @@ extends Control
 ## with what you carry on with above it: the city played last. SavesMenu has all of them, by map. Without one it is Play, with the map and kind of game as they were last set.
 ## New game opens NewGameMenu, which leads to MapsMenu; Options opens the settings card. The keys are there, on its Controls tab.
 ## MapsMenu's "Edit terrain live" goes to the terrain editor (TerrainEditor), which comes back to MapsMenu.
+## Its "New map" opens NewMapMenu.
 ## Every choice is kept from launch to launch (GameSettings).
 
 signal start_pressed
@@ -14,6 +15,7 @@ const FLT_EDGE: float = 48.0
 var nodMenu: PanelContainer
 var nodNewGame: NewGameMenu
 var nodMaps: MapsMenu
+var nodNewMap: NewMapMenu
 var nodOptions: OptionsMenu
 var nodSaves: SavesMenu
 ## The cities with a saved game, the one played last first (SavedGame.list).
@@ -48,9 +50,18 @@ func _ready() -> void:
 	add_child(nodMaps)
 	nodMaps.closed.connect(_show_new_game)
 	nodMaps.used.connect(_show_new_game)
-	nodMaps.edit_pressed.connect(func(intMap: int, intSeed: int) -> void:
-		GameSettings.save_settings()
-		TerrainEditor.open(get_tree(), intMap, intSeed))
+	nodMaps.edit_pressed.connect(_edit_terrain)
+	nodMaps.new_pressed.connect(func(intMap: int, intSeed: int, bolCopy: bool) -> void:
+		_hide_cards()
+		nodNewMap.open(intMap, intSeed, bolCopy))
+	nodNewMap = NewMapMenu.new()
+	add_child(nodNewMap)
+	nodNewMap.closed.connect(func() -> void: _show_map(nodMaps.intLook, nodNewMap.intSeed))
+	nodNewMap.made.connect(func(intMap: int, intSeed: int, bolEdit: bool) -> void:
+		if bolEdit:
+			_edit_terrain(intMap, intSeed)
+		else:
+			_show_map(intMap, intSeed))
 	nodOptions = OptionsMenu.new()
 	add_child(nodOptions)
 	nodOptions.closed.connect(_show_menu)
@@ -61,8 +72,7 @@ func _ready() -> void:
 	# Back from the terrain editor.
 	var arrBack: Array[int] = TerrainEditor.take_back()
 	if not arrBack.is_empty():
-		_hide_cards()
-		nodMaps.open(arrBack[0], arrBack[1])
+		_show_map(arrBack[0], arrBack[1])
 
 
 func _make_menu() -> void:
@@ -121,7 +131,7 @@ func _put_left(nodCard: Control) -> void:
 # ---------------------------------------------------------------- one card at a time
 
 func _hide_cards() -> void:
-	for nodCard: Control in [nodMenu, nodNewGame, nodMaps, nodSaves, nodOptions] as Array[Control]:
+	for nodCard: Control in [nodMenu, nodNewGame, nodMaps, nodNewMap, nodSaves, nodOptions] as Array[Control]:
 		nodCard.hide()
 
 
@@ -139,6 +149,17 @@ func _show_menu() -> void:
 func _show_new_game() -> void:
 	_hide_cards()
 	nodNewGame.open()
+
+
+## Change map, looking at this one.
+func _show_map(intMap: int, intSeed: int) -> void:
+	_hide_cards()
+	nodMaps.open(intMap, intSeed)
+
+
+func _edit_terrain(intMap: int, intSeed: int) -> void:
+	GameSettings.save_settings()
+	TerrainEditor.open(get_tree(), intMap, intSeed)
 
 
 ## Carries on in one of the saved cities.
@@ -160,6 +181,8 @@ func _unhandled_input(evInput: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if nodMaps.visible:
 		nodMaps.closed.emit()
+	elif nodNewMap.visible:
+		nodNewMap.leave()
 	elif nodNewGame.visible:
 		nodNewGame.closed.emit()
 	elif nodSaves.visible:

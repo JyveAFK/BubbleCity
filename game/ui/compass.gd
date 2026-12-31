@@ -19,6 +19,8 @@ const STR_POINTS: Array[String] = ["N", "E", "S", "W"]
 ## The same points as map directions (x east, y south).
 const VC2_POINTS: Array[Vector2] = [Vector2(0.0, -1.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(-1.0, 0.0)]
 
+## Set before adding it: more room on the right, for something that stands there.
+var fltBeside: float = 0.0
 var nodCamera: Node3D
 var nodOrigin: CityOrigin
 ## The way the camera faces, clockwise from north, radians.
@@ -31,8 +33,8 @@ var strDistance: String = ""
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	offset_left = -FLT_MARGIN - FLT_RADIUS * 2.0
-	offset_right = -FLT_MARGIN
+	offset_left = -fltBeside - FLT_MARGIN - FLT_RADIUS * 2.0
+	offset_right = -fltBeside - FLT_MARGIN
 	offset_top = FLT_MARGIN
 	offset_bottom = FLT_MARGIN + FLT_RADIUS * 2.0 + FLT_TEXT_HEIGHT
 
