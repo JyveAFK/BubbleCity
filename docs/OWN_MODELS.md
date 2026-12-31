@@ -351,6 +351,10 @@ red or yellow panel, and anything that should never change somewhere else. It is
 
 Which areas take paint is **Dic Paint** in `sheet_layout.tres`: add, move or remove areas there (at most 16). **Flt Paint** is how strongly, 0 for off.
 
+**The game's own vehicles**, on the ground and in the air, are painted from the sheet too: the red panels in each one's paint and stripes, the steel sheet for metal,
+the tyres' tread, and the windows' glass. In `sheet_layout.tres`, under **The game's own vehicles**, you can pick other areas, their size on cars and on giant craft, and
+how metallic they are. Lights, the rider, the pizza box and cloth stay as they were.
+
 **What is where** on the sheet is in `game/world/materials/sheet_layout.tres` (click it, and see the Inspector): the areas that repeat, how many metres each covers,
 which ones walls, roofs, trim, metal and struts get, where the glass is, and which glowing blocks light the windows. Places are in pixels of a 4096 picture.
 
