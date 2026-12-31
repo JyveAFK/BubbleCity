@@ -102,6 +102,15 @@ uniform float normal_strength : hint_range(0.0, 4.0) = 1.0;
 uniform float tint_amount : hint_range(0.0, 1.0) = 0.6;
 varying flat int area;
 varying flat float is_model;
+// Your vehicles' paint: the areas of the sheet that take it (from, to, by UV) and the colour each has, as light.
+uniform vec4 paint_areas[16];
+uniform vec3 paint_colours[16];
+uniform int paint_count = 0;
+uniform float paint_amount : hint_range(0.0, 1.0) = 1.0;
+// The traffic's paints (TrafficDraw.paints).
+uniform vec3 paints[16] : source_color;
+// This one's paint, as light, and 1 if it has any.
+varying flat vec4 paint;
 #else
 group_uniforms Textures;
 // Tiling textures with mipmaps, laid on by UV1 with no triplanar.
@@ -200,6 +209,29 @@ float own_px(vec2 dx, vec2 dy) {
 	return max(max(abs(dx.x), abs(dy.x)), max(abs(dx.y), abs(dy.y)));
 }
 
+#ifdef BUILDING_SHEET
+// A colour of the sheet, at uv, in a vehicle's paint. In an area that takes it, what is the area's own colour is changed for the paint, as light or
+// dark as it was; what is mixed in or on top (rivets, gaps, vents) stays.
+vec3 painted(vec3 was, vec2 uv) {
+	vec2 at = fract(uv);
+	for (int i = 0; i < paint_count; i++) {
+		if (at.x < paint_areas[i].x || at.y < paint_areas[i].y || at.x > paint_areas[i].z || at.y > paint_areas[i].w) {
+			continue;
+		}
+		vec3 own = paint_colours[i];
+		vec3 own_hue = own - vec3(dot(own, vec3(1.0 / 3.0)));
+		vec3 hue = was - vec3(dot(was, vec3(1.0 / 3.0)));
+		float size = max(dot(own_hue, own_hue), 0.0001);
+		float share = max(dot(hue, own_hue) / size, 0.0);
+		// Another colour altogether is no paint.
+		vec3 other = hue - own_hue * share;
+		share *= (1.0 - smoothstep(0.04, 0.16, dot(other, other) / size)) * paint.a * paint_amount;
+		return max(was + (paint.rgb - own) * share, vec3(0.0));
+	}
+	return was;
+}
+#endif
+
 void vertex() {
 	// The chunk's own frame (chunks are never turned), unlike NORMAL in fragment(), which is
 	// in view space.
@@ -226,6 +258,19 @@ void vertex() {
 #ifdef BUILDING_SHEET
 	// A mesh without the buildings' data is a model of yours. A building's number is never 0 (CityMeshBuilder.arrays_building).
 	is_model = info.x < 0.5 && info.y < 0.5 ? 1.0 : 0.0;
+	// The colour says which paint (SharedSheet): an alpha of 0 is a paint of its own, as in traffic.gdshader; black takes none;
+	// else it is the car's in the traffic, or the copy's own colour (parked cars). A mesh without colours is white, and takes none.
+	// It is not an instance uniform: the web has room for few, and every building would use one.
+	paint = vec4(COLOR.rgb, 1.0);
+	if (COLOR.a < 0.5) {
+		paint.rgb = mix(pow((COLOR.rgb + vec3(0.055)) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
+	} else if (max(COLOR.r, max(COLOR.g, COLOR.b)) < 0.001) {
+		paint.a = 0.0;
+	} else if (INSTANCE_CUSTOM.z > 0.0) {
+		paint.rgb = source_light(paints[int(INSTANCE_CUSTOM.x + 0.5)]);
+	} else if (min(COLOR.r, min(COLOR.g, COLOR.b)) > 0.999) {
+		paint.a = 0.0;
+	}
 	int kind = int(part + 0.5);
 	made_of = kind == 2 ? 1 : (kind == 6 ? 2 : 0);
 	area = part_areas[kind];
@@ -647,7 +692,7 @@ void fragment() {
 #ifdef BUILDING_SHEET
 	emit *= power;
 	if (is_model > 0.5) {
-		ALBEDO = source_light(textureGrad(sheet_colour, UV, model_dx, model_dy).rgb);
+		ALBEDO = painted(source_light(textureGrad(sheet_colour, UV, model_dx, model_dy).rgb), UV);
 		vec4 finish = textureGrad(sheet_finish, UV, model_dx, model_dy);
 		METALLIC = finish.a;
 		ROUGHNESS = finish.b;

@@ -1484,6 +1484,10 @@ where, on the buildings the city already has; new building shapes come later.
   areas are layers of a `Texture2DArray`. Both renderers have it. Models use the whole picture.
 - **Telling a model from a building**: only buildings carry CUSTOM0. The seed in it is never 0, so a mesh with none is a model.
 - **Fewer pictures**: normal x and y, roughness and metal are one picture, as a browser allows only so many in a material.
+- **Paint on vehicles** (2026-12-31): in the areas listed in `SheetLayout.dicPaint`, the shader swaps the area's most common colour for the paint, by how much
+  of it is in each spot, so rivets and gaps stay and edges stay smooth. The paint comes by vertex colour (`SharedSheet.let_paint`, `paint`, `KitColours`): a paint of
+  its own, or none, or the copy's (the number in the traffic's custom data, or a parked car's colour). Not an instance uniform: the web has room for
+  few of those, and every building with the material would take one.
 - **Windows** stay drawn by the shader: glass from one spot of the sheet, light from the columns of the glow map, each window at its own brightness.
 
 ### Peoples (as built, part 2b: elves, high elves, dark elves, the undead)

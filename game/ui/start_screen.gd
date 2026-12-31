@@ -262,7 +262,7 @@ func _refresh() -> void:
 func _name_paint(bolMine: bool) -> void:
 	var intFrom: int = objKit.giver(intShown)
 	nodPaint.visible = bolMine and intFrom >= 0 and not CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets \
-		and not ModelOverride.has_override(OwnModels.player_id(intShown))
+		and (OwnModels.takes_paint(intShown) or not ModelOverride.has_override(OwnModels.player_id(intShown)))
 	if not nodPaint.visible:
 		return
 	var arrCan: Array[int] = objKit.paints(intShown)
@@ -275,6 +275,10 @@ func _name_paint(bolMine: bool) -> void:
 		nodPaint.text = "%sRepaint it: once the %s trust you%s" % [STR_NOT_PICKED, " and the ".join(arrWho), " too" if arrWho.size() == 1 else ""]
 		return
 	var intNow: int = objKit.livery(intShown)
+	if OwnModels.takes_paint(intShown): # Your own model has no stripes or patterns, only the paint.
+		nodPaint.text = "%sPaint %d of %d:  %s, %s" % [STR_NOT_PICKED, arrCan.find(intNow) + 1, arrCan.size(), CityFactions.STR_NAMES[intNow],
+			KitColours.words(TrinketLooks.ARR_CLOTH[intNow]).get_slice(",", 0).to_lower()]
+		return
 	nodPaint.text = "%sPaint %d of %d:  %s, %s" % [STR_NOT_PICKED, arrCan.find(intNow) + 1, arrCan.size(), CityFactions.STR_NAMES[intNow],
 		CarStripes.STR_SHAPES[CarStripes.of_faction(intNow)] if PlayerVehicles.has(intShown) else TrinketLooks.STR_PATTERNS[intNow]]
 

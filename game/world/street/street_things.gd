@@ -124,11 +124,11 @@ func _make_next() -> void:
 
 ## Your model for a kind, or null. A parked car without one of its own looks like your car of that kind in the traffic.
 static func own_mesh(strKind: String) -> Mesh:
-	var mshOwn: Mesh = OwnModels.mesh(StreetKinds.model_id(strKind))
+	var mshOwn: Mesh = OwnModels.mesh(StreetKinds.model_id(strKind), null, StreetKinds.PARKED.values().has(strKind))
 	if mshOwn == null:
 		for intKind: int in StreetKinds.PARKED:
 			if StreetKinds.PARKED[intKind] == strKind:
-				mshOwn = OwnModels.mesh(OwnModels.traffic_id(intKind))
+				mshOwn = OwnModels.mesh(OwnModels.traffic_id(intKind), null, true)
 	return mshOwn
 
 

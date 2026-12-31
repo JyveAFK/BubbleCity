@@ -71,3 +71,11 @@ vc2Office = Vector2(390, 3696)
 vc2NeonA = Vector2(220, 3696)
 vc2NeonB = Vector2(288, 3696)
 vc2Stained = Vector2(186, 3696)
+dicPaint = Dictionary[String, Rect2]({
+"red panels": Rect2(0, 396, 1940, 644),
+"yellow panels": Rect2(1940, 396, 968, 644),
+"plain red": Rect2(2916, 392, 350, 648),
+"red behind the vents": Rect2(950, 1040, 1012, 1008),
+"yellow squares": Rect2(2736, 1722, 422, 210),
+"red squares": Rect2(2736, 1932, 840, 206)
+})

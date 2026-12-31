@@ -20,6 +20,9 @@ const SHD_SHEET: Shader = preload("res://game/world/building_sheet.gdshader")
 const DIC_WORDS: Dictionary[String, Array] = {"normal": ["normal"], "rough": ["rough"], "metal": ["metal"], "glow": ["emissi", "glow"],
 	"colour": ["colour", "color", "albedo", "diffuse", "basecol"]}
 const COL_FLAT: Color = Color(0.5, 0.5, 1.0)
+## For paint(): the sheet's own colours.
+const COL_NO_PAINT: Color = Color(0.0, 0.0, 0.0, 0.0)
+const COL_UNKNOWN: Color = Color(-1.0, -1.0, -1.0, -1.0)
 
 ## True while the buildings are drawn with it, from the start of a world to the next. Workers read it.
 static var bolOn: bool = false
@@ -97,6 +100,126 @@ static func swap_all(nodModel: Node3D) -> void:
 			var matWas: Material = nodMesh.get_active_material(intI)
 			if swapped(matWas) != matWas:
 				nodMesh.set_surface_override_material(intI, matSheet)
+	paint(nodModel, COL_NO_PAINT)
+
+
+## Whether any of a model is painted from the sheet, or would be.
+static func is_on(nodModel: Node3D) -> bool:
+	for nodEach: Node in nodModel.find_children("*", "MeshInstance3D", true, false) + [nodModel]:
+		var nodMesh: MeshInstance3D = nodEach as MeshInstance3D
+		if nodMesh == null or nodMesh.mesh == null:
+			continue
+		for intI: int in range(nodMesh.mesh.get_surface_count()):
+			var matUsed: Material = nodMesh.get_active_material(intI)
+			if is_sheet(matUsed) or (matUsed != null and OwnModels.letters_of(matUsed) == STR_MATERIAL):
+				return true
+	return false
+
+
+# ---------------------------------------------------------------- paint
+
+## Lets the shared surfaces of a mesh for a MultiMesh take paint, or not: each copy's then comes from the traffic's paints or the copy's colour
+## (building.gdshaderinc). One of its own is put in by KitColours.
+static func let_paint(mshOf: ArrayMesh, bolLet: bool) -> ArrayMesh:
+	for intI: int in range(mshOf.get_surface_count()):
+		if is_sheet(mshOf.surface_get_material(intI)):
+			return _coloured(mshOf, [intI], Color.WHITE if bolLet else Color.BLACK)
+	return mshOf
+
+
+## A copy of a mesh with these surfaces, and any others on the sheet, all in one vertex colour.
+static func _coloured(mshOf: Mesh, arrWhich: Array[int], colAll: Color) -> ArrayMesh:
+	var mshOut: ArrayMesh = ArrayMesh.new()
+	var mshArrays: ArrayMesh = mshOf as ArrayMesh
+	if mshArrays != null:
+		mshOut.blend_shape_mode = mshArrays.blend_shape_mode
+		for intShape: int in range(mshArrays.get_blend_shape_count()):
+			mshOut.add_blend_shape(mshArrays.get_blend_shape_name(intShape))
+	for intI: int in range(mshOf.get_surface_count()):
+		var arrData: Array = mshOf.surface_get_arrays(intI)
+		if arrWhich.has(intI) or is_sheet(mshOf.surface_get_material(intI)):
+			var pckColours: PackedColorArray = PackedColorArray()
+			pckColours.resize((arrData[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+			pckColours.fill(colAll)
+			arrData[Mesh.ARRAY_COLOR] = pckColours
+		var intFlags: int = 0
+		var intPrimitive: Mesh.PrimitiveType = Mesh.PRIMITIVE_TRIANGLES
+		if mshArrays != null:
+			intFlags = mshArrays.surface_get_format(intI) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+			intPrimitive = mshArrays.surface_get_primitive_type(intI)
+		mshOut.add_surface_from_arrays(intPrimitive, arrData, mshOf.surface_get_blend_shape_arrays(intI), {}, intFlags)
+		mshOut.surface_set_material(intI, mshOf.surface_get_material(intI))
+	return mshOut
+
+
+static func is_sheet(matIn: Material) -> bool:
+	return matIn != null and matIn == matSheet
+
+
+## Paints a model kept as it is (swap_all), or takes its paint off for COL_NO_PAINT. The paint is in its meshes' colours, so those
+## painted get copies of their own.
+static func paint(nodModel: Node3D, colPaint: Color) -> void:
+	var colAll: Color = Color(colPaint, 0.0) if colPaint != COL_NO_PAINT else Color.BLACK
+	for nodEach: Node in nodModel.find_children("*", "MeshInstance3D", true, false) + [nodModel]:
+		var nodMesh: MeshInstance3D = nodEach as MeshInstance3D
+		if nodMesh == null or nodMesh.mesh == null:
+			continue
+		var arrWhich: Array[int] = []
+		var bolChange: bool = colPaint != COL_NO_PAINT
+		for intI: int in range(nodMesh.mesh.get_surface_count()):
+			if is_sheet(nodMesh.get_active_material(intI)):
+				arrWhich.append(intI)
+				# Colours it came with would count as paint.
+				var mshArrays: ArrayMesh = nodMesh.mesh as ArrayMesh
+				bolChange = bolChange or (mshArrays != null and mshArrays.surface_get_format(intI) & Mesh.ARRAY_FORMAT_COLOR != 0)
+		if arrWhich.is_empty() or not bolChange or nodMesh.get_meta("paint", COL_UNKNOWN) == colAll:
+			continue
+		nodMesh.mesh = _coloured(nodMesh.mesh, arrWhich, colAll)
+		nodMesh.set_meta("paint", colAll)
+		for intI: int in arrWhich:
+			nodMesh.set_surface_override_material(intI, matSheet)
+
+
+## Paints your own model of a vehicle in the colour of the faction it is in (CityFactions.Faction), or for -1 its colour in sheet_layout.tres.
+static func wear(nodModel: Node3D, intMode: int, intFaction: int) -> void:
+	if resLayout != null:
+		paint(nodModel, TrinketLooks.ARR_CLOTH[intFaction] if intFaction >= 0 else resLayout.dicVehicles.get(intMode, COL_NO_PAINT))
+
+
+## Where on the sheet the paint goes, and the colour that is there now.
+static func _set_paint(imgColour: Image) -> void:
+	var pckAreas: PackedVector4Array = PackedVector4Array()
+	var pckColours: PackedVector3Array = PackedVector3Array()
+	for strName: String in resLayout.dicPaint:
+		if pckAreas.size() >= SheetLayout.INT_PAINT:
+			break
+		var rctArea: Rect2 = resLayout.dicPaint[strName]
+		var colMost: Color = _most(_cut(imgColour, rctArea, 64)).srgb_to_linear()
+		pckAreas.append(Vector4(rctArea.position.x, rctArea.position.y, rctArea.end.x, rctArea.end.y) / float(resLayout.intPictureSize))
+		pckColours.append(Vector3(colMost.r, colMost.g, colMost.b))
+	matSheet.set_shader_parameter("paint_count", pckAreas.size())
+	pckAreas.resize(SheetLayout.INT_PAINT)
+	pckColours.resize(SheetLayout.INT_PAINT)
+	matSheet.set_shader_parameter("paint_areas", pckAreas)
+	matSheet.set_shader_parameter("paint_colours", pckColours)
+	matSheet.set_shader_parameter("paint_amount", resLayout.fltPaint)
+	matSheet.set_shader_parameter("paints", TrafficDraw.paints())
+
+
+## The colour there is most of in a picture: the middle of all that are close to it.
+static func _most(imgFrom: Image) -> Color:
+	var dicSums: Dictionary[Vector3i, Color] = {}
+	var dicCounts: Dictionary[Vector3i, int] = {}
+	var vc3iMost: Vector3i = Vector3i.ZERO
+	for intY: int in range(imgFrom.get_height()):
+		for intX: int in range(imgFrom.get_width()):
+			var colAt: Color = imgFrom.get_pixel(intX, intY)
+			var vc3iKey: Vector3i = Vector3i(Vector3(colAt.r, colAt.g, colAt.b) * 7.99)
+			dicSums[vc3iKey] = dicSums.get(vc3iKey, Color(0.0, 0.0, 0.0, 0.0)) + colAt
+			dicCounts[vc3iKey] = dicCounts.get(vc3iKey, 0) + 1
+			if dicCounts[vc3iKey] > dicCounts.get(vc3iMost, 0):
+				vc3iMost = vc3iKey
+	return dicSums[vc3iMost] / float(dicCounts[vc3iMost])
 
 
 # ---------------------------------------------------------------- the pictures
@@ -149,6 +272,7 @@ static func _show(intSet: int) -> bool:
 	if dicSheet.has("glow"):
 		_set_lights(imgGlow)
 	if bolModels:
+		_set_paint(imgColour)
 		var rctGlass: Rect2 = resLayout.rctGlass
 		var imgFinish: Image = _joined(_sized(imgNormal, intWhole), _sized(imgRough, intWhole), _sized(imgMetal, intWhole))
 		var fltScale: float = float(intWhole) / float(resLayout.intPictureSize)

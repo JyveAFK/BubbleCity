@@ -339,6 +339,18 @@ the folder, so they never go to GitHub:
 **Your models**: name the material `Shared Sheet` in Blender, with the UVs on the sheet as usual. The game swaps it for the shared one, glow and all.
 Other materials stay as they are, and so does this one when there is no sheet, or it is off.
 
+**Paint on your vehicles**: on a vehicle, the red and yellow panels take the vehicle's paint. Only the panel's own colour changes, as light or dark as it was, so
+its gaps, rivets and vents keep theirs, and so does everything on other parts of the sheet: windows, tyres, lights, bare metal, signs. Lay the bodywork's UVs on a
+red or yellow panel, and anything that should never change somewhere else. It is still the one material.
+
+- **Traffic** (`traffic/...`) and **parked cars**: each car's own paint, as for the game's own.
+- **Parts of the vehicle kit** (`kit/...`): the paint picked in the vehicle editor, or the traffic's.
+- **The ones you ride or drive** (`player/...`): the sheet's own colours, unless you give the vehicle one in **Dic Vehicles** in `sheet_layout.tres`. Repainting it at the
+  start of a shift puts it in the faction's colour. There are no stripes on it.
+- Everything else (street things, the person) keeps the sheet's colours.
+
+Which areas take paint is **Dic Paint** in `sheet_layout.tres`: add, move or remove areas there (at most 16). **Flt Paint** is how strongly, 0 for off.
+
 **What is where** on the sheet is in `game/world/materials/sheet_layout.tres` (click it, and see the Inspector): the areas that repeat, how many metres each covers,
 which ones walls, roofs, trim, metal and struts get, where the glass is, and which glowing blocks light the windows. Places are in pixels of a 4096 picture.
 
