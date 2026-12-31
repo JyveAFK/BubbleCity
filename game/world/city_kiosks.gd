@@ -35,6 +35,8 @@ class Shop:
 	## Where steam comes out, and how high over its floor. Set by CityKioskMesh, with the level of the floor.
 	var pckVents: PackedVector3Array = PackedVector3Array()
 	var fltLevel: float = 0.0
+	## Built this much higher on a steep street, so its roof is clear of the ground at the uphill end. Set by CityKioskMesh.
+	var fltHigher: float = 0.0
 
 	func front() -> float:
 		return vc2Left.distance_to(vc2Right)
@@ -47,7 +49,7 @@ class Shop:
 		return (vc2Left + vc2Right) * 0.5 + (vc2Right - vc2Left).normalized() * fltAlong + way_out() * fltFar
 
 	func height() -> float:
-		return ARR_HEIGHT[intKind]
+		return ARR_HEIGHT[intKind] + fltHigher
 
 	func roll(intSalt: int) -> float:
 		return CitySettings.rand01([intSeed, 850, intSalt])

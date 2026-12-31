@@ -17,6 +17,7 @@ extends SceneTree
 ##
 ## godot --headless --path . -s tools/check_highways.gd -- --seed=55305 --preset=2 --at=0,0
 ##   [--country=0] [--interchanges=1] [--ramps=1] [--routes=0] [--left] [--walls] [--no-highways] [--old-walls] [--sea] [--gates=2] [--ends=1] [--passes=2]
+##   [--hills=80,700,0.2] (hill height and size, metres, and the steepest road, instead of the preset's)
 ## Prints each failure with its world position, and a count; the exit code is 1 if any failed.
 
 const FLT_STEP: float = 2.0
@@ -68,7 +69,7 @@ func _run() -> void:
 		if strArg.begins_with("--seed="):
 			resSettings.intMasterSeed = strArg.trim_prefix("--seed=").to_int()
 		elif strArg.begins_with("--preset="):
-			resSettings.resRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[maxi(strArg.trim_prefix("--preset=").to_int(), 1)]) as CityRegionPreset
+			resSettings.resRegionPreset = OwnMaps.preset(maxi(strArg.trim_prefix("--preset=").to_int(), 1))
 		elif strArg.begins_with("--at="):
 			var arrV: PackedStringArray = strArg.trim_prefix("--at=").split(",")
 			fltX = arrV[0].to_float()
@@ -99,6 +100,10 @@ func _run() -> void:
 			resSettings.bolSeaWall = true
 		elif strArg == "--left":
 			resSettings.bolDriveOnLeft = true
+		elif strArg.begins_with("--hills="):
+			var arrHills: PackedStringArray = strArg.trim_prefix("--hills=").split(",")
+			resSettings.dicRegionOverrides.merge({"fltHillHeight": arrHills[0].to_float(), "fltHillSize": arrHills[1].to_float(),
+				"fltRoadGradeMax": arrHills[2].to_float()}, true)
 	objLayout = CityLayout.new(resSettings)
 	CityGen.objLayout = objLayout
 	CityGen.setup_terrain(objLayout, resSettings.intMasterSeed)
@@ -563,6 +568,11 @@ func _drive_fault(pckPath: PackedVector2Array, fltTop: float, bolStreet: bool, f
 	if is_nan(fltTop):
 		fltY = CityGen.ground_height(float(vc2iBase.x) * objLayout.fltCell + pckEven[0].x, float(vc2iBase.y) * objLayout.fltCell + pckEven[0].y)
 	var pckY: PackedFloat32Array = PackedFloat32Array()
+	# A street straight up two sides of a hill at once is steeper than either; with steep streets a ramp's foot bends more where it meets one.
+	var fltHill: float = objLayout.objRegion.resPreset.fltRoadGradeMax
+	var fltJump: float = maxf(FLT_JUMP, maxf(fltSteepest, fltHill * sqrt(2.0)) * FLT_STEP * 1.2)
+	if fltHill > CityMeshBuilder.FLT_STEEP:
+		fltBump = maxf(fltBump, fltHill * 0.8)
 	# Streets are measured over the hills they lie on, so only what sticks up or gapes counts.
 	var fltLift: float = 0.0
 	var fltLiftWas: float = 0.0
@@ -581,7 +591,7 @@ func _drive_fault(pckPath: PackedVector2Array, fltTop: float, bolStreet: bool, f
 		var fltBend: float = fltNow - fltY - (pckY[intK - 1] - pckY[intK - 2] if intK > 1 else fltNow - fltY)
 		if intK == 0 or (intK == 1 and not bolStreet):
 			fltLiftWas = fltLift
-		if intK > 0 and (absf(fltNow - fltY) > maxf(FLT_JUMP, fltSteepest * FLT_STEP * 1.2) or (absf(fltLift - fltLiftWas) > fltBump and absf(fltBend) > fltBump * 0.8)):
+		if intK > 0 and (absf(fltNow - fltY) > fltJump or (absf(fltLift - fltLiftWas) > fltBump and absf(fltBend) > fltBump * 0.8)):
 			return "a %.2f m step at %s (height %.1f, %d m along)" % [fltLift - fltLiftWas, _name(vc2P), fltY, roundi(float(intK) * FLT_STEP)]
 		fltY = fltNow
 		fltLiftWas = fltLift

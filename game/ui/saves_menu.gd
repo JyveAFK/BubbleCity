@@ -27,6 +27,7 @@ var intLook: int = 0
 var strNaming: String = ""
 var dicMaps: Dictionary[int, Button] = {}
 var dicCounts: Dictionary[int, Label] = {}
+var nodMaps: VBoxContainer
 var nodMapName: Label
 var nodAbout: Label
 var nodRows: VBoxContainer
@@ -55,11 +56,9 @@ func _ready() -> void:
 	nodSides.add_theme_constant_override("separation", 28)
 	nodSides.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nodColumn.add_child(nodSides)
-	var nodMaps: VBoxContainer = _make_scroll(nodSides, 10)
+	nodMaps = _make_scroll(nodSides, 10)
 	(nodMaps.get_parent().get_parent() as Control).custom_minimum_size.x = FLT_MAPS
-	var objGroup: ButtonGroup = ButtonGroup.new()
-	for intPreset: int in MapsMenu.listed():
-		nodMaps.add_child(_make_map(intPreset, objGroup))
+	_fill_maps()
 	var nodRight: VBoxContainer = VBoxContainer.new()
 	nodRight.add_theme_constant_override("separation", 6)
 	nodRight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -93,6 +92,18 @@ func _make_scroll(nodInto: Control, intGap: int) -> VBoxContainer:
 	return nodList
 
 
+## Again when your own maps (OwnMaps) have changed.
+func _fill_maps() -> void:
+	for nodOld: Node in nodMaps.get_children():
+		nodMaps.remove_child(nodOld)
+		nodOld.queue_free()
+	dicMaps.clear()
+	dicCounts.clear()
+	var objGroup: ButtonGroup = ButtonGroup.new()
+	for intPreset: int in MapsMenu.listed():
+		nodMaps.add_child(_make_map(intPreset, objGroup))
+
+
 func _make_map(intPreset: int, objGroup: ButtonGroup) -> Button:
 	var nodMap: Button = Ui.side_button("", _look_at.bind(intPreset), 88.0)
 	nodMap.toggle_mode = true
@@ -116,6 +127,8 @@ func _make_map(intPreset: int, objGroup: ButtonGroup) -> Button:
 func open() -> void:
 	arrSaved = SavedGame.list()
 	strNaming = ""
+	if MapsMenu.listed() != dicMaps.keys():
+		_fill_maps()
 	if not arrSaved.is_empty():
 		intLook = MapsMenu.shown_preset(int(arrSaved[0]["region_preset"]))
 	elif not dicMaps.has(intLook):

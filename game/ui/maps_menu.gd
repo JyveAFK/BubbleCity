@@ -2,18 +2,21 @@ class_name MapsMenu
 extends PanelContainer
 ## The card behind "Change map" on the title's New game screen: the regions with a picture of each, and for the
 ## one looked at a bigger picture and its city number (the seed). Only "Use this map" changes anything, so looking
-## round never sets off a search for its airports (LandSurvey).
+## round never sets off a search for its airports (LandSurvey). "Edit terrain live" opens the terrain editor
+## (TerrainEditor) on the one looked at; the maps you save there (OwnMaps) are on the list too, and can be deleted here.
 ##
 ## Drop it in: make one, call open() and listen for closed and used. The names come from
 ## CityRegionPreset.STR_PRESET_NAMES, so a new region there shows here by itself.
 
 signal closed
 signal used
+## Edit the terrain of this map in this city.
+signal edit_pressed(intMap: int, intSeed: int)
 
 const VC2_CARD: Vector2 = Vector2(1504.0, 804.0)
 ## The list's pictures, and the big one.
 const VC2_SMALL: Vector2 = Vector2(150.0, 100.0)
-const FLT_BIG: float = 330.0
+const FLT_BIG: float = 250.0
 
 var intLook: int = 0
 var dicRows: Dictionary[int, Button] = {}
@@ -26,6 +29,9 @@ var nodName: Label
 var nodSaved: Label
 var nodSeed: SpinBox
 var nodPrevious: Button
+var nodGrid: GridContainer
+var nodDelete: Button
+var nodConfirm: ConfirmPopup
 
 
 func _ready() -> void:
@@ -51,6 +57,9 @@ func _ready() -> void:
 	nodColumn.add_child(nodSides)
 	_make_list(nodSides)
 	_make_look(nodSides)
+	nodConfirm = ConfirmPopup.new()
+	nodConfirm.top_level = true # Over the whole screen, not laid out in this card.
+	add_child(nodConfirm)
 
 
 func _make_list(nodSides: HBoxContainer) -> void:
@@ -65,11 +74,22 @@ func _make_list(nodSides: HBoxContainer) -> void:
 	for strSide: String in ["left", "right", "top", "bottom"] as Array[String]:
 		nodMargin.add_theme_constant_override("margin_" + strSide, 8)
 	nodScroll.add_child(nodMargin)
-	var nodGrid: GridContainer = GridContainer.new()
+	nodGrid = GridContainer.new()
 	nodGrid.columns = 2
 	nodGrid.add_theme_constant_override("h_separation", 16)
 	nodGrid.add_theme_constant_override("v_separation", 16)
 	nodMargin.add_child(nodGrid)
+	_fill_list()
+
+
+## Again when your own maps have changed.
+func _fill_list() -> void:
+	for nodOld: Node in nodGrid.get_children():
+		nodGrid.remove_child(nodOld)
+		nodOld.queue_free()
+	dicRows.clear()
+	dicTags.clear()
+	dicPictures.clear()
 	var objGroup: ButtonGroup = ButtonGroup.new()
 	for intPreset: int in listed():
 		nodGrid.add_child(_make_row(intPreset, objGroup))
@@ -143,21 +163,38 @@ func _make_look(nodSides: HBoxContainer) -> void:
 	var nodSpace: Control = Control.new()
 	nodSpace.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nodColumn.add_child(nodSpace)
+	var nodEdits: HBoxContainer = HBoxContainer.new()
+	nodEdits.add_theme_constant_override("separation", 12)
+	nodColumn.add_child(nodEdits)
+	nodEdits.add_child(Ui.side_button("Edit terrain live", func() -> void:
+		nodSeed.apply()
+		edit_pressed.emit(intLook, int(nodSeed.value)), 54.0))
+	nodDelete = Ui.side_button("Delete map", _ask_delete, 54.0)
+	nodEdits.add_child(nodDelete)
 	nodColumn.add_child(Ui.main_button("Use this map", _use, 66.0))
 
 
-## Shows it with the map picked now.
-func open() -> void:
-	intLook = shown_preset(GameSettings.intRegionPreset)
-	nodBack.text = "Back, keep %s" % region_name(intLook)
+## Shows it with the map picked now, or looking at another one and its city number.
+func open(intMap: int = -1, intSeed: int = -1) -> void:
+	if listed() != dicRows.keys():
+		_fill_list()
+	intLook = shown_preset(GameSettings.intRegionPreset if intMap < 0 else intMap)
+	nodBack.text = "Back, keep %s" % region_name(GameSettings.intRegionPreset)
 	nodPrevious.visible = GameSettings.intPreviousSeed >= 0
 	nodPrevious.tooltip_text = "The city number before this one: %d" % GameSettings.intPreviousSeed
-	nodSeed.set_value_no_signal(GameSettings.intCitySeed)
+	nodSeed.set_value_no_signal(GameSettings.intCitySeed if intSeed < 0 else intSeed)
 	show()
 	for intPreset: int in dicPictures:
 		dicPictures[intPreset].show_region(intPreset, GameSettings.intCitySeed)
 	_show_look()
-	dicRows[intLook].grab_focus.call_deferred()
+	_focus_look()
+
+
+## A frame later: until the rows are laid out, the list would not scroll far enough.
+func _focus_look() -> void:
+	await get_tree().process_frame
+	if is_visible_in_tree():
+		dicRows[intLook].grab_focus()
 
 
 func _look_at(intPreset: int) -> void:
@@ -170,9 +207,27 @@ func _show_look() -> void:
 	nodName.text = "%s, city number %d" % [region_name(intLook), int(nodSeed.value)]
 	var dicSave: Dictionary = SavedGame.night(intLook, int(nodSeed.value))
 	nodSaved.text = "No saved game in this city" if dicSave.is_empty() else "Saved game here: night %d, %d credits" % [int(dicSave["night"]) + 1, int(dicSave["credits"])]
+	nodDelete.visible = OwnMaps.is_own(intLook)
 	for intPreset: int in dicRows:
 		dicRows[intPreset].set_pressed_no_signal(intPreset == intLook)
 		dicTags[intPreset].text = "In use now" if intPreset == shown_preset(GameSettings.intRegionPreset) else ""
+
+
+## A map of yours goes for good, unless a saved game still needs it.
+func _ask_delete() -> void:
+	var intMap: int = intLook
+	var intGames: int = SavedGame.count_on(intMap)
+	if intGames > 0:
+		await nodConfirm.ask("%s has %s" % [region_name(intMap), "a saved game" if intGames == 1 else "%d saved games" % intGames],
+			"Delete those first, under Your saves. They can't be played without their map.", "OK", "Back")
+	elif await nodConfirm.ask("Delete %s?" % region_name(intMap), "The map you made is gone for good. No saved game is on it.", "Delete it", "Keep it"):
+		var intBase: int = OwnMaps.base_of(intMap)
+		if OwnMaps.delete(intMap):
+			if GameSettings.intRegionPreset == intMap:
+				GameSettings.intRegionPreset = intBase
+			open(intBase, int(nodSeed.value))
+			return
+	nodDelete.grab_focus()
 
 
 func _use() -> void:
@@ -185,30 +240,36 @@ func _use() -> void:
 
 # ---------------------------------------------------------------- the regions' names
 
-## The regions to pick from: the city settings' own only if it is none of the others.
+## The regions to pick from: the city settings' own only if it is none of the others, and your own maps last.
 static func listed() -> Array[int]:
 	var arrOut: Array[int] = []
 	for intPreset: int in range(1, CityRegionPreset.STR_PRESET_PATHS.size()):
 		arrOut.append(intPreset)
 	if shown_preset(0) == 0:
 		arrOut.append(0)
+	arrOut.append_array(OwnMaps.list())
 	return arrOut
 
 
 ## The region meant by 0, "From the city settings": one of the others, or 0 if it is one of its own.
 static func shown_preset(intPreset: int) -> int:
 	if intPreset != 0:
-		return clampi(intPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
+		var intKnown: int = OwnMaps.known(intPreset)
+		return intKnown if intKnown != 0 else shown_preset(0)
 	var resOwn: CityRegionPreset = (load(LandSurvey.STR_CITY_SETTINGS) as CitySettings).resRegionPreset
 	return maxi(CityRegionPreset.STR_PRESET_PATHS.find(resOwn.resource_path), 0) if resOwn != null else 0
 
 
 ## "Miami" of "Miami: long beach island, ...", and the rest of it.
 static func region_name(intPreset: int) -> String:
+	if OwnMaps.is_own(shown_preset(intPreset)):
+		return OwnMaps.name_of(intPreset)
 	return CityRegionPreset.STR_PRESET_NAMES[shown_preset(intPreset)].get_slice(":", 0)
 
 
 static func region_about(intPreset: int) -> String:
+	if OwnMaps.is_own(shown_preset(intPreset)):
+		return "Your map, made from %s" % region_name(OwnMaps.base_of(intPreset))
 	var strFull: String = CityRegionPreset.STR_PRESET_NAMES[shown_preset(intPreset)]
 	if not strFull.contains(": "):
 		return ""

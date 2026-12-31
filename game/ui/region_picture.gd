@@ -18,7 +18,7 @@ const COL_DENSE: Color = Color(0.86, 0.76, 0.95)
 
 static var dicMade: Dictionary[Vector2i, ImageTexture] = {}
 
-## The region (as in CityRegionPreset.STR_PRESET_PATHS) and seed wanted, and the ones being made.
+## The region (its number, as OwnMaps has it) and seed wanted, and the ones being made.
 var vc2Wanted: Vector2i = Vector2i(-1, -1)
 var vc2Making: Vector2i = Vector2i(-1, -1)
 var intTask: int = -1
@@ -42,6 +42,13 @@ func show_region(intPreset: int, intSeed: int) -> void:
 		return
 	bolStop = intTask >= 0 and vc2Making != vc2Wanted
 	set_process(true)
+
+
+## Forgets the pictures of a map that was changed.
+static func forget(intPreset: int) -> void:
+	for vc2iKey: Vector2i in dicMade.keys():
+		if vc2iKey.x == intPreset:
+			dicMade.erase(vc2iKey)
 
 
 func _process(_fltDelta: float) -> void:
@@ -70,7 +77,7 @@ func _start() -> void:
 	var resSettings: CitySettings = (load(LandSurvey.STR_CITY_SETTINGS) as CitySettings).duplicate() as CitySettings
 	resSettings.intMasterSeed = vc2Making.y
 	if vc2Making.x > 0:
-		resSettings.resRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[vc2Making.x]) as CityRegionPreset
+		resSettings.resRegionPreset = OwnMaps.preset(vc2Making.x)
 	var objRegion: CityRegion = CityRegion.new(resSettings.region_preset(), resSettings.system_seed("layout"), resSettings.arrWaterOverrides)
 	intTask = WorkerThreadPool.add_task(_make.bind(objRegion), false, "Draw a region")
 

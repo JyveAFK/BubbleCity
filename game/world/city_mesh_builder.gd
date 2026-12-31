@@ -63,6 +63,14 @@ const FLT_MAX_EDGE: float = 20.0
 ## The ground is asked for on a grid this size (metres) and blended between, once per grid
 ## point per cell: asking for every vertex made cells many times slower to build.
 const FLT_HEIGHT_GRID: float = 16.0
+## On a map with steep streets (the region preset allows more than FLT_STEEP) the ground is flat triangles instead, two to a
+## square, and every polygon and wall is cut along their edges. So all that lies on the ground bends in the same
+## places, and paint a few centimetres over the road stays that far over it on a sharp crest too. The squares fit the grid that
+## the road limit is worked out on (CityTerrainSettings.FLT_GRADE_GRID), where the crests and dips are.
+const FLT_STEEP: float = 0.1
+const FLT_STEEP_GRID: float = 12.5
+var bolFacets: bool = false
+var fltGrid: float = FLT_HEIGHT_GRID
 ## Grid square -> its corners' ground heights, and grid point -> height; both shared by all of
 ## one cell's builders (one worker thread).
 var dicHeights: Dictionary[Vector2i, Vector4] = {}
@@ -73,6 +81,8 @@ var dicCorners: Dictionary[Vector2i, float] = {}
 func use_terrain(fltX: float, fltZ: float, dicShared: Dictionary[Vector2i, Vector4],
 		dicSharedCorners: Dictionary[Vector2i, float]) -> void:
 	bolTerrain = CityGen.objTerrain != null
+	bolFacets = bolTerrain and CityGen.objTerrain.objRegion.resPreset.fltRoadGradeMax > FLT_STEEP
+	fltGrid = FLT_STEEP_GRID if bolFacets else FLT_HEIGHT_GRID
 	vc2Origin = Vector2(fltX, fltZ)
 	dicHeights = dicShared
 	dicCorners = dicSharedCorners
@@ -82,8 +92,8 @@ func use_terrain(fltX: float, fltZ: float, dicShared: Dictionary[Vector2i, Vecto
 func ground_at(fltX: float, fltZ: float) -> float:
 	if not bolTerrain:
 		return 0.0
-	var fltGx: float = fltX / FLT_HEIGHT_GRID
-	var fltGz: float = fltZ / FLT_HEIGHT_GRID
+	var fltGx: float = fltX / fltGrid
+	var fltGz: float = fltZ / fltGrid
 	var vc2Key: Vector2i = Vector2i(floori(fltGx), floori(fltGz))
 	# One look-up per vertex: the four corners of its grid square, kept together.
 	var varSquare: Variant = dicHeights.get(vc2Key)
@@ -91,6 +101,11 @@ func ground_at(fltX: float, fltZ: float) -> float:
 		varSquare = _grid_square(vc2Key)
 	var vc4H: Vector4 = varSquare
 	var fltTx: float = fltGx - float(vc2Key.x)
+	if bolFacets:
+		var fltTz: float = fltGz - float(vc2Key.y)
+		if fltTx > fltTz:
+			return vc4H.x + (vc4H.y - vc4H.x) * fltTx + (vc4H.w - vc4H.y) * fltTz
+		return vc4H.x + (vc4H.z - vc4H.x) * fltTz + (vc4H.w - vc4H.z) * fltTx
 	return lerpf(lerpf(vc4H.x, vc4H.y, fltTx), lerpf(vc4H.z, vc4H.w, fltTx), fltGz - float(vc2Key.y))
 
 
@@ -104,8 +119,8 @@ func _grid_square(vc2Key: Vector2i) -> Vector4:
 
 func _corner(vc2Key: Vector2i) -> float:
 	if not dicCorners.has(vc2Key):
-		dicCorners[vc2Key] = CityGen.ground_height(vc2Origin.x + float(vc2Key.x) * FLT_HEIGHT_GRID,
-			vc2Origin.y + float(vc2Key.y) * FLT_HEIGHT_GRID)
+		dicCorners[vc2Key] = CityGen.ground_height(vc2Origin.x + float(vc2Key.x) * fltGrid,
+			vc2Origin.y + float(vc2Key.y) * fltGrid)
 	return dicCorners[vc2Key]
 
 
@@ -247,6 +262,9 @@ func flat(pckPoly: PackedVector2Array, fltY: float, colIn: Color, vc2Uv: Vector2
 	if intCount < 3:
 		return
 	var bolFollow: bool = bolTerrain and is_nan(fltPad)
+	if bolFollow and bolFacets:
+		_drape(pckP, fltY, colIn, vc2Uv)
+		return
 	var vc3First: Vector3 = Vector3(pckP[0].x, fltY, pckP[0].y)
 	for intI: int in range(1, intCount - 1):
 		# Positive winding in (x, z) is clockwise seen from above: Godot's front face.
@@ -288,6 +306,54 @@ func _follow_tri(vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, colIn: Color, intD
 	_tri_raw(vc3LA, vc3LB, vc3LC, vc3N.normalized(), colIn, vc2Uv)
 
 
+## A flat polygon (positive, convex) on the ground of a steep map: cut along the ground's own triangles (bolFacets).
+func _drape(pckP: PackedVector2Array, fltY: float, colIn: Color, vc2Uv: Vector2) -> void:
+	for pckColumn: PackedVector2Array in _slices(pckP, Vector2(1.0, 0.0)):
+		for pckSquare: PackedVector2Array in _slices(pckColumn, Vector2(0.0, 1.0)):
+			for pckPiece: PackedVector2Array in _slices(pckSquare, Vector2(1.0, -1.0)):
+				var vc3First: Vector3 = _lift(Vector3(pckPiece[0].x, fltY, pckPiece[0].y))
+				var vc3B: Vector3 = _lift(Vector3(pckPiece[1].x, fltY, pckPiece[1].y))
+				for intI: int in range(2, pckPiece.size()):
+					var vc3C: Vector3 = _lift(Vector3(pckPiece[intI].x, fltY, pckPiece[intI].y))
+					var vc3N: Vector3 = -((vc3B - vc3First).cross(vc3C - vc3First))
+					if vc3N.y > 0.0001: # Not a sliver.
+						_tri_raw(vc3First, vc3B, vc3C, vc3N.normalized(), colIn, vc2Uv)
+					vc3B = vc3C
+
+
+## A convex polygon cut along the lines vc2Across.dot(p) = any whole number of grid squares.
+func _slices(pckP: PackedVector2Array, vc2Across: Vector2) -> Array[PackedVector2Array]:
+	var arrOut: Array[PackedVector2Array] = []
+	var fltLow: float = INF
+	var fltHigh: float = -INF
+	for vc2P: Vector2 in pckP:
+		var fltAt: float = vc2Across.dot(vc2P)
+		fltLow = minf(fltLow, fltAt)
+		fltHigh = maxf(fltHigh, fltAt)
+	var pckLeft: PackedVector2Array = pckP
+	# Lines that only touch it are left out.
+	for intLine: int in range(floori((fltLow + 0.001) / fltGrid) + 1, ceili((fltHigh - 0.001) / fltGrid)):
+		var pckPiece: PackedVector2Array = CityGeom.clip_half_plane(pckLeft, vc2Across, float(intLine) * fltGrid)
+		pckLeft = CityGeom.clip_half_plane(pckLeft, -vc2Across, -float(intLine) * fltGrid)
+		if pckPiece.size() >= 3:
+			arrOut.append(pckPiece)
+	if pckLeft.size() >= 3:
+		arrOut.append(pckLeft)
+	return arrOut
+
+
+## Where a line on the ground of a steep map bends, as shares of the way from vc2A to vc2B, both ends included.
+func _bends(vc2A: Vector2, vc2B: Vector2) -> PackedFloat32Array:
+	var pckOut: PackedFloat32Array = PackedFloat32Array([0.0, 1.0])
+	for vc2Across: Vector2 in [Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(1.0, -1.0)] as Array[Vector2]:
+		var fltFrom: float = vc2Across.dot(vc2A)
+		var fltTo: float = vc2Across.dot(vc2B)
+		for intLine: int in range(floori((minf(fltFrom, fltTo) + 0.001) / fltGrid) + 1, ceili((maxf(fltFrom, fltTo) - 0.001) / fltGrid)):
+			pckOut.append((float(intLine) * fltGrid - fltFrom) / (fltTo - fltFrom))
+	pckOut.sort()
+	return pckOut
+
+
 ## A square (ground), centre and half size.
 func square(vc2Centre: Vector2, fltHalf: float, fltY: float, colIn: Color) -> void:
 	if bolTerrain and is_nan(fltPad):
@@ -325,13 +391,16 @@ func prism(pckPoly: PackedVector2Array, fltY0: float, fltY1: float, colWall: Col
 		# On the hills a long wall is cut up so its foot and top follow the ground; the cuts
 		# are at halves, quarters... like flat() makes along the same edge, so they meet.
 		var intCuts: int = 1
-		if bolTerrain and is_nan(fltPad):
-			intCuts = 1
+		var pckBends: PackedFloat32Array = PackedFloat32Array()
+		if bolFacets and bolTerrain and is_nan(fltPad):
+			pckBends = _bends(vc2A, vc2B)
+			intCuts = pckBends.size() - 1
+		elif bolTerrain and is_nan(fltPad):
 			while vc2D.length() / float(intCuts) > FLT_MAX_EDGE and intCuts < 64:
 				intCuts *= 2
 		for intC: int in range(intCuts):
-			var vc2P0: Vector2 = vc2A + vc2D * (float(intC) / float(intCuts))
-			var vc2P1: Vector2 = vc2A + vc2D * (float(intC + 1) / float(intCuts))
+			var vc2P0: Vector2 = vc2A + vc2D * (float(intC) / float(intCuts) if pckBends.is_empty() else pckBends[intC])
+			var vc2P1: Vector2 = vc2A + vc2D * (float(intC + 1) / float(intCuts) if pckBends.is_empty() else pckBends[intC + 1])
 			var vc3A0: Vector3 = Vector3(vc2P0.x, fltY0, vc2P0.y)
 			var vc3B0: Vector3 = Vector3(vc2P1.x, fltY0, vc2P1.y)
 			var vc3B1: Vector3 = Vector3(vc2P1.x, fltY1, vc2P1.y)

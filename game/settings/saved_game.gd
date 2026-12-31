@@ -18,8 +18,10 @@ static var bolContinue: bool = false
 static var bolOldMoved: bool = false
 
 
-## A city's saved game: its map by the file's name, as in "miami_42.cfg".
+## A city's saved game: its map by the file's name, as in "miami_42.cfg", or by its number for a map of yours (OwnMaps), as in "map1001_42.cfg".
 static func path_of(intPreset: int, intSeed: int) -> String:
+	if OwnMaps.is_own(intPreset):
+		return "%s/map%d_%d.cfg" % [STR_FOLDER, intPreset, intSeed]
 	var strRegion: String = CityRegionPreset.STR_PRESET_PATHS[MapsMenu.shown_preset(intPreset)].get_file().get_basename()
 	return "%s/%s_%d.cfg" % [STR_FOLDER, strRegion if not strRegion.is_empty() else "own", intSeed]
 
@@ -37,12 +39,24 @@ static func list() -> Array[Dictionary]:
 		var intPreset: int = int(objConfig.get_value("city", "region_preset", 0))
 		if path_of(intPreset, intSeed) != strPath:
 			continue # A copy made by hand: it would open the city's own.
+		if OwnMaps.is_own(intPreset) and not OwnMaps.exists(intPreset):
+			continue # Its map's file is gone. The save stays, for if that comes back.
 		var dicSave: Dictionary = _night_of(objConfig)
 		dicSave.merge({"city": intSeed, "region_preset": intPreset, "saved_at": int(objConfig.get_value("meta", "saved_at", 0)),
 			"name": str(objConfig.get_value("meta", "name", ""))})
 		arrOut.append(dicSave)
 	arrOut.sort_custom(func(dicA: Dictionary, dicB: Dictionary) -> bool: return int(dicA["saved_at"]) > int(dicB["saved_at"]))
 	return arrOut
+
+
+## How many saved games there are on a map, by their files' names: also those that can't be read.
+static func count_on(intPreset: int) -> int:
+	var strStart: String = path_of(intPreset, 0).get_file().trim_suffix("0.cfg")
+	var intOut: int = 0
+	for strFile: String in DirAccess.get_files_at(STR_FOLDER) if DirAccess.dir_exists_absolute(STR_FOLDER) else PackedStringArray():
+		if strFile.begins_with(strStart) and strFile.get_extension() == "cfg":
+			intOut += 1
+	return intOut
 
 
 ## Saves the city as it is set up now, with the shift to start with next, over that city's last one, whose name it keeps.
@@ -96,11 +110,11 @@ static func delete(intPreset: int, intSeed: int) -> bool:
 ## Sets this city up as it was saved (GameSettings), for the world to load. False if it has no saved game.
 static func apply(intPreset: int, intSeed: int) -> bool:
 	var objConfig: ConfigFile = _read(path_of(intPreset, intSeed))
-	if objConfig == null:
+	if objConfig == null or (OwnMaps.is_own(intPreset) and not OwnMaps.exists(intPreset)):
 		return false
 	GameSettings.intCitySeed = clampi(int(objConfig.get_value("city", "seed", 1)), 0, GameSettings.INT_MAX_SEED)
 	GameSettings.intWeather = clampi(int(objConfig.get_value("city", "weather", 0)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)
-	GameSettings.intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", 0)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
+	GameSettings.intRegionPreset = OwnMaps.known(int(objConfig.get_value("city", "region_preset", 0)))
 	GameSettings.bolHighways = false
 	GameSettings.bolWalls = false
 	GameSettings.bolOldWalls = false

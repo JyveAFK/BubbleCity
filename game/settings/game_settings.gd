@@ -292,7 +292,7 @@ static func load_settings() -> void:
 		intPreviousSeed = clampi(int(objConfig.get_value("city", "seed", intPreviousSeed)), -1, INT_MAX_SEED)
 	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
 	intWeather = clampi(int(objConfig.get_value("city", "weather", intWeather)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)
-	intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", intRegionPreset)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
+	intRegionPreset = OwnMaps.known(int(objConfig.get_value("city", "region_preset", intRegionPreset)))
 	read_loops(objConfig)
 	bolOldWalls = false
 	if int(objConfig.get_value("meta", "version", 1)) >= 2:

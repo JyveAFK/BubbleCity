@@ -5,7 +5,7 @@ extends NoiseTerrainSettings
 ## can be asked in any order on any thread (after prepare()).
 ##
 ## - Inside the city and the land bands: the region's base ground (0) plus gentle hills
-##   (fltHillHeight over fltHillSize) and a small ripple, faded in from fltHillsStartAt to
+##   (fltHillHeight over fltHillSize) and small bumps (fltBumpHeight over fltBumpSize), faded in from fltHillsStartAt to
 ##   fltHillsFullAt and faded out towards water, so shores stay level with the water and the
 ##   sea walls and bridges keep working.
 ## - Mountain bands: the region's foothills and mountains (CityRegion.mountain_height) with
@@ -16,9 +16,6 @@ extends NoiseTerrainSettings
 ## - Water: 0, like flat land, so meshes that sit on the shoreline (sea walls, footpaths) are
 ##   never pulled down. The far ground will need a real bed (not done yet).
 
-## The ripple on top of the hills: metres tall and across.
-const FLT_RIPPLE_HEIGHT: float = 6.0
-const FLT_RIPPLE_SIZE: float = 600.0
 ## Shore fade: no hills within FLT_SHORE_NEAR of water, full hills beyond FLT_SHORE_FAR.
 const FLT_SHORE_NEAR: float = 60.0
 const FLT_SHORE_FAR: float = 450.0
@@ -29,6 +26,8 @@ const INT_SHORE_CACHE_MAX: int = 40000
 ## The grade limit is worked out on a grid this size (metres) and blended between.
 const FLT_GRADE_GRID: float = 50.0
 const INT_GRADE_CACHE_MAX: int = 60000
+## The grade limit looks at most this many grid steps round a point: enough for 150 m hills at about 5%.
+const INT_GRADE_STEPS_MOST: int = 64
 
 var objRegion: CityRegion
 var noiHill: FastNoiseLite = FastNoiseLite.new()
@@ -53,7 +52,7 @@ func setup(resRegion: CityRegion, intCitySeed: int) -> void:
 	intSeed = intCitySeed
 	fltSeaLevel = resRegion.resPreset.fltWaterLevel
 	prepare() # Runs straight through: there are no height-map overrides to wait for.
-	for arrPair: Array in [[noiHill, 21, resRegion.resPreset.fltHillSize, 3], [noiRipple, 22, FLT_RIPPLE_SIZE, 2]]:
+	for arrPair: Array in [[noiHill, 21, resRegion.resPreset.fltHillSize, 3], [noiRipple, 22, resRegion.resPreset.fltBumpSize, 2]]:
 		var noiIn: FastNoiseLite = arrPair[0]
 		noiIn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		noiIn.seed = intSeed * 37 + int(arrPair[1]) * 1013
@@ -179,8 +178,8 @@ func _make_grade_steps() -> void:
 	var resPreset: CityRegionPreset = objRegion.resPreset
 	if resPreset.fltRoadGradeMax <= 0.0:
 		return
-	var fltReach: float = (resPreset.fltHillHeight + FLT_RIPPLE_HEIGHT) / resPreset.fltRoadGradeMax
-	var intReach: int = mini(ceili(fltReach / FLT_GRADE_GRID), 24)
+	var fltReach: float = (resPreset.fltHillHeight + resPreset.fltBumpHeight) / resPreset.fltRoadGradeMax
+	var intReach: int = mini(ceili(fltReach / FLT_GRADE_GRID), INT_GRADE_STEPS_MOST)
 	for intZ: int in range(-intReach, intReach + 1):
 		for intX: int in range(-intReach, intReach + 1):
 			var fltD: float = Vector2(intX, intZ).length() * FLT_GRADE_GRID
@@ -189,7 +188,7 @@ func _make_grade_steps() -> void:
 	arrGradeSteps.sort_custom(func(vc3A: Vector3, vc3B: Vector3) -> bool: return vc3A.z < vc3B.z)
 
 
-## The hills alone (no shore fade), metres: from 0 up to fltHillHeight plus the ripple. Never
+## The hills alone (no shore fade), metres: from 0 up to fltHillHeight plus the small bumps. Never
 ## below 0, so hills can't dip under the water (a shore district's water lies under all of it)
 ## or under the far ground plane. Faded in from the preset's fltHillsStartAt to fltHillsFullAt from the start.
 func hills(fltX: float, fltZ: float) -> float:
@@ -204,7 +203,7 @@ func hills(fltX: float, fltZ: float) -> float:
 	if fltFade <= 0.0:
 		return 0.0
 	var fltHill: float = clampf(noiHill.get_noise_2d(fltX, fltZ) * 0.5 + 0.5, 0.0, 1.0) * resPreset.fltHillHeight
-	var fltRipple: float = clampf(noiRipple.get_noise_2d(fltX, fltZ) * 0.5 + 0.5, 0.0, 1.0) * FLT_RIPPLE_HEIGHT
+	var fltRipple: float = clampf(noiRipple.get_noise_2d(fltX, fltZ) * 0.5 + 0.5, 0.0, 1.0) * resPreset.fltBumpHeight
 	return (fltHill + fltRipple) * fltFade
 
 
