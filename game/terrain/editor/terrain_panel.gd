@@ -15,6 +15,7 @@ var dicValues: Dictionary[String, float] = {}
 var dicPlain: Dictionary[String, float] = {}
 var dicSliders: Dictionary[String, HSlider] = {}
 var dicWords: Dictionary[String, Label] = {}
+var strNoMountainsYet: String = ""
 var nodName: Label
 var nodAbout: Label
 var nodLand: Label
@@ -26,8 +27,9 @@ var nodSaveOver: Button
 var nodSaved: Label
 
 
-## resPreset: the game's map this one is made from.
-func setup(resPreset: CityRegionPreset, dicNow: Dictionary[String, float]) -> void:
+## resPreset: the game's map this one is made from. strNoMountains: how to get mountains, for a map without.
+func setup(resPreset: CityRegionPreset, dicNow: Dictionary[String, float], strNoMountains: String) -> void:
+	strNoMountainsYet = strNoMountains
 	dicPlain = LandValues.read(resPreset)
 	dicValues = dicNow.duplicate()
 	theme = Ui.theme()
@@ -103,12 +105,13 @@ func _make_slider(nodColumn: VBoxContainer, strValue: String) -> void:
 	var nodWhat: Label = Ui.text(arrAbout[0], 18)
 	nodWhat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodTop.add_child(nodWhat)
-	var nodValue: Label = Ui.text(LandValues.text(strValue, dicValues[strValue]) if bolThere else "None on this map", 18)
+	var nodValue: Label = Ui.text(LandValues.text(strValue, dicValues[strValue]) if bolThere else "No mountains yet", 18)
 	nodTop.add_child(nodValue)
 	dicWords[strValue] = nodValue
 	if not bolThere:
 		nodWhat.add_theme_color_override("font_color", Ui.COL_SOFT)
 		nodValue.add_theme_color_override("font_color", Ui.COL_SOFT)
+		nodBox.add_child(Ui.soft(strNoMountainsYet, 15))
 		return
 	var nodSlider: HSlider = Ui.slider(dicValues[strValue], arrAbout[1], arrAbout[2], arrAbout[3], _on_slider.bind(strValue))
 	nodSlider.custom_minimum_size.y = 22.0

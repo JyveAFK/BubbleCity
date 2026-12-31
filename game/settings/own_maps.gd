@@ -4,6 +4,7 @@ extends RefCounted
 ## into its region preset. A map of yours is one of the game's maps with its ground set differently: the file holds which map
 ## it is made from, your name for it and the values (LandValues). The water, districts, roads and so on stay those of the map
 ## it is made from, which is never changed itself.
+## A map made from scratch (NewMapMenu) has its water, bands, city size and lakes from its own layout (MapLayout) as well.
 ##
 ## The game's own maps are numbered as in CityRegionPreset.STR_PRESET_PATHS; yours from INT_FIRST up. A number is never used
 ## again, so a saved game (SavedGame) can't end up on another map than its own. One file each in user://maps/, because
@@ -17,7 +18,7 @@ const INT_NAME_LONG: int = 28
 ## Remembers the last number given out.
 const STR_COUNT_PATH: String = "user://maps/count.txt"
 
-## Read from the files once: number -> {name, base, values}.
+## Read from the files once: number -> {name, base, values, layout}.
 static var dicMaps: Dictionary[int, Dictionary] = {}
 static var bolRead: bool = false
 
@@ -70,6 +71,22 @@ static func values_of(intMap: int) -> Dictionary[String, float]:
 	return dicOut
 
 
+## What a map made from scratch has each way (MapLayout), or nothing for any other.
+static func layout_of(intMap: int) -> Dictionary[String, float]:
+	var dicOut: Dictionary[String, float] = {}
+	if is_own(intMap) and exists(intMap):
+		dicOut.assign(dicMaps[intMap]["layout"])
+	return dicOut
+
+
+## The number of the map under one made from scratch.
+static func blank_base() -> int:
+	for intPreset: int in CityRegionPreset.STR_PRESET_PATHS.size():
+		if _file_name(intPreset) == MapLayout.STR_BASE:
+			return intPreset
+	return 1
+
+
 ## A map's region preset; null for 0 (the city settings' own) and for one that isn't there.
 static func preset(intMap: int) -> CityRegionPreset:
 	if not is_own(intMap):
@@ -77,21 +94,26 @@ static func preset(intMap: int) -> CityRegionPreset:
 		return load(strPath) as CityRegionPreset if strPath != "" else null
 	if not exists(intMap):
 		return null
-	return made_from(base_of(intMap), values_of(intMap), name_of(intMap))
+	return made_from(base_of(intMap), values_of(intMap), name_of(intMap), layout_of(intMap))
 
 
-## One of the game's maps with these values, whether or not it is saved.
-static func made_from(intBase: int, dicValues: Dictionary[String, float], strName: String) -> CityRegionPreset:
+## One of the game's maps with these values, and this layout if there is one, whether or not it is saved.
+static func made_from(intBase: int, dicValues: Dictionary[String, float], strName: String, dicLayout: Dictionary[String, float] = {}) -> CityRegionPreset:
 	var resBase: CityRegionPreset = preset(intBase)
 	if resBase == null:
 		resBase = (load(LandSurvey.STR_CITY_SETTINGS) as CitySettings).region_preset()
+	if not dicLayout.is_empty():
+		# Higher mountains also reach further out, so their height goes in here.
+		var dicWith: Dictionary[String, float] = dicLayout.duplicate()
+		dicWith["mountain_height"] = dicValues.get("fltMountains", dicLayout.get("mountain_height", MapLayout.blank()["mountain_height"]))
+		resBase = resBase.with_overrides(MapLayout.overrides(dicWith))
 	var resOut: CityRegionPreset = resBase.with_overrides(LandValues.overrides(resBase, dicValues))
 	resOut.strName = strName
 	return resOut
 
 
 ## Saves a map, a new one if intMap is 0. Returns its number, or 0 if it could not be written.
-static func save(intMap: int, strName: String, intBase: int, dicValues: Dictionary[String, float]) -> int:
+static func save(intMap: int, strName: String, intBase: int, dicValues: Dictionary[String, float], dicLayout: Dictionary[String, float] = {}) -> int:
 	_read_all()
 	DirAccess.make_dir_recursive_absolute(STR_FOLDER)
 	var intNumber: int = intMap if is_own(intMap) else _next_number()
@@ -103,6 +125,8 @@ static func save(intMap: int, strName: String, intBase: int, dicValues: Dictiona
 	objConfig.set_value("map", "base", _file_name(intBase))
 	for strValue: String in dicValues:
 		objConfig.set_value("land", strValue, dicValues[strValue])
+	for strValue: String in dicLayout:
+		objConfig.set_value("layout", strValue, dicLayout[strValue])
 	# Under another name first, so that quitting halfway never leaves half a file.
 	var strPath: String = _path(intNumber)
 	var intError: Error = objConfig.save(strPath + ".part")
@@ -193,7 +217,12 @@ static func _read(strPath: String) -> Dictionary:
 		for strValue: String in objConfig.get_section_keys("land"):
 			if LandValues.DIC_SLIDERS.has(strValue):
 				dicValues[strValue] = LandValues.fitted(strValue, float(objConfig.get_value("land", strValue, 0.0)))
-	return {"name": str(objConfig.get_value("map", "name", "My map")), "base": intBase, "values": dicValues}
+	var dicLayout: Dictionary[String, float] = {}
+	if objConfig.has_section("layout"):
+		for strValue: String in objConfig.get_section_keys("layout"):
+			dicLayout[strValue] = float(objConfig.get_value("layout", strValue, 0.0))
+		dicLayout = MapLayout.fitted(dicLayout)
+	return {"name": str(objConfig.get_value("map", "name", "My map")), "base": intBase, "values": dicValues, "layout": dicLayout}
 
 
 ## Counted in a file of its own, so a deleted map's number is not given out again. 0 if that can't be written.

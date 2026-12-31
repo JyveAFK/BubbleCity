@@ -1606,7 +1606,16 @@ Jyve's go 2026-12-31, part one: "but all done in game with sliders and live view
   along one grid of 12.5 m triangles, so they lie on each other; one-level buildings stand level with their street, on a plain
   wall down to the lowest ground; the small corner shops are built higher where the ground behind them rises. The game's own maps are
   under the limit and are built as before.
-- **Not in it yet**: pits, mounds, canyons and mesas. Airports, golf courses and mountain lakes only show with the city.
+- **The compass** is the game's own (Jyve, 2026-12-31), left of the sliders. A map without mountains says how to get them.
+- **New map** (Jyve's go 2026-12-31: "add that option to create a new map type with values"; `NewMapMenu`, `MapLayout`), on Change map: a map
+  from scratch. It starts as Endless, a city all round. For north, south, east and west you pick city, sea, farmland, plains,
+  desert or mountains and where that begins (sea from 1.5 km, the others from 2 km, so there is always a city round the start); then the
+  city's size, lakes, and the mountains' height. The picture follows, with each direction named on it. It is saved as a map of your own with a
+  `[layout]` part in its file. "Edit layout" opens it again and keeps its hills; on a map with a saved game that makes a copy.
+- **Mountains on such a map** begin where the ground starts to rise. They reach full height 10 m further out for every metre of
+  height (`FLT_RISE`), as the highways could not climb anything steeper. Where they meet the sea they come down to the shore over 2 km
+  (`CityRegion.FLT_SEA_SLOPE`) instead of ending in a cliff.
+- **Not in it yet**: pits, mounds, canyons and mesas; islands in the sea, or more than one kind of land behind another, on a new map. Airports, golf courses and mountain lakes only show with the city.
 
 ### Night and dawn (as built)
 
