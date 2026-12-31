@@ -85,11 +85,12 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 2, "kind": Kind.PICK, "key": "intPickup", "name": "Start at", "names": ["Your pizza place", "The door of whoever asks", "Where you are"], "if": "job"},
 	{"tab": 2, "kind": Kind.TICK, "key": "bolCorporate", "name": "Only a corporate door", "if": "their door"},
 	{"tab": 2, "kind": Kind.RANGE, "key": "vc2FromFar", "name": "That door is", "from": 0.0, "to": 5000.0, "by": 10.0, "unit": "m", "if": "their door", "help": "From you, at least and at most, in a straight line."},
-	{"tab": 2, "kind": Kind.PICK, "key": "intWhere", "name": "Take it to", "names": ["Doors in the area", "Roofs in the area", "The storm drains under it", "Doors that far from the start", "A village out past the city", "Tombs in a graveyard, its mausoleum last", "Guards at a gate in the giant walls, and along the top"], "if": "deliver", "help": "With one place, a graveyard is only the mausoleum."},
+	{"tab": 2, "kind": Kind.PICK, "key": "intWhere", "name": "Take it to", "names": ["Doors in the area", "Roofs in the area", "The storm drains under it", "Doors that far from the start", "A village out past the city", "Tombs in a graveyard, its mausoleum last", "Guards at a gate in the giant walls, and along the top", "The door on top of a massive blimp"], "if": "deliver", "help": "With one place, a graveyard is only the mausoleum."},
 	{"tab": 2, "kind": Kind.RANGE, "key": "vc2ToFar", "name": "They are", "from": 0.0, "to": 5000.0, "by": 10.0, "unit": "m", "if": "near", "help": "From the start, at least and at most, in a straight line. For a village: where there is none near enough."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltVillageFar", "name": "Village up to", "from": 1000.0, "to": 30000.0, "by": 500.0, "unit": "m away", "if": "village", "help": "Endless has no villages, and Seattle's nearest are about 17 km out."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltGraveyardFar", "name": "Graveyard up to", "from": 500.0, "to": 30000.0, "by": 500.0, "unit": "m away", "if": "graveyard", "help": "They are rare: only in gothic districts and where the Undead live."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltGateFar", "name": "Gate up to", "from": 500.0, "to": 30000.0, "by": 500.0, "unit": "m away", "if": "guards", "help": "Only in a city with giant walls. The first is at the door, the others (up to 4) along the top."},
+	{"tab": 2, "kind": Kind.NUMBER, "key": "fltBlimpFar", "name": "Blimp up to", "from": 500.0, "to": 10000.0, "by": 250.0, "unit": "m away", "if": "blimp", "help": "From your pizza place. It flies on slowly, about 800 m up."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltTallest", "name": "Roofs up to", "from": 20.0, "to": 400.0, "by": 5.0, "unit": "m high", "if": "roofs"},
 	{"tab": 2, "kind": Kind.HEAD, "name": "Time", "if": "job"},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltMinutes", "name": "Time for it", "from": 0.0, "to": 20.0, "by": 0.5, "unit": "minutes", "if": "job", "help": "0: worked out from how far it is, by the next three."},
@@ -209,6 +210,8 @@ static func is_shown(resMission: Mission, dicRow: Dictionary) -> bool:
 			return bolDeliver and resMission.intWhere == Mission.Where.GRAVEYARD
 		"guards":
 			return bolDeliver and resMission.intWhere == Mission.Where.GUARDS
+		"blimp":
+			return bolDeliver and resMission.intWhere == Mission.Where.BLIMP
 		"roofs":
 			return bolDeliver and resMission.intWhere == Mission.Where.ROOFS
 		"worked out":

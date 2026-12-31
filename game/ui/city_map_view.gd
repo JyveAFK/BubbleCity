@@ -55,6 +55,8 @@ var nodWaypoint: CityWaypoint
 var nodHome: CityHome
 ## The news, whose areas and closed roads are marked, or null.
 var nodNews: CityNews
+## The massive blimps, marked where they are, or null.
+var nodBlimps: Blimps
 
 var bolFull: bool = false
 ## The control it is drawn over (the phone's screen), or null; and whether that map keeps you in
@@ -122,7 +124,7 @@ func open_full() -> void:
 	fltCentreX = nodOrigin.world_x(nodCamera.global_position.x)
 	fltCentreZ = nodOrigin.world_z(nodCamera.global_position.z)
 	fltLookWait = 0.0
-	var strKey: String = "numbers: deliveries  ·  G: garages  ·  W: water garages  ·  red slice: pizza shops  ·  gold: landmarks"
+	var strKey: String = "numbers: deliveries  ·  G: garages  ·  W: water garages  ·  S: landing pads with fuel and repairs  ·  B: massive blimps  ·  red slice: pizza shops  ·  gold: landmarks"
 	if GameSettings.bolSewers:
 		strKey = "orange: ways into the drains  ·  " + strKey
 	if GameSettings.bolSubway:
@@ -293,6 +295,7 @@ func _draw_marks() -> void:
 				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(-8.0, -8.0), vc2P + Vector2(8.0, -8.0), vc2P + Vector2(0.0, 9.0)]), Ui.COL_CARD)
 				nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(-6.0, -7.0), vc2P + Vector2(6.0, -7.0), vc2P + Vector2(0.0, 6.0)]), COL_PIZZA)
 		_draw_garages(trnMap, rctSeen, nodCell)
+	_draw_blimps(trnMap, rctSeen)
 	_draw_jobs(trnMap, rctSeen)
 	_draw_home(trnMap)
 	_draw_target(trnMap)
@@ -371,13 +374,32 @@ func _draw_garages(trnMap: Transform2D, rctSeen: Rect2, nodCell: CityMapCell) ->
 			continue
 		nodMarks.draw_circle(vc2P, 11.0, Color.WHITE)
 		nodMarks.draw_circle(vc2P, 9.0, Ui.COL_CARD)
-		nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 5.5), "W" if arrGarage[2] else "G", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
-		if nodNews != null and nodNews.is_dry(nodCell.fltOriginX + float(arrGarage[1].x), nodCell.fltOriginZ + float(arrGarage[1].y)):
+		nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 5.5), arrGarage[2], HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
+		if bool(arrGarage[3]) and nodNews != null and nodNews.is_dry(nodCell.fltOriginX + float(arrGarage[1].x), nodCell.fltOriginZ + float(arrGarage[1].y)):
 			NewsMapMarks.draw_dry(nodMarks, vc2P, _is_big() and fltZoom >= FLT_NAMES_BIG)
 		if _is_big() and fltZoom >= FLT_NAMES_BIG:
 			# Above it: the pizza place, often next to one, has its name beside it.
 			var fltWide: float = get_theme_default_font().get_string_size(arrGarage[0], HORIZONTAL_ALIGNMENT_LEFT, -1, INT_NAME_SIZE).x
 			_draw_label(vc2P + Vector2(fltWide * -0.5, -16.0), arrGarage[0], INT_NAME_SIZE, Color.WHITE)
+
+
+## The massive blimps: a long badge with a B, lying the way they fly.
+func _draw_blimps(trnMap: Transform2D, rctSeen: Rect2) -> void:
+	if nodBlimps == null or nodBlimps.nodAir.share() <= 0.0:
+		return
+	for objMassive: MassivePlan.Massive in nodBlimps.arrMassive:
+		var trnAt: Transform3D = nodBlimps.massive_place(objMassive)
+		var vc2P: Vector2 = trnMap * Vector2(trnAt.origin.x, trnAt.origin.z)
+		if not rctSeen.has_point(vc2P):
+			continue
+		var vc2Way: Vector2 = trnMap.basis_xform(Vector2(trnAt.basis.z.x, trnAt.basis.z.z)).normalized()
+		for arrSize: Array in [[11.0, Color.WHITE], [9.0, Ui.COL_CARD]]:
+			nodMarks.draw_line(vc2P - vc2Way * 9.0, vc2P + vc2Way * 9.0, arrSize[1], float(arrSize[0]) * 2.0)
+			for fltEnd: float in [-9.0, 9.0]:
+				nodMarks.draw_circle(vc2P + vc2Way * fltEnd, arrSize[0], arrSize[1])
+		nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 5.5), "B", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
+		if _is_big() and fltZoom >= FLT_NAMES_BIG:
+			_draw_label(vc2P + Vector2(24.0, 5.0), "Massive blimp", INT_NAME_SIZE, Color.WHITE)
 
 
 ## The way to your waypoint.

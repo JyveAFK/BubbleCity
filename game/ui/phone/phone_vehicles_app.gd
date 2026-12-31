@@ -197,7 +197,7 @@ func _refresh_away() -> void:
 
 
 func _garage_text(objStop: GarageService.Stop) -> String:
-	return "%s, %s, %s" % [GarageService.STR_WHOSE[objStop.intFaction], CityWaypoint.metres_text(nodGarages.distance(objStop)),
+	return "%s, %s, %s" % [objStop.title() if objStop.bolPad else GarageService.STR_WHOSE[objStop.intFaction], CityWaypoint.metres_text(nodGarages.distance(objStop)),
 		nodGarages.objFactions.price_text(objStop.intFaction)]
 
 

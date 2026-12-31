@@ -45,6 +45,8 @@ class Address:
 	var bolGrave: bool = false
 	## What it is of a whole landmark district (CityLandmarkAreas.Part), or -1.
 	var intPart: int = -1
+	## It doesn't stay where it is (BlimpDeck): no way there by road, and markers follow it.
+	var bolMoves: bool = false
 	## Whose building it is (CityPeople.Kind).
 	var intPeople: int = 0
 

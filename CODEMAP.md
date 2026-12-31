@@ -166,7 +166,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `city_waypoint.gd`: where you are heading (a spot clicked on a map, or an address): the beam (`waypoint_beam.gdshader`), and the route and pin for the maps.
 - `city_delivery.gd`: the deliveries: the orders waiting at the pizza place (`arrOffers`), the ones you carry (`arrOrders`; `doors()` for the maps), handing them over, your credits. G, only with `bolDebugTools` on the World node, hands you one near you. `delivery_order.gd`: one order (time left, pizza, saving it). `delivery_settings.gd` (+ `delivery_settings.tres`): distances, times, cooling, pay and tips, and the sums.
 - `city_factions.gd`: the six factions, which peoples they are, their rivals and how well each likes you (`delivered_to`, with more for a fast one; `price_text`). `faction_settings.gd` (+ `faction_settings.tres`): what a delivery is worth, and prices and times by standing.
-- `garage_service.gd`: being at a garage or service station: filling up, repairs, their price and time (`start_job`, `nearest`, `cheapest`), its signs and lights. `garage_settings.gd` (+ `garage_settings.tres`): the usual prices and times.
+- `garage_service.gd`: being at a garage or service station: filling up, repairs, their price and time (`start_job`, `nearest`, `cheapest`), its signs and lights; also the landing pads for what flies (`CityAirports.pads`, `BlimpDeck`). `garage_settings.gd` (+ `garage_settings.tres`): the usual prices and times.
 - `city_home.gd`: your pizza place (the shop nearest the start): finds it, its sign and bay, the shift's messages, and `break_ready` when you stop there after a shift.
 - `city_placeholders.gd`: box-built placeholder models (farm buildings, cranes, containers, the highways' service station, radio mast, observatory); village-only buildings carry ModelOverride ids.
 - `city_far_ground.gd` (+ `far_ground.gdshader`, `far_ground.gdshaderinc`): the coarse ground (hills, mountains, water) past the built ring.
@@ -213,6 +213,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 `game/air/blimps/` (cargo blimps, docking spires, flying cranes, massive blimps):
 
 - `blimps.gd`: the hub: the map and plans on workers, docking and undocking, the massive blimps and their hoists over a quay, drawing, solid bodies, origin shifts. `blimp.gd`: one cargo blimp's state.
+- `blimp_deck.gd` (`BlimpDeck`): being on top of a massive blimp: carries you and what you ride or park along with it (`carry` on the walker, hoverbike and microlight), its door for deliveries (`doors`, `is_at_door`), its fuel pad (`pad_at`), falling off (`fell`).
 - `blimp_settings.gd` (+ `blimp_settings.tres`): the numbers: how many, speeds, how long docked, how large (`fltMassive`) and how rare a massive one is.
 - `blimp_plan.gd`: plans a cargo blimp's flight on a worker: mast to mast or drifting by, clear of buildings and of the strips airliners use (`is_in_strip`). `massive_plan.gd`: a massive blimp's way along the highways' curves, its height and the port it pauses over.
 - `docking_spires.gd`: the masts on a few corporate towers (called by `_roof` in `city_buildings.gd`) and beside each airport's runway (`at_airport`, called by `city_airport_mesh.gd`), kept in `CityCellData.arrDocks`.

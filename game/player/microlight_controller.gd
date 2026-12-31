@@ -90,6 +90,8 @@ signal hit_wall(objHit: VehicleHit)
 @export var scnModel: PackedScene
 ## How far it settles into the water, metres.
 @export var fltFloatDepth: float = 0.6
+## What counts as ground under it, for the wing's cushion of air.
+@export_flags_3d_physics var intGroundMask: int = 1
 ## func(vc3At: Vector3) -> float: the water's height under a spot, or NAN. Unset: no water.
 var cbWaterHeight: Callable = Callable()
 
@@ -206,6 +208,18 @@ func stop() -> void:
 
 func is_flying() -> bool:
 	return enmPhase == Phase.FLYING
+
+
+## What it stands on or is close over has moved: goes along by vc3By and turns fltTurn (radians), without that being speed of its own (BlimpDeck).
+func carry(vc3By: Vector3, fltTurn: float) -> void:
+	global_position += vc3By
+	if is_zero_approx(fltTurn):
+		return
+	fltHeading = wrapf(fltHeading + fltTurn, -PI, PI)
+	rotation = Vector3(0.0, fltHeading, 0.0)
+	velocity = velocity.rotated(Vector3.UP, fltTurn)
+	_vc3WedgedAt += vc3By
+	_vc3KnockSlide = _vc3KnockSlide.rotated(Vector3.UP, fltTurn)
 
 
 ## Hit by something: changes its speed by vc3Change (m/s) and sets it spinning (radians a second, left
@@ -499,7 +513,7 @@ func _in_the_way() -> Vector3:
 func _height_share() -> float:
 	var vc3From: Vector3 = global_position + Vector3.UP
 	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3From, vc3From + Vector3.DOWN * (FLT_CUSHION + 1.0),
-		1, [get_rid()])
+		intGroundMask, [get_rid()])
 	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(prmRay)
 	var fltFar: float = FLT_CUSHION if dicHit.is_empty() else vc3From.y - 1.0 - (dicHit["position"] as Vector3).y
 	var fltWater: float = _water()

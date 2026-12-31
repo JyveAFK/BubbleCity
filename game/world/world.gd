@@ -372,6 +372,7 @@ func _ready() -> void:
 		nodRunner.setup(resMissions, bolPhone, nodDelivery, nodWear, nodWeather)
 		nodRunner.watch(nodTraffic, nodStreetThings)
 		arrRunners.append(nodRunner)
+	nodBlimps.nodDeck.fell.connect(_on_fell)
 	if MissionTry.is_on():
 		nodTry = MissionTry.new()
 		nodTry.name = "Try"
@@ -387,6 +388,7 @@ func _ready() -> void:
 	nodGarages.name = "Garages"
 	add_child(nodGarages)
 	nodGarages.nodNews = nodNews
+	nodGarages.nodDeck = nodBlimps.nodDeck
 	nodGarages.setup(resGarage, nodOrigin, nodStreamer, nodPlayer, nodDelivery, nodWear)
 	if resJuice == null:
 		resJuice = JuiceSettings.load_shared()
@@ -429,6 +431,15 @@ func _ready() -> void:
 		nodLiveQuality.name = "LiveQuality"
 		add_child(nodLiveQuality)
 		nodLiveQuality.setup(nodCover, nodStreamer, nodStreetThings, nodTraffic, nodRain)
+
+
+## Off the edge of a massive blimp: back on the ground, with whatever you carried spoiled.
+func _on_fell() -> void:
+	var bolCarried: bool = nodDelivery.units() > 0
+	nodDelivery.spoil(100.0, VehicleHit.new())
+	for nodRunner: MissionRunner in arrRunners:
+		nodRunner.fell()
+	nodPlayer._respawn("You fell off the blimp, and your pizza is spoiled" if bolCarried else "You fell off the blimp")
 
 
 ## The scene's Sun and WorldEnvironment, set for the time of night.
@@ -534,6 +545,7 @@ func _make_ui() -> void:
 	nodMap.nodWaypoint = nodWaypoint
 	nodMap.nodHome = nodHome
 	nodMap.nodNews = nodNews
+	nodMap.nodBlimps = nodBlimps
 	nodLayer.add_child(nodMap) # After the phone: it draws the phone's map over it.
 	nodMap.closed.connect(_on_map_closed)
 	nodPhone.raised.connect(func(bolRaised: bool) -> void:

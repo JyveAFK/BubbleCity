@@ -123,6 +123,17 @@ func teleport(trnTo: Transform3D) -> void:
 	reset_physics_interpolation()
 
 
+## What it stands on or is close over has moved: goes along by vc3By and turns fltTurn (radians), without that being speed of its own (BlimpDeck).
+func carry(vc3By: Vector3, fltTurn: float) -> void:
+	global_position += vc3By
+	if is_zero_approx(fltTurn):
+		return
+	fltHeading = wrapf(fltHeading + fltTurn, -PI, PI)
+	rotation = Vector3(0.0, fltHeading, 0.0)
+	velocity = velocity.rotated(Vector3.UP, fltTurn)
+	_vc3Slide = _vc3Slide.rotated(Vector3.UP, fltTurn)
+
+
 ## Hit by something: changes its speed by vc3Change (m/s) and sets it spinning (radians a second, left
 ## is positive). It slides and spins with nobody steering until both have died away.
 func knock(vc3Change: Vector3, fltSpin: float) -> void:

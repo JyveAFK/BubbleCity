@@ -31,6 +31,9 @@ const COL_LIGHT_GREEN: Color = Color(0.1, 1.0, 0.35, 4.0)
 const COL_LIGHT_RED: Color = Color(1.0, 0.08, 0.04, 4.0)
 const COL_BARRIER: Color = Color(0.85, 0.1, 0.07, 0.3)
 
+## The middle of the signboard over a landing pad's fuel post, metres up (GarageService writes on it).
+const FLT_BOARD: float = 3.4
+const COL_POST: Color = Color(0.72, 0.5, 0.06, 0.02)
 const FLT_WALL_HEIGHT: float = 5.0
 const FLT_GATE_HALF: float = 7.0
 const FLT_RUNWAY_WIDTH: float = 45.0
@@ -248,6 +251,7 @@ static func _airport(objPart: Part) -> void:
 			_hangar(objPart, fltHangar)
 	if objPart.owns(objSite.fltTower, CityAirports.FLT_BUILDING_T):
 		_tower(objPart, objSite.fltTower)
+	_tower_pads(objPart)
 	DockingSpires.at_airport(objPart)
 
 
@@ -476,6 +480,34 @@ static func _tower(objPart: Part, fltS: float) -> void:
 	objF.objCol.prism(CityLandmarkMesh._round(objF, fltS, fltT, 7.6, 10), 42.0, 50.6, Color.WHITE, Color.WHITE, false, 0.0)
 
 
+## The landing pads before the tower, joined to the apron.
+static func _tower_pads(objPart: Part) -> void:
+	var arrPads: Array[CityAirports.Pad] = CityAirports.pads(objPart.objSite)
+	var fltS: float = objPart.objSite.fltTower
+	_flat(objPart, objPart.objGround, fltS - 2.5, fltS + 2.5, arrPads[-1].vc2At.y, 70.0, Y_PAVED, COL_APRON)
+	for objPad: CityAirports.Pad in arrPads:
+		_ring(objPart, objPart.objGround, objPad.vc2At, 0.0, objPad.fltRadius, Y_RUNWAY, COL_RUNWAY)
+		_ring(objPart, objPart.objPaint, objPad.vc2At, objPad.fltRadius - 1.6, objPad.fltRadius - 0.8, Y_PAINT, COL_PAINT)
+		_ring(objPart, objPart.objPaint, objPad.vc2At, 4.0, 4.6, Y_PAINT, COL_YELLOW)
+		for intK: int in range(12):
+			var vc2L: Vector2 = objPad.vc2At + Vector2.RIGHT.rotated(TAU * float(intK) / 12.0) * (objPad.fltRadius + 0.6)
+			_light(objPart, vc2L.x, vc2L.y, Color(0.1, 0.9, 1.0, 4.0) if intK % 3 > 0 else COL_LIGHT_WHITE)
+		_fuel_post(objPart, objPad)
+
+
+## Beside a landing pad: a post with a lit panel and a hose towards the pad, under a signboard.
+static func _fuel_post(objPart: Part, objPad: CityAirports.Pad) -> void:
+	var vc3At: Vector3 = Vector3(objPad.vc2Post.x, 0.0, objPad.vc2Post.y)
+	_box(objPart, objPart.objLow, vc3At + Vector3(0.0, 1.1, 0.0), Vector3(2.2, 2.2, 1.0), COL_POST)
+	_box(objPart, objPart.objLow, vc3At + Vector3(0.0, 1.5, -0.52), Vector3(1.5, 0.7, 0.06), Color(0.1, 0.9, 1.0, 3.0))
+	_box(objPart, objPart.objLow, vc3At + Vector3(0.0, 1.45, -0.62), Vector3(0.12, 0.7, 0.14), COL_WALL_TOP)
+	for fltSide: float in [-1.0, 1.0]:
+		_box(objPart, objPart.objLow, vc3At + Vector3(fltSide * 0.9, 3.05, 0.0), Vector3(0.14, 1.7, 0.14), COL_WALL_TOP)
+	_box(objPart, objPart.objLow, vc3At + Vector3(0.0, FLT_BOARD, 0.0), Vector3(6.6, 1.05, 0.2), COL_WALL_TOP)
+	if objPart.owns(vc3At.x, vc3At.z):
+		objPart.objFrame.objCol.prism(CityLandmarkMesh._rect(objPart.objFrame, vc3At.x, vc3At.z, 2.2, 1.0), -0.2, 2.2, Color.WHITE, Color.WHITE, false, 0.0)
+
+
 # ---------------------------------------------------------------- a skyport
 
 ## Three landing pads and a small terminal behind a fence with one gate.
@@ -489,9 +521,11 @@ static func _skyport(objPart: Part) -> void:
 	_walls(objPart, true, 0.0, 0.0)
 	for vc2Gate: Vector2 in objSite.arrGates:
 		_gate(objPart, vc2Gate, (vc2H.y - 4.0) * vc2Gate.y)
-	for intI: int in range(3):
-		var vc2At: Vector2 = Vector2((float(intI) - 1.0) * 50.0, -28.0)
-		_ring(objPart, objPart.objGround, vc2At, 0.0, 19.0, Y_RUNWAY, COL_RUNWAY)
+	var arrPads: Array[CityAirports.Pad] = CityAirports.pads(objSite)
+	for intI: int in range(arrPads.size()):
+		var vc2At: Vector2 = arrPads[intI].vc2At
+		_fuel_post(objPart, arrPads[intI])
+		_ring(objPart, objPart.objGround, vc2At, 0.0, CityAirports.FLT_PORT_RADIUS, Y_RUNWAY, COL_RUNWAY)
 		var objPad: RoofPads.Pad = RoofPads.Pad.new()
 		objPad.fltX = objSite.world_x(vc2At)
 		objPad.fltZ = objSite.world_z(vc2At)

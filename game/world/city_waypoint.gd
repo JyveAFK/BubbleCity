@@ -175,7 +175,8 @@ func distance_text() -> String:
 	var fltX: float = nodOrigin.world_x(nodCamera.global_position.x)
 	var fltZ: float = nodOrigin.world_z(nodCamera.global_position.z)
 	if pckRoute.size() < 2:
-		return "%s in a straight line" % metres_text(Vector2(objTarget.fltX - fltX, objTarget.fltZ - fltZ).length())
+		var strFar: String = "%s in a straight line" % metres_text(Vector2(objTarget.fltX - fltX, objTarget.fltZ - fltZ).length())
+		return "%s, %s up" % [strFar, metres_text(objTarget.fltRise)] if objTarget.bolMoves else strFar
 	return "%s by road" % metres_text(_left_of_route(Vector2(fltX - fltBaseX, fltZ - fltBaseZ)))
 
 
@@ -217,6 +218,9 @@ func _process(fltDelta: float) -> void:
 		_finish()
 	if objTarget == null:
 		return
+	if objTarget.bolMoves:
+		_place_beam()
+		return # In the air: no roads lead there.
 	var fltX: float = nodOrigin.world_x(nodCamera.global_position.x)
 	var fltZ: float = nodOrigin.world_z(nodCamera.global_position.z)
 	var fltAway: float = Vector2(objTarget.fltX - fltX, objTarget.fltZ - fltZ).length()

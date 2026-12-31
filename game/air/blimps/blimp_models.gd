@@ -30,6 +30,13 @@ const FLT_SLING: float = 3.0
 const FLT_RUNWAY: float = 225.0
 const FLT_RUNWAY_HALF: float = 17.0
 const VC2_RUNWAY: Vector2 = Vector2(-205.0, 115.0)
+## The control tower's foot, the door in it, and the pad with its fuel post, on the apron. The door faces the runway.
+const VC3_TOWER: Vector3 = Vector3(43.0, 225.0, -30.0)
+const VC3_TOWER_FOOT: Vector3 = Vector3(20.0, 7.0, 16.0)
+const VC3_DOOR: Vector3 = Vector3(33.0, 225.0, -30.0)
+const VC3_PAD: Vector3 = Vector3(26.0, 225.0, -9.0)
+const VC3_POST: Vector3 = Vector3(36.0, 225.0, -13.0)
+const FLT_PAD: float = 8.0
 const FLT_RAILS: float = 9.0
 const FLT_RAILS_HALF: float = 15.0
 const FLT_RAILS_LONG: float = 120.0
@@ -148,17 +155,27 @@ static func massive(fltTimes: float, matIn: ShaderMaterial) -> ArrayMesh:
 	_ribs(objTool)
 	_windows(objTool)
 	_runway(objTool)
-	_tower(objTool, Vector3(FLT_RUNWAY_HALF + 26.0, FLT_RUNWAY, -30.0))
+	_tower(objTool, VC3_TOWER)
+	_door(objTool)
+	_pad(objTool)
 	_rails(objTool)
 	objTool.generate_normals()
 	_lamps(objTool)
 	arrAll.append(_done(objTool, matIn))
+	arrStanding.clear()
 	var arrParked: Array = [[FlyerRoles.Role.PERSONAL, Vector3(-9.0, 0.0, 92.0), 30.0], [FlyerRoles.Role.TAXI, Vector3(8.0, 0.0, 98.0), -40.0],
 		[FlyerRoles.Role.LARGE, Vector3(FLT_RUNWAY_HALF + 20.0, 0.0, 8.0), 80.0]]
 	for arrEach: Array in arrParked:
 		var basTurn: Basis = Basis(Vector3.UP, deg_to_rad(arrEach[2])).scaled(Vector3.ONE * 10.0 / fltTimes)
-		arrAll.append(VehicleKit.moved(VehicleKit.mesh(FlyerMaker.make(arrEach[0], 2), matIn), Transform3D(basTurn, (arrEach[1] as Vector3) + Vector3(0.0, FLT_RUNWAY + 0.1, 0.0))))
+		var mshEach: ArrayMesh = VehicleKit.mesh(FlyerMaker.make(arrEach[0], 2), matIn)
+		var trnEach: Transform3D = Transform3D(basTurn, (arrEach[1] as Vector3) + Vector3(0.0, FLT_RUNWAY + 0.1, 0.0))
+		arrAll.append(VehicleKit.moved(mshEach, trnEach))
+		arrStanding.append([trnEach.orthonormalized(), mshEach.get_aabb().size * 10.0 / fltTimes, mshEach.get_aabb().get_center() * 10.0 / fltTimes])
 	return VehicleKit.moved(VehicleKit.joined(arrAll), Transform3D(Basis.from_scale(Vector3.ONE * fltTimes * 0.1), Vector3.ZERO))
+
+
+## The craft that stand on its back, as boxes to bump into: [where, turned how far, size, middle], in the scale of one ten times a cargo blimp.
+static var arrStanding: Array[Array] = []
 
 
 ## The frame that shows through its skin: hoops, and lines from nose to tail, with small lights along two of them.
@@ -227,6 +244,32 @@ static func _runway(objTool: SurfaceTool) -> void:
 		fltDash += 20.0
 	for vc2At: Vector2 in [Vector2(FLT_RUNWAY_HALF + 8.0, -44.0), Vector2(FLT_RUNWAY_HALF + 32.0, -44.0), Vector2(FLT_RUNWAY_HALF + 8.0, 20.0), Vector2(FLT_RUNWAY_HALF + 32.0, 20.0)]:
 		KitParts.bar(objTool, Vector3(vc2At.x, FLT_RUNWAY - 2.0, vc2At.y), Vector3(vc2At.x * 0.9, 124.0 + sqrt(girth(vc2At.y) ** 2 - vc2At.x ** 2 * 0.81), vc2At.y), 2.2, COL_STEEL)
+
+
+## Where deliveries go: a door in the tower's foot, on the runway's side, in a lit frame under a small roof.
+static func _door(objTool: SurfaceTool) -> void:
+	KitParts.box(objTool, VC3_DOOR + Vector3(-0.05, 1.25, 0.0), Vector3(0.2, 2.5, 2.0), TrafficModels.COL_TRIM)
+	KitParts.box(objTool, VC3_DOOR + Vector3(-0.1, 1.6, 0.0), Vector3(0.2, 0.9, 1.2), COL_WARM, TrafficModels.Part.UNDERGLOW)
+	for fltSide: float in [-1.0, 1.0]:
+		KitParts.box(objTool, VC3_DOOR + Vector3(-0.12, 1.3, fltSide * 1.15), Vector3(0.3, 2.6, 0.18), COL_WARM, TrafficModels.Part.UNDERGLOW)
+	KitParts.box(objTool, VC3_DOOR + Vector3(-0.9, 2.75, 0.0), Vector3(1.9, 0.2, 3.4), COL_EDGE)
+	KitParts.box(objTool, VC3_DOOR + Vector3(-1.4, 0.02, 0.0), Vector3(2.6, 0.04, 2.6), COL_WARM.darkened(0.4))
+
+
+## Where what flies is filled up and mended: a ring on the apron, and a post with a hose and a signboard (its words are BlimpDeck's).
+static func _pad(objTool: SurfaceTool) -> void:
+	const INT_SIDES: int = 24
+	for intI: int in range(INT_SIDES):
+		if intI % 6 == 0:
+			continue
+		var basTurn: Basis = Basis(Vector3.UP, TAU * float(intI) / float(INT_SIDES))
+		KitParts.turned_box(objTool, Transform3D(basTurn, VC3_PAD + Vector3(0.0, 0.03, 0.0)), Vector3(0.0, 0.0, FLT_PAD), Vector3(TAU * FLT_PAD / float(INT_SIDES), 0.06, 0.6), COL_WHITE)
+	KitParts.box(objTool, VC3_POST + Vector3(0.0, 1.1, 0.0), Vector3(1.0, 2.2, 2.2), COL_FRAME)
+	KitParts.box(objTool, VC3_POST + Vector3(-0.52, 1.5, 0.0), Vector3(0.06, 0.7, 1.5), COL_COOL, TrafficModels.Part.UNDERGLOW)
+	KitParts.bar(objTool, VC3_POST + Vector3(-0.5, 1.9, 0.8), VC3_POST + Vector3(-0.7, 1.3, 0.0), 0.12, COL_CABLE)
+	for fltSide: float in [-1.0, 1.0]:
+		KitParts.bar(objTool, VC3_POST + Vector3(0.0, 2.2, fltSide * 0.9), VC3_POST + Vector3(0.0, 3.9, fltSide * 0.9), 0.14, COL_STEEL)
+	KitParts.box(objTool, VC3_POST + Vector3(0.0, 3.4, 0.0), Vector3(0.2, 1.0, 5.4), TrafficModels.COL_TRIM)
 
 
 ## As at the airports: a shaft, a glass room that leans out over it, and a mast.
