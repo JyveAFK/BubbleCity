@@ -181,10 +181,19 @@ static func building(objData: CityCellData, objLot: CityCellData.Lot, objOut: Ci
 		objCol.clear_pad()
 		return
 	objCol.set_pad(objLot.pckPolygon)
-	objCol.prism(objLot.pckPolygon, 0.0, fltTop, Color.WHITE, Color.WHITE, false, 0.0)
-	objCol.clear_pad()
 	objOut.set_pad(objLot.pckPolygon)
 	objDetails.set_pad(objLot.pckPolygon)
+	var fltFoot: float = 0.0
+	if objOut.bolFacets and objLot.strAddress != "":
+		# On a map with steep streets the lowest ground can be metres under the door: it stands level with the street there
+		# instead, on a wall down to the ground.
+		var fltAtDoor: float = objOut.ground_at(objLot.vc2Door.x, objLot.vc2Door.y)
+		fltFoot = minf(objOut.fltPad - fltAtDoor, 0.0)
+		for objB: CityMeshBuilder in [objOut, objDetails, objCol] as Array[CityMeshBuilder]:
+			objB.fltPad = fltAtDoor
+		_plinth(objLot.pckPolygon, fltAtDoor, objOut)
+	objCol.prism(objLot.pckPolygon, fltFoot, fltTop, Color.WHITE, Color.WHITE, false, 0.0)
+	objCol.clear_pad()
 	if objLot.intType == CityCellData.LotType.KIOSK:
 		# Kiosks keep their glow: a lit box on the corner.
 		objOut.prism(objLot.pckPolygon, Y_SLAB, fltTop, colLot, colRoof, false, 0.0)

@@ -1585,6 +1585,29 @@ Jyve's go 2026-12-29, after NoisyRacer's: carrying on takes one press, and the s
 - **The pictures** (`RegionPicture`) are worked out from the region and seed on a worker, 26 km across: city by density, water
   and the bands. Streets, highways and airports are not on them.
 
+### The terrain editor and maps of your own (as built)
+
+Jyve's go 2026-12-31, part one: "but all done in game with sliders and live view". `game/terrain/editor/`.
+
+- **Way in**: "Edit terrain live" on the right of Change map, for the map and city number looked at there. Back leads to the
+  same card, on the map just saved if there is one.
+- **The live view**: the bare land, the water and the main roads' lines, about 14 km each way, by day and with no fog. Height lines every 10 m,
+  a bolder one every 50 m; roads steeper than 12% are striped. The land is made again on a worker as a slider moves.
+- **Sliders** (`LandValues`): hill height, hill size, steepest road, small bumps, where the hills start and the mountains; one that does
+  nothing on a map is off and says so. "San Francisco" sets hills of 80 m, 700 m across, and roads up to 20% (Claude's
+  pick); "As it is" goes back.
+- **"Show the city"** builds the real one, through the same `CityStreamer` as the world. Moving a slider goes back to the
+  bare land at once and throws the city away over some seconds.
+- **Saving** makes a map of your own (`OwnMaps`): the game's map it came from, a name and the values, in `user://maps/`. The
+  game's maps never change. It is on Change map, New game and Your saves like any other, and can be edited again.
+  One with a saved game can't be saved over or deleted, as the city under that game would change (Claude's pick). A
+  number is never given out twice, so a save can't end up on another map.
+- **Steep streets**: where a map's road limit is over 10% (`CityMeshBuilder.FLT_STEEP`), the ground, streets, paint and kerbs are cut
+  along one grid of 12.5 m triangles, so they lie on each other; one-level buildings stand level with their street, on a plain
+  wall down to the lowest ground; the small corner shops are built higher where the ground behind them rises. The game's own maps are
+  under the limit and are built as before.
+- **Not in it yet**: pits, mounds, canyons and mesas. Airports, golf courses and mountain lakes only show with the city.
+
 ### Night and dawn (as built)
 
 Jyve's go 2026-12-26. Values in `game/world/night_settings.tres`.

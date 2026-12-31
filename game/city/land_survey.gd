@@ -60,11 +60,9 @@ static func settings_now(resBase: CitySettings) -> CitySettings:
 	resOut.bolSewers = GameSettings.bolSewers
 	if GameSettings.is_light():
 		GameSettings.light().apply_to_city(resOut)
-	var intPreset: int = clampi(GameSettings.intRegionPreset, 0, CityRegionPreset.STR_PRESET_PATHS.size() - 1)
-	if intPreset > 0:
-		var resPreset: CityRegionPreset = load(CityRegionPreset.STR_PRESET_PATHS[intPreset]) as CityRegionPreset
-		if resPreset != null:
-			resOut.resRegionPreset = resPreset
+	var resPreset: CityRegionPreset = OwnMaps.preset(OwnMaps.known(GameSettings.intRegionPreset))
+	if resPreset != null:
+		resOut.resRegionPreset = resPreset
 	return resOut
 
 

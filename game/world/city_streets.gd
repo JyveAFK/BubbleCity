@@ -678,6 +678,10 @@ static func _road_rect(objOut: CityMeshBuilder, objRoad: CityCellData.Road, fltS
 	var fltY1: float = _surface_y(objRoad, fltS1) + fltLift
 	var vc2P0: Vector2 = objRoad.vc2A + vc2D * fltS0
 	var vc2P1: Vector2 = objRoad.vc2A + vc2D * fltS1
+	if objOut.bolFacets and objOut.bolTerrain and objRoad.intDeck == CityCellData.Deck.GROUND:
+		# Bent where the road under it bends, or it would be under a steep hill's crest.
+		objOut.flat(PackedVector2Array([vc2P0 + vc2R * fltO0, vc2P1 + vc2R * fltO0, vc2P1 + vc2R * fltO1, vc2P0 + vc2R * fltO1]), fltLift, colIn)
+		return
 	objOut.quad_out(_v3(vc2P0 + vc2R * fltO0, fltY0), _v3(vc2P1 + vc2R * fltO0, fltY1), _v3(vc2P1 + vc2R * fltO1, fltY1),
 		_v3(vc2P0 + vc2R * fltO1, fltY0), Vector3.UP, colIn)
 

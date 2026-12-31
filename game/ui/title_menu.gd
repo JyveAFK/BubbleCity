@@ -3,6 +3,7 @@ extends Control
 ## The title screen, over the empty city ground at night. With a saved game (SavedGame), Continue is the big button,
 ## with what you carry on with above it: the city played last. SavesMenu has all of them, by map. Without one it is Play, with the map and kind of game as they were last set.
 ## New game opens NewGameMenu, which leads to MapsMenu; Options opens the settings card. The keys are there, on its Controls tab.
+## MapsMenu's "Edit terrain live" goes to the terrain editor (TerrainEditor), which comes back to MapsMenu.
 ## Every choice is kept from launch to launch (GameSettings).
 
 signal start_pressed
@@ -47,6 +48,9 @@ func _ready() -> void:
 	add_child(nodMaps)
 	nodMaps.closed.connect(_show_new_game)
 	nodMaps.used.connect(_show_new_game)
+	nodMaps.edit_pressed.connect(func(intMap: int, intSeed: int) -> void:
+		GameSettings.save_settings()
+		TerrainEditor.open(get_tree(), intMap, intSeed))
 	nodOptions = OptionsMenu.new()
 	add_child(nodOptions)
 	nodOptions.closed.connect(_show_menu)
@@ -54,6 +58,11 @@ func _ready() -> void:
 		if visible:
 			(nodNewGame.nodStart if nodNewGame.visible else nodStart).grab_focus.call_deferred())
 	_show_menu()
+	# Back from the terrain editor.
+	var arrBack: Array[int] = TerrainEditor.take_back()
+	if not arrBack.is_empty():
+		_hide_cards()
+		nodMaps.open(arrBack[0], arrBack[1])
 
 
 func _make_menu() -> void:

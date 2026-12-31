@@ -30,6 +30,8 @@ const ARR_FOOD: Array[String] = ["DINER", "NOODLES", "GRILL", "CURRY", "RAMEN", 
 
 ## The walls go down this far under the floor, for ground that falls away, metres.
 const FLT_FOOT: float = 3.0
+## On a map with steep streets the roof is at least this far over the highest ground round it.
+const FLT_CLEAR: float = 1.5
 const Y_FLOOR: float = CityBlockout.Y_SLAB
 
 
@@ -96,6 +98,13 @@ static func _one(objShop: CityKiosks.Shop, objLow: CityMeshBuilder, objDetails: 
 		objB.set_pad_at(vc2Mid)
 	objShop.fltLevel = objDetails.fltPad
 	objShop.pckVents.clear()
+	var fltFoot: float = FLT_FOOT
+	objShop.fltHigher = 0.0
+	if objLow.bolFacets:
+		for vc2P: Vector2 in objShop.pckWalls:
+			var fltG: float = objLow.ground_at(vc2P.x, vc2P.y) - objShop.fltLevel
+			fltFoot = maxf(fltFoot, 1.0 - fltG)
+			objShop.fltHigher = maxf(objShop.fltHigher, fltG + FLT_CLEAR - CityKiosks.ARR_HEIGHT[objShop.intKind])
 	var bolPlant: bool = objShop.intKind == CityKiosks.Kind.PLANT
 	var colWall: Color = COL_PLANT if bolPlant else ARR_WALLS[objShop.pick(ARR_WALLS.size(), 10)]
 	if objShop.intKind == CityKiosks.Kind.POLICE:
@@ -104,8 +113,8 @@ static func _one(objShop: CityKiosks.Shop, objLow: CityMeshBuilder, objDetails: 
 		colWall = resPeople.wall_colour(colWall, objShop.intSeed)
 	var fltTop: float = Y_FLOOR + objShop.height()
 	objLow.set_people(CityPeople.Kind.HUMAN)
-	objLow.building(objShop.pckWalls, -FLT_FOOT, fltTop, colWall, colWall.darkened(0.45), CityBuildings.WindowStyle.NONE, 0.0, objShop.roll(11), 0.0)
-	objCol.prism(objShop.pckWalls, -FLT_FOOT, fltTop, Color.WHITE, Color.WHITE, false, 0.0)
+	objLow.building(objShop.pckWalls, -fltFoot, fltTop, colWall, colWall.darkened(0.45), CityBuildings.WindowStyle.NONE, 0.0, objShop.roll(11), 0.0)
+	objCol.prism(objShop.pckWalls, -fltFoot, fltTop, Color.WHITE, Color.WHITE, false, 0.0)
 	objDetails.set_people(objShop.objLot.intPeople, false, objShop.roll(12))
 	var objWork: Work = Work.new()
 	objWork.objShop = objShop

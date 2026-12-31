@@ -89,6 +89,9 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 @export var fltHillsFullAt: float = 0.0
 @export var fltHillHeight: float = 30.0
 @export var fltHillSize: float = 2000.0
+## The small bumps on top of the hills: metres tall and across.
+@export var fltBumpHeight: float = 6.0
+@export var fltBumpSize: float = 600.0
 @export var bolHillsHaveBuildings: bool = true
 @export var fltHillBuildMaxSlope: float = 0.12
 ## The steepest the hills may be (rise over run: 0.08 is 8%), so the roads on them stay
