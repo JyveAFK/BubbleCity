@@ -1479,7 +1479,8 @@ where, on the buildings the city already has; new building shapes come later.
   (`SharedSheet`, `building_sheet.gdshader`). A district's stone, metal and struts are then one surface (`CityChunk._join`). With the option off, the
   three materials above are used.
 - **The game's own sheet** (Jyve, 2027-01-01) is the default, so the game needs nothing installed: `game/world/materials/default_sheet/`, about 0.1 MB, drawn from
-  numbers by `tools/make_default_sheet.gd` in the same layout as Jyve's. Jyve's sheet can't be in the repo; it goes in `user_models/shared_sheet/` and is then picked in
+  numbers by `tools/make_default_sheet.gd` with the same kinds of stuff in the same places as Jyve's.
+  Flat blocks and even lines only, apart from the small colours in the lower left: it must not look like the bought one (Jyve, 2026-12-31). Jyve's sheet can't be in the repo; it goes in `user_models/shared_sheet/` and is then picked in
   Options. Only the pictures in the material change, never the material.
 - **Measured** (seed 1, dusk, downtown, 180 m up, all four ways): 465 to 488 draw calls in view become 376 to 399, and 302 to 405 for shadows become 240 to 308.
   One material by itself saves nothing: each mesh is a draw call of its own, whatever its material.
