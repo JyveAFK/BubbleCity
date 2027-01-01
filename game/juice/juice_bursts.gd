@@ -183,6 +183,28 @@ static func make_wheel_spray(fltShare: float) -> GPUParticles3D:
 	return nodOut
 
 
+## The dust a wheel raises on the sand: it hangs behind you and grows as it thins out.
+static func make_dust(fltShare: float) -> GPUParticles3D:
+	var matFlow: ParticleProcessMaterial = _flow(Vector3(0.0, 0.8, 1.0), 26.0, Vector2(0.6, 2.4), -0.35)
+	matFlow.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	matFlow.emission_box_extents = Vector3(0.18, 0.05, 0.5)
+	matFlow.scale_min = 0.9
+	matFlow.scale_max = 2.2
+	var curGrow: Curve = Curve.new()
+	curGrow.add_point(Vector2(0.0, 0.3))
+	curGrow.add_point(Vector2(1.0, 1.0))
+	var texGrow: CurveTexture = CurveTexture.new()
+	texGrow.curve = curGrow
+	matFlow.scale_curve = texGrow
+	matFlow.color_ramp = _ramp([Color(0.42, 0.34, 0.22, 0.0), Color(0.42, 0.34, 0.22, 0.34), Color(0.4, 0.33, 0.22, 0.18), Color(0.4, 0.33, 0.22, 0.0)])
+	var nodOut: GPUParticles3D = _particles(matFlow, _quad(Vector2(1.6, 1.6)), _puff_look(), 1.9, 0.0)
+	nodOut.name = "WheelDust"
+	nodOut.amount = maxi(roundi(90.0 * fltShare), 24)
+	nodOut.emitting = false
+	nodOut.visibility_aabb = AABB(Vector3(-20.0, -4.0, -20.0), Vector3(40.0, 14.0, 90.0))
+	return nodOut
+
+
 # ---------------------------------------------------------------- parts
 
 ## The jetski's own spray (JetskiWake), but seen at night away from its lights, as strong as fltAlpha.

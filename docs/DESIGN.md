@@ -2154,7 +2154,7 @@ and `faction_settings.tres` (`game/world/`).
 - **Using one**: stop at the pumps for fuel, in the bay (or the dock) for repairs. It looks after the vehicle you are on; on foot, the nearest one you
   left standing there. The phone opens at Vehicles, where you pay. Credits go as it fills, so you can drive off halfway or run out of credits and
   keep what you paid for. A full tank is 15 credits and 10 seconds, a repair from 100% damage 60 credits and 24 seconds; the bicycle a quarter.
-  The service stations by the highways sell fuel only.
+  The service stations by the highways have a workshop beside the pumps for repairs (Jyve, 2027-01-01).
 - **Factions** (`CityFactions`): Humans; Shorts (dwarves, gnomes); Elves (elves, high elves, dark elves); Greenskins (orcs, goblins, trolls);
   Undead (undead, Dark order); Others (mindflayers, otherworlders). Rivals: Humans and Undead, Shorts and Others, Elves and Greenskins. A
   delivery is +2 with whoever lives there and -1 with their rival, from -50 to 50. Buildings keep their own people, so the factions can be
@@ -2280,6 +2280,28 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; each kind, wit
 - **High winds** (`NewsWind`): about ten game minutes' notice, all over the city. A 9 m/s wind from one side, with gusts up to half as hard again: it carries
   the microlight off its course, tips its wing and throws it up and down. Low between the houses there is about a third of it. The rain slants
   and the wind is heard on the streets. Nothing on the ground is moved.
+
+### The desert (as built)
+
+Jyve's go 2027-01-01 for stage one: driving out there, homesteads, traffic, service stations, news, and a parlor to work from. No enemies yet.
+
+- **Where**: the desert begins at `fltDesertAt` of a region preset. Inland had one to the south from 15 km. Added: Seattle to the north from 20 km, Lake and islands to the
+  south from 15.5 km, Sea with lakes to the east from 14 km, Miami to the west from 13 km. Endless has none, so there is no desert shift there.
+- **What is there** (`CityDesert`, `CityDesertMesh`): homesteads (house, shed, wind pump, water tank) at the end of dirt tracks, all within 1.8 km of a service
+  station; cacti, scrub, rocks, bones and tumbleweeds; twice as many service stations; 3.5 times the traffic a highway would otherwise have at that hour,
+  so that there is somebody to overtake; dust behind your wheels on the sand.
+- **Service stations** everywhere, not only here, have a workshop: stop in it for repairs, at the garages' prices.
+- **Where you start** (`ShiftBases`, the top row of the start screen): City Pizzas or Desert Pizzas. The desert pizza parlor is the diner of the desert service station nearest the
+  middle of the map. It opens with one far delivery, "A pizza for the far end of the desert", which somebody phones about once you own a car. It is 15 to 22 km as the crow
+  flies and about 25 to 33 km by road: 15 to 20 minutes flat out in the car, with no pizza to get cold and about twice that to do it in. It can run past the
+  end of a shift: the clock waits. A break taken at the parlor means the next shift starts there. Sky Pizzas has a place in the enum and is not shown.
+- **Orders from there** (`DeliverySettings`, "Desert"): homesteads within 1.9 km and truck stops within 9 km. By bicycle only homesteads; no jetski.
+  Jobs and news of the city stay away from a desert shift, and the other way round (`NewsKind.bolDesert`). One job of its own: pump parts for three homesteads.
+- **The way there** (`CityLongWay`): the map draws it along the highways and tracks, whatever the distance.
+- **News** (2 or 3 a shift while you are out there): a *dust storm* (you see about an eighth as far, half the traffic, not when it rains), a *raider warning* (only a warning: a
+  third of the traffic, orders pay half as much again) and *things under the sand* (a long mound runs past you with a rumble and a tremor; it never touches anything).
+- **Saved cities**: on the four maps that got a desert, what was plains beyond that distance is desert now. Checked with seed 7: the districts nearer in and the airports are where they were.
+- **Later** (no go yet): raiders, one gang for each faction; rams, armour, salvage; weapons; Sky Pizzas; creatures that mind you.
 
 ### Things on the streets (as built)
 

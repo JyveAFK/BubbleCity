@@ -89,7 +89,7 @@ func refresh() -> void:
 		return
 	var intJob: int = nodDelivery.doors().find(objTarget)
 	if objTarget == nodHome.objHome:
-		nodWhere.text = "Home: %s" % objTarget.strAddress
+		nodWhere.text = "%s: %s" % [nodHome.label(), objTarget.strAddress]
 		nodFar.text = nodWaypoint.distance_text()
 		return
 	nodWhere.text = objTarget.strAddress if intJob < 0 else "%d: %s" % [intJob + 1, objTarget.strAddress]

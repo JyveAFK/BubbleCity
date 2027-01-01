@@ -156,12 +156,13 @@ func _look_round() -> void:
 	MarkTiles.set_reach(_reach(StreetKinds.STAIN))
 	vc3Last = nodCamera.global_position
 	arrSquares.clear()
-	var fltFar: float = StreetKinds.FLT_FAR * resSettings.fltReach * CityChunk.fltRangeShare + FLT_MARGIN
-	var intReach: int = ceili(fltFar / FLT_SQUARE)
 	for vc2iCell: Vector2i in nodStreamer.dicChunks:
 		var objData: CityCellData = nodStreamer.dicChunks[vc2iCell].objData
 		if objData.dicStreet.is_empty():
 			continue
+		# Only the desert has things that are seen from further off.
+		var fltFar: float = (StreetKinds.FLT_DESERT if objData.intTerrain == CityTerrainType.Type.DESERT else StreetKinds.FLT_FAR) * resSettings.fltReach * CityChunk.fltRangeShare + FLT_MARGIN
+		var intReach: int = ceili(fltFar / FLT_SQUARE)
 		var vc3Cell: Vector3 = _cell_at(vc2iCell)
 		var vc2iMid: Vector2i = square_of(vc3Last.x - vc3Cell.x, vc3Last.z - vc3Cell.z)
 		# A district reaches a little past its own 400 m.

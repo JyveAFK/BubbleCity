@@ -712,6 +712,9 @@ func _look_for_farm(vc2iSquare: Vector2i) -> Array:
 		fltBest = minf(fltBest, maxf(Vector2(objPort.fltX - vc3Farm.x, objPort.fltZ - vc3Farm.y).length(), FLT_FARM_CLEAR))
 	if fltBest < FLT_FARM_CLEAR or _route_gap(vc3Farm.x, vc3Farm.y) < 90.0:
 		return [null, INF]
+	# Out in the desert nobody lives far from a service station, nor right beside one.
+	if CityDesert.is_desert(objLayout.objRegion, vc3Farm.x, vc3Farm.y) and (fltBest > FLT_FAR_TRACK or fltBest < CityDesert.FLT_STATION_CLEAR):
+		return [null, INF]
 	return [vc3Farm, fltBest]
 
 

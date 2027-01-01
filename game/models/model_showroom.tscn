@@ -1482,3 +1482,33 @@ bolAllowOverride = false
 script = ExtResource("2_slot")
 strModelId = "people/wall_guard"
 bolAllowOverride = false
+
+[node name="StreetCactus" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/cactus"
+bolAllowOverride = false
+
+[node name="StreetCactusSmall" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/cactus_small"
+bolAllowOverride = false
+
+[node name="StreetDesertScrub" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/desert_scrub"
+bolAllowOverride = false
+
+[node name="StreetDesertRock" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/desert_rock"
+bolAllowOverride = false
+
+[node name="StreetDesertBones" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/desert_bones"
+bolAllowOverride = false
+
+[node name="StreetTumbleweed" type="Node3D" parent="Slots"]
+script = ExtResource("2_slot")
+strModelId = "street/tumbleweed"
+bolAllowOverride = false

@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "well_parts"
+strShort = "Pump parts for the homesteads"
+intComes = 2
+fltWeight = 2.0
+fltHourFrom = 21.0
+fltHourTo = 6.0
+bolDesert = true
+intReach = 0
+intJob = 1
+strOne = "pump part"
+strMany = "pump parts"
+intUnits = 1
+intPickup = 0
+intWhere = 9
+vc2ToFar = Vector2(200, 1900)
+intStops = 3
+intEnough = 2
+fltFetchMinutes = 6.0
+fltPace = 8.0
+fltEach = 30.0
+fltExtra = 120.0
+fltCargoDamage = 0.5
+intPay = 35
+intBonus = 60
+bolLikeStops = true
+strJobTitle = "Pump parts for the homesteads"
+strAsk = "The wind pumps are down at a few homesteads, and no water means no anything out here. The parts came in with the last truck. Take one to each, will you? You know the tracks."
+strLoaded = "One to each homestead. Follow the tracks, or go straight across if your wheels can take the sand."
+strDone = "They have water again"

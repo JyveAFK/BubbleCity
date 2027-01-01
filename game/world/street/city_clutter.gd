@@ -95,8 +95,11 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMe
 			CityStains.build(objPlot, arrRoads)
 		CityGolfMesh.cars(objPlot)
 		CityGraveyardMesh.furnish(objPlot)
-	elif resSettings != null and objData.objFields != null and objOut.objInstances != null:
-		CityFieldsMesh.furnish(StreetPlot.new(objData, objOut, objCol, resSettings))
+	elif resSettings != null and objOut.objInstances != null:
+		var objOpen: StreetPlot = StreetPlot.new(objData, objOut, objCol, resSettings)
+		if objData.objFields != null:
+			CityFieldsMesh.furnish(objOpen)
+		CityDesertMesh.furnish(objOpen)
 	objData.arrApproaches.clear()
 	objData.arrStretches.clear()
 

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "desert_parlor"
+strShort = "A pizza for the far end of the desert"
+intComes = 2
+fltWeight = 6.0
+fltHourFrom = 21.0
+fltHourTo = 6.0
+intReach = 0
+intJob = 1
+strOne = "house special"
+strMany = "house specials"
+intUnits = 1
+intPickup = 0
+intWhere = 8
+intStops = 1
+intEnough = 1
+fltFetchMinutes = 8.0
+fltPace = 14.0
+fltExtra = 420.0
+fltCargoDamage = 0.0
+intBonus = 400
+bolOpensDesert = true
+strJobTitle = "A pizza for the far end of the desert"
+strAsk = "You have a car now? Good. My cousin has a parlor at a truck stop way out in {place}, and swears by our sauce. Take one out there. It is a long, long drive: fill up first, and again on the way. You are welcome to stay and work from there."
+strLoaded = "Take the highway out to {place}: the map has the way. Service stations out there have fuel and a workshop, so stop before the tank is empty."
+strDone = "Still warm enough. You can start your shifts here from now on"

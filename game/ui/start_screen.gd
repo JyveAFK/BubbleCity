@@ -8,7 +8,7 @@ extends Control
 ## whose colours it is in, once its faction and their rival have both trusted you. A vehicle you
 ## don't have yet shows what it costs. Yours from the vehicle editor that are for sale come right after the bicycle. What is yours is in CourierKit. World opens it when a game begins, and after the break (BreakScreen).
 ##
-## The one picked has a star before its name.
+## The one picked has a star before its name. Over them is where you start (ShiftBases): City Pizzas, or Desert Pizzas once that is open.
 
 ## The vehicle to start on; its loadout is CourierKit.dicPicked.
 signal start_pressed(intVehicle: int)
@@ -28,6 +28,7 @@ const STR_ON: Array[String] = ["on foot", "on the bicycle", "on the hoverbike", 
 ## What each is good for, by CityPlayer.Mode, "" for the ones that need no words.
 const STR_GOOD_FOR: Array[String] = ["", "", "", "", "", "", "A quicker car.", "The fastest car, with little room.",
 	"Slower, with plenty of room.", "Off-road: hills, kerbs and floods."]
+const STR_STAYS: String = "The box stays with you all shift."
 const FLT_LIST: float = 414.0
 ## The list on the right while configuring, or picking trinkets.
 const FLT_LONG_LIST: float = 392.0
@@ -41,9 +42,12 @@ var bolConfiguring: bool = false
 var bolTrinkets: bool = false
 var bolAfterBreak: bool = false
 var strShift: String = ""
+## Where you start (ShiftBases.Base).
+var intBase: int = ShiftBases.Base.CITY
 
 var nodTitle: Label
 var nodMoney: Label
+var dicBases: Dictionary[int, Button] = {}
 var dicVehicles: Dictionary[int, Button] = {}
 var nodName: Label
 var nodAbout: Label
@@ -90,6 +94,16 @@ func _ready() -> void:
 	nodMoney = Ui.text("", 22)
 	nodMoney.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nodColumn.add_child(nodMoney)
+	var nodWhere: HBoxContainer = HBoxContainer.new()
+	nodWhere.add_theme_constant_override("separation", 12)
+	nodColumn.add_child(nodWhere)
+	var nodAsk: Label = Ui.text("Where you start", 22)
+	nodAsk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nodWhere.add_child(nodAsk)
+	for intWhich: int in ShiftBases.ARR_SHOWN:
+		dicBases[intWhich] = _choice(nodWhere, _pick_base.bind(intWhich), 56.0)
+		dicBases[intWhich].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dicBases[intWhich].clip_text = true
 	var nodSides: HBoxContainer = HBoxContainer.new()
 	nodSides.add_theme_constant_override("separation", 36)
 	nodColumn.add_child(nodSides)
@@ -202,6 +216,7 @@ func open(strNewShift: String, strHours: String, bolFromBreak: bool) -> void:
 	bolConfiguring = false
 	bolTrinkets = false
 	intShown = objKit.last_vehicle()
+	intBase = nodHome.intBase
 	nodTitle.text = "%s  ·  %s" % [strNewShift, strHours]
 	nodBack.text = "Back" if bolFromBreak else "Back to title"
 	_refresh()
@@ -211,6 +226,7 @@ func open(strNewShift: String, strHours: String, bolFromBreak: bool) -> void:
 
 func _process(_fltDelta: float) -> void:
 	if visible:
+		_name_bases()
 		_name_go()
 
 
@@ -376,7 +392,12 @@ func _terms(bolMine: bool) -> String:
 		return ("Deliveries all over town, not only nearby. Once bought it is yours for good." if nodDelivery.intCredits >= objKit.price(intShown) \
 			else "Deliveries all over town, not only nearby. You need %d more credits." % (objKit.price(intShown) - nodDelivery.intCredits)) + strFree
 	if intShown == CityPlayer.Mode.JETSKI:
+		if intBase == ShiftBases.Base.DESERT:
+			return "There is no water out in the desert."
 		return "You start on foot: call it with your phone once you are at the water."
+	if intBase == ShiftBases.Base.DESERT:
+		return "Orders come from the homesteads round the parlor. %s" % STR_STAYS if intShown == CityPlayer.Mode.BICYCLE \
+			else "Orders come from homesteads and truck stops, some of them far down the highway. Mind your fuel. %s" % STR_STAYS
 	if intShown == CityPlayer.Mode.BICYCLE:
 		return "Orders come from up to %s away. The box stays with you all shift." % CityWaypoint.metres_text(objKit.resSettings.fltBicycleReach)
 	return "Orders come from all over town. The box stays with you all shift."
@@ -392,13 +413,45 @@ func _name_box(nodRow: Button, resBox: PizzaBox, bolShown: bool) -> void:
 	nodRow.disabled = not objKit.owns_box(resBox) and (not objKit.is_open(resBox.intPeople) or nodDelivery.intCredits < resBox.intPrice)
 
 
+## Why you can't start there, or "".
+func _why_not_base(intWhich: int) -> String:
+	if intWhich == ShiftBases.Base.DESERT and not CityDesert.has_desert(nodDelivery.objLayout.objRegion.resPreset):
+		return "This map has no desert"
+	if intWhich == ShiftBases.Base.DESERT and not nodDelivery.objLayout.objHighways.enabled():
+		return "Needs the highways, which are off in this city"
+	if not objKit.has_all() and not nodHome.objBases.opened(intWhich):
+		return ShiftBases.STR_HOW[intWhich]
+	if intWhich != ShiftBases.Base.CITY and nodHome.arrDoors[intWhich] == null:
+		return "No pizza place out there" if nodHome.bolDesertSearched else "Finding the way there..."
+	if intWhich != nodHome.intBase and nodDelivery.carried() > 0:
+		return "First deliver what you still carry"
+	return ""
+
+
+func _name_bases() -> void:
+	for intWhich: int in dicBases:
+		var strWhy: String = _why_not_base(intWhich)
+		dicBases[intWhich].disabled = strWhy != "" and intWhich != intBase
+		dicBases[intWhich].text = "%s%s\n%s%s" % [STR_PICKED if intWhich == intBase else STR_NOT_PICKED, ShiftBases.STR_NAMES[intWhich], STR_NOT_PICKED,
+			strWhy if dicBases[intWhich].disabled else ShiftBases.STR_ABOUT[intWhich]]
+
+
+func _pick_base(intWhich: int) -> void:
+	if _why_not_base(intWhich) == "":
+		intBase = intWhich
+	_refresh()
+
+
 func _name_go() -> void:
 	var bolMine: bool = objKit.owns(intShown)
-	nodGo.disabled = not bolMine or not nodHome.bolSearched
+	var bolDry: bool = intBase == ShiftBases.Base.DESERT and intShown == CityPlayer.Mode.JETSKI
+	nodGo.disabled = not bolMine or not nodHome.bolSearched or bolDry
 	if not bolMine:
 		nodGo.text = "Pick a vehicle that is yours to start"
 	elif not nodHome.bolSearched:
 		nodGo.text = "Finding your pizza place..."
+	elif bolDry:
+		nodGo.text = "No water for a jetski in the desert"
 	else:
 		nodGo.text = "Start %s" % (PlayerVehicles.aboard(intShown, CityPlayer.name_of(intShown)) if PlayerVehicles.has(intShown) else STR_ON[intShown])
 

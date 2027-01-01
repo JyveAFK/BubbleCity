@@ -21,6 +21,7 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 0, "kind": Kind.PICK, "key": "intComes", "name": "How it comes", "names": STR_COMES},
 	{"tab": 0, "kind": Kind.NEWS, "key": "arrNews", "name": "Which news", "if": "with news", "help": "Any of the ticked ones will do."},
 	{"tab": 0, "kind": Kind.NUMBER, "key": "fltWeight", "name": "How often", "from": 0.0, "to": 10.0, "by": 0.1, "unit": "times as often as others", "help": "0: never."},
+	{"tab": 0, "kind": Kind.TICK, "key": "bolDesert", "name": "Out in the desert", "help": "Only on shifts from the desert pizza parlor, and its news for anyone out there. Otherwise only in the city."},
 	{"tab": 0, "kind": Kind.HOUR, "key": "fltHourFrom", "name": "Starts from", "help": "A night runs from 9 pm to 6 am. An hour of it is about 7 minutes of play."},
 	{"tab": 0, "kind": Kind.HOUR, "key": "fltHourTo", "name": "Starts until"},
 	{"tab": 0, "kind": Kind.TICK, "key": "bolWholeShift", "name": "Lasts a whole shift", "if": "news"},
@@ -53,6 +54,8 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 1, "kind": Kind.TICK, "key": "bolBlackout", "name": "The lights go out"},
 	{"tab": 1, "kind": Kind.TICK, "key": "bolFlood", "name": "The streets flood"},
 	{"tab": 1, "kind": Kind.NUMBER, "key": "fltWind", "name": "Wind high up", "from": 0.0, "to": 20.0, "by": 0.5, "unit": "m/s, all over the city"},
+	{"tab": 1, "kind": Kind.NUMBER, "key": "fltStorm", "name": "Dust storm", "from": 0.0, "to": 1.0, "by": 0.05, "unit": "(0 is none, 1 is the thickest)", "help": "Only out in the desert."},
+	{"tab": 1, "kind": Kind.TICK, "key": "bolSandThings", "name": "Something under the sand", "help": "Mounds that run through the desert's sand now and then. They touch nothing."},
 	{"tab": 1, "kind": Kind.HEAD, "name": "Your ordinary orders"},
 	{"tab": 1, "kind": Kind.NUMBER, "key": "fltPay", "name": "Orders there pay", "from": 0.0, "to": 5.0, "by": 0.05, "unit": "times the usual"},
 	{"tab": 1, "kind": Kind.NUMBER, "key": "fltTip", "name": "And tip", "from": 0.0, "to": 5.0, "by": 0.05, "unit": "times the usual"},
@@ -85,7 +88,7 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 2, "kind": Kind.PICK, "key": "intPickup", "name": "Start at", "names": ["Your pizza place", "The door of whoever asks", "Where you are"], "if": "job"},
 	{"tab": 2, "kind": Kind.TICK, "key": "bolCorporate", "name": "Only a corporate door", "if": "their door"},
 	{"tab": 2, "kind": Kind.RANGE, "key": "vc2FromFar", "name": "That door is", "from": 0.0, "to": 5000.0, "by": 10.0, "unit": "m", "if": "their door", "help": "From you, at least and at most, in a straight line."},
-	{"tab": 2, "kind": Kind.PICK, "key": "intWhere", "name": "Take it to", "names": ["Doors in the area", "Roofs in the area", "The storm drains under it", "Doors that far from the start", "A village out past the city", "Tombs in a graveyard, its mausoleum last", "Guards at a gate in the giant walls, and along the top", "The door on top of a massive blimp"], "if": "deliver", "help": "With one place, a graveyard is only the mausoleum."},
+	{"tab": 2, "kind": Kind.PICK, "key": "intWhere", "name": "Take it to", "names": ["Doors in the area", "Roofs in the area", "The storm drains under it", "Doors that far from the start", "A village out past the city", "Tombs in a graveyard, its mausoleum last", "Guards at a gate in the giant walls, and along the top", "The door on top of a massive blimp", "The desert pizza parlor", "Homesteads in the desert"], "if": "deliver", "help": "With one place, a graveyard is only the mausoleum."},
 	{"tab": 2, "kind": Kind.RANGE, "key": "vc2ToFar", "name": "They are", "from": 0.0, "to": 5000.0, "by": 10.0, "unit": "m", "if": "near", "help": "From the start, at least and at most, in a straight line. For a village: where there is none near enough."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltVillageFar", "name": "Village up to", "from": 1000.0, "to": 30000.0, "by": 500.0, "unit": "m away", "if": "village", "help": "Endless has no villages, and Seattle's nearest are about 17 km out."},
 	{"tab": 2, "kind": Kind.NUMBER, "key": "fltGraveyardFar", "name": "Graveyard up to", "from": 500.0, "to": 30000.0, "by": 500.0, "unit": "m away", "if": "graveyard", "help": "They are rare: only in gothic districts and where the Undead live."},
@@ -120,6 +123,7 @@ const ARR_ROWS: Array[Dictionary] = [
 	{"tab": 3, "kind": Kind.VEHICLE, "key": "intKeep", "name": "A vehicle to keep", "if": "job", "help": "Once you have it the mission doesn't come again."},
 	{"tab": 3, "kind": Kind.NUMBER, "key": "fltKeepChance", "name": "How likely that is", "from": 0.05, "to": 1.0, "by": 0.05, "unit": "(1 is always, 0.5 is half the time)", "if": "keeps",
 		"help": "Every time you don't get it, it is 0.3 likelier the next time."},
+	{"tab": 3, "kind": Kind.TICK, "key": "bolOpensDesert", "name": "Opens Desert Pizzas", "if": "job", "help": "Shifts can start at the desert pizza parlor from then on. It stops coming once they can."},
 
 	{"tab": 4, "kind": Kind.HEAD, "name": "{place} is the district and {who} whoever asks. News also knows {road}, {faction} and {rival}."},
 	{"tab": 4, "kind": Kind.HEAD, "name": "In the news", "if": "in the news"},
@@ -203,7 +207,7 @@ static func is_shown(resMission: Mission, dicRow: Dictionary) -> bool:
 		"their door":
 			return bolJob and resMission.intPickup == Mission.Pickup.THEIR_DOOR
 		"near":
-			return bolDeliver and (resMission.intWhere == Mission.Where.NEAR or resMission.intWhere == Mission.Where.VILLAGE)
+			return bolDeliver and (resMission.intWhere == Mission.Where.NEAR or resMission.intWhere == Mission.Where.VILLAGE or resMission.intWhere == Mission.Where.HOMESTEADS)
 		"village":
 			return bolDeliver and resMission.intWhere == Mission.Where.VILLAGE
 		"graveyard":

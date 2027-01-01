@@ -35,6 +35,11 @@ const STR_PATH: String = "res://game/juice/juice_settings.tres"
 ## How much there is on roads that are only damp, as a share of after a downpour (0: only once it has rained).
 @export_range(0.0, 1.0, 0.05) var fltSprayDamp: float = 0.12
 
+@export_group("Desert dust")
+## The same for the dust your wheels raise on the sand.
+@export var fltDustFrom: float = 3.0
+@export var fltDustFull: float = 20.0
+
 @export_group("Skid marks and scorches")
 ## How many pieces of skid mark there can be before the oldest go (0: none), and how long one is, metres.
 @export_range(0, 3000, 10) var intSkidPieces: int = 900

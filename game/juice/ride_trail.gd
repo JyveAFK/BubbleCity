@@ -1,6 +1,7 @@
 class_name RideTrail
 extends Node3D
-## What you leave behind you: steam off the pizzas you carry, and the water your wheels throw up.
+## What you leave behind you: steam off the pizzas you carry, the water your wheels throw up, and
+## the dust out in the desert.
 ##
 ## The steam says how good the pizzas still are without the numbers, and not by its colour: a hot one has a tall,
 ## thick plume, a cooling one a low, thin wisp, and a cold one none. With more than one it is the average.
@@ -31,6 +32,10 @@ var nodRain: CityRain
 var nodOrigin: CityOrigin
 var nodSteam: GPUParticles3D
 var arrSpray: Array[GPUParticles3D] = []
+var arrDust: Array[GPUParticles3D] = []
+## Whether you are on the desert's sand, and seconds until it looks again.
+var bolSand: bool = false
+var fltLook: float = 0.0
 ## By CityPlayer.Mode: the model's pizza box, or null; looked up once.
 var dicBoxes: Dictionary[int, Node3D] = {}
 
@@ -50,6 +55,10 @@ func setup(resNewSettings: JuiceSettings, fltShare: float, nodPlayerIn: CityPlay
 		nodSpray.name = "WheelSpray%d" % (intI + 1)
 		add_child(nodSpray)
 		arrSpray.append(nodSpray)
+		var nodDust: GPUParticles3D = JuiceBursts.make_dust(fltShare)
+		nodDust.name = "WheelDust%d" % (intI + 1)
+		add_child(nodDust)
+		arrDust.append(nodDust)
 	nodOrigin.origin_shifted.connect(_on_origin_shifted)
 
 
@@ -64,12 +73,17 @@ func heat() -> float:
 	return resSettings.steam_share(fltAll / float(intCount)) if intCount > 0 else 0.0
 
 
-func _process(_fltDelta: float) -> void:
+func _process(fltDelta: float) -> void:
 	if nodPlayer == null or nodPlayer.nodWalker == null:
 		return
 	var bolThere: bool = nodPlayer.bolPlaying and not nodPlayer.bolRiding and not nodPlayer.bolWaiting
 	_steam(bolThere)
 	_spray(bolThere and nodPlayer.is_driving())
+	fltLook -= fltDelta
+	if fltLook <= 0.0:
+		fltLook = 0.25
+		bolSand = bolThere and nodPlayer.is_driving() and _is_on_sand()
+	_dust(bolSand and bolThere and nodPlayer.is_driving())
 
 
 func _steam(bolThere: bool) -> void:
@@ -123,6 +137,27 @@ func _spray(bolDriving: bool) -> void:
 			arrSpray[intI].amount_ratio = clampf(fltMuch, 0.05, 1.0)
 
 
+## On the desert's own ground: not up on a highway.
+func _is_on_sand() -> bool:
+	var vc3At: Vector3 = nodPlayer.body().global_position
+	var fltX: float = nodOrigin.world_x(vc3At.x)
+	var fltZ: float = nodOrigin.world_z(vc3At.z)
+	return CityGen.terrain_at(fltX, fltZ) == CityTerrainType.Type.DESERT and absf(vc3At.y - CityGen.ground_height(fltX, fltZ)) < FLT_UNDER
+
+
+func _dust(bolDriving: bool) -> void:
+	var fltSpeed: float = nodPlayer.velocity().length() if bolDriving else 0.0
+	# Rain lays the dust.
+	var fltMuch: float = clampf(inverse_lerp(resSettings.fltDustFrom, resSettings.fltDustFull, fltSpeed), 0.0, 1.0) * (1.0 - nodWeather.wet() * 0.9)
+	var arrWheels: Array = back_wheels(nodPlayer.intMode) if fltMuch > 0.01 and nodPlayer._grounded(nodPlayer.intMode) else []
+	for intI: int in range(arrDust.size()):
+		var bolOn: bool = intI < arrWheels.size()
+		arrDust[intI].emitting = bolOn
+		if bolOn:
+			arrDust[intI].global_transform = nodPlayer.body().get_global_transform_interpolated().orthonormalized().translated_local(arrWheels[intI])
+			arrDust[intI].amount_ratio = clampf(fltMuch, 0.1, 1.0)
+
+
 ## How much water lies on the road, 0 to 1.
 func wetness() -> float:
 	return lerpf(resSettings.fltSprayDamp, 1.0, maxf(nodWeather.wet(), nodWeather.rain()))
@@ -137,6 +172,6 @@ func _is_dry_here() -> bool:
 
 ## The drops already in the air are left where the city was: they go.
 func _on_origin_shifted(_vc3Offset: Vector3) -> void:
-	for nodSpray: GPUParticles3D in arrSpray:
+	for nodSpray: GPUParticles3D in arrSpray + arrDust:
 		if nodSpray.emitting:
 			nodSpray.restart()

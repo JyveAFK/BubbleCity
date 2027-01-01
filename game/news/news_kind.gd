@@ -21,6 +21,8 @@ extends Resource
 ## How long it lasts, at least and at most, minutes on the game's clock; or a whole shift, from its start.
 @export var vc2LastsMinutes: Vector2 = Vector2(60.0, 80.0)
 @export var bolWholeShift: bool = false
+## It is regional: only out in the desert, and on shifts from the desert pizza parlor. The others, news and jobs, are the city's.
+@export var bolDesert: bool = false
 
 @export_group("Words")
 @export var strShort: String = ""
@@ -65,6 +67,12 @@ extends Resource
 ## How hard the wind blows high up, metres a second, all over the city (NewsWind).
 @export_range(0.0, 20.0, 0.5) var fltWind: float = 0.0
 
+@export_group("Out in the desert")
+## How thick a dust storm is, 0 to 1: how little you can see (NewsDust).
+@export_range(0.0, 1.0, 0.05) var fltStorm: float = 0.0
+## Now and then something big goes by under the sand, and does nothing else (SandMound).
+@export var bolSandThings: bool = false
+
 @export_group("Orders")
 ## Orders from there pay this many times as much, and tip this many times as much.
 @export_range(0.0, 5.0, 0.05) var fltPay: float = 1.0
@@ -93,7 +101,7 @@ extends Resource
 func changes_city() -> bool:
 	return fltTraffic != 1.0 or intBuses > 0 or bolJam or bolCloses or bolChecks or bolLockdown or bolRace or bolStrike or bolBlackout or bolFlood \
 		or fltWind > 0.0 or fltPay != 1.0 or fltTip != 1.0 or intOrders > 0 or fltShare > 0.0 or bolCritic or fltStanding != 1.0 or fltDispute > 0.0 \
-		or bolFestival or fltFuel != 1.0 or fltDry > 0.0
+		or bolFestival or fltStorm > 0.0 or bolSandThings or fltFuel != 1.0 or fltDry > 0.0
 
 
 func is_city_wide() -> bool:

@@ -61,7 +61,7 @@ static func count_on(intPreset: int) -> int:
 
 ## Saves the city as it is set up now, with the shift to start with next, over that city's last one, whose name it keeps.
 static func save(intNight: int, intShift: int, intNightSeed: int, fltHomeX: float, fltHomeZ: float, intCredits: int, arrOrders: Array,
-		arrStanding: Array, dicWear: Dictionary, dicKit: Dictionary) -> bool:
+		arrStanding: Array, dicWear: Dictionary, dicKit: Dictionary, dicBases: Dictionary = {}) -> bool:
 	var objConfig: ConfigFile = ConfigFile.new()
 	objConfig.set_value("meta", "version", INT_VERSION)
 	objConfig.set_value("meta", "saved_at", int(Time.get_unix_time_from_system()))
@@ -86,6 +86,7 @@ static func save(intNight: int, intShift: int, intNightSeed: int, fltHomeX: floa
 	objConfig.set_value("courier", "standing", arrStanding)
 	objConfig.set_value("courier", "wear", dicWear)
 	objConfig.set_value("courier", "kit", dicKit)
+	objConfig.set_value("courier", "bases", dicBases)
 	return _write(objConfig, path_of(GameSettings.intRegionPreset, GameSettings.intCitySeed))
 
 
@@ -139,7 +140,7 @@ static func _night_of(objConfig: ConfigFile) -> Dictionary:
 		"seed": int(objConfig.get_value("night", "seed", 0)), "x": float(objConfig.get_value("home", "x", 0.0)), "z": float(objConfig.get_value("home", "z", 0.0)),
 		"credits": int(objConfig.get_value("courier", "credits", 0)), "orders": objConfig.get_value("courier", "orders", []),
 		"standing": objConfig.get_value("courier", "standing", []), "wear": objConfig.get_value("courier", "wear", {}),
-		"kit": objConfig.get_value("courier", "kit", {})}
+		"kit": objConfig.get_value("courier", "kit", {}), "bases": objConfig.get_value("courier", "bases", {})}
 
 
 static func _read(strPath: String) -> ConfigFile:

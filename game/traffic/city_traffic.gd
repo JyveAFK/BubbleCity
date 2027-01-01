@@ -478,7 +478,7 @@ func wanted() -> Array[int]:
 			print("[Traffic] Tonight: %s from %s to %s" % [resBand.strName.to_lower(), NightSettings.watch_text(fposmod(resBand.fltFrom + pckDrifts[intI], 24.0)),
 				NightSettings.watch_text(fposmod(resBand.fltTo + pckDrifts[intI], 24.0))])
 	var fltHour: float = hour()
-	var fltMost: float = minf(float(resSettings.intCars), _fltKilometres * resSettings.fltPerKilometre)
+	var fltMost: float = minf(float(resSettings.intCars), _fltKilometres * resSettings.fltPerKilometre * (resSettings.fltDesert if _in_desert() else 1.0))
 	var arrOut: Array[int] = [roundi(fltMost * resSettings.volume(fltHour) * amount() * _news_times())]
 	for intI: int in range(resSettings.arrBands.size()):
 		var resBand: TrafficBand = resSettings.arrBands[intI]
@@ -494,6 +494,10 @@ func _news_times() -> float:
 	if nodNews == null:
 		return 1.0
 	return nodNews.traffic_times(nodOrigin.world_x(nodCamera.global_position.x), nodOrigin.world_z(nodCamera.global_position.z))
+
+
+func _in_desert() -> bool:
+	return CityGen.terrain_at(nodOrigin.world_x(nodCamera.global_position.x), nodOrigin.world_z(nodCamera.global_position.z)) == CityTerrainType.Type.DESERT
 
 
 ## Roads have been closed or jammed, or are clear again: whoever was about to turn into one thinks again.

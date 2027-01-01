@@ -19,6 +19,7 @@ const COL_ROOFS: Array[Color] = [Color(0.72, 0.3, 0.22, 0.0), Color(0.3, 0.42, 0
 	Color(0.32, 0.5, 0.42, 0.0), Color(0.5, 0.33, 0.3, 0.0)]
 const COL_BARN_WALLS: Array[Color] = [Color(0.66, 0.24, 0.18, 0.0), Color(0.42, 0.3, 0.22, 0.0), Color(0.3, 0.45, 0.33, 0.0),
 	Color(0.8, 0.75, 0.62, 0.0)]
+const COL_ADOBE: Array[Color] = [Color(0.72, 0.5, 0.34, 0.0), Color(0.8, 0.62, 0.44, 0.0), Color(0.62, 0.38, 0.27, 0.0), Color(0.85, 0.76, 0.62, 0.0)]
 const COL_SOLAR: Color = Color(0.12, 0.2, 0.38, 0.0)
 const COL_WOOD: Color = Color(0.45, 0.3, 0.22, 0.0)
 const COL_GLASS: Color = Color(0.32, 0.45, 0.6, 0.0)
@@ -162,6 +163,14 @@ static func rural(objOut: CityMeshBuilder, intKind: int, xfIn: Transform3D, intS
 			radio_mast(objOut, xfIn, intSeed)
 		CityCellData.RuralKind.OBSERVATORY:
 			observatory(objOut, xfIn, vc2Pane)
+		CityCellData.RuralKind.HOMESTEAD:
+			homestead(objOut, xfIn, intSeed, vc2Pane)
+		CityCellData.RuralKind.WATER_TANK:
+			water_tank(objOut, xfIn, intSeed)
+		CityCellData.RuralKind.WIND_PUMP:
+			wind_pump(objOut, xfIn)
+		CityCellData.RuralKind.WORKSHOP:
+			workshop(objOut, xfIn, vc2Pane)
 
 
 ## A two-storey farmhouse about 10 x 7 m, some with solar panels on the front roof.
@@ -287,6 +296,86 @@ static func diner(objOut: CityMeshBuilder, xfIn: Transform3D, vc2Pane: Vector2) 
 	for fltX: float in [-9.5, -0.5]:
 		box(objOut, xfIn, Vector3(fltX, 4.9, 2.9), Vector3(0.25, 1.0, 0.25), COL_SLATE)
 	box(objOut, xfIn, Vector3(8.0, 5.2, -2.5), Vector3(3.0, 1.4, 2.4), COL_CONCRETE)
+
+
+## The repair workshop, about 18 x 11 m: two roller doors (+z), one of them up with a lit bay behind it. GarageService puts its sign up.
+static func workshop(objOut: CityMeshBuilder, xfIn: Transform3D, vc2Pane: Vector2) -> void:
+	# The left part is shut; the right one is three walls and a roof round the open bay.
+	box(objOut, xfIn, Vector3(-4.5, 1.9, 0.0), Vector3(9.0, 6.4, 11.0), COL_STATION)
+	box(objOut, xfIn, Vector3(4.5, 1.9, -5.3), Vector3(9.0, 6.4, 0.4), COL_STATION)
+	box(objOut, xfIn, Vector3(8.8, 1.9, 0.0), Vector3(0.4, 6.4, 11.0), COL_STATION)
+	box(objOut, xfIn, Vector3(4.5, 4.6, 0.0), Vector3(9.0, 1.0, 11.0), COL_STATION)
+	box(objOut, xfIn, Vector3(0.0, 5.3, 0.0), Vector3(18.6, 0.4, 11.6), COL_SLATE)
+	box(objOut, xfIn, Vector3(0.0, 5.3, 5.85), Vector3(18.8, 0.2, 0.1), COL_STATION_GLOW)
+	for intI: int in range(6):
+		box(objOut, xfIn, Vector3(-4.6, 0.3 + 0.62 * float(intI), 5.54), Vector3(5.4, 0.54, 0.1), COL_CONCRETE)
+	# In the bay: a lift, a bench, a lamp.
+	for fltX: float in [2.6, 6.6]:
+		box(objOut, xfIn, Vector3(fltX, 1.4, -0.5), Vector3(0.35, 3.0, 0.35), COL_STATION_GLOW * Color(0.7, 0.7, 0.7, 0.0))
+	box(objOut, xfIn, Vector3(4.6, 0.5, -4.5), Vector3(6.0, 1.0, 0.9), COL_WOOD)
+	box(objOut, xfIn, Vector3(4.6, 4.05, 0.5), Vector3(6.0, 0.08, 0.5), COL_LAMP_WHITE)
+	box(objOut, xfIn, Vector3(-9.03, 2.0, 1.0), Vector3(0.1, 1.2, 2.4), COL_GLASS, _pane(vc2Pane, 1))
+
+
+## A flat-roofed house of sun-dried brick about 12 x 7 m, its roof beams sticking out at the front (+z), with a shaded porch.
+static func homestead(objOut: CityMeshBuilder, xfIn: Transform3D, intSeed: int, vc2Pane: Vector2) -> void:
+	var rngIn: RandomNumberGenerator = _rng(intSeed)
+	var colWall: Color = COL_ADOBE[rngIn.randi() % COL_ADOBE.size()]
+	var fltW: float = rngIn.randf_range(11.0, 13.0)
+	var fltSide: float = 1.0 if rngIn.randf() < 0.5 else -1.0
+	box(objOut, xfIn, Vector3(0.0, 1.1, 0.0), Vector3(fltW, 4.6, 7.0), colWall)
+	# A parapet round the roof, and a lower room on one side.
+	for fltZ: float in [-3.35, 3.35]:
+		box(objOut, xfIn, Vector3(0.0, 3.6, fltZ), Vector3(fltW, 0.5, 0.3), colWall.darkened(0.08))
+	for fltX: float in [-0.5, 0.5]:
+		box(objOut, xfIn, Vector3(fltX * (fltW - 0.3), 3.6, 0.0), Vector3(0.3, 0.5, 7.0), colWall.darkened(0.08))
+	box(objOut, xfIn, Vector3((fltW * 0.5 + 1.8) * fltSide, 0.6, -0.8), Vector3(3.8, 3.8, 4.8), colWall.darkened(0.05))
+	for intI: int in range(6):
+		box(objOut, xfIn, Vector3((float(intI) - 2.5) * fltW / 6.3, 2.95, 3.75), Vector3(0.2, 0.2, 0.7), COL_WOOD)
+	# The porch.
+	box(objOut, xfIn, Vector3(0.0, 2.55, 4.6), Vector3(fltW * 0.6, 0.12, 2.4), COL_WOOD.darkened(0.2))
+	for fltX: float in [-0.28, 0.0, 0.28]:
+		box(objOut, xfIn, Vector3(fltX * fltW, 0.9, 5.65), Vector3(0.16, 3.3, 0.16), COL_WOOD)
+	box(objOut, xfIn, Vector3(-0.8, 1.05, 3.53), Vector3(1.1, 2.1, 0.08), COL_WOOD)
+	var intPane: int = 0
+	for fltX: float in [-0.36, 0.14, 0.36]:
+		box(objOut, xfIn, Vector3(fltX * fltW, 1.6, 3.53), Vector3(0.9, 0.9, 0.08), COL_GLASS, _pane(vc2Pane, intPane))
+		intPane += 1
+	box(objOut, xfIn, Vector3(0.7, 2.35, 4.2), Vector3(0.22, 0.22, 0.22), COL_LAMP_WHITE)
+	# Solar panels on the roof.
+	box_turned(objOut, xfIn, Basis(Vector3.RIGHT, 0.4), Vector3(1.0, 4.1, 0.0), Vector3(4.6, 0.08, 1.9), COL_SOLAR)
+
+
+## A water tank on legs, about 3 m wide and 7 m tall.
+static func water_tank(objOut: CityMeshBuilder, xfIn: Transform3D, intSeed: int) -> void:
+	var rngIn: RandomNumberGenerator = _rng(intSeed)
+	var colTank: Color = COL_CONCRETE if rngIn.randf() < 0.4 else COL_BARN_WALLS[1]
+	for fltX: float in [-1.1, 1.1]:
+		for fltZ: float in [-1.1, 1.1]:
+			box(objOut, xfIn, Vector3(fltX, 1.5, fltZ), Vector3(0.2, 4.6, 0.2), COL_WOOD)
+	box(objOut, xfIn, Vector3(0.0, 3.8, 0.0), Vector3(3.0, 0.2, 3.0), COL_WOOD)
+	objOut.cone(xfIn * Vector3(0.0, 3.9, 0.0), 1.45, 1.45, 2.3, 10, colTank, colTank)
+	objOut.cone(xfIn * Vector3(0.0, 6.2, 0.0), 1.6, 0.1, 0.8, 10, COL_SLATE, COL_SLATE)
+
+
+## A wind pump, 11 m to the hub: a lattice tower with a many-bladed wheel and a tail. It stands still, as the rest of the placeholders do.
+static func wind_pump(objOut: CityMeshBuilder, xfIn: Transform3D) -> void:
+	const FLT_HUB: float = 11.0
+	for fltX: float in [-1.0, 1.0]:
+		for fltZ: float in [-1.0, 1.0]:
+			_strut(objOut, xfIn, Vector3(fltX * 1.3, -0.5, fltZ * 1.3), Vector3(fltX * 0.2, FLT_HUB - 0.3, fltZ * 0.2), 0.12, COL_CONCRETE)
+	for intI: int in range(4):
+		var fltY: float = 1.6 + 2.2 * float(intI)
+		var fltR: float = lerpf(1.3, 0.2, (fltY + 0.5) / FLT_HUB)
+		for fltSide: float in [-1.0, 1.0]:
+			_strut(objOut, xfIn, Vector3(-fltR, fltY, fltR * fltSide), Vector3(fltR, fltY, fltR * fltSide), 0.07, COL_CONCRETE)
+			_strut(objOut, xfIn, Vector3(fltR * fltSide, fltY, -fltR), Vector3(fltR * fltSide, fltY, fltR), 0.07, COL_CONCRETE)
+	box(objOut, xfIn, Vector3(0.0, FLT_HUB, 0.1), Vector3(0.35, 0.35, 1.3), COL_SLATE)
+	for intI: int in range(12):
+		var fltA: float = TAU * float(intI) / 12.0
+		var vc3Way: Vector3 = Vector3(cos(fltA), sin(fltA), 0.0)
+		_strut(objOut, xfIn, Vector3(0.0, FLT_HUB, 0.85) + vc3Way * 0.4, Vector3(0.0, FLT_HUB, 0.85) + vc3Way * 1.9, 0.34 if intI % 2 == 0 else 0.3, COL_STATION)
+	box(objOut, xfIn, Vector3(0.0, FLT_HUB + 0.1, -1.7), Vector3(0.06, 1.1, 1.7), COL_BARN_WALLS[0])
 
 
 ## The sign you see from the highway, 26 m tall, lit on both faces.

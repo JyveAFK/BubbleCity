@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## - A service station is part of its highway (CityHighways.Route.fltStation): an ordinary set
 ##   of on/off ramps with a cross street under the deck, out in open land, which leads to a
-##   forecourt with pumps, a diner and a tall sign.
+##   forecourt with pumps, a repair workshop, a diner and a tall sign.
 ## - A mountain road belongs to where it starts, so every cell it crosses finds the same one:
 ##   lane_of_station, lane_of_village. It is looked for once, over a grid of spots, as the way
 ##   that keeps its climb gentle, round highways, water, the city and other villages, and it is
@@ -19,6 +19,10 @@ extends RefCounted
 const FLT_FORECOURT_OUT: float = 97.0
 const VC2_FORECOURT: Vector2 = Vector2(104.0, 66.0)
 const FLT_CROSS_WIDTH: float = 9.0
+## The middles of the pumps' canopy and the repair workshop in the forecourt's own frame, the workshop behind the pumps' end. You stop in front of it
+## (GarageService).
+const VC2_CANOPY: Vector2 = Vector2(-26.0, 4.0)
+const VC2_WORKSHOP: Vector2 = Vector2(-36.0, -25.0)
 ## How high over the ground the roads between villages and the farm tracks are drawn, metres.
 const FLT_WAY_TOP: float = 0.037
 const FLT_TRACK_TOP: float = 0.022
@@ -276,8 +280,8 @@ func _add_station(objData: CityCellData, objStation: Station) -> void:
 	_add_road(objData, vc2Mid - vc2S * (VC2_FORECOURT.x * 0.5), vc2Mid + vc2S * (VC2_FORECOURT.x * 0.5), VC2_FORECOURT.y, PAVED)
 	var intMine: int = CitySettings.hash_ints([objRoute.intId, 81])
 	var fltFront: float = CityVillages._facing(vc2F)
-	for arrPart: Array in [[CityCellData.RuralKind.FUEL_CANOPY, Vector2(-26.0, 4.0)], [CityCellData.RuralKind.DINER, Vector2(29.0, -17.0)],
-			[CityCellData.RuralKind.STATION_SIGN, Vector2(-46.0, 28.0)]]:
+	for arrPart: Array in [[CityCellData.RuralKind.FUEL_CANOPY, VC2_CANOPY], [CityCellData.RuralKind.DINER, Vector2(29.0, -17.0)],
+			[CityCellData.RuralKind.STATION_SIGN, Vector2(-46.0, 28.0)], [CityCellData.RuralKind.WORKSHOP, VC2_WORKSHOP]]:
 		var vc2At: Vector2 = arrPart[1]
 		CityVillages._add(objData, objRegion, int(arrPart[0]), vc2Mid + vc2S * vc2At.x + vc2F * vc2At.y, fltFront, intMine)
 	_add_place(objData, "Service station", vc2Mid)

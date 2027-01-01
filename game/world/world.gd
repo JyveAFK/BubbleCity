@@ -137,6 +137,8 @@ var dicHudCell: Dictionary = {}
 var fltHudWait: float = 0.0
 ## Seconds until the look is next brought up to date with the night.
 var fltLookWait: float = 0.0
+## The fog's colour by the time of night, before a dust storm's.
+var colTimeFog: Color = Color.BLACK
 ## The haze of the time of night, before the rain's.
 var fltTimeHaze: float = 1.0
 ## The game minute the clocks on the buildings show.
@@ -333,6 +335,7 @@ func _ready() -> void:
 	nodPlayer.nodCisterns = nodCisterns
 	nodNews.nodWind.nodRain = nodRain
 	nodNews.nodWind.nodSound = nodSound
+	nodNews.nodDust.nodSound = nodSound
 	nodNews.started.connect(func(_objEvent: NewsEvent) -> void: _rain_for_news())
 	nodNews.ended.connect(func(_objEvent: NewsEvent) -> void: _rain_for_news())
 	if resDelivery == null:
@@ -398,10 +401,13 @@ func _ready() -> void:
 	nodJuice.name = "Juice"
 	add_child(nodJuice)
 	nodJuice.setup(resJuice, nodPlayer, nodCamera, nodOrigin, nodWear, nodTraffic, nodStreetThings, nodDelivery, nodGarages, nodWeather, nodRain)
+	nodNews.nodMound.nodFeel = nodJuice.nodView
 	if not dicSaved.is_empty():
 		bolHasSave = true
 		_teleport(float(dicSaved["x"]), float(dicSaved["z"]))
 		objKit.restore(dicSaved["kit"])
+		nodHome.objBases.restore(dicSaved["bases"])
+		nodHome.intBase = nodHome.objBases.intPicked
 		nodDelivery.restore(int(dicSaved["credits"]), dicSaved["orders"])
 		objFactions.restore(dicSaved["standing"])
 		objKit.open_trusted(objFactions) # An older save has the trust, but not what it opened.
@@ -479,6 +485,9 @@ func _apply_time() -> void:
 		if bolLight:
 			GameSettings.light().dim(resEnv, nodSun)
 		fltTimeHaze = float(dicTime["haze"])
+	if resEnv != null:
+		if bolTimeSetsLook or colTimeFog == Color.BLACK:
+			colTimeFog = resEnv.fog_light_color
 	_update_weather_look()
 
 
@@ -491,8 +500,13 @@ func _update_weather_look() -> void:
 	var fltReach: float = 1.0
 	if nodStreamer != null and nodStreamer.fltRing > 0.0:
 		fltReach = nodStreamer.fltRing / resCitySettings.fltRingRadius
-	CityNight.set_fog(resEnv, fltTimeHaze * nodWeather.haze(), fltReach)
-	FarLook.follow(resEnv.fog_light_color, fltTimeHaze * nodWeather.haze())
+	var fltStorm: float = nodNews.nodDust.thick() if nodNews != null else 0.0
+	CityNight.set_fog(resEnv, fltTimeHaze * nodWeather.haze(), fltReach * NewsDust.sight(fltStorm))
+	var colFog: Color = NewsDust.tint(colTimeFog, fltStorm)
+	if resEnv.fog_light_color != colFog:
+		resEnv.fog_light_color = colFog
+	resEnv.fog_sky_affect = fltStorm * 0.9 # The sky goes too.
+	FarLook.follow(colFog, fltTimeHaze * nodWeather.haze() / NewsDust.sight(fltStorm))
 	if intShownReflections != GameSettings.intReflections:
 		intShownReflections = GameSettings.intReflections
 		CityNight.set_reflections(resEnv, intShownReflections)
@@ -913,9 +927,10 @@ func _open_start() -> void:
 		NightSettings.watch_text(resNight.hour_at(float(intShift + 1) / fltShifts))], nodNightClock.bolWaiting)
 
 
-## And off you go, from your pizza place.
+## And off you go, from the pizza place you picked.
 func _start_shift(intVehicle: int) -> void:
 	nodStart.hide()
+	_use_base(nodStart.intBase)
 	get_tree().paused = false
 	objKit.begin(intVehicle)
 	objKit.objTrinkets.freshen()
@@ -945,6 +960,12 @@ func _coming_shift() -> Dictionary:
 	return {"night": nodNightClock.intNight, "shift": nodNightClock.intShift, "seed": nodNightClock.intNightSeed}
 
 
+## Your shifts are from this pizza place from now on (ShiftBases.Base), if there is one.
+func _use_base(intBase: int) -> void:
+	if intBase != nodHome.intBase and nodHome.use_base(intBase):
+		nodDelivery.arrOffers.clear() # Those waiting are at the other.
+
+
 ## Where the pizza place is, world x and z; with none, where you are.
 func _home_spot() -> Array[float]:
 	if nodHome.objHome != null:
@@ -962,7 +983,8 @@ func _save_game() -> bool:
 	var dicNext: Dictionary = _coming_shift()
 	var arrHome: Array[float] = _home_spot()
 	return SavedGame.save(int(dicNext["night"]), int(dicNext["shift"]), int(dicNext["seed"]), arrHome[0], arrHome[1],
-		nodDelivery.intCredits, nodDelivery.to_save(), objFactions.arrStanding, nodWear.to_save(), objKit.to_save())
+		nodDelivery.intCredits, nodDelivery.to_save(), objFactions.arrStanding, nodWear.to_save(), objKit.to_save(),
+		nodHome.objBases.to_save())
 
 
 # ---------------------------------------------------------------- the break between shifts
@@ -977,6 +999,8 @@ func _open_break() -> void:
 	nodPhone.visible = false # Paused, it would stop half way down.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	nodCamera.bolLooking = false
+	if nodHome.objHome != null and nodDelivery.carried() == 0:
+		_use_base(nodHome.nearest_base()) # The one you are at; with its orders still on you, you go on from the other.
 	var bolSaved: bool = _save_game()
 	bolHasSave = bolHasSave or bolSaved
 	get_tree().paused = true

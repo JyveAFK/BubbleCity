@@ -56,10 +56,15 @@ static func plan(objData: CityCellData, objRegion: CityRegion, intSeed: int, obj
 			var varFarm: Variant = objRoads.farm_at(Vector2i(intGx, intGz))
 			if varFarm != null:
 				var vc3F: Vector3 = varFarm
-				_farmstead(objData, objRegion, CitySettings.hash_ints([intSeed, 502, intGx, intGz]), vc3F.x, vc3F.y, vc3F.z)
+				var intF: int = CitySettings.hash_ints([intSeed, 502, intGx, intGz])
+				if CityDesert.is_desert(objRegion, vc3F.x, vc3F.y):
+					CityDesert.add_homestead(objData, objRegion, intF, vc3F.x, vc3F.y, vc3F.z)
+				else:
+					_farmstead(objData, objRegion, intF, vc3F.x, vc3F.y, vc3F.z)
 
 
-## The lone farm in grid square (intGx, intGz) of FLT_FARM_SPACING as (world x, world z, its angle), or null.
+## The lone farm in grid square (intGx, intGz) of FLT_FARM_SPACING as (world x, world z, its angle), or null. In the desert it is a homestead
+## (CityDesert), if CityCountryRoads finds a service station near enough.
 static func farm_at(objRegion: CityRegion, intSeed: int, intGx: int, intGz: int) -> Variant:
 	var intFarmSeed: int = CitySettings.hash_ints([intSeed, 502, intGx, intGz])
 	if CitySettings.rand01([intFarmSeed, 1]) > 0.55:
@@ -67,7 +72,10 @@ static func farm_at(objRegion: CityRegion, intSeed: int, intGx: int, intGz: int)
 	var fltFx: float = (float(intGx) + 0.2 + 0.6 * CitySettings.rand01([intFarmSeed, 2])) * FLT_FARM_SPACING
 	var fltFz: float = (float(intGz) + 0.2 + 0.6 * CitySettings.rand01([intFarmSeed, 3])) * FLT_FARM_SPACING
 	var vc4S: Vector4 = objRegion.sample_packed(fltFx, fltFz)
-	if vc4S.x > 0.5 or int(vc4S.y) != CityRegion.Band.FARMLAND:
+	var bolDesert: bool = int(vc4S.y) == CityRegion.Band.DESERT
+	if vc4S.x > 0.5 or not (bolDesert or int(vc4S.y) == CityRegion.Band.FARMLAND):
+		return null
+	if bolDesert and (CitySettings.rand01([intFarmSeed, 1]) > CityDesert.FLT_SHARE or objRegion.objForms.is_rough(objRegion, fltFx, fltFz, 60.0)):
 		return null
 	var fltSpacing: float = objRegion.resPreset.fltVillageSpacing
 	var fltSize: float = maxf(objRegion.resPreset.fltVillageSize, 60.0)

@@ -1603,7 +1603,11 @@ func _place_station(objRoute: Route) -> void:
 	var intCount: int = floori((objRoute.fltLength - FLT_RAMP_END * 2.0) / 100.0)
 	if intCount < 1 or resSettings.fltServiceStations <= 0.0:
 		return
-	if CitySettings.rand01([intSeed, 78, objRoute.intId, 1]) >= resSettings.fltServiceStations:
+	var fltShare: float = resSettings.fltServiceStations
+	var arrHalf: Array[float] = _world(objRoute.vc2iFrame, objRoute.point_at(objRoute.fltLength * 0.5))
+	if CityDesert.is_desert(objLayout.objRegion, arrHalf[0], arrHalf[1]):
+		fltShare = maxf(fltShare, minf(fltShare * CityDesert.FLT_STATIONS_TIMES, CityDesert.FLT_STATIONS_MOST))
+	if CitySettings.rand01([intSeed, 78, objRoute.intId, 1]) >= fltShare:
 		_place_village_station(objRoute, intCount)
 		return
 	var intFirst: int = CitySettings.hash_ints([intSeed, 78, objRoute.intId, 2]) % intCount

@@ -310,6 +310,12 @@ front to its back; the front faces **-Z**. Origins are on the ground in the midd
 | `street/scarecrow` | 1.7 x 2.2 x 0.8 | crops |
 | `street/water_trough` | 2.2 x 0.75 x 0.8 | pasture |
 | `street/tractor` | 2.0 x 2.4 x 3.6 | fields; solid |
+| `street/cactus` | 1.9 x 3.8 x 0.6 | the desert's sand, far apart; solid |
+| `street/cactus_small` | 1.1 x 0.8 x 0.9 | the same, lower |
+| `street/desert_scrub` | 1.9 x 0.7 x 1.9 | the desert, the commonest of them |
+| `street/desert_rock` | 2.5 x 1.3 x 2.1 | the desert; solid |
+| `street/desert_bones` | 1.2 x 0.6 x 2.6 | the desert, rare |
+| `street/tumbleweed` | 0.9 x 0.9 x 0.9 | the desert |
 | `street/mailbox` | 0.3 x 1.4 x 0.5 | where a farm's track meets the road |
 | `street/sign_` with `stop_all_way`, `give_way`, `roundabout`, `left_only`, `right_only`, `left_or_right`, `no_left_turn`, `no_right_turn`, `do_not_enter`, `one_way`, `dead_end`, `no_passing`, `road_work` | about 0.9 x 2.9 x 0.1 m | the kerb, front to the traffic |
 

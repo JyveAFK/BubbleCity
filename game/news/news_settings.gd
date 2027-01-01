@@ -10,6 +10,9 @@ const STR_PATH: String = "res://game/news/news_settings.tres"
 ## Events a night, at least and at most. They never overlap.
 @export_range(0, 8) var intLeast: int = 1
 @export_range(0, 8) var intMost: int = 2
+## Events each shift out in the desert, at least and at most.
+@export_range(0, 6) var intDesertLeast: int = 2
+@export_range(0, 6) var intDesertMost: int = 3
 ## None starts in the first few minutes of a night, minutes on the game's clock.
 @export_range(0.0, 120.0, 1.0) var fltQuietMinutes: float = 25.0
 

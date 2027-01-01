@@ -26,7 +26,9 @@ enum Pickup { PIZZA_PLACE, THEIR_DOOR, NOTHING }
 ## where you pick up, close together, where there is no village near enough. GRAVEYARD: tombs of the nearest graveyard, and its mausoleum last.
 ## GUARDS: the guards of a gate in the giant walls, the first at its door and the others along the top. The gate's faction asks. Only in a
 ## city with walls. BLIMP: the door on top of the nearest massive blimp (BlimpDeck), one stop. You have to fly there.
-enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE, GRAVEYARD, GUARDS, BLIMP }
+## PARLOR: the desert pizza parlor, one stop a very long way off (CityHome), once you own a car. HOMESTEADS: in the desert, those nearest where
+## you pick up, no further off than vc2ToFar.
+enum Where { AREA, ROOFS, DRAINS, NEAR, VILLAGE, GRAVEYARD, GUARDS, BLIMP, PARLOR, HOMESTEADS }
 
 const INT_NOBODY: int = -1
 const INT_NO_VEHICLE: int = -1
@@ -119,6 +121,8 @@ const FLT_LUCK: float = 0.3
 @export var intKeep: int = INT_NO_VEHICLE
 ## How likely it is that you get that vehicle: 1 is always. Every time you don't, it is likelier the next time (keep_chance).
 @export_range(0.0, 1.0, 0.05) var fltKeepChance: float = 1.0
+## Your shifts can start at the desert pizza parlor from then on (ShiftBases). It stops coming once they can.
+@export var bolOpensDesert: bool = false
 
 @export_group("The job's words")
 @export var strJobTitle: String = ""
@@ -257,6 +261,8 @@ func reward_text(bolNamed: bool, intMisses: int = 0) -> String:
 	if intKeep != INT_NO_VEHICLE:
 		var fltChance: float = keep_chance(intMisses)
 		arrOut.append("the %s to keep" % CityPlayer.name_of(intKeep) if fltChance >= 1.0 else "a chance of the %s to keep (%.0f%%)" % [CityPlayer.name_of(intKeep), fltChance * 100.0])
+	if bolOpensDesert:
+		arrOut.append("%s, a new place to start your shifts" % ShiftBases.STR_NAMES[ShiftBases.Base.DESERT])
 	return ", ".join(arrOut) if not arrOut.is_empty() else "their thanks"
 
 

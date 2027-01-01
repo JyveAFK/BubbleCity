@@ -127,6 +127,8 @@ class Search:
 	var arrEarned: Array[String] = []
 	## The doors on the massive blimps, nearest to your pizza place first. They go on moving.
 	var arrBlimps: Array[CityAddresses.Address] = []
+	## The desert pizza parlor, or null.
+	var objParlor: CityAddresses.Address = null
 	## Seconds left of the shift.
 	var fltShift: float = INF
 
@@ -654,7 +656,7 @@ func _depth() -> float:
 func _is_at(objStop: CityAddresses.Address) -> bool:
 	if not nodPlayer.bolPlaying or nodPlayer.bolWaiting or not _is_on_it():
 		return false
-	if [Mission.Where.AREA, Mission.Where.NEAR, Mission.Where.GRAVEYARD].has(objPlan.intWhere):
+	if [Mission.Where.AREA, Mission.Where.NEAR, Mission.Where.GRAVEYARD, Mission.Where.PARLOR, Mission.Where.HOMESTEADS].has(objPlan.intWhere):
 		return nodDelivery.is_handing_over(objStop)
 	if objPlan.intWhere == Mission.Where.BLIMP:
 		return nodPlayer.nodDeck != null and nodPlayer.nodDeck.is_at_door(objStop)
@@ -838,6 +840,9 @@ func _got(resMission: Mission) -> Array[String]:
 		objKit.objTrinkets.earn(objPlan.strTrinket)
 		print("[MissionRunner] Earned %s" % objPlan.strTrinket)
 		arrGot.append("%s. Wear it from your pizza place (phone, Trinkets)" % objKit.objTrinkets.name_of(objPlan.strTrinket))
+	if resMission.bolOpensDesert:
+		nodHome.objBases.open(ShiftBases.Base.DESERT)
+		arrGot.append("%s is open to you on the start of a shift" % ShiftBases.STR_NAMES[ShiftBases.Base.DESERT])
 	if resMission.intKeep != Mission.INT_NO_VEHICLE:
 		var intMisses: int = objKit.dicMisses.get(resMission.strId, 0)
 		if randf() < resMission.keep_chance(intMisses):
@@ -989,12 +994,23 @@ func is_wanted(resMission: Mission) -> bool:
 		return false # No walls, no guards.
 	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.BLIMP and not _can_reach_blimp(resMission):
 		return false
+	if resMission.bolDesert != (nodHome.intBase == ShiftBases.Base.DESERT):
+		return false # Somebody from elsewhere.
+	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.PARLOR and not _can_reach_parlor():
+		return false
+	if resMission.bolOpensDesert and nodHome.objBases.opened(ShiftBases.Base.DESERT):
+		return false
 	if resMission.lends() and (objKit.arrLent.has(resMission.intLend) or nodPlayer.intMode == CityPlayer.Mode.LENT):
 		return false
 	if resMission.intKeep != Mission.INT_NO_VEHICLE and not objKit.can_earn(resMission.intKeep):
 		return false
 	var resTrinket: Trinket = objKit.objTrinkets.resSettings.by_id(resMission.strTrinket) if resMission.strTrinket != "" else null
 	return resTrinket == null or resTrinket.bolOneEach or not objKit.objTrinkets.arrEarned.has(resTrinket.strId)
+
+
+## Whether there is a desert pizza parlor, and you have a car of your own to get there.
+func _can_reach_parlor() -> bool:
+	return nodHome.arrDoors[ShiftBases.Base.DESERT] != null and CityPlayer.vehicles().any(func(intI: int) -> bool: return CityPlayer.is_car(intI) and objKit.owns(intI) and not objKit.arrLent.has(intI))
 
 
 ## Whether a massive blimp is near enough, and there is something to fly there on.
@@ -1080,6 +1096,7 @@ func start(arrFor: Array[Mission], objEvent: NewsEvent) -> void:
 	objSearch.arrEarned = objKit.objTrinkets.arrEarned.duplicate()
 	if nodPlayer.nodDeck != null:
 		objSearch.arrBlimps = nodPlayer.nodDeck.doors(objSearch.arrHome[0], objSearch.arrHome[1])
+	objSearch.objParlor = nodHome.arrDoors[ShiftBases.Base.DESERT]
 	objSearch.fltShift = nodClock.shift_left()
 	intTask = WorkerThreadPool.add_task(_work.bind(objSearch, arrFor, objEvent), false, "Mission")
 
@@ -1177,6 +1194,18 @@ func _plan(objSearch: Search, resMission: Mission, objNews: NewsEvent) -> Plan:
 		objOut.arrStops = [objSearch.arrBlimps[0]]
 		fltFar = _crow(arrAt, [objOut.arrStops[0].fltX, objOut.arrStops[0].fltZ])
 		objOut.strPlace = "the massive blimp"
+	elif resMission.intWhere == Mission.Where.PARLOR:
+		if objSearch.objParlor == null:
+			return null
+		objOut.arrStops = [objSearch.objParlor]
+		objOut.strPlace = "the desert"
+		fltFar = _long_way(arrAt, objSearch.objParlor)
+	elif resMission.intWhere == Mission.Where.HOMESTEADS:
+		objOut.strPlace = "the desert"
+		for objHouse: CityAddresses.Address in CityDesert.homesteads_near(objLayout, arrAt[0], arrAt[1], resMission.vc2ToFar.y):
+			if objOut.arrStops.size() < resMission.intStops and _crow(arrAt, [objHouse.fltX, objHouse.fltZ]) >= resMission.vc2ToFar.x:
+				objOut.arrStops.append(objHouse)
+		fltFar = _put_in_order(objOut, arrAt, _long_way)
 	else:
 		fltFar = _find_stops(objSearch, objOut, arrAt)
 	if fltFar < 0.0 or (resMission.intJob == Mission.Job.DELIVER and objOut.arrStops.size() < mini(resMission.intEnough, resMission.intStops)):
@@ -1220,6 +1249,11 @@ func _trinket_id(resMission: Mission, intFaction: int) -> String:
 
 static func _crow(arrFrom: Array[float], arrTo: Array[float]) -> float:
 	return Vector2(arrTo[0] - arrFrom[0], arrTo[1] - arrFrom[1]).length()
+
+
+## The way there by the highways and the desert's tracks, metres, or about that if there is none.
+func _long_way(arrFrom: Array[float], objTo: CityAddresses.Address) -> float:
+	return maxf(CityDelivery._road_metres(CityLongWay.new(objLayout, Callable()).find(arrFrom[0], arrFrom[1], objTo.fltX, objTo.fltZ)), _crow(arrFrom, [objTo.fltX, objTo.fltZ]) * FLT_DETOUR)
 
 
 ## The way there by road, metres; 0 if there is none.
