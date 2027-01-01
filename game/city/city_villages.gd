@@ -98,6 +98,8 @@ static func village_at(objRegion: CityRegion, intSeed: int, intGx: int, intGz: i
 	# Not right on the band's edge, where the city may still be thinning out.
 	if vc4S.z < fltSize:
 		return null
+	if objRegion.objForms.is_rough(objRegion, fltX, fltZ, fltSize):
+		return null
 	return Vector3(fltX, fltZ, CitySettings.rand01([intV, 4]) * PI)
 
 

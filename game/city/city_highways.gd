@@ -673,6 +673,30 @@ func _nearest_site(fltX: float, fltZ: float) -> Vector2i:
 	return vc2iBest
 
 
+## About how far a world point is from where the loops run, metres: half the way between its nearest site's distance and the next one's. INF if
+## there are no loops. The routes themselves follow district borders, a few hundred metres either side of that.
+func loops_away(fltX: float, fltZ: float) -> float:
+	if not enabled():
+		return INF
+	var bolOwn: bool = own_loops()
+	var fltS: float = maxf(objRegion.resPreset.fltHighwayLoopSize, 5000.0) if bolOwn else _loop_size()
+	var vc2Mid: Vector2 = objRegion.resPreset.vc2HighwayLoopsAt if bolOwn else Vector2(_aside() * fltS, 0.0)
+	var intRow: int = roundi((fltZ - vc2Mid.y) / (fltS * FLT_ROW))
+	var fltFirst: float = INF
+	var fltSecond: float = INF
+	for intY: int in range(intRow - 1, intRow + 2):
+		var intX0: int = roundi((fltX - vc2Mid.x) / fltS - 0.5 * float(intY & 1))
+		for intX: int in range(intX0 - 1, intX0 + 2):
+			var arrSite: Array[float] = own_loop_site(Vector2i(intX, intY)) if bolOwn else region_site(Vector2i(intX, intY))
+			var fltD: float = Vector2(fltX - arrSite[0], fltZ - arrSite[1]).length()
+			if fltD < fltFirst:
+				fltSecond = fltFirst
+				fltFirst = fltD
+			elif fltD < fltSecond:
+				fltSecond = fltD
+	return (fltSecond - fltFirst) * 0.5
+
+
 ## The region of a world point: the nearest site, and which half if a downtown route cuts it.
 func region_at(fltX: float, fltZ: float) -> Vector3i:
 	if not own_walls() and objRegion.highways_keep_out(fltX, fltZ):

@@ -5,6 +5,7 @@ extends Node3D
 ## builds the real city on it, the way the world does; moving a slider goes back to the bare land. Saving
 ## makes a map of your own (OwnMaps): the one you started from never changes.
 ##
+## Its second page puts pits, mounds, canyons and mesas on the land: where you look, or where you click (LandMarks shows their names and rims).
 ## TerrainPanel is the column with the sliders; the Compass is the game's. Always by day, with no fog over the bare land, so that you can see it.
 ## Set intMap and intSeed before changing to this scene (open does that). On the way back the title opens Change map at
 ## what take_back() gives.
@@ -36,6 +37,7 @@ static var arrBack: Array[int] = []
 var nodCamera: FlyCamera = FlyCamera.new()
 var nodOrigin: CityOrigin = CityOrigin.new()
 var nodLand: LandPreview = LandPreview.new()
+var nodMarks: LandMarks = LandMarks.new()
 var nodPanel: TerrainPanel = TerrainPanel.new()
 var nodConfirm: ConfirmPopup = ConfirmPopup.new()
 ## The game's map that this one is made from (its number), as it is without the values.
@@ -100,6 +102,8 @@ func _ready() -> void:
 	nodLand.name = "Land"
 	add_child(nodLand)
 	nodLand.setup(CityLayout.new(_settings({})), resBase, nodOrigin, nodCamera, dicLayout)
+	nodLand.add_child(nodMarks)
+	nodMarks.setup(nodLand, nodOrigin)
 	nodLand.show_values(dicValues)
 	nodLand.refreshed.connect(_on_land)
 	var nodLayer: CanvasLayer = CanvasLayer.new()
@@ -112,6 +116,11 @@ func _ready() -> void:
 	nodPanel.city_pressed.connect(_on_city_pressed)
 	nodPanel.save_pressed.connect(_on_save)
 	nodPanel.back_pressed.connect(_leave)
+	nodPanel.page_shown.connect(_show_marks)
+	nodPanel.nodShapes.picked.connect(func(_intForm: int) -> void: _show_marks())
+	nodPanel.nodShapes.add_pressed.connect(_on_add_form)
+	nodPanel.nodShapes.here_pressed.connect(_on_form_here)
+	nodPanel.nodShapes.go_pressed.connect(_on_form_go)
 	var nodCompass: Compass = Compass.new()
 	nodCompass.name = "Compass"
 	nodCompass.fltBeside = TerrainPanel.FLT_WIDE + 16.0
@@ -174,6 +183,11 @@ func _unhandled_input(evInput: InputEvent) -> void:
 			get_viewport().gui_release_focus()
 	if evInput is InputEventMouseButton and evInput.is_pressed():
 		get_viewport().gui_release_focus()
+		if (evInput as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and nodPanel.nodShapes.visible and nodPanel.nodShapes.form() != null and intShow == Show.LAND:
+			var vc2Mouse: Vector2 = (evInput as InputEventMouseButton).position
+			var vc2At: Vector2 = _land_along(nodCamera.project_ray_origin(vc2Mouse), nodCamera.project_ray_normal(vc2Mouse))
+			if vc2At != Vector2.INF:
+				nodPanel.nodShapes.move_to(vc2At.x, vc2At.y)
 
 
 # ---------------------------------------------------------------- the land
@@ -187,8 +201,63 @@ func _on_changed(dicNew: Dictionary[String, float]) -> void:
 	_show_names()
 
 
+# ---------------------------------------------------------------- pits, mounds, canyons and mesas
+
+func _show_marks() -> void:
+	nodMarks.visible = nodPanel.nodShapes.visible
+	if nodMarks.visible:
+		nodMarks.show_forms(nodPanel.nodShapes.arrForms, nodPanel.nodShapes.intPicked)
+
+
+## Where a line of sight meets the land, in world metres; INF if that is nowhere near.
+func _land_along(vc3From: Vector3, vc3Way: Vector3) -> Vector2:
+	var fltFar: float = 0.0
+	while fltFar < 6000.0:
+		var vc3At: Vector3 = vc3From + vc3Way * fltFar
+		var vc2World: Vector2 = Vector2(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z))
+		var fltOver: float = vc3At.y - nodLand.height_at(vc2World.x, vc2World.y)
+		if fltOver < 1.0:
+			return vc2World
+		fltFar += maxf(fltOver * 0.4, 2.0)
+	return Vector2.INF
+
+
+## What the middle of the free part of the screen looks at, or a little way ahead if that is the sky.
+func _looked_at() -> Vector2:
+	var vc2Screen: Vector2 = get_viewport().get_visible_rect().size
+	var vc2Mid: Vector2 = Vector2((vc2Screen.x - TerrainPanel.FLT_WIDE) * 0.5, vc2Screen.y * 0.5)
+	var vc2At: Vector2 = _land_along(nodCamera.project_ray_origin(vc2Mid), nodCamera.project_ray_normal(vc2Mid))
+	var vc2Here: Vector2 = Vector2(nodOrigin.world_x(nodCamera.global_position.x), nodOrigin.world_z(nodCamera.global_position.z))
+	if vc2At != Vector2.INF and vc2At.distance_to(vc2Here) < 3000.0:
+		return vc2At
+	var vc3Ahead: Vector3 = nodCamera.project_ray_normal(vc2Mid)
+	return vc2Here + Vector2(vc3Ahead.x, vc3Ahead.z).normalized() * 1200.0
+
+
+func _on_add_form(intKind: int) -> void:
+	var vc2At: Vector2 = _looked_at()
+	nodPanel.nodShapes.add(intKind, vc2At.x, vc2At.y)
+
+
+func _on_form_here() -> void:
+	var vc2At: Vector2 = _looked_at()
+	nodPanel.nodShapes.move_to(vc2At.x, vc2At.y)
+
+
+## To where all of the one picked is in view.
+func _on_form_go() -> void:
+	_release_click()
+	var resForm: CityLandform = nodPanel.nodShapes.form()
+	if resForm == null:
+		return
+	var fltOff: float = maxf(resForm.fltLong, resForm.fltWide) * 0.75 + 250.0
+	nodCamera.global_position = Vector3(nodOrigin.scene_x(resForm.fltX), resForm.fltHeight + fltOff * 0.6 + 60.0, nodOrigin.scene_z(resForm.fltZ + fltOff))
+	nodCamera.look_toward(Vector3(nodOrigin.scene_x(resForm.fltX), 0.0, nodOrigin.scene_z(resForm.fltZ)))
+
+
 ## The bare land has been brought up to date.
 func _on_land() -> void:
+	_show_marks()
 	if not bolPlaced:
 		bolPlaced = true
 		nodCamera.global_position = Vector3(nodOrigin.scene_x(0.0), nodLand.height_at(0.0, 900.0) + 260.0, nodOrigin.scene_z(900.0))
@@ -356,7 +425,12 @@ func _is_as(dicOther: Dictionary[String, float]) -> bool:
 
 static func _same(dicA: Dictionary[String, float], dicB: Dictionary[String, float]) -> bool:
 	for strValue: String in dicA:
+		if LandValues.is_shape(strValue) and not dicB.has(strValue):
+			return false
 		if not is_equal_approx(dicA[strValue], float(dicB.get(strValue, dicA[strValue]))):
+			return false
+	for strValue: String in dicB:
+		if LandValues.is_shape(strValue) and not dicA.has(strValue):
 			return false
 	return true
 
@@ -370,7 +444,7 @@ func _on_save(bolNew: bool, strName: String) -> void:
 	var dicKeep: Dictionary[String, float] = {}
 	var dicWas: Dictionary[String, float] = LandValues.read(resBase)
 	for strValue: String in dicValues:
-		if not is_equal_approx(dicValues[strValue], dicWas[strValue]):
+		if LandValues.is_shape(strValue) or not is_equal_approx(dicValues[strValue], dicWas[strValue]):
 			dicKeep[strValue] = dicValues[strValue]
 	var intSaved: int = OwnMaps.save(0 if bolNew else intMap, strName if bolNew else OwnMaps.name_of(intMap), intBase, dicKeep, dicLayout)
 	if intSaved == 0:

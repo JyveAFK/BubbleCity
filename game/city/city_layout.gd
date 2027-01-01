@@ -138,6 +138,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	_place_roads(resPreset.arrRoadOverrides)
 	objHighways = CityHighways.new(self, resSettings, objRegion, intLayoutSeed, false)
 	objWalls = CityHighways.new(self, resSettings, objRegion, intLayoutSeed, true)
+	objRegion.objForms.cbLoopsAway = loops_away
 	objSubway = CitySubway.new(self, resSettings, intLayoutSeed)
 	objBeach = CityBeach.new(self, intLayoutSeed)
 	objAirports = CityAirports.new(self, resSettings, intLayoutSeed)
@@ -291,8 +292,13 @@ static func _clip_labelled(pckPoly: PackedVector2Array, arrLabels: Array[Vector2
 	return [pckOut, arrOut]
 
 
+## About how far a world point is from the nearest highway or giant wall, metres (CityHighways.loops_away).
+func loops_away(fltX: float, fltZ: float) -> float:
+	return minf(objHighways.loops_away(fltX, fltZ), objWalls.loops_away(fltX, fltZ))
+
+
 ## True if a district has city in it: some of its centre or outline is city land dense
-## enough. Cached.
+## enough, and no open pit, canyon or mesa reaches into it. Cached.
 func cell_builds(vc2iCell: Vector2i) -> bool:
 	objMutex.lock()
 	if dicBuilt.has(vc2iCell):
@@ -300,13 +306,33 @@ func cell_builds(vc2iCell: Vector2i) -> bool:
 		objMutex.unlock()
 		return bolCached
 	objMutex.unlock()
-	var bolBuilds: bool = _best_density(vc2iCell, voronoi(vc2iCell)[0]) >= fltMinDensity
+	var bolBuilds: bool = _best_density(vc2iCell, voronoi(vc2iCell)[0]) >= fltMinDensity and not _has_open_form(vc2iCell)
 	objMutex.lock()
 	if dicBuilt.size() > 50000:
 		dicBuilt.clear()
 	dicBuilt[vc2iCell] = bolBuilds
 	objMutex.unlock()
 	return bolBuilds
+
+
+## True if a pit, mound, canyon or mesa that no street crosses (CityLandforms) is anywhere in a district.
+func _has_open_form(vc2iCell: Vector2i) -> bool:
+	const FLT_LOOK: float = 40.0
+	if objRegion.objForms.arrOpen.is_empty():
+		return false
+	var pckPoly: PackedVector2Array = voronoi(vc2iCell)[0]
+	var arrMid: Array[float] = [float(vc2iCell.x) * fltCell, float(vc2iCell.y) * fltCell]
+	var rctBox: Rect2 = Rect2(pckPoly[0], Vector2.ZERO)
+	for vc2P: Vector2 in pckPoly:
+		if objRegion.objForms.is_open(arrMid[0] + vc2P.x, arrMid[1] + vc2P.y):
+			return true
+		rctBox = rctBox.expand(vc2P)
+	for intZ: int in ceili(rctBox.size.y / FLT_LOOK):
+		for intX: int in ceili(rctBox.size.x / FLT_LOOK):
+			var vc2At: Vector2 = rctBox.position + Vector2(float(intX) + 0.5, float(intZ) + 0.5) * FLT_LOOK
+			if CityGeom.contains_convex(pckPoly, vc2At) and objRegion.objForms.is_open(arrMid[0] + vc2At.x, arrMid[1] + vc2At.y):
+				return true
+	return false
 
 
 ## A district's CityTerrainType.Type: CITY where it is built, otherwise the kind of land most
@@ -328,6 +354,8 @@ func cell_terrain(vc2iCell: Vector2i) -> int:
 		var intAt: int = CityTerrainType.at(objRegion, float(vc2iCell.x) * fltCell + vc2P.x, float(vc2iCell.y) * fltCell + vc2P.y, fltMinDensity)
 		if intAt == CityTerrainType.Type.WATER:
 			continue
+		if intAt == CityTerrainType.Type.CITY:
+			intAt = CityTerrainType.Type.PLAINS # Kept empty by an open pit or the like.
 		var intCount: int = int(dicCounts.get(intAt, 0)) + 1
 		dicCounts[intAt] = intCount
 		if intCount > intMost:
@@ -1068,6 +1096,7 @@ static func _style_with_override(resStyle: CityDistrictStyle, resOverride: CityC
 ## they draw squares or, built, their own outline), marked land band or water by its centre.
 func _make_ground(objData: CityCellData) -> void:
 	var fltStep: float = objData.fltGroundStep
+	var bolCity: bool = cell_builds(objData.vc2iCell)
 	var rctBox: Rect2 = Rect2(objData.pckPolygon[0], Vector2.ZERO)
 	for vc2P: Vector2 in objData.pckPolygon:
 		rctBox = rctBox.expand(vc2P)
@@ -1092,7 +1121,7 @@ func _make_ground(objData: CityCellData) -> void:
 			var intBand: int = int(vc4S.y)
 			if vc4S.x > 0.5:
 				intBand = CityRegion.Band.WATER
-			elif intBand == CityRegion.Band.CITY and vc4S.w < fltMinDensity:
+			elif intBand == CityRegion.Band.CITY and (vc4S.w < fltMinDensity or not bolCity):
 				intBand = CityRegion.Band.PLAINS
 			objData.pckGroundCentres.append(vc2Local)
 			objData.pckGroundBands.append(intBand)

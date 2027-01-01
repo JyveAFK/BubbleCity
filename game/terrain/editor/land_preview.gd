@@ -7,7 +7,7 @@ extends Node3D
 ## Near the camera it is a grid of FLT_NEAR_STEP, the same as CityTerrainSettings' own grid for the road limit, so
 ## its heights are the city's; the limit itself is worked out here in two sweeps over the whole grid instead of point by
 ## point, which is far quicker and as good as the same. Past that the land is a coarser grid, brought up to
-## date once the near one has settled. Mountain lakes, airports' level ground and golf courses are not on it: "Show the city" has those.
+## date once the near one has settled. Pits, mounds, canyons and mesas (CityLandforms) are on it. Mountain lakes, airports' level ground and golf courses are not on it: "Show the city" has those.
 ##
 ## What does not change with the values (water, distance to the shore, bands, road lines) is worked out once for a place
 ## and kept until the camera has gone FLT_MOVE from there.
@@ -118,6 +118,7 @@ func setup(objLayoutIn: CityLayout, resPreset: CityRegionPreset, objOriginIn: Ci
 
 func _set_region() -> void:
 	objLand.setup(CityRegion.new(resLand, objLayout.intLayoutSeed, objLayout.resSettings.arrWaterOverrides), objLayout.resSettings.intMasterSeed)
+	objLand.objRegion.bolFormsClear = false
 
 
 func show_values(dicNew: Dictionary[String, float]) -> void:
@@ -179,6 +180,9 @@ func _start() -> void:
 		resLand.fltHillsFullAt = resLand.fltHillsStartAt + LandValues.FLT_FADE if resLand.fltHillsStartAt > 0.0 else 0.0
 		objLand.noiHill.frequency = 1.0 / maxf(resLand.fltHillSize, 10.0)
 		objLand.noiRipple.frequency = 1.0 / maxf(resLand.fltBumpSize, 10.0)
+		resLand.arrLandforms = LandValues.shapes_of(dicValues)
+		objLand.objRegion.objForms = CityLandforms.new(resLand, objLayout.intLayoutSeed)
+		objLand.objRegion.objForms.cbLoopsAway = objLayout.loops_away
 	var bolFar: bool = not _bolValuesNew and not bolMoved
 	_bolFarOld = not bolFar
 	_bolValuesNew = false
@@ -241,17 +245,18 @@ func _make(vc2Mid: Vector2, bolFar: bool, fltGrade: float, fltMountains: float) 
 			return
 		if not bolFar:
 			arrLines = _find_roads(vc2Mid)
+	objLand.set_levels(fltGrade)
 	objPlace.pckHeight = _heights(objPlace, fltGrade, fltMountains)
 	if bolFar:
 		_fit_hole(objPlace)
-		_arrMade = [true, objPlace, _arrays(objPlace)]
+		_arrMade = [true, objPlace, _arrays(objPlace, objLand.objRegion.objForms)]
 		return
 	_fit_rim(objPlace)
 	var arrLaid: Array = _lay_roads(objPlace, arrLines)
 	var fltTop: float = 0.0
 	for fltY: float in objPlace.pckHeight:
 		fltTop = maxf(fltTop, fltY)
-	_arrMade = [false, objPlace, _arrays(objPlace), arrLines, arrLaid[0], fltTop, arrLaid[1], arrLaid[2]]
+	_arrMade = [false, objPlace, _arrays(objPlace, objLand.objRegion.objForms), arrLines, arrLaid[0], fltTop, arrLaid[1], arrLaid[2]]
 
 
 ## What the land is like round a place: null if the screen was left meanwhile.
@@ -342,11 +347,21 @@ func _heights(objPlace: Place, fltGrade: float, fltMountains: float) -> PackedFl
 				pckOut[intAt] = objLand.hills(objPlace.vc2Mid.x - fltHalf + float(intI) * objPlace.fltStep, fltZ) * fltShore
 	if fltGrade > 0.0:
 		_spread(pckOut, intSide, objPlace.fltStep * fltGrade)
+	var objForms: CityLandforms = objLand.objRegion.objForms
 	for intAt: int in pckOut.size():
 		if objPlace.pckWet[intAt] == 1:
 			pckOut[intAt] = resLand.fltWaterLevel
-		else:
-			pckOut[intAt] += objPlace.pckMountain[intAt] * fltMountains
+			continue
+		var fltUp: float = objPlace.pckMountain[intAt] * fltMountains
+		if objForms.is_empty():
+			pckOut[intAt] += fltUp
+			continue
+		@warning_ignore("integer_division")
+		var intRow: int = intAt / intSide
+		var fltAtX: float = objPlace.vc2Mid.x - fltHalf + float(intAt % intSide) * objPlace.fltStep
+		var fltAtZ: float = objPlace.vc2Mid.y - fltHalf + float(intRow) * objPlace.fltStep
+		var fltHill: float = lerpf(pckOut[intAt], objForms.streets(fltAtX, fltAtZ, pckOut[intAt], fltGrade), objPlace.pckShore[intAt])
+		pckOut[intAt] = objLand.with_open(fltAtX, fltAtZ, fltHill + fltUp, objPlace.pckShore[intAt])
 	return pckOut
 
 
@@ -369,7 +384,7 @@ static func _fit_rim(objPlace: Place) -> void:
 			objPlace.pckHeight[vc2iLine.x + intK * vc2iLine.y] = lerpf(objPlace.pckHeight[intA], objPlace.pckHeight[intA + INT_PER_FAR * vc2iLine.y], fltT)
 
 
-static func _arrays(objPlace: Place) -> Array:
+static func _arrays(objPlace: Place, objForms: CityLandforms) -> Array:
 	var intSide: int = objPlace.intSide
 	var fltStep: float = objPlace.fltStep
 	var fltHalf: float = float(intSide - 1) * 0.5 * fltStep
@@ -387,7 +402,11 @@ static func _arrays(objPlace: Place) -> Array:
 			var fltDx: float = pckH[mini(intI + 1, intSide - 1) + intJ * intSide] - pckH[maxi(intI - 1, 0) + intJ * intSide]
 			var fltDz: float = pckH[intI + mini(intJ + 1, intSide - 1) * intSide] - pckH[intI + maxi(intJ - 1, 0) * intSide]
 			pckNormals[intAt] = Vector3(-fltDx, 2.0 * fltStep, -fltDz).normalized()
-			pckColours[intAt] = COL_LAND[objPlace.pckBand[intAt]]
+			var intBand: int = objPlace.pckBand[intAt]
+			if (intBand == CityRegion.Band.CITY or intBand == CityRegion.Band.FARMLAND) and not objForms.arrOpen.is_empty() \
+					and objForms.is_open(objPlace.vc2Mid.x - fltHalf + float(intI) * fltStep, objPlace.vc2Mid.y - fltHalf + float(intJ) * fltStep):
+				intBand = CityRegion.Band.PLAINS
+			pckColours[intAt] = COL_LAND[intBand]
 	var arrOut: Array = []
 	arrOut.resize(Mesh.ARRAY_MAX)
 	arrOut[Mesh.ARRAY_VERTEX] = pckVerts
@@ -474,6 +493,12 @@ func _lay_roads(objPlace: Place, arrLines: Array[Array]) -> Array:
 				continue
 			# Bridges are not drawn.
 			if objPlace.pckWet[roundi((vc2M.y + fltHalf) / FLT_NEAR_STEP) * INT_NEAR + roundi((vc2M.x + fltHalf) / FLT_NEAR_STEP)] == 1:
+				continue
+			# Nor is there a street on an open pit or mesa.
+			var bolOpen: bool = false
+			for vc2On: Vector2 in [vc2At, vc2M, vc2Q] as Array[Vector2]:
+				bolOpen = bolOpen or (not bolHighway and objLand.objRegion.objForms.is_open(objPlace.vc2Mid.x + vc2On.x, objPlace.vc2Mid.y + vc2On.y))
+			if bolOpen:
 				continue
 			var fltClimb: float = absf(_on_grid(pckH, vc2Q + vc2Corner) - _on_grid(pckH, vc2At + vc2Corner)) / fltLong
 			if not bolHighway:
