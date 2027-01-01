@@ -2097,7 +2097,7 @@ Jyve's go 2026-12-30 ("go for the round 3 of builds"); tested in Godot in the cl
 - **Searchlights** (`AirSearch`): each sweeps the ground under it, or the way ahead in flight. The beam ends where its middle falls, on a street, a roof or a wall, and slides
   there over an edge. Off by day.
   - *What is in the beam is lit up* (`searchlight_lit.gdshader`, everywhere): a hull round each beam, whose pixels ask the depth picture what is seen there and light it if it is inside the cone and faces the lamp. So the light
-    spills over ground, walls, roofs and cars at once and has no flat patch to flip at a wall. Godot's own decals would do much the same, on the web too since 4.8, though the class docs still say not (not tried here). It goes on a few metres past the beam's end and casts no shadows.
+    spills over ground, walls, roofs and cars at once and has no flat patch to flip at a wall. Godot's own decals would do much the same, on the web too since 4.8, though the class docs still say not, but see "Marks on the streets" for what they cost there. It goes on a few metres past the beam's end and casts no shadows.
   - *The beam itself* fades out over the last 5 m before what is behind it, or its skins would draw rings on the wall.
   - *Shadows* (Jyve, 2026-12-30; options card, Picture, "Searchlights throw shadows", off by default): the two nearest beams within 260 m are real lights and do most of the lighting instead, with shadows, as brightly however long the beam is. The shader keeps a third of its light
     there, so that dark things still light up. The shadow atlas goes to 32 bits meanwhile: with 16, a wall that a long beam grazes shadows itself in bands. They hand over to the shader
@@ -2309,6 +2309,22 @@ all of them swappable for Jyve's own models. In `game/world/street/`; how much o
   In four street views they add 1 to 31 draw calls (on top of about 435 to 560) and 13 to 22% more triangles. Fire escapes are the most of it: up to 1,000 storeys in view, 190 triangles each.
 - **Not tested**: frame rate on a real graphics card, and an exported web build (the web's renderer was tried on the desktop, one view).
 
+### Marks on the streets (as built)
+
+Jyve's go 2027-01-01 for decals: skid marks, scorch marks, posters, road stains. Tested in Godot in the cloud, desktop and a web build. `game/decals/`; the numbers are Claude's picks.
+
+- **On the ground** (`CityStains`): drips and patches of oil along the lanes and where cars wait at junctions, tar, cracks and sealed seams, old skid marks, now and then a burnt patch; gum and
+  spills on the pavements; oil in the car parks. Industrial areas have the most, homes the least (`ARR_SHARES`). How much: `fltStains` in `street_settings.tres`.
+- **On the walls**: rows of two to five pasted posters with torn edges, eight designs, besides the glowing ones there were. How much: `fltPasted`.
+- **Your skid marks** (`SkidMarks`): cars, vans, motorbikes and the bicycle leave them whenever the tyres smoke and screech: sliding sideways over 6 m/s, or braking hard over 12. 900 pieces of 0.45 m, then the
+  oldest fade away. **Scorches** (`ScorchMarks`): a car you crush burns a black patch into the road, laid over the kerb and pavement as they are. The last 12 stay. Both in `juice_settings.tres`.
+- **At night** a mark is a shade paler than the nearly black road, or it could not be seen; on lit ground it is darker.
+- **Not Godot's `Decal`**: tried first, in a web build in the cloud without a graphics card. The first one made 10 more shaders in play and froze the page for 5.3 s, and the web's renderer shows at most 8 on one mesh, which
+  here is a whole district's road. These are flat pieces a little over the surface, by the shader that browsers already have for smoke and steam: none more to load (157 programs before and after), and none made in play.
+- **Cost**: two more draw calls for all stains and posters near you, one for your skid marks, one for each scorch in view. They have dice of their own, so nothing else in a city has moved.
+- **Your own pictures**: put them in the same places on `marks.png` and `posters.png`; `tools/decals/make_decals.py` draws the ones there are.
+- **Not yet**: skid marks of the traffic, marks on bridges, highways and curved roads (your own skid marks do show there), posters on the peoples' buildings.
+
 ### Rain, wet roads and reflections (as built)
 
 Jyve's go 2026-12-26. Values in `game/world/weather_settings.tres`.
@@ -2395,7 +2411,7 @@ Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The d
   - The title loads the world's scripts and scene in small pieces behind the menu. Loading them on another thread hangs in a browser.
   - The cover then stays until no frame has stood out for 1.5 seconds, for at most 8 (`LoadingCover.fltSettle`). Desktop does not wait.
 - **Few shaders** (Jyve, 2026-12-28; `WebLooks`, `game/web/`): each shader takes a graphics card in a browser half a second or so to prepare, which came to over 90 s on Jyve's machine. Desktop is untouched: all of this is for the Compatibility renderer only.
-  - *Shared shaders*: one for the buildings' stone, metal and struts; one for the city's plain surfaces, the far ground and flood water; one for trees and their impostors; one for smoke, spray, foam, steam and fuel drops. A whole number or a switch on the material says which it is. The ordinary see-through particles of a `StandardMaterial3D` are turned into the last by themselves. The vehicles, the news barriers and the sail all use the same kind of `StandardMaterial3D` (`WebLooks.solid`).
+  - *Shared shaders*: one for the buildings' stone, metal and struts; one for the city's plain surfaces, the far ground and flood water; one for trees and their impostors; one for smoke, spray, foam, steam, fuel drops, marks on the ground and pasted posters. A whole number or a switch on the material says which it is. The ordinary see-through particles of a `StandardMaterial3D` are turned into the last by themselves. The vehicles, the news barriers and the sail all use the same kind of `StandardMaterial3D` (`WebLooks.solid`).
   - *Nothing there is lit that need not be*: foam, spray and steam take the brightness of the sky and the moon or Sun from `CityNight`, but a street lamp no longer lights them.
   - *One mix of lights*: a black lamp and a black spotlight reach everything, so there is always at least one of each and the renderer never needs another mix. They add no light. The most lights on one thing is 9 there (`project.godot`), so no real lamp is pushed out.
   - *Skipped*: Godot 4.8 also prepares four shaders for each new one that it never draws with (fixed in 4.9: godotengine/godot#124566). In a browser `WebLooks.skip_unused` gives it empty ones instead. It is only on for Godot 4.8, and must go when the project moves on. With it on, nothing may use lightmaps on the web.

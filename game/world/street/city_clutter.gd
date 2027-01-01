@@ -92,6 +92,7 @@ static func build(objData: CityCellData, objOut: CityMeshBuilder, objCol: CityMe
 				_walls(objPlot, objBlock)
 				objPlot.bolInAlleys = false
 			_manholes(objPlot)
+			CityStains.build(objPlot, arrRoads)
 		CityGolfMesh.cars(objPlot)
 		CityGraveyardMesh.furnish(objPlot)
 	elif resSettings != null and objData.objFields != null and objOut.objInstances != null:
@@ -629,7 +630,14 @@ static func _on_wall(objPlot: StreetPlot, objBlock: CityCellData.Block, objLot: 
 			var fltY: float = FLT_FIRST_FLOOR + 0.5 + StreetModels.FLT_STOREY * float(rngRoll.randi() % 3)
 			if fltS >= 0.0 and fltY + 1.0 < objLot.fltHeight:
 				_hang(objPlot, StreetKinds.AIR_CON, vc2A + vc2D * fltS, fltY, vc2N, _shade(objPlot, Color.WHITE, 0.35))
-	if intSide == Side.YARD or not objPlot.roll(0.3 if bolStreet else 0.25, fltAmount):
+	_posters(objPlot, arrTaken, vc2A, vc2D, vc2N, fltLong, intSide, fltAmount)
+	if intSide != Side.YARD:
+		CityStains.paste(objPlot, arrTaken, vc2A, vc2D, vc2N, fltLong, bolStreet, _share(objPlot, Share.WALLS))
+
+
+static func _posters(objPlot: StreetPlot, arrTaken: Array[Vector2], vc2A: Vector2, vc2D: Vector2, vc2N: Vector2, fltLong: float, intSide: Side, fltAmount: float) -> void:
+	var rngRoll: RandomNumberGenerator = objPlot.rngRoll
+	if intSide == Side.YARD or not objPlot.roll(0.3 if intSide == Side.STREET else 0.25, fltAmount):
 		return
 	# Posters go up a few at a time.
 	var fltFrom: float = _wall_spot(rngRoll, arrTaken, fltLong, 1.6)

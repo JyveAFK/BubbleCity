@@ -26,6 +26,8 @@ var nodCamera: FlyCamera
 var nodBursts: JuiceBursts
 var nodFires: WreckFires
 var nodTrail: RideTrail
+var nodSkids: SkidMarks
+var nodScorches: ScorchMarks
 var nodGarageShow: GarageShow
 var nodNearMiss: NearMiss
 var nodView: ViewFeel
@@ -58,6 +60,14 @@ func setup(resNewSettings: JuiceSettings, nodPlayerIn: CityPlayer, nodCameraIn: 
 	nodTrail.name = "Trail"
 	add_child(nodTrail)
 	nodTrail.setup(resSettings, fltShare, nodPlayer, nodDelivery, nodWeather, nodRain, nodOrigin)
+	nodSkids = SkidMarks.new()
+	nodSkids.name = "SkidMarks"
+	add_child(nodSkids)
+	nodSkids.setup(resSettings, fltShare, nodPlayer)
+	nodScorches = ScorchMarks.new()
+	nodScorches.name = "ScorchMarks"
+	add_child(nodScorches)
+	nodScorches.setup(resSettings, fltShare, nodPlayer)
 	nodGarageShow = GarageShow.new()
 	nodGarageShow.name = "GarageShow"
 	add_child(nodGarageShow)
@@ -120,13 +130,14 @@ func _on_knocked_over(vc3At: Vector3, vc3Speed: Vector3) -> void:
 	nodBursts.play(JuiceBursts.Kind.BITS, vc3At, vc3Speed, 0.35)
 
 
-## You have driven right over a car: sparks, bits and a shake, and it burns.
+## You have driven right over a car: sparks, bits and a shake, and it burns and leaves the road black.
 func _on_crushed(vc3At: Vector3, vc3Speed: Vector3) -> void:
 	nodNearMiss.cancel()
 	nodView.shake(resSettings.fltCrushShake)
 	nodBursts.play(JuiceBursts.Kind.SPARKS, vc3At, vc3Speed, 1.0)
 	nodBursts.play(JuiceBursts.Kind.BITS, vc3At, vc3Speed, 1.0)
 	nodFires.burn(vc3At + Vector3.DOWN * 0.25)
+	nodScorches.burn(vc3At)
 
 
 # ---------------------------------------------------------------- deliveries
@@ -169,4 +180,6 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	vc3Door -= vc3Offset
 	nodBursts.shift(vc3Offset)
 	nodFires.shift(vc3Offset)
+	nodSkids.shift(vc3Offset)
+	nodScorches.shift(vc3Offset)
 	nodGarageShow.shift(vc3Offset)

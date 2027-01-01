@@ -50,6 +50,9 @@ const PHONE_BOX: String = "phone_box"
 const AIR_CON: String = "air_conditioner"
 const FIRE_ESCAPE: String = "fire_escape"
 const PIPE: String = "wall_pipe"
+## Marks on the ground (drips, tar, cracks, old skid marks) and posters pasted on walls: each is one kind with many looks, by the piece's colour (MarkTiles).
+const STAIN: String = "stain"
+const PASTED: String = "pasted_poster"
 const POSTERS: Array[String] = ["poster_gig", "poster_noodles", "poster_wanted"]
 ## The parked cars, by the TrafficModels.Kind they look like.
 const PARKED: Dictionary[int, String] = {
@@ -121,6 +124,8 @@ const DIC_KINDS: Dictionary[String, Array] = {
 	"poster_gig": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
 	"poster_noodles": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
 	"poster_wanted": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"stain": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
+	"pasted_poster": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],
 	"parked_saloon": [FLT_FAR, Vector3(1.8, 1.4, 4.5), false, 0.0, true],
 	"parked_hatchback": [FLT_FAR, Vector3(1.7, 1.45, 3.8), false, 0.0, true],
 	"parked_sports_car": [FLT_FAR, Vector3(1.85, 1.1, 4.4), false, 0.0, true],
@@ -171,9 +176,12 @@ static func model_id(strKind: String) -> String:
 	return "street/" + strKind
 
 
-## The kinds you can swap for a model of your own: all but the steam and the mist, which are not solid things.
+## The kinds you can swap for a model of your own: all but the steam and the mist, which are not solid things, and
+## the marks and pasted posters, which are pictures (game/decals/).
 static func own_kinds() -> Array[String]:
 	var arrOut: Array[String] = DIC_KINDS.keys()
 	arrOut.erase(STEAM)
 	arrOut.erase(MIST)
+	arrOut.erase(STAIN)
+	arrOut.erase(PASTED)
 	return arrOut

@@ -317,7 +317,7 @@ Each is drawn many at a time as one still mesh, like the traffic. Keep near thes
 bollards, booths, cabinets, vending machines, stalls, parked cars) keep the placeholder's shape to bump into, in
 `game/world/street/street_kinds.gd` (the shelter's is in `game/city/city_bus_stops.gd`). Bins, bags, boxes, pallets, newspaper boxes, cones, barriers and signs fly when a vehicle hits them, in the
 size of your model. The placeholders' colours vary (dumpsters, vending machines, stalls, cars); yours take that on too if their material
-uses vertex colours as albedo. The steam and the graveyards' mist can't be swapped.
+uses vertex colours as albedo. The steam and the graveyards' mist can't be swapped. Stains, skid marks and pasted posters are pictures, not models: change `game/decals/marks.png` and `posters.png`.
 
 ## One sheet for everything
 

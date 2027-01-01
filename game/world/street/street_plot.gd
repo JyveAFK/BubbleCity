@@ -20,6 +20,8 @@ var objOut: CityMeshBuilder
 var objCol: CityMeshBuilder
 var resSettings: StreetSettings
 var rngRoll: RandomNumberGenerator = RandomNumberGenerator.new()
+## For the marks and pasted posters, so that how many there are changes nothing else.
+var rngMarks: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Where nothing may stand: highways, garages, stairs and trenches, and buildings over the road.
 var arrKeep: Array[PackedVector2Array] = []
 var arrKeepBoxes: Array[Rect2] = []
@@ -41,6 +43,7 @@ func _init(objDataIn: CityCellData, objOutIn: CityMeshBuilder, objColIn: CityMes
 	objCol = objColIn
 	resSettings = resSettingsIn
 	rngRoll.seed = CitySettings.hash_ints([objData.intSeed, 960])
+	rngMarks.seed = CitySettings.hash_ints([objData.intSeed, 961])
 	_gather()
 
 

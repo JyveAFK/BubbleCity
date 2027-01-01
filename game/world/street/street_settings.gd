@@ -24,6 +24,9 @@ const STR_PATH: String = "res://game/world/street/street_settings.tres"
 ## Headstones in the graveyards, and the low mist between them (0: none).
 @export_range(0.0, 3.0, 0.05) var fltGraves: float = 1.0
 @export_range(0.0, 3.0, 0.05) var fltMist: float = 1.0
+## Oil, tar, cracks, old skid marks and burnt patches on roads, pavements and car parks; and posters pasted on walls.
+@export_range(0.0, 3.0, 0.05) var fltStains: float = 1.0
+@export_range(0.0, 3.0, 0.05) var fltPasted: float = 1.0
 @export var bolSigns: bool = true
 @export var bolSteam: bool = true
 
@@ -50,7 +53,7 @@ static func load_shared() -> StreetSettings:
 ## A copy for web and phones, with less of everything but the signs.
 func lighter() -> StreetSettings:
 	var resOut: StreetSettings = duplicate() as StreetSettings
-	for strName: String in ["fltKerb", "fltTrash", "fltStalls", "fltWalls", "fltFireEscapes", "fltBenches", "fltParkedCars", "fltRoadworks", "fltGraves", "fltMist"]:
+	for strName: String in ["fltKerb", "fltTrash", "fltStalls", "fltWalls", "fltFireEscapes", "fltBenches", "fltParkedCars", "fltRoadworks", "fltGraves", "fltMist", "fltStains", "fltPasted"]:
 		resOut.set(strName, float(get(strName)) * fltLightShare)
 	@warning_ignore("integer_division")
 	resOut.intTumbling = maxi(intTumbling / 2, 1)

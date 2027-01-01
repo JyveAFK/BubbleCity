@@ -153,6 +153,7 @@ func _reach(strKind: String) -> float:
 ## Finds the squares near the camera, and starts filling the kinds from them.
 func _look_round() -> void:
 	bolChanged = false
+	MarkTiles.set_reach(_reach(StreetKinds.STAIN))
 	vc3Last = nodCamera.global_position
 	arrSquares.clear()
 	var fltFar: float = StreetKinds.FLT_FAR * resSettings.fltReach * CityChunk.fltRangeShare + FLT_MARGIN

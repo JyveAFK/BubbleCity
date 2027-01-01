@@ -35,6 +35,16 @@ const STR_PATH: String = "res://game/juice/juice_settings.tres"
 ## How much there is on roads that are only damp, as a share of after a downpour (0: only once it has rained).
 @export_range(0.0, 1.0, 0.05) var fltSprayDamp: float = 0.12
 
+@export_group("Skid marks and scorches")
+## How many pieces of skid mark there can be before the oldest go (0: none), and how long one is, metres.
+@export_range(0, 3000, 10) var intSkidPieces: int = 900
+@export_range(0.2, 2.0, 0.05) var fltSkidPiece: float = 0.45
+## How dark they are, 0 to 1.
+@export_range(0.0, 1.0, 0.05) var fltSkidDark: float = 0.7
+## How many burnt patches from wrecked cars there can be before the oldest goes (0: none), and how wide one is, metres.
+@export_range(0, 40) var intScorches: int = 12
+@export_range(1.0, 10.0, 0.1) var fltScorchWide: float = 6.0
+
 @export_group("Pizza steam")
 ## A pizza this good, percent, steams its most, and at the second one no more.
 @export_range(0.0, 100.0, 1.0) var fltSteamFull: float = 95.0

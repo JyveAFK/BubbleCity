@@ -29,6 +29,8 @@ static var dicSwaps: Dictionary[String, Array] = {
 	"res://game/world/trees/city_tree_impostor.gdshader": [SHD_TREE, "is_impostor", true],
 	"res://game/player/wake.gdshader": [SHD_EFFECTS, "look", 1],
 	"res://game/world/street/steam.gdshader": [SHD_EFFECTS, "look", 2],
+	"res://game/decals/mark.gdshader": [SHD_EFFECTS, "look", 4],
+	"res://game/decals/poster.gdshader": [SHD_EFFECTS, "look", 5],
 }
 ## effects_web.gdshader's look for a particle that faces the camera, and for one plain colour.
 const INT_PARTICLE: int = 0

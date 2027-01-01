@@ -182,6 +182,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 
 ## game/world/street/ (what stands on the streets and hangs on the walls)
 
+- `city_stains.gd` (`CityStains`): oil, tar, cracks, old skid marks, gum and burnt patches on the ground (`build`), and rows of pasted posters (`paste`).
 - `street_kinds.gd`: every kind of thing: its name, how far off it is drawn, what is solid about it, what a vehicle knocks over, and its id for your own model (`street/...`). How to add one is at its top.
 - `city_clutter.gd`: where things go in a district, on a worker (`build`, from `city_blockout.gd`): the kerb, gaps and alleys, walls, parked cars, roadworks, steam, benches. `ARR_SHARES`: how much of each a district style gets.
 - `city_road_signs.gd`: which sign each approach to a junction gets, from what can really be driven there (`ways_on`), and signs along the road.
@@ -242,6 +243,12 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `traffic_settings.gd` (+ `traffic_settings.tres`): how much traffic through the night, speeds, the bands (`traffic_band.gd`).
 - `traffic_lights.gd`: when each light is green, from one clock; the lamps' shader and the drivers do the same sums.
 
+## game/decals/ (marks on the ground and posters on walls)
+
+- `mark_tiles.gd` (`MarkTiles`): what is where on the two sheets (`marks.png`, `posters.png`, drawn by `tools/decals/make_decals.py`), and the meshes and materials. Flat pieces, not Godot's Decal nodes; why is at its top. `mark.gdshader`, `poster.gdshader` (desktop; the web uses `effects_web`), `mark.gdshaderinc` (both).
+- `skid_marks.gd` (`SkidMarks`): what your tyres leave. `scorch_marks.gd` (`ScorchMarks`): what a wrecked car burns into the ground. Both belong to `GameJuice`.
+- Where the city's own stains and posters go: `game/world/street/city_stains.gd`.
+
 ## game/juice/ (effects and feel)
 
 - `game_juice.gd`: the hub. Watches the signals of the others (`VehicleWear.bumped`, `CityTraffic.you_hit`, `StreetThings.knocked_over`, `CityDelivery.delivered`) and sets off what follows; they know nothing of it.
@@ -273,7 +280,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `game/world/load_timings.gd`: prints how long each loading step took, and on the web and phones the long frames in play, as lines starting with `[Timing]` (the browser's developer console).
 - `game/world/city_warmup.gd`: on the web and phones, draws every material once behind the loading cover, so no shader is prepared in play. A material that is not in the world's nodes at the start must be added there.
 - `game/web/web_looks.gd` (`WebLooks`): on the web and phones only, keeps the number of shaders down: swaps ours for ones that do several jobs (`dicSwaps`), turns particle and plain materials into the effects one, keeps one mix of lights, and leaves out the shaders Godot 4.8 prepares but never uses.
-- `game/web/*_web.gdshader`: those shaders. `building_web` (stone, metal, struts), `surface_web` (the city's plain surfaces, the far ground, flood water), `tree_web` (tree and impostor), `effects_web` (smoke, spray, foam, steam, fuel drops). Desktop uses the separate ones; what both draw is in the `.gdshaderinc` next to those, so change the look there (trees: in both files).
+- `game/web/*_web.gdshader`: those shaders. `building_web` (stone, metal, struts), `surface_web` (the city's plain surfaces, the far ground, flood water), `tree_web` (tree and impostor), `effects_web` (smoke, spray, foam, steam, fuel drops, marks, pasted posters). Desktop uses the separate ones; what both draw is in the `.gdshaderinc` next to those, so change the look there (trees: in both files).
 - `game/world/colour.gdshaderinc`: makes the shaders' colours come out the same in the web's renderer (Compatibility) as on desktop. Every shader of ours that sets ALBEDO or EMISSION from a linear colour goes through it.
 - `game/settings/own_maps.gd` (`OwnMaps`): the maps made in the terrain editor, one file each in `user://maps/`, numbered from 1001, and the one place that turns a map's number into its region preset (`preset`). `land_values.gd` (`LandValues`): the values those can change, with their sliders' ranges and words, the San Francisco starting point, and the placed pits, mounds, canyons and mesas as numbers. `map_layout.gd` (`MapLayout`): the values of a map made from scratch (what lies each way and how far off, or the lines the land is drawn with and how they run; city size, lakes, mountain height) and how they go into a region preset.
 - `game/settings/saved_game.gd`: the saved games, one for each city (map and seed) in `user://saves/` (written at the break, carried on from the title). `list` gives them all, `night` one, `rename` and `delete` change one; moves an older version's `user://night.cfg` in.
@@ -283,6 +290,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - `tools/sounds/make_sounds.py`: makes the placeholder sounds from nothing; `stretch.gd` is its step inside JyveStretch, for the industrial, corporate and nightclub ones.
 - `tools/city_map.gd`: draws a top-down PNG of any area from the same layout, no GPU (see DESIGN.md section 11); `--peoples` colours buildings by who lives there.
 - `tools/make_default_sheet.gd`: draws the game's own texture sheet (`game/world/materials/default_sheet/`) from numbers.
+- `tools/decals/make_decals.py`: draws the stains, skid marks and posters (`game/decals/`).
 - `tools/make_surveys.gd`: makes the land surveys that go with an export, one for every map, in `.godot/surveys/`.
 - `tools/check_warnings.gd`: lists every warning and error Godot has about the scripts outside `addons/`, as the editor's Debugger panel does. Run before every PR (CLAUDE.md); about 10 seconds, no window needed.
 - `tools/check_flyers.gd`: checks the flying craft: every hull and way to fly, 60 made up for each role, the ready-made ones, and that each kit part has a cost and a place in the Models dock. No window needed.
@@ -324,6 +332,7 @@ On the main thread: `CityChunk` turns those arrays into meshes (and collision wh
 - Your own road material: `city_settings.tres`, "Materials", `matRoad` (UV in metres, from `CityMeshBuilder.arrays_planar_uv()`).
 - Change what is solid: the "collision" builder in `city_blockout.gd`, `city_streets.gd`, `city_buildings.gd` and the other meshers. Change how something drives: its file in `game/player/handling/`, tried out in `game/player/test/vehicle_test.tscn`.
 - Change the farmland: how the roads join up, the constants at the top of `city_country_roads.gd`; what grows and how often, `ARR_FARMLAND` in `city_fields.gd`; both can be turned off in `city_settings.gd` (`bolCountryRoads`, `bolFields`).
+- Change the stains, skid marks, scorches and pasted posters: how many, `fltStains` and `fltPasted` in `street_settings.tres`, "Skid marks and scorches" in `juice_settings.tres`; which and how large, the top of `city_stains.gd`; how they look, `game/decals/`.
 - Change what is on the streets: how much, `game/world/street/street_settings.tres`; which districts get what, `ARR_SHARES` in `city_clutter.gd`; a new kind, the top of `street_kinds.gd`.
 - Change a sound, or put your own in: `game/sound/sound_settings.tres`. Where shops and steam are heard: `CitySoundSpots.gather`.
 - Change the buses, big trucks and bus stops: how many (`intBuses`, `intLorries`) and how long a bus waits (`vc2StopSeconds`), `traffic_settings.tres`; how many stops and benches, `fltBusStops`, `fltBusStopEvery` and `fltBusStopBenches` in `city_settings.gd`, "Roads"; where they fit and how the shelter looks, `city_bus_stops.gd`.
