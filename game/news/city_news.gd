@@ -9,6 +9,9 @@ extends Node
 ## rest of the numbers are in game/news/news_settings.tres (NewsSettings). A night's events come from the night's seed, so a saved game has the same ones. Only a full
 ## night has events by itself; the other times of night have only those started by hand.
 ##
+## The desert has news of its own (NewsKind.bolDesert): a few each shift you are out there, by the night's seed and the shift. On a shift from
+## the desert pizza parlor there is no news from the city.
+##
 ## By hand: start_now(kind). With World.bolDebugTools on, the phone's News has a button for each.
 
 ## The news has it, it begins, or it is over.
@@ -49,6 +52,11 @@ var arrEvents: Array[NewsEvent] = []
 ## The seed of the night arrEvents is for, and whether it has been planned.
 var intPlannedFor: int = 0
 var bolPlanned: bool = false
+## The pizza place that was for (ShiftBases.Base), and the night and shift the desert's news is for.
+var intPlannedAt: int = ShiftBases.Base.CITY
+var vc2iDesert: Vector2i = Vector2i(-1, -1)
+var nodDust: NewsDust
+var nodMound: SandMound
 ## The clock where the game's doesn't run (NightClock.has_shifts()), seconds.
 var fltOwn: float = 0.0
 var fltWait: float = 0.0
@@ -85,6 +93,14 @@ func setup(resNewSettings: NewsSettings, objLayoutIn: CityLayout, nodOriginIn: C
 	nodWind.name = "Wind"
 	add_child(nodWind)
 	nodWind.setup(self)
+	nodDust = NewsDust.new()
+	nodDust.name = "Dust"
+	add_child(nodDust)
+	nodDust.setup(self)
+	nodMound = SandMound.new()
+	nodMound.name = "Mound"
+	add_child(nodMound)
+	nodMound.setup(self)
 
 
 # ---------------------------------------------------------------- the time
@@ -152,7 +168,7 @@ func more_buses(fltX: float, fltZ: float) -> int:
 
 
 static func _is_felt(objEvent: NewsEvent, fltX: float, fltZ: float) -> bool:
-	return objEvent.resKind.is_city_wide() or objEvent.distance(fltX, fltZ) < FLT_ROUND
+	return objEvent.holds(fltX, fltZ) if objEvent.resKind.is_city_wide() else objEvent.distance(fltX, fltZ) < FLT_ROUND
 
 
 ## How many more orders than usual wait at the pizza place.
@@ -248,8 +264,10 @@ func _process(fltDelta: float) -> void:
 	if fltWait > 0.0:
 		return
 	fltWait = FLT_TICK
-	if nodClock.has_shifts() and (not bolPlanned or intPlannedFor != nodClock.intNightSeed):
+	if nodClock.has_shifts() and nodHome.bolSearched and (not bolPlanned or intPlannedFor != nodClock.intNightSeed or intPlannedAt != nodHome.intBase):
 		_plan()
+	if nodClock.has_shifts() and bolPlanned and vc2iDesert != Vector2i(nodClock.intNight, nodClock.intShift) and is_out_there():
+		_plan_desert()
 	for objEvent: NewsEvent in arrEvents.duplicate():
 		_run(objEvent)
 
@@ -364,13 +382,17 @@ func _plan() -> void:
 		stop(objOld)
 	bolPlanned = true
 	intPlannedFor = nodClock.intNightSeed
+	intPlannedAt = nodHome.intBase
+	vc2iDesert = Vector2i(-1, -1)
 	if MissionTry.is_on():
 		return # Only what is being tried out.
+	if nodHome.intBase == ShiftBases.Base.DESERT:
+		return # Too far from the city.
 	var objRandom: RandomNumberGenerator = RandomNumberGenerator.new()
 	objRandom.seed = intPlannedFor + 31
 	var arrLeft: Array[Mission] = []
 	for resKind: Mission in arrKinds:
-		if resKind.bolOn and resKind.fltWeight > 0.0 and not ((resKind.bolJam or resKind.bolRace) and GameSettings.intTraffic == 0):
+		if resKind.bolOn and not resKind.bolDesert and resKind.fltWeight > 0.0 and not ((resKind.bolJam or resKind.bolRace) and GameSettings.intTraffic == 0):
 			arrLeft.append(resKind)
 	var arrPlan: Array[NewsEvent] = []
 	for intI: int in range(objRandom.randi_range(resSettings.intLeast, maxi(resSettings.intMost, resSettings.intLeast))):
@@ -387,6 +409,40 @@ func _plan() -> void:
 	for objEvent: NewsEvent in arrPlan:
 		print("[News] Tonight: %s, %s to %s" % [objEvent.short_name(), time_text(objEvent.fltFrom), time_text(objEvent.fltTo)])
 		if objEvent.fltTo > now() + 1.0:
+			arrEvents.append(objEvent)
+
+
+## Out in the desert, or on a shift from there.
+func is_out_there() -> bool:
+	if nodHome.intBase == ShiftBases.Base.DESERT:
+		return true
+	var vc3At: Vector3 = nodPlayer.where() if nodPlayer.bolPlaying else nodCamera.global_position
+	return CityGen.terrain_at(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)) == CityTerrainType.Type.DESERT
+
+
+## The desert's news for what is left of this shift: one after the other, the same ones every time for the same night and shift.
+func _plan_desert() -> void:
+	vc2iDesert = Vector2i(nodClock.intNight, nodClock.intShift)
+	if MissionTry.is_on():
+		return
+	var objRandom: RandomNumberGenerator = RandomNumberGenerator.new()
+	objRandom.seed = CitySettings.hash_ints([nodClock.intNightSeed, nodClock.intShift, 57])
+	var arrLeft: Array[Mission] = arrKinds.filter(func(resKind: Mission) -> bool: return resKind.bolDesert and resKind.bolOn and resKind.fltWeight > 0.0)
+	var intCount: int = mini(objRandom.randi_range(resSettings.intDesertLeast, maxi(resSettings.intDesertMost, resSettings.intDesertLeast)), arrLeft.size())
+	var fltShift: float = nodClock.resSettings.fltShiftMinutes * 60.0
+	var fltEnd: float = now() + nodClock.shift_left()
+	var fltEach: float = (fltShift - resSettings.fltQuietMinutes * minute()) / float(maxi(intCount, 1))
+	for intI: int in range(intCount):
+		var objEvent: NewsEvent = NewsEvent.new()
+		objEvent.resKind = _pick(arrLeft, objRandom)
+		objEvent.intRoll = objRandom.randi()
+		arrLeft.erase(objEvent.resKind)
+		var fltLasts: float = objRandom.randf_range(objEvent.resKind.vc2LastsMinutes.x, objEvent.resKind.vc2LastsMinutes.y) * minute()
+		objEvent.fltFrom = fltEnd - fltEach * float(intCount - intI) + objRandom.randf() * maxf(fltEach - fltLasts - FLT_APART * 0.5 * minute(), 0.0)
+		objEvent.fltTo = objEvent.fltFrom + fltLasts
+		objEvent.fltSaid = objEvent.fltFrom - objEvent.resKind.fltNoticeMinutes * minute()
+		if objEvent.fltTo > now() + 1.0 and _suits_weather(objEvent):
+			print("[News] In the desert: %s, %s to %s" % [objEvent.short_name(), time_text(objEvent.fltFrom), time_text(objEvent.fltTo)])
 			arrEvents.append(objEvent)
 
 

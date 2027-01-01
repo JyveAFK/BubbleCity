@@ -7,6 +7,7 @@
 [sub_resource type="Resource" id="Resource_north"]
 script = ExtResource("2_edge")
 fltPlainsAt = 18000.0
+fltDesertAt = 20000.0
 
 [sub_resource type="Resource" id="Resource_south"]
 script = ExtResource("2_edge")

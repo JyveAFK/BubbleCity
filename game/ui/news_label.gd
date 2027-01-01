@@ -52,10 +52,10 @@ func _line(objEvent: NewsEvent) -> String:
 	return "%s, %s" % [objEvent.short_name(), where_text(nodNews, objEvent)]
 
 
-## Where an event is from you: "whole city", "you are in it", "1.2 km ahead".
+## Where an event is from you: "whole city", "out in the desert", "you are in it", "1.2 km ahead".
 static func where_text(nodFrom: CityNews, objEvent: NewsEvent) -> String:
 	if not objEvent.has_place():
-		return "whole city"
+		return "out in the desert" if objEvent.resKind.bolDesert else "whole city"
 	var trnCamera: Transform3D = nodFrom.nodCamera.global_transform
 	var fltX: float = nodFrom.nodOrigin.world_x(trnCamera.origin.x)
 	var fltZ: float = nodFrom.nodOrigin.world_z(trnCamera.origin.z)

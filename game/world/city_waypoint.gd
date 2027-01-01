@@ -6,7 +6,7 @@ extends Node3D
 ## (CityMapView reads target() and route_points()).
 ##
 ## The route is worked out on a worker thread, and again if you stray from it. Further off than
-## FLT_ROUTE_FAR there is only the pin, until you get nearer.
+## FLT_ROUTE_FAR there is only the pin, until you get nearer; but to and from the desert the way goes by the highways (CityLongWay).
 ##
 ## Drop it in: call setup(), then go_to() or go_to_spot(). A spot is cleared when you get to it; an
 ## address stays until whoever set it clears it (CityDelivery does, at the door).
@@ -231,7 +231,7 @@ func _process(fltDelta: float) -> void:
 	fltWait -= fltDelta
 	if intTask >= 0 or fltWait > 0.0:
 		return
-	if fltAway > FLT_ROUTE_FAR:
+	if fltAway > FLT_ROUTE_FAR and not CityLongWay.is_for(objLayout, fltX, fltZ, objTarget.fltX, objTarget.fltZ):
 		pckRoute = PackedVector2Array()
 		bolAsked = false
 		return
@@ -288,6 +288,13 @@ static func ready_layouts(nodFrom: CityStreamer) -> Dictionary[Vector2i, CityCel
 
 ## On a worker thread.
 func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, objTo: CityAddresses.Address, bolByCar: bool, bolPasses: bool) -> void:
+	if CityLongWay.is_for(objLayout, fltX, fltZ, objTo.fltX, objTo.fltZ):
+		var objLong: CityLongWay = CityLongWay.new(objLayout, _streets.bind(dicReady))
+		var pckLong: PackedVector2Array = objLong.find(fltX, fltZ, objTo.fltX, objTo.fltZ)
+		objMutex.lock()
+		varResult = {"route": pckLong, "x": objLong.fltBaseX, "z": objLong.fltBaseZ}
+		objMutex.unlock()
+		return
 	var objRoute: CityRoute = CityRoute.new()
 	objRoute.bolVillages = true
 	objRoute.bolCar = bolByCar
@@ -301,6 +308,17 @@ func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: floa
 	objMutex.lock()
 	varResult = {"route": pckFound, "x": objRoute.fltBaseX, "z": objRoute.fltBaseZ}
 	objMutex.unlock()
+
+
+## For CityLongWay: the streets between two world spots, in metres from fltX, fltZ of the whole way.
+func _streets(fltFromX: float, fltFromZ: float, fltToX: float, fltToZ: float, dicReady: Dictionary[Vector2i, CityCellData]) -> PackedVector2Array:
+	var objTo: CityAddresses.Address = CityAddresses.Address.new()
+	objTo.fltX = fltToX
+	objTo.fltZ = fltToZ
+	objTo.vc2iCell = objLayout.cell_at(fltToX, fltToZ)
+	var objRoute: CityRoute = CityRoute.new()
+	var pckOut: PackedVector2Array = objRoute.find(_cells_between(objLayout, dicReady, fltFromX, fltFromZ, objTo), fltFromX, fltFromZ, fltToX, fltToZ)
+	return Transform2D(0.0, Vector2(objRoute.fltBaseX - fltAskedX, objRoute.fltBaseZ - fltAskedZ)) * pckOut
 
 
 ## The way by road from world x, z to an address, only good for its length; empty if there is none. For

@@ -27,6 +27,10 @@ const COL_SIGN_ORANGE: Color = Color(1.0, 0.3, 0.02, 0.35)
 const COL_POLE: Color = Color(0.25, 0.26, 0.27, 0.0)
 ## The graveyards': stone, iron, and the pale light of the Undead's lanterns.
 const COL_GRAVE: Color = Color(0.47, 0.47, 0.45, 0.0)
+const COL_CACTUS: Color = Color(0.12, 0.24, 0.1, 0.0)
+const COL_SCRUB: Color = Color(0.34, 0.27, 0.13, 0.0)
+const COL_ROCK: Color = Color(0.4, 0.26, 0.17, 0.0)
+const COL_BONE: Color = Color(0.72, 0.68, 0.56, 0.02)
 const COL_IRON: Color = Color(0.035, 0.035, 0.042, 0.0)
 const COL_GHOST: Color = Color(0.66, 0.9, 0.78, 3.0)
 
@@ -243,6 +247,53 @@ static func _make(strKind: String, objB: CityMeshBuilder) -> void:
 			_box(objB, Vector3(0.0, 0.5, 0.0), Vector3(0.09, 1.0, 0.09), COL_WOOD)
 			_box(objB, Vector3(0.0, 1.12, 0.0), Vector3(0.24, 0.26, 0.5), COL_STEEL)
 			_box(objB, Vector3(0.14, 1.26, 0.08), Vector3(0.02, 0.2, 0.1), COL_SIGN_RED)
+		StreetKinds.CACTUS:
+			# 4 m tall, an arm on each side.
+			objB.cone(Vector3.ZERO, 0.24, 0.27, 3.5, 8, COL_CACTUS * 0.7, COL_CACTUS)
+			objB.cone(Vector3(0.0, 3.5, 0.0), 0.27, 0.06, 0.3, 8, COL_CACTUS, COL_CACTUS)
+			for arrArm: Array in [[1.0, 1.5, 1.3], [-1.0, 2.0, 0.9]]:
+				var fltOut: float = 0.75 * float(arrArm[0])
+				objB.tube(Vector3(0.0, arrArm[1], 0.0), Vector3(fltOut, float(arrArm[1]) + 0.12, 0.0), 0.16, 0.16, 7, COL_CACTUS * 0.8)
+				objB.cone(Vector3(fltOut, arrArm[1], 0.0), 0.17, 0.17, arrArm[2], 7, COL_CACTUS * 0.8, COL_CACTUS)
+				objB.cone(Vector3(fltOut, float(arrArm[1]) + float(arrArm[2]), 0.0), 0.17, 0.04, 0.2, 7, COL_CACTUS, COL_CACTUS)
+		StreetKinds.CACTUS_SMALL:
+			for arrBall: Array in [[0.0, 0.0, 0.34, 0.7], [0.42, 0.14, 0.24, 0.42], [-0.3, 0.3, 0.2, 0.34]]:
+				var vc3Foot: Vector3 = Vector3(arrBall[0], 0.0, arrBall[1])
+				objB.cone(vc3Foot, float(arrBall[2]) * 0.7, arrBall[2], float(arrBall[3]) * 0.5, 8, COL_CACTUS * 0.7, COL_CACTUS)
+				objB.cone(vc3Foot + Vector3.UP * float(arrBall[3]) * 0.5, arrBall[2], float(arrBall[2]) * 0.3, float(arrBall[3]) * 0.5, 8, COL_CACTUS, COL_CACTUS)
+				_box(objB, vc3Foot + Vector3.UP * (float(arrBall[3]) + 0.03), Vector3(0.1, 0.08, 0.1), Color(0.85, 0.2, 0.35, 0.05))
+		StreetKinds.SCRUB:
+			# Thin dry twigs, fanned out.
+			for intI: int in range(11):
+				var fltTurn: float = TAU * float(intI) / 11.0
+				var fltLean: float = 0.35 + 0.3 * float(intI % 3)
+				objB.tube(Vector3(0.0, 0.0, 0.0), Vector3(cos(fltTurn) * fltLean, 0.75 - 0.25 * fltLean, sin(fltTurn) * fltLean), 0.06, 0.015, 4,
+					COL_SCRUB * (0.8 + 0.15 * float(intI % 3)), false)
+		StreetKinds.ROCK:
+			# Two lumps, rough and not quite round.
+			objB.cone(Vector3(0.0, -0.3, 0.0), 1.05, 0.95, 0.85, 6, COL_ROCK * 0.8, COL_ROCK)
+			objB.cone(Vector3(0.0, 0.55, 0.0), 0.95, 0.4, 0.75, 6, COL_ROCK, COL_ROCK * 1.1)
+			objB.cone(Vector3(0.85, -0.2, 0.3), 0.6, 0.3, 0.8, 5, COL_ROCK * 0.75, COL_ROCK * 0.95)
+		StreetKinds.BONES:
+			# A rib cage half in the sand, and a skull.
+			objB.tube(Vector3(0.0, 0.62, -0.9), Vector3(0.0, 0.5, 0.9), 0.06, 0.05, 6, COL_BONE)
+			for intI: int in range(5):
+				var fltZ: float = -0.7 + 0.35 * float(intI)
+				for fltSide: float in [-1.0, 1.0]:
+					objB.tube(Vector3(0.0, 0.58, fltZ), Vector3(0.42 * fltSide, 0.42, fltZ), 0.03, 0.03, 4, COL_BONE, false)
+					objB.tube(Vector3(0.42 * fltSide, 0.42, fltZ), Vector3(0.36 * fltSide, -0.05, fltZ), 0.03, 0.02, 4, COL_BONE, false)
+			_box(objB, Vector3(0.1, 0.16, -1.4), Vector3(0.3, 0.3, 0.5), COL_BONE)
+			for fltSide: float in [-1.0, 1.0]:
+				objB.tube(Vector3(0.1 + 0.12 * fltSide, 0.28, -1.25), Vector3(0.1 + 0.5 * fltSide, 0.5, -1.35), 0.05, 0.015, 5, COL_BONE, false)
+		StreetKinds.TUMBLEWEED:
+			# A loose ball of twigs.
+			for intI: int in range(9):
+				var fltTurn: float = TAU * float(intI) / 9.0
+				var fltTilt: float = float(intI % 3) * 0.9
+				var vc3Out: Vector3 = Vector3(cos(fltTurn) * cos(fltTilt), sin(fltTilt), sin(fltTurn) * cos(fltTilt)) * 0.42
+				var vc3Side: Vector3 = vc3Out.cross(Vector3(0.3, 1.0, 0.2)).normalized() * 0.42
+				objB.tube(Vector3(0.0, 0.42, 0.0) + vc3Out, Vector3(0.0, 0.42, 0.0) + vc3Side, 0.025, 0.02, 4, COL_SCRUB, false)
+				objB.tube(Vector3(0.0, 0.42, 0.0) + vc3Side, Vector3(0.0, 0.42, 0.0) - vc3Out, 0.02, 0.025, 4, COL_SCRUB * 0.85, false)
 		StreetKinds.GRAVE_LANTERN:
 			objB.cone(Vector3.ZERO, 0.17, 0.09, 0.3, 6, COL_IRON, COL_IRON)
 			_box(objB, Vector3(0.0, 1.2, 0.0), Vector3(0.08, 2.0, 0.08), COL_IRON)

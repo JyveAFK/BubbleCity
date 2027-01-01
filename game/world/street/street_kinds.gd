@@ -43,6 +43,13 @@ const SCARECROW: String = "scarecrow"
 const TROUGH: String = "water_trough"
 const TRACTOR: String = "tractor"
 const MAILBOX: String = "mailbox"
+## Out in the desert (CityDesertMesh).
+const CACTUS: String = "cactus"
+const CACTUS_SMALL: String = "cactus_small"
+const SCRUB: String = "desert_scrub"
+const ROCK: String = "desert_rock"
+const BONES: String = "desert_bones"
+const TUMBLEWEED: String = "tumbleweed"
 const BARRIER: String = "barrier"
 const ROADWORK: String = "road_hole"
 const POWER_BOX: String = "power_box"
@@ -80,6 +87,8 @@ const SIGN_ROADWORKS: String = "sign_road_work"
 const FLT_NEAR: float = 100.0
 const FLT_MIDDLE: float = 170.0
 const FLT_FAR: float = 220.0
+## There is nothing in the way out in the desert.
+const FLT_DESERT: float = 380.0
 
 ## Kind -> [how far off it is drawn, the box that is solid (width, height, depth; zero: none), whether a
 ## vehicle knocks it aside, its mass then in kilograms, whether it throws a shadow].
@@ -113,6 +122,12 @@ const DIC_KINDS: Dictionary[String, Array] = {
 	"water_trough": [FLT_MIDDLE, Vector3(2.2, 0.75, 0.8), false, 0.0, false],
 	"tractor": [FLT_FAR, Vector3(2.0, 2.4, 3.6), false, 0.0, true],
 	"mailbox": [FLT_MIDDLE, Vector3.ZERO, true, 12.0, false],
+	"cactus": [FLT_DESERT, Vector3.ZERO, true, 90.0, true],
+	"cactus_small": [FLT_FAR, Vector3.ZERO, true, 20.0, false],
+	"desert_scrub": [FLT_FAR, Vector3.ZERO, false, 0.0, false],
+	"desert_rock": [FLT_DESERT, Vector3(1.9, 1.3, 1.5), false, 0.0, true],
+	"desert_bones": [FLT_MIDDLE, Vector3.ZERO, true, 8.0, false],
+	"tumbleweed": [FLT_FAR, Vector3.ZERO, true, 2.0, false],
 	"cone": [FLT_NEAR, Vector3.ZERO, true, 4.0, false],
 	"barrier": [FLT_MIDDLE, Vector3.ZERO, true, 20.0, false],
 	"road_hole": [FLT_NEAR, Vector3.ZERO, false, 0.0, false],

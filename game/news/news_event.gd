@@ -94,6 +94,8 @@ func has_place() -> bool:
 
 ## Whether a world position is in its area. Never for one that only closes a road; always for the whole city.
 func holds(fltAtX: float, fltAtZ: float) -> bool:
+	if resKind.bolDesert and CityGen.terrain_at(fltAtX, fltAtZ) != CityTerrainType.Type.DESERT:
+		return false
 	return resKind.is_city_wide() or is_inside(fltAtX, fltAtZ)
 
 

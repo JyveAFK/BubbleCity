@@ -5,6 +5,9 @@ extends Node3D
 ## (CityMapView reads objHome). It also tells you how the shift is going: a few minutes' notice, then
 ## that it is over, with the way home if you aren't heading anywhere.
 ##
+## There can be more than one (ShiftBases): the city's, and the desert pizza parlor (CityDesert.find_parlor), which it looks for once it has the
+## city's. objHome is the one this shift is from (use_base()); you can take your break at any that is open to you.
+##
 ## When a shift is over and you stop at the door it sends break_ready, and World opens the
 ## BreakScreen. Until then the clock waits, however long you stay out.
 
@@ -22,7 +25,6 @@ const FLT_BAY: float = 2.0
 const FLT_BAY_LONG: float = 3.4
 ## This long before a shift ends you are told, seconds.
 const FLT_NOTICE: float = 180.0
-const STR_LABEL: String = "Home (pizza place)"
 
 const COL_RED: Color = Color(0.8, 0.09, 0.06)
 const COL_CREAM: Color = Color(0.95, 0.88, 0.7)
@@ -36,10 +38,19 @@ var nodPlayer: CityPlayer
 var nodWaypoint: CityWaypoint
 var nodClock: NightClock
 
-## The shop's address, or null until it is found (or if there is no city round the start).
+## The door of the one this shift is from, or null until it is found (or if there is no city round the start).
 var objHome: CityAddresses.Address = null
 var bolSearched: bool = false
-var nodPlace: Node3D
+var objBases: ShiftBases = ShiftBases.new()
+## Which one this shift is from (ShiftBases.Base), and all their doors, null where there is none.
+var intBase: int = ShiftBases.Base.CITY
+var arrDoors: Array[CityAddresses.Address] = [null, null, null]
+## The city's has been looked for, and the desert's.
+var bolCitySearched: bool = false
+var bolDesertSearched: bool = false
+var bolStop: bool = false
+## Their signs, awnings and bays.
+var arrPlaces: Array[Node3D] = [null, null, null]
 var bolNoticed: bool = false
 ## The way home has been set for you since the shift ended.
 var bolGuided: bool = false
@@ -72,18 +83,12 @@ func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Node3D
 func _process(_fltDelta: float) -> void:
 	if objLayout == null:
 		return
-	if not bolSearched and intTask < 0 and nodStreamer.first_ring_ready():
-		intTask = WorkerThreadPool.add_task(_search, false, "Home pizza place")
+	if intTask < 0 and not bolDesertSearched and nodStreamer.first_ring_ready():
+		intTask = WorkerThreadPool.add_task(_search_desert if bolCitySearched else _search, false, "Pizza place")
 	if intTask >= 0 and WorkerThreadPool.is_task_completed(intTask):
 		WorkerThreadPool.wait_for_task_completion(intTask)
 		intTask = -1
-		bolSearched = true
-		objHome = objFound
-		if objHome == null:
-			print("[Home] No pizza shop near the start: breaks are wherever you stop")
-		else:
-			print("[Home] %s at %.1f, %.1f" % [objHome.strAddress, objHome.fltX, objHome.fltZ])
-			_build()
+		_found(ShiftBases.Base.DESERT if bolCitySearched else ShiftBases.Base.CITY)
 	# It goes on looking for the shop behind the StartScreen, but that is all.
 	if not nodClock.has_shifts() or get_tree().paused:
 		return
@@ -94,15 +99,62 @@ func _process(_fltDelta: float) -> void:
 		return
 	if not bolGuided and objHome != null and nodWaypoint.target() == null:
 		bolGuided = true
-		nodWaypoint.go_to(objHome)
+		nodWaypoint.go_to(arrDoors[nearest_base()])
 	_look_for_you()
+
+
+## The worker has looked for one of them.
+func _found(intWhich: int) -> void:
+	arrDoors[intWhich] = objFound
+	if intWhich == ShiftBases.Base.CITY:
+		bolCitySearched = true
+	else:
+		bolDesertSearched = true
+	if objFound == null:
+		print("[Home] No pizza place for %s%s" % [ShiftBases.STR_NAMES[intWhich], ": breaks are wherever you stop" if intWhich == ShiftBases.Base.CITY else ""])
+	else:
+		print("[Home] %s at %.1f, %.1f" % [objFound.strAddress, objFound.fltX, objFound.fltZ])
+		_build(intWhich)
+	objFound = null
+	if intWhich == intBase and arrDoors[intWhich] == null and arrDoors[ShiftBases.Base.CITY] != null:
+		intBase = ShiftBases.Base.CITY # The saved game was from one that is no longer there.
+	if intWhich >= intBase:
+		objHome = arrDoors[intBase]
+		bolSearched = true
+
+
+## This shift is from here. False if there is none.
+func use_base(intWhich: int) -> bool:
+	if intWhich != ShiftBases.Base.CITY and arrDoors[intWhich] == null:
+		return false
+	if nodWaypoint.target() == objHome:
+		nodWaypoint.clear()
+	intBase = intWhich
+	objBases.intPicked = intWhich
+	objHome = arrDoors[intWhich]
+	return true
+
+
+## On the maps.
+func label() -> String:
+	return ShiftBases.STR_LABELS[intBase]
+
+
+## The one nearest you of those you can take your break at: open to you, or this shift's.
+func nearest_base() -> int:
+	var intBest: int = intBase
+	for intWhich: int in range(arrDoors.size()):
+		if arrDoors[intWhich] != null and objBases.opened(intWhich) and (objHome == null or _away(nodPlayer.where(), arrDoors[intWhich]) < _away(nodPlayer.where(), arrDoors[intBest])):
+			intBest = intWhich
+	return intBest
 
 
 ## Offers the break once you have stopped at the door.
 func _look_for_you() -> void:
 	if not nodPlayer.bolPlaying or nodPlayer.bolWaiting or nodPlayer.bolRiding:
 		return
-	var fltAway: float = distance()
+	var intNearest: int = nearest_base()
+	var fltAway: float = _away(nodPlayer.where(), arrDoors[intNearest]) if objHome != null else 0.0
 	if bolOffered:
 		bolOffered = fltAway < FLT_AWAY
 	elif bolSearched and fltAway < FLT_THERE and absf(nodPlayer._speed(nodPlayer.intMode)) < FLT_STOPPED:
@@ -119,7 +171,11 @@ func distance() -> float:
 func distance_from(vc3At: Vector3) -> float:
 	if objHome == null:
 		return 0.0
-	return Vector2(nodOrigin.world_x(vc3At.x) - objHome.fltX, nodOrigin.world_z(vc3At.z) - objHome.fltZ).length()
+	return _away(vc3At, objHome)
+
+
+func _away(vc3At: Vector3, objDoor: CityAddresses.Address) -> float:
+	return Vector2(nodOrigin.world_x(vc3At.x) - objDoor.fltX, nodOrigin.world_z(vc3At.z) - objDoor.fltZ).length()
 
 
 ## The way home on the maps.
@@ -136,7 +192,7 @@ func _on_shift_ended(_intShift: int) -> void:
 
 func _on_shift_started(_intShift: int) -> void:
 	bolNoticed = false
-	if nodWaypoint.target() == objHome:
+	if arrDoors.has(nodWaypoint.target()):
 		nodWaypoint.clear()
 
 
@@ -165,23 +221,28 @@ func _search() -> void:
 	objFound = objBest
 
 
+func _search_desert() -> void:
+	objFound = CityDesert.find_parlor(objLayout, func() -> bool: return bolStop)
+
+
 # ---------------------------------------------------------------- how it looks
 
 ## A placeholder: a striped awning over the door, a tall sign to see from down the street, and a
 ## marked bay. Facing -Z out of the door.
-func _build() -> void:
-	nodPlace = Node3D.new()
-	nodPlace.name = "Place"
+func _build(intWhich: int) -> void:
+	var nodPlace: Node3D = Node3D.new()
+	nodPlace.name = "Place%d" % intWhich
 	add_child(nodPlace)
+	arrPlaces[intWhich] = nodPlace
 	for intI: int in range(7):
 		var nodStripe: MeshInstance3D = PlayerModels._box(nodPlace, "Awning%d" % intI, Vector3(float(intI) * 0.75 - 2.25, 3.0, -0.85), Vector3(0.75, 0.08, 1.8),
 			COL_RED if intI % 2 == 0 else COL_CREAM, 0.25)
 		nodStripe.rotation.x = -0.28
 	PlayerModels._box(nodPlace, "Board", Vector3(0.0, 3.75, -0.16), Vector3(5.2, 0.9, 0.2), COL_RED, 0.5)
-	_text("PIZZA", Vector3(0.0, 3.75, -0.28), 96, PI)
+	_text(nodPlace, "PIZZA" if intWhich == ShiftBases.Base.CITY else ShiftBases.STR_NAMES[intWhich].to_upper(), Vector3(0.0, 3.75, -0.28), 96 if intWhich == ShiftBases.Base.CITY else 70, PI)
 	PlayerModels._box(nodPlace, "Blade", Vector3(3.0, 6.2, -0.85), Vector3(0.24, 5.6, 1.2), COL_RED, 0.7)
 	for fltSide: float in [-1.0, 1.0]:
-		_text("P\nI\nZ\nZ\nA", Vector3(3.0 + fltSide * 0.14, 6.2, -0.85), 110, fltSide * PI * 0.5)
+		_text(nodPlace, "P\nI\nZ\nZ\nA", Vector3(3.0 + fltSide * 0.14, 6.2, -0.85), 110, fltSide * PI * 0.5)
 	# The bay: a line round it, on the pavement in front.
 	for fltX: float in [-2.6, 2.6]:
 		PlayerModels._box(nodPlace, "Line", Vector3(fltX, 0.2, -FLT_BAY), Vector3(0.12, 0.03, 2.6), COL_CREAM, 1.2)
@@ -200,7 +261,7 @@ func _build() -> void:
 	_put_in_place()
 
 
-func _text(strText: String, vc3At: Vector3, intSize: int, fltTurn: float) -> void:
+func _text(nodPlace: Node3D, strText: String, vc3At: Vector3, intSize: int, fltTurn: float) -> void:
 	var nodText: Label3D = Label3D.new()
 	nodText.text = strText
 	nodText.font_size = intSize
@@ -214,13 +275,17 @@ func _text(strText: String, vc3At: Vector3, intSize: int, fltTurn: float) -> voi
 
 
 func _put_in_place() -> void:
-	if nodPlace == null or objHome == null:
-		return
-	nodPlace.position = Vector3(nodOrigin.scene_x(objHome.fltX), CityGen.ground_height(objHome.fltX, objHome.fltZ), nodOrigin.scene_z(objHome.fltZ))
-	nodPlace.rotation.y = atan2(-objHome.vc2Out.x, -objHome.vc2Out.y)
+	for intWhich: int in range(arrPlaces.size()):
+		var nodPlace: Node3D = arrPlaces[intWhich]
+		var objDoor: CityAddresses.Address = arrDoors[intWhich]
+		if nodPlace == null or objDoor == null:
+			continue
+		nodPlace.position = Vector3(nodOrigin.scene_x(objDoor.fltX), CityGen.ground_height(objDoor.fltX, objDoor.fltZ), nodOrigin.scene_z(objDoor.fltZ))
+		nodPlace.rotation.y = atan2(-objDoor.vc2Out.x, -objDoor.vc2Out.y)
 
 
 func _exit_tree() -> void:
+	bolStop = true
 	if intTask >= 0:
 		WorkerThreadPool.wait_for_task_completion(intTask)
 		intTask = -1

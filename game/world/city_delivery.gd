@@ -16,6 +16,8 @@ extends Node
 ## Some orders are for larger goods or many at once (DeliverySettings.fill), if the vehicle you ride has room for them. What is fragile
 ## (CargoItem.fltDamage) can be lost on the way: spoil() and touch().
 ##
+## From the desert pizza parlor (ShiftBases) the orders are for homesteads round it and truck stops down the highway (CityDesert): _desert_order().
+##
 ## With World.bolDebugTools on, G hands you an order near you, wherever you are.
 
 ## One handed over: the order, its pay and tip, and what it did to your standing, in words. DeliveryFuss shows it.
@@ -72,6 +74,14 @@ var bolGo: bool = false
 var objCritic: NewsEvent = null
 ## The room of the vehicle that the orders waiting were made for.
 var intMadeFor: int = 0
+## And the pizza place they are at (ShiftBases.Base).
+var intMadeAt: int = ShiftBases.Base.CITY
+## The doors in the desert the worker knows, once it has looked from there: of homesteads, and of truck stops.
+var arrHomesteads: Array[CityAddresses.Address] = []
+var arrDiners: Array[CityAddresses.Address] = []
+var bolDesertKnown: bool = false
+## The way there by road, metres, by where from and the address's id(); 0 with no road.
+var dicDesertRoads: Dictionary[String, float] = {}
 ## What may be ordered besides pizzas.
 var arrGoods: Array[CargoItem] = []
 ## Seconds until a light touch counts again.
@@ -154,6 +164,8 @@ func fit_box() -> void:
 
 ## How far off the orders may be, metres in a straight line.
 func reach() -> float:
+	if nodHome.intBase == ShiftBases.Base.DESERT:
+		return resSettings.fltDesertNear if objKit.bolNearby else resSettings.fltDesertFar
 	return objKit.reach(resSettings.fltFar)
 
 
@@ -294,7 +306,7 @@ func _process(fltDelta: float) -> void:
 	fltWait = FLT_NEXT
 	if nodClock.bolWaiting:
 		return
-	if nodNews != null and nodNews.critic() != null:
+	if nodNews != null and nodNews.critic() != null and nodHome.intBase == ShiftBases.Base.CITY:
 		objCritic = nodNews.critic()
 		_start(1, false)
 	elif arrOffers.size() < wanted():
@@ -473,6 +485,7 @@ func _start(intCount: int, bolForYou: bool) -> void:
 	bolGo = bolForYou
 	if not bolForYou:
 		intMadeFor = room()
+		intMadeAt = nodHome.intBase
 	arrFound = []
 	var arrNews: Array[NewsEvent] = []
 	if nodNews != null:
@@ -486,15 +499,21 @@ func _start(intCount: int, bolForYou: bool) -> void:
 	for objOrder: DeliveryOrder in arrOffers + arrOrders:
 		if objOrder != null:
 			dicTaken[objOrder.objAddress.id()] = true
-	intTask = WorkerThreadPool.add_task(_work.bind(CityWaypoint.ready_layouts(nodStreamer), fltX, fltZ, intCount, randi(), dicTaken, arrNews, reach(), room() - units() if bolForYou else room()), false, "Delivery orders")
+	intTask = WorkerThreadPool.add_task(_work.bind(CityWaypoint.ready_layouts(nodStreamer), fltX, fltZ, intCount, randi(), dicTaken, arrNews, reach(), room() - units() if bolForYou else room(),
+		CityDesert.is_desert(objLayout.objRegion, fltX, fltZ)), false, "Delivery orders")
 
 
 ## On a worker thread: arrFound is only read once the task is done.
 func _work(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fltZ: float, intCount: int, intRoll: int, dicTaken: Dictionary[String, bool],
-		arrNews: Array[NewsEvent], fltReach: float, intRoom: int) -> void:
+		arrNews: Array[NewsEvent], fltReach: float, intRoom: int, bolDesert: bool) -> void:
 	var arrOut: Array[DeliveryOrder] = []
+	if bolDesert and (bolGo or not bolDesertKnown):
+		arrHomesteads = CityDesert.homesteads_near(objLayout, fltX, fltZ, resSettings.fltDesertNear)
+		arrDiners = CityDesert.diners_near(objLayout, fltX, fltZ, resSettings.fltDesertFar)
+		bolDesertKnown = not bolGo # Those round you are not those round the parlor.
 	for intI: int in range(intCount):
-		var objOrder: DeliveryOrder = _random_order(dicReady, fltX, fltZ, CitySettings.hash_ints([intRoll, intI]), dicTaken, arrNews, fltReach, intRoom)
+		var intEach: int = CitySettings.hash_ints([intRoll, intI])
+		var objOrder: DeliveryOrder = _desert_order(fltX, fltZ, intEach, dicTaken, arrNews, fltReach, intRoom) if bolDesert else _random_order(dicReady, fltX, fltZ, intEach, dicTaken, arrNews, fltReach, intRoom)
 		if objOrder == null:
 			break
 		dicTaken[objOrder.objAddress.id()] = true
@@ -540,6 +559,30 @@ func _random_order(dicReady: Dictionary[Vector2i, CityCellData], fltX: float, fl
 	return null
 
 
+## An order for a homestead or a truck stop, or null with none left in reach.
+func _desert_order(fltX: float, fltZ: float, intRoll: int, dicTaken: Dictionary[String, bool], arrNews: Array[NewsEvent], fltReach: float, intRoom: int) -> DeliveryOrder:
+	var cbFree: Callable = func(objDoor: CityAddresses.Address) -> bool:
+		var fltOff: float = _crow_metres(objDoor, fltX, fltZ)
+		return fltOff > resSettings.fltNear * 0.5 and fltOff <= fltReach and not dicTaken.has(objDoor.id())
+	var arrNear: Array[CityAddresses.Address] = arrHomesteads.filter(cbFree)
+	var arrFar: Array[CityAddresses.Address] = arrDiners.filter(cbFree)
+	var bolFar: bool = arrNear.is_empty() or (not arrFar.is_empty() and CitySettings.rand01([intRoll, 1]) < resSettings.fltDesertTruckStops)
+	var arrFrom: Array[CityAddresses.Address] = arrFar if bolFar else arrNear
+	if arrFrom.is_empty():
+		return null
+	var objOrder: DeliveryOrder = DeliveryOrder.new()
+	objOrder.objAddress = arrFrom[CitySettings.hash_ints([intRoll, 2]) % arrFrom.size()]
+	var strWay: String = "%d,%d %s" % [roundi(fltX), roundi(fltZ), objOrder.objAddress.id()]
+	if not dicDesertRoads.has(strWay):
+		dicDesertRoads[strWay] = _road_metres(CityLongWay.new(objLayout, Callable()).find(fltX, fltZ, objOrder.objAddress.fltX, objOrder.objAddress.fltZ))
+	objOrder.fltRoad = maxf(dicDesertRoads[strWay], _crow_metres(objOrder.objAddress, fltX, fltZ) * (resSettings.fltDesertRoad if dicDesertRoads[strWay] <= 0.0 else 1.0))
+	objOrder.intPay = resSettings.pay_for_desert(objOrder.fltRoad, bolFar)
+	objOrder.fltLimit = resSettings.time_for_desert(objOrder.fltRoad, bolFar)
+	resSettings.fill(objOrder, arrGoods, intRoom, CitySettings.rand01([intRoll, 6]), CitySettings.rand01([intRoll, 7]))
+	_mark(objOrder, arrNews)
+	return objOrder
+
+
 ## What the news changes about a new order.
 func _mark(objOrder: DeliveryOrder, arrNews: Array[NewsEvent]) -> void:
 	if objCritic != null:
@@ -571,7 +614,7 @@ func _finish() -> void:
 		if arrFound.is_empty():
 			print("[CityDelivery] Nowhere near enough for the critic's order")
 			return
-	elif not bolGo and intMadeFor != room():
+	elif not bolGo and (intMadeFor != room() or intMadeAt != nodHome.intBase):
 		return # You have changed vehicles since: others, in a moment.
 	if arrFound.is_empty():
 		fltWait = FLT_NONE

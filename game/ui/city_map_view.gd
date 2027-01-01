@@ -432,22 +432,31 @@ func _draw_jobs(trnMap: Transform2D, rctSeen: Rect2) -> void:
 		nodMarks.draw_string(fntName, vc2P + Vector2(-9.0, 6.0 if bolOne else 5.0), str(intI + 1), HORIZONTAL_ALIGNMENT_CENTER, 18.0, 16 if bolOne else 13, Ui.COL_CARD)
 
 
-## Your pizza place: a little house with an H in it, held at the edge of the map when it is further
+## Your pizza places: a little house with an H in it, or a D for the desert's. This shift's is held at the edge of the map when it is further
 ## out, with its name on the big maps.
 func _draw_home(trnMap: Transform2D) -> void:
-	if nodHome == null or nodHome.objHome == null:
+	if nodHome == null:
 		return
-	var vc2P: Vector2 = _pin(trnMap, nodHome.objHome).clamp(Vector2(16.0, 18.0), size - Vector2(16.0, 16.0))
+	for intWhich: int in range(nodHome.arrDoors.size()):
+		if nodHome.arrDoors[intWhich] != null and (intWhich == nodHome.intBase or nodHome.objBases.opened(intWhich)):
+			_draw_base(trnMap, nodHome.arrDoors[intWhich], intWhich)
+
+
+func _draw_base(trnMap: Transform2D, objDoor: CityAddresses.Address, intWhich: int) -> void:
+	# One that isn't this shift's only shows where it is.
+	if intWhich != nodHome.intBase and not Rect2(Vector2.ZERO, size).grow(-16.0).has_point(_pin(trnMap, objDoor)):
+		return
+	var vc2P: Vector2 = _pin(trnMap, objDoor).clamp(Vector2(16.0, 18.0), size - Vector2(16.0, 16.0))
 	for arrSize: Array in [[14.0, Ui.COL_CARD], [11.0, Color.WHITE]]:
 		var fltR: float = arrSize[0]
 		nodMarks.draw_colored_polygon(PackedVector2Array([vc2P + Vector2(-fltR, fltR), vc2P + Vector2(-fltR, -fltR * 0.35), vc2P + Vector2(0.0, -fltR * 1.35),
 			vc2P + Vector2(fltR, -fltR * 0.35), vc2P + Vector2(fltR, fltR)]), arrSize[1])
-	nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 8.0), "H", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 17, Ui.COL_CARD)
+	nodMarks.draw_string(get_theme_default_font(), vc2P + Vector2(-9.0, 8.0), "H" if intWhich == ShiftBases.Base.CITY else "D", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 17, Ui.COL_CARD)
 	# With it as your waypoint, that writes the address there instead.
-	if _is_big() and (nodWaypoint == null or nodWaypoint.target() != nodHome.objHome):
-		var fltWide: float = get_theme_default_font().get_string_size(CityHome.STR_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	if _is_big() and (nodWaypoint == null or nodWaypoint.target() != objDoor):
+		var fltWide: float = get_theme_default_font().get_string_size(ShiftBases.STR_LABELS[intWhich], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		var fltLeft: float = 19.0 if vc2P.x + 19.0 + fltWide < size.x else -19.0 - fltWide
-		_draw_label(vc2P + Vector2(fltLeft, 6.0), CityHome.STR_LABEL, 16, Color.WHITE)
+		_draw_label(vc2P + Vector2(fltLeft, 6.0), ShiftBases.STR_LABELS[intWhich], 16, Color.WHITE)
 
 
 ## Your waypoint: a ringed pin, held at the edge of the map when it is further out, with its name
@@ -510,9 +519,11 @@ func click(vc2At: Vector2) -> void:
 	if nodWaypoint.target() != null and _pin(trnMap, nodWaypoint.target()).distance_to(vc2At) < FLT_PIN:
 		nodWaypoint.clear()
 		return
-	if nodHome != null and nodHome.objHome != null and _pin(trnMap, nodHome.objHome).distance_to(vc2At) < FLT_PIN:
-		nodHome.go_home()
-		return
+	for intWhich: int in range(nodHome.arrDoors.size() if nodHome != null else 0):
+		var objDoor: CityAddresses.Address = nodHome.arrDoors[intWhich]
+		if objDoor != null and (intWhich == nodHome.intBase or nodHome.objBases.opened(intWhich)) and _pin(trnMap, objDoor).distance_to(vc2At) < FLT_PIN:
+			nodWaypoint.go_to(objDoor)
+			return
 	if nodDelivery != null:
 		for objJob: CityAddresses.Address in nodDelivery.doors():
 			if objJob != null and _pin(trnMap, objJob).distance_to(vc2At) < FLT_PIN:

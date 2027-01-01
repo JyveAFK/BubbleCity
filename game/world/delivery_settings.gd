@@ -17,6 +17,19 @@ const STR_PATH: String = "res://game/world/delivery_settings.tres"
 ## An order nobody took is swapped for another after this many minutes, while you are out.
 @export var fltStaleMinutes: float = 4.0
 
+@export_group("Desert")
+## From the desert pizza parlor (ShiftBases): how far off a homestead may be, and a truck stop along the highway, metres in a straight line.
+## By bicycle there are only the homesteads.
+@export var fltDesertNear: float = 1900.0
+@export var fltDesertFar: float = 9000.0
+## This share of the orders out there is for a truck stop, if there is one in reach.
+@export_range(0.0, 1.0, 0.05) var fltDesertTruckStops: float = 0.35
+## With no track to a homestead the way there counts as this much longer than the straight line.
+@export var fltDesertRoad: float = 1.3
+## Down the highway you have time for the way at this speed, metres a second, and get this much for every 100 metres.
+@export var fltDesertSpeed: float = 13.0
+@export var fltDesertPayPer100: float = 1.2
+
 @export_group("Larger goods")
 ## This share of new orders is for something larger than a pizza, or for many at once: the files in game/loadout/items/ say what, how
 ## many and what each is worth. One your vehicle has no room for is a pizza after all, so a bicycle gets few and a van the lot.
@@ -58,6 +71,15 @@ func time_for(fltRoad: float) -> float:
 
 func pay_for(fltRoad: float) -> int:
 	return roundi(fltPayBase + fltRoad * 0.01 * fltPayPer100)
+
+
+## The same in the desert, to a homestead or (bolFar) to a truck stop down the highway.
+func time_for_desert(fltRoad: float, bolFar: bool) -> float:
+	return fltTimeBase + fltRoad / maxf(fltDesertSpeed, 0.1) if bolFar else time_for(fltRoad)
+
+
+func pay_for_desert(fltRoad: float, bolFar: bool) -> int:
+	return roundi(fltPayBase + fltRoad * 0.01 * fltDesertPayPer100) if bolFar else pay_for(fltRoad)
 
 
 ## Makes an order one for some of these goods, or leaves it a pizza: rolls from 0 to 1, and the room of your vehicle.

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Mission" format=3]
+
+[ext_resource type="Script" path="res://game/missions/mission.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+strId = "sand_things"
+strShort = "Things under the sand"
+strTitle = "Something is moving under the sand"
+fltNoticeMinutes = 8.0
+vc2LastsMinutes = Vector2(35, 50)
+strBanner = "Leave it alone and it leaves you alone, the homesteads say."
+strWhat = "The homesteads feel it in the floor before they see it: long mounds that run through the sand and sink away again. They dive under roads and houses, and nobody has ever been touched by one. Mind your driving all the same."
+bolDesert = true
+intReach = -1
+bolSandThings = true

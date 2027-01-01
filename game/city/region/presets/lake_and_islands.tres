@@ -13,6 +13,7 @@ fltPlainsAt = 14000.0
 script = ExtResource("2_edge")
 fltFarmlandAt = 8000.0
 fltPlainsAt = 14000.0
+fltDesertAt = 15500.0
 
 [sub_resource type="Resource" id="Resource_east"]
 script = ExtResource("2_edge")

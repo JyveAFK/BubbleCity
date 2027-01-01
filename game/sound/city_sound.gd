@@ -39,6 +39,8 @@ var nodStreamer: CityStreamer
 var nodWeather: CityWeather
 ## How much of the high winds in the news is heard down here, 0 to 1 (NewsWind).
 var fltNewsWind: float = 0.0
+## The same for a dust storm (NewsDust).
+var fltDustWind: float = 0.0
 var nodRain: CityRain
 var nodClock: NightClock
 ## By bed: its player, how loud it is now and how loud it should be (0 to 1).
@@ -173,7 +175,7 @@ func _listen() -> void:
 		# Two half shares sound as loud as one whole.
 		dicWant[strBed] = sqrt(dicShares[strBed]) * fltStreet
 	dicWant["city_hum"] = sqrt(fltCity) * (1.0 - smoothstep(300.0, 1800.0, fltHeight))
-	dicWant["wind"] = maxf(maxf(dicWant["wind"], fltHigh), fltNewsWind)
+	dicWant["wind"] = maxf(maxf(dicWant["wind"], fltHigh), maxf(fltNewsWind, fltDustWind))
 	# Crickets stop as it gets light, and few sing in the rain.
 	var fltRain: float = nodWeather.rain()
 	dicWant["country"] *= (1.0 - 0.85 * fltDawn) * (1.0 - 0.7 * fltRain)

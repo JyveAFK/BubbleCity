@@ -5,8 +5,8 @@ extends Node3D
 ## phone's Vehicles app has the buttons (PhoneVehiclesApp). It costs and takes less where their
 ## faction likes you (CityFactions), and you pay as it goes: drive off and it stops there.
 ##
-## Where they stand comes from CityGarages. The service stations out by the highways have pumps too,
-## the humans', but nobody to do repairs. Water garages, at the end of a pier, are for the jetski: its pumps are
+## Where they stand comes from CityGarages. The service stations out by the highways have pumps and a repair workshop too,
+## the humans' (CityCountry). Water garages, at the end of a pier, are for the jetski: its pumps are
 ## along the pier's sides and its bay is the dock in the end. The prices are in GarageSettings.
 ##
 ## What flies (CityPlayer.is_flyer) is filled up and mended on a landing pad too: those of the skyports and airports (CityAirports.pads) and the
@@ -23,6 +23,8 @@ const FLT_UP: float = 4.0
 const FLT_SIGNS: float = 260.0
 ## A service station's pumps, from its canopy's middle, metres.
 const FLT_STATION: float = 15.0
+## Its repair bay from there, in its own frame (x along the highway, y towards it): in front of the workshop, and in through its open door.
+const RCT_STATION_BAY: Rect2 = Rect2(-19.5, -34.0, 19.0, 21.0)
 ## The end of a landing pad's hose, from its post, and how high up, metres.
 const FLT_HOSE: float = 0.7
 const FLT_HOSE_UP: float = 1.3
@@ -54,6 +56,10 @@ class Stop:
 		if bolPad:
 			return strPad
 		return "Service station" if objGarage == null else GarageService.name_of(objGarage)
+
+	## A service station by a highway.
+	func is_station() -> bool:
+		return objGarage == null and not bolPad
 
 	func on_water() -> bool:
 		return objGarage != null and objGarage.bolWater
@@ -133,8 +139,6 @@ func why_not(intWhich: int) -> String:
 		return "Only for what flies" if objHere.bolPad else "Bring your vehicle here"
 	if intWhich == Job.FUEL and not VehicleWear.has_engine(vehicle()):
 		return "Needs no fuel"
-	if intWhich == Job.REPAIR and objHere.objGarage == null and not objHere.bolPad:
-		return "No repairs here"
 	if _amount(intWhich) <= 0.0:
 		return "Tank is full" if intWhich == Job.FUEL else "No damage"
 	if intWhich == Job.FUEL and is_dry(objHere) and not _burns_anything():
@@ -142,7 +146,9 @@ func why_not(intWhich: int) -> String:
 	if intWhich == Job.FUEL and not bolAtPumps:
 		return "Stop at the pumps"
 	if intWhich == Job.REPAIR and not bolAtBay:
-		return "Ride into the dock" if objHere.on_water() else "Stop at the repair bay"
+		if objHere.on_water():
+			return "Ride into the dock"
+		return "Stop at the workshop" if objHere.is_station() else "Stop at the repair bay"
 	return "" if nodDelivery.intCredits > 0 else "No credits"
 
 
@@ -185,7 +191,7 @@ func wants_water() -> bool:
 func nearest() -> Array[Stop]:
 	var arrOut: Array[Stop] = []
 	for objStop: Stop in dicStops.values():
-		if (objStop.bolPad and not objStop.bolDeck and nodPlayer.bolPlaying and CityPlayer.is_flyer(nodPlayer.intMode)) or (objStop.objGarage != null and objStop.on_water() == wants_water()):
+		if (objStop.bolPad and not objStop.bolDeck and nodPlayer.bolPlaying and CityPlayer.is_flyer(nodPlayer.intMode)) or (not objStop.bolPad and objStop.on_water() == wants_water()):
 			arrOut.append(objStop)
 	arrOut.sort_custom(func(objA: Stop, objB: Stop) -> bool: return distance(objA) < distance(objB))
 	return arrOut
@@ -393,7 +399,7 @@ func _look_for_you() -> void:
 			nodPlayer.say("%s. Stop on the pad for fuel and repairs  ·  %s: pay with your phone" % [objHere.title(), GameSettings.prompt_text("city_phone")], 6.0)
 			return
 		nodPlayer.say("%s. Stop at the pumps for fuel%s  ·  %s: pay with your phone" % [objHere.title(),
-			"" if objHere.objGarage == null else ", in the dock for repairs" if objHere.on_water() else ", in the bay for repairs", GameSettings.prompt_text("city_phone")], 6.0)
+			", at the workshop for repairs" if objHere.is_station() else ", in the dock for repairs" if objHere.on_water() else ", in the bay for repairs", GameSettings.prompt_text("city_phone")], 6.0)
 
 
 func _is_stopped() -> bool:
@@ -408,9 +414,12 @@ func _part_of(objStop: Stop, vc3At: Vector3) -> int:
 		return Job.NONE
 	if objStop.bolPad:
 		return Job.FUEL | Job.REPAIR if Vector2(fltX - objStop.fltX, fltZ - objStop.fltZ).length() < objStop.fltRadius else Job.NONE
-	if objStop.objGarage == null:
-		return Job.FUEL if Vector2(fltX - objStop.fltX, fltZ - objStop.fltZ).length() < FLT_STATION else Job.NONE
 	var vc2Off: Vector2 = Vector2(fltX - objStop.fltX, fltZ - objStop.fltZ)
+	if objStop.is_station():
+		if vc2Off.length() < FLT_STATION:
+			return Job.FUEL
+		var vc2Out: Vector2 = Vector2(sin(objStop.fltAngle), cos(objStop.fltAngle))
+		return Job.REPAIR if RCT_STATION_BAY.has_point(Vector2(vc2Off.dot(Vector2(vc2Out.y, -vc2Out.x)), vc2Off.dot(vc2Out))) else Job.NONE
 	var vc2F: Vector2 = objStop.objGarage.vc2Front
 	var vc2Local: Vector2 = Vector2(vc2Off.dot(Vector2(vc2F.y, -vc2F.x)), vc2Off.dot(vc2F))
 	if CityGarages.at_water_pumps(vc2Local) if objStop.on_water() else CityGarages.pumps(objStop.objGarage).has_point(vc2Local):
@@ -469,7 +478,11 @@ func _make_signs(objStop: Stop) -> Node3D:
 		_light(nodSigns, vc3Post + Vector3(0.0, 3.6, -2.5))
 		return nodSigns
 	if objStop.objGarage == null:
-		return nodSigns # Its own model has signs.
+		# Its own model has signs, but for the workshop's.
+		var vc2Door: Vector2 = CityCountry.VC2_WORKSHOP - CityCountry.VC2_CANOPY
+		_text(nodSigns, "REPAIRS", Vector3(vc2Door.x, 4.6, vc2Door.y + 5.8), 110, 0.0)
+		_light(nodSigns, Vector3(vc2Door.x + 4.6, 3.4, vc2Door.y + 7.5))
+		return nodSigns
 	if objStop.on_water():
 		_make_water_signs(nodSigns, objStop.title().to_upper())
 		return nodSigns
