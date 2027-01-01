@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_xws2q"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_h5rms"]
+
+[sub_resource type="Resource" id="Resource_mrb2i"]
+script = ExtResource("1_xws2q")
+strPart = "fairing"
+strMount = "Nose"
+bolOwnColour = true
+colOwn = Color(0.376, 0.36, 0.456, 1)
+
+[sub_resource type="Resource" id="Resource_upacc"]
+script = ExtResource("1_xws2q")
+strPart = "seat"
+strMount = "Seat"
+
+[sub_resource type="Resource" id="Resource_vpbxy"]
+script = ExtResource("1_xws2q")
+strPart = "handlebars"
+strMount = "Bars"
+
+[sub_resource type="Resource" id="Resource_jefbj"]
+script = ExtResource("1_xws2q")
+strPart = "hover_pad"
+strMount = "Pad_Front"
+
+[sub_resource type="Resource" id="Resource_6na40"]
+script = ExtResource("1_xws2q")
+strPart = "hover_pad"
+strMount = "Pad_Back"
+
+[sub_resource type="Resource" id="Resource_y3w22"]
+script = ExtResource("1_xws2q")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_8chl3"]
+script = ExtResource("1_xws2q")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[resource]
+script = ExtResource("2_h5rms")
+strName = "hoverbike"
+strBody = "hoverbike"
+arrFittings = Array[ExtResource("1_xws2q")]([SubResource("Resource_mrb2i"), SubResource("Resource_upacc"), SubResource("Resource_vpbxy"), SubResource("Resource_jefbj"), SubResource("Resource_6na40"), SubResource("Resource_y3w22"), SubResource("Resource_8chl3")])
+intDrive = 1
+intCarries = 6
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.22, 0.2, 0.32, 1)
+fltWeight = 260.0

@@ -3,8 +3,8 @@ extends Node3D
 ## and D) go through the person, the vehicles, the traffic, the parts
 ## of the vehicle kit and the things on the streets, each as the game will show it.
 ##
-## Its ModelSlots are also what puts these ids in the Models dock, which reads them from the scene file. They
-## stay empty: the game makes these models with OwnModels, and so does this.
+## The ids in the Models dock come from two scenes that hold nothing but ModelSlots: neon_vehicles/models/vehicle_slots.tscn and
+## bubble_city/world/street/street_slots.tscn.
 
 const FLT_TURN: float = 0.5 # Radians a second.
 const FLT_PAINT_TIME: float = 1.5
@@ -104,7 +104,7 @@ func _show(intWanted: int) -> void:
 
 func _traffic(intKind: int) -> Node3D:
 	var matPool: ShaderMaterial = ShaderMaterial.new()
-	matPool.shader = load("res://game/shared/traffic_pool.gdshader") as Shader
+	matPool.shader = load("res://neon_shared/traffic_pool.gdshader") as Shader
 	mmsTraffic = CarLook.make_copies(OwnModels.traffic(intKind, CarLook.make_car_material(), matPool), 1)
 	mmsTraffic.set_instance_transform(0, Transform3D.IDENTITY)
 	var nodOut: MultiMeshInstance3D = MultiMeshInstance3D.new()

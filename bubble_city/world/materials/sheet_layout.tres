@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="SheetLayout" format=3]
+
+[ext_resource type="Script" path="res://bubble_city/world/materials/sheet_layout.gd" id="1_layout"]
+[ext_resource type="Script" path="res://bubble_city/world/materials/sheet_area.gd" id="2_area"]
+
+[sub_resource type="Resource" id="concrete"]
+script = ExtResource("2_area")
+strName = "concrete"
+rctArea = Rect2(3197, 1459, 464, 420)
+vc2Metres = Vector2(4.5, 4)
+
+[sub_resource type="Resource" id="red_panels"]
+script = ExtResource("2_area")
+strName = "red panels"
+rctArea = Rect2(993, 447, 939, 567)
+vc2Metres = Vector2(8, 4.8)
+
+[sub_resource type="Resource" id="yellow_panels"]
+script = ExtResource("2_area")
+strName = "yellow panels"
+rctArea = Rect2(1964, 447, 915, 556)
+vc2Metres = Vector2(8, 4.8)
+
+[sub_resource type="Resource" id="steel_sheet"]
+script = ExtResource("2_area")
+strName = "steel sheet"
+rctArea = Rect2(19, 1079, 539, 1376)
+vc2Metres = Vector2(3, 7.6)
+
+[sub_resource type="Resource" id="cabinets"]
+script = ExtResource("2_area")
+strName = "cabinets"
+rctArea = Rect2(1990, 1806, 357, 290)
+vc2Metres = Vector2(4, 3.2)
+
+[sub_resource type="Resource" id="tread_plate"]
+script = ExtResource("2_area")
+strName = "tread plate"
+rctArea = Rect2(3729, 1425, 331, 485)
+vc2Metres = Vector2(1.6, 2.4)
+
+[sub_resource type="Resource" id="truss"]
+script = ExtResource("2_area")
+strName = "truss"
+rctArea = Rect2(0, 164, 1942, 114)
+vc2Metres = Vector2(10, 0.6)
+
+[sub_resource type="Resource" id="planks"]
+script = ExtResource("2_area")
+strName = "planks"
+rctArea = Rect2(2422, 14, 797, 355)
+vc2Metres = Vector2(4, 1.8)
+
+[sub_resource type="Resource" id="tyre_tread"]
+script = ExtResource("2_area")
+strName = "tyre tread"
+rctArea = Rect2(2420, 3064, 340, 570)
+vc2Metres = Vector2(0.9, 1.5)
+
+[resource]
+script = ExtResource("1_layout")
+arrAreas = Array[ExtResource("2_area")]([SubResource("concrete"), SubResource("red_panels"), SubResource("yellow_panels"), SubResource("steel_sheet"), SubResource("cabinets"), SubResource("tread_plate"), SubResource("truss"), SubResource("planks"), SubResource("tyre_tread")])
+arrWalls = Array[String](["concrete", "concrete", "concrete", "steel sheet", "red panels", "yellow panels"])
+dicPeopleWalls = Dictionary[int, String]({
+4: "planks",
+6: "planks",
+5: "steel sheet"
+})
+strTrim = "concrete"
+strRoof = "concrete"
+strMetal = "tread plate"
+strStruts = "steel sheet"
+strCarPaint = "red panels"
+strCarMetal = "steel sheet"
+strCarTyre = "tyre tread"
+rctGlass = Rect2(1118, 1310, 76, 14)
+vc2Warm = Vector2(356, 3696)
+vc2Cool = Vector2(390, 3696)
+vc2Office = Vector2(390, 3696)
+vc2NeonA = Vector2(220, 3696)
+vc2NeonB = Vector2(288, 3696)
+vc2Stained = Vector2(186, 3696)
+dicPaint = Dictionary[String, Rect2]({
+"red panels": Rect2(0, 396, 1940, 644),
+"yellow panels": Rect2(1940, 396, 968, 644),
+"plain red": Rect2(2916, 392, 350, 648),
+"red behind the vents": Rect2(950, 1040, 1012, 1008),
+"yellow squares": Rect2(2736, 1722, 422, 210),
+"red squares": Rect2(2736, 1932, 840, 206)
+})

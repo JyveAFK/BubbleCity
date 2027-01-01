@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="1_recipe"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="2_fitting"]
+
+[sub_resource type="Resource" id="bumper_on_bumper_front"]
+script = ExtResource("2_fitting")
+strPart = "bumper"
+strMount = "Bumper_Front"
+
+[sub_resource type="Resource" id="bumper_on_bumper_back"]
+script = ExtResource("2_fitting")
+strPart = "bumper"
+strMount = "Bumper_Back"
+
+[sub_resource type="Resource" id="mirror_on_mirror"]
+script = ExtResource("2_fitting")
+strPart = "mirror"
+strMount = "Mirror"
+
+[sub_resource type="Resource" id="lamp_square_on_lamp"]
+script = ExtResource("2_fitting")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="lamp_tail_on_tail"]
+script = ExtResource("2_fitting")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="indicator_on_indicator_front"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Front"
+
+[sub_resource type="Resource" id="indicator_on_indicator_back"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Back"
+
+[sub_resource type="Resource" id="scoop_side_on_side"]
+script = ExtResource("2_fitting")
+strPart = "scoop_side"
+strMount = "Side"
+
+[sub_resource type="Resource" id="wing_race_on_wing"]
+script = ExtResource("2_fitting")
+strPart = "wing_race"
+strMount = "Wing"
+
+[resource]
+script = ExtResource("1_recipe")
+strName = "wedge"
+strBody = "wedge"
+arrFittings = Array[ExtResource("2_fitting")]([SubResource("bumper_on_bumper_front"), SubResource("bumper_on_bumper_back"), SubResource("mirror_on_mirror"), SubResource("lamp_square_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("scoop_side_on_side"), SubResource("wing_race_on_wing")])
+intCarries = 8
+strWheel = "wheel_race"
+fltWheelRadius = 0.31
+fltWheelWidth = 0.26
+fltCommon = 0.12
+fltWeight = 950.0

@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="1_recipe"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="2_fitting"]
+
+[ext_resource type="Resource" path="res://neon_vehicles/player/handling/light_bike.tres" id="handling"]
+
+[sub_resource type="Resource" id="lamp_twin_on_lamp"]
+script = ExtResource("2_fitting")
+strPart = "lamp_twin"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="lamp_tail_on_tail"]
+script = ExtResource("2_fitting")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="seat_on_seat"]
+script = ExtResource("2_fitting")
+strPart = "seat"
+strMount = "Seat"
+bolOwnColour = true
+colOwn = Color(0.85, 0.4, 0.03, 1)
+
+[sub_resource type="Resource" id="handlebars_on_bars"]
+script = ExtResource("2_fitting")
+strPart = "handlebars"
+strMount = "Bars"
+vc3Scale = Vector3(0.9, 1, 1)
+
+[sub_resource type="Resource" id="engine_block_on_engine"]
+script = ExtResource("2_fitting")
+strPart = "engine_block"
+strMount = "Engine"
+vc3Scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="glow_strip_on_glow"]
+script = ExtResource("2_fitting")
+strPart = "glow_strip"
+strMount = "Glow"
+bolOwnColour = true
+colOwn = Color(1, 0.6, 0.1, 1)
+
+[resource]
+script = ExtResource("1_recipe")
+strName = "light bike"
+strBody = "light_bike"
+arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_twin_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("seat_on_seat"), SubResource("handlebars_on_bars"), SubResource("engine_block_on_engine"), SubResource("glow_strip_on_glow")])
+intDrive = 5
+intCarries = 4
+strWheel = "wheel_race"
+fltWheelRadius = 0.44
+fltWheelWidth = 0.18
+strBackWheel = "wheel_race"
+fltBackRadius = 0.44
+fltBackWidth = 0.24
+bolOwnPaint = true
+colPaint = Color(0.45, 0.64, 0.74, 1)
+bolOwnSecond = true
+colSecond = Color(0.95, 0.45, 0.03, 1)
+bolOwnRims = true
+colRims = Color(0.55, 0.62, 0.68, 1)
+intStripes = 0
+intEra = 2
+intWhere = 3
+fltCommon = 0
+fltWeight = 210
+resHandling = ExtResource("handling")

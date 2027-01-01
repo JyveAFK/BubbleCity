@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="SoundSettings" format=3]
+
+[ext_resource type="Script" path="res://bubble_city/sound/sound_settings.gd" id="script"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/rain_light.ogg" id="rain_light"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/rain_heavy.ogg" id="rain_heavy"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/city_hum.ogg" id="city_hum"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/wind.ogg" id="wind"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/sea.ogg" id="sea"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/country.ogg" id="country"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/birds.ogg" id="birds"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/drains.ogg" id="drains"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/subway.ogg" id="subway"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/corporate.ogg" id="corporate"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/eixample.ogg" id="eixample"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/gothic.ogg" id="gothic"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/fringe.ogg" id="fringe"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/open.ogg" id="open"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/waterfront.ogg" id="waterfront"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/beds/industrial.ogg" id="industrial"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/close/neon.ogg" id="neon"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/close/steam.ogg" id="steam"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/close/club.ogg" id="club"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/close/till.ogg" id="till"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/close/shop_bell.ogg" id="shop_bell"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/close/shop_door.ogg" id="shop_door"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/close/siren_wail.ogg" id="siren_wail"]
+[ext_resource type="AudioStream" path="res://bubble_city/sound/close/siren_two_tone.ogg" id="siren_two_tone"]
+
+[resource]
+script = ExtResource("script")
+fltCityDb = -12.0
+dicBeds = Dictionary[String, AudioStream]({
+"rain_light": ExtResource("rain_light"),
+"rain_heavy": ExtResource("rain_heavy"),
+"city_hum": ExtResource("city_hum"),
+"wind": ExtResource("wind"),
+"sea": ExtResource("sea"),
+"country": ExtResource("country"),
+"birds": ExtResource("birds"),
+"drains": ExtResource("drains"),
+"subway": ExtResource("subway"),
+"corporate": ExtResource("corporate"),
+"eixample": ExtResource("eixample"),
+"gothic": ExtResource("gothic"),
+"fringe": ExtResource("fringe"),
+"open": ExtResource("open"),
+"waterfront": ExtResource("waterfront"),
+"industrial": ExtResource("industrial")
+})
+dicBedDb = Dictionary[String, float]({
+"rain_light": -9.0,
+"rain_heavy": 0.0,
+"city_hum": -9.0,
+"wind": -8.0,
+"sea": -8.0,
+"country": -13.0,
+"birds": -14.0,
+"drains": -7.0,
+"subway": -6.0,
+"corporate": -13.0,
+"eixample": -14.0,
+"gothic": -11.0,
+"fringe": -12.0,
+"open": -15.0,
+"waterfront": -8.0,
+"industrial": -9.0
+})
+dicLoops = Dictionary[String, AudioStream]({
+"neon": ExtResource("neon"),
+"steam": ExtResource("steam"),
+"club": ExtResource("club")
+})
+dicLoopDb = Dictionary[String, float]({
+"neon": -7.0,
+"steam": -3.0,
+"club": 4.0
+})
+dicLoopReach = Dictionary[String, float]({
+"neon": 20.0,
+"steam": 28.0,
+"club": 80.0
+})
+dicLoopCount = Dictionary[String, int]({
+"neon": 3,
+"steam": 2,
+"club": 1
+})
+arrShop = Array[AudioStream]([ExtResource("till"), ExtResource("shop_bell"), ExtResource("shop_door")])
+arrSirens = Array[AudioStream]([ExtResource("siren_wail"), ExtResource("siren_two_tone")])

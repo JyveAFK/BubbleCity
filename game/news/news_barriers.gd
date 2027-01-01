@@ -76,7 +76,7 @@ func _ready() -> void:
 		matStripe.emission_energy_multiplier = 0.4
 		arrArmMats.append(WebLooks.solid(matStripe))
 	matPool = ShaderMaterial.new()
-	matPool.shader = load("res://game/shared/traffic_pool.gdshader") as Shader
+	matPool.shader = load("res://neon_shared/traffic_pool.gdshader") as Shader
 	matCar = CarLook.make_car_material()
 	var objSample: RoadClosure = RoadClosure.new()
 	objSample.intKind = RoadClosure.Kind.CHECK

@@ -27,7 +27,7 @@ const FLT_RISES: float = 1.8
 ## The mound: how long, wide and high, metres.
 const VC3_SIZE: Vector3 = Vector3(6.4, 1.7, 19.0)
 const COL_MOUND: Color = Color(0.86, 0.72, 0.36)
-const SND_RUMBLE: AudioStream = preload("res://game/sound/beds/subway.ogg")
+const SND_RUMBLE: AudioStream = preload("res://bubble_city/sound/beds/subway.ogg")
 
 var nodNews: CityNews
 ## The tremor of the view, or null.

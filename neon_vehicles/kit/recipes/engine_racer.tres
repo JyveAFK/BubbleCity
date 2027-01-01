@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="1_recipe"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="2_fitting"]
+[ext_resource type="Resource" path="res://neon_vehicles/player/handling/engine_racer.tres" id="handling"]
+
+[sub_resource type="Resource" id="lamp_square_on_lamp"]
+script = ExtResource("2_fitting")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="indicator_on_indicator_front"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Front"
+
+[sub_resource type="Resource" id="indicator_on_indicator_back"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Back"
+
+[sub_resource type="Resource" id="mirror_on_mirror"]
+script = ExtResource("2_fitting")
+strPart = "mirror"
+strMount = "Mirror"
+
+[sub_resource type="Resource" id="antenna_on_antenna"]
+script = ExtResource("2_fitting")
+strPart = "antenna"
+strMount = "Antenna"
+
+[sub_resource type="Resource" id="engine_bare_on_engine"]
+script = ExtResource("2_fitting")
+strPart = "engine_bare"
+strMount = "Engine"
+
+[sub_resource type="Resource" id="lamp_tail_on_ground"]
+script = ExtResource("2_fitting")
+strPart = "lamp_tail"
+vc3Offset = Vector3(0.4, 0.8, 2.25)
+bolBothSides = true
+
+[sub_resource type="Resource" id="slats_on_roof"]
+script = ExtResource("2_fitting")
+strPart = "slats"
+strMount = "Roof"
+vc3Scale = Vector3(0.8, 1, 0.6)
+
+[sub_resource type="Resource" id="bumper_on_bumper_back"]
+script = ExtResource("2_fitting")
+strPart = "bumper"
+strMount = "Bumper_Back"
+vc3Offset = Vector3(0, -0.1, 1.2)
+vc3Scale = Vector3(0.7, 1, 1)
+
+[resource]
+script = ExtResource("1_recipe")
+strName = "engine racer"
+strBody = "engine_racer"
+arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_square_on_lamp"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("antenna_on_antenna"), SubResource("engine_bare_on_engine"), SubResource("lamp_tail_on_ground"), SubResource("slats_on_roof"), SubResource("bumper_on_bumper_back")])
+resHandling = ExtResource("handling")
+intCarries = 8
+strWheel = "wheel_offroad"
+fltWheelRadius = 0.5
+fltWheelWidth = 0.4
+fltBackRadius = 0.52
+fltBackWidth = 0.42
+bolOwnPaint = true
+colPaint = Color(0.62, 0.07, 0.04, 1)
+bolOwnSecond = true
+colSecond = Color(0.82, 0.82, 0.78, 1)
+bolOwnRims = true
+colRims = Color(0.12, 0.12, 0.13, 1)
+intStripes = 0
+intEra = 2
+intWhere = 3
+fltCommon = 0
+fltWeight = 1250

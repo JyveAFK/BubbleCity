@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="1_recipe"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="2_fitting"]
+
+[sub_resource type="Resource" id="lamp_round_on_lamp"]
+script = ExtResource("2_fitting")
+strPart = "lamp_round"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="lamp_tail_on_tail"]
+script = ExtResource("2_fitting")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="indicator_on_indicator_front"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Front"
+
+[sub_resource type="Resource" id="indicator_on_indicator_back"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Back"
+
+[sub_resource type="Resource" id="mirror_on_mirror"]
+script = ExtResource("2_fitting")
+strPart = "mirror"
+strMount = "Mirror"
+
+[sub_resource type="Resource" id="antenna_on_antenna"]
+script = ExtResource("2_fitting")
+strPart = "antenna"
+strMount = "Antenna"
+bolBothSides = true
+
+[sub_resource type="Resource" id="engine_block_on_side"]
+script = ExtResource("2_fitting")
+strPart = "engine_block"
+strMount = "Side"
+vc3Offset = Vector3(-0.05, -0.14, 0)
+vc3Scale = Vector3(0.5, 0.7, 0.6)
+
+[sub_resource type="Resource" id="bumper_on_bumper_front"]
+script = ExtResource("2_fitting")
+strPart = "bumper"
+strMount = "Bumper_Front"
+vc3Scale = Vector3(0.8, 0.6, 0.5)
+
+[resource]
+script = ExtResource("1_recipe")
+strName = "offroad coupe"
+strBody = "offroad_coupe"
+arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_round_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("antenna_on_antenna"), SubResource("engine_block_on_side"), SubResource("bumper_on_bumper_front")])
+strWheel = "wheel_offroad"
+fltWheelRadius = 0.57
+fltWheelWidth = 0.46
+bolOwnPaint = true
+colPaint = Color(0.68, 0.58, 0.42, 1)
+bolOwnSecond = true
+colSecond = Color(0.62, 0.06, 0.04, 1)
+bolOwnRims = true
+colRims = Color(0.9, 0.36, 0.04, 1)
+intStripes = 0
+intEra = 2
+fltCommon = 0.8
+fltWeight = 1350

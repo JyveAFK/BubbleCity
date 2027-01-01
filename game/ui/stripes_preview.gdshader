@@ -2,7 +2,7 @@ shader_type canvas_item;
 // StripesPreview: a striped car or van from the side, with the stripes the traffic's shader would draw.
 // COLOR is a part's own colour; its alpha is 0.5 on painted parts, and 0.25 on those with a paint of their own. UV is the spot there for car_stripes.gdshaderinc.
 
-#include "res://game/shared/car_stripes.gdshaderinc"
+#include "res://neon_shared/car_stripes.gdshaderinc"
 
 uniform vec3 paint : source_color;
 uniform vec3 stripes[24] : source_color;

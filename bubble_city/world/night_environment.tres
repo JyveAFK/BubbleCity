@@ -1,0 +1,33 @@
+[gd_resource type="Environment" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://bubble_city/world/night_sky.gdshader" id="1_nightsky"]
+[ext_resource type="Texture2D" path="res://bubble_city/world/materials/moon.png" id="2_moon"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_night"]
+shader = ExtResource("1_nightsky")
+shader_parameter/moon_size = 26.0
+shader_parameter/moon_brightness = 0.8
+shader_parameter/moon_glow = 0.12
+shader_parameter/moon_texture = ExtResource("2_moon")
+
+[sub_resource type="Sky" id="Sky_night"]
+sky_material = SubResource("ShaderMaterial_night")
+
+[resource]
+background_mode = 2
+sky = SubResource("Sky_night")
+ambient_light_source = 2
+ambient_light_color = Color(0.25, 0.22, 0.4, 1)
+ambient_light_energy = 0.35
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.9
+glow_bloom = 0.05
+fog_enabled = true
+fog_light_color = Color(0.22, 0.07, 0.2, 1)
+fog_mode = 1
+fog_density = 0.97
+fog_sky_affect = 0.0
+fog_depth_curve = 0.5
+fog_depth_begin = 800.0
+fog_depth_end = 2000.0

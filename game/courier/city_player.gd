@@ -23,7 +23,7 @@ extends Rider
 ## - Positions that must last (where to be put, the last safe spot) are world metres; the rest
 ##   are scene positions, moved with the floating origin.
 ##
-## Your own models: the Models dock (ModelOverride, see OwnModels and docs/OWN_MODELS.md).
+## Your own models: the Models dock (ModelOverride, see OwnModels and neon_shared/docs/OWN_MODELS.md).
 
 
 ## How close to a vehicle's middle you must be to get on, and how far to its side and its ends
@@ -100,16 +100,16 @@ const FLT_LADDER_OUT: float = 1.3
 @export var scnMicrolight: PackedScene
 
 ## How each vehicle drives. Edit and save these files in the Inspector (try them out in
-## game/player/test/vehicle_test.tscn).
-@export var resBicycle: CarHandling = preload("res://game/player/handling/bicycle.tres")
-@export var resHoverbike: HoverbikeHandling = preload("res://game/player/handling/hoverbike.tres")
-@export var resCar: CarHandling = preload("res://game/player/handling/car.tres")
-@export var resJetski: JetskiHandling = preload("res://game/player/handling/jetski.tres")
-@export var resMicrolight: MicrolightHandling = preload("res://game/player/handling/microlight.tres")
-@export var resCoupe: CarHandling = preload("res://game/player/handling/coupe.tres")
-@export var resWedge: CarHandling = preload("res://game/player/handling/wedge.tres")
-@export var resBigVan: CarHandling = preload("res://game/player/handling/big_van.tres")
-@export var resOffRoader: CarHandling = preload("res://game/player/handling/off_roader.tres")
+## neon_vehicles/player/test/vehicle_test.tscn).
+@export var resBicycle: CarHandling = preload("res://neon_vehicles/player/handling/bicycle.tres")
+@export var resHoverbike: HoverbikeHandling = preload("res://neon_vehicles/player/handling/hoverbike.tres")
+@export var resCar: CarHandling = preload("res://neon_vehicles/player/handling/car.tres")
+@export var resJetski: JetskiHandling = preload("res://neon_vehicles/player/handling/jetski.tres")
+@export var resMicrolight: MicrolightHandling = preload("res://neon_vehicles/player/handling/microlight.tres")
+@export var resCoupe: CarHandling = preload("res://neon_vehicles/player/handling/coupe.tres")
+@export var resWedge: CarHandling = preload("res://neon_vehicles/player/handling/wedge.tres")
+@export var resBigVan: CarHandling = preload("res://neon_vehicles/player/handling/big_van.tres")
+@export var resOffRoader: CarHandling = preload("res://neon_vehicles/player/handling/off_roader.tres")
 
 var objLayout: CityLayout
 var nodOrigin: CityOrigin

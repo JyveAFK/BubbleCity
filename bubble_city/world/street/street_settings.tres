@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="StreetSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://bubble_city/world/street/street_settings.gd" id="1_street"]
+
+[resource]
+script = ExtResource("1_street")
+fltKerb = 1.0
+fltTrash = 1.0
+fltStalls = 1.0
+fltWalls = 1.0
+fltFireEscapes = 1.0
+fltBenches = 1.0
+fltParkedCars = 1.0
+fltRoadworks = 1.0
+fltStains = 1.0
+fltPasted = 1.0
+bolSigns = true
+bolSteam = true
+fltReach = 1.0
+fltLightShare = 0.5
+bolKnock = true
+fltKnockSpeed = 2.0
+intTumbling = 16

@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_fidpn"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_0y8ce"]
+
+[sub_resource type="Resource" id="Resource_l4klg"]
+script = ExtResource("1_fidpn")
+strPart = "arm_strut"
+strMount = "Arm_Front"
+
+[sub_resource type="Resource" id="Resource_7rknu"]
+script = ExtResource("1_fidpn")
+strPart = "arm_strut"
+strMount = "Arm_Mid"
+
+[sub_resource type="Resource" id="Resource_r0s4t"]
+script = ExtResource("1_fidpn")
+strPart = "arm_strut"
+strMount = "Arm_Back"
+
+[sub_resource type="Resource" id="Resource_isnun"]
+script = ExtResource("1_fidpn")
+strPart = "fan_cowled"
+strMount = "Tip_Front"
+
+[sub_resource type="Resource" id="Resource_6a5rf"]
+script = ExtResource("1_fidpn")
+strPart = "fan_cowled"
+strMount = "Tip_Mid"
+
+[sub_resource type="Resource" id="Resource_16bdr"]
+script = ExtResource("1_fidpn")
+strPart = "fan_cowled"
+strMount = "Tip_Back"
+
+[sub_resource type="Resource" id="Resource_loete"]
+script = ExtResource("1_fidpn")
+strPart = "gear_skid"
+strMount = "Skid"
+
+[sub_resource type="Resource" id="Resource_hidvt"]
+script = ExtResource("1_fidpn")
+strPart = "tailfin_swept"
+strMount = "Tailfin_Low"
+
+[sub_resource type="Resource" id="Resource_4kx87"]
+script = ExtResource("1_fidpn")
+strPart = "running_light"
+strMount = "Glow"
+bolOwnColour = true
+colOwn = Color(0.2, 0.85, 1, 1)
+
+[sub_resource type="Resource" id="Resource_6oexm"]
+script = ExtResource("1_fidpn")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[resource]
+script = ExtResource("2_0y8ce")
+strName = "six fan taxi"
+strBody = "air_taxi"
+arrFittings = Array[ExtResource("1_fidpn")]([SubResource("Resource_l4klg"), SubResource("Resource_7rknu"), SubResource("Resource_r0s4t"), SubResource("Resource_isnun"), SubResource("Resource_6a5rf"), SubResource("Resource_16bdr"), SubResource("Resource_loete"), SubResource("Resource_hidvt"), SubResource("Resource_4kx87"), SubResource("Resource_6oexm")])
+intDrive = 6
+intCarries = 30
+intRole = 0
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.88, 0.88, 0.86, 1)
+bolOwnSecond = true
+colSecond = Color(0.05, 0.05, 0.06, 1)
+intEra = 2
+fltWeight = 1800.0

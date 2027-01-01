@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_jhl4m"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_u88v8"]
+
+[sub_resource type="Resource" id="Resource_b6hyk"]
+script = ExtResource("1_jhl4m")
+strPart = "arm_wing_swept"
+strMount = "Arm"
+
+[sub_resource type="Resource" id="Resource_vppa3"]
+script = ExtResource("1_jhl4m")
+strPart = "thruster_round"
+strMount = "Thrust"
+
+[sub_resource type="Resource" id="Resource_rfsiq"]
+script = ExtResource("1_jhl4m")
+strPart = "gear_leg"
+strMount = "Gear_Front"
+
+[sub_resource type="Resource" id="Resource_26uy2"]
+script = ExtResource("1_jhl4m")
+strPart = "gear_leg"
+strMount = "Gear_Back"
+
+[sub_resource type="Resource" id="Resource_3axyo"]
+script = ExtResource("1_jhl4m")
+strPart = "tailfin_tall"
+strMount = "Tailfin"
+
+[sub_resource type="Resource" id="Resource_83yaj"]
+script = ExtResource("1_jhl4m")
+strPart = "tailfin_plate"
+strMount = "Tailfin_Low"
+
+[sub_resource type="Resource" id="Resource_vpv3n"]
+script = ExtResource("1_jhl4m")
+strPart = "marking_hexagon"
+strMount = "Marking"
+bolOwnColour = true
+colOwn = Color(1, 0.7, 0.3, 1)
+
+[sub_resource type="Resource" id="Resource_h6d5w"]
+script = ExtResource("1_jhl4m")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_m7i21"]
+script = ExtResource("1_jhl4m")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[resource]
+script = ExtResource("2_u88v8")
+strName = "passenger jet"
+strBody = "airliner"
+arrFittings = Array[ExtResource("1_jhl4m")]([SubResource("Resource_b6hyk"), SubResource("Resource_vppa3"), SubResource("Resource_rfsiq"), SubResource("Resource_26uy2"), SubResource("Resource_3axyo"), SubResource("Resource_83yaj"), SubResource("Resource_vpv3n"), SubResource("Resource_h6d5w"), SubResource("Resource_m7i21")])
+intDrive = 6
+intCarries = 600
+intRole = 9
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.85, 0.84, 0.78, 1)
+bolOwnSecond = true
+colSecond = Color(0.72, 0.14, 0.1, 1)
+intEra = 2
+fltWeight = 60000.0

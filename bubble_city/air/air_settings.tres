@@ -1,0 +1,165 @@
+[gd_resource type="Resource" script_class="AirSettings" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://bubble_city/air/air_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://bubble_city/air/air_kind.gd" id="2_kind"]
+
+[sub_resource type="Resource" id="personal"]
+script = ExtResource("2_kind")
+strName = "Personal craft"
+intRole = 2
+intRoute = 0
+intCount = 30
+intDesigns = 7
+intDesignsLight = 4
+fltSpeed = 27.0
+fltSpeedOpen = 27.0
+fltAccel = 4.5
+fltBend = 6.0
+fltClimb = 8.0
+vc2Wait = Vector2(4, 24)
+
+[sub_resource type="Resource" id="taxis"]
+script = ExtResource("2_kind")
+strName = "Air taxis"
+intRole = 0
+intRoute = 0
+intCount = 20
+intDesigns = 5
+intDesignsLight = 3
+fltSpeed = 19.0
+fltSpeedOpen = 19.0
+vc2Trip = Vector2(250, 1200)
+vc2Wait = Vector2(6, 28)
+
+[sub_resource type="Resource" id="larger"]
+script = ExtResource("2_kind")
+strName = "Larger craft"
+intRole = 3
+intRoute = 1
+intCount = 6
+intDesigns = 5
+intDesignsLight = 2
+fltSpeed = 16.0
+fltSpeedOpen = 55.0
+fltAccel = 2.5
+fltBend = 2.5
+vc2Height = Vector2(75, 200)
+
+[sub_resource type="Resource" id="couriers"]
+script = ExtResource("2_kind")
+strName = "Rocket couriers"
+intRole = 1
+intRoute = 2
+fltTilt = 0.1
+intCount = 5
+intDesigns = 4
+intDesignsLight = 2
+fltSpeed = 95.0
+fltSpeedOpen = 95.0
+fltAccel = 16.0
+fltBend = 14.0
+fltClimb = 12.0
+vc2Height = Vector2(260, 420)
+
+[sub_resource type="Resource" id="police"]
+script = ExtResource("2_kind")
+strName = "Police"
+intRole = 4
+intRoute = 4
+intCount = 4
+intDesigns = 4
+intDesignsLight = 2
+fltSpeed = 14.0
+fltSpeedOpen = 26.0
+fltAccel = 1.3
+fltBend = 1.6
+fltClimb = 3.5
+vc2Trip = Vector2(180, 800)
+vc2Height = Vector2(60, 170)
+vc2Wait = Vector2(25, 60)
+fltTurning = 0.45
+fltTilt = 2.4
+fltTiltFirst = 2.6
+fltLean = 1.3
+
+[sub_resource type="Resource" id="security"]
+script = ExtResource("2_kind")
+strName = "Private security"
+intRole = 5
+intRoute = 4
+intCount = 3
+intDesigns = 4
+intDesignsLight = 2
+fltSpeed = 14.0
+fltSpeedOpen = 26.0
+fltAccel = 1.3
+fltBend = 1.6
+fltClimb = 3.5
+vc2Trip = Vector2(180, 800)
+vc2Height = Vector2(60, 170)
+vc2Wait = Vector2(25, 60)
+fltTurning = 0.45
+fltTilt = 2.4
+fltTiltFirst = 2.6
+fltLean = 1.3
+
+[sub_resource type="Resource" id="ambulances"]
+script = ExtResource("2_kind")
+strName = "Ambulances"
+intRole = 6
+intRoute = 3
+intCount = 3
+intDesigns = 3
+intDesignsLight = 2
+fltSpeed = 38.0
+fltSpeedOpen = 60.0
+fltAccel = 4.0
+fltBend = 5.0
+fltClimb = 7.0
+vc2Trip = Vector2(250, 1500)
+vc2Height = Vector2(70, 190)
+vc2Wait = Vector2(20, 32)
+fltTilt = 0.5
+fltAway = 0.65
+
+[sub_resource type="Resource" id="limos"]
+script = ExtResource("2_kind")
+strName = "Corporate limos"
+intRole = 7
+intRoute = 3
+intCount = 4
+intDesigns = 4
+intDesignsLight = 2
+fltSpeed = 15.0
+fltSpeedOpen = 15.0
+fltAccel = 1.6
+fltBend = 2.0
+fltClimb = 5.0
+vc2Trip = Vector2(200, 1200)
+vc2Height = Vector2(40, 140)
+vc2Wait = Vector2(20, 60)
+fltTurning = 0.7
+fltTilt = 0.0
+fltLean = 0.5
+fltEscorted = 0.5
+
+[sub_resource type="Resource" id="skimmers"]
+script = ExtResource("2_kind")
+strName = "Skimmers"
+intRole = 8
+intRoute = 5
+intCount = 5
+intDesigns = 3
+intDesignsLight = 2
+fltSpeed = 24.0
+fltSpeedOpen = 45.0
+fltAccel = 3.0
+fltBend = 3.5
+fltClimb = 6.0
+vc2Height = Vector2(60, 170)
+vc2Wait = Vector2(15, 60)
+fltAway = 1.0
+
+[resource]
+script = ExtResource("1_settings")
+arrKinds = Array[ExtResource("2_kind")]([SubResource("personal"), SubResource("taxis"), SubResource("larger"), SubResource("couriers"), SubResource("police"), SubResource("security"), SubResource("ambulances"), SubResource("limos"), SubResource("skimmers")])

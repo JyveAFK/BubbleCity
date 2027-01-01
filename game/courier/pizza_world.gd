@@ -25,7 +25,7 @@ const STR_TITLE_SCENE: String = "res://game/title.tscn"
 ## How often jobs come. Left empty: game/missions/mission_settings.tres. The missions themselves are files (MissionLibrary).
 @export var resMissions: MissionSettings
 ## The factions, what crashes and driving cost, and what garages charge. Left empty: the .tres files of
-## the same names in game/world and game/player.
+## the same names in bubble_city/world and neon_vehicles/player.
 @export var resFactions: FactionSettings
 @export var resWear: WearSettings
 @export var resGarage: GarageSettings

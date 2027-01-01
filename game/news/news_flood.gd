@@ -5,7 +5,7 @@ extends Node3D
 ## glides over it, and the jetski can ride it. It lies over the ground as that slopes, and runs out at the
 ## district's edge. A worker thread makes its shape as the event is placed (make_shape).
 
-const SHD_FLOOD: Shader = preload("res://game/world/flood.gdshader")
+const SHD_FLOOD: Shader = preload("res://bubble_city/world/flood.gdshader")
 ## The sheet's squares, and how far in from the edge it reaches its full depth, metres.
 const FLT_SQUARE: float = 5.0
 ## A district with less land than this is not worth a flood, square metres.

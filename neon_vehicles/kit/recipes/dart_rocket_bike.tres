@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_rem1e"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_nyril"]
+
+[sub_resource type="Resource" id="Resource_e7der"]
+script = ExtResource("1_rem1e")
+strPart = "rocket_engine"
+strMount = "Main"
+
+[sub_resource type="Resource" id="Resource_pksk8"]
+script = ExtResource("1_rem1e")
+strPart = "lift_jet"
+strMount = "Lift_Front"
+
+[sub_resource type="Resource" id="Resource_pv3kn"]
+script = ExtResource("1_rem1e")
+strPart = "lift_jet"
+strMount = "Lift_Back"
+
+[sub_resource type="Resource" id="Resource_urgw6"]
+script = ExtResource("1_rem1e")
+strPart = "seat"
+strMount = "Seat"
+
+[sub_resource type="Resource" id="Resource_01rm5"]
+script = ExtResource("1_rem1e")
+strPart = "handlebars"
+strMount = "Bars"
+
+[sub_resource type="Resource" id="Resource_ajjqx"]
+script = ExtResource("1_rem1e")
+strPart = "gear_skid"
+strMount = "Skid"
+
+[sub_resource type="Resource" id="Resource_y3r8x"]
+script = ExtResource("1_rem1e")
+strPart = "tailfin_swept"
+strMount = "Tailfin"
+
+[sub_resource type="Resource" id="Resource_asvnv"]
+script = ExtResource("1_rem1e")
+strPart = "tailfin_plate"
+strMount = "Tailfin_Low"
+
+[sub_resource type="Resource" id="Resource_tj25u"]
+script = ExtResource("1_rem1e")
+strPart = "marking_teeth"
+strMount = "Marking"
+
+[sub_resource type="Resource" id="Resource_0hsnn"]
+script = ExtResource("1_rem1e")
+strPart = "hardpoint"
+strMount = "Hardpoint"
+
+[sub_resource type="Resource" id="Resource_27f56"]
+script = ExtResource("1_rem1e")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_q2q7k"]
+script = ExtResource("1_rem1e")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="Resource_iobop"]
+script = ExtResource("1_rem1e")
+strPart = "antenna"
+strMount = "Antenna"
+
+[resource]
+script = ExtResource("2_nyril")
+strName = "dart rocket bike"
+strBody = "dart_frame"
+arrFittings = Array[ExtResource("1_rem1e")]([SubResource("Resource_e7der"), SubResource("Resource_pksk8"), SubResource("Resource_pv3kn"), SubResource("Resource_urgw6"), SubResource("Resource_01rm5"), SubResource("Resource_ajjqx"), SubResource("Resource_y3r8x"), SubResource("Resource_asvnv"), SubResource("Resource_tj25u"), SubResource("Resource_0hsnn"), SubResource("Resource_27f56"), SubResource("Resource_q2q7k"), SubResource("Resource_iobop")])
+intDrive = 6
+intCarries = 6
+intRole = 1
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.86, 0.85, 0.8, 1)
+bolOwnSecond = true
+colSecond = Color(0.7, 0.07, 0.06, 1)
+intEra = 2
+fltWeight = 600.0

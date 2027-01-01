@@ -1,0 +1,483 @@
+[gd_resource type="Resource" script_class="CityRegionPreset" load_steps=57 format=3]
+
+[ext_resource type="Script" path="res://bubble_city/city/region/city_region_preset.gd" id="1_preset"]
+[ext_resource type="Script" path="res://bubble_city/city/region/city_region_edge.gd" id="2_edge"]
+[ext_resource type="Script" path="res://bubble_city/city/overrides/city_water_override.gd" id="3_water"]
+[ext_resource type="Script" path="res://bubble_city/city/overrides/city_area_override.gd" id="4_area"]
+[ext_resource type="Script" path="res://bubble_city/city/overrides/city_road_override.gd" id="5_road"]
+
+[sub_resource type="Resource" id="Resource_north"]
+script = ExtResource("2_edge")
+fltFarmlandAt = 13000.0
+
+[sub_resource type="Resource" id="Resource_south"]
+script = ExtResource("2_edge")
+fltWaterAt = 12000.0
+
+[sub_resource type="Resource" id="Resource_east"]
+script = ExtResource("2_edge")
+fltWaterAt = 900.0
+
+[sub_resource type="Resource" id="Resource_west"]
+script = ExtResource("2_edge")
+fltFarmlandAt = 8500.0
+fltPlainsAt = 11000.0
+fltDesertAt = 13000.0
+
+[sub_resource type="Resource" id="Water_south_bay"]
+script = ExtResource("3_water")
+vc2Position = Vector2(989, 7704)
+vc2Size = Vector2(5000, 14000)
+fltRotationDegrees = 24.0
+intShape = 1
+fltRoundness = 0.1
+fltEdgeNoise = 120.0
+
+[sub_resource type="Resource" id="Land_beach"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(3250, -2900)
+vc2Size = Vector2(1050, 7300)
+fltRotationDegrees = 2.5
+intShape = 1
+fltRoundness = 0.6
+fltEdgeNoise = 50.0
+
+[sub_resource type="Resource" id="Land_row_1"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(1160, -1150)
+vc2Size = Vector2(250, 480)
+fltRotationDegrees = 0
+intShape = 1
+fltRoundness = 0.7
+fltEdgeNoise = 20.0
+
+[sub_resource type="Resource" id="Land_row_2"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(1580, -1150)
+vc2Size = Vector2(250, 480)
+fltRotationDegrees = 0
+intShape = 1
+fltRoundness = 0.7
+fltEdgeNoise = 20.0
+
+[sub_resource type="Resource" id="Land_row_3"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(2000, -1150)
+vc2Size = Vector2(250, 480)
+fltRotationDegrees = 0
+intShape = 1
+fltRoundness = 0.7
+fltEdgeNoise = 20.0
+
+[sub_resource type="Resource" id="Land_row_4"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(2420, -1150)
+vc2Size = Vector2(250, 480)
+fltRotationDegrees = 0
+intShape = 1
+fltRoundness = 0.7
+fltEdgeNoise = 20.0
+
+[sub_resource type="Resource" id="Land_bay_west"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(1350, -150)
+vc2Size = Vector2(440, 420)
+fltRotationDegrees = 0
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 25.0
+
+[sub_resource type="Resource" id="Land_bay_east"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(2130, -190)
+vc2Size = Vector2(560, 330)
+fltRotationDegrees = 0
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 20.0
+
+[sub_resource type="Resource" id="Land_port"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(1500, 760)
+vc2Size = Vector2(1050, 330)
+fltRotationDegrees = 0
+intShape = 1
+fltRoundness = 0.3
+fltEdgeNoise = 10.0
+
+[sub_resource type="Resource" id="Land_north_bay"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(1950, -5350)
+vc2Size = Vector2(520, 900)
+fltRotationDegrees = 8.0
+intShape = 1
+fltRoundness = 0.7
+fltEdgeNoise = 35.0
+
+[sub_resource type="Resource" id="Land_key_first"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(2000, 2550)
+vc2Size = Vector2(620, 1150)
+fltRotationDegrees = -25.0
+intShape = 1
+fltRoundness = 0.7
+fltEdgeNoise = 35.0
+
+[sub_resource type="Resource" id="Land_key_big"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(2600, 4150)
+vc2Size = Vector2(720, 1550)
+fltRotationDegrees = -8.0
+intShape = 1
+fltRoundness = 0.7
+fltEdgeNoise = 35.0
+
+[sub_resource type="Resource" id="Land_key_1"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(2650, 5750)
+vc2Size = Vector2(400, 760)
+fltRotationDegrees = 6.6
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 30.0
+
+[sub_resource type="Resource" id="Land_key_2"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(2280, 6900)
+vc2Size = Vector2(400, 640)
+fltRotationDegrees = 24.4
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 30.0
+
+[sub_resource type="Resource" id="Land_key_3"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(1650, 7950)
+vc2Size = Vector2(400, 700)
+fltRotationDegrees = 36.8
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 30.0
+
+[sub_resource type="Resource" id="Land_key_4"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(800, 8880)
+vc2Size = Vector2(400, 640)
+fltRotationDegrees = 47.9
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 30.0
+
+[sub_resource type="Resource" id="Land_key_5"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(-220, 9640)
+vc2Size = Vector2(400, 720)
+fltRotationDegrees = 57.7
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 30.0
+
+[sub_resource type="Resource" id="Land_key_6"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(-1380, 10260)
+vc2Size = Vector2(400, 660)
+fltRotationDegrees = 52.9
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 30.0
+
+[sub_resource type="Resource" id="Land_key_last"]
+script = ExtResource("3_water")
+intMode = 1
+vc2Position = Vector2(-2350, 11250)
+vc2Size = Vector2(900, 1250)
+fltRotationDegrees = 50.0
+intShape = 1
+fltRoundness = 0.8
+fltEdgeNoise = 60.0
+
+[sub_resource type="Resource" id="Area_grid"]
+script = ExtResource("4_area")
+strName = "Streets run north to south"
+vc2Position = Vector2(-5000, 0)
+vc2Size = Vector2(16000, 40000)
+fltRotationDegrees = 0
+fltRoundness = 0
+fltGridAngleDegrees = 0.0
+
+[sub_resource type="Resource" id="Area_suburbs"]
+script = ExtResource("4_area")
+strName = "The suburbs, south of downtown"
+vc2Position = Vector2(-3900, 8000)
+vc2Size = Vector2(13000, 10000)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 7
+
+[sub_resource type="Resource" id="Area_suburb_shops_1"]
+script = ExtResource("4_area")
+strName = "Shops and flats in the suburbs, east"
+vc2Position = Vector2(-3300, 5300)
+vc2Size = Vector2(900, 900)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 3
+
+[sub_resource type="Resource" id="Area_suburb_shops_2"]
+script = ExtResource("4_area")
+strName = "Shops and flats in the suburbs, west"
+vc2Position = Vector2(-6500, 6300)
+vc2Size = Vector2(900, 900)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 3
+
+[sub_resource type="Resource" id="Area_warehouses"]
+script = ExtResource("4_area")
+strName = "Warehouses round the airport"
+vc2Position = Vector2(-5000, -3200)
+vc2Size = Vector2(4300, 2300)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 6
+
+[sub_resource type="Resource" id="Area_warehouses_west"]
+script = ExtResource("4_area")
+strName = "More of them to the west"
+vc2Position = Vector2(-7300, -3400)
+vc2Size = Vector2(1500, 3600)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 6
+
+[sub_resource type="Resource" id="Area_downtown"]
+script = ExtResource("4_area")
+strName = "Downtown, along the bay"
+vc2Position = Vector2(330, 250)
+vc2Size = Vector2(1250, 3300)
+fltRotationDegrees = 0
+fltRoundness = 0.4
+fltDensity = 1.0
+
+[sub_resource type="Resource" id="Area_beach"]
+script = ExtResource("4_area")
+strName = "The beach island: art deco"
+vc2Position = Vector2(3250, -2900)
+vc2Size = Vector2(1300, 7600)
+fltRotationDegrees = 2.5
+fltRoundness = 0.2
+intStyle = 1
+intPeople = 1
+fltDensity = 0.7
+fltGridAngleDegrees = 2.5
+
+[sub_resource type="Resource" id="Area_beach_north"]
+script = ExtResource("4_area")
+strName = "Its quieter north end"
+vc2Position = Vector2(3370, -5600)
+vc2Size = Vector2(1300, 2300)
+fltRotationDegrees = 2.5
+fltRoundness = 0.2
+intStyle = 3
+fltDensity = 0.5
+
+[sub_resource type="Resource" id="Area_row"]
+script = ExtResource("4_area")
+strName = "The row of small islands"
+vc2Position = Vector2(1790, -1150)
+vc2Size = Vector2(1700, 700)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 7
+fltDensity = 0.3
+fltGridAngleDegrees = 0.0
+
+[sub_resource type="Resource" id="Area_bay"]
+script = ExtResource("4_area")
+strName = "The islands on the south causeway"
+vc2Position = Vector2(1750, -170)
+vc2Size = Vector2(1500, 560)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 3
+fltDensity = 0.35
+fltGridAngleDegrees = 0.0
+
+[sub_resource type="Resource" id="Area_port"]
+script = ExtResource("4_area")
+strName = "The port"
+vc2Position = Vector2(1550, 760)
+vc2Size = Vector2(1150, 480)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 5
+fltDensity = 0.35
+fltGridAngleDegrees = 0.0
+
+[sub_resource type="Resource" id="Area_north_bay"]
+script = ExtResource("4_area")
+strName = "The island on the north causeway"
+vc2Position = Vector2(1950, -5350)
+vc2Size = Vector2(700, 1100)
+fltRotationDegrees = 8.0
+fltRoundness = 0
+intStyle = 3
+fltDensity = 0.45
+fltGridAngleDegrees = 8.0
+
+[sub_resource type="Resource" id="Area_first_keys"]
+script = ExtResource("4_area")
+strName = "The big keys"
+vc2Position = Vector2(2300, 3400)
+vc2Size = Vector2(1700, 3600)
+fltRotationDegrees = 0
+fltRoundness = 0
+intStyle = 8
+fltDensity = 0.35
+
+[sub_resource type="Resource" id="Area_key_1"]
+script = ExtResource("4_area")
+strName = "Key 1"
+vc2Position = Vector2(2650, 5750)
+vc2Size = Vector2(700, 1100)
+fltRotationDegrees = 6.6
+fltRoundness = 0
+intStyle = 8
+fltDensity = 0.22
+
+[sub_resource type="Resource" id="Area_key_2"]
+script = ExtResource("4_area")
+strName = "Key 2"
+vc2Position = Vector2(2280, 6900)
+vc2Size = Vector2(700, 1100)
+fltRotationDegrees = 24.4
+fltRoundness = 0
+intStyle = 8
+fltDensity = 0.22
+
+[sub_resource type="Resource" id="Area_key_3"]
+script = ExtResource("4_area")
+strName = "Key 3"
+vc2Position = Vector2(1650, 7950)
+vc2Size = Vector2(700, 1100)
+fltRotationDegrees = 36.8
+fltRoundness = 0
+intStyle = 8
+fltDensity = 0.22
+
+[sub_resource type="Resource" id="Area_key_4"]
+script = ExtResource("4_area")
+strName = "Key 4"
+vc2Position = Vector2(800, 8880)
+vc2Size = Vector2(700, 1100)
+fltRotationDegrees = 47.9
+fltRoundness = 0
+intStyle = 8
+fltDensity = 0.22
+
+[sub_resource type="Resource" id="Area_key_5"]
+script = ExtResource("4_area")
+strName = "Key 5"
+vc2Position = Vector2(-220, 9640)
+vc2Size = Vector2(700, 1100)
+fltRotationDegrees = 57.7
+fltRoundness = 0
+intStyle = 8
+fltDensity = 0.22
+
+[sub_resource type="Resource" id="Area_key_6"]
+script = ExtResource("4_area")
+strName = "Key 6"
+vc2Position = Vector2(-1380, 10260)
+vc2Size = Vector2(700, 1100)
+fltRotationDegrees = 52.9
+fltRoundness = 0
+intStyle = 8
+fltDensity = 0.22
+
+[sub_resource type="Resource" id="Area_key_7"]
+script = ExtResource("4_area")
+strName = "The last key"
+vc2Position = Vector2(-2350, 11250)
+vc2Size = Vector2(1050, 1400)
+fltRotationDegrees = 50.0
+fltRoundness = 0
+intStyle = 8
+fltDensity = 0.22
+
+[sub_resource type="Resource" id="Road_spine"]
+script = ExtResource("5_road")
+strName = "Along the beach island"
+pckPoints = PackedVector2Array(3103.7, 450, 3129.9, -150, 3173.6, -1150, 3250.0, -2900, 3357.0, -5350, 3398.4, -6300)
+
+[sub_resource type="Resource" id="Road_south"]
+script = ExtResource("5_road")
+strName = "South causeway"
+pckPoints = PackedVector2Array(-700, -150, 3129.9, -150)
+
+[sub_resource type="Resource" id="Road_row"]
+script = ExtResource("5_road")
+strName = "Over the row of islands"
+pckPoints = PackedVector2Array(-300, -1150, 3173.6, -1150)
+
+[sub_resource type="Resource" id="Road_long"]
+script = ExtResource("5_road")
+strName = "The long bridge"
+pckPoints = PackedVector2Array(-300, -2900, 3250.0, -2900)
+
+[sub_resource type="Resource" id="Road_north"]
+script = ExtResource("5_road")
+strName = "North causeway"
+pckPoints = PackedVector2Array(-300, -5350, 3357.0, -5350)
+
+[sub_resource type="Resource" id="Road_port"]
+script = ExtResource("5_road")
+strName = "To the port"
+pckPoints = PackedVector2Array(250, 760, 1850, 760)
+
+[sub_resource type="Resource" id="Road_keys"]
+script = ExtResource("5_road")
+strName = "The road over the keys"
+pckPoints = PackedVector2Array(150, 1450, 2000, 2550, 2600, 4150, 2650, 5750, 2280, 6900, 1650, 7950, 800, 8880, -220, 9640, -1380, 10260, -2350, 11250)
+
+[resource]
+script = ExtResource("1_preset")
+strName = "Miami"
+arrWaterOverrides = Array[ExtResource("3_water")]([SubResource("Water_south_bay"), SubResource("Land_beach"), SubResource("Land_row_1"), SubResource("Land_row_2"), SubResource("Land_row_3"), SubResource("Land_row_4"), SubResource("Land_bay_west"), SubResource("Land_bay_east"), SubResource("Land_port"), SubResource("Land_north_bay"), SubResource("Land_key_first"), SubResource("Land_key_big"), SubResource("Land_key_1"), SubResource("Land_key_2"), SubResource("Land_key_3"), SubResource("Land_key_4"), SubResource("Land_key_5"), SubResource("Land_key_6"), SubResource("Land_key_last")])
+arrAreaOverrides = Array[ExtResource("4_area")]([SubResource("Area_grid"), SubResource("Area_suburbs"), SubResource("Area_suburb_shops_1"), SubResource("Area_suburb_shops_2"), SubResource("Area_warehouses"), SubResource("Area_warehouses_west"), SubResource("Area_downtown"), SubResource("Area_beach"), SubResource("Area_beach_north"), SubResource("Area_row"), SubResource("Area_bay"), SubResource("Area_port"), SubResource("Area_north_bay"), SubResource("Area_first_keys"), SubResource("Area_key_1"), SubResource("Area_key_2"), SubResource("Area_key_3"), SubResource("Area_key_4"), SubResource("Area_key_5"), SubResource("Area_key_6"), SubResource("Area_key_7")])
+arrRoadOverrides = Array[ExtResource("5_road")]([SubResource("Road_spine"), SubResource("Road_south"), SubResource("Road_row"), SubResource("Road_long"), SubResource("Road_north"), SubResource("Road_port"), SubResource("Road_keys")])
+fltBeachChance = 0.85
+fltBeachSea = 5000.0
+fltCityRadius = 9500.0
+pckHighwayKeepOut = PackedVector2Array(-1600, -10000000, -1600, -6000, -1350, -1500, -1400, 2000, -1900, 4500, -3000, 7000, -4800, 9000, -8000, 10200, -10000000, 10200, -10000000, 10000000, 10000000, 10000000, 10000000, -10000000)
+fltHighwayLoopSize = 6000.0
+vc2HighwayLoopsAt = Vector2(-5000, -3000)
+fltHighwayLoopsReach = 11500.0
+pckAirports = PackedVector2Array(-5000, -3200)
+fltDowntownRadius = 700.0
+fltFringeWidth = 2500.0
+fltEdgeNoiseMetres = 130.0
+fltEdgeNoiseScale = 1500.0
+fltHillHeight = 3.0
+fltBridgeMaxSpan = 200.0
+resNorth = SubResource("Resource_north")
+resSouth = SubResource("Resource_south")
+resEast = SubResource("Resource_east")
+resWest = SubResource("Resource_west")

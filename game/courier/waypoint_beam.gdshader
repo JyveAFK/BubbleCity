@@ -9,7 +9,7 @@ shader_type spatial;
 
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
-#include "res://game/shared/colour.gdshaderinc"
+#include "res://neon_shared/colour.gdshaderinc"
 
 uniform vec3 band_colour : source_color = vec3(0.6, 0.97, 1.0);
 uniform vec3 arrow_colour : source_color = vec3(1.0, 0.85, 0.2);

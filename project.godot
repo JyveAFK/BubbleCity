@@ -8,7 +8,7 @@ config/description="An endless procedural cyberpunk city, for a night-shift pizz
 run/main_scene="res://game/title.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
-boot_splash/image="res://LuvDGodot.png"
+boot_splash/image="res://neon_shared/LuvDGodot.png"
 
 [display]
 
