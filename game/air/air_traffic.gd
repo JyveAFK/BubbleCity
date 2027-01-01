@@ -31,7 +31,7 @@ var resSettings: AirSettings
 var nodOrigin: CityOrigin
 var nodCamera: Camera3D
 var nodStreamer: CityStreamer
-var nodPlayer: CityPlayer
+var nodPlayer: Rider
 var nodTraffic: CityTraffic
 var nodDraw: AirDraw
 var nodSearch: AirSearch
@@ -66,7 +66,7 @@ var _fltWasX: float = NAN
 var _fltWasZ: float = NAN
 
 
-func setup(resSettingsIn: AirSettings, nodOriginIn: CityOrigin, nodCameraIn: Camera3D, nodStreamerIn: CityStreamer, nodPlayerIn: CityPlayer, nodTrafficIn: CityTraffic, intSeedIn: int) -> void:
+func setup(resSettingsIn: AirSettings, nodOriginIn: CityOrigin, nodCameraIn: Camera3D, nodStreamerIn: CityStreamer, nodPlayerIn: Rider, nodTrafficIn: CityTraffic, intSeedIn: int) -> void:
 	resSettings = resSettingsIn
 	nodOrigin = nodOriginIn
 	nodCamera = nodCameraIn
@@ -122,7 +122,7 @@ func _is_first() -> bool:
 
 ## How much of the traffic in the air there is now, 0 to 1.
 func share() -> float:
-	return CityTraffic.ARR_AMOUNTS[GameSettings.intTraffic] * nodTraffic.fltLightShare * maxf(nodTraffic.resSettings.volume(nodTraffic.hour()), resSettings.fltLeast)
+	return CityTraffic.ARR_AMOUNTS[CityOptions.intTraffic] * nodTraffic.fltLightShare * maxf(nodTraffic.resSettings.volume(nodTraffic.hour()), resSettings.fltLeast)
 
 
 ## How far round you there are craft, metres.
@@ -340,7 +340,7 @@ func _plan(intKind: int, objCraft: AirCraft) -> void:
 			_objPlan.fltFacing = objCraft.fltFacing
 			_plan_escorts(objCraft)
 	if _objPlan.resKind.intRole == FlyerRoles.Role.POLICE:
-		for objClosure: NewsClosure in NewsRoads.current().arrClosures:
+		for objClosure: RoadClosure in RoadState.current().arrClosures:
 			_objPlan.arrWatch.append(Vector2(objClosure.fltX, objClosure.fltZ))
 	for objOther: AirCraft in arrCraft:
 		if objOther != objCraft and not objOther.bolLeaving:

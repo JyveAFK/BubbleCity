@@ -137,7 +137,7 @@ func _look_for_ports() -> void:
 		if not _dicLines.has(vc2iSquare):
 			_dicLines[vc2iSquare] = AirportLines.new(objPort.objSite)
 		objPort.objLines = _dicLines[vc2iSquare]
-		var bolLight: bool = GameSettings.is_light()
+		var bolLight: bool = ViewOptions.is_light()
 		for intPlaces: int in [mini(resSettings.intStands, 3) if bolLight else resSettings.intStands, mini(resSettings.intHangars, 1) if bolLight else resSettings.intHangars, 1 if resSettings.bolShips else 0]:
 			var pckFree: PackedFloat32Array = PackedFloat32Array()
 			pckFree.resize(intPlaces)

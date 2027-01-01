@@ -15,7 +15,7 @@ var nodWear: VehicleWear
 var nodGarages: GarageService
 var nodWaypoint: CityWaypoint
 var nodHome: CityHome
-## By CityPlayer.Mode.
+## By Rides.Mode.
 var dicButtons: Dictionary[int, Button] = {}
 var dicNames: Dictionary[int, Label] = {}
 var dicNotes: Dictionary[int, Label] = {}
@@ -50,7 +50,7 @@ func _ready() -> void:
 	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodList.add_theme_constant_override("separation", 6)
 	nodScroll.add_child(nodList)
-	for intWhich: int in CityPlayer.vehicles():
+	for intWhich: int in Rides.vehicles():
 		var nodRow: HBoxContainer = HBoxContainer.new()
 		nodRow.add_theme_constant_override("separation", 10)
 		dicCards[intWhich] = _card(nodList, FLT_ROW)
@@ -123,7 +123,7 @@ func refresh() -> void:
 		_refresh_away()
 	for intWhich: int in dicButtons:
 		# The cyberpunk ones are only listed once you have them, or the list would be mostly those you haven't. One to earn is.
-		dicCards[intWhich].visible = nodPlayer.owns(intWhich) or not (PlayerVehicles.has(intWhich) or intWhich == CityPlayer.Mode.LENT) or nodPlayer.objKit.dicHow.has(intWhich)
+		dicCards[intWhich].visible = nodPlayer.owns(intWhich) or not (PlayerVehicles.has(intWhich) or intWhich == Rides.Mode.LENT) or nodPlayer.objKit.dicHow.has(intWhich)
 		if not dicCards[intWhich].visible:
 			continue
 		var strWhy: String = nodPlayer.why_not(intWhich)
@@ -132,7 +132,7 @@ func refresh() -> void:
 		var strWhere: String = strWhy
 		if strWhy == "":
 			strWhere = "Ready" if is_nan(fltFar) else "%s away" % CityWaypoint.metres_text(fltFar)
-		dicNames[intWhich].text = "%s  ·  %s" % [CityPlayer.title_of(intWhich), strWhere]
+		dicNames[intWhich].text = "%s  ·  %s" % [Rides.title_of(intWhich), strWhere]
 		dicNotes[intWhich].text = _state_text(intWhich) if nodPlayer.owns(intWhich) else nodPlayer.objKit.how_to_get(intWhich)
 
 
@@ -150,7 +150,7 @@ func _refresh_here() -> void:
 		objFactions.price_text(objHere.intFaction), objFactions.time_text(objHere.intFaction)]
 	nodTerms.visible = true
 	var intVehicle: int = nodGarages.vehicle()
-	var strWhich: String = "" if intVehicle == CityPlayer.Mode.FOOT else " " + CityPlayer.name_of(intVehicle)
+	var strWhich: String = "" if intVehicle == Rides.Mode.FOOT else " " + Rides.name_of(intVehicle)
 	_name_job(nodFuel, GarageService.Job.FUEL, "Fill up" + strWhich)
 	_name_job(nodRepair, GarageService.Job.REPAIR, "Repair" + strWhich)
 	nodBar.visible = nodGarages.intJob != GarageService.Job.NONE
@@ -223,7 +223,7 @@ func _bring(intWhich: int) -> void:
 	if nodPlayer.bring_vehicle(intWhich):
 		var fltFar: float = nodPlayer.vehicle_distance(intWhich)
 		if fltFar > FLT_NEARBY: # The microlight waits on a road.
-			nodPlayer.say("Your %s is %s away" % [CityPlayer.name_of(intWhich), CityWaypoint.metres_text(fltFar)])
+			nodPlayer.say("Your %s is %s away" % [Rides.name_of(intWhich), CityWaypoint.metres_text(fltFar)])
 		else:
-			nodPlayer.say("Your %s is here" % CityPlayer.name_of(intWhich))
+			nodPlayer.say("Your %s is here" % Rides.name_of(intWhich))
 	refresh()

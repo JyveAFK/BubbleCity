@@ -10,7 +10,7 @@ ignores, so they never go to GitHub. Anything you haven't swapped stays a placeh
    the end of those tabs. It lists the ids below.
 2. Pick an id, then your `.glb`, `.tscn` or mesh next to **Model**. Or skip the dock: a file named after its id, such as
    `user_models/scenes/player/car.glb`, is found by itself.
-3. Open `game/models/model_showroom.tscn` and press **F6**. Left and Right go through them all as the game will show them, with
+3. Open `game/showroom/model_showroom.tscn` and press **F6**. Left and Right go through them all as the game will show them, with
    their size beside the placeholder's.
 4. Drive it in `game/player/test/vehicle_test.tscn` (F6), or start the game.
 
@@ -356,7 +356,7 @@ red or yellow panel, and anything that should never change somewhere else. It is
 
 - **Traffic** (`traffic/...`) and **parked cars**: each car's own paint, as for the game's own.
 - **Parts of the vehicle kit** (`kit/...`): the paint picked in the vehicle editor, or the traffic's.
-- **The ones you ride or drive** (`player/...`): the sheet's own colours, unless you give the vehicle one in **Dic Vehicles** in `sheet_layout.tres`. Repainting it at the
+- **The ones you ride or drive** (`player/...`): the sheet's own colours, unless you give the vehicle one in **Dic Vehicles** in `game/models/vehicle_paint.tres`. Repainting it at the
   start of a shift puts it in the faction's colour. There are no stripes on it.
 - Everything else (street things, the person) keeps the sheet's colours.
 

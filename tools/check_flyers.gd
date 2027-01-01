@@ -9,7 +9,7 @@ const INT_MANY: int = 60
 
 func _init() -> void:
 	var intBad: int = 0
-	var strSlots: String = FileAccess.get_file_as_string("res://game/models/model_showroom.tscn")
+	var strSlots: String = FileAccess.get_file_as_string("res://game/showroom/model_showroom.tscn")
 	for strPart: String in VehicleKit.part_names():
 		if not strSlots.contains("\"kit/%s\"" % strPart) or not KitCosts.shared().has_cost(strPart) or KitLibrary.group_of(strPart) == KitLibrary.STR_OTHERS:
 			print("INCOMPLETE %s: slot %s, cost %s, group %s" % [strPart, strSlots.contains("\"kit/%s\"" % strPart), KitCosts.shared().has_cost(strPart), KitLibrary.group_of(strPart)])

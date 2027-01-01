@@ -75,9 +75,6 @@ const FLT_END_MOST: float = 3.0
 const FLT_END_HEIGHT: float = 1.3
 ## It is up on the kerb within this long, seconds.
 const FLT_KERB_TIME: float = 0.2
-## Wheels are drawn turning at most this much of a turn a frame: with eight spokes, an eighth would look like standing still, and a little less like
-## going backwards.
-const FLT_WHEEL_STEP: float = 0.04
 
 @export_group("Model")
 ## The car's model (left empty: the first Node3D child that isn't a camera or collision is used).
@@ -809,7 +806,7 @@ func _animate(fltDelta: float) -> void:
 	# the wheels roll at the ball's surface speed
 	var fltRolling: float = -nodBall.angular_velocity.dot(global_basis.x) * fltBallRadius
 	for clsWheel: CarWheel in _arrWheels:
-		clsWheel.fltTurn = wrapf(clsWheel.fltTurn - clampf(fltRolling / clsWheel.fltRadius * fltDelta, -TAU * FLT_WHEEL_STEP, TAU * FLT_WHEEL_STEP), -PI, PI)
+		clsWheel.fltTurn = wrapf(clsWheel.fltTurn - clampf(fltRolling / clsWheel.fltRadius * fltDelta, -TAU * CarLook.FLT_WHEEL_STEP, TAU * CarLook.FLT_WHEEL_STEP), -PI, PI)
 		var bscWheel: Basis = Basis(clsWheel.vc3Axle, clsWheel.fltTurn) * clsWheel.bscRest
 		if clsWheel.bolFront:
 			bscWheel = Basis(clsWheel.vc3Up, _fltWheelSteer) * bscWheel

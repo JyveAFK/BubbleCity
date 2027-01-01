@@ -1,5 +1,5 @@
 class_name SharedSheet
-extends RefCounted
+extends SheetPaint
 ## One material for all the buildings and for your own models, painted from your texture sheet: one picture with stone, metal,
 ## glass and glowing areas on it. What is where is in sheet_layout.tres.
 ##
@@ -13,31 +13,19 @@ extends RefCounted
 const STR_FOLDER: String = "res://user_models/shared_sheet"
 ## The sheet that comes with the game, all its maps in the one folder.
 const STR_DEFAULT: String = "res://game/world/materials/default_sheet"
-## The two sets of metallic and roughness maps, by GameSettings.Sheet.
-const DIC_SETS: Dictionary[int, String] = {GameSettings.Sheet.MINE: "mine", GameSettings.Sheet.CLEAN: "clean"}
-## A material with this name in your model is swapped for the shared one (OwnModels.letters_of).
-const STR_MATERIAL: String = "sharedsheet"
+## The two sets of metallic and roughness maps, by CityOptions.Sheet.
+const DIC_SETS: Dictionary[int, String] = {CityOptions.Sheet.MINE: "mine", CityOptions.Sheet.CLEAN: "clean"}
 const SHD_SHEET: Shader = preload("res://game/world/building_sheet.gdshader")
 ## A file is told by one of these in its name.
 const DIC_WORDS: Dictionary[String, Array] = {"normal": ["normal"], "rough": ["rough"], "metal": ["metal"], "glow": ["emissi", "glow"],
 	"colour": ["colour", "color", "albedo", "diffuse", "basecol"]}
 const COL_FLAT: Color = Color(0.5, 0.5, 1.0)
-## For paint(): the sheet's own colours.
-const COL_NO_PAINT: Color = Color(0.0, 0.0, 0.0, 0.0)
-const COL_UNKNOWN: Color = Color(-1.0, -1.0, -1.0, -1.0)
 
-## True while the buildings are drawn with it, from the start of a world to the next. Workers read it.
-static var bolOn: bool = false
-static var matSheet: ShaderMaterial = null
-## The set of maps shown now (GameSettings.Sheet).
-static var intShown: int = GameSettings.Sheet.OFF
+## The set of maps shown now (CityOptions.Sheet).
+static var intShown: int = CityOptions.Sheet.OFF
 ## The option as it was last followed.
 static var intAsked: int = -1
 static var resLayout: SheetLayout = null
-## The main colour, as light, of the areas the game's own vehicles have (SheetLayout.looks).
-static var pckLooks: PackedVector3Array = PackedVector3Array()
-## The whole sheet is only made ready once a model asks for it.
-static var bolModels: bool = false
 
 
 ## The files there are, by what they are, in a folder.
@@ -54,153 +42,55 @@ static func _files(strFolder: String) -> Dictionary[String, String]:
 	return dicOut
 
 
-## What there is to pick from (GameSettings.Sheet): the game's own sheet, yours with each set of maps that is installed, and off.
+## What there is to pick from (CityOptions.Sheet): the game's own sheet, yours with each set of maps that is installed, and off.
 static func choices() -> Array[int]:
-	var arrOut: Array[int] = [GameSettings.Sheet.DEFAULT]
+	var arrOut: Array[int] = [CityOptions.Sheet.DEFAULT]
 	if _files(STR_FOLDER).has("colour"):
 		for intSet: int in DIC_SETS:
 			if not _files(STR_FOLDER.path_join(DIC_SETS[intSet])).is_empty():
 				arrOut.append(intSet)
 		if arrOut.size() == 1:
-			arrOut.append(GameSettings.Sheet.CLEAN) # Only the colours: shown without maps.
-	arrOut.append(GameSettings.Sheet.OFF)
+			arrOut.append(CityOptions.Sheet.CLEAN) # Only the colours: shown without maps.
+	arrOut.append(CityOptions.Sheet.OFF)
 	return arrOut
 
 
 ## The one to show: the one picked, or if that isn't installed, yours with the other maps, or else the game's own.
 static func picked() -> int:
 	var arrThere: Array[int] = choices()
-	if arrThere.has(GameSettings.intSheet):
-		return GameSettings.intSheet
-	return arrThere[1] if arrThere.size() > 2 else GameSettings.Sheet.DEFAULT
+	if arrThere.has(CityOptions.intSheet):
+		return CityOptions.intSheet
+	return arrThere[1] if arrThere.size() > 2 else CityOptions.Sheet.DEFAULT
 
 
 ## Before a world's first building is made, on the main thread. True if the buildings are to use the sheet.
 static func start() -> bool:
 	bolOn = false
-	if GameSettings.intSheet == GameSettings.Sheet.OFF:
+	if CityOptions.intSheet == CityOptions.Sheet.OFF:
 		return false
 	resLayout = SheetLayout.load_shared()
+	pckLookAreas = resLayout.looks()
+	fltCarSize = resLayout.fltCarSize
+	fltGiantSize = resLayout.fltGiantSize
+	fltCarShine = resLayout.fltCarShine
+	cbModels = func() -> void: _show(intShown)
 	if matSheet == null:
 		matSheet = ShaderMaterial.new()
 		matSheet.shader = SHD_SHEET
 	var intSet: int = picked()
-	bolOn = _show(intSet) or (intSet != GameSettings.Sheet.DEFAULT and _show(GameSettings.Sheet.DEFAULT))
+	bolOn = _show(intSet) or (intSet != CityOptions.Sheet.DEFAULT and _show(CityOptions.Sheet.DEFAULT))
 	return bolOn
 
 
 ## Follows the option between the sheets while a world runs. Off, or on again, waits for the next one.
 static func follow() -> void:
-	if bolOn and GameSettings.intSheet != GameSettings.Sheet.OFF and GameSettings.intSheet != intAsked:
-		intAsked = GameSettings.intSheet
+	if bolOn and CityOptions.intSheet != CityOptions.Sheet.OFF and CityOptions.intSheet != intAsked:
+		intAsked = CityOptions.intSheet
 		if picked() != intShown:
 			_show(picked())
 
 
-## What a model's own material is swapped for: the shared one if it is named after it and there is a sheet, else itself.
-static func swapped(matIn: Material) -> Material:
-	if not bolOn or matIn == null or OwnModels.letters_of(matIn) != STR_MATERIAL:
-		return matIn
-	if not bolModels:
-		bolModels = true
-		_show(intShown)
-	return matSheet
-
-
-## The same for all of a model's meshes, kept as they are.
-static func swap_all(nodModel: Node3D) -> void:
-	for nodEach: Node in nodModel.find_children("*", "MeshInstance3D", true, false) + [nodModel]:
-		var nodMesh: MeshInstance3D = nodEach as MeshInstance3D
-		if nodMesh == null or nodMesh.mesh == null:
-			continue
-		for intI: int in range(nodMesh.mesh.get_surface_count()):
-			var matWas: Material = nodMesh.get_active_material(intI)
-			if swapped(matWas) != matWas:
-				nodMesh.set_surface_override_material(intI, matSheet)
-	paint(nodModel, COL_NO_PAINT)
-
-
-## Whether any of a model is painted from the sheet, or would be.
-static func is_on(nodModel: Node3D) -> bool:
-	for nodEach: Node in nodModel.find_children("*", "MeshInstance3D", true, false) + [nodModel]:
-		var nodMesh: MeshInstance3D = nodEach as MeshInstance3D
-		if nodMesh == null or nodMesh.mesh == null:
-			continue
-		for intI: int in range(nodMesh.mesh.get_surface_count()):
-			var matUsed: Material = nodMesh.get_active_material(intI)
-			if is_sheet(matUsed) or (matUsed != null and OwnModels.letters_of(matUsed) == STR_MATERIAL):
-				return true
-	return false
-
-
 # ---------------------------------------------------------------- paint
-
-## Lets the shared surfaces of a mesh for a MultiMesh take paint, or not: each copy's then comes from the traffic's paints or the copy's colour
-## (building.gdshaderinc). One of its own is put in by KitColours.
-static func let_paint(mshOf: ArrayMesh, bolLet: bool) -> ArrayMesh:
-	for intI: int in range(mshOf.get_surface_count()):
-		if is_sheet(mshOf.surface_get_material(intI)):
-			return _coloured(mshOf, [intI], Color.WHITE if bolLet else Color.BLACK)
-	return mshOf
-
-
-## A copy of a mesh with these surfaces, and any others on the sheet, all in one vertex colour.
-static func _coloured(mshOf: Mesh, arrWhich: Array[int], colAll: Color) -> ArrayMesh:
-	var mshOut: ArrayMesh = ArrayMesh.new()
-	var mshArrays: ArrayMesh = mshOf as ArrayMesh
-	if mshArrays != null:
-		mshOut.blend_shape_mode = mshArrays.blend_shape_mode
-		for intShape: int in range(mshArrays.get_blend_shape_count()):
-			mshOut.add_blend_shape(mshArrays.get_blend_shape_name(intShape))
-	for intI: int in range(mshOf.get_surface_count()):
-		var arrData: Array = mshOf.surface_get_arrays(intI)
-		if arrWhich.has(intI) or is_sheet(mshOf.surface_get_material(intI)):
-			var pckColours: PackedColorArray = PackedColorArray()
-			pckColours.resize((arrData[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
-			pckColours.fill(colAll)
-			arrData[Mesh.ARRAY_COLOR] = pckColours
-		var intFlags: int = 0
-		var intPrimitive: Mesh.PrimitiveType = Mesh.PRIMITIVE_TRIANGLES
-		if mshArrays != null:
-			intFlags = mshArrays.surface_get_format(intI) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-			intPrimitive = mshArrays.surface_get_primitive_type(intI)
-		mshOut.add_surface_from_arrays(intPrimitive, arrData, mshOf.surface_get_blend_shape_arrays(intI), {}, intFlags)
-		mshOut.surface_set_material(intI, mshOf.surface_get_material(intI))
-	return mshOut
-
-
-static func is_sheet(matIn: Material) -> bool:
-	return matIn != null and matIn == matSheet
-
-
-## Paints a model kept as it is (swap_all), or takes its paint off for COL_NO_PAINT. The paint is in its meshes' colours, so those
-## painted get copies of their own.
-static func paint(nodModel: Node3D, colPaint: Color) -> void:
-	var colAll: Color = Color(colPaint, 0.0) if colPaint != COL_NO_PAINT else Color.BLACK
-	for nodEach: Node in nodModel.find_children("*", "MeshInstance3D", true, false) + [nodModel]:
-		var nodMesh: MeshInstance3D = nodEach as MeshInstance3D
-		if nodMesh == null or nodMesh.mesh == null:
-			continue
-		var arrWhich: Array[int] = []
-		var bolChange: bool = colPaint != COL_NO_PAINT
-		for intI: int in range(nodMesh.mesh.get_surface_count()):
-			if is_sheet(nodMesh.get_active_material(intI)):
-				arrWhich.append(intI)
-				# Colours it came with would count as paint.
-				var mshArrays: ArrayMesh = nodMesh.mesh as ArrayMesh
-				bolChange = bolChange or (mshArrays != null and mshArrays.surface_get_format(intI) & Mesh.ARRAY_FORMAT_COLOR != 0)
-		if arrWhich.is_empty() or not bolChange or nodMesh.get_meta("paint", COL_UNKNOWN) == colAll:
-			continue
-		nodMesh.mesh = _coloured(nodMesh.mesh, arrWhich, colAll)
-		nodMesh.set_meta("paint", colAll)
-		for intI: int in arrWhich:
-			nodMesh.set_surface_override_material(intI, matSheet)
-
-
-## Paints your own model of a vehicle in the colour of the faction it is in (CityFactions.Faction), or for -1 its colour in sheet_layout.tres.
-static func wear(nodModel: Node3D, intMode: int, intFaction: int) -> void:
-	if resLayout != null:
-		paint(nodModel, TrinketLooks.ARR_CLOTH[intFaction] if intFaction >= 0 else resLayout.dicVehicles.get(intMode, COL_NO_PAINT))
 
 
 ## Where on the sheet the paint goes, and the colour that is there now.
@@ -220,7 +110,7 @@ static func _set_paint(imgColour: Image) -> void:
 	matSheet.set_shader_parameter("paint_areas", pckAreas)
 	matSheet.set_shader_parameter("paint_colours", pckColours)
 	matSheet.set_shader_parameter("paint_amount", resLayout.fltPaint)
-	matSheet.set_shader_parameter("paints", TrafficDraw.paints())
+	matSheet.set_shader_parameter("paints", CarLook.paints())
 
 
 ## The colour there is most of in a picture: the middle of all that are close to it.
@@ -243,10 +133,10 @@ static func _most(imgFrom: Image) -> Color:
 
 static func _show(intSet: int) -> bool:
 	var intBegan: int = Time.get_ticks_msec()
-	var bolLight: bool = GameSettings.is_light()
+	var bolLight: bool = ViewOptions.is_light()
 	var intArea: int = resLayout.intAreaSizeLight if bolLight else resLayout.intAreaSize
 	var intWhole: int = resLayout.intModelSizeLight if bolLight else resLayout.intModelSize
-	var bolDefault: bool = intSet == GameSettings.Sheet.DEFAULT
+	var bolDefault: bool = intSet == CityOptions.Sheet.DEFAULT
 	var dicSheet: Dictionary[String, String] = _files(STR_DEFAULT if bolDefault else STR_FOLDER)
 	var dicMaps: Dictionary[String, String] = dicSheet if bolDefault else _files(STR_FOLDER.path_join(DIC_SETS[intSet]))
 	if not dicMaps.has("normal") and dicSheet.has("normal"):
@@ -260,9 +150,9 @@ static func _show(intSet: int) -> bool:
 	var imgRough: Image = _picture(dicMaps, "rough", Color(0.7, 0.7, 0.7))
 	var imgMetal: Image = _picture(dicMaps, "metal", Color.BLACK)
 	# With your sheet, the glass is always from your own maps, if they are there.
-	var dicMine: Dictionary[String, String] = dicMaps if bolDefault else _files(STR_FOLDER.path_join(DIC_SETS[GameSettings.Sheet.MINE]))
-	var imgMyRough: Image = _picture(dicMine, "rough", Color.BLACK) if intSet != GameSettings.Sheet.MINE and dicMine.has("rough") else imgRough
-	var imgMyMetal: Image = _picture(dicMine, "metal", Color.BLACK) if intSet != GameSettings.Sheet.MINE and dicMine.has("metal") else imgMetal
+	var dicMine: Dictionary[String, String] = dicMaps if bolDefault else _files(STR_FOLDER.path_join(DIC_SETS[CityOptions.Sheet.MINE]))
+	var imgMyRough: Image = _picture(dicMine, "rough", Color.BLACK) if intSet != CityOptions.Sheet.MINE and dicMine.has("rough") else imgRough
+	var imgMyMetal: Image = _picture(dicMine, "metal", Color.BLACK) if intSet != CityOptions.Sheet.MINE and dicMine.has("metal") else imgMetal
 	var vc2Glass: Vector2 = resLayout.rctGlass.get_center()
 	var colGlass: Color = _at(imgColour, vc2Glass)
 	var vc2Finish: Vector2 = Vector2(_at(imgMyMetal, vc2Glass).r, _at(imgMyRough, vc2Glass).r)
@@ -300,7 +190,7 @@ static func _show(intSet: int) -> bool:
 		var rctGlass: Rect2 = resLayout.rctGlass
 		var imgFinish: Image = _joined(_sized(imgNormal, intWhole), _sized(imgRough, intWhole), _sized(imgMetal, intWhole))
 		var fltScale: float = float(intWhole) / float(resLayout.intPictureSize)
-		if intSet != GameSettings.Sheet.MINE:
+		if intSet != CityOptions.Sheet.MINE:
 			# The whole slot, a little more than the area in its middle.
 			imgFinish.fill_rect(Rect2i(Rect2(rctGlass.position * fltScale, rctGlass.size * fltScale).grow(maxf(5.0 * fltScale, 1.0))), Color(0.5, 0.5, vc2Finish.y, vc2Finish.x))
 		matSheet.set_shader_parameter("sheet_colour", ImageTexture.create_from_image(_ready_for(_sized(imgColour, intWhole), true)))

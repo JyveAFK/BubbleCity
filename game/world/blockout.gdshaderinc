@@ -1,7 +1,7 @@
 // The city's plain surfaces: see blockout.gdshader. With SURFACE_WEB defined it is the far ground and the flood
-// water as well (game/web/surface_web.gdshader).
+// water as well (game/world/web/surface_web.gdshader).
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 #include "res://game/world/power.gdshaderinc"
 
 uniform float glow = 1.0;
@@ -24,7 +24,7 @@ const float SIGNAL_ALL_RED = 1.5;
 // Which ground this is: 0 the city's, 1 the far ground, 2 flood water (WebLooks).
 uniform int look = 0;
 #include "res://game/world/far_ground.gdshaderinc"
-#include "res://game/news/flood.gdshaderinc"
+#include "res://game/world/flood.gdshaderinc"
 #endif
 
 varying vec3 world_pos;

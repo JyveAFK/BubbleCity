@@ -22,6 +22,10 @@ window/handheld/orientation=4
 
 enabled=PackedStringArray("res://addons/land_surveys/plugin.cfg", "res://addons/model_override/plugin.cfg")
 
+[game]
+
+start_up="res://game/settings/game_settings.gd"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

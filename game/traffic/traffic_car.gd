@@ -16,7 +16,12 @@ const FLT_YAW_LEFT: float = 0.95
 ## Driving on it straightens out over about this many metres for each radian.
 const FLT_STRAIGHTENS: float = 3.0
 
-var intKind: int = 0
+## Its kind in the TrafficFleet, and what the city makes of that.
+var intKind: int = 0:
+	set(intNew):
+		intKind = intNew
+		enmRole = TrafficFleet.objNow.role_of(intNew)
+var enmRole: TrafficFleet.Role = TrafficFleet.Role.CAR
 var intPaint: int = 0
 ## CarStripes.Kind.
 var intStripes: int = 0
@@ -72,7 +77,7 @@ var bolJam: bool = false
 var bolRacing: bool = false
 ## How long it has stood at a police checkpoint, seconds, and the last one that let it through.
 var fltChecked: float = 0.0
-var objCheck: NewsClosure = null
+var objCheck: RoadClosure = null
 var fltJamGap: float = 2.0
 ## Which of the rows abreast it stands in there.
 var intJamRow: int = 0
@@ -219,13 +224,13 @@ func _pull() -> void:
 		pckTrack.append(Vector2(fltDriven, fltHeight))
 		if pckTrack.size() > 40:
 			pckTrack = pckTrack.slice(20)
-	var vc2Pin: Vector2 = vc2At - vc2Way * TrafficModels.FLT_HITCH
+	var vc2Pin: Vector2 = vc2At - vc2Way * TrafficFleet.objNow.fltHitch
 	if not objTrailer.vc2Rear.is_finite():
 		objTrailer.vc2Rear = vc2Pin - vc2Way * objTrailer.fltTrail
 	objTrailer.vc2Way = (vc2Pin - objTrailer.vc2Rear).normalized()
 	objTrailer.vc2Rear = vc2Pin - objTrailer.vc2Way * objTrailer.fltTrail
-	objTrailer.vc2At = vc2Pin - objTrailer.vc2Way * TrafficModels.FLT_PIN
-	objTrailer.fltHeight = height_behind(TrafficModels.FLT_HITCH + TrafficModels.FLT_PIN)
+	objTrailer.vc2At = vc2Pin - objTrailer.vc2Way * TrafficFleet.objNow.fltPin
+	objTrailer.fltHeight = height_behind(TrafficFleet.objNow.fltHitch + TrafficFleet.objNow.fltPin)
 	objTrailer.fltSpeed = fltSpeed
 	objTrailer.fltShown = fltShown
 	objTrailer.bolLeaving = bolLeaving
@@ -251,11 +256,11 @@ func placed(fltSideways: float) -> Transform3D:
 	if varStill != null:
 		return varStill
 	if objPuller != null:
-		var fltFront: float = objPuller.height_behind(TrafficModels.FLT_HITCH)
-		var fltBack: float = objPuller.height_behind(TrafficModels.FLT_HITCH + fltTrail)
+		var fltFront: float = objPuller.height_behind(TrafficFleet.objNow.fltHitch)
+		var fltBack: float = objPuller.height_behind(TrafficFleet.objNow.fltHitch + fltTrail)
 		var vc3Along: Vector3 = Vector3(vc2Way.x, (fltFront - fltBack) / fltTrail, vc2Way.y).normalized()
 		var vc3Side: Vector3 = Vector3(-vc2Way.y, 0.0, vc2Way.x)
-		return Transform3D(Basis(vc3Side, vc3Side.cross(vc3Along), -vc3Along), Vector3(vc2At.x, lerpf(fltFront, fltBack, TrafficModels.FLT_PIN / fltTrail), vc2At.y))
+		return Transform3D(Basis(vc3Side, vc3Side.cross(vc3Along), -vc3Along), Vector3(vc2At.x, lerpf(fltFront, fltBack, TrafficFleet.objNow.fltPin / fltTrail), vc2At.y))
 	var vc3Front: Vector3 = Vector3(vc2Way.x, 0.0, vc2Way.y)
 	var fltReach: float = fltHalf * 0.6
 	var fltRise: float = (objPath.height(minf(fltS + fltReach, objPath.fltLength), fltSide) - objPath.height(maxf(fltS - fltReach, 0.0), fltSide)) \
@@ -335,7 +340,7 @@ func move(objGraph: TrafficGraph, fltDelta: float) -> float:
 ## Turns its wheels as far as it has gone, but never so far in one frame that they seem to stand still or go backwards.
 func _roll(fltDelta: float) -> void:
 	if fltWheel > 0.0:
-		fltWheelTurn = fposmod(fltWheelTurn + clampf(fltSpeed * fltDelta / (TAU * fltWheel), -CarController.FLT_WHEEL_STEP, CarController.FLT_WHEEL_STEP), 1.0)
+		fltWheelTurn = fposmod(fltWheelTurn + clampf(fltSpeed * fltDelta / (TAU * fltWheel), -CarLook.FLT_WHEEL_STEP, CarLook.FLT_WHEEL_STEP), 1.0)
 
 
 ## From its road into its turn, or out of that onto the next road, once it is there.

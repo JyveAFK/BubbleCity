@@ -13,7 +13,7 @@ extends Node3D
 
 ## A vehicle going at vc3Speed has sent something flying (GameJuice).
 signal knocked_over(vc3At: Vector3, vc3Speed: Vector3)
-## The same thing, or a parked car crushed, has been wrecked (MissionRunner.is_wrecking), and what it costs (WreckSettings). Only the
+## The same thing, or a parked car crushed, has been wrecked (WreckRules.is_wrecking), and what it costs. Only the
 ## first time: what lies about bent is worth nothing.
 signal wrecked(vc3At: Vector3, vc3Speed: Vector3, intPrice: int, bolCar: bool)
 
@@ -25,9 +25,6 @@ const FLT_MOVE: float = 12.0
 const INT_KINDS_A_FRAME: int = 6
 ## A square is drawn if its middle is this much further off than its things are, metres.
 const FLT_MARGIN: float = 24.0
-## Half the width and length that each vehicle knocks things over with, by CityPlayer.Mode, metres.
-const ARR_BUMPERS: Array[Vector2] = [Vector2.ZERO, Vector2(0.35, 0.95), Vector2(0.45, 1.2), Vector2(1.0, 2.25), Vector2(0.6, 1.6), Vector2(0.9, 1.5),
-	Vector2(1.0, 2.35), Vector2(1.05, 2.3), Vector2(1.1, 2.8), Vector2(1.05, 2.55)]
 const FLT_THING: float = 0.25
 ## Only things up to this high over the vehicle's wheels, and this far under them, are hit, metres.
 const FLT_HIGH: float = 1.2
@@ -64,7 +61,7 @@ var resSettings: StreetSettings
 var nodCamera: Camera3D
 var nodOrigin: CityOrigin
 var nodStreamer: CityStreamer
-var nodPlayer: CityPlayer
+var nodPlayer: Rider
 var arrKinds: Array[String] = []
 var dicNodes: Dictionary[String, MultiMeshInstance3D] = {}
 ## Kinds that have no mesh yet, kinds that are still to be filled this time round, and what was near when it
@@ -81,7 +78,7 @@ static func square_of(fltX: float, fltZ: float) -> Vector2i:
 	return Vector2i(floori(fltX / FLT_SQUARE), floori(fltZ / FLT_SQUARE))
 
 
-func setup(resNewSettings: StreetSettings, nodNewCamera: Camera3D, nodNewOrigin: CityOrigin, nodNewStreamer: CityStreamer, nodNewPlayer: CityPlayer) -> void:
+func setup(resNewSettings: StreetSettings, nodNewCamera: Camera3D, nodNewOrigin: CityOrigin, nodNewStreamer: CityStreamer, nodNewPlayer: Rider) -> void:
 	resSettings = resNewSettings
 	nodCamera = nodNewCamera
 	nodOrigin = nodNewOrigin
@@ -105,7 +102,7 @@ func setup(resNewSettings: StreetSettings, nodNewCamera: Camera3D, nodNewOrigin:
 	nodStreamer.chunk_added.connect(func(_vc2iCell: Vector2i) -> void: bolChanged = true)
 
 
-## Makes the meshes that are not there yet: yours (OwnModels), or else the placeholders. One a frame does it
+## Makes the meshes that are not there yet: yours (the Models dock's), or else the placeholders. One a frame does it
 ## behind the loading cover; CityWarmup calls it to have all their materials.
 func make_ready() -> void:
 	while not arrToMake.is_empty():
@@ -124,12 +121,9 @@ func _make_next() -> void:
 
 ## Your model for a kind, or null. A parked car without one of its own looks like your car of that kind in the traffic.
 static func own_mesh(strKind: String) -> Mesh:
-	var mshOwn: Mesh = OwnModels.mesh(StreetKinds.model_id(strKind), null, StreetKinds.PARKED.values().has(strKind))
-	if mshOwn == null:
-		for intKind: int in StreetKinds.PARKED:
-			if StreetKinds.PARKED[intKind] == strKind:
-				mshOwn = OwnModels.mesh(OwnModels.traffic_id(intKind), null, true)
-	return mshOwn
+	var bolCar: bool = StreetKinds.ARR_PARKED.has(strKind)
+	var mshOwn: Mesh = OwnMeshes.mesh(StreetKinds.model_id(strKind), null, bolCar)
+	return TrafficFleet.objNow.parked_model(strKind) if mshOwn == null and bolCar else mshOwn
 
 
 # ---------------------------------------------------------------- drawing
@@ -240,14 +234,14 @@ func _physics_process(fltDelta: float) -> void:
 			_lay_down(objThing)
 			arrTumbling.remove_at(intI)
 	if resSettings.bolKnock and nodPlayer.is_driving() and nodPlayer.velocity().length() > resSettings.fltKnockSpeed:
-		_bump(nodPlayer.body().global_transform.orthonormalized(), PlayerVehicles.half(nodPlayer.intMode) if PlayerVehicles.has(nodPlayer.intMode) else ARR_BUMPERS[nodPlayer.intMode], nodPlayer.velocity(), fltDelta)
+		_bump(nodPlayer.body().global_transform.orthonormalized(), nodPlayer.bumper(), nodPlayer.velocity(), fltDelta)
 
 
 ## Knocks over the loose things that a vehicle at trnAt has reached.
 func _bump(trnAt: Transform3D, vc2Half: Vector2, vc3Speed: Vector3, fltDelta: float) -> void:
 	var trnTo: Transform3D = trnAt.affine_inverse()
 	var fltLong: float = vc2Half.y + FLT_THING + vc3Speed.length() * fltDelta
-	var bolWreck: bool = MissionRunner.is_wrecking()
+	var bolWreck: bool = WreckRules.resNow.is_wrecking()
 	while bolWreck and arrTumbling.size() > maxi(resSettings.intTumbling - INT_ROOM, 0): # What it hits now can't stay standing: the oldest make room.
 		_lay_down(arrTumbling.pop_front())
 	# Big things are met well before their middles are.
@@ -300,7 +294,7 @@ static func _own_colour(pckAll: PackedFloat32Array, intI: int) -> Color:
 ## Wrecks the solid things of a kind that the vehicle has reached: cars are crushed where they stand, the rest is torn off and sent flying.
 func _wreck_kind(strKind: String, dicSquare: Dictionary, nodChunk: CityChunk, vc3Cell: Vector3, trnTo: Transform3D, vc2Half: Vector2, vc3Speed: Vector3) -> void:
 	var vc3Solid: Vector3 = StreetKinds.solid(strKind)
-	var bolCar: bool = StreetKinds.PARKED.find_key(strKind) != null
+	var bolCar: bool = StreetKinds.ARR_PARKED.has(strKind)
 	var pckYou: PackedVector2Array = PackedVector2Array([-vc2Half, Vector2(vc2Half.x, -vc2Half.y), vc2Half, Vector2(-vc2Half.x, vc2Half.y)])
 	var pckAll: PackedFloat32Array = dicSquare[strKind]
 	var bolHit: bool = false
@@ -325,8 +319,8 @@ func _wreck_kind(strKind: String, dicSquare: Dictionary, nodChunk: CityChunk, vc
 			var trnFlat: Transform3D = Transform3D(trnThing.basis.scaled_local(VC3_CRUSHED), trnThing.origin - vc3Cell)
 			objOne.add(strKind, trnFlat, Color(colOwn.r * FLT_BURNT, colOwn.g * FLT_BURNT, colOwn.b * FLT_BURNT, colOwn.a))
 			pckAll = pckAll.slice(0, intI) + objOne.dicBuffers[strKind] + pckAll.slice(intI + CityInstances.INT_FLOATS)
-			nodPlayer.slow_to(vc3Speed.length() * (1.0 - WreckSettings.load_shared().fltSlows), INF)
-			wrecked.emit(trnThing.origin + Vector3.UP * 0.6, vc3Speed, WreckSettings.load_shared().of_thing(strKind), true)
+			nodPlayer.slow_to(vc3Speed.length() * (1.0 - WreckRules.resNow.fltSlows), INF)
+			wrecked.emit(trnThing.origin + Vector3.UP * 0.6, vc3Speed, WreckRules.resNow.of_thing(strKind), true)
 			continue
 		_send_flying(strKind, trnThing, _own_colour(pckAll, intI), vc3Speed, true)
 		pckAll = pckAll.slice(0, intI) + pckAll.slice(intI + CityInstances.INT_FLOATS)
@@ -377,7 +371,7 @@ func _send_flying(strKind: String, trnFrom: Transform3D, colOwn: Color, vc3Speed
 	objThing.nodBody.global_transform = trnThing.translated(Vector3.UP * 0.05)
 	objThing.nodBody.reset_physics_interpolation()
 	# Further than usual, in a mission that says so.
-	vc3Speed *= clampf(MissionRunner.caused_times(), 0.2, 3.0)
+	vc3Speed *= clampf(WreckRules.resNow.caused_times(), 0.2, 3.0)
 	var fltFast: float = vc3Speed.length()
 	var vc3Side: Vector3 = vc3Speed.cross(Vector3.UP) * randf_range(-0.35, 0.35)
 	objThing.nodBody.linear_velocity = vc3Speed * randf_range(0.7, 1.15) + vc3Side + Vector3.UP * minf(fltFast * 0.25, 5.0) * randf_range(0.6, 1.2)
@@ -386,7 +380,7 @@ func _send_flying(strKind: String, trnFrom: Transform3D, colOwn: Color, vc3Speed
 	arrTumbling.append(objThing)
 	knocked_over.emit(trnThing.origin + Vector3.UP * 0.4, vc3Speed)
 	if bolWreck and not bolWasBent:
-		wrecked.emit(trnThing.origin + Vector3.UP * 0.4, vc3Speed, WreckSettings.load_shared().of_thing(strKind), false)
+		wrecked.emit(trnThing.origin + Vector3.UP * 0.4, vc3Speed, WreckRules.resNow.of_thing(strKind), false)
 
 
 ## Back into the list of the district it lies in, if that is still there and it has not gone into the water or off the edge of the world.

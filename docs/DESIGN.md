@@ -1194,7 +1194,7 @@ Written in `game/player/` and `game/ui/city_map_view.gd`. Not yet run in Godot w
 - **Steering keys** (Jyve 2026-12-28; tested in Godot in the cloud; `SteerRamp`): a tap steers a little, holding builds up to the full
   turn, letting go straightens quickly. Per vehicle, in "Steering keys" of its handling file: `fltSteerTap` (what a tap gives,
   0.2 of a full turn), `fltSteerBuild` (0.5 s to the full turn), `fltSteerBack` (0.08 s back). Sticks, pad and touch, steer
-  directly. The option "Steering (keys)", Gentle, Normal or Quick, scales the first two (`GameSettings.steer_tap`, `steer_time`).
+  directly. The option "Steering (keys)", Gentle, Normal or Quick, scales the first two (`VehicleOptions.steer_tap`, `steer_time`).
 - **Kerbs** (Jyve 2026-12-27; tested in Godot in the cloud): to the car's ball a kerb's edge is a steep little ramp, which
   threw it up to 3.6 m high at 100 km/h. `CarController._stop_kerb_hop` lets it rise only to the kerb's top (steps up to
   `fltKerbHeight`, 0.35 m). Ramps still throw it. On foot, `WalkController._step_up` carries you over a kerb or stairs
@@ -1686,7 +1686,7 @@ Jyve's go 2026-12-26. Values in `game/world/night_settings.tres`.
   Nothing here acts on it: that is the delivery game's (M11).
 - **Clocks** on the gnomes' buildings all show the game's time (`NightClock.hour`; the frozen times stand still). The
   dial is one flat face and `building.gdshaderinc` draws the hands on it from one value for the whole city,
-  `clock_hour`, set once a game minute (`World._update_clocks`), so no mesh is ever rebuilt for them.
+  `clock_hour`, set once a game minute (`CityWorld._update_clocks`), so no mesh is ever rebuilt for them.
 - **Neon off street by street**: each street has one of 16 turns from its name (`CityMeshBuilder.street_turn`), so it goes
   off as one through every district it crosses. The turn is in four spare bits of the building vertices' CUSTOM0, so
   it costs no memory and one shader value (`neon_on`) runs it all. Neon is signs, lanterns, lamps on buildings and
@@ -1712,7 +1712,7 @@ Jyve's go 2026-12-27. Only on a full night: machine time can't wait, and the fro
 ### Deliveries (as built, first version)
 
 Jyve's go 2026-12-27; tested in Godot in the cloud. `city_delivery.gd`, `delivery_order.gd`; all the numbers are in
-`game/world/delivery_settings.tres`.
+`game/courier/delivery_settings.tres`.
 
 - **Picking up**: within 14 m of the pizza place's door the phone opens at its Orders app. Four to eight orders wait there (as many as you have room for, `intMostOffers` at most; more come in as you take them), each
   with its address, distance by road, pay and time. You can carry as many as your vehicle has room for ("Room in units"). Away from it you can't take any. One nobody
@@ -1919,7 +1919,7 @@ Jyve's go 2026-12-29; tested in Godot in the cloud. How to use it: [MISSION_EDIT
 - **Damage**: three modifiers, felt while the job is under way. What you carry: above 1 light touches hurt it too. Your vehicle. And what you cause: how hard cars and street things are knocked about (at most 3
   times the usual) and how long the cars stand. What can be wrecked, and by what: "The tank and the damage bill".
 - **Knocking things about** is a job of its own kind: so many cars and street things in one area, in a time.
-- **Lent vehicles** can be any land or hover vehicle of the kit or the vehicle editor (`CityPlayer.Mode.LENT`, measured from its recipe). They are never yours to keep that way, but the shop can sell them (below).
+- **Lent vehicles** can be any land or hover vehicle of the kit or the vehicle editor (`Rides.Mode.LENT`, measured from its recipe). They are never yours to keep that way, but the shop can sell them (below).
 - **Try it** (`MissionTry`) starts the world with the mission under way and saves nothing.
 
 ### The tank and the damage bill (as built)
@@ -2027,8 +2027,8 @@ Jyve's go 2026-12-28; tested in Godot in the cloud. How to use it: [VEHICLE_EDIT
 - **Colours** are part of the mesh, so a vehicle of its own colour is still one draw in the traffic.
 - **In the shop** (Jyve's go 2026-12-29): one ticked "In the shop" (`VehicleRecipe.bolForSale`) is for sale at the start of a shift for what its parts cost, and is
   then a vehicle like the game's own. Not those driven as a jetski or a microlight, which are single bodies made for the game's own.
-  `PlayerVehicles.load_own` finds them when the world starts and numbers them after `CityPlayer.Mode`'s own, so every loop over vehicles goes through
-  `CityPlayer.vehicles()`. Those numbers move as you make more, so a saved game also keeps their files, and `CourierKit._renumbered` and
+  `PlayerVehicles.load_own` finds them when the world starts and numbers them after `Rides.Mode`'s own, so every loop over vehicles goes through
+  `Rides.vehicles()`. Those numbers move as you make more, so a saved game also keeps their files, and `CourierKit._renumbered` and
   `VehicleWear.restore` go by those. One that was bought stays yours when it is no longer for sale, and is remembered while its file is gone.
 - **Not yet**: motorbikes in the traffic, picking the stripes of your own vehicles in the shop.
 
@@ -2265,7 +2265,7 @@ Jyve's go 2026-12-27; tested in Godot in the cloud. `game/news/`; each kind, wit
 - **Turf dispute**: a rival pair, for the whole shift. Delivering to one costs four times the usual standing with the other. The News app says which.
 - **Megacorp lockdown**: in a corporate core district. A row of barriers across every street into it, with a gap at the kerb: no car gets in, a bike does,
   and the way on the map knows the difference. Two more orders than usual, most of them from there, at three times the price.
-- `NewsClosure.Kind` tells the three sorts of closed road apart: SHUT (nobody passes), ROW (no cars), CHECK (wait, then pass).
+- `RoadClosure.Kind` tells the three sorts of closed road apart: SHUT (nobody passes), ROW (no cars), CHECK (wait, then pass).
 
 ### News events (as built, part 3)
 
@@ -2409,7 +2409,7 @@ rest of the game, through its signals.
 
 Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The desktop look stays as it was.
 
-- **Light quality** (`QualitySettings`, values in `game/settings/light_quality.tres`): on by itself in a browser and on phones; the options card's "Picture" row can force it on or off, from the next Start. Districts whose centre is within 800 m, fog from 180 to 600 m, 60 MB of kept districts, two workers, no shadows or screen-space reflections, half the rain and traffic, six sign lamps, and at most 800 lines of 3D picture stretched to the screen.
+- **Light quality** (`QualitySettings`, values in `game/shared/light_quality.tres`): on by itself in a browser and on phones; the options card's "Picture" row can force it on or off, from the next Start. Districts whose centre is within 800 m, fog from 180 to 600 m, 60 MB of kept districts, two workers, no shadows or screen-space reflections, half the rain and traffic, six sign lamps, and at most 800 lines of 3D picture stretched to the screen.
 - **Holding 60 frames a second** (Jyve's go 2026-12-28; `LiveQuality`, after TunnelAway's `WayAutoQuality`): with "Picture" on Automatic, the light quality adjusts itself to the machine while you play.
   - Slow for about three seconds (two if very slow), and it goes a step down: first the 3D picture from 800 to 400 lines, 100 at a time, then traffic from 50 to 20%, rain from 50 to 20%, and how far off small things are drawn from 60 to 35% of their distance. The frame rate, the least and the most are in `light_quality.tres`, "Holding the frame rate" (`intHoldFps` 0 turns it off).
   - On a computer with room to spare it goes above the light picture too (Jyve's go 2026-12-28), in the same order: the 3D picture to 1,400 lines (never more than the window has), then traffic, rain and small things to the desktop's 100%. Phones and tablets stay at the light picture at most. The view, fog, shadows and reflections stay light.
@@ -2418,7 +2418,7 @@ Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The d
   - It counts only play: not loading, pauses, a hidden tab or single long frames. No step makes a new shader.
   - Each change is a line in the browser's console that starts with `[Timing] Quality`.
 - **Colours**: the web can only use Godot's Compatibility renderer, which takes a shader's ALBEDO and EMISSION as sRGB where Forward+ takes them as linear, so everything dark went nearly black. `colour.gdshaderinc` converts, and does nothing on desktop. A new shader that sets linear colours must use it too.
-- **Copies with custom data** (`MultiMesh.use_custom_data`) need `use_colors` and a white colour each as well: Godot 4.8's Compatibility renderer makes them black without, which put out every car's lights on the web (Jyve, 2026-12-28; fixed in later versions). `TrafficDraw.make_copies` does it for vehicles.
+- **Copies with custom data** (`MultiMesh.use_custom_data`) need `use_colors` and a white colour each as well: Godot 4.8's Compatibility renderer makes them black without, which put out every car's lights on the web (Jyve, 2026-12-28; fixed in later versions). `CarLook.make_copies` does it for vehicles.
 - **Adding a district**: its meshes are now made on the worker, and its parts go into the scene over several frames, within `fltAddBudgetMs`. It shows once it is whole. This is on desktop too.
 - **Never waiting on the main thread**: a browser freezes when it does. The airport search was the long one (`CityAirports.bolNeverWait`: the main thread is told "not known yet" while a worker searches). The console may still show the "Blocking on the main thread" line once: Godot itself takes short locks each frame.
 - **Reflections and the mouse**: screen-space reflections are only asked for in Forward+, and the mouse is only captured while the page is in front and nobody is using touch.
@@ -2432,7 +2432,7 @@ Jyve, 2026-12-27: a much shorter view and simpler graphics are fine there. The d
   - The background sounds are streamed; a browser would otherwise unpack each one whole (some 12 MB, 100 to 200 ms) the first time it is heard. The short close-up ones are unpacked behind the cover.
   - The title loads the world's scripts and scene in small pieces behind the menu. Loading them on another thread hangs in a browser.
   - The cover then stays until no frame has stood out for 1.5 seconds, for at most 8 (`LoadingCover.fltSettle`). Desktop does not wait.
-- **Few shaders** (Jyve, 2026-12-28; `WebLooks`, `game/web/`): each shader takes a graphics card in a browser half a second or so to prepare, which came to over 90 s on Jyve's machine. Desktop is untouched: all of this is for the Compatibility renderer only.
+- **Few shaders** (Jyve, 2026-12-28; `WebLooks`, `game/world/web/`): each shader takes a graphics card in a browser half a second or so to prepare, which came to over 90 s on Jyve's machine. Desktop is untouched: all of this is for the Compatibility renderer only.
   - *Shared shaders*: one for the buildings' stone, metal and struts; one for the city's plain surfaces, the far ground and flood water; one for trees and their impostors; one for smoke, spray, foam, steam, fuel drops, marks on the ground and pasted posters. A whole number or a switch on the material says which it is. The ordinary see-through particles of a `StandardMaterial3D` are turned into the last by themselves. The vehicles, the news barriers and the sail all use the same kind of `StandardMaterial3D` (`WebLooks.solid`).
   - *Nothing there is lit that need not be*: foam, spray and steam take the brightness of the sky and the moon or Sun from `CityNight`, but a street lamp no longer lights them.
   - *One mix of lights*: a black lamp and a black spotlight reach everything, so there is always at least one of each and the renderer never needs another mix. They add no light. The most lights on one thing is 9 there (`project.godot`), so no real lamp is pushed out.

@@ -7,7 +7,7 @@ extends Node
 ## Machine time can't wait, so it has no shifts. The clock says when dawn begins and when the night
 ## is over; what happens then is the delivery game's business.
 ##
-## Used by world.gd, which starts it once the loading cover is gone and asks values() for the look.
+## Used by CityWorld, which starts it once the loading cover is gone and asks values() for the look.
 ## For the game: hour() is the time, bolWaiting that a shift is over (no new orders), and the
 ## signals shift_ended, shift_started and night_over.
 

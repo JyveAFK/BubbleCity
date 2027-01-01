@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## CityTraffic owns one and keeps the cars among its own (TrafficCar.bolJam). They are cheap: no way ahead to
 ## look along, only the one in front. The one at the front becomes an ordinary driver as it gets away, and an
-## ordinary one that comes up behind joins the end. The numbers are in NewsSettings, "Jammed roads".
+## ordinary one that comes up behind joins the end. The numbers are in the StreetEvents.
 
 const FLT_TICK: float = 0.25
 ## The jam is never kept less far out than this, metres, and moves out or in this much a tick.
@@ -43,7 +43,7 @@ var _dicOthers: Dictionary[Vector2i, Array] = {}
 
 func update(nodTraffic: CityTraffic, fltDelta: float) -> void:
 	_fltWait -= fltDelta
-	if _fltWait > 0.0 or (dicRows.is_empty() and NewsRoads.current().arrJams.is_empty()):
+	if _fltWait > 0.0 or (dicRows.is_empty() and RoadState.current().arrJams.is_empty()):
 		return
 	_fltWait = FLT_TICK
 	_drop_gone(nodTraffic)
@@ -72,13 +72,13 @@ func _row(vc2iRow: Vector2i) -> Array:
 
 func _drop_gone(nodTraffic: CityTraffic) -> void:
 	var vc2Camera: Vector2 = nodTraffic.camera_at()
-	var resNews: NewsSettings = nodTraffic.nodNews.resSettings
-	var fltMost: float = float(resNews.intJamCars) * nodTraffic.amount()
+	var nodNews: StreetEvents = nodTraffic.nodNews
+	var fltMost: float = float(nodNews.jam_cars()) * nodTraffic.amount()
 	if float(intCars) >= fltMost:
 		fltReachNow -= FLT_REACH_STEP
 	elif float(intCars) < fltMost * 0.85:
 		fltReachNow += FLT_REACH_STEP
-	fltReachNow = clampf(fltReachNow, FLT_REACH_LEAST, maxf(resNews.fltJamReach, FLT_REACH_LEAST))
+	fltReachNow = clampf(fltReachNow, FLT_REACH_LEAST, maxf(nodNews.jam_reach(), FLT_REACH_LEAST))
 	var fltReach: float = fltReachNow + FLT_KEEP
 	intCars = 0
 	for vc2iRow: Vector2i in dicRows.keys():
@@ -134,7 +134,7 @@ func _settle(objCar: TrafficCar) -> void:
 ## The front one of a row gets away when it is its turn, the light is green and there is somewhere to go.
 func _let_go(vc2iRow: Vector2i, nodTraffic: CityTraffic) -> void:
 	var objEdge: TrafficGraph.Edge = nodTraffic.objGraph.arrEdges[vc2iRow.x]
-	var vc2Goes: Vector2 = nodTraffic.nodNews.resSettings.vc2JamGoes if objEdge.bolJam else Vector2(FLT_OVER, FLT_OVER)
+	var vc2Goes: Vector2 = nodTraffic.nodNews.jam_goes() if objEdge.bolJam else Vector2(FLT_OVER, FLT_OVER)
 	dicGoes[vc2iRow] = minf(dicGoes.get(vc2iRow, randf_range(1.0, vc2Goes.y)) - FLT_TICK, vc2Goes.y)
 	var objFront: TrafficCar = dicRows[vc2iRow][0]
 	if dicGoes[vc2iRow] > 0.0 or objFront.fltHurt > 0.0 or objFront.bolKnocked or _dicOthers.has(vc2iRow):
@@ -178,9 +178,9 @@ static func _is_hidden(vc2At: Vector2, nodTraffic: CityTraffic) -> bool:
 
 ## New cars where the jammed roads near you have gaps, out of sight.
 func _fill(nodTraffic: CityTraffic) -> void:
-	var resNews: NewsSettings = nodTraffic.nodNews.resSettings
-	var intMost: int = roundi(float(resNews.intJamCars) * nodTraffic.amount())
-	if intCars >= intMost or NewsRoads.current().arrJams.is_empty():
+	var nodNews: StreetEvents = nodTraffic.nodNews
+	var intMost: int = roundi(float(nodNews.jam_cars()) * nodTraffic.amount())
+	if intCars >= intMost or RoadState.current().arrJams.is_empty():
 		return
 	var vc2Camera: Vector2 = nodTraffic.camera_at()
 	# The nearest roads first: [metres away, Edge].
@@ -198,7 +198,7 @@ func _fill(nodTraffic: CityTraffic) -> void:
 	var intNew: int = 0
 	for arrOne: Array in arrNear:
 		var objEdge: TrafficGraph.Edge = nodTraffic.objGraph.arrEdges[arrOne[1]]
-		var pckRows: PackedFloat32Array = rows(objEdge, resNews.fltJamWide)
+		var pckRows: PackedFloat32Array = rows(objEdge, nodNews.jam_wide())
 		for intRow: int in range(pckRows.size()):
 			intNew += _fill_row(Vector2i(arrOne[1], intRow), pckRows[intRow], objEdge, nodTraffic, mini(INT_NEW - intNew, intMost - intCars))
 			if intNew >= INT_NEW or intCars >= intMost:
@@ -269,8 +269,8 @@ func _put_on(objCar: TrafficCar, vc2iRow: Vector2i, fltSide: float, objEdge: Tra
 		if absf(objEdge.pckLanes[intI] - fltSide) < absf(objEdge.pckLanes[objCar.intLane] - fltSide):
 			objCar.intLane = intI
 	objCar.put_on(nodTraffic.objGraph, vc2iRow.x, fltS, fltSide)
-	if TrafficModels.has_recipe(objCar.intKind):
-		objCar.intStripes = TrafficModels.stripes_of(objCar.intKind, nodTraffic.objGraph.fltBaseX + objCar.vc2At.x, nodTraffic.objGraph.fltBaseZ + objCar.vc2At.y)
+	if TrafficFleet.objNow.has_stripes(objCar.intKind):
+		objCar.intStripes = TrafficFleet.objNow.stripes_of(objCar.intKind, nodTraffic.objGraph.fltBaseX + objCar.vc2At.x, nodTraffic.objGraph.fltBaseZ + objCar.vc2At.y)
 	objCar.fltSideTo = fltSide
 	objCar.fltThink = randf() * CityTraffic.FLT_THINK
 	nodTraffic.arrCars.append(objCar)
@@ -290,11 +290,11 @@ static func rows(objEdge: TrafficGraph.Edge, fltWide: float) -> PackedFloat32Arr
 ## On a jammed road the ordinary cars keep to the rows as well, or they'd stand in two of them.
 func keep_to_row(objCar: TrafficCar, nodTraffic: CityTraffic) -> void:
 	if not objCar.bolTurning and objCar.objPath.bolJam and objCar.fltAtStop <= 0.0:
-		objCar.fltSideTo = rows(objCar.objPath, nodTraffic.nodNews.resSettings.fltJamWide)[_nearest_row(objCar.objPath, objCar.fltSide, nodTraffic)]
+		objCar.fltSideTo = rows(objCar.objPath, nodTraffic.nodNews.jam_wide())[_nearest_row(objCar.objPath, objCar.fltSide, nodTraffic)]
 
 
 static func _nearest_row(objEdge: TrafficGraph.Edge, fltSide: float, nodTraffic: CityTraffic) -> int:
-	var pckRows: PackedFloat32Array = rows(objEdge, nodTraffic.nodNews.resSettings.fltJamWide)
+	var pckRows: PackedFloat32Array = rows(objEdge, nodTraffic.nodNews.jam_wide())
 	var intBest: int = 0
 	for intI: int in range(pckRows.size()):
 		if absf(pckRows[intI] - fltSide) < absf(pckRows[intBest] - fltSide):

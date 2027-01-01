@@ -199,7 +199,7 @@ func _show_samples() -> void:
 	objEvent.strPlace = STR_SAMPLE_PLACE
 	objEvent.intFaction = CityFactions.Faction.ELVES
 	objEvent.intRival = CityFactions.ARR_RIVALS[CityFactions.Faction.ELVES]
-	var objClosure: NewsClosure = NewsClosure.new()
+	var objClosure: RoadClosure = RoadClosure.new()
 	objClosure.strRoad = "Rune Bridge"
 	objEvent.arrClosures.append(objClosure)
 	nodNewsCard.visible = resMission.intComes == Mission.Comes.NEWS or resMission.strBanner != ""
@@ -306,7 +306,7 @@ static func _new_one(intWhich: int) -> Mission:
 		resNew.fltMinutes = 6.0
 		resNew.fltCaused = 2.0
 		resNew.fltVehicleDamage = 0.5
-		resNew.intLend = CityPlayer.Mode.BIG_VAN
+		resNew.intLend = Rides.Mode.BIG_VAN
 		resNew.strAsk = "{place} is too quiet. Take our van and wake it up."
 	elif intWhich == 4:
 		resNew.intComes = Mission.Comes.SHIFT

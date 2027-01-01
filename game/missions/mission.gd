@@ -93,7 +93,7 @@ const FLT_LUCK: float = 0.3
 @export_range(1.0, 40.0, 0.1) var fltPace: float = 6.7
 @export_range(0.0, 120.0, 1.0) var fltEach: float = 0.0
 @export_range(0.0, 600.0, 1.0) var fltExtra: float = 81.0
-## The vehicle lent to you for it (CityPlayer.Mode), or CityPlayer.Mode.LENT with strLend one from the vehicle editor (its file).
+## The vehicle lent to you for it (Rides.Mode), or Rides.Mode.LENT with strLend one from the vehicle editor (its file).
 @export var intLend: int = INT_NO_VEHICLE
 @export var strLend: String = ""
 ## It only counts on the vehicle that is lent.
@@ -116,7 +116,7 @@ const FLT_LUCK: float = 0.3
 @export var bolLikeStops: bool = false
 ## This much more standing with whoever asked.
 @export_range(0, 50) var intStanding: int = 0
-## A trinket (Trinket.strId), and a vehicle to keep (CityPlayer.Mode). With either, it stops coming once you have them.
+## A trinket (Trinket.strId), and a vehicle to keep (Rides.Mode). With either, it stops coming once you have them.
 @export var strTrinket: String = ""
 @export var intKeep: int = INT_NO_VEHICLE
 ## How likely it is that you get that vehicle: 1 is always. Every time you don't, it is likelier the next time (keep_chance).
@@ -189,15 +189,15 @@ func is_weather(intKind: int) -> bool:
 
 ## The vehicle that is lent, in words.
 func lent_name() -> String:
-	if intLend != CityPlayer.Mode.LENT:
-		return CityPlayer.STR_NAMES[intLend] if lends() else ""
+	if intLend != Rides.Mode.LENT:
+		return Rides.STR_NAMES[intLend] if lends() else ""
 	var resRecipe: VehicleRecipe = lent_recipe()
 	return resRecipe.strName if resRecipe != null else "vehicle"
 
 
 ## The recipe from the vehicle editor that is lent, or null.
 func lent_recipe() -> VehicleRecipe:
-	return load(strLend) as VehicleRecipe if intLend == CityPlayer.Mode.LENT and ResourceLoader.exists(strLend) else null
+	return load(strLend) as VehicleRecipe if intLend == Rides.Mode.LENT and ResourceLoader.exists(strLend) else null
 
 
 ## The units the lent vehicle has room for with this box; 0 if it lends none.
@@ -260,7 +260,7 @@ func reward_text(bolNamed: bool, intMisses: int = 0) -> String:
 		arrOut.append("the trinket %s" % strTrinket if bolNamed else "something odd")
 	if intKeep != INT_NO_VEHICLE:
 		var fltChance: float = keep_chance(intMisses)
-		arrOut.append("the %s to keep" % CityPlayer.name_of(intKeep) if fltChance >= 1.0 else "a chance of the %s to keep (%.0f%%)" % [CityPlayer.name_of(intKeep), fltChance * 100.0])
+		arrOut.append("the %s to keep" % Rides.name_of(intKeep) if fltChance >= 1.0 else "a chance of the %s to keep (%.0f%%)" % [Rides.name_of(intKeep), fltChance * 100.0])
 	if bolOpensDesert:
 		arrOut.append("%s, a new place to start your shifts" % ShiftBases.STR_NAMES[ShiftBases.Base.DESERT])
 	return ", ".join(arrOut) if not arrOut.is_empty() else "their thanks"

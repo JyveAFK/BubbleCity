@@ -340,7 +340,7 @@ func _draw_names(trnMap: Transform2D, rctSeen: Rect2) -> void:
 ## other where they stand together.
 func _draw_vehicles(trnMap: Transform2D, rctSeen: Rect2, vc2You: Vector2) -> void:
 	var arrNamed: Array[Vector2] = []
-	for intI: int in CityPlayer.vehicles():
+	for intI: int in Rides.vehicles():
 		if not nodPlayer.arrPlaced[intI] or intI == nodPlayer.intMode:
 			continue
 		var vc3At: Vector3 = nodPlayer._body(intI).global_position
@@ -356,7 +356,7 @@ func _draw_vehicles(trnMap: Transform2D, rctSeen: Rect2, vc2You: Vector2) -> voi
 			if absf(vc2Other.x - vc2Name.x) < 80.0 and absf(vc2Other.y - vc2Name.y) < 16.0:
 				vc2Name.y = vc2Other.y + 16.0
 		arrNamed.append(vc2Name)
-		_draw_label(vc2Name, CityPlayer.title_of(intI), 14, Ui.COL_ACCENT)
+		_draw_label(vc2Name, Rides.title_of(intI), 14, Ui.COL_ACCENT)
 
 
 ## Text with a dark edge, to be read over the streets.

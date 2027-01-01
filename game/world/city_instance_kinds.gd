@@ -12,7 +12,7 @@ extends RefCounted
 ##
 ## To add a kind: a name constant, a mesh in _make(), a line in RANGES (and BUILDING if it
 ## wants the building material), then CityMeshBuilder.instance(NAME, ...) where it is meshed.
-## To let yours take its place, add it to OWN_IDS, and a ModelSlot to game/models/model_showroom.tscn.
+## To let yours take its place, add it to OWN_IDS, and a ModelSlot to game/showroom/model_showroom.tscn.
 
 ## A highway lamp on the parapet: pole up from the origin, head leaning out towards +x.
 const HIGHWAY_LAMP: String = "highway_lamp"
@@ -62,7 +62,7 @@ static var dicOwn: Dictionary[String, bool] = {}
 ## The shared mesh of a kind (made on first use; main thread).
 static func mesh_for(strKind: String) -> ArrayMesh:
 	if not dicMeshes.has(strKind) and OWN_IDS.has(strKind):
-		var mshOwn: ArrayMesh = OwnModels.mesh(OWN_IDS[strKind])
+		var mshOwn: ArrayMesh = OwnMeshes.mesh(OWN_IDS[strKind])
 		if mshOwn != null:
 			dicMeshes[strKind] = mshOwn
 			dicOwn[strKind] = true

@@ -1,5 +1,5 @@
 class_name WreckSettings
-extends Resource
+extends WreckRules
 ## Wrecking things, in a mission in which you flatten what you hit (Mission.crushes): what each costs, for a damage bill (Mission.Job.WRECK),
 ## and which cars can be crushed at all. The values in use are in game/missions/wreck_settings.tres: open it in the Inspector to change them.
 
@@ -14,10 +14,6 @@ const STR_PATH: String = "res://game/missions/wreck_settings.tres"
 @export_range(0, 1000) var intDent: int = 50
 ## Only cars up to this weight are crushed, kilograms: buses and big trucks are not.
 @export_range(500.0, 20000.0, 100.0) var fltHeaviest: float = 4000.0
-## A crushed car lies in the road this long before it is towed away, seconds.
-@export_range(5.0, 120.0, 1.0) var fltLies: float = 30.0
-## Going over a car takes this share of your speed.
-@export_range(0.0, 1.0, 0.01) var fltSlows: float = 0.12
 
 static var resShared: WreckSettings = null
 
@@ -32,9 +28,8 @@ static func load_shared() -> WreckSettings:
 
 ## What one of the things on the streets costs (StreetKinds).
 func of_thing(strKind: String) -> int:
-	var varCar: Variant = StreetKinds.PARKED.find_key(strKind)
-	if varCar != null:
-		return of_car(int(varCar))
+	if StreetKinds.ARR_PARKED.has(strKind):
+		return of_car(PizzaTraffic.DIC_PARKED[strKind])
 	return dicThings.get(strKind, intThing)
 
 
@@ -45,3 +40,11 @@ func of_car(intKind: int) -> int:
 
 func can_crush(intKind: int) -> bool:
 	return TrafficModels.weight_of(intKind) <= fltHeaviest
+
+
+func is_wrecking() -> bool:
+	return MissionRunner.is_wrecking()
+
+
+func caused_times() -> float:
+	return MissionRunner.caused_times()

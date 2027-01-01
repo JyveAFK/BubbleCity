@@ -5,7 +5,7 @@ render_mode cull_disabled;
 // it from above as well as from the side. After NoisyTerrain's tree_impostor.gdshader.
 
 #include "city_tree_fade.gdshaderinc"
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 #include "tree_impostor.gdshaderinc"
 
 uniform float leaf_glow = 0.06; // The model's vertex-colour glow, so cards match at night.

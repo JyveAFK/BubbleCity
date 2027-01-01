@@ -1,6 +1,6 @@
 class_name AirDraw
 extends Node3D
-## Draws the craft in the air (AirTraffic): a few designs of each kind, made up by FlyerMaker, one MultiMesh for each, in the cars'
+## Draws the craft in the air (AirTraffic): a few designs of each kind, from the SkyFleet, one MultiMesh for each, in the cars'
 ## material. The nearest are solid, so you bump into them in the microlight.
 
 const INT_MOST: int = 24
@@ -29,7 +29,7 @@ const FLT_SWAY: float = 0.7
 class Design:
 	extends RefCounted
 	var intKind: int = 0
-	var resRecipe: VehicleRecipe
+	var objCraft: SkyCraft
 	var mmsAll: MultiMesh
 	var intShown: int = 0
 	## Its width with fans and blades, its height and its length, metres.
@@ -70,14 +70,14 @@ func setup(nodAirIn: AirTraffic, matCarIn: ShaderMaterial) -> void:
 	mmsSpill = _add_copies("Hatchlight", mshSpill)
 	for intKind: int in range(nodAir.resSettings.arrKinds.size()):
 		var resKind: AirKind = nodAir.resSettings.arrKinds[intKind]
-		for intI: int in range(resKind.intDesignsLight if GameSettings.is_light() else resKind.intDesigns):
+		for intI: int in range(resKind.intDesignsLight if ViewOptions.is_light() else resKind.intDesigns):
 			arrTodo.append(Vector2i(intKind, intI))
 	# One of each kind first, so none has to wait for another's last design.
 	arrTodo.sort_custom(func(vc2iA: Vector2i, vc2iB: Vector2i) -> bool: return vc2iA.y * 100 + vc2iA.x < vc2iB.y * 100 + vc2iB.x)
 	for intI: int in range(INT_BODIES):
 		var nodBody: AnimatableBody3D = AnimatableBody3D.new()
 		nodBody.name = "Solid%d" % intI
-		nodBody.collision_layer = TrafficDraw.INT_LAYER
+		nodBody.collision_layer = CarLook.INT_LAYER
 		nodBody.collision_mask = 0
 		nodBody.sync_to_physics = false
 		var nodShape: CollisionShape3D = CollisionShape3D.new()
@@ -99,68 +99,57 @@ func make_next() -> bool:
 	var resKind: AirKind = nodAir.resSettings.arrKinds[vc2iNext.x]
 	var objNew: Design = Design.new()
 	objNew.intKind = vc2iNext.x
-	objNew.resRecipe = FlyerMaker.make(resKind.intRole, nodAir.intSeed * 100 + vc2iNext.y)
-	objNew.vc3Size = VehicleKit.measure(objNew.resRecipe)
-	var arrAll: Array[ArrayMesh] = [_whole(objNew), _lamps(objNew.resRecipe)]
-	var dicMounts: Dictionary[String, Transform3D] = VehicleKit.mounts(objNew.resRecipe.strBody)
+	objNew.objCraft = SkyFleet.objNow.craft(resKind.intRole, nodAir.intSeed * 100 + vc2iNext.y)
+	objNew.vc3Size = objNew.objCraft.vc3Size
+	var arrAll: Array[ArrayMesh] = [_whole(objNew, resKind.intRole), _lamps(objNew.objCraft)]
+	var dicMounts: Dictionary[String, Transform3D] = objNew.objCraft.dicMounts
 	if dicMounts.has("Rider"):
-		arrAll.append(_rider(dicMounts, objNew.resRecipe.fltLift))
-	var mshCraft: ArrayMesh = VehicleKit.joined(arrAll)
+		arrAll.append(_rider(dicMounts, objNew.objCraft.fltLift))
+	var mshCraft: ArrayMesh = OwnMeshes.joined(arrAll)
 	if dicMounts.has("Main") and resKind.intRoute == AirKind.Route.STRAIGHT:
-		objNew.vc3Engine = Vector3(0.0, dicMounts["Main"].origin.y + objNew.resRecipe.fltLift, objNew.vc3Size.z * 0.5 - 0.1)
-	_find_lights(objNew, dicMounts)
-	objNew.mmsAll = _add_copies(objNew.resRecipe.strName.to_pascal_case(), mshCraft)
+		objNew.vc3Engine = Vector3(0.0, dicMounts["Main"].origin.y + objNew.objCraft.fltLift, objNew.vc3Size.z * 0.5 - 0.1)
+	objNew.bolBeacons = objNew.objCraft.bolBeacons
+	objNew.vc3Lamp = objNew.objCraft.vc3Lamp
+	objNew.mmsAll = _add_copies(objNew.objCraft.strName.to_pascal_case(), mshCraft)
 	arrDesigns.append(objNew)
 	return true
 
 
 ## The craft as one mesh. An ambulance's hatch is one of its own, with a lit cabin behind it.
-func _whole(objDesign: Design) -> ArrayMesh:
-	if objDesign.resRecipe.intRole != FlyerRoles.Role.AMBULANCE:
-		return VehicleKit.mesh(objDesign.resRecipe, matCar)
+func _whole(objDesign: Design, intRole: FlyerRoles.Role) -> ArrayMesh:
+	if intRole != FlyerRoles.Role.AMBULANCE:
+		return objDesign.objCraft.mesh(matCar)
 	var arrAll: Array[ArrayMesh] = []
-	for arrPiece: Array in VehicleKit.pieces(objDesign.resRecipe, matCar):
-		if arrPiece[0] < 0 or objDesign.resRecipe.arrFittings[arrPiece[0]].strMount != "Hatch":
-			arrAll.append(VehicleKit.moved(arrPiece[1], arrPiece[2]))
+	for arrPiece: Array in objDesign.objCraft.pieces(matCar):
+		if not arrPiece[2]:
+			arrAll.append(OwnMeshes.moved(arrPiece[0], arrPiece[1]))
 			continue
-		var trnAt: Transform3D = arrPiece[2]
-		var aabbDoor: AABB = Transform3D(trnAt.basis, Vector3.ZERO) * (arrPiece[1] as ArrayMesh).get_aabb()
+		var trnAt: Transform3D = arrPiece[1]
+		var aabbDoor: AABB = Transform3D(trnAt.basis, Vector3.ZERO) * (arrPiece[0] as ArrayMesh).get_aabb()
 		var vc3Hinge: Vector3 = Vector3(0.0, aabbDoor.end.y, aabbDoor.position.z)
 		objDesign.vc3Hinge = trnAt.origin + vc3Hinge
-		objDesign.mmsHatch = _add_copies("Hatch", VehicleKit.moved(arrPiece[1], Transform3D(trnAt.basis, -vc3Hinge)))
+		objDesign.mmsHatch = _add_copies("Hatch", OwnMeshes.moved(arrPiece[0], Transform3D(trnAt.basis, -vc3Hinge)))
 		# Shut, it hides all of the cabin.
 		var vc2Half: Vector2 = Vector2(aabbDoor.size.x, aabbDoor.size.y) * 0.5
 		var objTool: SurfaceTool = SurfaceTool.new()
 		objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		objTool.set_smooth_group(-1)
 		var vc3In: Vector3 = trnAt.origin + Vector3(0.0, 0.0, aabbDoor.position.z)
-		KitParts.box(objTool, vc3In, Vector3(vc2Half.x * 1.8, vc2Half.y * 1.8, 0.04), COL_INSIDE, TrafficModels.Part.INSIDE)
+		Shapes.box(objTool, vc3In, Vector3(vc2Half.x * 1.8, vc2Half.y * 1.8, 0.04), COL_INSIDE, Shapes.Part.INSIDE)
 		# A stretcher, seen from its end, and a cupboard on each side.
-		KitParts.box(objTool, vc3In + Vector3(0.0, -vc2Half.y * 0.35, 0.02), Vector3(vc2Half.x * 0.75, 0.1, 0.03), COL_HELMET)
-		KitParts.box(objTool, vc3In + Vector3(0.0, -vc2Half.y * 0.65, 0.02), Vector3(vc2Half.x * 0.5, vc2Half.y * 0.45, 0.02), COL_TROUSERS)
+		Shapes.box(objTool, vc3In + Vector3(0.0, -vc2Half.y * 0.35, 0.02), Vector3(vc2Half.x * 0.75, 0.1, 0.03), COL_HELMET)
+		Shapes.box(objTool, vc3In + Vector3(0.0, -vc2Half.y * 0.65, 0.02), Vector3(vc2Half.x * 0.5, vc2Half.y * 0.45, 0.02), COL_TROUSERS)
 		for fltSide: float in [-1.0, 1.0]:
-			KitParts.box(objTool, vc3In + Vector3(fltSide * vc2Half.x * 0.72, 0.0, 0.02), Vector3(vc2Half.x * 0.3, vc2Half.y * 1.7, 0.03), COL_JACKET)
+			Shapes.box(objTool, vc3In + Vector3(fltSide * vc2Half.x * 0.72, 0.0, 0.02), Vector3(vc2Half.x * 0.3, vc2Half.y * 1.7, 0.03), COL_JACKET)
 		objTool.generate_normals()
 		var mshCabin: ArrayMesh = objTool.commit()
 		mshCabin.surface_set_material(0, matCar)
 		arrAll.append(mshCabin)
-	return VehicleKit.joined(arrAll)
-
-
-## Where its searchlight is, and whether it has beacons.
-func _find_lights(objDesign: Design, dicMounts: Dictionary[String, Transform3D]) -> void:
-	for resFitting: KitFitting in objDesign.resRecipe.arrFittings:
-		if resFitting.strPart.begins_with("beacons"):
-			objDesign.bolBeacons = true
-		elif resFitting.strPart == "searchlight" and FlyerRoles.is_armed(objDesign.resRecipe.intRole):
-			var arrSpots: Array[Transform3D] = VehicleKit.places(resFitting, VehicleKit.spots(dicMounts, resFitting.strMount))
-			if not arrSpots.is_empty():
-				# The lamp hangs under its mount and looks out in front.
-				objDesign.vc3Lamp = arrSpots[0] * Vector3(0.0, -0.46, -0.2) + Vector3(0.0, objDesign.resRecipe.fltLift, 0.0)
+	return OwnMeshes.joined(arrAll)
 
 
 func _add_copies(strName: String, mshOf: Mesh) -> MultiMesh:
-	var mmsOut: MultiMesh = TrafficDraw.make_copies(mshOf, INT_MOST)
+	var mmsOut: MultiMesh = CarLook.make_copies(mshOf, INT_MOST)
 	mmsOut.visible_instance_count = 0
 	mmsOut.custom_aabb = AABB(Vector3(-4000.0, -400.0, -4000.0), Vector3(8000.0, 3000.0, 8000.0))
 	var nodCopies: MultiMeshInstance3D = MultiMeshInstance3D.new()
@@ -183,25 +172,25 @@ func designs_of(intKind: int) -> Array[int]:
 
 ## Lamps for the night, on the hull: a steady one on each side, red on the left and green on the right as on aircraft, and one on its back and
 ## one under it that flash (show_craft).
-func _lamps(resRecipe: VehicleRecipe) -> ArrayMesh:
-	var aabbHull: AABB = VehicleKit.part(VehicleKit.STR_BODY + resRecipe.strBody, null).get_aabb()
-	var vc3Mid: Vector3 = aabbHull.get_center() + Vector3(0.0, resRecipe.fltLift, 0.0)
+func _lamps(objCraft: SkyCraft) -> ArrayMesh:
+	var aabbHull: AABB = objCraft.aabbHull
+	var vc3Mid: Vector3 = aabbHull.get_center() + Vector3(0.0, objCraft.fltLift, 0.0)
 	var fltSize: float = clampf(aabbHull.size.z * 0.035, 0.12, 0.42)
 	var objTool: SurfaceTool = SurfaceTool.new()
 	objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	objTool.set_smooth_group(-1)
 	for fltSide: float in [-1.0, 1.0]:
-		KitParts.box(objTool, vc3Mid + Vector3(fltSide * aabbHull.size.x * 0.5, 0.0, 0.0), Vector3(fltSize, fltSize, fltSize * 1.6),
-			COL_LEFT if fltSide < 0.0 else COL_RIGHT, TrafficModels.Part.UNDERGLOW)
-		KitParts.box(objTool, vc3Mid + Vector3(0.0, fltSide * aabbHull.size.y * 0.5, aabbHull.size.z * 0.12), Vector3(fltSize * 1.3, fltSize, fltSize * 1.3),
-			TrafficModels.COL_TAIL, TrafficModels.Part.TAIL)
+		Shapes.box(objTool, vc3Mid + Vector3(fltSide * aabbHull.size.x * 0.5, 0.0, 0.0), Vector3(fltSize, fltSize, fltSize * 1.6),
+			COL_LEFT if fltSide < 0.0 else COL_RIGHT, Shapes.Part.UNDERGLOW)
+		Shapes.box(objTool, vc3Mid + Vector3(0.0, fltSide * aabbHull.size.y * 0.5, aabbHull.size.z * 0.12), Vector3(fltSize * 1.3, fltSize, fltSize * 1.3),
+			Shapes.COL_TAIL, Shapes.Part.TAIL)
 	objTool.generate_normals()
 	var mshOut: ArrayMesh = objTool.commit()
 	mshOut.surface_set_material(0, matCar)
 	return mshOut
 
 
-## A courier sits low on the bike in a helmet, as PlayerModels' rider does. In the car's material, so it is part of the craft.
+## A courier sits low on the bike in a helmet, as anybody on a bike does. In the car's material, so it is part of the craft.
 func _rider(dicMounts: Dictionary[String, Transform3D], fltLift: float) -> ArrayMesh:
 	var objTool: SurfaceTool = SurfaceTool.new()
 	objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -210,16 +199,16 @@ func _rider(dicMounts: Dictionary[String, Transform3D], fltLift: float) -> Array
 	var vc3Hand: Vector3 = dicMounts["Hands_R"].origin if dicMounts.has("Hands_R") else vc3Seat + Vector3(0.28, 0.15, -0.65)
 	var fltFeet: float = dicMounts["Feet"].origin.y if dicMounts.has("Feet") else vc3Seat.y - 0.55
 	var vc3Neck: Vector3 = vc3Seat + Vector3(0.0, 0.46, -0.36)
-	KitParts.bar(objTool, vc3Seat, vc3Neck, 0.3, COL_JACKET)
-	KitParts.box(objTool, vc3Neck + Vector3(0.0, 0.16, -0.08), Vector3(0.24, 0.27, 0.3), COL_HELMET)
-	KitParts.box(objTool, vc3Neck + Vector3(0.0, 0.17, -0.235), Vector3(0.2, 0.1, 0.02), COL_TROUSERS)
+	Shapes.bar(objTool, vc3Seat, vc3Neck, 0.3, COL_JACKET)
+	Shapes.box(objTool, vc3Neck + Vector3(0.0, 0.16, -0.08), Vector3(0.24, 0.27, 0.3), COL_HELMET)
+	Shapes.box(objTool, vc3Neck + Vector3(0.0, 0.17, -0.235), Vector3(0.2, 0.1, 0.02), COL_TROUSERS)
 	for fltSide: float in [-1.0, 1.0]:
-		KitParts.bar(objTool, vc3Neck + Vector3(fltSide * 0.2, -0.06, 0.0), vc3Hand * Vector3(fltSide, 1.0, 1.0), 0.1, COL_JACKET)
+		Shapes.bar(objTool, vc3Neck + Vector3(fltSide * 0.2, -0.06, 0.0), vc3Hand * Vector3(fltSide, 1.0, 1.0), 0.1, COL_JACKET)
 		var vc3Knee: Vector3 = vc3Seat + Vector3(fltSide * 0.2, -0.1, -0.42)
-		KitParts.bar(objTool, vc3Seat + Vector3(fltSide * 0.1, 0.0, 0.0), vc3Knee, 0.15, COL_TROUSERS)
-		KitParts.bar(objTool, vc3Knee, Vector3(fltSide * 0.2, fltFeet, vc3Seat.z - 0.15), 0.12, COL_TROUSERS)
+		Shapes.bar(objTool, vc3Seat + Vector3(fltSide * 0.1, 0.0, 0.0), vc3Knee, 0.15, COL_TROUSERS)
+		Shapes.bar(objTool, vc3Knee, Vector3(fltSide * 0.2, fltFeet, vc3Seat.z - 0.15), 0.12, COL_TROUSERS)
 	objTool.generate_normals()
-	var mshOut: ArrayMesh = VehicleKit.moved(objTool.commit(), Transform3D(Basis.IDENTITY, Vector3(0.0, fltLift, 0.0)))
+	var mshOut: ArrayMesh = OwnMeshes.moved(objTool.commit(), Transform3D(Basis.IDENTITY, Vector3(0.0, fltLift, 0.0)))
 	mshOut.surface_set_material(0, matCar)
 	return mshOut
 
@@ -232,7 +221,7 @@ func _trail() -> ArrayMesh:
 	for intI: int in range(4):
 		var vc3A: Vector3 = Basis(Vector3.BACK, TAU * float(intI) / 4.0) * Vector3(0.15, 0.0, 0.0)
 		var vc3B: Vector3 = Basis(Vector3.BACK, TAU * float(intI + 1) / 4.0) * Vector3(0.15, 0.0, 0.0)
-		KitBodies.flat(objTool, [vc3A, vc3B, Vector3(0.0, 0.0, 1.0)], vc3A + vc3B, COL_TRAIL, TrafficModels.Part.UNDERGLOW)
+		Shapes.flat(objTool, [vc3A, vc3B, Vector3(0.0, 0.0, 1.0)], vc3A + vc3B, COL_TRAIL, Shapes.Part.UNDERGLOW)
 	objTool.generate_normals()
 	var mshOut: ArrayMesh = objTool.commit()
 	mshOut.surface_set_material(0, matCar)

@@ -39,8 +39,7 @@ const FLT_CAR_STEP: float = 6.1
 const FLT_CAR_LEAN: float = 0.085
 ## How often a house's car is at home.
 const FLT_AT_HOME: float = 0.9
-const ARR_CARS: Array[int] = [TrafficModels.Kind.SALOON, TrafficModels.Kind.HATCHBACK, TrafficModels.Kind.SALOON, TrafficModels.Kind.VAN,
-	TrafficModels.Kind.HATCHBACK, TrafficModels.Kind.SPORTS]
+const ARR_CARS: Array[String] = ["parked_saloon", "parked_hatchback", "parked_saloon", "parked_van", "parked_hatchback", "parked_sports_car"]
 ## How often a side of a block has the pavement dug up.
 const FLT_ROADWORKS: float = 0.045
 const FLT_MANHOLES: float = 50.0
@@ -51,7 +50,7 @@ const FLT_GAP_THIN: float = 1.1
 const FLT_LOOK: float = 7.0
 ## The police station's car stands this far in from the kerb, its middle: inside the lamps and the signs.
 const FLT_PATROL: float = 2.0
-## The paint of the traffic's police cars (CityTraffic), in TrafficModels.ARR_PAINT.
+## The paint of the traffic's police cars (CityTraffic), in CarLook.ARR_PAINT.
 const INT_POLICE_PAINT: int = 1
 ## Storeys, for what hangs on walls: the first one up, and from one to the next, metres.
 const FLT_FIRST_FLOOR: float = 3.4
@@ -261,9 +260,9 @@ static func _parked(objPlot: StreetPlot, vc2A: Vector2, vc2D: Vector2, vc2N: Vec
 				break
 			if not objPlot.is_free(vc2At + vc2D * 1.4, 1.35) or not objPlot.is_free(vc2At - vc2D * 1.4, 1.35):
 				continue
-			var intPaint: int = rngRoll.randi() % TrafficModels.ARR_PAINT.size()
-			objPlot.put_leaning(StreetKinds.PARKED[ARR_CARS[rngRoll.randi() % ARR_CARS.size()]], vc2At, CityBlockout.Y_SLAB * 0.5, vc2Way,
-				FLT_CAR_LEAN * fltHand, TrafficModels.ARR_PAINT[intPaint].srgb_to_linear())
+			var intPaint: int = rngRoll.randi() % CarLook.ARR_PAINT.size()
+			objPlot.put_leaning(ARR_CARS[rngRoll.randi() % ARR_CARS.size()], vc2At, CityBlockout.Y_SLAB * 0.5, vc2Way,
+				FLT_CAR_LEAN * fltHand, CarLook.ARR_PAINT[intPaint].srgb_to_linear())
 			objPlot.take(vc2At + vc2D * 1.4, 1.35)
 			objPlot.take(vc2At - vc2D * 1.4, 1.35)
 		fltS += FLT_CAR_STEP * 1.5
@@ -293,9 +292,9 @@ static func _drives(objPlot: StreetPlot) -> void:
 			var vc2At: Vector2 = objHome.spot(fltMid, fltIn)
 			if not objPlot.is_free(vc2At + objHome.vc2Back * 1.4, 1.1) or not objPlot.is_free(vc2At - objHome.vc2Back * 1.4, 1.1):
 				continue
-			var intPaint: int = objPlot.rngRoll.randi() % TrafficModels.ARR_PAINT.size()
-			objPlot.put_leaning(StreetKinds.PARKED[ARR_CARS[objPlot.rngRoll.randi() % ARR_CARS.size()]], vc2At, CityHomesMesh.Y_DRIVE,
-				objHome.vc2Back * (1.0 if objPlot.rngRoll.randf() < 0.7 else -1.0), 0.0, TrafficModels.ARR_PAINT[intPaint].srgb_to_linear())
+			var intPaint: int = objPlot.rngRoll.randi() % CarLook.ARR_PAINT.size()
+			objPlot.put_leaning(ARR_CARS[objPlot.rngRoll.randi() % ARR_CARS.size()], vc2At, CityHomesMesh.Y_DRIVE,
+				objHome.vc2Back * (1.0 if objPlot.rngRoll.randf() < 0.7 else -1.0), 0.0, CarLook.ARR_PAINT[intPaint].srgb_to_linear())
 
 
 ## A hole in the pavement between two barriers, cones along the kerb beside it, and the sign for whoever
@@ -419,7 +418,7 @@ static func _patrol_car(objPlot: StreetPlot, objShop: CityKiosks.Shop) -> void:
 		var vc2At: Vector2 = objShop.before(fltAside, objShop.fltKerb - FLT_PATROL)
 		if absf(fltAside) + 1.0 > objShop.front() * 0.5 or not objPlot.is_free(vc2At + vc2Along * 1.4, 1.1) or not objPlot.is_free(vc2At - vc2Along * 1.4, 1.1):
 			continue
-		objPlot.put(StreetKinds.PARKED[TrafficModels.Kind.POLICE], vc2At, CityBlockout.Y_SLAB, vc2Along * fltFirst, TrafficModels.ARR_PAINT[INT_POLICE_PAINT].srgb_to_linear())
+		objPlot.put(StreetKinds.PARKED_POLICE, vc2At, CityBlockout.Y_SLAB, vc2Along * fltFirst, CarLook.ARR_PAINT[INT_POLICE_PAINT].srgb_to_linear())
 		objPlot.take(vc2At + vc2Along * 1.4, 1.2)
 		objPlot.take(vc2At - vc2Along * 1.4, 1.2)
 		return

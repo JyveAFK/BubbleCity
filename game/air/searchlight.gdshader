@@ -4,7 +4,7 @@ render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabl
 // patch of light under the hatch. What a searchlight falls on: searchlight_lit.gdshader. COLOR.r is how bright it is there; UV.x is 1 on a beam, which is soft towards its edges as seen from here.
 // The instance's custom data: its colour, and how much of it there is.
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 uniform float strength = 1.0;
 // Gone from this far away, metres, as the city is in its fog.

@@ -1,5 +1,5 @@
 class_name KitBodies
-extends RefCounted
+extends Shapes
 ## The bodies of the vehicle kit (VehicleKit), made in code: an eighties coupe, a lifted 4WD van, a low fastback,
 ## a boxy two-door, a wagon, a big van, a wedge of a race car, and a hearse. The futuristic ones are in KitCyber. Each also says where the other parts go: its mounts.
 ##
@@ -7,7 +7,6 @@ extends RefCounted
 ## [z, bottom, top, half its width at the bottom, half its width at the top], metres. Facing -Z, origin on the
 ## ground. In the mesh UV.y is where stripes go (1 the sides, 2 the top) and UV2 the spot there, for car_stripes.gdshaderinc.
 
-const INT_ROUND: int = 10
 const COL_WARM: Color = Color(1.0, 0.5, 0.14)
 
 ## What makes each. hull, cabin: the stations. pillars: from and to along the cabin where its sides are painted, not
@@ -269,27 +268,3 @@ static func _face(objTool: SurfaceTool, arrPoints: Array[Vector3], vc3Out: Vecto
 			objTool.set_uv(Vector2(float(TrafficModels.Part.FIXED if intPaint == 0 else TrafficModels.Part.PAINT), float(intPaint % 3)))
 			objTool.set_uv2(Vector2((vc3P.z - arrSpan[0]) / arrSpan[1], vc3P.x if intPaint == 2 else (vc3P.y - arrSpan[2]) / (arrSpan[3] - arrSpan[2])))
 			objTool.add_vertex(vc3P)
-
-
-## A flat round thing facing out to one side.
-static func disc(objTool: SurfaceTool, vc3At: Vector3, fltR: float, fltSide: float, colIn: Color) -> void:
-	var arrRound: Array[Vector3] = []
-	for intK: int in range(INT_ROUND):
-		var fltTurn: float = TAU * (float(intK) + 0.5) / float(INT_ROUND)
-		arrRound.append(vc3At + Vector3(0.0, sin(fltTurn), cos(fltTurn)) * fltR)
-	fan(objTool, arrRound, fltSide, colIn)
-
-
-static func fan(objTool: SurfaceTool, arrRound: Array[Vector3], fltSide: float, colIn: Color) -> void:
-	objTool.set_uv2(Vector2.ZERO)
-	for intK: int in range(1, arrRound.size() - 1):
-		flat(objTool, [arrRound[0], arrRound[intK], arrRound[intK + 1]], Vector3(fltSide, 0.0, 0.0), colIn)
-
-
-static func flat(objTool: SurfaceTool, arrThree: Array[Vector3], vc3Out: Vector3, colIn: Color, intPart: int = TrafficModels.Part.FIXED) -> void:
-	if (arrThree[1] - arrThree[0]).cross(arrThree[2] - arrThree[0]).dot(vc3Out) > 0.0:
-		arrThree.reverse()
-	for vc3P: Vector3 in arrThree:
-		objTool.set_color(colIn)
-		objTool.set_uv(Vector2(float(intPart), 0.0))
-		objTool.add_vertex(vc3P)

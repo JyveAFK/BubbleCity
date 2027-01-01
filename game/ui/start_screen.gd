@@ -22,10 +22,10 @@ const FLT_RIGHT: float = 710.0
 const STR_PICKED: String = "* "
 ## As wide as STR_PICKED, for the others.
 const STR_NOT_PICKED: String = "   "
-## How you go, by CityPlayer.Mode, for the start button. The rest are in PlayerVehicles, here and below.
+## How you go, by Rides.Mode, for the start button. The rest are in PlayerVehicles, here and below.
 const STR_ON: Array[String] = ["on foot", "on the bicycle", "on the hoverbike", "in the car", "with the jetski", "in the microlight",
 	"in the coupe", "in the wedge", "in the big van", "in the 4WD van"]
-## What each is good for, by CityPlayer.Mode, "" for the ones that need no words.
+## What each is good for, by Rides.Mode, "" for the ones that need no words.
 const STR_GOOD_FOR: Array[String] = ["", "", "", "", "", "", "A quicker car.", "The fastest car, with little room.",
 	"Slower, with plenty of room.", "Off-road: hills, kerbs and floods."]
 const STR_STAYS: String = "The box stays with you all shift."
@@ -37,7 +37,7 @@ var objKit: CourierKit
 var nodDelivery: CityDelivery
 var nodHome: CityHome
 ## The vehicle looked at: maybe not one of yours.
-var intShown: int = CityPlayer.Mode.BICYCLE
+var intShown: int = Rides.Mode.BICYCLE
 var bolConfiguring: bool = false
 var bolTrinkets: bool = false
 var bolAfterBreak: bool = false
@@ -118,8 +118,8 @@ func _ready() -> void:
 	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodList.add_theme_constant_override("separation", 6)
 	nodScroll.add_child(nodList)
-	for intWhich: int in CityPlayer.vehicles():
-		if intWhich == CityPlayer.Mode.LENT:
+	for intWhich: int in Rides.vehicles():
+		if intWhich == Rides.Mode.LENT:
 			continue
 		dicVehicles[intWhich] = _choice(nodList, _show_vehicle.bind(intWhich), 60.0)
 		dicVehicles[intWhich].clip_text = true # Yours can have any name.
@@ -241,7 +241,7 @@ func _refresh() -> void:
 	_refresh_trinkets()
 	var bolMine: bool = objKit.owns(intShown)
 	var intPrice: int = objKit.price(intShown)
-	nodName.text = "Loadout for the %s" % CityPlayer.name_of(intShown) if bolMine else _title_of(intShown)
+	nodName.text = "Loadout for the %s" % Rides.name_of(intShown) if bolMine else _title_of(intShown)
 	nodAbout.text = _about(bolMine)
 	nodAbout.visible = not bolConfiguring
 	if bolTrinkets:
@@ -249,14 +249,14 @@ func _refresh() -> void:
 		nodAbout.text = "Each helps you with some and costs you with others."
 	nodBuy.visible = not bolMine and intPrice >= 0 and not bolTrinkets
 	nodBuy.disabled = nodDelivery.intCredits < intPrice
-	nodBuy.text = "Buy the %s: %d credits" % [CityPlayer.name_of(intShown), intPrice]
+	nodBuy.text = "Buy the %s: %d credits" % [Rides.name_of(intShown), intPrice]
 	var intStripes: int = objKit.stripes(intShown)
 	# A whole model of yours keeps its looks.
-	var bolStriped: bool = CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.player_id(intShown))
+	var bolStriped: bool = Rides.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.player_id(intShown))
 	nodPreview.visible = bolStriped or (PlayerVehicles.has(intShown) and not bolConfiguring and not bolTrinkets and not ModelOverride.has_override(OwnModels.player_id(intShown)))
 	if nodPreview.visible:
 		var intPaint: int = -1 if bolStriped else objKit.livery(intShown)
-		nodPreview.open(intShown, intStripes if bolStriped else maxi(PlayerModels.painted(intShown, intPaint).intStripes, 0), intPaint)
+		nodPreview.open(intShown, intStripes if bolStriped else maxi(TrinketLooks.painted(intShown, intPaint).intStripes, 0), intPaint)
 	nodStripes.visible = bolStriped and bolMine
 	nodStripes.text = "%sStripes %d of %d:  %s, %s" % [STR_NOT_PICKED, intStripes + 1, CarStripes.STR_NAMES.size(), CarStripes.STR_NAMES[intStripes], CarStripes.STR_SHAPES[intStripes]]
 	_name_paint(bolMine)
@@ -277,7 +277,7 @@ func _refresh() -> void:
 ## Whose colours it is in, and the button for the next; or what it takes to change them.
 func _name_paint(bolMine: bool) -> void:
 	var intFrom: int = objKit.giver(intShown)
-	nodPaint.visible = bolMine and intFrom >= 0 and not CityPlayer.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets \
+	nodPaint.visible = bolMine and intFrom >= 0 and not Rides.DIC_STRIPED.has(intShown) and not bolConfiguring and not bolTrinkets \
 		and (OwnModels.takes_paint(intShown) or not ModelOverride.has_override(OwnModels.player_id(intShown)))
 	if not nodPaint.visible:
 		return
@@ -357,12 +357,12 @@ func _refresh_trinkets() -> void:
 
 
 static func _title_of(intWhich: int) -> String:
-	return CityPlayer.title_of(intWhich)
+	return Rides.title_of(intWhich)
 
 
 func _state_of(intWhich: int) -> String:
 	if objKit.owns(intWhich):
-		return "Yours, for nearby deliveries" if intWhich == CityPlayer.Mode.BICYCLE else "Lent to you" if not objKit.arrVehicles.has(intWhich) else "Yours"
+		return "Yours, for nearby deliveries" if intWhich == Rides.Mode.BICYCLE else "Lent to you" if not objKit.arrVehicles.has(intWhich) else "Yours"
 	if objKit.price(intWhich) < 0:
 		return "Not yours yet: has to be earned"
 	return "%s: %d credits" % ["Your design" if PlayerVehicles.is_own(intWhich) else "Not yours yet", objKit.price(intWhich)]
@@ -391,14 +391,14 @@ func _terms(bolMine: bool) -> String:
 		var strFree: String = "\nOr for nothing: %s." % objKit.dicHow[intShown] if objKit.dicHow.has(intShown) else ""
 		return ("Deliveries all over town, not only nearby. Once bought it is yours for good." if nodDelivery.intCredits >= objKit.price(intShown) \
 			else "Deliveries all over town, not only nearby. You need %d more credits." % (objKit.price(intShown) - nodDelivery.intCredits)) + strFree
-	if intShown == CityPlayer.Mode.JETSKI:
+	if intShown == Rides.Mode.JETSKI:
 		if intBase == ShiftBases.Base.DESERT:
 			return "There is no water out in the desert."
 		return "You start on foot: call it with your phone once you are at the water."
 	if intBase == ShiftBases.Base.DESERT:
-		return "Orders come from the homesteads round the parlor. %s" % STR_STAYS if intShown == CityPlayer.Mode.BICYCLE \
+		return "Orders come from the homesteads round the parlor. %s" % STR_STAYS if intShown == Rides.Mode.BICYCLE \
 			else "Orders come from homesteads and truck stops, some of them far down the highway. Mind your fuel. %s" % STR_STAYS
-	if intShown == CityPlayer.Mode.BICYCLE:
+	if intShown == Rides.Mode.BICYCLE:
 		return "Orders come from up to %s away. The box stays with you all shift." % CityWaypoint.metres_text(objKit.resSettings.fltBicycleReach)
 	return "Orders come from all over town. The box stays with you all shift."
 
@@ -444,7 +444,7 @@ func _pick_base(intWhich: int) -> void:
 
 func _name_go() -> void:
 	var bolMine: bool = objKit.owns(intShown)
-	var bolDry: bool = intBase == ShiftBases.Base.DESERT and intShown == CityPlayer.Mode.JETSKI
+	var bolDry: bool = intBase == ShiftBases.Base.DESERT and intShown == Rides.Mode.JETSKI
 	nodGo.disabled = not bolMine or not nodHome.bolSearched or bolDry
 	if not bolMine:
 		nodGo.text = "Pick a vehicle that is yours to start"
@@ -453,7 +453,7 @@ func _name_go() -> void:
 	elif bolDry:
 		nodGo.text = "No water for a jetski in the desert"
 	else:
-		nodGo.text = "Start %s" % (PlayerVehicles.aboard(intShown, CityPlayer.name_of(intShown)) if PlayerVehicles.has(intShown) else STR_ON[intShown])
+		nodGo.text = "Start %s" % (PlayerVehicles.aboard(intShown, Rides.name_of(intShown)) if PlayerVehicles.has(intShown) else STR_ON[intShown])
 
 
 # ---------------------------------------------------------------- the buttons

@@ -1,6 +1,6 @@
 class_name TrafficDraw
 extends Node3D
-## Draws CityTraffic's cars, one MultiMesh for each kind (TrafficModels), gives the nearest few real
+## Draws CityTraffic's cars, one MultiMesh for each kind (TrafficFleet), gives the nearest few real
 ## headlights, and puts something solid where the ones next to you are, so you can't drive through them.
 
 ## At most this many of one kind are drawn.
@@ -11,16 +11,12 @@ const FLT_SOLID: float = 45.0
 ## In your car or on the bicycle, which are rolling balls, they are solid up to this high or you would
 ## climb onto them, metres. To the rest they are as high as they look, so a microlight's wing passes over.
 const FLT_TALL: float = 4.0
-## The physics layer they are on (3): your vehicles run into it (CityPlayer), and nothing else does.
-const INT_LAYER: int = 4
 ## For the car material's lamps: a crushed car, dark all over.
 const INT_WRECKED: int = 16
 ## The web keeps custom data in half precision: nearer to a whole turn than this could count as the next kind of stripes.
 const FLT_TURN_MOST: float = 0.99
 ## Real headlights only this near, metres.
 const FLT_LIT: float = 90.0
-## Out on the roads whatever the "Road vehicles" option says (TrafficModels.Kind).
-const ARR_ALWAYS: Array[int] = [TrafficModels.Kind.POLICE, TrafficModels.Kind.BUS, TrafficModels.Kind.LORRY, TrafficModels.Kind.TRAILER]
 
 var nodTraffic: CityTraffic
 var matCar: ShaderMaterial
@@ -41,26 +37,26 @@ var _arrLit: Array[TrafficCar] = []
 func setup(nodTrafficIn: CityTraffic) -> void:
 	nodTraffic = nodTrafficIn
 	var resSettings: TrafficSettings = nodTraffic.resSettings
-	matCar = make_car_material()
+	matCar = CarLook.make_car_material()
 	matPool = ShaderMaterial.new()
-	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
-	for intKind: int in range(TrafficModels.count()):
-		var mmsKind: MultiMesh = make_copies(null, INT_MOST)
+	matPool.shader = load("res://game/shared/traffic_pool.gdshader") as Shader
+	for intKind: int in range(TrafficFleet.objNow.count()):
+		var mmsKind: MultiMesh = CarLook.make_copies(null, INT_MOST)
 		mmsKind.visible_instance_count = 0
 		mmsKind.custom_aabb = AABB(Vector3(-2400.0, -300.0, -2400.0), Vector3(4800.0, 1500.0, 4800.0))
 		var nodKind: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		nodKind.name = TrafficModels.name_of(intKind).to_pascal_case()
+		nodKind.name = TrafficFleet.objNow.name_of(intKind).to_pascal_case()
 		nodKind.multimesh = mmsKind
 		add_child(nodKind)
 		CopiesHider.watch(self, nodKind)
 		arrMulti.append(mmsKind)
 		arrCounts.append(0)
-		if TrafficModels.is_wanted(intKind) or intKind in ARR_ALWAYS:
+		if TrafficFleet.objNow.is_wanted(intKind):
 			_make_mesh(intKind)
 	for intI: int in range(resSettings.intHeadlights):
 		var nodLight: SpotLight3D = SpotLight3D.new()
 		nodLight.name = "Headlights%d" % intI
-		nodLight.light_color = TrafficModels.COL_HEADLIGHT
+		nodLight.light_color = Shapes.COL_HEADLIGHT
 		nodLight.light_energy = 5.0
 		nodLight.spot_range = 32.0
 		nodLight.spot_angle = 34.0
@@ -72,7 +68,7 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 	for intI: int in range(INT_BODIES):
 		var nodBody: AnimatableBody3D = AnimatableBody3D.new()
 		nodBody.name = "Solid%d" % intI
-		nodBody.collision_layer = INT_LAYER
+		nodBody.collision_layer = CarLook.INT_LAYER
 		nodBody.collision_mask = 0
 		nodBody.sync_to_physics = false
 		nodBody.physics_material_override = PhysicsMaterial.new()
@@ -88,42 +84,9 @@ func setup(nodTrafficIn: CityTraffic) -> void:
 	nodTraffic.nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: bolShifted = true)
 
 
-## The model for a kind. The ones the "Road vehicles" option leaves out wait until one is about after all.
+## The model for a kind. The ones that aren't about tonight wait until one is about after all.
 func _make_mesh(intKind: int) -> void:
-	var arrSlots: Array[Mesh] = nodTraffic.resSettings.arrMeshes
-	arrMulti[intKind].mesh = OwnModels.traffic(intKind, matCar, matPool, arrSlots[intKind] if intKind < arrSlots.size() else null,
-		nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
-
-
-## Every paint, by TrafficCar.intPaint.
-static func paints() -> PackedColorArray:
-	var arrPaints: Array[Color] = TrafficModels.ARR_PAINT + TrafficModels.ARR_LOUD + TrafficModels.ARR_STRIPED
-	arrPaints.resize(16)
-	return PackedColorArray(arrPaints)
-
-
-## What paints the cars and works their lights.
-static func make_car_material() -> ShaderMaterial:
-	var matOut: ShaderMaterial = ShaderMaterial.new()
-	matOut.shader = SheetVehicles.shader()
-	matOut.set_shader_parameter("paints", paints())
-	matOut.set_shader_parameter("stripes", PackedColorArray(CarStripes.ARR_COLOURS))
-	SheetVehicles.dress(matOut)
-	return matOut
-
-
-## Room for this many copies of a vehicle, for the car material's custom data. Each copy is white: without a colour of its own, Godot
-## 4.8's web renderer makes it black, and with it the lamps and windows (fixed in later versions).
-static func make_copies(mshOf: Mesh, intCount: int) -> MultiMesh:
-	var mmsOut: MultiMesh = MultiMesh.new()
-	mmsOut.transform_format = MultiMesh.TRANSFORM_3D
-	mmsOut.use_colors = true
-	mmsOut.use_custom_data = true
-	mmsOut.mesh = mshOf
-	mmsOut.instance_count = intCount
-	for intI: int in range(intCount):
-		mmsOut.set_instance_color(intI, Color.WHITE)
-	return mmsOut
+	arrMulti[intKind].mesh = TrafficFleet.objNow.mesh(intKind, matCar, matPool, nodTraffic.nodStreamer.objLayout.resSettings.bolDriveOnLeft)
 
 
 ## Draws a car this frame, moving sideways at fltSideways, and its trailer.
@@ -217,14 +180,14 @@ func _pick() -> void:
 		if intFree < 0:
 			break
 		arrBodyOf[intFree] = objCar
-		var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
+		var vc3Size: Vector3 = TrafficFleet.objNow.size_of(objCar.intKind)
 		(_shape(intFree).shape as BoxShape3D).size = vc3Size
 		_shape(intFree).disabled = true # Until it has been put in its place.
 
 
 ## How high a car is solid, over the road, metres.
 func solid_height(objCar: TrafficCar) -> float:
-	return FLT_TALL if nodTraffic.nodPlayer.is_on_ball() else TrafficModels.size_of(objCar.intKind).y
+	return FLT_TALL if nodTraffic.nodPlayer.is_on_ball() else TrafficFleet.objNow.size_of(objCar.intKind).y
 
 
 func _shape(intBody: int) -> CollisionShape3D:

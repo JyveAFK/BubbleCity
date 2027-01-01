@@ -52,7 +52,7 @@ static var fltClockHour: float = 0.0
 ## The blackout (set_dark, set_dark_place).
 static var fltDark: float = 0.0
 static var pckDarkEdges: PackedVector3Array = PackedVector3Array()
-## Whether the roads show puddles (GameSettings.bolPuddles, the options card).
+## Whether the roads show puddles (CityOptions.bolPuddles, the options card).
 static var bolPuddles: bool = true
 ## Small things are drawn out to this share of the distances above (QualitySettings.fltDetailRange).
 static var fltRangeShare: float = 1.0

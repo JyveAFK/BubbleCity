@@ -10,10 +10,10 @@ const INT_EARNED: int = -1
 ## In pckPrices: what its parts cost together (KitCosts), for the ones made from the vehicle kit.
 const INT_PARTS: int = -2
 ## The ones whose looks don't come from the vehicle kit (PlayerModels), but their room does: their recipes in it.
-const DIC_ROOM_RECIPES: Dictionary[int, String] = {CityPlayer.Mode.BICYCLE: "bicycle", CityPlayer.Mode.HOVERBIKE: "hoverbike",
-	CityPlayer.Mode.JETSKI: "jetski", CityPlayer.Mode.MICROLIGHT: "microlight"}
+const DIC_ROOM_RECIPES: Dictionary[int, String] = {Rides.Mode.BICYCLE: "bicycle", Rides.Mode.HOVERBIKE: "hoverbike",
+	Rides.Mode.JETSKI: "jetski", Rides.Mode.MICROLIGHT: "microlight"}
 
-## Credits for each vehicle, in the order of CityPlayer.Mode (on foot, bicycle, hoverbike, car, jetski,
+## Credits for each vehicle, in the order of Rides.Mode (on foot, bicycle, hoverbike, car, jetski,
 ## microlight, coupe, wedge, big van, 4WD van). 0: yours from the start. -1: not for sale, it has to be earned.
 ## The rest follow in the same order (PlayerVehicles); after the jet pod come the one a mission lends, the hearse, the hauler, the tanker and the six rare ones.
 ## -2: what its parts cost together, from the vehicle editor; only for the coupe and those after it, which are made from parts.
@@ -42,7 +42,7 @@ static func load_shared() -> LoadoutSettings:
 	return resOut
 
 
-## Credits for a vehicle (CityPlayer.Mode), its parts added up if that is its price, as it is for yours from the vehicle editor.
+## Credits for a vehicle (Rides.Mode), its parts added up if that is its price, as it is for yours from the vehicle editor.
 ## INT_EARNED if it isn't for sale.
 func price(intWhich: int) -> int:
 	if PlayerVehicles.is_own(intWhich):
@@ -51,29 +51,29 @@ func price(intWhich: int) -> int:
 	var intPrice: int = pckPrices[intWhich] if intWhich < pckPrices.size() else INT_EARNED
 	if intPrice != INT_PARTS:
 		return intPrice
-	if CityPlayer.recipe_of(intWhich) == null:
-		push_warning("The %s isn't made from parts, so it needs a price of its own in %s" % [CityPlayer.STR_NAMES[intWhich], STR_PATH])
+	if Rides.recipe_of(intWhich) == null:
+		push_warning("The %s isn't made from parts, so it needs a price of its own in %s" % [Rides.STR_NAMES[intWhich], STR_PATH])
 		return INT_EARNED
-	return VehicleKit.cost(CityPlayer.recipe_of(intWhich))
+	return VehicleKit.cost(Rides.recipe_of(intWhich))
 
 
 ## Whether the shop asks what this vehicle's parts cost, for the vehicle editor.
 func sells_by_parts(resRecipe: VehicleRecipe) -> bool:
-	for intWhich: int in CityPlayer.ARR_VEHICLES:
-		if intWhich < pckPrices.size() and pckPrices[intWhich] == INT_PARTS and CityPlayer.recipe_of(intWhich) != null \
-				and CityPlayer.recipe_of(intWhich).resource_path == resRecipe.resource_path:
+	for intWhich: int in Rides.ARR_VEHICLES:
+		if intWhich < pckPrices.size() and pckPrices[intWhich] == INT_PARTS and Rides.recipe_of(intWhich) != null \
+				and Rides.recipe_of(intWhich).resource_path == resRecipe.resource_path:
 			return true
 	return false
 
 
-## The units a vehicle (CityPlayer.Mode) has room for with this box: always one at least.
+## The units a vehicle (Rides.Mode) has room for with this box: always one at least.
 func room_on(intWhich: int, resBox: PizzaBox) -> int:
 	return maxi(roundi(float(carries(intWhich)) * resBox.fltRoom), 1)
 
 
 ## The units it has room for by itself, from its recipe.
 func carries(intWhich: int) -> int:
-	var resRecipe: VehicleRecipe = CityPlayer.recipe_of(intWhich)
+	var resRecipe: VehicleRecipe = Rides.recipe_of(intWhich)
 	if resRecipe == null and DIC_ROOM_RECIPES.has(intWhich):
 		resRecipe = load(KitLibrary.STR_KIT + DIC_ROOM_RECIPES[intWhich] + ".tres") as VehicleRecipe
 	return resRecipe.carries() if resRecipe != null else intCarCarries
@@ -81,7 +81,7 @@ func carries(intWhich: int) -> int:
 
 ## How fast pizzas cool in a vehicle, as times the usual, before its box.
 func cools(intWhich: int) -> float:
-	var resRecipe: VehicleRecipe = CityPlayer.recipe_of(intWhich)
+	var resRecipe: VehicleRecipe = Rides.recipe_of(intWhich)
 	return resRecipe.fltCooling if resRecipe != null else 1.0
 
 

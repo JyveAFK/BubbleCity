@@ -22,7 +22,7 @@ static var bolOldMoved: bool = false
 static func path_of(intPreset: int, intSeed: int) -> String:
 	if OwnMaps.is_own(intPreset):
 		return "%s/map%d_%d.cfg" % [STR_FOLDER, intPreset, intSeed]
-	var strRegion: String = CityRegionPreset.STR_PRESET_PATHS[MapsMenu.shown_preset(intPreset)].get_file().get_basename()
+	var strRegion: String = CityRegionPreset.STR_PRESET_PATHS[OwnMaps.shown_preset(intPreset)].get_file().get_basename()
 	return "%s/%s_%d.cfg" % [STR_FOLDER, strRegion if not strRegion.is_empty() else "own", intSeed]
 
 
@@ -70,7 +70,7 @@ static func save(intNight: int, intShift: int, intNightSeed: int, fltHomeX: floa
 		objConfig.set_value("meta", "name", str(objLast.get_value("meta", "name", "")))
 	objConfig.set_value("city", "seed", GameSettings.intCitySeed)
 	objConfig.set_value("city", "weather", GameSettings.intWeather)
-	objConfig.set_value("city", "region_preset", MapsMenu.shown_preset(GameSettings.intRegionPreset))
+	objConfig.set_value("city", "region_preset", OwnMaps.shown_preset(GameSettings.intRegionPreset))
 	objConfig.set_value("city", "highways", GameSettings.bolHighways)
 	objConfig.set_value("city", "walls", GameSettings.bolWalls)
 	objConfig.set_value("city", "old_walls", GameSettings.bolOldWalls)
@@ -166,7 +166,7 @@ static func _move_old() -> void:
 	var objConfig: ConfigFile = _read(STR_OLD_PATH)
 	if objConfig == null:
 		return
-	var intPreset: int = MapsMenu.shown_preset(int(objConfig.get_value("city", "region_preset", 0)))
+	var intPreset: int = OwnMaps.shown_preset(int(objConfig.get_value("city", "region_preset", 0)))
 	var strPath: String = path_of(intPreset, int(objConfig.get_value("city", "seed", 1)))
 	var intSavedAt: int = int(FileAccess.get_modified_time(STR_OLD_PATH))
 	var objNewer: ConfigFile = _read(strPath)

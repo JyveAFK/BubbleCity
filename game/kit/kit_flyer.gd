@@ -1,5 +1,5 @@
 class_name KitFlyer
-extends RefCounted
+extends Shapes
 ## The hulls of the vehicle kit (VehicleKit) for flying craft, after Jyve's pictures, and where parts go on each. Their fans, engines, arms and
 ## the rest are in KitFlyerParts. What goes together on which hull is in FlyerMaker, and whether a craft is safe in FlyerCheck.
 ##
@@ -14,9 +14,6 @@ extends RefCounted
 ## mark: how far back the markings are. glow: from and to where a line of light runs along the side. size: how large lamps and gear are.
 ## mounts: [where, how many times the size, turn in degrees], added to those _usual_mounts() works out, or instead of them.
 
-const COL_WHITE: Color = Color(0.95, 0.97, 1.0)
-const COL_CARGO_B: Color = Color(0.16, 0.3, 0.42)
-const COL_CARGO_C: Color = Color(0.42, 0.16, 0.11)
 
 const DIC_SHAPES: Dictionary[String, Dictionary] = {
 	# ---- Taxis: a small cabin with a lot of glass.
@@ -321,99 +318,3 @@ static func build(objTool: SurfaceTool, strBody: String) -> void:
 	for arrRound: Array in dicShape.get("rounds", []):
 		lathe(objTool, Transform3D(Basis.IDENTITY, arrRound[0]), arrRound[1], arrRound[2] if arrRound.size() > 2 else 16)
 	KitCyber.add_shapes(objTool, {"boxes": dicShape.get("boxes", []), "bars": dicShape.get("bars", []), "tubes": dicShape.get("tubes", [])})
-
-
-## As KitCyber's (p the paint, a the second colour, t the dark trim, g glass, m bare metal, r black, l a light that is always on), and f fire,
-## h a headlight, w white, b and c two container colours.
-static func colour(strCode: String) -> Color:
-	match strCode:
-		"f":
-			return KitParts.COL_FIRE
-		"h":
-			return TrafficModels.COL_HEADLIGHT
-		"w":
-			return COL_WHITE
-		"b":
-			return COL_CARGO_B
-		"c":
-			return COL_CARGO_C
-	return KitCyber._colour(strCode)
-
-
-static func part(strCode: String) -> int:
-	return TrafficModels.Part.INSIDE if strCode == "f" else TrafficModels.Part.HEADLIGHT if strCode == "h" else KitCyber._part(strCode)
-
-
-## A six-sided shape through stations, its middle at fltX, closed at both ends.
-static func loft(objTool: SurfaceTool, arrStations: Array, fltX: float, strCode: String) -> void:
-	var strNow: String = strCode
-	for intI: int in range(arrStations.size()):
-		var arrA: Array = arrStations[intI]
-		if arrA.size() > 7:
-			strNow = arrA[7]
-		var arrRingA: Array[Vector3] = _ring(arrA, fltX)
-		if intI == 0:
-			face(objTool, arrRingA, Vector3.FORWARD, strNow)
-		if intI == arrStations.size() - 1:
-			face(objTool, arrRingA, Vector3.BACK, strNow)
-			return
-		var arrRingB: Array[Vector3] = _ring(arrStations[intI + 1], fltX)
-		for intK: int in range(6):
-			var intNext: int = (intK + 1) % 6
-			# Round the ring, out is to its right.
-			var vc3Way: Vector3 = arrRingA[intNext] - arrRingA[intK] + arrRingB[intNext] - arrRingB[intK]
-			face(objTool, [arrRingA[intK], arrRingA[intNext], arrRingB[intNext], arrRingB[intK]], Vector3(vc3Way.y, -vc3Way.x, 0.0), strNow)
-
-
-## Anticlockwise seen from behind, from the bottom left.
-static func _ring(arrAt: Array, fltX: float) -> Array[Vector3]:
-	return [Vector3(fltX - arrAt[4], arrAt[1], arrAt[0]), Vector3(fltX + arrAt[4], arrAt[1], arrAt[0]), Vector3(fltX + arrAt[5], arrAt[2], arrAt[0]),
-		Vector3(fltX + arrAt[6], arrAt[3], arrAt[0]), Vector3(fltX - arrAt[6], arrAt[3], arrAt[0]), Vector3(fltX - arrAt[5], arrAt[2], arrAt[0])]
-
-
-## Something round along the z axis of trnAt: arrProfile is [how far back, radius, colour from here on], from the middle of its front out, back along
-## its side and in to the middle of its back. Running forward again makes the inside of a tube.
-static func lathe(objTool: SurfaceTool, trnAt: Transform3D, arrProfile: Array, intSides: int) -> void:
-	var strNow: String = "p"
-	for intI: int in range(arrProfile.size() - 1):
-		var arrA: Array = arrProfile[intI]
-		var arrB: Array = arrProfile[intI + 1]
-		if arrA.size() > 2:
-			strNow = arrA[2]
-		var vc2Out: Vector2 = Vector2(float(arrA[1]) - float(arrB[1]), float(arrB[0]) - float(arrA[0])) # Back, and away from the axis.
-		for intK: int in range(intSides):
-			var arrWays: Array[Vector3] = []
-			for intEnd: int in [intK, intK + 1]:
-				var fltTurn: float = TAU * (float(intEnd) + 0.5) / float(intSides)
-				arrWays.append(Vector3(cos(fltTurn), sin(fltTurn), 0.0))
-			var vc3Out: Vector3 = trnAt.basis * ((arrWays[0] + arrWays[1]).normalized() * vc2Out.y + Vector3.BACK * vc2Out.x)
-			var vc3A: Vector3 = Vector3(0.0, 0.0, arrA[0])
-			var vc3B: Vector3 = Vector3(0.0, 0.0, arrB[0])
-			face(objTool, [trnAt * (vc3A + arrWays[0] * float(arrA[1])), trnAt * (vc3A + arrWays[1] * float(arrA[1])), trnAt * (vc3B + arrWays[1] * float(arrB[1])), trnAt * (vc3B + arrWays[0] * float(arrB[1]))], vc3Out, strNow)
-
-
-## A flat shape made thick: arrOutline is seen from above (right, back), and it is from fltLow to fltHigh, all in trnAt.
-static func prism(objTool: SurfaceTool, trnAt: Transform3D, arrOutline: Array[Vector2], fltLow: float, fltHigh: float, strCode: String) -> void:
-	var vc2Middle: Vector2 = Vector2.ZERO
-	for vc2Point: Vector2 in arrOutline:
-		vc2Middle += vc2Point / float(arrOutline.size())
-	for fltY: float in [fltLow, fltHigh]:
-		var arrFlat: Array[Vector3] = []
-		for vc2Point: Vector2 in arrOutline:
-			arrFlat.append(trnAt * Vector3(vc2Point.x, fltY, vc2Point.y))
-		face(objTool, arrFlat, trnAt.basis * Vector3(0.0, 1.0 if fltY == fltHigh else -1.0, 0.0), strCode)
-	for intK: int in range(arrOutline.size()):
-		var vc2A: Vector2 = arrOutline[intK]
-		var vc2B: Vector2 = arrOutline[(intK + 1) % arrOutline.size()]
-		var vc2Out: Vector2 = (vc2A + vc2B) * 0.5 - vc2Middle
-		face(objTool, [trnAt * Vector3(vc2A.x, fltLow, vc2A.y), trnAt * Vector3(vc2B.x, fltLow, vc2B.y), trnAt * Vector3(vc2B.x, fltHigh, vc2B.y), trnAt * Vector3(vc2A.x, fltHigh, vc2A.y)],
-			trnAt.basis * Vector3(vc2Out.x, 0.0, vc2Out.y), strCode)
-
-
-## A flat face with any number of corners, seen from vc3Out.
-static func face(objTool: SurfaceTool, arrPoints: Array[Vector3], vc3Out: Vector3, strCode: String) -> void:
-	objTool.set_uv2(Vector2.ZERO)
-	for intK: int in range(1, arrPoints.size() - 1):
-		var arrThree: Array[Vector3] = [arrPoints[0], arrPoints[intK], arrPoints[intK + 1]]
-		if (arrThree[1] - arrThree[0]).cross(arrThree[2] - arrThree[0]).length_squared() > 0.0000000001:
-			KitBodies.flat(objTool, arrThree, vc3Out, colour(strCode), part(strCode))

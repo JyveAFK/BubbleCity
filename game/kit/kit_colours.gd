@@ -12,8 +12,6 @@ const DIC_NAMED: Dictionary[String, Color] = {
 	"Blue": Color(0.1, 0.28, 0.85), "Navy": Color(0.05, 0.08, 0.28), "Purple": Color(0.38, 0.14, 0.72), "Magenta": Color(0.85, 0.08, 0.6),
 	"Pink": Color(0.98, 0.55, 0.75),
 }
-## How close a point's colour is to TrafficModels.COL_TRIM or KitParts.COL_ACCENT to count as trim or the second colour: a mesh keeps colours in 256 steps.
-const FLT_SAME: float = 0.012
 
 
 ## A part in the recipe's paint, trim and lights. The same mesh if it has none of its own.
@@ -26,9 +24,9 @@ static func of_recipe(mshIn: ArrayMesh, resRecipe: VehicleRecipe) -> ArrayMesh:
 			return Color(resRecipe.colPaint, 0.0) if resRecipe.bolOwnPaint else colWas
 		if intPart == TrafficModels.Part.HEADLIGHT:
 			return resRecipe.colLights if resRecipe.bolOwnLights else colWas
-		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnTrim and is_like(colWas, TrafficModels.COL_TRIM):
+		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnTrim and Shapes.is_like(colWas, TrafficModels.COL_TRIM):
 			return Color(resRecipe.colTrim, 1.0)
-		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnSecond and is_like(colWas, KitParts.COL_ACCENT):
+		if intPart == TrafficModels.Part.FIXED and resRecipe.bolOwnSecond and Shapes.is_like(colWas, KitParts.COL_ACCENT):
 			return Color(resRecipe.colSecond, 1.0)
 		return colWas)
 
@@ -39,9 +37,9 @@ static func of_part(mshIn: ArrayMesh, colTo: Color) -> ArrayMesh:
 	var bolPainted: bool = false
 	var fltBrightest: float = 0.01
 	for intI: int in range(mshIn.get_surface_count()):
-		if SharedSheet.is_sheet(mshIn.surface_get_material(intI)):
+		if SheetPaint.is_sheet(mshIn.surface_get_material(intI)):
 			bolPainted = true
-		if not OwnModels.is_car_surface(mshIn, intI):
+		if not OwnMeshes.is_car_surface(mshIn, intI):
 			continue
 		var arrData: Array = mshIn.surface_get_arrays(intI)
 		for intV: int in range((arrData[Mesh.ARRAY_COLOR] as PackedColorArray).size()):
@@ -72,10 +70,6 @@ static func _plain(intPart: int) -> int:
 	return TrafficModels.Part.FIXED if intPart >= TrafficModels.Part.SPIN else intPart
 
 
-static func is_like(colWas: Color, colOf: Color) -> bool:
-	return absf(colWas.r - colOf.r) < FLT_SAME and absf(colWas.g - colOf.g) < FLT_SAME and absf(colWas.b - colOf.b) < FLT_SAME
-
-
 static func _is_light(intPart: int) -> bool:
 	return intPart != TrafficModels.Part.FIXED and intPart != TrafficModels.Part.PAINT and intPart < TrafficModels.Part.STRIPE_A
 
@@ -86,13 +80,13 @@ static func _changed(mshIn: ArrayMesh, cbColour: Callable) -> ArrayMesh:
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	for intI: int in range(mshIn.get_surface_count()):
 		var arrData: Array = mshIn.surface_get_arrays(intI)
-		if OwnModels.is_car_surface(mshIn, intI):
+		if OwnMeshes.is_car_surface(mshIn, intI):
 			var pckColours: PackedColorArray = arrData[Mesh.ARRAY_COLOR]
 			var pckParts: PackedVector2Array = arrData[Mesh.ARRAY_TEX_UV]
 			for intV: int in range(pckColours.size()):
 				pckColours[intV] = cbColour.call(roundi(pckParts[intV].x), pckColours[intV])
 			arrData[Mesh.ARRAY_COLOR] = pckColours
-		elif SharedSheet.is_sheet(mshIn.surface_get_material(intI)) and arrData[Mesh.ARRAY_COLOR] != null:
+		elif SheetPaint.is_sheet(mshIn.surface_get_material(intI)) and arrData[Mesh.ARRAY_COLOR] != null:
 			var pckSheet: PackedColorArray = arrData[Mesh.ARRAY_COLOR]
 			if not pckSheet.is_empty():
 				pckSheet.fill(cbColour.call(TrafficModels.Part.PAINT, pckSheet[0])) # All of it: the shader knows which spots of the sheet take paint.

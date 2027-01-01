@@ -17,7 +17,7 @@ func _ready() -> void:
 	own_world_3d = true
 	msaa_3d = Viewport.MSAA_4X
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	matCar = TrafficDraw.make_car_material()
+	matCar = CarLook.make_car_material()
 	var resLook: Environment = Environment.new()
 	resLook.background_mode = Environment.BG_COLOR
 	resLook.background_color = Color(0.36, 0.38, 0.46)
@@ -48,9 +48,9 @@ func _run() -> void:
 		var strPart: String = arrWaiting[0]
 		var mshPart: ArrayMesh = VehicleKit.part(strPart, matCar)
 		if mshPart != null:
-			nodSubject.multimesh = TrafficDraw.make_copies(mshPart, 1)
+			nodSubject.multimesh = CarLook.make_copies(mshPart, 1)
 			nodSubject.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
-			nodSubject.multimesh.set_instance_custom_data(0, Color(float(TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size()), 0.0, 1.0, 0.0))
+			nodSubject.multimesh.set_instance_custom_data(0, Color(float(CarLook.ARR_PAINT.size() + CarLook.ARR_LOUD.size()), 0.0, 1.0, 0.0))
 			# From the right, in front and above; what lies flat on a side, from there.
 			var basView: Basis = Basis.from_euler(Vector3(-0.42, 2.3, 0.0))
 			var aabbOf: AABB = mshPart.get_aabb()

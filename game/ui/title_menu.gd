@@ -70,7 +70,7 @@ func _ready() -> void:
 			(nodNewGame.nodStart if nodNewGame.visible else nodStart).grab_focus.call_deferred())
 	_show_menu()
 	# Back from the terrain editor.
-	var arrBack: Array[int] = TerrainEditor.take_back()
+	var arrBack: Array[int] = MapEditor.take_back()
 	if not arrBack.is_empty():
 		_show_map(arrBack[0], arrBack[1])
 
@@ -141,7 +141,7 @@ func _show_menu() -> void:
 	if not arrSaved.is_empty():
 		nodStartWords.text = "Pick your vehicle, then out for the next shift"
 	else:
-		var strPlace: String = "%s, city number %d" % [MapsMenu.region_name(GameSettings.intRegionPreset), GameSettings.intCitySeed]
+		var strPlace: String = "%s, city number %d" % [OwnMaps.region_name(GameSettings.intRegionPreset), GameSettings.intCitySeed]
 		nodStartWords.text = ("Explores %s" if NewGameMenu.exploring() else "Starts night 1 in %s") % strPlace
 	nodStart.grab_focus.call_deferred()
 
@@ -159,7 +159,7 @@ func _show_map(intMap: int, intSeed: int) -> void:
 
 func _edit_terrain(intMap: int, intSeed: int) -> void:
 	GameSettings.save_settings()
-	TerrainEditor.open(get_tree(), intMap, intSeed)
+	MapEditor.open(get_tree(), intMap, intSeed)
 
 
 ## Carries on in one of the saved cities.

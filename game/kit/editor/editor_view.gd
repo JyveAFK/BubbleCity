@@ -73,7 +73,7 @@ var vc3HeldFrom: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
-	matCar = TrafficDraw.make_car_material()
+	matCar = CarLook.make_car_material()
 	matMark = _flat(COL_MARK)
 	matArrow = _flat(COL_ARROW)
 	_make_room()
@@ -204,11 +204,11 @@ func _add(intWhich: int, mshOf: ArrayMesh, trnAt: Transform3D) -> Piece:
 	var objPiece: Piece = Piece.new()
 	objPiece.intWhich = intWhich
 	objPiece.nodMesh = MultiMeshInstance3D.new()
-	objPiece.nodMesh.multimesh = TrafficDraw.make_copies(mshOf, 1)
+	objPiece.nodMesh.multimesh = CarLook.make_copies(mshOf, 1)
 	objPiece.nodMesh.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
 	# White, no lamps flashing but a flying craft's beacons, all of it there, and its stripes.
 	var fltLamps: float = 8.0 if resShown.intDrive == VehicleRecipe.Drive.FLYING else 0.0
-	objPiece.nodMesh.multimesh.set_instance_custom_data(0, Color(float(TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size()), fltLamps, 1.0, float(maxi(resShown.intStripes, 0))))
+	objPiece.nodMesh.multimesh.set_instance_custom_data(0, Color(float(CarLook.ARR_PAINT.size() + CarLook.ARR_LOUD.size()), fltLamps, 1.0, float(maxi(resShown.intStripes, 0))))
 	objPiece.nodMesh.transform = trnAt
 	nodStand.add_child(objPiece.nodMesh)
 	arrPieces.append(objPiece)

@@ -52,18 +52,38 @@ var bolHandOver: bool = false
 static func settings_now(resBase: CitySettings) -> CitySettings:
 	var resOut: CitySettings = resBase if resBase != null else load(STR_CITY_SETTINGS) as CitySettings
 	resOut = resOut.duplicate(true) as CitySettings
-	resOut.intMasterSeed = GameSettings.intCitySeed
-	resOut.bolHighways = GameSettings.bolHighways
-	resOut.bolWalls = GameSettings.bolWalls
-	resOut.bolOldWalls = GameSettings.bolOldWalls
-	resOut.bolSubway = GameSettings.bolSubway
-	resOut.bolSewers = GameSettings.bolSewers
-	if GameSettings.is_light():
-		GameSettings.light().apply_to_city(resOut)
-	var resPreset: CityRegionPreset = OwnMaps.preset(OwnMaps.known(GameSettings.intRegionPreset))
+	resOut.intMasterSeed = CityOptions.intCitySeed
+	resOut.bolHighways = CityOptions.bolHighways
+	resOut.bolWalls = CityOptions.bolWalls
+	resOut.bolOldWalls = CityOptions.bolOldWalls
+	resOut.bolSubway = CityOptions.bolSubway
+	resOut.bolSewers = CityOptions.bolSewers
+	if ViewOptions.is_light():
+		_make_light(resOut, ViewOptions.light())
+	var resPreset: CityRegionPreset = OwnMaps.preset(OwnMaps.known(CityOptions.intRegionPreset))
 	if resPreset != null:
 		resOut.resRegionPreset = resPreset
 	return resOut
+
+
+## Puts the light picture's values (web and phones) into the city settings.
+static func _make_light(resCity: CitySettings, resLight: QualitySettings) -> void:
+	resCity.fltRingRadius = resLight.fltRingRadius
+	resCity.fltRingPerHeight = resLight.fltRingPerHeight
+	resCity.fltRingMax = resLight.fltRingMax
+	resCity.fltFirstRing = resLight.fltFirstRing
+	resCity.fltCacheMemoryMb = resLight.fltCacheMemoryMb
+	resCity.bolCacheFromRam = false
+	resCity.intWorkers = resLight.intWorkers
+	resCity.fltAddBudgetMs = resLight.fltAddBudgetMs
+	resCity.fltCollisionRadius = resLight.fltCollisionRadius
+	resCity.fltTreeModelDistance = resLight.fltTreeModelDistance
+	resCity.fltTreeFadeDistance = minf(resCity.fltTreeFadeDistance, resLight.fltTreeModelDistance * 0.4)
+	resCity.intImpostorTileSize = resLight.intTreeTileSize
+	resCity.bolImpostorNormalMap = false
+	# Each worker with its own copy of the ground, so the main thread, which must never wait in a
+	# browser, does not queue behind them for the shared one.
+	resCity.bolTaskTerrainCopy = true
 
 
 ## The squares that the first districts round a spot need: [CityAirports.Kind, square].

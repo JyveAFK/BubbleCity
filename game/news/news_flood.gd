@@ -1,14 +1,13 @@
 class_name NewsFlood
 extends Node3D
 ## A flash flood from the news: a sheet of water over the streets of a district, that rises at the start and runs off
-## at the end. Your car and bicycle crawl through it and the traffic too (NewsRoads.is_flooded), you wade, the hoverbike
+## at the end. Your car and bicycle crawl through it and the traffic too (RoadState.is_flooded), you wade, the hoverbike
 ## glides over it, and the jetski can ride it. It lies over the ground as that slopes, and runs out at the
 ## district's edge. A worker thread makes its shape as the event is placed (make_shape).
 
-const SHD_FLOOD: Shader = preload("res://game/news/flood.gdshader")
+const SHD_FLOOD: Shader = preload("res://game/world/flood.gdshader")
 ## The sheet's squares, and how far in from the edge it reaches its full depth, metres.
 const FLT_SQUARE: float = 5.0
-const FLT_RIM: float = 30.0
 ## A district with less land than this is not worth a flood, square metres.
 const FLT_LEAST: float = 50000.0
 ## It takes this long to rise and to run off, seconds.
@@ -66,7 +65,7 @@ static func make_shape(objTo: NewsEvent) -> bool:
 	for intZ: int in range(intLong):
 		for intX: int in range(intWide):
 			var vc2At: Vector2 = rctAll.position + Vector2(intX, intZ) * FLT_SQUARE
-			var fltShare: float = share_at(objTo, vc2At)
+			var fltShare: float = StreetArea.share_at(objTo, vc2At)
 			var fltX: float = objTo.fltBaseX + float(vc2At.x)
 			var fltZ: float = objTo.fltBaseZ + float(vc2At.y)
 			if fltShare <= 0.0 or not is_nan(CityGen.water_height(fltX, fltZ)):
@@ -90,14 +89,6 @@ static func make_shape(objTo: NewsEvent) -> bool:
 	arrOut[Mesh.ARRAY_INDEX] = pckFaces
 	objTo.arrSheet = arrOut
 	return true
-
-
-## How much of its full depth the flood has at a spot, 0 (outside) to 1, metres from the event's base.
-static func share_at(objOf: NewsEvent, vc2At: Vector2) -> float:
-	for pckOutline: PackedVector2Array in objOf.arrOutlines:
-		if Geometry2D.is_point_in_polygon(vc2At, pckOutline):
-			return clampf(CityGeom.closest_on_boundary(pckOutline, vc2At).distance_to(vc2At) / FLT_RIM, 0.01, 1.0)
-	return 0.0
 
 
 func _on_started(objNew: NewsEvent) -> void:
@@ -149,7 +140,7 @@ func surface(vc3At: Vector3) -> float:
 		return NAN
 	var fltX: float = nodNews.nodOrigin.world_x(vc3At.x)
 	var fltZ: float = nodNews.nodOrigin.world_z(vc3At.z)
-	var fltShare: float = share_at(objEvent, Vector2(fltX - objEvent.fltBaseX, fltZ - objEvent.fltBaseZ))
+	var fltShare: float = StreetArea.share_at(objEvent, Vector2(fltX - objEvent.fltBaseX, fltZ - objEvent.fltBaseZ))
 	var fltDeep: float = nodNews.resSettings.fltFloodDeep * fltRisen * fltShare - FLT_HIDDEN * (1.0 - fltShare)
 	if fltShare <= 0.0 or fltDeep < 0.05 or not is_nan(CityGen.water_height(fltX, fltZ)):
 		return NAN
@@ -167,9 +158,9 @@ func _physics_process(fltDelta: float) -> void:
 		bolTold = true
 		nodPlayer.say("Flooded street: wheels crawl here, off-road vehicles less. Whatever hovers glides over it, and the jetski can ride it", 6.0)
 	var resEngine: VehicleUpgrade = nodPlayer.engine_on(nodPlayer.intMode)
-	if nodPlayer.intMode == CityPlayer.Mode.OFF_ROADER or PlayerVehicles.is_rough(nodPlayer.intMode) or (resEngine != null and resEngine.bolFloods):
+	if nodPlayer.intMode == Rides.Mode.OFF_ROADER or PlayerVehicles.is_rough(nodPlayer.intMode) or (resEngine != null and resEngine.bolFloods):
 		nodPlayer.slow_to(nodNews.resSettings.fltFloodOffRoader, FLT_DRAG * fltDelta)
-	elif CityPlayer.is_car(nodPlayer.intMode):
+	elif Rides.is_car(nodPlayer.intMode):
 		nodPlayer.slow_to(nodNews.resSettings.fltFloodCar, FLT_DRAG * fltDelta)
-	elif CityPlayer.is_two_wheeled(nodPlayer.intMode):
+	elif Rides.is_two_wheeled(nodPlayer.intMode):
 		nodPlayer.slow_to(nodNews.resSettings.fltFloodBicycle, FLT_DRAG * fltDelta)

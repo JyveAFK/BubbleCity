@@ -11,7 +11,7 @@ const FLT_DROP_SECONDS: float = 1.1
 const FLT_ARCH: float = 1.1
 const COL_FUEL: Color = Color(1.0, 0.72, 0.15)
 const COL_SPANNER: Color = Color(0.86, 0.9, 1.0)
-## By CityPlayer.Mode, in the vehicle's own frame, metres: where the tank's cap is (on the side the pump is
+## By Rides.Mode, in the vehicle's own frame, metres: where the tank's cap is (on the side the pump is
 ## on), how far out the spanners go round, and how high up. The rest are in PlayerVehicles.
 const ARR_TANK: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3(0.22, 0.25, 0.0), Vector3(0.92, 0.72, 1.3), Vector3(0.3, 0.5, -0.4), Vector3(0.25, 1.05, 0.47),
 	Vector3(0.92, 0.72, 1.55), Vector3(0.98, 0.66, 1.0), Vector3(1.04, 1.0, 1.0), Vector3(0.96, 1.25, 1.0)]
@@ -35,7 +35,7 @@ var fltOut: float = 0.0
 var fltSpark: float = 0.0
 ## The job as it was a frame ago, on which vehicle, how far it is, and where its fuel comes from.
 var intJobWas: int = GarageService.Job.NONE
-var intVehicle: int = CityPlayer.Mode.FOOT
+var intVehicle: int = Rides.Mode.FOOT
 var fltProgress: float = 0.0
 var vc3Pump: Vector3 = Vector3.ZERO
 
@@ -114,7 +114,7 @@ func _process(fltDelta: float) -> void:
 	if intJob != GarageService.Job.NONE:
 		intVehicle = nodGarages.vehicle()
 		fltProgress = nodGarages.progress()
-	if intVehicle == CityPlayer.Mode.FOOT:
+	if intVehicle == Rides.Mode.FOOT:
 		return
 	var trnBody: Transform3D = nodPlayer._body(intVehicle).get_global_transform_interpolated().orthonormalized()
 	if intJob == GarageService.Job.FUEL and nodGarages.objHere != null:

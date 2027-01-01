@@ -64,8 +64,8 @@ class Gate:
 	var vc2Climb: Vector2
 	var fltOriginX: float = 0.0
 	var fltOriginZ: float = 0.0
-	## Whose guards they are (CityFactions.Faction).
-	var intFaction: int = 0
+	## Whose guards they are (CityPeople.Group).
+	var intGroup: int = 0
 	## The walkway's height at the ramp's tower.
 	var fltTop: float = 0.0
 	## All the round towers along its wall.
@@ -99,7 +99,7 @@ class Gate:
 
 	## "The Elves' gate".
 	func title() -> String:
-		return "The %s' gate" % CityFactions.STR_NAMES[intFaction] if intFaction != CityFactions.Faction.UNDEAD else "The Undead's gate"
+		return "The %s' gate" % CityPeople.STR_GROUPS[intGroup] if intGroup != CityPeople.Group.UNDEAD else "The Undead's gate"
 
 
 ## The ramp inside a gate's tower. Angles go from the doorway in the way it climbs.
@@ -186,9 +186,9 @@ static func make_gate(objHighways: CityHighways, objRoute: CityHighways.Route, v
 	# Where nobody lives (out in the farmland) one of them has taken it on.
 	var vc2Out: Vector2 = objOut.inside(0.0, objRoute.fltHalf + 40.0)
 	if CityGen.objLayout != null and objHighways.objLayout.cell_builds(objHighways.objLayout.cell_at(objOut.world_x(vc2Out), objOut.world_z(vc2Out))):
-		objOut.intFaction = CityFactions.of_people(CityGen.people_at(objOut.world_x(vc2Out), objOut.world_z(vc2Out)))
+		objOut.intGroup = CityPeople.group_of(CityGen.people_at(objOut.world_x(vc2Out), objOut.world_z(vc2Out)))
 	else:
-		objOut.intFaction = CitySettings.hash_ints([objRoute.intId, 95, roundi(fltGate)]) % CityFactions.STR_NAMES.size()
+		objOut.intGroup = CitySettings.hash_ints([objRoute.intId, 95, roundi(fltGate)]) % CityPeople.STR_GROUPS.size()
 	return objOut
 
 

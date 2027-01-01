@@ -2,8 +2,8 @@ class_name BlimpDeck
 extends Node3D
 ## The top of the massive blimp near you, as a place to be (Jyve, 2026-12-31): its runway, its apron and the back of its hull carry along
 ## whatever is on or close over them, so you can land there, get off, walk about and find your vehicle where you left it, all while the blimp
-## drifts on. It also knows the door at the foot of the control tower (an address that moves, for MissionRunner), the pad with the fuel post
-## (for GarageService), and whether you have fallen off.
+## drifts on. It also knows the door at the foot of the control tower (an address that moves, for a game), the pad with the fuel post
+## (for a game's garages), and whether you have fallen off.
 ##
 ## How it carries: every physics tick you are moved by as much as the blimp has moved, outside your own speed. So a speed up there is one over the
 ## deck, and getting off, stopping at the pump and hard landings need to know nothing of the blimp. Over the deck and beside it the
@@ -49,7 +49,7 @@ class Parked:
 
 var nodBlimps: Blimps
 var nodAir: AirTraffic
-var nodPlayer: CityPlayer
+var nodPlayer: Rider
 var nodOrigin: CityOrigin
 var fltScale: float = 1.0
 ## The massive blimp near you that is solid, or null, and where it is, in the scene: a tick ago, now as the physics have it, and where it goes next
@@ -59,7 +59,7 @@ var trnWas: Transform3D
 var trnNow: Transform3D
 var trnNext: Transform3D
 var fltClock: float = 0.0
-## By CityPlayer.Mode.
+## By the vehicles' numbers (Rider.all_of).
 var dicParked: Dictionary[int, Parked] = {}
 ## The doors somebody has asked for.
 var dicDoors: Dictionary[MassivePlan.Massive, CityAddresses.Address] = {}
@@ -75,18 +75,18 @@ func setup(nodBlimpsIn: Blimps) -> void:
 	nodOrigin = nodAir.nodOrigin
 	fltScale = nodBlimps.resSettings.fltMassive * 0.1
 	nodOrigin.origin_shifted.connect(_on_shifted)
-	nodPlayer.nodDeck = self
+	nodPlayer.stand_on(self)
 	nodSigns = Node3D.new()
 	nodSigns.name = "Signs"
 	nodSigns.visible = false
 	add_child(nodSigns)
 	var vc3Door: Vector3 = BlimpModels.VC3_DOOR * fltScale
-	GarageService._text(nodSigns, "DELIVERIES", vc3Door + Vector3(-0.35, 3.5, 0.0), 100, -PI * 0.5)
-	GarageService._light(nodSigns, vc3Door + Vector3(-2.5, 3.2, 0.0))
+	BoardSign.words(nodSigns, "DELIVERIES", vc3Door + Vector3(-0.35, 3.5, 0.0), 100, -PI * 0.5)
+	BoardSign.light(nodSigns, vc3Door + Vector3(-2.5, 3.2, 0.0))
 	var vc3Post: Vector3 = BlimpModels.VC3_POST * fltScale
 	for fltSide: float in [-1.0, 1.0]:
-		GarageService._text(nodSigns, "FUEL + REPAIRS", vc3Post + Vector3(fltSide * 0.13 * fltScale, 3.35 * fltScale, 0.0), roundi(74.0 * fltScale), fltSide * PI * 0.5)
-	GarageService._light(nodSigns, vc3Post + Vector3(-3.0, 3.6, 0.0))
+		BoardSign.words(nodSigns, "FUEL + REPAIRS", vc3Post + Vector3(fltSide * 0.13 * fltScale, 3.35 * fltScale, 0.0), roundi(74.0 * fltScale), fltSide * PI * 0.5)
+	BoardSign.light(nodSigns, vc3Post + Vector3(-3.0, 3.6, 0.0))
 
 
 func _on_shifted(vc3Offset: Vector3) -> void:
@@ -112,10 +112,7 @@ func shown_at(objMassive: MassivePlan.Massive) -> Transform3D:
 
 ## Every physics tick, before anybody else moves: objNear is the massive blimp you are near, or null.
 func tick(fltDelta: float, objNear: MassivePlan.Massive) -> void:
-	var arrAll: Array[int] = []
-	if nodPlayer.nodWalker != null:
-		arrAll.append(int(CityPlayer.Mode.FOOT))
-		arrAll.append_array(CityPlayer.vehicles())
+	var arrAll: Array[int] = nodPlayer.all_of()
 	for intI: int in arrAll:
 		_note_parked(intI)
 	if objNear != objOf:
@@ -156,20 +153,15 @@ func is_aboard(vc3At: Vector3) -> bool:
 
 # ---------------------------------------------------------------- carrying
 
-## Whether a body is somewhere in the world just now: you on foot, or a vehicle, ridden or not.
-func _is_out(intWhich: int) -> bool:
-	return nodPlayer.arrPlaced[intWhich] and (intWhich != CityPlayer.Mode.FOOT or nodPlayer.intMode == CityPlayer.Mode.FOOT)
-
-
 ## Takes down what has been left standing on the blimp, and forgets what has been taken away or is ridden again.
 func _note_parked(intWhich: int) -> void:
-	var nodBody: Node3D = nodPlayer._body(intWhich)
+	var nodBody: Node3D = nodPlayer.body_of(intWhich)
 	if nodBody == null or not nodBody.has_method("carry"):
 		return
-	if not _is_out(intWhich) or nodBody.is_physics_processing() \
+	if not nodPlayer.is_out(intWhich) or nodBody.is_physics_processing() \
 			or (dicParked.has(intWhich) and nodBody.global_position.distance_to(dicParked[intWhich].vc3Last) > FLT_MOVED):
 		dicParked.erase(intWhich)
-	if dicParked.has(intWhich) or not _is_out(intWhich) or nodBody.is_physics_processing() or not is_aboard(nodBody.global_position):
+	if dicParked.has(intWhich) or not nodPlayer.is_out(intWhich) or nodBody.is_physics_processing() or not is_aboard(nodBody.global_position):
 		return
 	var objNew: Parked = Parked.new()
 	objNew.objOn = objOf
@@ -180,7 +172,7 @@ func _note_parked(intWhich: int) -> void:
 ## Moves a body along with the blimp: one that moves by itself by its share of what the blimp did since the last tick, one that stands there to
 ## its place on it, also once you are far away.
 func _move(intWhich: int) -> void:
-	var nodBody: Node3D = nodPlayer._body(intWhich)
+	var nodBody: Node3D = nodPlayer.body_of(intWhich)
 	if dicParked.has(intWhich):
 		var objParked: Parked = dicParked[intWhich]
 		var trnTo: Transform3D = (trnNow if objParked.objOn == objOf else _place_at(objParked.objOn, nodAir.fltClock)) * objParked.trnLocal
@@ -201,8 +193,8 @@ func _move(intWhich: int) -> void:
 
 func _watch_fall(fltDelta: float) -> void:
 	fltSinceDeck += fltDelta
-	var nodWalker: WalkController = nodPlayer.nodWalker
-	if objOf == null or nodPlayer.intMode != CityPlayer.Mode.FOOT or not nodWalker.is_physics_processing():
+	var nodWalker: CharacterBody3D = nodPlayer.walker()
+	if objOf == null or not nodPlayer.is_on_foot() or not nodWalker.is_physics_processing():
 		return
 	if nodWalker.is_on_floor():
 		fltSinceDeck = 0.0 if _share(nodWalker.global_position) > 0.0 else INF # Also on the round of its sides.
@@ -244,9 +236,9 @@ func _move_door(objMassive: MassivePlan.Massive) -> void:
 
 ## Whether you stand at the door of the massive blimp near you, and that is this one.
 func is_at_door(objDoor: CityAddresses.Address) -> bool:
-	if objOf == null or dicDoors.get(objOf) != objDoor or nodPlayer.intMode != CityPlayer.Mode.FOOT:
+	if objOf == null or dicDoors.get(objOf) != objDoor or not nodPlayer.is_on_foot():
 		return false
-	var vc3Off: Vector3 = trnNow.affine_inverse() * nodPlayer.nodWalker.global_position - BlimpModels.VC3_DOOR * fltScale
+	var vc3Off: Vector3 = trnNow.affine_inverse() * nodPlayer.walker().global_position - BlimpModels.VC3_DOOR * fltScale
 	return Vector2(vc3Off.x, vc3Off.z).length() < FLT_DOOR_NEAR and absf(vc3Off.y) < FLT_DOOR_UP
 
 

@@ -31,22 +31,22 @@ static var dicWarned: Dictionary[String, bool] = {}
 
 # ---------------------------------------------------------------- whole vehicles
 
-## A vehicle as one mesh: a surface with matCar (TrafficDraw.make_car_material), and one for each material of your own parts.
+## A vehicle as one mesh: a surface with matCar (CarLook.make_car_material), and one for each material of your own parts.
 ## bolRolling: its wheels are to turn (TrafficDraw). Only what is drawn with matCar does.
 static func mesh(resRecipe: VehicleRecipe, matCar: Material, bolRolling: bool = false) -> ArrayMesh:
 	var arrAll: Array[ArrayMesh] = [body(resRecipe, matCar)]
 	for arrWheel: Array in wheels(resRecipe, matCar):
 		if bolRolling:
 			_note_wheel(arrWheel[2], roundf(largest_wheel(resRecipe) / maxf((arrWheel[1] as Vector3).y, 0.01)))
-		arrAll.append(moved(arrWheel[2], Transform3D(Basis.IDENTITY, arrWheel[1])))
-	return joined(arrAll)
+		arrAll.append(OwnMeshes.moved(arrWheel[2], Transform3D(Basis.IDENTITY, arrWheel[1])))
+	return OwnMeshes.joined(arrAll)
 
 
 ## Marks a wheel made round its hub, the origin, for traffic.gdshader to turn it fltTimes for each turn of the largest: UV.x, and the way from the
 ## hub in UV.y and UV2. A whole number of times, so that nothing jumps when the largest has gone round.
 static func _note_wheel(mshWheel: ArrayMesh, fltTimes: float) -> void:
 	for intI: int in range(mshWheel.get_surface_count() - 1, -1, -1):
-		if not OwnModels.is_car_surface(mshWheel, intI):
+		if not OwnMeshes.is_car_surface(mshWheel, intI):
 			continue
 		var arrData: Array = mshWheel.surface_get_arrays(intI)
 		var matUsed: Material = mshWheel.surface_get_material(intI)
@@ -74,8 +74,8 @@ static func body(resRecipe: VehicleRecipe, matCar: Material, intOnly: int = Move
 	var arrAll: Array[ArrayMesh] = []
 	for arrPiece: Array in pieces(resRecipe, matCar):
 		if intOnly == Moves.ALL or intOnly == moves_of(resRecipe, arrPiece[0]):
-			arrAll.append(moved(arrPiece[1], arrPiece[2]))
-	return joined(arrAll)
+			arrAll.append(OwnMeshes.moved(arrPiece[1], arrPiece[2]))
+	return OwnMeshes.joined(arrAll)
 
 
 ## Which of Moves a piece belongs to, by its number in pieces().
@@ -145,7 +145,7 @@ static func wheels(resRecipe: VehicleRecipe, matCar: Material) -> Array[Array]:
 			var vc3Hub: Vector3 = Vector3(trnSpot.origin.x, fltRadius, trnSpot.origin.z)
 			var bolLeft: bool = trnSpot.basis.determinant() < 0.0
 			var strSide: String = "" if arrSpots.size() == 1 else "L" if bolLeft else "R"
-			arrOut.append([strAxle.replace("_", "") + strSide, vc3Hub, moved(mshWheel, Transform3D((TRN_MIRROR.basis if bolLeft else Basis.IDENTITY) * basSize, Vector3.ZERO))])
+			arrOut.append([strAxle.replace("_", "") + strSide, vc3Hub, OwnMeshes.moved(mshWheel, Transform3D((TRN_MIRROR.basis if bolLeft else Basis.IDENTITY) * basSize, Vector3.ZERO))])
 	return arrOut
 
 
@@ -210,7 +210,7 @@ static func cost(resRecipe: VehicleRecipe) -> int:
 
 ## One part: yours, or the kit's. Null, with a warning, if there is neither.
 static func part(strPart: String, matCar: Material) -> ArrayMesh:
-	var mshOut: ArrayMesh = OwnModels.mesh(STR_ID + strPart, matCar)
+	var mshOut: ArrayMesh = OwnMeshes.mesh(STR_ID + strPart, matCar)
 	if mshOut != null:
 		return mshOut
 	mshOut = kit_part(strPart)
@@ -252,12 +252,12 @@ static func kit_part(strPart: String) -> ArrayMesh:
 
 
 ## Notes on each point of a fan's or rotor's blades how far it is from the hub, the part's origin, for traffic.gdshader to turn it round: UV.y
-## and UV2. moved() keeps that right wherever the part goes.
+## and UV2. OwnMeshes.moved() keeps that right wherever the part goes.
 static func _with_hub(mshIn: ArrayMesh) -> ArrayMesh:
 	if mshIn == null:
 		return null
 	var arrData: Array = mshIn.surface_get_arrays(0)
-	OwnModels.note_hub(arrData[Mesh.ARRAY_VERTEX], arrData[Mesh.ARRAY_TEX_UV], arrData[Mesh.ARRAY_TEX_UV2])
+	OwnMeshes.note_hub(arrData[Mesh.ARRAY_VERTEX], arrData[Mesh.ARRAY_TEX_UV], arrData[Mesh.ARRAY_TEX_UV2])
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrData)
 	return mshOut
@@ -297,7 +297,7 @@ static func mounts(strBody: String) -> Dictionary[String, Transform3D]:
 		for strOld: String in [strBase, strBase + "_R", strBase + "_L"]:
 			if not nodOwn.find_child(STR_MOUNT + strOld, true, false):
 				dicOut.erase(strOld)
-		dicOut[strMount] = OwnModels.within(nodMount, null)
+		dicOut[strMount] = OwnMeshes.within(nodMount, null)
 	nodOwn.free()
 	return dicOut
 
@@ -321,76 +321,3 @@ static func spots(dicMounts: Dictionary[String, Transform3D], strMount: String) 
 		arrOut.append_array(spots(dicMounts, strMount + "_R"))
 		arrOut.append_array(spots(dicMounts, strMount + "_L"))
 	return arrOut
-
-
-## A mesh moved, turned, stretched or mirrored. Mirrored, its faces still look out and its right indicator is a left one.
-static func moved(mshIn: ArrayMesh, trnTo: Transform3D) -> ArrayMesh:
-	var mshOut: ArrayMesh = ArrayMesh.new()
-	var bolMirrored: bool = trnTo.basis.determinant() < 0.0
-	var basNormal: Basis = trnTo.basis.inverse().transposed()
-	for intI: int in range(mshIn.get_surface_count()):
-		var arrData: Array = mshIn.surface_get_arrays(intI)
-		var pckPoints: PackedVector3Array = arrData[Mesh.ARRAY_VERTEX]
-		arrData[Mesh.ARRAY_VERTEX] = trnTo * pckPoints
-		if arrData[Mesh.ARRAY_NORMAL] != null:
-			var pckNormals: PackedVector3Array = arrData[Mesh.ARRAY_NORMAL]
-			for intV: int in range(pckNormals.size()):
-				pckNormals[intV] = (basNormal * pckNormals[intV]).normalized()
-			arrData[Mesh.ARRAY_NORMAL] = pckNormals
-		if arrData[Mesh.ARRAY_TANGENT] != null:
-			var pckTangents: PackedFloat32Array = arrData[Mesh.ARRAY_TANGENT]
-			for intV: int in range(0, pckTangents.size(), 4):
-				var vc3Along: Vector3 = (trnTo.basis * Vector3(pckTangents[intV], pckTangents[intV + 1], pckTangents[intV + 2])).normalized()
-				pckTangents[intV] = vc3Along.x
-				pckTangents[intV + 1] = vc3Along.y
-				pckTangents[intV + 2] = vc3Along.z
-				if bolMirrored:
-					pckTangents[intV + 3] = -pckTangents[intV + 3]
-			arrData[Mesh.ARRAY_TANGENT] = pckTangents
-		if arrData[Mesh.ARRAY_COLOR] != null and arrData[Mesh.ARRAY_TEX_UV] != null and arrData[Mesh.ARRAY_TEX_UV2] != null and OwnModels.is_car_surface(mshIn, intI):
-			_move_hubs(arrData, trnTo.basis)
-		if bolMirrored:
-			var pckOrder: PackedInt32Array = PackedInt32Array()
-			if arrData[Mesh.ARRAY_INDEX] != null:
-				pckOrder = arrData[Mesh.ARRAY_INDEX]
-			if pckOrder.is_empty():
-				pckOrder = PackedInt32Array(range(pckPoints.size()))
-			arrData[Mesh.ARRAY_INDEX] = OwnModels.turned_over(pckOrder)
-			if arrData[Mesh.ARRAY_COLOR] != null and arrData[Mesh.ARRAY_TEX_UV] != null and OwnModels.is_car_surface(mshIn, intI):
-				var pckParts: PackedVector2Array = arrData[Mesh.ARRAY_TEX_UV]
-				for intV: int in range(pckParts.size()):
-					var intPart: int = roundi(pckParts[intV].x)
-					if intPart == TrafficModels.Part.RIGHT or intPart == TrafficModels.Part.LEFT:
-						pckParts[intV].x = float(TrafficModels.Part.RIGHT + TrafficModels.Part.LEFT - intPart)
-				arrData[Mesh.ARRAY_TEX_UV] = pckParts
-		mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrData)
-		mshOut.surface_set_material(intI, mshIn.surface_get_material(intI))
-	return mshOut
-
-
-## The way from the hub to each point of the blades, turned and stretched with them.
-static func _move_hubs(arrData: Array, basTo: Basis) -> void:
-	var pckParts: PackedVector2Array = arrData[Mesh.ARRAY_TEX_UV]
-	var pckSpots: PackedVector2Array = arrData[Mesh.ARRAY_TEX_UV2]
-	var bolBlades: bool = false
-	for intV: int in range(pckParts.size()):
-		if pckParts[intV].x > float(TrafficModels.Part.SPIN) - 0.5:
-			var vc3From: Vector3 = basTo * Vector3(pckParts[intV].y, pckSpots[intV].x, pckSpots[intV].y)
-			pckParts[intV].y = vc3From.x
-			pckSpots[intV] = Vector2(vc3From.y, vc3From.z)
-			bolBlades = true
-	if bolBlades:
-		arrData[Mesh.ARRAY_TEX_UV] = pckParts
-		arrData[Mesh.ARRAY_TEX_UV2] = pckSpots
-
-
-## Several meshes as one, with a surface for each material.
-static func joined(arrMeshes: Array[ArrayMesh]) -> ArrayMesh:
-	var nodAll: Node3D = Node3D.new()
-	for mshEach: ArrayMesh in arrMeshes:
-		var nodMesh: MeshInstance3D = MeshInstance3D.new()
-		nodMesh.mesh = mshEach
-		nodAll.add_child(nodMesh)
-	var mshOut: ArrayMesh = OwnModels.merge(nodAll, null)
-	nodAll.free()
-	return mshOut

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 // The land and the roads' lines in the terrain editor (LandPreview). COLOR.a: 1 is water, 0.5 a steep piece of road.
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 uniform bool is_road = false;
 // A line round the hills every so many metres up, and every fifth one is bolder.

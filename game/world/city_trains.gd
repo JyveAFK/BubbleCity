@@ -30,7 +30,7 @@ var dicNear: Dictionary[String, Node3D] = {}
 ## The riding state: the key of the train being ridden ("" when not riding).
 var strRide: String = ""
 ## The news, or null: in a strike no train runs, but for the one you are on, up to its next station.
-var nodNews: CityNews = null
+var nodNews: StreetEvents = null
 var fltScanWait: float = 0.0
 var fltLastYaw: float = 0.0
 
@@ -54,7 +54,7 @@ func _process(fltDelta: float) -> void:
 	if strRide != "":
 		_ride_camera(fltTime)
 		if _is_strike() and _stands():
-			nodNews.nodPlayer.say("Subway strike: this train goes no further", 6.0)
+			nodNews.tell("Subway strike: this train goes no further", 6.0)
 			_leave()
 
 
@@ -272,8 +272,8 @@ func ride_text() -> String:
 	var objHere: CitySubway.Station = objLoop.arrStations[int(dicState["station"])]
 	var objNext: CitySubway.Station = objLoop.arrStations[int(dicState["next"])]
 	if bool(dicState["stopped"]):
-		return "%s  ·  at %s  ·  doors open, leaves in %.0f s  ·  %s  ·  %s to step out" % [objLoop.strName, objHere.strName, float(dicState["seconds"]), _changes(objSubway, objHere, objLoop), GameSettings.prompt_text("city_ride")]
-	return "%s  ·  next %s in %.0f s  ·  %s  ·  %s to leave" % [objLoop.strName, objNext.strName, float(dicState["seconds"]), _changes(objSubway, objNext, objLoop), GameSettings.prompt_text("city_ride")]
+		return "%s  ·  at %s  ·  doors open, leaves in %.0f s  ·  %s  ·  %s to step out" % [objLoop.strName, objHere.strName, float(dicState["seconds"]), _changes(objSubway, objHere, objLoop), ViewOptions.prompt_text("city_ride")]
+	return "%s  ·  next %s in %.0f s  ·  %s  ·  %s to leave" % [objLoop.strName, objNext.strName, float(dicState["seconds"]), _changes(objSubway, objNext, objLoop), ViewOptions.prompt_text("city_ride")]
 
 
 func _changes(objSubway: CitySubway, objStation: CitySubway.Station, objThis: CitySubway.Loop) -> String:

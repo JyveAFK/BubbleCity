@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## To place one from any mesher: CityMeshBuilder.instance(StreetKinds.BIN, ...), as for CityInstanceKinds.
 ## To add one: a name, a line in DIC_KINDS, a mesh in StreetModels._make(), and for your own models a
-## ModelSlot in game/models/model_showroom.tscn and a line in docs/OWN_MODELS.md.
+## ModelSlot in game/showroom/model_showroom.tscn and a line in docs/OWN_MODELS.md.
 
 const BIN: String = "bin"
 const DUMPSTER: String = "dumpster"
@@ -61,14 +61,9 @@ const PIPE: String = "wall_pipe"
 const STAIN: String = "stain"
 const PASTED: String = "pasted_poster"
 const POSTERS: Array[String] = ["poster_gig", "poster_noodles", "poster_wanted"]
-## The parked cars, by the TrafficModels.Kind they look like.
-const PARKED: Dictionary[int, String] = {
-	TrafficModels.Kind.SALOON: "parked_saloon",
-	TrafficModels.Kind.HATCHBACK: "parked_hatchback",
-	TrafficModels.Kind.SPORTS: "parked_sports_car",
-	TrafficModels.Kind.VAN: "parked_van",
-	TrafficModels.Kind.POLICE: "parked_police",
-}
+## The parked cars. Which vehicles they look like is the TrafficFleet's to say; without one the places stay empty.
+const ARR_PARKED: Array[String] = ["parked_saloon", "parked_hatchback", "parked_sports_car", "parked_van", "parked_police"]
+const PARKED_POLICE: String = "parked_police"
 const SIGN_ALL_WAY: String = "sign_stop_all_way"
 const SIGN_GIVE_WAY: String = "sign_give_way"
 const SIGN_ROUNDABOUT: String = "sign_roundabout"

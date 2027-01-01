@@ -3,7 +3,7 @@ shader_type spatial;
 // walls), dissolving into the card version further out.
 
 #include "city_tree_fade.gdshaderinc"
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 varying flat float share;
 

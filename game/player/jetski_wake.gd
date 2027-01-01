@@ -28,6 +28,10 @@ var mshWake: ArrayMesh = ArrayMesh.new()
 var fltTravelled: float = 0.0
 
 
+static func _static_init() -> void:
+	WebLooks.add_swaps({"res://game/player/wake.gdshader": [WebLooks.SHD_EFFECTS, "look", 1]})
+
+
 func _ready() -> void:
 	# In the scene's own space, not the jetski's: the foam stays where it was made.
 	top_level = true

@@ -75,9 +75,9 @@ func _make_picture(nodColumn: VBoxContainer) -> void:
 			_changed())
 	nodTraffic.allow_reselect = true
 	nodColumn.add_child(Ui.row("Traffic", nodTraffic, FLT_LABEL))
-	nodColumn.add_child(Ui.row("Road vehicles", Ui.options(GameSettings.STR_VEHICLE_ERA_NAMES, GameSettings.intVehicleEra,
+	nodColumn.add_child(Ui.row("Road vehicles", Ui.options(VehicleOptions.STR_VEHICLE_ERA_NAMES, VehicleOptions.intVehicleEra,
 		func(intIndex: int) -> void:
-			GameSettings.intVehicleEra = intIndex
+			VehicleOptions.intVehicleEra = intIndex
 			_changed()), FLT_LABEL))
 	nodColumn.add_child(Ui.row("Screen shake", Ui.options(GameSettings.STR_SHAKE_NAMES, GameSettings.intShake,
 		func(intIndex: int) -> void:
@@ -96,19 +96,19 @@ func _make_picture(nodColumn: VBoxContainer) -> void:
 
 
 func _make_driving(nodColumn: VBoxContainer) -> void:
-	nodColumn.add_child(Ui.row("Steering (keys)", Ui.options(GameSettings.STR_STEERING_NAMES, GameSettings.intSteering,
+	nodColumn.add_child(Ui.row("Steering (keys)", Ui.options(VehicleOptions.STR_STEERING_NAMES, VehicleOptions.intSteering,
 		func(intIndex: int) -> void:
-			GameSettings.intSteering = intIndex
+			VehicleOptions.intSteering = intIndex
 			_changed()), FLT_LABEL))
-	nodColumn.add_child(Ui.row("Crashes", Ui.options(HitFeels.shared().names(), GameSettings.intCrashes,
+	nodColumn.add_child(Ui.row("Crashes", Ui.options(HitFeels.shared().names(), HitFeels.intCrashes,
 		func(intIndex: int) -> void:
-			GameSettings.intCrashes = intIndex
+			HitFeels.intCrashes = intIndex
 			_changed()), FLT_LABEL))
 	nodColumn.add_child(Ui.check("Crashes spoil the pizzas", GameSettings.bolCrashPizzas, func(bolOn: bool) -> void:
 		GameSettings.bolCrashPizzas = bolOn
 		_changed()))
-	nodColumn.add_child(Ui.check("Crashes damage the vehicle", GameSettings.bolCrashDamage, func(bolOn: bool) -> void:
-		GameSettings.bolCrashDamage = bolOn
+	nodColumn.add_child(Ui.check("Crashes damage the vehicle", VehicleOptions.bolCrashDamage, func(bolOn: bool) -> void:
+		VehicleOptions.bolCrashDamage = bolOn
 		_changed()))
 
 

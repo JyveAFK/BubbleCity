@@ -26,7 +26,7 @@ var nodPlane: MeshInstance3D
 
 func _ready() -> void:
 	if fltHalfSize <= 0.0:
-		fltHalfSize = GameSettings.view_distance()
+		fltHalfSize = ViewOptions.view_distance()
 	nodPlane = MeshInstance3D.new()
 	nodPlane.name = "Plane"
 	var mshPlane: PlaneMesh = PlaneMesh.new()

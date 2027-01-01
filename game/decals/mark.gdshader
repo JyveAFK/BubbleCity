@@ -3,8 +3,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // Stains, skid marks and scorches (MarkTiles): nearly black, as thick as the sheet says, so what is under it keeps its own light.
 // COLOR.r is the tile, COLOR.g how dark it is.
 
-#include "res://game/world/colour.gdshaderinc"
-#include "res://game/decals/mark.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
+#include "res://game/shared/mark.gdshaderinc"
 
 uniform sampler2D picture : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
 

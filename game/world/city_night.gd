@@ -1,7 +1,7 @@
 class_name CityNight
 extends RefCounted
 ## The look of the sky, light, haze and neon, shared by the title and the world, for each time of
-## night (GameSettings.intTimeOfNight). FULL_NIGHT and CLOCK (the machine's own time) move on:
+## night (CityOptions.intTimeOfNight). FULL_NIGHT and CLOCK (the machine's own time) move on:
 ## black, then over the last minutes deep blue, a thin orange line in the east and the sun, while the
 ## haze thins and the neon goes off street by street (dawn_values()). The others are frozen.
 ## NightClock runs them in the world; how long they last is in NightSettings.
@@ -220,15 +220,15 @@ static func set_fog(resEnv: Environment, fltHaze: float, fltReach: float) -> voi
 	resEnv.fog_depth_begin = minf(fltBegin, fltEnd * FLT_FOG_BEGIN_MAX)
 
 
-## What the wet roads mirror, by GameSettings.Reflections: nothing but the sky, or the streets round them
+## What the wet roads mirror, by CityOptions.Reflections: nothing but the sky, or the streets round them
 ## as seen on the screen, at half size (LOW) or full. Only Forward+ can do that: elsewhere (web, phones) they
 ## keep to the sky and the shine.
 static func set_reflections(resEnv: Environment, intQuality: int) -> void:
 	if resEnv == null or RenderingServer.get_current_rendering_method() != "forward_plus":
 		return
-	resEnv.ssr_enabled = intQuality != GameSettings.Reflections.OFF
-	resEnv.ssr_max_steps = 96 if intQuality == GameSettings.Reflections.HIGH else 48
-	RenderingServer.environment_set_ssr_half_size(intQuality != GameSettings.Reflections.HIGH)
+	resEnv.ssr_enabled = intQuality != CityOptions.Reflections.OFF
+	resEnv.ssr_max_steps = 96 if intQuality == CityOptions.Reflections.HIGH else 48
+	RenderingServer.environment_set_ssr_half_size(intQuality != CityOptions.Reflections.HIGH)
 
 
 ## A panorama of the sky with a thin line of light on the horizon in the east (+x), under a

@@ -1,16 +1,11 @@
 class_name KitParts
-extends RefCounted
+extends Shapes
 ## The parts of the vehicle kit (VehicleKit) besides the bodies (KitBodies), made in code: wheels, lamps, bumpers, scoops,
 ## wings, racks and more. Swap in your own with the Models dock (OwnModels, ids "kit/wheel_road" and so on).
 ##
 ## Every part is made for the RIGHT-hand side, facing -Z, at the size STR_PARTS says, with its origin where it is
 ## fixed on. The mount places, turns and stretches it; the left-hand one is its mirror image.
 
-const COL_RIM: Color = Color(0.5, 0.52, 0.55)
-const COL_GLOW: Color = Color(0.2, 0.85, 1.0)
-## The second colour of the futuristic ones (KitCyber): a recipe can change it.
-const COL_ACCENT: Color = Color(0.82, 0.36, 0.06)
-const COL_FIRE: Color = Color(1.0, 0.45, 0.1)
 ## A wheel is made this size and stretched to what the recipe says: across, and how wide, metres.
 const FLT_WHEEL_ACROSS: float = 1.0
 const FLT_WHEEL_WIDE: float = 0.4
@@ -253,47 +248,6 @@ static func make(strPart: String) -> ArrayMesh:
 				return null
 	objTool.generate_normals()
 	return objTool.commit()
-
-
-static func box(objTool: SurfaceTool, vc3At: Vector3, vc3Size: Vector3, colIn: Color, intPart: int = TrafficModels.Part.FIXED) -> void:
-	objTool.set_uv2(Vector2.ZERO)
-	TrafficModels._box(objTool, vc3At, vc3Size, colIn, intPart)
-
-
-static func turned_box(objTool: SurfaceTool, trnAt: Transform3D, vc3At: Vector3, vc3Size: Vector3, colIn: Color, intPart: int = TrafficModels.Part.FIXED) -> void:
-	var mshBox: BoxMesh = BoxMesh.new()
-	mshBox.size = vc3Size
-	var arrBox: Array = mshBox.get_mesh_arrays()
-	objTool.set_uv(Vector2(float(intPart), 0.0))
-	objTool.set_uv2(Vector2.ZERO)
-	objTool.set_color(colIn)
-	for intI: int in arrBox[Mesh.ARRAY_INDEX] as PackedInt32Array:
-		objTool.add_vertex(trnAt * (vc3At + (arrBox[Mesh.ARRAY_VERTEX] as PackedVector3Array)[intI]))
-
-
-## A square bar between two points.
-static func bar(objTool: SurfaceTool, vc3A: Vector3, vc3B: Vector3, fltThick: float, colIn: Color, intPart: int = TrafficModels.Part.FIXED) -> void:
-	var vc3Way: Vector3 = (vc3B - vc3A).normalized()
-	var basAlong: Basis = Basis.looking_at(vc3Way, Vector3.RIGHT if absf(vc3Way.y) > 0.99 else Vector3.UP)
-	turned_box(objTool, Transform3D(basAlong, (vc3A + vc3B) * 0.5), Vector3.ZERO, Vector3(fltThick, fltThick, vc3A.distance_to(vc3B)), colIn, intPart)
-
-
-## A round thing along z, closed at both ends, from one radius in front to another behind.
-static func tube(objTool: SurfaceTool, vc3At: Vector3, fltFront: float, fltBack: float, fltLong: float, colIn: Color, intPart: int = TrafficModels.Part.FIXED) -> void:
-	var intSides: int = 8 if maxf(fltFront, fltBack) < 0.12 else 12
-	objTool.set_uv2(Vector2.ZERO)
-	for intK: int in range(intSides):
-		var arrWay: Array[Vector3] = []
-		for intEnd: int in [intK, intK + 1]:
-			var fltTurn: float = TAU * (float(intEnd) + 0.5) / float(intSides)
-			arrWay.append(Vector3(cos(fltTurn), sin(fltTurn), 0.0))
-		var vc3A: Vector3 = vc3At + Vector3(0.0, 0.0, -fltLong * 0.5)
-		var vc3B: Vector3 = vc3At + Vector3(0.0, 0.0, fltLong * 0.5)
-		var vc3Out: Vector3 = arrWay[0] + arrWay[1]
-		KitBodies.flat(objTool, [vc3A + arrWay[0] * fltFront, vc3A + arrWay[1] * fltFront, vc3B + arrWay[1] * fltBack], vc3Out, colIn, intPart)
-		KitBodies.flat(objTool, [vc3A + arrWay[0] * fltFront, vc3B + arrWay[1] * fltBack, vc3B + arrWay[0] * fltBack], vc3Out, colIn, intPart)
-		KitBodies.flat(objTool, [vc3A, vc3A + arrWay[0] * fltFront, vc3A + arrWay[1] * fltFront], Vector3.FORWARD, colIn, intPart)
-		KitBodies.flat(objTool, [vc3B, vc3B + arrWay[0] * fltBack, vc3B + arrWay[1] * fltBack], Vector3.BACK, colIn, intPart)
 
 
 ## The microlight's wing, from PlayerModels: bands out to the tips on a keel and two leading edges, lit along the back.

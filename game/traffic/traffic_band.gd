@@ -2,7 +2,8 @@ class_name TrafficBand
 extends Resource
 ## Some of the night's special drivers, and when they are out: street racers, cops, drunks,
 ## criminals. They mix with the ordinary traffic. Edited in game/traffic/traffic_settings.tres,
-## "Bands": add one there and it works, no code needed.
+## "Bands": add one there and it works, no code needed. What they drive is the TrafficFleet's to say, by the
+## band's name.
 
 @export var strName: String = ""
 @export_group("When")
@@ -26,5 +27,3 @@ extends Resource
 ## The name of the band they chase with their lights flashing; they only turn up behind one of those.
 ## They never chase you. Empty: nobody.
 @export var strChases: String = ""
-## What they drive (TrafficModels.Kind).
-@export var arrKinds: Array[TrafficModels.Kind] = [TrafficModels.Kind.SPORTS]

@@ -8,7 +8,7 @@ const FLT_HIGH: float = 122.0
 const FLT_EDGE: float = 6.0
 const COL_BEHIND: Color = Color(0.36, 0.38, 0.48)
 
-## By CityPlayer.Mode and whose paint it is in (CityFactions.Faction, -1 for its own): each vehicle's shape, made when it is first shown.
+## By Rides.Mode and whose paint it is in (CityFactions.Faction, -1 for its own): each vehicle's shape, made when it is first shown.
 var dicMeshes: Dictionary[Vector2i, ArrayMesh] = {}
 var matLook: ShaderMaterial = ShaderMaterial.new()
 var nodPicture: MeshInstance2D
@@ -30,7 +30,7 @@ func _init() -> void:
 func open(intWhich: int, intStripes: int, intPaint: int = -1) -> void:
 	var vc2iKey: Vector2i = Vector2i(intWhich, intPaint)
 	if not dicMeshes.has(vc2iKey):
-		dicMeshes[vc2iKey] = _side_view(CityPlayer.recipe_of(intWhich) if intPaint < 0 else PlayerModels.painted(intWhich, intPaint))
+		dicMeshes[vc2iKey] = _side_view(Rides.recipe_of(intWhich) if intPaint < 0 else TrinketLooks.painted(intWhich, intPaint))
 	nodPicture.mesh = dicMeshes[vc2iKey]
 	matLook.set_shader_parameter("paint", PlayerModels.paint_of(intWhich))
 	matLook.set_shader_parameter("kind", intStripes)
@@ -53,7 +53,7 @@ func _draw() -> void:
 
 ## What is seen of it from its left, nose to the left.
 static func _side_view(resRecipe: VehicleRecipe) -> ArrayMesh:
-	var mshFrom: ArrayMesh = VehicleKit.mesh(resRecipe, TrafficDraw.make_car_material())
+	var mshFrom: ArrayMesh = VehicleKit.mesh(resRecipe, CarLook.make_car_material())
 	var pckPoints: PackedVector3Array = PackedVector3Array()
 	var pckNormals: PackedVector3Array = PackedVector3Array()
 	var pckParts: PackedVector2Array = PackedVector2Array()
@@ -67,7 +67,7 @@ static func _side_view(resRecipe: VehicleRecipe) -> ArrayMesh:
 		var intCount: int = (arrFrom[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		pckPoints.append_array(arrFrom[Mesh.ARRAY_VERTEX])
 		pckNormals.append_array(arrFrom[Mesh.ARRAY_NORMAL])
-		if OwnModels.is_car_surface(mshFrom, intSurface):
+		if OwnMeshes.is_car_surface(mshFrom, intSurface):
 			pckParts.append_array(arrFrom[Mesh.ARRAY_TEX_UV])
 			pckSpots.append_array(arrFrom[Mesh.ARRAY_TEX_UV2])
 			pckColours.append_array(arrFrom[Mesh.ARRAY_COLOR])

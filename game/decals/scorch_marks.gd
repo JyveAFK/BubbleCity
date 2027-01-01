@@ -1,6 +1,6 @@
 class_name ScorchMarks
 extends Node3D
-## The black patches that wrecked cars burn into the ground (burn(), by GameJuice). Each is a sheet laid over what is really there,
+## The black patches that wrecked cars burn into the ground (burn()). Each is a sheet laid over what is really there,
 ## road, kerb and pavement, felt out with rays once; it darkens while the car burns. A few are made at the start and used in
 ## turn, so the oldest goes when they are all in use.
 
@@ -21,19 +21,20 @@ class Scorch:
 	var fltDark: float = FLT_DARK
 
 
-var resSettings: JuiceSettings
-var nodPlayer: CityPlayer
+## How wide each is, metres.
+var fltWide: float = 6.0
+var nodPlayer: Rider
 var arrScorches: Array[Scorch] = []
 var intNext: int = 0
 ## Still to be laid: rays only work in a physics step, and the wreck's own body is gone by the next one.
 var arrWaiting: Array[Vector3] = []
 
 
-## fltShare: how many there can be (fewer on the web and phones).
-func setup(resNewSettings: JuiceSettings, fltShare: float, nodPlayerIn: CityPlayer) -> void:
-	resSettings = resNewSettings
+## intCount: how many there can be, each fltAcross wide.
+func setup(intCount: int, fltAcross: float, nodPlayerIn: Rider) -> void:
+	fltWide = fltAcross
 	nodPlayer = nodPlayerIn
-	for intI: int in range(ceili(float(resSettings.intScorches) * fltShare)):
+	for intI: int in range(intCount):
 		var objNew: Scorch = Scorch.new()
 		objNew.nodSheet = MultiMeshInstance3D.new()
 		objNew.nodSheet.name = "Scorch%d" % (intI + 1)
@@ -80,7 +81,7 @@ func _lay(vc3At: Vector3) -> void:
 	var vc3Mid: Vector3 = dicMiddle["position"]
 	objOne.intTile = MarkTiles.Tile.SCORCH_A if randf() < 0.5 else MarkTiles.Tile.SCORCH_B
 	objOne.fltDark = 0.0
-	objOne.nodSheet.multimesh.mesh = _sheet(vc3Mid, resSettings.fltScorchWide)
+	objOne.nodSheet.multimesh.mesh = _sheet(vc3Mid)
 	objOne.nodSheet.multimesh.set_instance_color(0, MarkTiles.colour(objOne.intTile, 0.0))
 	objOne.nodSheet.position = vc3Mid
 	objOne.nodSheet.visible = true
@@ -89,10 +90,10 @@ func _lay(vc3At: Vector3) -> void:
 ## The ground under a spot, looked for from and to fltFar over and under it.
 func _feel(vc3At: Vector3, fltFar: float) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters3D.create(vc3At + Vector3.UP * fltFar, vc3At + Vector3.DOWN * fltFar, 1, nodPlayer._own_rids()))
+		PhysicsRayQueryParameters3D.create(vc3At + Vector3.UP * fltFar, vc3At + Vector3.DOWN * fltFar, 1, nodPlayer.own_rids()))
 
 
-func _sheet(vc3Mid: Vector3, fltWide: float) -> ArrayMesh:
+func _sheet(vc3Mid: Vector3) -> ArrayMesh:
 	var pckVerts: PackedVector3Array = PackedVector3Array()
 	var pckUvs: PackedVector2Array = PackedVector2Array()
 	var pckFound: PackedByteArray = PackedByteArray()

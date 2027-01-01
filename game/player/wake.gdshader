@@ -3,8 +3,8 @@ render_mode cull_disabled, shadows_disabled;
 // The jetski's foam (JetskiWake): broken up into flecks, thinner as it fades (COLOR.a) and
 // towards the strip's edges (UV.x -1 to 1; UV.y is metres along the wake).
 
-#include "res://game/world/colour.gdshaderinc"
-#include "res://game/player/wake.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
+#include "res://game/shared/wake.gdshaderinc"
 
 void fragment() {
 	ALBEDO = scene_colour(vec3(0.75, 0.84, 0.9));

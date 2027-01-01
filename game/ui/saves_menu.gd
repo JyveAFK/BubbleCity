@@ -116,7 +116,7 @@ func _make_map(intPreset: int, objGroup: ButtonGroup) -> Button:
 	nodWords.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nodMap.add_child(nodWords)
 	nodWords.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
-	nodWords.add_child(Ui.text(MapsMenu.region_name(intPreset), 23))
+	nodWords.add_child(Ui.text(OwnMaps.region_name(intPreset), 23))
 	dicCounts[intPreset] = Ui.soft("")
 	nodWords.add_child(dicCounts[intPreset])
 	dicMaps[intPreset] = nodMap
@@ -130,7 +130,7 @@ func open() -> void:
 	if MapsMenu.listed() != dicMaps.keys():
 		_fill_maps()
 	if not arrSaved.is_empty():
-		intLook = MapsMenu.shown_preset(int(arrSaved[0]["region_preset"]))
+		intLook = OwnMaps.shown_preset(int(arrSaved[0]["region_preset"]))
 	elif not dicMaps.has(intLook):
 		intLook = dicMaps.keys()[0]
 	show()
@@ -147,7 +147,7 @@ func _look_at(intPreset: int) -> void:
 
 
 func _saves_on(intPreset: int) -> Array[Dictionary]:
-	return arrSaved.filter(func(dicSave: Dictionary) -> bool: return MapsMenu.shown_preset(int(dicSave["region_preset"])) == intPreset)
+	return arrSaved.filter(func(dicSave: Dictionary) -> bool: return OwnMaps.shown_preset(int(dicSave["region_preset"])) == intPreset)
 
 
 func _refresh() -> void:
@@ -155,7 +155,7 @@ func _refresh() -> void:
 		dicMaps[intPreset].set_pressed_no_signal(intPreset == intLook)
 		dicCounts[intPreset].text = _count_text(_saves_on(intPreset).size())
 	var arrHere: Array[Dictionary] = _saves_on(intLook)
-	nodMapName.text = "%s: %s" % [MapsMenu.region_name(intLook), _count_text(arrHere.size()).to_lower()]
+	nodMapName.text = "%s: %s" % [OwnMaps.region_name(intLook), _count_text(arrHere.size()).to_lower()]
 	if arrHere.is_empty():
 		nodAbout.text = "Start a new game with night shifts on this map, and it is saved here at the first break."
 	else:
@@ -266,7 +266,7 @@ func _stop_naming() -> void:
 
 func _ask_delete(dicSave: Dictionary) -> void:
 	var strWhat: String = "%s, city number %d: night %d, %d credits and everything you own there.\nThis can't be undone." % [
-		MapsMenu.region_name(int(dicSave["region_preset"])), int(dicSave["city"]), int(dicSave["night"]) + 1, int(dicSave["credits"])]
+		OwnMaps.region_name(int(dicSave["region_preset"])), int(dicSave["city"]), int(dicSave["night"]) + 1, int(dicSave["credits"])]
 	var nodAsked: Control = get_viewport().gui_get_focus_owner()
 	if not await nodConfirm.ask("Delete %s?" % _title_of(dicSave), strWhat, "Delete it", "Keep it"):
 		_focus(nodAsked)
@@ -305,7 +305,7 @@ static func make_words(dicSave: Dictionary) -> Control:
 		nodTitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		nodWords.add_child(nodTitle)
 	nodWords.add_child(Ui.text(_night_text(dicSave), 22))
-	nodWords.add_child(Ui.text("%s, city number %d" % [MapsMenu.region_name(int(dicSave["region_preset"])), int(dicSave["city"])], 19))
+	nodWords.add_child(Ui.text("%s, city number %d" % [OwnMaps.region_name(int(dicSave["region_preset"])), int(dicSave["city"])], 19))
 	var strVehicle: String = CourierKit.last_name(dicSave["kit"])
 	nodWords.add_child(Ui.soft("%d credits%s" % [int(dicSave["credits"]), ", last out with the %s" % strVehicle if strVehicle != "" else ""], 19))
 	return nodRow
@@ -315,7 +315,7 @@ static func _make_picture(dicSave: Dictionary) -> RegionPicture:
 	var nodPicture: RegionPicture = RegionPicture.new()
 	nodPicture.custom_minimum_size = VC2_PICTURE
 	nodPicture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	nodPicture.show_region(MapsMenu.shown_preset(int(dicSave["region_preset"])), int(dicSave["city"]))
+	nodPicture.show_region(OwnMaps.shown_preset(int(dicSave["region_preset"])), int(dicSave["city"]))
 	return nodPicture
 
 

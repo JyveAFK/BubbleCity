@@ -11,7 +11,7 @@ extends Node
 ## ask for the ground's height, and would otherwise do the same search themselves on the main thread,
 ## freezing the screen. The 3D view, which the cover hides anyway, is not drawn until the trees are in
 ## either: baking them takes some 70 drawn frames, which is long on a slow machine if each also draws the
-## city. Added last by world.gd. Prints how long
+## city. Added last by CityWorld. Prints how long
 ## each step took (LoadTimings).
 
 ## How much of the bar each step fills.

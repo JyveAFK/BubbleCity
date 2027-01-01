@@ -41,11 +41,11 @@ func _ready() -> void:
 
 
 static func has_height(intMode: int) -> bool:
-	return CityPlayer.is_hover(intMode) or intMode == CityPlayer.Mode.MICROLIGHT
+	return Rides.is_hover(intMode) or intMode == Rides.Mode.MICROLIGHT
 
 
 func _process(fltDelta: float) -> void:
-	visible = nodPlayer.bolPlaying and not nodPlayer.bolRiding and not nodPlayer.bolWaiting and nodPlayer.intMode != CityPlayer.Mode.FOOT
+	visible = nodPlayer.bolPlaying and not nodPlayer.bolRiding and not nodPlayer.bolWaiting and nodPlayer.intMode != Rides.Mode.FOOT
 	if not visible:
 		intShown = -1
 		return
@@ -62,15 +62,15 @@ func _most() -> float:
 	if PlayerVehicles.has(intShown):
 		return PlayerVehicles.dial_most(intShown)
 	match intShown:
-		CityPlayer.Mode.BICYCLE:
+		Rides.Mode.BICYCLE:
 			return 40.0
-		CityPlayer.Mode.HOVERBIKE:
+		Rides.Mode.HOVERBIKE:
 			return 280.0
-		CityPlayer.Mode.MICROLIGHT:
+		Rides.Mode.MICROLIGHT:
 			return 120.0
-		CityPlayer.Mode.COUPE:
+		Rides.Mode.COUPE:
 			return 200.0
-		CityPlayer.Mode.WEDGE:
+		Rides.Mode.WEDGE:
 			return 240.0
 	return 160.0
 
@@ -106,7 +106,7 @@ func _draw_speed(vc2At: Vector2) -> void:
 	_write(vc2At + Vector2(0.0, 22.0), "%.0f" % fltSpeed, 24, Color.WHITE)
 	_write(vc2At + Vector2(0.0, 41.0), "km/h", 12, Ui.COL_TEXT)
 	var fltDamage: float = nodWear.damage(intShown)
-	if fltDamage >= 0.5 and GameSettings.bolCrashDamage:
+	if fltDamage >= 0.5 and VehicleOptions.bolCrashDamage:
 		_plate(vc2At + Vector2(0.0, -FLT_BIG - 13.0), "DAMAGE %.0f%%" % fltDamage)
 
 

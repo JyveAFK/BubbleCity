@@ -1,6 +1,6 @@
 class_name AirKind
 extends Resource
-## One kind of flying craft over the city: which role its craft are made for (FlyerMaker), how many there are and how they fly.
+## One kind of flying craft over the city: which role its craft are made for (SkyFleet), how many there are and how they fly.
 ## AirSettings has the list.
 
 ## ROOFS: between the towers, up from a landing pad on one roof and down to another. OVER: just above the roofs from one side of the map to the

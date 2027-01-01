@@ -11,7 +11,7 @@ const FLT_LEVEL: float = 3.0
 const FLT_SURE: float = 0.09
 const FLT_AGAIN: float = 3.0
 const INT_PLAYERS: int = 3
-## Half your width and length, by CityPlayer.Mode, metres (as CityTraffic's shapes).
+## Half your width and length, by Rides.Mode, metres (as CityTraffic's shapes).
 const ARR_HALF: Array[Vector2] = [Vector2(0.3, 0.3), Vector2(0.45, 0.9), Vector2(0.4, 1.1), Vector2(1.0, 2.1), Vector2(0.6, 1.4), Vector2(1.0, 1.7),
 	Vector2(1.0, 2.3), Vector2(1.05, 2.25), Vector2(1.1, 2.75), Vector2(1.05, 2.5)]
 

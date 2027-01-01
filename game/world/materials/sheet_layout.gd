@@ -52,8 +52,6 @@ const INT_PAINT: int = 16
 @export var dicPaint: Dictionary[String, Rect2] = {}
 ## How much the paint replaces the sheet's colour: 0 not at all.
 @export_range(0.0, 1.0) var fltPaint: float = 1.0
-## The paint of the ones you ride or drive yourself. Those not here have the sheet's own colours, until you repaint them in a faction's.
-@export var dicVehicles: Dictionary[CityPlayer.Mode, Color] = {}
 
 @export_group("Look")
 ## How much a building's own colour replaces the sheet's, for buildings of no people: 0 the sheet's colours, 1 only its light and dark.

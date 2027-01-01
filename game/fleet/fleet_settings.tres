@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="FleetSettings" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://game/fleet/fleet_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://game/fleet/band_cars.gd" id="2_band"]
+
+[sub_resource type="Resource" id="racers"]
+script = ExtResource("2_band")
+strBand = "Street racers"
+arrKinds = Array[int]([2, 2, 10, 12, 16, 17, 36, 37])
+
+[sub_resource type="Resource" id="cops"]
+script = ExtResource("2_band")
+strBand = "Cops"
+arrKinds = Array[int]([5, 29])
+
+[sub_resource type="Resource" id="drunks"]
+script = ExtResource("2_band")
+strBand = "Drunks"
+arrKinds = Array[int]([0, 1, 3])
+
+[sub_resource type="Resource" id="criminals"]
+script = ExtResource("2_band")
+strBand = "Criminals"
+arrKinds = Array[int]([3, 0])
+
+[resource]
+script = ExtResource("1_settings")
+arrBands = Array[ExtResource("2_band")]([SubResource("racers"), SubResource("cops"), SubResource("drunks"), SubResource("criminals")])

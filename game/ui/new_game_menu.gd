@@ -134,8 +134,8 @@ func _pick_kind(intPick: int) -> void:
 
 func _refresh() -> void:
 	var bolExplore: bool = exploring()
-	nodPicture.show_region(MapsMenu.shown_preset(GameSettings.intRegionPreset), GameSettings.intCitySeed)
-	nodMap.text = MapsMenu.region_name(GameSettings.intRegionPreset)
+	nodPicture.show_region(OwnMaps.shown_preset(GameSettings.intRegionPreset), GameSettings.intCitySeed)
+	nodMap.text = OwnMaps.region_name(GameSettings.intRegionPreset)
 	nodSeed.text = "City number %d" % GameSettings.intCitySeed
 	for intI: int in nodKinds.get_child_count():
 		(nodKinds.get_child(intI) as Button).set_pressed_no_signal(intI == int(bolExplore))

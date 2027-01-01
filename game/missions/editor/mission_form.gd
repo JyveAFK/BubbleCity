@@ -16,7 +16,7 @@ var bolFilling: bool = false
 ## Each line: [row (MissionFields), what is shown or hidden, fill in: called with the mission].
 var arrLines: Array[Array] = []
 var nodName: LineEdit
-## What the vehicle lists stand for: [CityPlayer.Mode, recipe file].
+## What the vehicle lists stand for: [Rides.Mode, recipe file].
 var arrVehicles: Array[Array] = []
 
 
@@ -267,23 +267,23 @@ func _goods_list() -> OptionButton:
 static func _vehicles() -> Array[Array]:
 	var arrOut: Array[Array] = [[Mission.INT_NO_VEHICLE, ""]]
 	var arrPaths: Array[String] = []
-	for intWhich: int in CityPlayer.ARR_VEHICLES:
-		if intWhich != CityPlayer.Mode.LENT:
+	for intWhich: int in Rides.ARR_VEHICLES:
+		if intWhich != Rides.Mode.LENT:
 			arrOut.append([intWhich, ""])
-			if CityPlayer.recipe_of(intWhich) != null:
-				arrPaths.append(CityPlayer.recipe_of(intWhich).resource_path)
+			if Rides.recipe_of(intWhich) != null:
+				arrPaths.append(Rides.recipe_of(intWhich).resource_path)
 	for strFolder: String in [KitLibrary.STR_YOURS, KitLibrary.STR_KIT]:
 		for strFile: String in KitLibrary.files(strFolder):
 			if not arrPaths.has(strFile) and PlayerVehicles.can_lend(load(strFile) as VehicleRecipe):
-				arrOut.append([int(CityPlayer.Mode.LENT), strFile])
+				arrOut.append([int(Rides.Mode.LENT), strFile])
 	return arrOut
 
 
 static func _vehicle_text(arrVehicle: Array) -> String:
 	if arrVehicle[0] == Mission.INT_NO_VEHICLE:
 		return STR_NONE
-	if arrVehicle[0] != CityPlayer.Mode.LENT:
-		return CityPlayer.title_of(arrVehicle[0])
+	if arrVehicle[0] != Rides.Mode.LENT:
+		return Rides.title_of(arrVehicle[0])
 	var strName: String = (load(arrVehicle[1]) as VehicleRecipe).strName
 	return "%s%s  (%s)" % [strName.left(1).to_upper(), strName.substr(1), "yours" if str(arrVehicle[1]).begins_with(KitLibrary.STR_YOURS) else "from the vehicle kit"]
 
@@ -291,7 +291,7 @@ static func _vehicle_text(arrVehicle: Array) -> String:
 func _vehicle_list(dicRow: Dictionary) -> OptionButton:
 	var nodPick: OptionButton = OptionButton.new()
 	for intI: int in range(arrVehicles.size()):
-		if arrVehicles[intI][0] != CityPlayer.Mode.LENT or bool(dicRow.get("yours", false)):
+		if arrVehicles[intI][0] != Rides.Mode.LENT or bool(dicRow.get("yours", false)):
 			nodPick.add_item(_vehicle_text(arrVehicles[intI]), intI)
 	nodPick.item_selected.connect(func(intLine: int) -> void:
 		if nodPick.get_item_id(intLine) >= arrVehicles.size():

@@ -25,6 +25,8 @@ const ARR_STEPS: Array[float] = [0.01, 0.05, 0.1, 0.001]
 
 ## What was open when Drive was pressed, to come back to.
 static var dicKept: Dictionary = {}
+## Whether a game sells this vehicle part by part: called with a VehicleRecipe. Left empty: nobody sells anything.
+static var cbIsSold: Callable
 
 var resRecipe: VehicleRecipe = null
 ## The file it came from, or "".
@@ -61,7 +63,7 @@ var nodRedo: Button
 
 func _enter_tree() -> void:
 	get_tree().physics_interpolation = false # The test track turns it on.
-	GameSettings.setup()
+	StartUp.run()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -373,7 +375,7 @@ static func describe(resOf: VehicleRecipe) -> String:
 	if resOf.intDrive == VehicleRecipe.Drive.FLYING:
 		strKind += ", " + FlyerRoles.name_of(resOf.intRole).to_lower()
 	return "%s  ·  %s  ·  carries %d  ·  %d credits%s" % [resOf.strName, strKind, resOf.carries(), VehicleKit.cost(resOf),
-		"  ·  the game's own, and its price in the shop" if bolKit and LoadoutSettings.load_shared().sells_by_parts(resOf) else "  ·  the game's own" if bolKit else "  ·  yours%s%s" % [
+		"  ·  the game's own, and its price in the shop" if bolKit and cbIsSold.is_valid() and bool(cbIsSold.call(resOf)) else "  ·  the game's own" if bolKit else "  ·  yours%s%s" % [
 		", in the shop" if resOf.bolForSale and PlayerVehicles.can_lend(resOf) else "", ", in traffic" if resOf.bolInTraffic and resOf.intDrive == VehicleRecipe.Drive.CAR else ""]]
 
 

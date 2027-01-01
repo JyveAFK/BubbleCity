@@ -57,18 +57,18 @@ const STR_PLACES: Array[String] = ["Engine", "Gadget"]
 @export var fltJump: float = 0.0
 
 
-## Whether a vehicle (CityPlayer.Mode) can have it.
+## Whether a vehicle (Rides.Mode) can have it.
 func fits(intVehicle: int) -> bool:
 	match intFits:
 		Fits.ENGINES:
 			return VehicleWear.has_engine(intVehicle)
 		Fits.BOOSTERS:
-			return VehicleWear.has_engine(intVehicle) and intVehicle != CityPlayer.Mode.MICROLIGHT
+			return VehicleWear.has_engine(intVehicle) and intVehicle != Rides.Mode.MICROLIGHT
 		Fits.CARS:
-			return CityPlayer.is_car(intVehicle)
+			return Rides.is_car(intVehicle)
 		Fits.MICROLIGHT:
-			return intVehicle == CityPlayer.Mode.MICROLIGHT
-	return intVehicle != CityPlayer.Mode.FOOT
+			return intVehicle == Rides.Mode.MICROLIGHT
+	return intVehicle != Rides.Mode.FOOT
 
 
 ## Whether the gadget key does something with it.

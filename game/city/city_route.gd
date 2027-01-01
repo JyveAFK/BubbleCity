@@ -17,7 +17,7 @@ const FLT_ALLEY_COST: float = 3.0
 
 ## The roads the news has closed are left out (some only to a car), and in a car the jammed ones count as longer. Left
 ## empty: as they are now.
-var objNews: NewsRoads = null
+var objNews: RoadState = null
 var bolCar: bool = false
 ## A lockdown's barriers are lifted for you (CourierTrinkets.opens_lockdown).
 var bolPasses: bool = false
@@ -46,7 +46,7 @@ func find(arrCells: Array[CityCellData], fltFromX: float, fltFromZ: float, fltTo
 	if arrCells.is_empty():
 		return PackedVector2Array()
 	if objNews == null:
-		objNews = NewsRoads.current()
+		objNews = RoadState.current()
 	fltBaseX = arrCells[0].fltOriginX
 	fltBaseZ = arrCells[0].fltOriginZ
 	for objData: CityCellData in arrCells:

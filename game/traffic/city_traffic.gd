@@ -13,7 +13,7 @@ extends Node3D
 
 ## You and one of them have run into each other (GameJuice).
 signal you_hit(objHit: VehicleHit)
-## You have crushed one of them, in something that does (MissionRunner.is_wrecking), and what it costs (WreckSettings).
+## You have crushed one of them, in something that does (WreckRules.is_wrecking), and what it costs.
 signal you_wrecked(vc3At: Vector3, vc3Speed: Vector3, intPrice: int)
 
 ## Every driver thinks this often, seconds; those far off half as often.
@@ -55,7 +55,7 @@ const FLT_SPIN_MOST: float = 8.0
 ## How much spin there is in each metre a second they meet at.
 const FLT_SPIN_SHARE: float = 0.76
 ## Buses and lorries with their trailers are no longer than this, metres, and what buses are painted
-## (TrafficModels.ARR_PAINT).
+## (CarLook.ARR_PAINT).
 const FLT_LONGEST: float = 16.0
 const INT_BUS_PAINT: int = 5
 ## A truck that keeps to the highways fades out this far before one ends, metres.
@@ -67,20 +67,18 @@ const FLT_WRECK_PUSH: float = 0.45
 const FLT_WRECK_SPIN: float = 1.6
 ## However much more damage a mission has you do, a car is knocked no harder than this many times as usual.
 const FLT_FORCE_MOST: float = 3.0
-## Your weight by CityPlayer.Mode, kg (theirs: TrafficModels.weight_of): the lighter one is thrown more.
-const ARR_YOUR_WEIGHTS: Array[float] = [80.0, 90.0, 300.0, 1300.0, 400.0, 350.0, 1250.0, 950.0, 2300.0, 2100.0]
 
 var resSettings: TrafficSettings
 var nodOrigin: CityOrigin
 var nodCamera: Camera3D
 var nodStreamer: CityStreamer
-var nodPlayer: CityPlayer
+var nodPlayer: Rider
 var nodClock: NightClock
 var nodDraw: TrafficDraw
 ## The news, or null: busier streets, closed roads, jams.
-var nodNews: CityNews = null
+var nodNews: StreetEvents = null
 var objJam: TrafficJam = TrafficJam.new()
-var fltLightShare: float = GameSettings.light().fltTraffic if GameSettings.is_light() else 1.0
+var fltLightShare: float = ViewOptions.light().fltTraffic if ViewOptions.is_light() else 1.0
 
 var objGraph: TrafficGraph = null
 var arrCars: Array[TrafficCar] = []
@@ -114,7 +112,7 @@ var _objNew: TrafficGraph = null
 var _intNews: int = 0
 
 
-func setup(resSettingsIn: TrafficSettings, nodOriginIn: CityOrigin, nodCameraIn: Camera3D, nodStreamerIn: CityStreamer, nodPlayerIn: CityPlayer, nodClockIn: NightClock) -> void:
+func setup(resSettingsIn: TrafficSettings, nodOriginIn: CityOrigin, nodCameraIn: Camera3D, nodStreamerIn: CityStreamer, nodPlayerIn: Rider, nodClockIn: NightClock) -> void:
 	resSettings = resSettingsIn
 	nodOrigin = nodOriginIn
 	nodCamera = nodCameraIn
@@ -130,12 +128,12 @@ func setup(resSettingsIn: TrafficSettings, nodOriginIn: CityOrigin, nodCameraIn:
 
 func _process(fltDelta: float) -> void:
 	TrafficLights.advance(fltDelta)
-	if resSettings == null or nodStreamer == null:
+	if resSettings == null or nodStreamer == null or TrafficFleet.objNow.count() == 0:
 		return
 	_update_graph()
 	if objGraph == null:
 		return
-	if _intNews != NewsRoads.current().intVersion:
+	if _intNews != RoadState.current().intVersion:
 		_take_news()
 	_watch_you(fltDelta)
 	_fltBuckets -= fltDelta
@@ -249,58 +247,8 @@ func _watch_you(fltDelta: float) -> void:
 	# Bodies are measured from their middles or their feet; near enough for telling a bridge from
 	# the street under it.
 	objYou.fltHeight = nodBody.global_position.y - 0.5
-	match nodPlayer.intMode:
-		CityPlayer.Mode.CAR:
-			objYou.fltHalf = 2.1
-			objYou.fltHalfWide = 1.0
-		CityPlayer.Mode.MICROLIGHT: # Its wing is over the cars.
-			objYou.fltHalf = 1.8
-			objYou.fltHalfWide = 1.0
-		CityPlayer.Mode.FOOT:
-			objYou.fltHalf = 0.4
-			objYou.fltHalfWide = 0.5
-		_:
-			objYou.fltHalf = 1.1
-			objYou.fltHalfWide = 0.5
-	if PlayerVehicles.has(nodPlayer.intMode):
-		objYou.fltHalf = PlayerVehicles.half(nodPlayer.intMode).y
-		objYou.fltHalfWide = PlayerVehicles.half(nodPlayer.intMode).x
-	elif CityPlayer.DIC_STRIPED.has(nodPlayer.intMode):
-		var vc3Size: Vector3 = TrafficModels.size_of(CityPlayer.DIC_STRIPED[nodPlayer.intMode])
-		objYou.fltHalf = vc3Size.z * 0.5
-		objYou.fltHalfWide = vc3Size.x * 0.5
-
-
-## Your outlines from above, in metres to your right and behind you, each with the heights over your
-## origin it is solid between: [PackedVector2Array, from, to].
-func _your_shapes() -> Array[Array]:
-	match nodPlayer.intMode:
-		CityPlayer.Mode.FOOT:
-			return [[_box(0.3, 0.3), 0.0, 1.8]]
-		CityPlayer.Mode.BICYCLE:
-			return [[_box(0.45, 0.9), 0.0, 1.6]]
-		CityPlayer.Mode.HOVERBIKE:
-			return [[_box(0.4, 1.1), -0.4, 0.4]]
-		CityPlayer.Mode.JETSKI:
-			return []
-		CityPlayer.Mode.MICROLIGHT:
-			var vc3Wing: Vector3 = MicrolightController.VC3_WING_SIZE
-			return [[_box(1.0, 1.7), 0.0, 2.0], [_box(vc3Wing.x * 0.5, vc3Wing.z * 0.5),
-				MicrolightController.FLT_WING_HEIGHT - vc3Wing.y * 0.5, MicrolightController.FLT_WING_HEIGHT + vc3Wing.y * 0.5]]
-	if PlayerVehicles.has(nodPlayer.intMode) and not CityPlayer.is_car(nodPlayer.intMode):
-		var vc2Half: Vector2 = PlayerVehicles.half(nodPlayer.intMode)
-		return [[_box(vc2Half.x, vc2Half.y), -0.4, 0.4]] if CityPlayer.is_hover(nodPlayer.intMode) else [[_box(vc2Half.x, vc2Half.y), 0.0, 1.6]]
-	# A car or van: its body, and the ball it rides on, which is wider than that.
-	var fltWide: float = 1.0
-	var fltLong: float = 2.1
-	if CityPlayer.DIC_STRIPED.has(nodPlayer.intMode):
-		fltLong = TrafficModels.size_of(CityPlayer.DIC_STRIPED[nodPlayer.intMode]).z * 0.5
-	elif PlayerVehicles.has(nodPlayer.intMode):
-		fltWide = PlayerVehicles.half(nodPlayer.intMode).x
-		fltLong = PlayerVehicles.half(nodPlayer.intMode).y
-	var fltBall: float = (nodPlayer.body() as CarController).fltBallRadius
-	return [[PackedVector2Array([Vector2(-fltWide, -fltLong), Vector2(fltWide, -fltLong), Vector2(fltBall, -0.6), Vector2(fltBall, 0.6), Vector2(fltWide, fltLong),
-		Vector2(-fltWide, fltLong), Vector2(-fltBall, 0.6), Vector2(-fltBall, -0.6)]), 0.0, 1.5]]
+	objYou.fltHalf = nodPlayer.half().y
+	objYou.fltHalfWide = nodPlayer.half().x
 
 
 static func _box(fltHalfX: float, fltHalfZ: float) -> PackedVector2Array:
@@ -311,7 +259,7 @@ static func _box(fltHalfX: float, fltHalfZ: float) -> PackedVector2Array:
 ## spins, and so does the car, which then stands with its hazard lights on for a while. A lighter touch only
 ## pushes you aside. And none drives over you, or pushes you along: it stops dead instead.
 func _check_hit(objCar: TrafficCar) -> void:
-	var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
+	var vc3Size: Vector3 = TrafficFleet.objNow.size_of(objCar.intKind)
 	var fltReach: float = vc3Size.z * 0.5 + 8.0
 	if objCar.bolLeaving or objCar.bolWreck or (objYou.vc2At - objCar.vc2At).length_squared() > fltReach * fltReach:
 		return
@@ -324,7 +272,7 @@ func _check_hit(objCar: TrafficCar) -> void:
 	var trnCar: Transform2D = Transform2D(Vector2(-vc2Nose.y, vc2Nose.x), -vc2Nose, objCar.vc2At)
 	var pckCar: PackedVector2Array = trnCar * _box(vc3Size.x * 0.5 + FLT_TOUCH, vc3Size.z * 0.5 + FLT_TOUCH)
 	var vc2Right: Vector2 = Vector2(nodBody.global_basis.x.x, nodBody.global_basis.x.z).normalized()
-	for arrShape: Array in _your_shapes():
+	for arrShape: Array in nodPlayer.shapes():
 		if fltOver + arrShape[1] > nodDraw.solid_height(objCar) - 0.1 or fltOver + arrShape[2] < 0.1:
 			continue
 		for fltSoon: float in [0.0, FLT_SOON]:
@@ -332,7 +280,7 @@ func _check_hit(objCar: TrafficCar) -> void:
 			var arrOver: Array[PackedVector2Array] = Geometry2D.intersect_polygons(pckCar, trnYou * (arrShape[0] as PackedVector2Array))
 			if arrOver.is_empty():
 				continue
-			if vc2Yours.length() > FLT_CRUSHES and WreckSettings.load_shared().can_crush(objCar.intKind) and not objCar.is_long() and MissionRunner.is_wrecking():
+			if vc2Yours.length() > FLT_CRUSHES and WreckRules.resNow.can_crush(objCar.intKind) and not objCar.is_long() and WreckRules.resNow.is_wrecking():
 				_wreck(objCar, vc2Yours)
 				return
 			var vc2Touch: Vector2 = Vector2.ZERO
@@ -352,17 +300,17 @@ func _check_hit(objCar: TrafficCar) -> void:
 func _wreck(objCar: TrafficCar, vc2Yours: Vector2) -> void:
 	objCar.bolWreck = true
 	objCar.varStill = null
-	objCar.fltHurt = WreckSettings.load_shared().fltLies
+	objCar.fltHurt = WreckRules.resNow.fltLies
 	var vc2Theirs: Vector2 = objCar.vc2Way * objCar.fltSpeed
 	objCar.knock(vc2Yours * FLT_WRECK_PUSH - vc2Theirs, randf_range(-FLT_WRECK_SPIN, FLT_WRECK_SPIN))
-	nodPlayer.slow_to(vc2Yours.length() * (1.0 - WreckSettings.load_shared().fltSlows), INF)
+	nodPlayer.slow_to(vc2Yours.length() * (1.0 - WreckRules.resNow.fltSlows), INF)
 	you_wrecked.emit(Vector3(nodOrigin.scene_x(objGraph.fltBaseX + objCar.vc2At.x), objCar.fltHeight + 0.6, nodOrigin.scene_z(objGraph.fltBaseZ + objCar.vc2At.y)),
-		Vector3(vc2Yours.x, 0.0, vc2Yours.y), WreckSettings.load_shared().of_car(objCar.intKind))
+		Vector3(vc2Yours.x, 0.0, vc2Yours.y), WreckRules.resNow.of_car(objCar.intKind))
 
 
 ## They touch at vc2Touch, going at these speeds, and overlap by fltAcross across the car.
 func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: Vector2, vc2Theirs: Vector2, fltAcross: float) -> void:
-	var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
+	var vc3Size: Vector3 = TrafficFleet.objNow.size_of(objCar.intKind)
 	var vc2On: Vector2 = trnCar.affine_inverse() * vc2Touch / Vector2(vc3Size.x * 0.5, vc3Size.z * 0.5)
 	# What you did a moment ago counts too: by now the physics may have stopped you against it.
 	var vc2Before: Vector2 = objYou.vc2Way * objYou.fltSpeed
@@ -387,7 +335,7 @@ func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: 
 	var objDriver: TrafficCar = objCar.driver()
 	if fltMeet > FLT_HIT and objDriver.fltHitWait <= 0.0:
 		objDriver.fltHitWait = 0.6
-		if nodPlayer.intMode != CityPlayer.Mode.FOOT:
+		if not nodPlayer.is_on_foot():
 			var vc2Against: Vector2 = vc2Used - vc2Theirs
 			var objHit: VehicleHit = VehicleHit.make(HitFeel.current(), Vector3(vc2Against.x, 0.0, vc2Against.y), Vector3(vc2Out.x, 0.0, vc2Out.y),
 				Vector3(nodOrigin.scene_x(objGraph.fltBaseX + vc2Touch.x), objCar.fltHeight + 0.6, nodOrigin.scene_z(objGraph.fltBaseZ + vc2Touch.y)))
@@ -413,15 +361,14 @@ func _hit(objCar: TrafficCar, trnCar: Transform2D, vc2Touch: Vector2, vc2Yours: 
 
 ## How long a car stands after you ran into it, seconds: longer or shorter in a mission that changes the damage you do.
 static func _hurt(fltLeast: float, fltMost: float) -> float:
-	return randf_range(fltLeast, fltMost) * MissionRunner.caused_times()
+	return randf_range(fltLeast, fltMost) * WreckRules.resNow.caused_times()
 
 
 ## Your share of a knock between you and a car: the lighter has the most of it. In a mission you can count as heavier
 ## than you are (Mission.fltCaused).
 func _your_share(objCar: TrafficCar) -> float:
-	var fltTheirs: float = TrafficModels.weight_of(objCar.intKind)
-	var fltYours: float = PlayerVehicles.weight(nodPlayer.intMode) if PlayerVehicles.has(nodPlayer.intMode) else ARR_YOUR_WEIGHTS[nodPlayer.intMode]
-	return fltTheirs / (fltTheirs + fltYours * MissionRunner.caused_times())
+	var fltTheirs: float = TrafficFleet.objNow.weight_of(objCar.intKind)
+	return fltTheirs / (fltTheirs + nodPlayer.weight() * WreckRules.resNow.caused_times())
 
 
 ## A light touch: you go on along its side, as along a wall that moves with it, or are pushed off a little.
@@ -450,7 +397,7 @@ func _knock_both(objCar: TrafficCar, vc2Touch: Vector2, vc2Out: Vector2, fltMeet
 		objCar.driver().fltSpeed = maxf(objCar.fltSpeed + (fltCarAfter - vc2Theirs.dot(vc2Out)) * vc2Out.dot(objCar.vc2Way), 0.0)
 		return
 	# Harder than its weight makes it, in a mission that says so.
-	objCar.knock(vc2Out * (fltCarAfter - vc2Theirs.dot(vc2Out)) * clampf(MissionRunner.caused_times(), 1.0, FLT_FORCE_MOST), fltCarSpin)
+	objCar.knock(vc2Out * (fltCarAfter - vc2Theirs.dot(vc2Out)) * clampf(WreckRules.resNow.caused_times(), 1.0, FLT_FORCE_MOST), fltCarSpin)
 
 
 ## How fast a push along vc2Push at vc2At from the middle sets something spinning, radians a second,
@@ -465,7 +412,7 @@ static func _spin(vc2At: Vector2, vc2Push: Vector2, fltPush: float) -> float:
 
 ## How much of the traffic the options card leaves, and the light picture for web and phones.
 func amount() -> float:
-	return ARR_AMOUNTS[clampi(GameSettings.intTraffic, 0, ARR_AMOUNTS.size() - 1)] * fltLightShare
+	return ARR_AMOUNTS[clampi(CityOptions.intTraffic, 0, ARR_AMOUNTS.size() - 1)] * fltLightShare
 
 
 ## How many ordinary cars there should be now, and of each band.
@@ -484,7 +431,7 @@ func wanted() -> Array[int]:
 		var resBand: TrafficBand = resSettings.arrBands[intI]
 		var fltShare: float = resSettings.band_share(resBand, fltHour, pckDrifts[intI]) * minf(amount() * 1.5, 1.0)
 		arrOut.append(0 if _fltKilometres < 1.0 else roundi(float(resBand.intCount) * fltShare))
-		if not _pckRace.is_empty() and resBand.strName == nodNews.resSettings.strRaceBand:
+		if not _pckRace.is_empty() and resBand.strName == nodNews.race_band():
 			arrOut[-1] += roundi(float(nodNews.racers()) * minf(amount() * 1.5, 1.0))
 	return arrOut
 
@@ -502,8 +449,8 @@ func _in_desert() -> bool:
 
 ## Roads have been closed or jammed, or are clear again: whoever was about to turn into one thinks again.
 func _take_news() -> void:
-	_intNews = NewsRoads.current().intVersion
-	objGraph.mark_news(NewsRoads.current())
+	_intNews = RoadState.current().intVersion
+	objGraph.mark_news(RoadState.current())
 	_fltNearWait = 0.0
 	for objCar: TrafficCar in arrCars:
 		if not objCar.bolTurning and not objCar.bolGoing:
@@ -621,7 +568,9 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 	var vc3Ahead: Vector3 = -nodCamera.global_transform.basis.z
 	var vc2Ahead: Vector2 = Vector2(vc3Ahead.x, vc3Ahead.z).normalized()
 	var intLong: int = _long_wanted() if resBand == null else -1
-	var bolRace: bool = resBand != null and not _pckRace.is_empty() and resBand.strName == nodNews.resSettings.strRaceBand and _racing() < nodNews.racers()
+	var intBus: int = TrafficFleet.objNow.kind_of(TrafficFleet.Role.BUS)
+	var intLorry: int = TrafficFleet.objNow.kind_of(TrafficFleet.Role.LORRY)
+	var bolRace: bool = resBand != null and not _pckRace.is_empty() and resBand.strName == nodNews.race_band() and _racing() < nodNews.racers()
 	for intTry: int in range(INT_TRIES):
 		var intEdge: int = _pckNear[mini(_pckWeights.bsearch(randf() * _pckWeights[_pckWeights.size() - 1]), _pckNear.size() - 1)]
 		if bolRace:
@@ -641,7 +590,7 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 			fltS = randf_range(objEdge.fltStart + 3.0, objEdge.fltLeave - 8.0)
 		var intLane: int = randi() % objEdge.pckLanes.size()
 		var intKind: int = -1
-		if intLong >= 0 and objEdge.bolWide and not (intLong == TrafficModels.Kind.BUS and objEdge.bolHighway) \
+		if intLong >= 0 and objEdge.bolWide and not (intLong == intBus and objEdge.bolHighway) \
 				and fltS > objEdge.fltStart + FLT_LONGEST and not objEdge.pckLanes.is_empty():
 			intKind = intLong
 			intLane = objEdge.pckLanes.size() - 1
@@ -651,14 +600,14 @@ func _add_car(intBand: int, vc2Camera: Vector2) -> void:
 		var fltLeast: float = FLT_NEW_FIRST if _bolFirst else (FLT_NEW_AHEAD if vc2To.normalized().dot(vc2Ahead) > 0.3 else FLT_NEW_BEHIND)
 		if fltAway < fltLeast or fltAway > (resSettings.fltReachHighway if objEdge.bolHighway else resSettings.fltReach) or not _is_free(vc2Spot, objEdge.height(fltS, 0.0), 18.0 if intKind < 0 else 18.0 + FLT_LONGEST * 0.5):
 			continue
-		if intKind == TrafficModels.Kind.LORRY and objEdge.bolHighway:
-			var intTruck: int = TrafficModels.pick_highway_truck()
+		if intKind >= 0 and intKind == intLorry and objEdge.bolHighway:
+			var intTruck: int = TrafficFleet.objNow.pick_highway_truck()
 			intKind = intTruck if intTruck >= 0 else intKind
-		elif intKind == TrafficModels.Kind.LORRY and GameSettings.intVehicleEra == VehicleRecipe.Era.FUTURISTIC + 1:
-			intKind = -1 # Its big trucks are too wide for the streets.
+		elif intKind >= 0 and intKind == intLorry and not TrafficFleet.objNow.has_street_lorries():
+			intKind = -1 # Tonight's are too wide for the streets.
 		var objCar: TrafficCar = _make_car(intBand, resBand, intKind, _in_wilds(objGraph.fltBaseX + vc2Spot.x, objGraph.fltBaseZ + vc2Spot.y))
-		if TrafficModels.has_recipe(objCar.intKind):
-			objCar.intStripes = TrafficModels.stripes_of(objCar.intKind, objGraph.fltBaseX + vc2Spot.x, objGraph.fltBaseZ + vc2Spot.y)
+		if TrafficFleet.objNow.has_stripes(objCar.intKind):
+			objCar.intStripes = TrafficFleet.objNow.stripes_of(objCar.intKind, objGraph.fltBaseX + vc2Spot.x, objGraph.fltBaseZ + vc2Spot.y)
 		objCar.objChased = objChased
 		objCar.bolRacing = bolRace
 		objCar.intLane = intLane
@@ -687,14 +636,14 @@ func _is_free(vc2Spot: Vector2, fltHeight: float, fltRoom: float) -> bool:
 	return true
 
 
-## Whether a new ordinary car should be a bus or a lorry (TrafficModels.Kind), or -1.
+## Whether a new ordinary car should be a bus or a lorry (a kind of the TrafficFleet), or -1.
 func _long_wanted() -> int:
 	var intBuses: int = 0
 	var intLorries: int = 0
 	for objCar: TrafficCar in arrCars:
 		if not objCar.bolJam:
-			intBuses += int(objCar.intKind == TrafficModels.Kind.BUS)
-			intLorries += int(objCar.intKind == TrafficModels.Kind.LORRY or objCar.bolHighwayOnly)
+			intBuses += int(objCar.enmRole == TrafficFleet.Role.BUS)
+			intLorries += int(objCar.enmRole == TrafficFleet.Role.LORRY or objCar.bolHighwayOnly)
 	var fltShare: float = resSettings.volume(hour()) * amount()
 	var intMore: int = 0
 	if nodNews != null:
@@ -702,8 +651,8 @@ func _long_wanted() -> int:
 	var bolBus: bool = intBuses < maxi(roundi(float(resSettings.intBuses) * fltShare), mini(resSettings.intBuses, 1)) + intMore
 	var bolLorry: bool = intLorries < roundi(float(resSettings.intLorries) * fltShare)
 	if bolBus and (not bolLorry or randf() < 0.5):
-		return TrafficModels.Kind.BUS
-	return TrafficModels.Kind.LORRY if bolLorry else -1
+		return TrafficFleet.objNow.kind_of(TrafficFleet.Role.BUS)
+	return TrafficFleet.objNow.kind_of(TrafficFleet.Role.LORRY) if bolLorry else -1
 
 
 ## One of the named band that nobody chases yet, or null.
@@ -724,7 +673,7 @@ static func _in_wilds(fltX: float, fltZ: float) -> bool:
 	return intLand != CityTerrainType.Type.CITY and intLand != CityTerrainType.Type.WATER
 
 
-## intKind: a TrafficModels.Kind, or -1 for whatever its band drives. bolWilds: outside the city.
+## intKind: a kind of the TrafficFleet, or -1 for whatever its band drives. bolWilds: outside the city.
 func _make_car(intBand: int, resBand: TrafficBand, intKind: int = -1, bolWilds: bool = false) -> TrafficCar:
 	var objCar: TrafficCar = TrafficCar.new()
 	objCar.intBand = intBand
@@ -732,30 +681,29 @@ func _make_car(intBand: int, resBand: TrafficBand, intKind: int = -1, bolWilds: 
 	if intKind >= 0:
 		objCar.intKind = intKind
 	else:
-		objCar.intKind = TrafficModels.pick_of(resBand.arrKinds) if resBand != null else -1
-		if objCar.intKind < 0 and resBand != null and resBand.strChases != "" and not resBand.arrKinds.is_empty():
-			objCar.intKind = resBand.arrKinds[0] # There is always a police car, whatever the era.
+		# There is always a police car, whatever else is about.
+		objCar.intKind = TrafficFleet.objNow.pick_for(resBand.strName, resBand.strChases != "") if resBand != null else -1
 		if objCar.intKind < 0:
-			objCar.intKind = maxi(TrafficModels.pick_common(bolWilds), TrafficModels.Kind.SALOON)
-	var vc3Size: Vector3 = TrafficModels.size_of(objCar.intKind)
+			objCar.intKind = maxi(TrafficFleet.objNow.pick_common(bolWilds), 0)
+	var vc3Size: Vector3 = TrafficFleet.objNow.size_of(objCar.intKind)
 	objCar.fltHalf = vc3Size.z * 0.5
 	objCar.fltHalfWide = vc3Size.x * 0.5
 	objCar.fltTail = objCar.fltHalf
-	var intQuiet: int = TrafficModels.ARR_PAINT.size()
-	var intLoud: int = TrafficModels.ARR_LOUD.size()
-	objCar.intPaint = intQuiet + randi() % intLoud if objCar.intKind == TrafficModels.Kind.SPORTS else randi() % intQuiet
-	if TrafficModels.has_recipe(objCar.intKind):
-		objCar.fltWheel = VehicleKit.largest_wheel(TrafficModels.recipe(objCar.intKind))
-		objCar.intPaint = intQuiet + intLoud + randi() % TrafficModels.ARR_STRIPED.size()
-	if objCar.intKind == TrafficModels.Kind.POLICE:
+	var intQuiet: int = CarLook.ARR_PAINT.size()
+	var intLoud: int = CarLook.ARR_LOUD.size()
+	objCar.intPaint = intQuiet + randi() % intLoud if objCar.enmRole == TrafficFleet.Role.SPORTS else randi() % intQuiet
+	if TrafficFleet.objNow.has_stripes(objCar.intKind):
+		objCar.fltWheel = TrafficFleet.objNow.wheel_of(objCar.intKind)
+		objCar.intPaint = intQuiet + intLoud + randi() % CarLook.ARR_STRIPED.size()
+	if objCar.enmRole == TrafficFleet.Role.POLICE:
 		objCar.intPaint = 1
-	if objCar.intKind == TrafficModels.Kind.BUS:
+	if objCar.enmRole == TrafficFleet.Role.BUS:
 		objCar.fltTrail = 3.2
 		objCar.intPaint = INT_BUS_PAINT # The city's buses are all alike.
-	elif objCar.intKind == TrafficModels.Kind.LORRY:
-		objCar.fltTrail = TrafficModels.FLT_HITCH
+	elif objCar.enmRole == TrafficFleet.Role.LORRY:
+		objCar.fltTrail = TrafficFleet.objNow.fltHitch
 		_hitch(objCar)
-	elif TrafficModels.where_of(objCar.intKind) == VehicleRecipe.Where.HIGHWAYS:
+	elif TrafficFleet.objNow.is_for_highways(objCar.intKind):
 		objCar.fltTrail = objCar.fltHalf * 0.6
 		objCar.bolHighwayOnly = true
 	objCar.fltWander = randf() * 60.0
@@ -765,23 +713,24 @@ func _make_car(intBand: int, resBand: TrafficBand, intKind: int = -1, bolWilds: 
 
 ## Gives a lorry its trailer.
 func _hitch(objLorry: TrafficCar) -> void:
-	var vc3Size: Vector3 = TrafficModels.size_of(TrafficModels.Kind.TRAILER)
+	var objFleet: TrafficFleet = TrafficFleet.objNow
 	var objTrailer: TrafficCar = TrafficCar.new()
-	objTrailer.intKind = TrafficModels.Kind.TRAILER
-	objTrailer.intPaint = randi() % TrafficModels.ARR_PAINT.size()
+	objTrailer.intKind = objFleet.kind_of(TrafficFleet.Role.TRAILER)
+	var vc3Size: Vector3 = objFleet.size_of(objTrailer.intKind)
+	objTrailer.intPaint = randi() % CarLook.ARR_PAINT.size()
 	objTrailer.fltHalf = vc3Size.z * 0.5
 	objTrailer.fltTail = objTrailer.fltHalf
 	objTrailer.fltHalfWide = vc3Size.x * 0.5
-	objTrailer.fltTrail = TrafficModels.FLT_PIN + TrafficModels.FLT_TRAILER_WHEELS
+	objTrailer.fltTrail = objFleet.fltPin + objFleet.fltTrailerWheels
 	objTrailer.objPuller = objLorry
 	objLorry.objTrailer = objTrailer
-	objLorry.fltTail = TrafficModels.FLT_HITCH + TrafficModels.FLT_PIN + objTrailer.fltHalf
+	objLorry.fltTail = objFleet.fltHitch + objFleet.fltPin + objTrailer.fltHalf
 
 
 ## Sets how a driver drives, from its band.
 func _set_off(objCar: TrafficCar, fltPace: float) -> void:
 	var resBand: TrafficBand = objCar.resBand
-	objCar.fltPace = fltPace * (0.88 if objCar.intKind == TrafficModels.Kind.TRUCK else 1.0)
+	objCar.fltPace = fltPace * (0.88 if objCar.enmRole == TrafficFleet.Role.TRUCK else 1.0)
 	objCar.bolOvertakes = false
 	objCar.fltDaring = 1.0
 	if objCar.is_long():
@@ -840,7 +789,7 @@ func _update_graph() -> void:
 func _build(arrCells: Array[CityCellData]) -> void:
 	var objBuilt: TrafficGraph = TrafficGraph.new()
 	objBuilt.build(arrCells, resSettings)
-	objBuilt.mark_news(NewsRoads.current())
+	objBuilt.mark_news(RoadState.current())
 	objBuilt.mark_gates(arrCells)
 	_objNew = objBuilt
 
