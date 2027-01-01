@@ -1248,6 +1248,7 @@ func _ray(vc3From: Vector3, vc3To: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, 1 | BlimpDeck.INT_LAYER, _own_rids()))
 
 
+## You and all your vehicles, for rays that should miss them.
 func _own_rids() -> Array[RID]:
 	var arrOut: Array[RID] = [nodWalker.get_rid(), nodHoverbike.get_rid(), nodBicycle.nodBall.get_rid(), nodJetski.get_rid(), nodMicrolight.get_rid()]
 	for nodCar: CarController in dicCars.values():

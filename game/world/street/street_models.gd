@@ -65,6 +65,10 @@ static func is_steam(strKind: String) -> bool:
 static func material_for(strKind: String) -> Material:
 	if _is_on_sheet(strKind):
 		return SheetVehicles.parked()
+	if strKind == StreetKinds.STAIN:
+		return MarkTiles.mark_material()
+	if strKind == StreetKinds.PASTED:
+		return MarkTiles.poster_material()
 	if not is_steam(strKind):
 		return CityChunk.matBlockout
 	if strKind == StreetKinds.MIST:
@@ -88,6 +92,10 @@ static func material_for(strKind: String) -> Material:
 
 
 static func _mesh(strKind: String) -> ArrayMesh:
+	if strKind == StreetKinds.STAIN:
+		return MarkTiles.flat_mesh()
+	if strKind == StreetKinds.PASTED:
+		return MarkTiles.poster_mesh()
 	for intKind: int in StreetKinds.PARKED:
 		if StreetKinds.PARKED[intKind] == strKind:
 			return _parked(intKind)

@@ -103,10 +103,13 @@ func _box_top(trnBody: Transform3D) -> Vector3:
 	return nodBox.get_global_transform_interpolated() * (aabbBox.get_center() + Vector3.UP * aabbBox.size.y * 0.5)
 
 
+## Where a vehicle's back wheels touch the ground, in its own frame (none: it has no wheels).
+static func back_wheels(intMode: int) -> Array:
+	return PlayerVehicles.back_wheels(intMode) if PlayerVehicles.has(intMode) else DIC_WHEELS.get(intMode, [])
+
+
 func _spray(bolDriving: bool) -> void:
-	var arrWheels: Array = []
-	if bolDriving:
-		arrWheels = PlayerVehicles.back_wheels(nodPlayer.intMode) if PlayerVehicles.has(nodPlayer.intMode) else DIC_WHEELS.get(nodPlayer.intMode, [])
+	var arrWheels: Array = back_wheels(nodPlayer.intMode) if bolDriving else []
 	var fltSpeed: float = nodPlayer.velocity().length() if bolDriving else 0.0
 	var fltMuch: float = clampf(inverse_lerp(resSettings.fltSprayFrom, resSettings.fltSprayFull, fltSpeed), 0.0, 1.0) * wetness()
 	if arrWheels.is_empty() or fltMuch <= 0.01 or not nodPlayer._grounded(nodPlayer.intMode) or _is_dry_here():
