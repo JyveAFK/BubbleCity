@@ -3,14 +3,16 @@ extends RefCounted
 ## One material for all the buildings and for your own models, painted from your texture sheet: one picture with stone, metal,
 ## glass and glowing areas on it. What is where is in sheet_layout.tres.
 ##
-## The sheet is never in the repo. Put it in user_models/shared_sheet/, which git ignores (docs/OWN_MODELS.md, "One sheet
-## for everything"). Without it, or with the option "Building textures" off, everything looks as it did before.
+## The game has a plain sheet of its own (STR_DEFAULT, drawn by tools/make_default_sheet.gd). A sheet of yours is never in the repo: put it in
+## user_models/shared_sheet/, which git ignores (docs/OWN_MODELS.md, "One sheet for everything"), and pick it in Options, "Building textures".
 ##
 ## Buildings repeat an area many times over, which one picture can't do cleanly (its neighbours show at the edges from afar), so each
 ## area is cut out into a layer of its own. Models use the whole picture by their UVs, as usual. Both are in the one shader,
 ## building_sheet.gdshader, which knows a model by the data that only the city's own buildings carry.
 
 const STR_FOLDER: String = "res://user_models/shared_sheet"
+## The sheet that comes with the game, all its maps in the one folder.
+const STR_DEFAULT: String = "res://game/world/materials/default_sheet"
 ## The two sets of metallic and roughness maps, by GameSettings.Sheet.
 const DIC_SETS: Dictionary[int, String] = {GameSettings.Sheet.MINE: "mine", GameSettings.Sheet.CLEAN: "clean"}
 ## A material with this name in your model is swapped for the shared one (OwnModels.letters_of).
@@ -29,6 +31,8 @@ static var bolOn: bool = false
 static var matSheet: ShaderMaterial = null
 ## The set of maps shown now (GameSettings.Sheet).
 static var intShown: int = GameSettings.Sheet.OFF
+## The option as it was last followed.
+static var intAsked: int = -1
 static var resLayout: SheetLayout = null
 ## The main colour, as light, of the areas the game's own vehicles have (SheetLayout.looks).
 static var pckLooks: PackedVector3Array = PackedVector3Array()
@@ -50,36 +54,47 @@ static func _files(strFolder: String) -> Dictionary[String, String]:
 	return dicOut
 
 
-## Whether there is a sheet to use.
-static func is_there() -> bool:
-	return _files(STR_FOLDER).has("colour")
+## What there is to pick from (GameSettings.Sheet): the game's own sheet, yours with each set of maps that is installed, and off.
+static func choices() -> Array[int]:
+	var arrOut: Array[int] = [GameSettings.Sheet.DEFAULT]
+	if _files(STR_FOLDER).has("colour"):
+		for intSet: int in DIC_SETS:
+			if not _files(STR_FOLDER.path_join(DIC_SETS[intSet])).is_empty():
+				arrOut.append(intSet)
+		if arrOut.size() == 1:
+			arrOut.append(GameSettings.Sheet.CLEAN) # Only the colours: shown without maps.
+	arrOut.append(GameSettings.Sheet.OFF)
+	return arrOut
 
 
-## The set to show: the one picked, or the other if only that one is there.
-static func _pick() -> int:
-	for intSet: int in [GameSettings.intSheet, GameSettings.Sheet.MINE, GameSettings.Sheet.CLEAN]:
-		if DIC_SETS.has(intSet) and not _files(STR_FOLDER.path_join(DIC_SETS[intSet])).is_empty():
-			return intSet
-	return GameSettings.intSheet
+## The one to show: the one picked, or if that isn't installed, yours with the other maps, or else the game's own.
+static func picked() -> int:
+	var arrThere: Array[int] = choices()
+	if arrThere.has(GameSettings.intSheet):
+		return GameSettings.intSheet
+	return arrThere[1] if arrThere.size() > 2 else GameSettings.Sheet.DEFAULT
 
 
 ## Before a world's first building is made, on the main thread. True if the buildings are to use the sheet.
 static func start() -> bool:
 	bolOn = false
-	if GameSettings.intSheet == GameSettings.Sheet.OFF or not is_there():
+	if GameSettings.intSheet == GameSettings.Sheet.OFF:
 		return false
 	resLayout = SheetLayout.load_shared()
 	if matSheet == null:
 		matSheet = ShaderMaterial.new()
 		matSheet.shader = SHD_SHEET
-	bolOn = _show(_pick())
+	var intSet: int = picked()
+	bolOn = _show(intSet) or (intSet != GameSettings.Sheet.DEFAULT and _show(GameSettings.Sheet.DEFAULT))
 	return bolOn
 
 
-## Follows the option between the two sets of maps while a world runs. Off, or on again, waits for the next one.
+## Follows the option between the sheets while a world runs. Off, or on again, waits for the next one.
 static func follow() -> void:
-	if bolOn and GameSettings.intSheet != GameSettings.Sheet.OFF and _pick() != intShown:
-		_show(_pick())
+	if bolOn and GameSettings.intSheet != GameSettings.Sheet.OFF and GameSettings.intSheet != intAsked:
+		intAsked = GameSettings.intSheet
+		if picked() != intShown:
+			_show(picked())
 
 
 ## What a model's own material is swapped for: the shared one if it is named after it and there is a sheet, else itself.
@@ -231,18 +246,21 @@ static func _show(intSet: int) -> bool:
 	var bolLight: bool = GameSettings.is_light()
 	var intArea: int = resLayout.intAreaSizeLight if bolLight else resLayout.intAreaSize
 	var intWhole: int = resLayout.intModelSizeLight if bolLight else resLayout.intModelSize
-	var dicSheet: Dictionary[String, String] = _files(STR_FOLDER)
-	var dicMaps: Dictionary[String, String] = _files(STR_FOLDER.path_join(DIC_SETS.get(intSet, "")))
+	var bolDefault: bool = intSet == GameSettings.Sheet.DEFAULT
+	var dicSheet: Dictionary[String, String] = _files(STR_DEFAULT if bolDefault else STR_FOLDER)
+	var dicMaps: Dictionary[String, String] = dicSheet if bolDefault else _files(STR_FOLDER.path_join(DIC_SETS[intSet]))
 	if not dicMaps.has("normal") and dicSheet.has("normal"):
 		dicMaps["normal"] = dicSheet["normal"]
 	var imgColour: Image = _picture(dicSheet, "colour", Color.WHITE)
 	if imgColour == null:
 		return false
+	if bolDefault:
+		intWhole = mini(intWhole, imgColour.get_width())
 	var imgNormal: Image = _picture(dicMaps, "normal", COL_FLAT)
 	var imgRough: Image = _picture(dicMaps, "rough", Color(0.7, 0.7, 0.7))
 	var imgMetal: Image = _picture(dicMaps, "metal", Color.BLACK)
-	# The glass is always from your own maps, if they are there.
-	var dicMine: Dictionary[String, String] = _files(STR_FOLDER.path_join(DIC_SETS[GameSettings.Sheet.MINE]))
+	# With your sheet, the glass is always from your own maps, if they are there.
+	var dicMine: Dictionary[String, String] = dicMaps if bolDefault else _files(STR_FOLDER.path_join(DIC_SETS[GameSettings.Sheet.MINE]))
 	var imgMyRough: Image = _picture(dicMine, "rough", Color.BLACK) if intSet != GameSettings.Sheet.MINE and dicMine.has("rough") else imgRough
 	var imgMyMetal: Image = _picture(dicMine, "metal", Color.BLACK) if intSet != GameSettings.Sheet.MINE and dicMine.has("metal") else imgMetal
 	var vc2Glass: Vector2 = resLayout.rctGlass.get_center()
@@ -276,8 +294,7 @@ static func _show(intSet: int) -> bool:
 		pckLooks.append(Vector3(colMost.r, colMost.g, colMost.b))
 	SheetVehicles.follow()
 	var imgGlow: Image = _picture(dicSheet, "glow", Color.BLACK)
-	if dicSheet.has("glow"):
-		_set_lights(imgGlow)
+	_set_lights(imgGlow if dicSheet.has("glow") else null)
 	if bolModels:
 		_set_paint(imgColour)
 		var rctGlass: Rect2 = resLayout.rctGlass
@@ -291,7 +308,7 @@ static func _show(intSet: int) -> bool:
 		@warning_ignore("integer_division")
 		matSheet.set_shader_parameter("sheet_glow", ImageTexture.create_from_image(_ready_for(_sized(imgGlow, intWhole / 2), true)))
 	intShown = intSet
-	print("[SharedSheet] Your sheet with the maps in %s, ready in %d ms" % [DIC_SETS.get(intSet, "no folder"), Time.get_ticks_msec() - intBegan])
+	print("[SharedSheet] %s, ready in %d ms" % ["The game's own sheet" if bolDefault else "Your sheet with the maps in " + DIC_SETS[intSet], Time.get_ticks_msec() - intBegan])
 	return true
 
 
@@ -316,12 +333,14 @@ static func _set_places() -> void:
 	matSheet.set_shader_parameter("part_areas", pckParts)
 
 
-## The lit windows' colours, from the glowing blocks.
+## The lit windows' colours, from the glowing blocks, or the shader's own for null.
 static func _set_lights(imgGlow: Image) -> void:
 	var dicPlaces: Dictionary[String, Vector2] = {"warm_color": resLayout.vc2Warm, "cool_color": resLayout.vc2Cool, "office_color": resLayout.vc2Office,
 		"neon_a": resLayout.vc2NeonA, "neon_b": resLayout.vc2NeonB, "stained_color": resLayout.vc2Stained}
 	for strName: String in dicPlaces:
-		if dicPlaces[strName] != Vector2.ZERO:
+		if imgGlow == null:
+			matSheet.set_shader_parameter(strName, null)
+		elif dicPlaces[strName] != Vector2.ZERO:
 			matSheet.set_shader_parameter(strName, _at(imgGlow, dicPlaces[strName]))
 
 

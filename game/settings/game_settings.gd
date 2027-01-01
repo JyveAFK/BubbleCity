@@ -15,16 +15,16 @@ enum Reflections { OFF, LOW, HIGH }
 ## The picture as a whole: AUTO is LIGHT on the web and on phones and FULL on a desktop. LIGHT is a far
 ## smaller city in fog, for browsers and phones (QualitySettings).
 enum Quality { AUTO, FULL, LIGHT }
-## What the buildings are painted with, if your texture sheet is there (SharedSheet): the plain look, or the sheet with your own
-## metallic and roughness maps or the clean ones.
-enum Sheet { OFF, MINE, CLEAN }
+## What everything is painted with (SharedSheet): the plain look, your texture sheet if it is installed, with your own metallic and roughness
+## maps or the clean ones, or the sheet that comes with the game.
+enum Sheet { OFF, MINE, CLEAN, DEFAULT }
 ## The buttons on the screen: AUTO shows them once the screen is touched (TouchControls).
 enum Touch { AUTO, ON, OFF }
 
 const STR_QUALITY_NAMES: Array[String] = ["Automatic", "Full: the desktop's", "Light: for web and phones"]
 const STR_TOUCH_NAMES: Array[String] = ["When the screen is touched", "Always shown", "Off"]
 const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Medium", "High: far view, full detail"]
-const STR_SHEET_NAMES: Array[String] = ["Off: plain", "Your sheet, your own maps", "Your sheet, the clean maps"]
+const STR_SHEET_NAMES: Array[String] = ["Off: plain", "Your sheet, your own maps", "Your sheet, the clean maps", "The game's own"]
 const STR_TRAFFIC_NAMES: Array[String] = ["Off", "Fewer cars", "Normal"]
 const STR_VEHICLE_ERA_NAMES: Array[String] = ["Mixed", "Old", "Contemporary", "Futuristic"]
 ## How much the view shakes when you hit something, and what that leaves of JuiceSettings.fltShakeDeg.
@@ -80,7 +80,7 @@ static var bolFullscreen: bool = false
 ## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
 static var bolPuddles: bool = true
 static var intReflections: int = Reflections.LOW
-static var intSheet: int = Sheet.CLEAN
+static var intSheet: int = Sheet.DEFAULT
 ## The nearest searchlights throw shadows (AirSearch). Not on phones and the web, whatever this says.
 static var bolSearchShadows: bool = false
 ## The minimap, switched on the phone's map.
