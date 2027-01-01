@@ -76,6 +76,12 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 @export_group("Drawn land")
 ## The land as a line from the side (a map of the player's own, MapLayout): its sea and mountains then come from this, not from the bands.
 @export var resLandCurve: CityLandCurve
+@export_group("Pits, mounds, canyons and mesas")
+## Each in its own place.
+@export var arrLandforms: Array[CityLandform] = []
+## Scattered over the open country (plains and desert), metres deep and high. 0: none.
+@export var fltCanyonDepth: float = 0.0
+@export var fltMesaHeight: float = 0.0
 @export_group("Bands")
 @export var resNorth: CityRegionEdge
 @export var resSouth: CityRegionEdge

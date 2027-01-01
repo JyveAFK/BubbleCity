@@ -1651,7 +1651,18 @@ Jyve's go 2026-12-31, part one: "but all done in game with sliders and live view
     land, or else 2.5 km in from the sea on the widest flat stretch. The first kilometre round it is always flat land. With no flat land anywhere
     the map can't be saved, and the card says so.
   - Mountains rise about 9% at most (`FLT_STEEPEST`; the wobble adds some), so narrow ones come out lower than the slider says; the highways could not climb them else.
-- **Not in it yet**: pits, mounds, canyons and mesas. Airports, golf courses and mountain lakes only show with the city.
+- **Pits, mounds, canyons and mesas** (part two, Jyve's go 2027-01-01; `CityLandform`, `CityLandforms`, `ShapesPanel`, `LandMarks`), on the
+  panel's second page: put one where you look, click on the land to move it, and set its length, width, turn, depth or height and
+  steepness; up to 12 on a map, saved with it. Each has its name and rim drawn over the land. What follows is Claude's picks:
+  - *Open land* (canyons and mesas always, and pits at first): a hole or hill as steep as you like. No district it reaches into is built, and it
+    stops 700 m from the start. Highways go over a pit or canyon on pillars, and climb over a mesa.
+  - *Streets cross it* (pits and mounds): part of the hills, no steeper than the map's steepest road, so the city, its sewers included, goes down
+    into it. A small one therefore comes out shallower than asked, and the panel says by how much.
+  - *Water*: they stay dry. Within 650 m of water the ground never goes below the water, and only from 1,050 m is a pit its full depth.
+  - *Subway*: its tracks already follow the lowest ground within 500 m along them, so they pass under a pit.
+  - *Scattered canyons and mesas*, from NoisyTerrain: two sliders, over plains and desert only. They keep 700 m or more from where highways and giant
+    walls run (`CityHighways.loops_away`), as mesas there lifted decks too high for their ramps. Villages avoid them.
+- **Not in it yet**: rock colours on cliffs. Airports, golf courses and mountain lakes only show with the city.
 
 ### Night and dawn (as built)
 

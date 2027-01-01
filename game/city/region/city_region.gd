@@ -40,6 +40,10 @@ var noiLake: FastNoiseLite
 var noiIsland: FastNoiseLite
 ## The land drawn as a line, if the preset has one: then there are no bands each way.
 var objDrawn: CityDrawnLand
+## The pits, mounds, canyons and mesas.
+var objForms: CityLandforms
+## Whether the open ones keep the city away. Not for the terrain editor's bare land, which looks at the map once and then moves them about.
+var bolFormsClear: bool = true
 var fltLakeCos: float = 1.0
 var fltLakeSin: float = 0.0
 
@@ -66,6 +70,7 @@ func _init(resPresetIn: CityRegionPreset, intSeed: int, arrExtraWater: Array[Cit
 	noiAngle = _noise(intSeed, 14, 1)
 	noiLake = _noise(intSeed, 15, 3)
 	noiIsland = _noise(intSeed, 16, 3)
+	objForms = CityLandforms.new(resPreset, intSeed)
 	var fltA: float = deg_to_rad(resPreset.fltLakeAngleDegrees)
 	fltLakeCos = cos(fltA)
 	fltLakeSin = sin(fltA)
@@ -167,9 +172,48 @@ func sample_packed(fltX: float, fltZ: float) -> Vector4:
 		fltAhead = minf(fltAhead, resPreset.fltFringeWidth * 0.4)
 	if bolWater:
 		return Vector4(1.0, Band.WATER, fltInto, 0.0)
+	if (intBand == Band.CITY or intBand == Band.FARMLAND) and bolFormsClear and not objForms.arrOpen.is_empty() and objForms.is_open(fltX, fltZ):
+		return Vector4(0.0, Band.PLAINS, 0.0, 0.0)
 	if intBand != Band.CITY:
 		return Vector4(0.0, intBand, fltInto, 0.0)
 	return Vector4(0.0, Band.CITY, 0.0, _density(fltX, fltZ, fltR, fltAhead))
+
+
+## How far into open country (plains and desert, without city, farms or sea) a spot is, metres; below 0 outside it.
+func wild_into(fltX: float, fltZ: float) -> float:
+	if objDrawn != null:
+		return (objDrawn.up(fltX, fltZ) - CityLandCurve.FLT_OPEN) * 150.0
+	var fltOut: float = -INF
+	var fltFarms: float = -INF
+	for intDir: int in range(4):
+		var fltFrom: float = INF
+		var fltTo: float = INF
+		var fltFarm: float = INF
+		for varS: Variant in arrStarts[intDir]:
+			var vc2S: Vector2 = varS
+			var bolWild: bool = int(vc2S.y) == Band.PLAINS or int(vc2S.y) == Band.DESERT or int(vc2S.y) == Band.MOUNTAINS
+			if bolWild and fltFrom == INF:
+				fltFrom = vc2S.x
+			elif not bolWild and fltFrom < INF and fltTo == INF:
+				fltTo = vc2S.x
+			if int(vc2S.y) == Band.FARMLAND and fltFarm == INF:
+				fltFarm = vc2S.x
+		if fltFrom == INF and fltFarm == INF:
+			continue
+		var fltD: float = _along(intDir, fltX, fltZ)
+		if fltFrom < INF:
+			fltOut = maxf(fltOut, minf(fltD - fltFrom, fltTo - fltD))
+		if fltFarm < INF and fltD < fltFrom:
+			fltFarms = maxf(fltFarms, fltD - fltFarm)
+	# In a corner the land is whatever goes on furthest: no farms there either.
+	return fltOut if fltFarms <= 0.0 else minf(fltOut, fltOut - fltFarms)
+
+
+## How far out a spot is one way (ARR_DIRECTIONS), with the bands' uneven edges, metres.
+func _along(intDir: int, fltX: float, fltZ: float) -> float:
+	var vc2Dir: Vector2 = ARR_DIRECTIONS[intDir]
+	return fltX * vc2Dir.x + fltZ * vc2Dir.y + noise_at(noiEdge, fltX + 7919.0 * float(intDir + 1), fltZ - 4271.0 * float(intDir + 1),
+		maxf(resPreset.fltEdgeNoiseScale, 10.0)) * resPreset.fltEdgeNoiseMetres
 
 
 ## Land drawn as a line: the band there, how far into it (about, metres), and how far ahead the city ends (INF: nowhere near).

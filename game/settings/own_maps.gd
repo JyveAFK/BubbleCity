@@ -217,6 +217,9 @@ static func _read(strPath: String) -> Dictionary:
 		for strValue: String in objConfig.get_section_keys("land"):
 			if LandValues.DIC_SLIDERS.has(strValue):
 				dicValues[strValue] = LandValues.fitted(strValue, float(objConfig.get_value("land", strValue, 0.0)))
+			elif LandValues.is_shape(strValue):
+				dicValues[strValue] = float(objConfig.get_value("land", strValue, 0.0))
+		LandValues.set_shapes(dicValues, LandValues.shapes_of(dicValues)) # Within their ranges.
 	var dicLayout: Dictionary[String, float] = {}
 	if objConfig.has_section("layout"):
 		for strValue: String in objConfig.get_section_keys("layout"):

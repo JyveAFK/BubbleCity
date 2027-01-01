@@ -1,12 +1,13 @@
 class_name TerrainPanel
 extends PanelContainer
 ## The terrain editor's column on the right: starting points, a slider for each of LandValues.DIC_SLIDERS, what the land is like now,
-## "Show the city", and saving under a name of your own. It only shows and asks; TerrainEditor does the work.
+## a second page to put pits, mounds, canyons and mesas on it (ShapesPanel), "Show the city", and saving under a name of your own. It only shows and asks; TerrainEditor does the work.
 
 signal changed(dicValues: Dictionary[String, float])
 signal city_pressed
 signal save_pressed(bolNew: bool, strName: String)
 signal back_pressed
+signal page_shown
 
 const FLT_WIDE: float = 440.0
 
@@ -15,6 +16,9 @@ var dicValues: Dictionary[String, float] = {}
 var dicPlain: Dictionary[String, float] = {}
 var dicSliders: Dictionary[String, HSlider] = {}
 var dicWords: Dictionary[String, Label] = {}
+var nodPages: GridContainer
+var nodHills: VBoxContainer = VBoxContainer.new()
+var nodShapes: ShapesPanel = ShapesPanel.new()
 var strNoMountainsYet: String = ""
 var nodName: Label
 var nodAbout: Label
@@ -52,8 +56,18 @@ func setup(resPreset: CityRegionPreset, dicNow: Dictionary[String, float], strNo
 	nodColumn.add_theme_constant_override("separation", 5)
 	nodMargin.add_child(nodColumn)
 	_make_top(nodColumn)
+	nodPages = Ui.picks(["Hills and roads", "Pits and mesas"] as Array[String], 0, show_page, 0, 40.0, 18)
+	nodColumn.add_child(nodPages)
+	nodHills.add_theme_constant_override("separation", 5)
+	nodColumn.add_child(nodHills)
+	_make_starts()
 	for strValue: String in LandValues.DIC_SLIDERS:
-		_make_slider(nodColumn, strValue)
+		if not ShapesPanel.ARR_WILD.has(strValue):
+			_make_slider(nodHills, strValue)
+	nodColumn.add_child(nodShapes)
+	nodShapes.setup(dicValues, LandValues.has_open_country(resPreset))
+	nodShapes.changed.connect(func(_dicNow: Dictionary[String, float]) -> void: changed.emit(dicValues))
+	nodShapes.hide()
 	nodLand = Ui.soft("Shaping the land...", 15)
 	nodLand.custom_minimum_size.y = 62.0
 	nodColumn.add_child(nodLand)
@@ -82,9 +96,22 @@ func _make_top(nodColumn: VBoxContainer) -> void:
 	nodTop.add_child(nodBack)
 	nodAbout = Ui.soft("", 15)
 	nodColumn.add_child(nodAbout)
+
+
+## 0 the hills, 1 the pits and mesas.
+func show_page(intPage: int) -> void:
+	nodHills.visible = intPage == 0
+	nodShapes.visible = intPage == 1
+	for intPick: int in nodPages.get_child_count():
+		(nodPages.get_child(intPick) as Button).set_pressed_no_signal(intPick == intPage)
+	nodShapes.show_picked()
+	page_shown.emit()
+
+
+func _make_starts() -> void:
 	var nodStarts: HBoxContainer = HBoxContainer.new()
 	nodStarts.add_theme_constant_override("separation", 10)
-	nodColumn.add_child(nodStarts)
+	nodHills.add_child(nodStarts)
 	nodStarts.add_child(Ui.text("Start from", 17))
 	var nodPlain: Button = Ui.side_button("As it is", func() -> void: _start_from({}), 40.0, 8.0)
 	var nodSteep: Button = Ui.side_button("San Francisco", func() -> void: _start_from(LandValues.DIC_SAN_FRANCISCO), 40.0, 8.0)
