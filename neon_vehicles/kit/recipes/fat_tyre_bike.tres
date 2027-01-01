@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="1_recipe"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="2_fitting"]
+
+[ext_resource type="Resource" path="res://neon_vehicles/player/handling/fat_tyre_bike.tres" id="handling"]
+
+[sub_resource type="Resource" id="lamp_twin_on_lamp"]
+script = ExtResource("2_fitting")
+strPart = "lamp_twin"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="lamp_tail_on_tail"]
+script = ExtResource("2_fitting")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="indicator_on_indicator_front"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Front"
+
+[sub_resource type="Resource" id="indicator_on_indicator_back"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Back"
+
+[sub_resource type="Resource" id="seat_on_seat"]
+script = ExtResource("2_fitting")
+strPart = "seat"
+strMount = "Seat"
+
+[sub_resource type="Resource" id="handlebars_on_bars"]
+script = ExtResource("2_fitting")
+strPart = "handlebars"
+strMount = "Bars"
+vc3Scale = Vector3(1.1, 1, 1)
+
+[sub_resource type="Resource" id="engine_block_on_engine"]
+script = ExtResource("2_fitting")
+strPart = "engine_block"
+strMount = "Engine"
+vc3Scale = Vector3(0.8, 0.9, 0.8)
+
+[sub_resource type="Resource" id="exhaust_on_exhaust"]
+script = ExtResource("2_fitting")
+strPart = "exhaust"
+strMount = "Exhaust"
+vc3Scale = Vector3(0.8, 0.8, 0.9)
+
+[sub_resource type="Resource" id="mirror_on_mirror"]
+script = ExtResource("2_fitting")
+strPart = "mirror"
+strMount = "Mirror"
+vc3Scale = Vector3(0.7, 0.7, 0.7)
+
+[resource]
+script = ExtResource("1_recipe")
+strName = "fat tyre bike"
+strBody = "street_fat"
+arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_twin_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("seat_on_seat"), SubResource("handlebars_on_bars"), SubResource("engine_block_on_engine"), SubResource("exhaust_on_exhaust"), SubResource("mirror_on_mirror")])
+intDrive = 5
+intCarries = 8
+strWheel = "wheel_offroad"
+fltWheelRadius = 0.38
+fltWheelWidth = 0.22
+strBackWheel = "wheel_tractor"
+fltBackRadius = 0.46
+fltBackWidth = 0.36
+bolOwnPaint = true
+colPaint = Color(0.26, 0.29, 0.32, 1)
+bolOwnSecond = true
+colSecond = Color(0.62, 0.06, 0.04, 1)
+bolOwnRims = true
+colRims = Color(0.6, 0.6, 0.58, 1)
+intStripes = 0
+intEra = 2
+intWhere = 3
+fltCommon = 0
+fltWeight = 240
+resHandling = ExtResource("handling")

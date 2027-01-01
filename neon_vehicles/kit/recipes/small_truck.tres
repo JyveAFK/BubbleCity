@@ -1,0 +1,106 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="1_recipe"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="2_fitting"]
+
+[ext_resource type="Resource" path="res://neon_vehicles/player/handling/small_truck.tres" id="handling"]
+
+[sub_resource type="Resource" id="lamp_round_on_lamp"]
+script = ExtResource("2_fitting")
+strPart = "lamp_round"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="lamp_tail_on_tail"]
+script = ExtResource("2_fitting")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="indicator_on_indicator_front"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Front"
+
+[sub_resource type="Resource" id="indicator_on_indicator_back"]
+script = ExtResource("2_fitting")
+strPart = "indicator"
+strMount = "Indicator_Back"
+
+[sub_resource type="Resource" id="mirror_on_mirror"]
+script = ExtResource("2_fitting")
+strPart = "mirror"
+strMount = "Mirror"
+
+[sub_resource type="Resource" id="antenna_on_antenna"]
+script = ExtResource("2_fitting")
+strPart = "antenna"
+strMount = "Antenna"
+
+[sub_resource type="Resource" id="rack_cargo_on_rack"]
+script = ExtResource("2_fitting")
+strPart = "rack_cargo"
+strMount = "Rack"
+
+[sub_resource type="Resource" id="cases_on_rack"]
+script = ExtResource("2_fitting")
+strPart = "cases"
+strMount = "Rack"
+vc3Offset = Vector3(0, 0.18, 0)
+vc3Scale = Vector3(1.1, 0.9, 2)
+
+[sub_resource type="Resource" id="light_bar_on_roof_front"]
+script = ExtResource("2_fitting")
+strPart = "light_bar"
+strMount = "Roof_Front"
+vc3Offset = Vector3(0, 0.14, -0.05)
+
+[sub_resource type="Resource" id="roll_cage_on_cage"]
+script = ExtResource("2_fitting")
+strPart = "roll_cage"
+strMount = "Cage"
+vc3Scale = Vector3(1.25, 1.1, 1)
+
+[sub_resource type="Resource" id="jerrycans_on_bed"]
+script = ExtResource("2_fitting")
+strPart = "jerrycans"
+strMount = "Bed"
+vc3Offset = Vector3(0.15, 0, 0.6)
+
+[sub_resource type="Resource" id="spare_wheel_on_bed"]
+script = ExtResource("2_fitting")
+strPart = "spare_wheel"
+strMount = "Bed"
+vc3Offset = Vector3(-0.3, 0.36, -0.25)
+vc3Turn = Vector3(0, 20, 0)
+
+[sub_resource type="Resource" id="tank_side_on_side"]
+script = ExtResource("2_fitting")
+strPart = "tank_side"
+strMount = "Side"
+
+[sub_resource type="Resource" id="bull_bar_on_bumper_front"]
+script = ExtResource("2_fitting")
+strPart = "bull_bar"
+strMount = "Bumper_Front"
+vc3Scale = Vector3(0.9, 1.2, 1)
+
+[resource]
+script = ExtResource("1_recipe")
+strName = "small truck"
+strBody = "small_truck"
+arrFittings = Array[ExtResource("2_fitting")]([SubResource("lamp_round_on_lamp"), SubResource("lamp_tail_on_tail"), SubResource("indicator_on_indicator_front"), SubResource("indicator_on_indicator_back"), SubResource("mirror_on_mirror"), SubResource("antenna_on_antenna"), SubResource("rack_cargo_on_rack"), SubResource("cases_on_rack"), SubResource("light_bar_on_roof_front"), SubResource("roll_cage_on_cage"), SubResource("jerrycans_on_bed"), SubResource("spare_wheel_on_bed"), SubResource("tank_side_on_side"), SubResource("bull_bar_on_bumper_front")])
+intCarries = 40
+strWheel = "wheel_offroad"
+fltWheelRadius = 0.52
+fltWheelWidth = 0.36
+bolOwnPaint = true
+colPaint = Color(0.17, 0.3, 0.2, 1)
+bolOwnSecond = true
+colSecond = Color(0.42, 0.28, 0.12, 1)
+bolOwnRims = true
+colRims = Color(0.12, 0.12, 0.13, 1)
+intStripes = 0
+intEra = 2
+intWhere = 2
+fltCommon = 1.2
+fltWeight = 1400
+resHandling = ExtResource("handling")

@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="MicrolightHandling" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/player/handling/microlight_handling.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+fltSteerTap = 0.35
+fltSteerBuild = 0.35

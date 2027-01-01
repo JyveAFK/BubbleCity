@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarHandling" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/player/handling/car_handling.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+fltMaxSpeed = 44.0
+fltMaxReverseSpeed = 20.0
+fltBoostMultiplier = 1.5
+fltThrottleResponse = 1.5
+fltBraking = 19.0
+fltSteerDeg = 205.0
+fltStoppedSteer = 0.2
+fltSteerResponse = 5.0
+fltSideGrip = 7.5
+fltRollDeg = 3.5
+fltPitchDeg = 2.5
+fltLandingDip = 0.06

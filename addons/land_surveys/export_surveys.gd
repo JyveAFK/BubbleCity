@@ -1,11 +1,11 @@
 @tool
 extends EditorExportPlugin
-## At the start of an export, has tools/make_surveys.gd bring the surveys in .godot/surveys/ up to date, then adds them to the
+## At the start of an export, has bubble_city/tools/make_surveys.gd bring the surveys in .godot/surveys/ up to date, then adds them to the
 ## export (LandSurvey reads them there). The game's own scripts can't run inside the editor, so a second Godot without a window does
 ## it: a second or two, and up to half a minute after the city's scripts or settings have changed. Nothing goes to
 ## GitHub. If it fails, the export goes on without them and the game searches at its first launch.
 
-const STR_TOOL: String = "res://tools/make_surveys.gd"
+const STR_TOOL: String = "res://bubble_city/tools/make_surveys.gd"
 ## Given up after this long, milliseconds.
 const INT_LONGEST: int = 180000
 

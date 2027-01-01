@@ -1,7 +1,7 @@
 class_name FleetSettings
 extends Resource
 ## Which vehicles this game has in the city's traffic. The values in use are in game/fleet/fleet_settings.tres: open it in the inspector.
-## How much traffic there is, and how it drives, is the city's: game/traffic/traffic_settings.tres.
+## How much traffic there is, and how it drives, is the city's: bubble_city/traffic/traffic_settings.tres.
 
 const STR_PATH: String = "res://game/fleet/fleet_settings.tres"
 

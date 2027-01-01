@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/title/title_scene.gd" id="1_title"]
-[ext_resource type="Environment" path="res://game/world/night_environment.tres" id="2_nightenv"]
+[ext_resource type="Environment" path="res://bubble_city/world/night_environment.tres" id="2_nightenv"]
 
 [node name="Title" type="Node3D" node_paths=PackedStringArray("nodSun", "nodEnvironment")]
 script = ExtResource("1_title")

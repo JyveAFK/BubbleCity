@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_bupn3"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_n6440"]
+
+[sub_resource type="Resource" id="Resource_v8ifv"]
+script = ExtResource("1_bupn3")
+strPart = "rotor_twin"
+strMount = "Rotor"
+
+[sub_resource type="Resource" id="Resource_mhlp0"]
+script = ExtResource("1_bupn3")
+strPart = "rotor_tail"
+strMount = "Rotor_Tail"
+
+[sub_resource type="Resource" id="Resource_xbnbk"]
+script = ExtResource("1_bupn3")
+strPart = "gear_skid"
+strMount = "Skid"
+
+[sub_resource type="Resource" id="Resource_ju4uw"]
+script = ExtResource("1_bupn3")
+strPart = "tailfin_plate"
+strMount = "Tailfin_Low"
+
+[sub_resource type="Resource" id="Resource_rwqlg"]
+script = ExtResource("1_bupn3")
+strPart = "marking_bands"
+strMount = "Marking"
+
+[sub_resource type="Resource" id="Resource_1hch5"]
+script = ExtResource("1_bupn3")
+strPart = "running_light"
+strMount = "Glow"
+bolOwnColour = true
+colOwn = Color(0.2, 0.55, 1, 1)
+
+[sub_resource type="Resource" id="Resource_lfu7q"]
+script = ExtResource("1_bupn3")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[resource]
+script = ExtResource("2_n6440")
+strName = "rotor taxi"
+strBody = "air_taxi"
+arrFittings = Array[ExtResource("1_bupn3")]([SubResource("Resource_v8ifv"), SubResource("Resource_mhlp0"), SubResource("Resource_xbnbk"), SubResource("Resource_ju4uw"), SubResource("Resource_rwqlg"), SubResource("Resource_1hch5"), SubResource("Resource_lfu7q")])
+intDrive = 6
+intCarries = 30
+intRole = 0
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.05, 0.06, 0.08, 1)
+bolOwnSecond = true
+colSecond = Color(0.3, 0.32, 0.36, 1)
+intEra = 2
+fltWeight = 1800.0

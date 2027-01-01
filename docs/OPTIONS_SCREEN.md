@@ -38,7 +38,7 @@ Rules it follows:
 
 - `game/ui/tabbed_card.gd` (`TabbedCard`): the card, title, tabs, scrolling and Back. It knows nothing about the game.
 - `game/ui/options_menu.gd` (`OptionsMenu`, extends `TabbedCard`): the settings, with one function for each tab.
-- `game/shared/ui.gd` (`Ui`): the shared look and the rows: `row`, `options`, `slider`, `check`, `soft`, `side_button`,
+- `neon_shared/ui.gd` (`Ui`): the shared look and the rows: `row`, `options`, `slider`, `check`, `soft`, `side_button`,
   `pick_button`.
 - `game/settings/game_settings.gd` (`GameSettings`): the values, and loading, saving and applying them.
 

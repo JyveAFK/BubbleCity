@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_dbf31"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_ipkjm"]
+
+[sub_resource type="Resource" id="Resource_q7sel"]
+script = ExtResource("1_dbf31")
+strPart = "arm_wing"
+strMount = "Arm"
+
+[sub_resource type="Resource" id="Resource_33jag"]
+script = ExtResource("1_dbf31")
+strPart = "thruster_slim"
+strMount = "Thrust"
+
+[sub_resource type="Resource" id="Resource_x0h6d"]
+script = ExtResource("1_dbf31")
+strPart = "lift_jet"
+strMount = "Lift_Front"
+
+[sub_resource type="Resource" id="Resource_p7hq7"]
+script = ExtResource("1_dbf31")
+strPart = "lift_jet"
+strMount = "Lift_Back"
+
+[sub_resource type="Resource" id="Resource_08ptr"]
+script = ExtResource("1_dbf31")
+strPart = "gear_skid"
+strMount = "Skid"
+
+[sub_resource type="Resource" id="Resource_hxtux"]
+script = ExtResource("1_dbf31")
+strPart = "tailfin_swept"
+strMount = "Tailfin"
+
+[sub_resource type="Resource" id="Resource_qejub"]
+script = ExtResource("1_dbf31")
+strPart = "tailfin_tall"
+strMount = "Tailfin_Low"
+
+[sub_resource type="Resource" id="Resource_mk0a6"]
+script = ExtResource("1_dbf31")
+strPart = "marking_bands"
+strMount = "Marking"
+
+[sub_resource type="Resource" id="Resource_frx5q"]
+script = ExtResource("1_dbf31")
+strPart = "hardpoint"
+strMount = "Hardpoint"
+
+[sub_resource type="Resource" id="Resource_nu7hy"]
+script = ExtResource("1_dbf31")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_cpcqs"]
+script = ExtResource("1_dbf31")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="Resource_4wq40"]
+script = ExtResource("1_dbf31")
+strPart = "antenna"
+strMount = "Antenna"
+
+[sub_resource type="Resource" id="Resource_5ddnj"]
+script = ExtResource("1_dbf31")
+strPart = "hatch"
+strMount = "Hatch"
+
+[resource]
+script = ExtResource("2_ipkjm")
+strName = "long lifter"
+strBody = "long_lifter"
+arrFittings = Array[ExtResource("1_dbf31")]([SubResource("Resource_q7sel"), SubResource("Resource_33jag"), SubResource("Resource_x0h6d"), SubResource("Resource_p7hq7"), SubResource("Resource_08ptr"), SubResource("Resource_hxtux"), SubResource("Resource_qejub"), SubResource("Resource_mk0a6"), SubResource("Resource_frx5q"), SubResource("Resource_nu7hy"), SubResource("Resource_cpcqs"), SubResource("Resource_4wq40"), SubResource("Resource_5ddnj")])
+intDrive = 6
+intCarries = 300
+intRole = 3
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.86, 0.76, 0.52, 1)
+bolOwnSecond = true
+colSecond = Color(0.92, 0.48, 0.05, 1)
+intEra = 2
+fltWeight = 16000.0

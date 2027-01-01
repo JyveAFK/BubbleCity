@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_6oqnj"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_cl41m"]
+
+[sub_resource type="Resource" id="Resource_dqcin"]
+script = ExtResource("1_6oqnj")
+strPart = "arm_wing_swept"
+strMount = "Arm"
+
+[sub_resource type="Resource" id="Resource_tudbv"]
+script = ExtResource("1_6oqnj")
+strPart = "thruster_slim"
+strMount = "Tip"
+
+[sub_resource type="Resource" id="Resource_k3c3l"]
+script = ExtResource("1_6oqnj")
+strPart = "rocket_engine"
+strMount = "Main"
+
+[sub_resource type="Resource" id="Resource_51e3l"]
+script = ExtResource("1_6oqnj")
+strPart = "lift_jet"
+strMount = "Lift_Front"
+
+[sub_resource type="Resource" id="Resource_ufpqj"]
+script = ExtResource("1_6oqnj")
+strPart = "lift_jet"
+strMount = "Lift_Back"
+
+[sub_resource type="Resource" id="Resource_mp8u5"]
+script = ExtResource("1_6oqnj")
+strPart = "gear_skid"
+strMount = "Skid"
+
+[sub_resource type="Resource" id="Resource_mctlw"]
+script = ExtResource("1_6oqnj")
+strPart = "tailfin_tall"
+strMount = "Tailfin"
+
+[sub_resource type="Resource" id="Resource_jfivn"]
+script = ExtResource("1_6oqnj")
+strPart = "marking_bands"
+strMount = "Marking"
+
+[sub_resource type="Resource" id="Resource_xbxtg"]
+script = ExtResource("1_6oqnj")
+strPart = "hardpoint"
+strMount = "Hardpoint"
+
+[sub_resource type="Resource" id="Resource_741ih"]
+script = ExtResource("1_6oqnj")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_ytdag"]
+script = ExtResource("1_6oqnj")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="Resource_o8bxe"]
+script = ExtResource("1_6oqnj")
+strPart = "antenna"
+strMount = "Antenna"
+
+[resource]
+script = ExtResource("2_cl41m")
+strName = "fork nose lifter"
+strBody = "fork_nose"
+arrFittings = Array[ExtResource("1_6oqnj")]([SubResource("Resource_dqcin"), SubResource("Resource_tudbv"), SubResource("Resource_k3c3l"), SubResource("Resource_51e3l"), SubResource("Resource_ufpqj"), SubResource("Resource_mp8u5"), SubResource("Resource_mctlw"), SubResource("Resource_jfivn"), SubResource("Resource_xbxtg"), SubResource("Resource_741ih"), SubResource("Resource_ytdag"), SubResource("Resource_o8bxe")])
+intDrive = 6
+intCarries = 300
+intRole = 3
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.86, 0.4, 0.05, 1)
+bolOwnSecond = true
+colSecond = Color(0.12, 0.12, 0.13, 1)
+intEra = 2
+fltWeight = 16000.0

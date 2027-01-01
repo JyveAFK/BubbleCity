@@ -10,7 +10,7 @@ extends Node3D
 ## Ordinary traffic only slows down for it (TrafficDriver), and you can slip through behind a car.
 ## A door never comes down on you.
 ##
-## A guard of your own: the Models dock, id "people/wall_guard" (docs/OWN_MODELS.md).
+## A guard of your own: the Models dock, id "people/wall_guard" (neon_shared/docs/OWN_MODELS.md).
 
 const FLT_NEAR: float = 420.0
 const FLT_KEEP: float = 520.0

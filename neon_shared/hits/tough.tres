@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="HitFeel" format=3]
+
+[ext_resource type="Script" path="res://neon_shared/hits/hit_feel.gd" id="1_rjktd"]
+
+[sub_resource type="Curve" id="Curve_sq8gj"]
+_limits = [0.0, 1.0, 0.0, 90.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(5, 0.05), 0.015, 0.015, 0, 0, Vector2(20, 0.5), 0.020869566, 0.020869566, 0, 0, Vector2(45, 0.9), 0.009411764, 0.009411764, 0, 0, Vector2(60, 1), 0.0, 0.0, 0, 0, Vector2(90, 1), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="Curve_owwo1"]
+_limits = [0.0, 1.0, 0.0, 200.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(12, 0), 0.0, 0.0, 0, 0, Vector2(40, 0.4), 0.014634146, 0.014634146, 0, 0, Vector2(80, 1), 0.0, 0.0, 0, 0, Vector2(200, 1), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[resource]
+script = ExtResource("1_rjktd")
+strName = "Tough"
+resAngle = SubResource("Curve_sq8gj")
+resSpeed = SubResource("Curve_owwo1")
+fltDamageMost = 60.0
+fltPizzaMost = 50.0
+fltStallLeast = 0.8
+fltStallMost = 3.0
+fltSpinFrom = 0.03
+fltSwing = 0.0

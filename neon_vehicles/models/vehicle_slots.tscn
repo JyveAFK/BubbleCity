@@ -1,0 +1,1145 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/model_override/model_slot.gd" id="2_slot"]
+
+[node name="VehicleSlots" type="Node3D"]
+
+[node name="Person" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/person"
+bolAllowOverride = false
+
+[node name="Bicycle" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/bicycle"
+bolAllowOverride = false
+
+[node name="Hoverbike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/hoverbike"
+bolAllowOverride = false
+
+[node name="Car" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/car"
+bolAllowOverride = false
+
+[node name="Jetski" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/jetski"
+bolAllowOverride = false
+
+[node name="Microlight" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/microlight"
+bolAllowOverride = false
+
+[node name="Coupe" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/coupe"
+bolAllowOverride = false
+
+[node name="Wedge" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/wedge"
+bolAllowOverride = false
+
+[node name="BigVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/big_van"
+bolAllowOverride = false
+
+[node name="OffRoader" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/4wd_van"
+bolAllowOverride = false
+
+[node name="Saloon" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/saloon"
+bolAllowOverride = false
+
+[node name="Hatchback" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/hatchback"
+bolAllowOverride = false
+
+[node name="SportsCar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/sports_car"
+bolAllowOverride = false
+
+[node name="Van" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/van"
+bolAllowOverride = false
+
+[node name="Truck" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/truck"
+bolAllowOverride = false
+
+[node name="PoliceCar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/police_car"
+bolAllowOverride = false
+
+[node name="Motorbike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/motorbike"
+bolAllowOverride = false
+
+[node name="Bus" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/bus"
+bolAllowOverride = false
+
+[node name="BigTruck" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/big_truck"
+bolAllowOverride = false
+
+[node name="BigTruckTrailer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/big_truck_trailer"
+bolAllowOverride = false
+
+[node name="TrafficCoupe" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/coupe"
+bolAllowOverride = false
+
+[node name="TrafficLiftedVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/lifted_van"
+bolAllowOverride = false
+
+[node name="TrafficFastback" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/fastback"
+bolAllowOverride = false
+
+[node name="TrafficTwoDoor" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/two_door"
+bolAllowOverride = false
+
+[node name="TrafficCruisingWagon" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/cruising_wagon"
+bolAllowOverride = false
+
+[node name="TrafficCruisingVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/cruising_van"
+bolAllowOverride = false
+
+[node name="TrafficWedge" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/wedge"
+bolAllowOverride = false
+
+[node name="KitBodyCoupe" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_coupe"
+bolAllowOverride = false
+
+[node name="KitBodyLiftedVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_lifted_van"
+bolAllowOverride = false
+
+[node name="KitBodyFastback" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_fastback"
+bolAllowOverride = false
+
+[node name="KitBodyTwoDoor" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_two_door"
+bolAllowOverride = false
+
+[node name="KitBodyWagon" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_wagon"
+bolAllowOverride = false
+
+[node name="KitBodyCruiserVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_cruiser_van"
+bolAllowOverride = false
+
+[node name="KitBodyWedge" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_wedge"
+bolAllowOverride = false
+
+[node name="KitBodyHearse" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_hearse"
+bolAllowOverride = false
+
+[node name="KitWheelRoad" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wheel_road"
+bolAllowOverride = false
+
+[node name="KitWheelOffroad" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wheel_offroad"
+bolAllowOverride = false
+
+[node name="KitWheelRace" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wheel_race"
+bolAllowOverride = false
+
+[node name="KitBumper" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/bumper"
+bolAllowOverride = false
+
+[node name="KitBumperChrome" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/bumper_chrome"
+bolAllowOverride = false
+
+[node name="KitBumperHeavy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/bumper_heavy"
+bolAllowOverride = false
+
+[node name="KitEngineBlock" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/engine_block"
+bolAllowOverride = false
+
+[node name="KitIndicator" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/indicator"
+bolAllowOverride = false
+
+[node name="KitLampSquare" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/lamp_square"
+bolAllowOverride = false
+
+[node name="KitLampTail" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/lamp_tail"
+bolAllowOverride = false
+
+[node name="KitLampTwin" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/lamp_twin"
+bolAllowOverride = false
+
+[node name="KitLightBar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/light_bar"
+bolAllowOverride = false
+
+[node name="KitMirror" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/mirror"
+bolAllowOverride = false
+
+[node name="KitPorthole" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/porthole"
+bolAllowOverride = false
+
+[node name="KitRackCargo" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/rack_cargo"
+bolAllowOverride = false
+
+[node name="KitRackRails" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/rack_rails"
+bolAllowOverride = false
+
+[node name="KitScoopHood" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/scoop_hood"
+bolAllowOverride = false
+
+[node name="KitScoopSide" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/scoop_side"
+bolAllowOverride = false
+
+[node name="KitSlats" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/slats"
+bolAllowOverride = false
+
+[node name="KitWingLip" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wing_lip"
+bolAllowOverride = false
+
+[node name="KitWingPosts" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wing_posts"
+bolAllowOverride = false
+
+[node name="KitWingRace" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wing_race"
+bolAllowOverride = false
+
+[node name="KitWheelSpoked" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wheel_spoked"
+bolAllowOverride = false
+
+[node name="KitCowl" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/cowl"
+bolAllowOverride = false
+
+[node name="KitExhaust" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/exhaust"
+bolAllowOverride = false
+
+[node name="KitFairing" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/fairing"
+bolAllowOverride = false
+
+[node name="KitGlowStrip" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/glow_strip"
+bolAllowOverride = false
+
+[node name="KitHandlebars" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/handlebars"
+bolAllowOverride = false
+
+[node name="KitHoverPad" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/hover_pad"
+bolAllowOverride = false
+
+[node name="KitPropeller" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/propeller"
+bolAllowOverride = false
+
+[node name="KitSaddle" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/saddle"
+bolAllowOverride = false
+
+[node name="KitSail" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/sail"
+bolAllowOverride = false
+
+[node name="KitSeat" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/seat"
+bolAllowOverride = false
+
+[node name="KitBodyHoverbike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_hoverbike"
+bolAllowOverride = false
+
+[node name="KitBodyJetski" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_jetski"
+bolAllowOverride = false
+
+[node name="KitBodyMicrolight" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_microlight"
+bolAllowOverride = false
+
+[node name="KitBodyBicycle" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_bicycle"
+bolAllowOverride = false
+
+[node name="KitBodyMotorbike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_motorbike"
+bolAllowOverride = false
+
+[node name="KitBodyFatSports" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_fat_sports"
+bolAllowOverride = false
+
+[node name="KitBodyLongBuggy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_long_buggy"
+bolAllowOverride = false
+
+[node name="KitBodyHauler" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_hauler"
+bolAllowOverride = false
+
+[node name="KitBodyArmouredTruck" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_armoured_truck"
+bolAllowOverride = false
+
+[node name="KitBodyCrewPickup" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_crew_pickup"
+bolAllowOverride = false
+
+[node name="KitBodyOffroadCoupe" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_offroad_coupe"
+bolAllowOverride = false
+
+[node name="KitBodySmallTruck" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_small_truck"
+bolAllowOverride = false
+
+[node name="KitBodyArmouredCarrier" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_armoured_carrier"
+bolAllowOverride = false
+
+[node name="KitBodySixWheelVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_six_wheel_van"
+bolAllowOverride = false
+
+[node name="KitBodyRoverBuggy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_rover_buggy"
+bolAllowOverride = false
+
+[node name="KitBodyGiantCamper" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_giant_camper"
+bolAllowOverride = false
+
+[node name="KitBodyTinyCar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_tiny_car"
+bolAllowOverride = false
+
+[node name="KitBodyInterceptor" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_interceptor"
+bolAllowOverride = false
+
+[node name="KitBodyOpenBuggy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_open_buggy"
+bolAllowOverride = false
+
+[node name="KitBodySaltRacer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_salt_racer"
+bolAllowOverride = false
+
+[node name="KitBodyArmouredCoupe" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_armoured_coupe"
+bolAllowOverride = false
+
+[node name="KitBodyLongHood" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_long_hood"
+bolAllowOverride = false
+
+[node name="KitBodyStretchedVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_stretched_van"
+bolAllowOverride = false
+
+[node name="KitBodyRaisedCamper" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_raised_camper"
+bolAllowOverride = false
+
+[node name="KitBodyEngineRacer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_engine_racer"
+bolAllowOverride = false
+
+[node name="KitBodyDragster" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_dragster"
+bolAllowOverride = false
+
+[node name="KitBodyDesertHauler" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_desert_hauler"
+bolAllowOverride = false
+
+[node name="KitBodyTanker" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_tanker"
+bolAllowOverride = false
+
+[node name="KitBodyTank" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_tank"
+bolAllowOverride = false
+
+[node name="KitBodyBigWheelBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_big_wheel_bike"
+bolAllowOverride = false
+
+[node name="KitBodyStreetFat" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_street_fat"
+bolAllowOverride = false
+
+[node name="KitBodyScrambler" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_scrambler"
+bolAllowOverride = false
+
+[node name="KitBodySleekBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_sleek_bike"
+bolAllowOverride = false
+
+[node name="KitBodyLightBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_light_bike"
+bolAllowOverride = false
+
+[node name="KitBodyJetBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_jet_bike"
+bolAllowOverride = false
+
+[node name="KitBodyJetPod" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_jet_pod"
+bolAllowOverride = false
+
+[node name="KitWheelSlick" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wheel_slick"
+bolAllowOverride = false
+
+[node name="KitWheelTractor" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wheel_tractor"
+bolAllowOverride = false
+
+[node name="KitWheelDisc" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/wheel_disc"
+bolAllowOverride = false
+
+[node name="KitAntenna" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/antenna"
+bolAllowOverride = false
+
+[node name="KitBeacons" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/beacons"
+bolAllowOverride = false
+
+[node name="KitBullBar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/bull_bar"
+bolAllowOverride = false
+
+[node name="KitCases" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/cases"
+bolAllowOverride = false
+
+[node name="KitEngineBare" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/engine_bare"
+bolAllowOverride = false
+
+[node name="KitEngineJet" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/engine_jet"
+bolAllowOverride = false
+
+[node name="KitEngineTurbine" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/engine_turbine"
+bolAllowOverride = false
+
+[node name="KitFin" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/fin"
+bolAllowOverride = false
+
+[node name="KitJerrycans" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/jerrycans"
+bolAllowOverride = false
+
+[node name="KitLampRound" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/lamp_round"
+bolAllowOverride = false
+
+[node name="KitLampsRoof" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/lamps_roof"
+bolAllowOverride = false
+
+[node name="KitRollCage" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/roll_cage"
+bolAllowOverride = false
+
+[node name="KitSpareWheel" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/spare_wheel"
+bolAllowOverride = false
+
+[node name="KitStacks" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/stacks"
+bolAllowOverride = false
+
+[node name="KitTankBig" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/tank_big"
+bolAllowOverride = false
+
+[node name="KitTankSide" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/tank_side"
+bolAllowOverride = false
+
+[node name="KitTurret" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/turret"
+bolAllowOverride = false
+
+[node name="TrafficWideSportsCar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/wide_sports_car"
+bolAllowOverride = false
+
+[node name="TrafficLongBuggy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/long_buggy"
+bolAllowOverride = false
+
+[node name="TrafficHauler" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/hauler"
+bolAllowOverride = false
+
+[node name="TrafficArmouredTruck" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/armoured_truck"
+bolAllowOverride = false
+
+[node name="TrafficCrewPickup" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/crew_pickup"
+bolAllowOverride = false
+
+[node name="TrafficOffroadCoupe" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/offroad_coupe"
+bolAllowOverride = false
+
+[node name="TrafficSmallTruck" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/small_truck"
+bolAllowOverride = false
+
+[node name="TrafficArmouredCarrier" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/armoured_carrier"
+bolAllowOverride = false
+
+[node name="TrafficSixWheelVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/six_wheel_van"
+bolAllowOverride = false
+
+[node name="TrafficRoverBuggy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/rover_buggy"
+bolAllowOverride = false
+
+[node name="TrafficGiantCamper" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/giant_camper"
+bolAllowOverride = false
+
+[node name="TrafficTinyJetCar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/tiny_jet_car"
+bolAllowOverride = false
+
+[node name="TrafficInterceptor" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/interceptor"
+bolAllowOverride = false
+
+[node name="TrafficOpenBuggy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/open_buggy"
+bolAllowOverride = false
+
+[node name="TrafficSaltRacer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/salt_racer"
+bolAllowOverride = false
+
+[node name="TrafficArmouredCoupe" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/armoured_coupe"
+bolAllowOverride = false
+
+[node name="TrafficLongHoodCar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/long_hood_car"
+bolAllowOverride = false
+
+[node name="TrafficStretchedVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/stretched_van"
+bolAllowOverride = false
+
+[node name="TrafficRaisedCamper" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/raised_camper"
+bolAllowOverride = false
+
+[node name="TrafficEngineRacer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/engine_racer"
+bolAllowOverride = false
+
+[node name="TrafficDragster" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/dragster"
+bolAllowOverride = false
+
+[node name="TrafficDesertHauler" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/desert_hauler"
+bolAllowOverride = false
+
+[node name="TrafficTanker" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "traffic/tanker"
+bolAllowOverride = false
+
+[node name="PlayerLongBuggy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/long_buggy"
+bolAllowOverride = false
+
+[node name="PlayerSmallTruck" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/small_truck"
+bolAllowOverride = false
+
+[node name="PlayerSixWheelVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/six_wheel_van"
+bolAllowOverride = false
+
+[node name="PlayerGiantCamper" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/giant_camper"
+bolAllowOverride = false
+
+[node name="PlayerTinyJetCar" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/tiny_jet_car"
+bolAllowOverride = false
+
+[node name="PlayerStretchedVan" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/stretched_van"
+bolAllowOverride = false
+
+[node name="PlayerScrambler" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/scrambler"
+bolAllowOverride = false
+
+[node name="PlayerFatTyreBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/fat_tyre_bike"
+bolAllowOverride = false
+
+[node name="PlayerBigWheelBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/big_wheel_bike"
+bolAllowOverride = false
+
+[node name="PlayerSleekBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/sleek_bike"
+bolAllowOverride = false
+
+[node name="PlayerLightBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/light_bike"
+bolAllowOverride = false
+
+[node name="PlayerJetBike" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/jet_bike"
+bolAllowOverride = false
+
+[node name="PlayerJetPod" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/jet_pod"
+bolAllowOverride = false
+
+[node name="PlayerHearse" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/hearse"
+bolAllowOverride = false
+
+[node name="PlayerHauler" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/hauler"
+bolAllowOverride = false
+
+[node name="PlayerTanker" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/tanker"
+bolAllowOverride = false
+
+[node name="PlayerInterceptor" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/interceptor"
+bolAllowOverride = false
+
+[node name="PlayerDragster" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/dragster"
+bolAllowOverride = false
+
+[node name="PlayerSaltRacer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/salt_racer"
+bolAllowOverride = false
+
+[node name="PlayerEngineRacer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/engine_racer"
+bolAllowOverride = false
+
+[node name="PlayerArmouredCoupe" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/armoured_coupe"
+bolAllowOverride = false
+
+[node name="PlayerRoverBuggy" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "player/rover_buggy"
+bolAllowOverride = false
+
+[node name="KitBodyAirTaxi" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_air_taxi"
+bolAllowOverride = false
+
+[node name="KitBodyRocketFrame" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_rocket_frame"
+bolAllowOverride = false
+
+[node name="KitBodyDartFrame" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_dart_frame"
+bolAllowOverride = false
+
+[node name="KitBodySkyRacer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_sky_racer"
+bolAllowOverride = false
+
+[node name="KitBodyNeedle" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_needle"
+bolAllowOverride = false
+
+[node name="KitBodyTwinTail" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_twin_tail"
+bolAllowOverride = false
+
+[node name="KitBodySkyTruck" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_sky_truck"
+bolAllowOverride = false
+
+[node name="KitBodyLongLifter" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_long_lifter"
+bolAllowOverride = false
+
+[node name="KitBodyBubbleLifter" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_bubble_lifter"
+bolAllowOverride = false
+
+[node name="KitBodyForkNose" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_fork_nose"
+bolAllowOverride = false
+
+[node name="KitBodyGunship" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_gunship"
+bolAllowOverride = false
+
+[node name="KitBodyAirApc" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_air_apc"
+bolAllowOverride = false
+
+[node name="KitBodySkyAmbulance" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_sky_ambulance"
+bolAllowOverride = false
+
+[node name="KitBodySkyLimo" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_sky_limo"
+bolAllowOverride = false
+
+[node name="KitBodySkimmer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_skimmer"
+bolAllowOverride = false
+
+[node name="KitBodyAirliner" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_airliner"
+bolAllowOverride = false
+
+[node name="KitBodyFreighter" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_freighter"
+bolAllowOverride = false
+
+[node name="KitBodyCargoShip" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_cargo_ship"
+bolAllowOverride = false
+
+[node name="KitBodyBlimp" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_blimp"
+bolAllowOverride = false
+
+[node name="KitBodySkycrane" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/body_skycrane"
+bolAllowOverride = false
+
+[node name="KitFanCowled" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/fan_cowled"
+bolAllowOverride = false
+
+[node name="KitFanOpen" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/fan_open"
+bolAllowOverride = false
+
+[node name="KitFanTucked" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/fan_tucked"
+bolAllowOverride = false
+
+[node name="KitRotorMain" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/rotor_main"
+bolAllowOverride = false
+
+[node name="KitRotorTwin" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/rotor_twin"
+bolAllowOverride = false
+
+[node name="KitRotorTail" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/rotor_tail"
+bolAllowOverride = false
+
+[node name="KitThrusterRound" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/thruster_round"
+bolAllowOverride = false
+
+[node name="KitThrusterSquare" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/thruster_square"
+bolAllowOverride = false
+
+[node name="KitThrusterSlim" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/thruster_slim"
+bolAllowOverride = false
+
+[node name="KitRocketEngine" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/rocket_engine"
+bolAllowOverride = false
+
+[node name="KitLiftJet" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/lift_jet"
+bolAllowOverride = false
+
+[node name="KitArmStrut" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/arm_strut"
+bolAllowOverride = false
+
+[node name="KitArmBeam" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/arm_beam"
+bolAllowOverride = false
+
+[node name="KitArmWing" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/arm_wing"
+bolAllowOverride = false
+
+[node name="KitArmWingSwept" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/arm_wing_swept"
+bolAllowOverride = false
+
+[node name="KitTailfinTall" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/tailfin_tall"
+bolAllowOverride = false
+
+[node name="KitTailfinSwept" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/tailfin_swept"
+bolAllowOverride = false
+
+[node name="KitTailfinPlate" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/tailfin_plate"
+bolAllowOverride = false
+
+[node name="KitGearLeg" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/gear_leg"
+bolAllowOverride = false
+
+[node name="KitGearFoot" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/gear_foot"
+bolAllowOverride = false
+
+[node name="KitGearSkid" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/gear_skid"
+bolAllowOverride = false
+
+[node name="KitLampRow" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/lamp_row"
+bolAllowOverride = false
+
+[node name="KitSearchlight" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/searchlight"
+bolAllowOverride = false
+
+[node name="KitBeaconsAir" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/beacons_air"
+bolAllowOverride = false
+
+[node name="KitBeaconsWhite" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/beacons_white"
+bolAllowOverride = false
+
+[node name="KitRunningLight" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/running_light"
+bolAllowOverride = false
+
+[node name="KitHatch" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/hatch"
+bolAllowOverride = false
+
+[node name="KitHardpoint" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/hardpoint"
+bolAllowOverride = false
+
+[node name="KitCargoPod" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/cargo_pod"
+bolAllowOverride = false
+
+[node name="KitCargoStack" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/cargo_stack"
+bolAllowOverride = false
+
+[node name="KitContainer" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/container"
+bolAllowOverride = false
+
+[node name="KitCraneSling" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/crane_sling"
+bolAllowOverride = false
+
+[node name="KitMarkingBands" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/marking_bands"
+bolAllowOverride = false
+
+[node name="KitMarkingTeeth" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/marking_teeth"
+bolAllowOverride = false
+
+[node name="KitMarkingHexagon" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/marking_hexagon"
+bolAllowOverride = false
+
+[node name="KitMarkingPulse" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/marking_pulse"
+bolAllowOverride = false
+
+[node name="KitGunChin" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/gun_chin"
+bolAllowOverride = false
+
+[node name="KitGunPod" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/gun_pod"
+bolAllowOverride = false
+
+[node name="KitMissileRack" type="Node3D" parent="."]
+script = ExtResource("2_slot")
+strModelId = "kit/missile_rack"
+bolAllowOverride = false

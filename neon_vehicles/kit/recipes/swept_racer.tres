@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_3ll0h"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_0j5bc"]
+
+[sub_resource type="Resource" id="Resource_aj68g"]
+script = ExtResource("1_3ll0h")
+strPart = "arm_wing"
+strMount = "Arm"
+
+[sub_resource type="Resource" id="Resource_am8x5"]
+script = ExtResource("1_3ll0h")
+strPart = "thruster_slim"
+strMount = "Tip"
+
+[sub_resource type="Resource" id="Resource_248nn"]
+script = ExtResource("1_3ll0h")
+strPart = "lift_jet"
+strMount = "Lift_Front"
+
+[sub_resource type="Resource" id="Resource_nigdd"]
+script = ExtResource("1_3ll0h")
+strPart = "lift_jet"
+strMount = "Lift_Back"
+
+[sub_resource type="Resource" id="Resource_itm1h"]
+script = ExtResource("1_3ll0h")
+strPart = "gear_skid"
+strMount = "Skid"
+
+[sub_resource type="Resource" id="Resource_lccgf"]
+script = ExtResource("1_3ll0h")
+strPart = "tailfin_swept"
+strMount = "Tailfin"
+
+[sub_resource type="Resource" id="Resource_fnasn"]
+script = ExtResource("1_3ll0h")
+strPart = "marking_bands"
+strMount = "Marking"
+
+[sub_resource type="Resource" id="Resource_0ebuy"]
+script = ExtResource("1_3ll0h")
+strPart = "hardpoint"
+strMount = "Hardpoint"
+
+[sub_resource type="Resource" id="Resource_vgwad"]
+script = ExtResource("1_3ll0h")
+strPart = "lamp_square"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_stcoc"]
+script = ExtResource("1_3ll0h")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[resource]
+script = ExtResource("2_0j5bc")
+strName = "swept racer"
+strBody = "sky_racer"
+arrFittings = Array[ExtResource("1_3ll0h")]([SubResource("Resource_aj68g"), SubResource("Resource_am8x5"), SubResource("Resource_248nn"), SubResource("Resource_nigdd"), SubResource("Resource_itm1h"), SubResource("Resource_lccgf"), SubResource("Resource_fnasn"), SubResource("Resource_0ebuy"), SubResource("Resource_vgwad"), SubResource("Resource_stcoc")])
+intDrive = 6
+intCarries = 15
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.78, 0.76, 0.68, 1)
+bolOwnSecond = true
+colSecond = Color(0.82, 0.18, 0.12, 1)
+intEra = 2
+fltWeight = 2200.0

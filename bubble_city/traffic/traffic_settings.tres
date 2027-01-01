@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="TrafficSettings" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://bubble_city/traffic/traffic_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://bubble_city/traffic/traffic_band.gd" id="2_band"]
+
+[sub_resource type="Resource" id="racers"]
+script = ExtResource("2_band")
+strName = "Street racers"
+fltFrom = 23.0
+fltTo = 1.0
+intCount = 4
+fltSpeed = 2.1
+fltControl = 0.6
+fltTwitch = 0.0
+fltRunsLights = 0.7
+bolOvertakes = true
+
+[sub_resource type="Resource" id="cops"]
+script = ExtResource("2_band")
+strName = "Cops"
+fltFrom = 23.0
+fltTo = 1.0
+intCount = 2
+fltSpeed = 2.2
+fltControl = 0.75
+fltTwitch = 0.0
+fltRunsLights = 1.0
+bolOvertakes = true
+strChases = "Street racers"
+
+[sub_resource type="Resource" id="drunks"]
+script = ExtResource("2_band")
+strName = "Drunks"
+fltFrom = 2.0
+fltTo = 3.0
+intCount = 4
+fltSpeed = 1.6
+fltControl = 0.1
+fltTwitch = 0.0
+fltRunsLights = 0.5
+
+[sub_resource type="Resource" id="criminals"]
+script = ExtResource("2_band")
+strName = "Criminals"
+fltFrom = 3.0
+fltTo = 4.0
+intCount = 4
+fltSpeed = 0.55
+fltControl = 0.8
+fltTwitch = 0.9
+fltRunsLights = 0.0
+
+[resource]
+script = ExtResource("1_settings")
+arrBands = Array[ExtResource("2_band")]([SubResource("racers"), SubResource("cops"), SubResource("drunks"), SubResource("criminals")])

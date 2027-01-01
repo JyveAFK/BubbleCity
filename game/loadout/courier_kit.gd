@@ -339,7 +339,7 @@ static func vehicle_names(dicSaved: Dictionary) -> PackedStringArray:
 static func _saved_name(intWhich: int, dicSaved: Dictionary) -> String:
 	var dicFiles: Dictionary = dicSaved.get("own", {})
 	if dicFiles.has(intWhich):
-		var strFile: String = str(dicFiles[intWhich])
+		var strFile: String = KitLibrary.STR_YOURS + str(dicFiles[intWhich]).get_file()
 		var resRecipe: VehicleRecipe = load(strFile) as VehicleRecipe if ResourceLoader.exists(strFile) else null
 		return resRecipe.strName if resRecipe != null else ""
 	return Rides.STR_NAMES[intWhich] if Rides.ARR_VEHICLES.has(intWhich) and intWhich != Rides.Mode.LENT else ""

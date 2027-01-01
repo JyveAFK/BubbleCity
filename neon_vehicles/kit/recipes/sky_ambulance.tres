@@ -1,0 +1,84 @@
+[gd_resource type="Resource" script_class="VehicleRecipe" format=3]
+
+[ext_resource type="Script" path="res://neon_vehicles/kit/kit_fitting.gd" id="1_y83ca"]
+[ext_resource type="Script" path="res://neon_vehicles/kit/vehicle_recipe.gd" id="2_gvj1h"]
+
+[sub_resource type="Resource" id="Resource_jtfxt"]
+script = ExtResource("1_y83ca")
+strPart = "arm_beam"
+strMount = "Arm"
+
+[sub_resource type="Resource" id="Resource_05y6e"]
+script = ExtResource("1_y83ca")
+strPart = "thruster_round"
+strMount = "Tip"
+
+[sub_resource type="Resource" id="Resource_bgv18"]
+script = ExtResource("1_y83ca")
+strPart = "lift_jet"
+strMount = "Lift_Front"
+
+[sub_resource type="Resource" id="Resource_yyopo"]
+script = ExtResource("1_y83ca")
+strPart = "lift_jet"
+strMount = "Lift_Back"
+
+[sub_resource type="Resource" id="Resource_i462a"]
+script = ExtResource("1_y83ca")
+strPart = "gear_skid"
+strMount = "Skid"
+
+[sub_resource type="Resource" id="Resource_age04"]
+script = ExtResource("1_y83ca")
+strPart = "tailfin_tall"
+strMount = "Tailfin_Low"
+
+[sub_resource type="Resource" id="Resource_468sq"]
+script = ExtResource("1_y83ca")
+strPart = "marking_pulse"
+strMount = "Marking"
+bolOwnColour = true
+colOwn = Color(0.3, 1, 0.9, 1)
+
+[sub_resource type="Resource" id="Resource_kv5ng"]
+script = ExtResource("1_y83ca")
+strPart = "running_light"
+strMount = "Glow"
+bolOwnColour = true
+colOwn = Color(0.3, 1, 0.9, 1)
+
+[sub_resource type="Resource" id="Resource_ykt0h"]
+script = ExtResource("1_y83ca")
+strPart = "hatch"
+strMount = "Hatch"
+
+[sub_resource type="Resource" id="Resource_spwmw"]
+script = ExtResource("1_y83ca")
+strPart = "lamp_twin"
+strMount = "Lamp"
+
+[sub_resource type="Resource" id="Resource_trxv8"]
+script = ExtResource("1_y83ca")
+strPart = "lamp_tail"
+strMount = "Tail"
+
+[sub_resource type="Resource" id="Resource_su3g7"]
+script = ExtResource("1_y83ca")
+strPart = "beacons_white"
+strMount = "Roof"
+
+[resource]
+script = ExtResource("2_gvj1h")
+strName = "sky ambulance"
+strBody = "sky_ambulance"
+arrFittings = Array[ExtResource("1_y83ca")]([SubResource("Resource_jtfxt"), SubResource("Resource_05y6e"), SubResource("Resource_bgv18"), SubResource("Resource_yyopo"), SubResource("Resource_i462a"), SubResource("Resource_age04"), SubResource("Resource_468sq"), SubResource("Resource_kv5ng"), SubResource("Resource_ykt0h"), SubResource("Resource_spwmw"), SubResource("Resource_trxv8"), SubResource("Resource_su3g7")])
+intDrive = 6
+intCarries = 60
+intRole = 6
+strWheel = ""
+bolOwnPaint = true
+colPaint = Color(0.92, 0.93, 0.92, 1)
+bolOwnSecond = true
+colSecond = Color(0.04, 0.5, 0.5, 1)
+intEra = 2
+fltWeight = 8000.0
