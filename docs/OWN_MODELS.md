@@ -323,7 +323,8 @@ uses vertex colours as albedo. The steam and the graveyards' mist can't be swapp
 
 One texture sheet (an atlas) paints all the buildings and any of your models with **one material**. The game comes with a plain one, in
 `game/world/materials/default_sheet/`: colour, glow, metallic and roughness, without a normal map. It is used unless you pick another, so nothing needs installing.
-It has the same kinds of thing in the same places as the sheet `sheet_layout.tres` was measured on, so models made for that one fit both.
+It is flat blocks of colour with a few even lines, with each kind of stuff where `sheet_layout.tres` has it, so models made for your own sheet get like colours here,
+but none of its signs or details.
 `tools/make_default_sheet.gd` draws it, all from numbers; change them there, or paint over the pictures.
 
 **A sheet of your own**: put the files here, in the project; git ignores the folder, so they never go to GitHub:
