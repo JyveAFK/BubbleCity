@@ -14,7 +14,6 @@ fltControl = 0.6
 fltTwitch = 0.0
 fltRunsLights = 0.7
 bolOvertakes = true
-arrKinds = Array[int]([2, 2, 10, 12, 16, 17, 36, 37])
 
 [sub_resource type="Resource" id="cops"]
 script = ExtResource("2_band")
@@ -28,7 +27,6 @@ fltTwitch = 0.0
 fltRunsLights = 1.0
 bolOvertakes = true
 strChases = "Street racers"
-arrKinds = Array[int]([5, 29])
 
 [sub_resource type="Resource" id="drunks"]
 script = ExtResource("2_band")
@@ -40,7 +38,6 @@ fltSpeed = 1.6
 fltControl = 0.1
 fltTwitch = 0.0
 fltRunsLights = 0.5
-arrKinds = Array[int]([0, 1, 3])
 
 [sub_resource type="Resource" id="criminals"]
 script = ExtResource("2_band")
@@ -52,7 +49,6 @@ fltSpeed = 0.55
 fltControl = 0.8
 fltTwitch = 0.9
 fltRunsLights = 0.0
-arrKinds = Array[int]([3, 0])
 
 [resource]
 script = ExtResource("1_settings")

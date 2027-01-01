@@ -3,7 +3,7 @@ extends Node
 ## A blackout from the news: takes the power from a district. Its windows, neon, signs and traffic lights go
 ## out with a stutter, and come back the same way. The buildings' and streets' shaders ask whether they are inside its
 ## outline (CityChunk.set_dark), so nothing is built again; the traffic takes a dead traffic light for an all-way
-## stop (NewsRoads.is_dark). Vehicles, and all that is underground, keep their lights.
+## stop (RoadState.is_dark). Vehicles, and all that is underground, keep their lights.
 
 ## On and off as the power goes, by seconds since: how much of it is gone.
 const ARR_STUTTER: Array[Vector2] = [Vector2(0.0, 0.7), Vector2(0.12, 0.0), Vector2(0.5, 0.9), Vector2(0.62, 0.2), Vector2(1.1, 1.0)]

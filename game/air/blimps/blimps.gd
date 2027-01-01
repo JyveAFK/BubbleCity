@@ -99,7 +99,7 @@ func setup(resSettingsIn: BlimpSettings, nodAirIn: AirTraffic, objLayoutIn: City
 	process_physics_priority = -10 # The deck has moved before anybody on it does.
 	var matCar: ShaderMaterial = nodAir.nodDraw.matCar
 	matFar = FarLook.material(matCar)
-	for intI: int in range(1 if GameSettings.is_light() else INT_DESIGNS):
+	for intI: int in range(1 if ViewOptions.is_light() else INT_DESIGNS):
 		_arrDesigns.append(_add_copies("Cargo%d" % intI, BlimpModels.cargo(nodAir.intSeed * 10 + intI, matFar), 12))
 	_mmsMassive = _add_copies("Massive", BlimpModels.massive(resSettings.fltMassive, matFar), 8)
 	_mmsTrolley = _add_copies("Trolleys", BlimpModels.trolley(matFar), 16)
@@ -128,7 +128,7 @@ func _add_copies(strName: String, mshOf: Mesh, intMost: int) -> MultiMesh:
 
 ## Copies of a mesh in the cars' material or FarLook's, none shown yet, under a node.
 static func copies(nodUnder: Node, strName: String, mshOf: Mesh, intMost: int) -> MultiMesh:
-	var mmsOut: MultiMesh = TrafficDraw.make_copies(mshOf, intMost)
+	var mmsOut: MultiMesh = CarLook.make_copies(mshOf, intMost)
 	mmsOut.visible_instance_count = 0
 	mmsOut.custom_aabb = AABB(Vector3(-12000.0, -500.0, -12000.0), Vector3(24000.0, 4000.0, 24000.0))
 	var nodCopies: MultiMeshInstance3D = MultiMeshInstance3D.new()
@@ -258,7 +258,7 @@ func _take_map() -> void:
 # ---------------------------------------------------------------- cargo blimps
 
 func _wanted() -> int:
-	var fltMany: float = float(resSettings.intCargo) * (0.5 if GameSettings.is_light() else 1.0) * sqrt(nodAir.share())
+	var fltMany: float = float(resSettings.intCargo) * (0.5 if ViewOptions.is_light() else 1.0) * sqrt(nodAir.share())
 	return ceili(fltMany * lerpf(0.35, 1.0, clampf(objMap.fltBuilt * 1.5, 0.0, 1.0)) - 0.2)
 
 
@@ -560,7 +560,7 @@ func _work_spot(trnAt: Transform3D, intTrolley: int, fltQuay: float) -> Array:
 func _add_body(strName: String) -> AnimatableBody3D:
 	var nodBody: AnimatableBody3D = AnimatableBody3D.new()
 	nodBody.name = strName
-	nodBody.collision_layer = TrafficDraw.INT_LAYER
+	nodBody.collision_layer = CarLook.INT_LAYER
 	nodBody.collision_mask = 0
 	nodBody.sync_to_physics = false
 	add_child(nodBody)
@@ -572,7 +572,7 @@ func _make_solid() -> void:
 	for fltTimes: float in [1.0, resSettings.fltMassive]:
 		var nodBody: AnimatableBody3D = _nodSolid if fltTimes == 1.0 else _nodSolidMassive
 		var pckHull: PackedVector3Array = PackedVector3Array()
-		for arrRound: Array in KitFlyer.DIC_SHAPES["blimp"]["rounds"][0][1]:
+		for arrRound: Array in SkyFleet.objNow.bag():
 			for intI: int in range(12):
 				var fltTurn: float = TAU * float(intI) / 12.0
 				pckHull.append(Vector3(cos(fltTurn) * float(arrRound[1]), 13.0 + sin(fltTurn) * float(arrRound[1]), float(arrRound[0])) * fltTimes)

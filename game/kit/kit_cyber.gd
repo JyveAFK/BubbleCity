@@ -9,7 +9,7 @@ extends RefCounted
 ## hull, cabin, pillars, roof: as in KitBodies.DIC_SHAPES. axles: [how far out, z, radius] from the front, two to four of them.
 ## frame: [from z, to z, half its width, how high]. lofts: [colour, x, stations]. boxes: [colour, middle, size, turn in degrees if any].
 ## bars: [colour, from, to, how thick]. tubes: [colour, middle, front radius, back radius, length]. mounts: where these differ from what
-## _usual_mounts() works out. A colour is a letter, see _colour().
+## _usual_mounts() works out. A colour is a letter, see Shapes.letter_colour().
 
 const DIC_SHAPES: Dictionary[String, Dictionary] = {
 	"fat_sports": {
@@ -340,40 +340,18 @@ static func add_shapes(objTool: SurfaceTool, dicShape: Dictionary) -> void:
 		var vc3Turn: Vector3 = (arrBox[3] as Vector3) * (PI / 180.0) if arrBox.size() > 3 else Vector3.ZERO
 		for fltSide: float in _sides(vc3At.x):
 			var trnBox: Transform3D = Transform3D(Basis.from_euler(Vector3(vc3Turn.x, vc3Turn.y * fltSide, vc3Turn.z * fltSide)), Vector3(vc3At.x * fltSide, vc3At.y, vc3At.z))
-			KitParts.turned_box(objTool, trnBox, Vector3.ZERO, arrBox[2], _colour(arrBox[0]), _part(arrBox[0]))
+			KitParts.turned_box(objTool, trnBox, Vector3.ZERO, arrBox[2], Shapes.letter_colour(arrBox[0]), Shapes.letter_part(arrBox[0]))
 	for arrBar: Array in dicShape.get("bars", []):
 		for fltSide: float in _sides(maxf(absf(arrBar[1].x), absf(arrBar[2].x))):
 			var vc3Flip: Vector3 = Vector3(fltSide, 1.0, 1.0)
-			KitParts.bar(objTool, arrBar[1] * vc3Flip, arrBar[2] * vc3Flip, arrBar[3], _colour(arrBar[0]), _part(arrBar[0]))
+			KitParts.bar(objTool, arrBar[1] * vc3Flip, arrBar[2] * vc3Flip, arrBar[3], Shapes.letter_colour(arrBar[0]), Shapes.letter_part(arrBar[0]))
 	for arrTube: Array in dicShape.get("tubes", []):
 		for fltSide: float in _sides(arrTube[1].x):
-			KitParts.tube(objTool, arrTube[1] * Vector3(fltSide, 1.0, 1.0), arrTube[2], arrTube[3], arrTube[4], _colour(arrTube[0]), _part(arrTube[0]))
+			KitParts.tube(objTool, arrTube[1] * Vector3(fltSide, 1.0, 1.0), arrTube[2], arrTube[3], arrTube[4], Shapes.letter_colour(arrTube[0]), Shapes.letter_part(arrTube[0]))
 
 
 static func _sides(fltX: float) -> Array[float]:
 	return [1.0] if is_zero_approx(fltX) else [-1.0, 1.0]
-
-
-## p the paint, a the second colour, t the dark trim, g glass, m bare metal, r rubber, l a light that is always on.
-static func _colour(strCode: String) -> Color:
-	match strCode:
-		"p":
-			return Color.WHITE
-		"a":
-			return KitParts.COL_ACCENT
-		"g":
-			return TrafficModels.COL_GLASS
-		"m":
-			return KitParts.COL_RIM
-		"r":
-			return TrafficModels.COL_TYRE
-		"l":
-			return KitParts.COL_GLOW
-	return TrafficModels.COL_TRIM
-
-
-static func _part(strCode: String) -> int:
-	return TrafficModels.Part.PAINT if strCode == "p" else TrafficModels.Part.INSIDE if strCode == "l" else TrafficModels.Part.FIXED
 
 
 ## A shape through stations as in KitBodies, all in one colour, closed all round, its middle at fltX.
@@ -401,5 +379,5 @@ static func _underside(objTool: SurfaceTool, arrStations: Array, fltX: float, st
 
 static func _quad(objTool: SurfaceTool, arrPoints: Array[Vector3], vc3Out: Vector3, strCode: String) -> void:
 	objTool.set_uv2(Vector2.ZERO)
-	KitBodies.flat(objTool, [arrPoints[0], arrPoints[1], arrPoints[2]], vc3Out, _colour(strCode), _part(strCode))
-	KitBodies.flat(objTool, [arrPoints[0], arrPoints[2], arrPoints[3]], vc3Out, _colour(strCode), _part(strCode))
+	KitBodies.flat(objTool, [arrPoints[0], arrPoints[1], arrPoints[2]], vc3Out, Shapes.letter_colour(strCode), Shapes.letter_part(strCode))
+	KitBodies.flat(objTool, [arrPoints[0], arrPoints[2], arrPoints[3]], vc3Out, Shapes.letter_colour(strCode), Shapes.letter_part(strCode))

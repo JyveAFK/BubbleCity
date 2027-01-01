@@ -1,6 +1,6 @@
 class_name SkidMarks
 extends Node3D
-## The black marks your back wheels leave when they slide or brake hard (CarController.bolSkidding): cars, vans, motorbikes and the
+## The black marks your back wheels leave when they slide or brake hard (Rider.skidding_wheels): cars, vans, motorbikes and the
 ## bicycle. They are short pieces end to end in one MultiMesh, all made at the start; once they are all used the
 ## oldest go, fading first. They stay where they are however far you go.
 
@@ -15,8 +15,10 @@ const FLT_TYRE: float = 0.26
 const FLT_ONE_TYRE: float = 0.09
 const FLT_LAP: float = 1.04
 
-var resSettings: JuiceSettings
-var nodPlayer: CityPlayer
+## Each piece is this long, and this dark, 0 to 1.
+var fltPiece: float = 0.5
+var fltDarkest: float = 1.0
+var nodPlayer: Rider
 var nodCopies: MultiMeshInstance3D
 ## Where each piece is, and how dark.
 var arrPieces: Array[Transform3D] = []
@@ -26,11 +28,11 @@ var intNext: int = 0
 var arrLast: Array[Vector3] = [Vector3.INF, Vector3.INF]
 
 
-## fltShare: how many of the pieces there are (fewer on the web and phones).
-func setup(resNewSettings: JuiceSettings, fltShare: float, nodPlayerIn: CityPlayer) -> void:
-	resSettings = resNewSettings
+## intCount: how many pieces there are. Each is fltLong long and fltDark dark.
+func setup(intCount: int, fltLong: float, fltDark: float, nodPlayerIn: Rider) -> void:
+	fltPiece = fltLong
+	fltDarkest = fltDark
 	nodPlayer = nodPlayerIn
-	var intCount: int = roundi(float(resSettings.intSkidPieces) * fltShare)
 	nodCopies = MultiMeshInstance3D.new()
 	nodCopies.name = "Pieces"
 	nodCopies.multimesh = MarkTiles.copies(MarkTiles.flat_mesh(), intCount)
@@ -55,12 +57,11 @@ func _show(intI: int, fltDark: float) -> void:
 
 
 func _physics_process(_fltDelta: float) -> void:
-	var nodCar: CarController = nodPlayer.body() as CarController if nodPlayer.bolPlaying and nodPlayer.nodWalker != null else null
-	if nodCar == null or not nodCar.bolSkidding or nodPlayer.bolWaiting or nodPlayer.bolRiding:
+	var arrWheels: Array = nodPlayer.skidding_wheels()
+	if arrWheels.is_empty():
 		lift()
 		return
-	var arrWheels: Array = RideTrail.back_wheels(nodPlayer.intMode)
-	var trnCar: Transform3D = nodCar.global_transform.orthonormalized()
+	var trnCar: Transform3D = nodPlayer.body().global_transform.orthonormalized()
 	for intI: int in range(mini(arrWheels.size(), arrLast.size())):
 		var vc3Wheel: Vector3 = arrWheels[intI]
 		_roll(intI, trnCar, Vector3(vc3Wheel.x, 0.0, vc3Wheel.z), maxf(absf(vc3Wheel.x) * FLT_TYRE, FLT_ONE_TYRE))
@@ -74,9 +75,9 @@ func lift() -> void:
 ## Goes on with one wheel's mark, if it has come far enough.
 func _roll(intWheel: int, trnCar: Transform3D, vc3Wheel: Vector3, fltWide: float) -> void:
 	var vc3Over: Vector3 = trnCar * vc3Wheel
-	if arrLast[intWheel] != Vector3.INF and vc3Over.distance_squared_to(arrLast[intWheel]) < resSettings.fltSkidPiece * resSettings.fltSkidPiece:
+	if arrLast[intWheel] != Vector3.INF and vc3Over.distance_squared_to(arrLast[intWheel]) < fltPiece * fltPiece:
 		return
-	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3Over + trnCar.basis.y * 0.7, vc3Over - trnCar.basis.y * 0.6, 1, nodPlayer._own_rids())
+	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3Over + trnCar.basis.y * 0.7, vc3Over - trnCar.basis.y * 0.6, 1, nodPlayer.own_rids())
 	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(prmRay)
 	if dicHit.is_empty():
 		arrLast[intWheel] = Vector3.INF
@@ -85,7 +86,7 @@ func _roll(intWheel: int, trnCar: Transform3D, vc3Wheel: Vector3, fltWide: float
 	var vc3From: Vector3 = arrLast[intWheel]
 	arrLast[intWheel] = vc3At
 	if vc3From != Vector3.INF and vc3From.distance_to(vc3At) < FLT_JUMP:
-		add_piece(vc3From, vc3At, dicHit["normal"], fltWide, resSettings.fltSkidDark)
+		add_piece(vc3From, vc3At, dicHit["normal"], fltWide, fltDarkest)
 
 
 ## One piece from one spot on the ground to the next.
@@ -102,7 +103,7 @@ func add_piece(vc3From: Vector3, vc3To: Vector3, vc3Up: Vector3, fltWide: float,
 	intNext = (intNext + 1) % arrPieces.size()
 	for intI: int in range(mini(INT_FADE, arrPieces.size() - 1)):
 		var intOld: int = (intNext + intI) % arrPieces.size()
-		var fltMost: float = resSettings.fltSkidDark * float(intI) / float(INT_FADE)
+		var fltMost: float = fltDarkest * float(intI) / float(INT_FADE)
 		if pckDark[intOld] > fltMost:
 			_show(intOld, fltMost)
 

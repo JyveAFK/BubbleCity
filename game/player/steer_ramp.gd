@@ -40,8 +40,8 @@ func step(fltKey: float, resHandling: VehicleHandling, fltDelta: float) -> float
 		# Let go, or over to the other side: a quick tap again carries on from what is left.
 		fltHeld = maxf(fltHeld - fltBack, 0.0) if fltKey == 0.0 else 0.0
 	else:
-		fltHeld = minf(fltHeld + fltDelta / maxf(resHandling.fltSteerBuild * GameSettings.steer_time(), 0.001), 1.0)
-	var fltTap: float = clampf(resHandling.fltSteerTap * GameSettings.steer_tap(), 0.0, 1.0)
+		fltHeld = minf(fltHeld + fltDelta / maxf(resHandling.fltSteerBuild * VehicleOptions.steer_time(), 0.001), 1.0)
+	var fltTap: float = clampf(resHandling.fltSteerTap * VehicleOptions.steer_tap(), 0.0, 1.0)
 	fltOut = move_toward(fltOut, fltKey * lerpf(fltTap, 1.0, smoothstep(0.0, 1.0, fltHeld)), fltBack)
 	return fltOut
 

@@ -4,7 +4,7 @@ shader_type spatial;
 // read while flying over empty ground. Lines fade out with distance (fwidth) so they never
 // shimmer.
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 uniform vec3 ground_color : source_color = vec3(0.035, 0.035, 0.05);
 uniform vec3 minor_color : source_color = vec3(0.15, 0.55, 0.7);

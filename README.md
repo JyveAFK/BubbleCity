@@ -77,7 +77,8 @@ area to `user://city_map.png` from the same layout (see the script's header for 
 | Path | What |
 | --- | --- |
 | `game/title.tscn`, `game/title/title_scene.gd` | Title scene: Sun, WorldEnvironment, camera circling, `TitleMenu` |
-| `game/world.tscn`, `game/world/world.gd` | World scene: Sun, WorldEnvironment; fly camera, floating origin, city streamer, HUD, teleport, pause, loading cover |
+| `game/world.tscn`, `game/courier/pizza_world.gd` | The pizza game's world: the city's (below) with you, the deliveries and the rest |
+| `game/city_demo.tscn`, `game/world/city_world.gd` | `CityWorld`: the city by itself: Sun, WorldEnvironment; fly camera, floating origin, city streamer, overlay, teleport, loading cover |
 | `game/world/night_environment.tres` | The night environment both scenes use (edit it here) |
 | `game/world/city_night.gd` | `CityNight`: times of night and the clock's day (colours and light angle) |
 | `game/world/city_origin.gd` | `CityOrigin`: the floating origin (whole metres, shifts in 400 m steps, `origin_shifted`) |
@@ -93,8 +94,9 @@ area to `user://city_map.png` from the same layout (see the script's header for 
 | `game/city/region/` | `CityRegion` (land, water, bands, density), `CityRegionPreset`, `CityRegionEdge`, presets |
 | `game/city/overrides/` | `CityCellOverride`, `CityBlockOverride`, `CityWaterOverride`, `CityOverrideProvider` |
 | `game/city/city_gen.gd` | `CityGen`: the one place the game asks about the city (ground height, overrides from scripts) |
-| `game/settings/` | `GameSettings` (saved options, seed, time, region), `CityControls` (input actions) |
-| `game/ui/` | `Ui` helpers, `TitleMenu`, `NewGameMenu`, `MapsMenu`, `RegionPicture`, `TabbedCard`, `OptionsMenu`, `PauseMenu`, `ConfirmPopup`, `LoadingCover`, `TeleportPopup` |
+| `game/shared/` | What the city and the vehicles both use: `Rider`, `ViewOptions`, `CityControls` (input actions), `Ui` helpers, `ConfirmPopup` |
+| `game/settings/` | `GameSettings` (saved options, seed, time, region) |
+| `game/ui/` | `TitleMenu`, `NewGameMenu`, `MapsMenu`, `TabbedCard`, `OptionsMenu`, `PauseMenu` |
 | `tools/city_map.gd` | The PNG map tool |
 
 ## Coding rules

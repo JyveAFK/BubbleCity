@@ -2,7 +2,7 @@ class_name AirSearch
 extends Node3D
 ## The searchlights of police and private security craft: a beam that sweeps the streets under one that hovers, and the way ahead of one that
 ## flies (searchlight.gdshader), and whatever is in the beam brightly lit: streets, roofs, walls and cars (searchlight_lit.gdshader, from the depth
-## picture, so it bends round corners). The nearest are real lights as well, but on phones and the web: with GameSettings.bolSearchShadows they
+## picture, so it bends round corners). The nearest are real lights as well, but on phones and the web: with CityOptions.bolSearchShadows they
 ## throw shadows and do most of the lighting there, as what the shader lights has none. Off by day.
 
 const INT_MOST: int = 24
@@ -81,7 +81,7 @@ func setup(nodAirIn: AirTraffic) -> void:
 
 ## Whether the nearest are real lights here.
 static func has_lights() -> bool:
-	return not GameSettings.is_light() and not WebLooks.is_on()
+	return not ViewOptions.is_light() and not WebLooks.is_on()
 
 
 static func make_material() -> ShaderMaterial:
@@ -91,7 +91,7 @@ static func make_material() -> ShaderMaterial:
 
 
 func _add_copies(strName: String, mshOf: Mesh, matOf: ShaderMaterial) -> MultiMesh:
-	var mmsOut: MultiMesh = TrafficDraw.make_copies(mshOf, INT_MOST)
+	var mmsOut: MultiMesh = CarLook.make_copies(mshOf, INT_MOST)
 	mmsOut.visible_instance_count = 0
 	mmsOut.custom_aabb = AABB(Vector3(-4000.0, -400.0, -4000.0), Vector3(8000.0, 3000.0, 8000.0))
 	var nodCopies: MultiMeshInstance3D = MultiMeshInstance3D.new()
@@ -250,8 +250,8 @@ func finish() -> void:
 			nodLight.spot_range = fltLong + 25.0
 			nodLight.spot_angle = rad_to_deg(atan(FLT_END / maxf(fltLong, 1.0) + FLT_SPREAD))
 			var fltNear: float = 1.0 - smoothstep(FLT_LIT * 0.7, FLT_LIT, float(_arrBeams[intI][0]))
-			if nodLight.shadow_enabled != GameSettings.bolSearchShadows:
-				nodLight.shadow_enabled = GameSettings.bolSearchShadows
+			if nodLight.shadow_enabled != CityOptions.bolSearchShadows:
+				nodLight.shadow_enabled = CityOptions.bolSearchShadows
 				# Godot's usual 16 bits are too coarse for a beam this long: a wall it grazes would shadow itself, in bands.
 				get_viewport().positional_shadow_atlas_16_bits = not nodLight.shadow_enabled
 			if not nodLight.shadow_enabled:

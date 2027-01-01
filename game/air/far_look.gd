@@ -1,7 +1,7 @@
 class_name FarLook
 extends RefCounted
 ## What large flying craft are drawn with so they can be seen from kilometres away, far past where the city's fog hides everything: the cars'
-## material (TrafficDraw.make_car_material: paints, lamp bits and turning blades work the same) with a thin haze of its own instead of the
+## material (CarLook.make_car_material: paints, lamp bits and turning blades work the same) with a thin haze of its own instead of the
 ## fog, and lamps that stay a few pixels wide however far away they are.
 ##
 ## Use: make the craft's mesh with FarLook.material(matCar) instead of matCar, add its lamps with add_lamp(), and draw it up to reach().
@@ -10,7 +10,7 @@ extends RefCounted
 ## In a browser and on phones it is the cars' own material, as one more shader would take seconds to load: there craft fade into the fog
 ## as everything does, and these lamps don't show.
 
-## Parts for the lamps, on from TrafficModels.Part: one that is always lit, and one that is with lamp bit 1 of the custom data.
+## Parts for the lamps, on from Shapes.Part: one that is always lit, and one that is with lamp bit 1 of the custom data.
 const FLT_STEADY: float = 17.0
 const FLT_FLASHING: float = 18.0
 ## Large craft are drawn this far, metres, or as far as the world is.
@@ -19,8 +19,6 @@ const FLT_REACH: float = 9500.0
 const FLT_BEGIN: float = 700.0
 const FLT_SCALE: float = 4800.0
 
-## Made from the cars' shader, with your texture sheet or without (SheetVehicles).
-static var dicFar: Dictionary[Shader, Shader] = {}
 ## The one made last, and what it was made from.
 static var matFar: ShaderMaterial = null
 static var matFrom: ShaderMaterial = null
@@ -30,20 +28,20 @@ static var fltThick: float = 1.0
 
 ## How far off a large craft can be seen, metres.
 static func reach() -> float:
-	return minf(FLT_REACH, GameSettings.view_distance() * 0.97)
+	return minf(FLT_REACH, ViewOptions.view_distance() * 0.97)
 
 
 static func material(matCar: ShaderMaterial) -> ShaderMaterial:
 	if WebLooks.is_on():
 		return matCar
-	if not dicFar.has(matCar.shader):
+	if not SheetVehicles.dicFar.has(matCar.shader):
 		var shdFar: Shader = Shader.new()
 		shdFar.code = matCar.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define FAR_LOOK")
-		dicFar[matCar.shader] = shdFar
+		SheetVehicles.dicFar[matCar.shader] = shdFar
 	if matFrom != matCar: # Another world's.
 		matFrom = matCar
 		matFar = matCar.duplicate() as ShaderMaterial
-		matFar.shader = dicFar[matCar.shader]
+		matFar.shader = SheetVehicles.dicFar[matCar.shader]
 		SheetVehicles.dress(matFar, true)
 		_apply()
 	return matFar

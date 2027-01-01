@@ -32,14 +32,14 @@ const FLT_WIDTH: Vector2 = Vector2(0.006, 0.011)
 const FLT_SOLID: Vector2 = Vector2(0.4, 0.55)
 ## Which way and how hard the wind blows, m/s.
 const VC2_WIND: Vector2 = Vector2(0.9, 0.5)
-## How many of the drops fall, by GameSettings.Detail.
+## How many of the drops fall, by ViewOptions.Detail.
 const ARR_DETAIL: Array[float] = [0.45, 0.75, 1.0]
 
 var nodCamera: Camera3D
 var nodOrigin: CityOrigin
 var nodWeather: CityWeather
 ## The light picture (QualitySettings) has fewer streaks.
-var fltShare: float = GameSettings.light().fltRain if GameSettings.is_light() else 1.0
+var fltShare: float = ViewOptions.light().fltRain if ViewOptions.is_light() else 1.0
 var matRain: ShaderMaterial
 ## The wind now: VC2_WIND, and more in high winds (NewsWind).
 var vc2Wind: Vector2 = VC2_WIND
@@ -128,7 +128,7 @@ func _process(fltDelta: float) -> void:
 	matRain.set_shader_parameter("fallen", pckFallen)
 	matRain.set_shader_parameter("speed", pckSpeed)
 	matRain.set_shader_parameter("camera_velocity", vc3Speed)
-	matRain.set_shader_parameter("amount", fltRain * fltShare * ARR_DETAIL[clampi(GameSettings.intDetail, 0, ARR_DETAIL.size() - 1)])
+	matRain.set_shader_parameter("amount", fltRain * fltShare * ARR_DETAIL[clampi(ViewOptions.intDetail, 0, ARR_DETAIL.size() - 1)])
 	matRain.set_shader_parameter("exposure", lerpf(FLT_EXPOSURE.x, FLT_EXPOSURE.y, fltRain))
 	matRain.set_shader_parameter("width", lerpf(FLT_WIDTH.x, FLT_WIDTH.y, fltRain))
 	matRain.set_shader_parameter("solid", lerpf(FLT_SOLID.x, FLT_SOLID.y, fltRain))

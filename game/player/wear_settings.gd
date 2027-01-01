@@ -25,7 +25,7 @@ const STR_PATH: String = "res://game/player/wear_settings.tres"
 @export var fltSmoke: float = 180.0
 
 @export_group("Fuel")
-## Minutes flat out on a full tank, by CityPlayer.Mode (0: no engine). The microlight's is in
+## Minutes flat out on a full tank, by Rides.Mode (0: no engine). The microlight's is in
 ## handling/microlight.tres (Fuel Seconds), the cyberpunk vehicles' in PlayerVehicles.
 @export var pckMinutes: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 10.0, 12.0, 10.0, 0.0, 11.0, 8.0, 14.0, 16.0])
 ## Boost and the hoverbike's thruster burn this many times as much.

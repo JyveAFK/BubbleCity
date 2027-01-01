@@ -7,5 +7,8 @@
 - No GDScript warnings of any kind (Jyve, 2026-12-30). Before opening a PR, run `godot --headless --path . -s tools/check_warnings.gd`: it lists
   every warning and must end in "ALL GOOD". Fix the cause; use `@warning_ignore("...")` only on a single line that means it, such as a whole-number
   division that drops the remainder on purpose. Never turn a warning off in the project settings.
+- The city, the vehicles and the pizza game stay apart (Jyve, 2027-01-01): the city (`game/city`, `terrain`, `world`, `traffic`, `air`, `camera`, `sound`,
+  `decals`) and the vehicles (`game/kit`, `player`, `models`) never name each other or the game; `game/shared` names only itself. Before opening a PR, run
+  `godot --headless --path . -s tools/check_layers.gd`: it must end in "ALL GOOD". How to join them up: CODEMAP.md, "Four parts that stay apart".
 - Design: [docs/DESIGN.md](docs/DESIGN.md).
 - A PR that adds, moves, renames or repurposes a script must update CODEMAP.md in the same PR.

@@ -38,10 +38,10 @@ var bolUnderground: bool = false
 
 func _ready() -> void:
 	CityControls.ensure()
-	fltSpeed = clampf(GameSettings.fltFlySpeed, fltMinSpeed, fltMaxSpeed)
+	fltSpeed = clampf(CityOptions.fltFlySpeed, fltMinSpeed, fltMaxSpeed)
 	fltYaw = rotation.y
 	fltPitch = rotation.x
-	far = GameSettings.view_distance()
+	far = ViewOptions.view_distance()
 
 
 ## Points the camera from where it is towards vc3Target.
@@ -57,7 +57,7 @@ func look_toward(vc3Target: Vector3) -> void:
 ## Turns the view by this much, radians (left and up are positive).
 func turn(fltLeft: float, fltUp: float) -> void:
 	fltYaw += fltLeft
-	fltPitch = clampf(fltPitch + fltUp * (-1.0 if GameSettings.bolInvertY else 1.0), deg_to_rad(-89.0), deg_to_rad(89.0))
+	fltPitch = clampf(fltPitch + fltUp * (-1.0 if ViewOptions.bolInvertY else 1.0), deg_to_rad(-89.0), deg_to_rad(89.0))
 	_apply_rotation()
 
 
@@ -68,7 +68,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or bolLooking:
 				bolLooking = evButton.pressed
 				if evButton.pressed:
-					GameSettings.capture_mouse()
+					ViewOptions.capture_mouse()
 				else:
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		elif evButton.pressed and evButton.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -76,7 +76,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		elif evButton.pressed and evButton.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_set_speed(fltSpeed / fltWheelStep)
 	elif evInput is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var vc2Turn: Vector2 = (evInput as InputEventMouseMotion).relative * fltMouseTurn * GameSettings.fltMouseSensitivity
+		var vc2Turn: Vector2 = (evInput as InputEventMouseMotion).relative * fltMouseTurn * ViewOptions.fltMouseSensitivity
 		turn(-vc2Turn.x, -vc2Turn.y)
 
 
@@ -106,11 +106,11 @@ func _apply_rotation() -> void:
 
 func _set_speed(fltNew: float) -> void:
 	fltSpeed = clampf(fltNew, fltMinSpeed, fltMaxSpeed)
-	GameSettings.fltFlySpeed = fltSpeed
+	CityOptions.fltFlySpeed = fltSpeed
 	speed_changed.emit(fltSpeed)
 
 
 func _exit_tree() -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	GameSettings.save_settings()
+	CityOptions.save()

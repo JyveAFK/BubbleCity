@@ -595,7 +595,7 @@ func _load() -> void:
 func _lend() -> void:
 	var resMission: Mission = objPlan.resMission
 	intLent = resMission.intLend
-	if intLent == CityPlayer.Mode.LENT:
+	if intLent == Rides.Mode.LENT:
 		nodPlayer.lend(resMission.lent_recipe())
 	objKit.arrLent.append(intLent)
 	if objPlan.intAsker >= 0:
@@ -673,7 +673,7 @@ func _is_at(objStop: CityAddresses.Address) -> bool:
 func _is_on_it() -> bool:
 	var intVehicle: int = objPlan.resMission.intLend
 	return not objPlan.resMission.lends() or not objPlan.resMission.bolOnIt \
-		or (objKit.intRiding == intVehicle and [intVehicle, int(CityPlayer.Mode.FOOT)].has(nodPlayer.intMode))
+		or (objKit.intRiding == intVehicle and [intVehicle, int(Rides.Mode.FOOT)].has(nodPlayer.intMode))
 
 
 func _drop(objStop: CityAddresses.Address) -> void:
@@ -782,7 +782,7 @@ func _head_on() -> void:
 func _finish() -> void:
 	var resMission: Mission = objPlan.resMission
 	if not _is_enough():
-		var strBack: String = ". The %s goes back%s" % [CityPlayer.name_of(intLent), " this time" if resMission.intKeep == intLent else ""] if intLent != Mission.INT_NO_VEHICLE else ""
+		var strBack: String = ". The %s goes back%s" % [Rides.name_of(intLent), " this time" if resMission.intKeep == intLent else ""] if intLent != Mission.INT_NO_VEHICLE else ""
 		if resMission.intJob == Mission.Job.WRECK:
 			_over("Time's up: %s of %s credits of damage%s" % [thousands(intBill), thousands(resMission.intBill), strBack])
 			return
@@ -850,19 +850,19 @@ func _got(resMission: Mission) -> Array[String]:
 			arrGot.push_front(_keep(resMission.intKeep))
 		else:
 			objKit.dicMisses[resMission.strId] = intMisses + 1
-			print("[MissionRunner] No %s this time" % CityPlayer.name_of(resMission.intKeep))
-			arrGot.append("they hold on to the %s for now, but next time the chance is %.0f%%" % [CityPlayer.name_of(resMission.intKeep), resMission.keep_chance(intMisses + 1) * 100.0])
+			print("[MissionRunner] No %s this time" % Rides.name_of(resMission.intKeep))
+			arrGot.append("they hold on to the %s for now, but next time the chance is %.0f%%" % [Rides.name_of(resMission.intKeep), resMission.keep_chance(intMisses + 1) * 100.0])
 	return arrGot
 
 
 func _keep(intVehicle: int) -> String:
 	if intLent == intVehicle:
 		intLent = Mission.INT_NO_VEHICLE
-	var strYours: String = "your %s is" % CityPlayer.name_of(intVehicle) if objKit.arrVehicles.has(intVehicle) else "the %s is yours to keep," % CityPlayer.name_of(intVehicle)
-	print("[MissionRunner] Earned the %s" % CityPlayer.name_of(intVehicle))
+	var strYours: String = "your %s is" % Rides.name_of(intVehicle) if objKit.arrVehicles.has(intVehicle) else "the %s is yours to keep," % Rides.name_of(intVehicle)
+	print("[MissionRunner] Earned the %s" % Rides.name_of(intVehicle))
 	objKit.earn(intVehicle, objPlan.intAsker)
 	if objPlan.intAsker < 0:
-		return "the %s is yours to keep" % CityPlayer.name_of(intVehicle)
+		return "the %s is yours to keep" % Rides.name_of(intVehicle)
 	nodPlayer.wear_liveries()
 	nodPlayer.wear_stripes()
 	return "%s in the colours of the %s" % [strYours, CityFactions.STR_NAMES[objPlan.intAsker]]
@@ -1000,7 +1000,7 @@ func is_wanted(resMission: Mission) -> bool:
 		return false
 	if resMission.bolOpensDesert and nodHome.objBases.opened(ShiftBases.Base.DESERT):
 		return false
-	if resMission.lends() and (objKit.arrLent.has(resMission.intLend) or nodPlayer.intMode == CityPlayer.Mode.LENT):
+	if resMission.lends() and (objKit.arrLent.has(resMission.intLend) or nodPlayer.intMode == Rides.Mode.LENT):
 		return false
 	if resMission.intKeep != Mission.INT_NO_VEHICLE and not objKit.can_earn(resMission.intKeep):
 		return false
@@ -1010,12 +1010,12 @@ func is_wanted(resMission: Mission) -> bool:
 
 ## Whether there is a desert pizza parlor, and you have a car of your own to get there.
 func _can_reach_parlor() -> bool:
-	return nodHome.arrDoors[ShiftBases.Base.DESERT] != null and CityPlayer.vehicles().any(func(intI: int) -> bool: return CityPlayer.is_car(intI) and objKit.owns(intI) and not objKit.arrLent.has(intI))
+	return nodHome.arrDoors[ShiftBases.Base.DESERT] != null and Rides.vehicles().any(func(intI: int) -> bool: return Rides.is_car(intI) and objKit.owns(intI) and not objKit.arrLent.has(intI))
 
 
 ## Whether a massive blimp is near enough, and there is something to fly there on.
 func _can_reach_blimp(resMission: Mission) -> bool:
-	if nodPlayer.nodDeck == null or not (CityPlayer.is_flyer(resMission.intLend) or CityPlayer.vehicles().any(func(intI: int) -> bool: return CityPlayer.is_flyer(intI) and objKit.owns(intI))):
+	if nodPlayer.nodDeck == null or not (Rides.is_flyer(resMission.intLend) or Rides.vehicles().any(func(intI: int) -> bool: return Rides.is_flyer(intI) and objKit.owns(intI))):
 		return false
 	var arrFrom: Array[float] = _here()
 	if nodHome.objHome != null:
@@ -1370,8 +1370,8 @@ func _find_guards(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float
 	var arrGates: Array[CityWallGates.Gate] = CityWallGates.near(objLayout, arrAt[0], arrAt[1], resMission.fltGateFar, INT_GATES)
 	while not arrGates.is_empty():
 		var objGate: CityWallGates.Gate = arrGates.pop_at(objSearch.objRandom.randi() % arrGates.size())
-		if (resMission.intFaction >= 0 and objGate.intFaction != resMission.intFaction) or (not MissionTry.is_on() and objSearch.arrDisliked.has(objGate.intFaction)) \
-				or (resMission.intNeeds == Mission.Needs.LIKED and not objSearch.arrLiked.has(objGate.intFaction)) or (resMission.intNeeds == Mission.Needs.TRUSTED and not objSearch.arrTrusted.has(objGate.intFaction)):
+		if (resMission.intFaction >= 0 and objGate.intGroup != resMission.intFaction) or (not MissionTry.is_on() and objSearch.arrDisliked.has(objGate.intGroup)) \
+				or (resMission.intNeeds == Mission.Needs.LIKED and not objSearch.arrLiked.has(objGate.intGroup)) or (resMission.intNeeds == Mission.Needs.TRUSTED and not objSearch.arrTrusted.has(objGate.intGroup)):
 			continue
 		var objDoor: CityAddresses.Address = _guard(objGate, CityWallGates.door_posts(objGate)[0], "The guard at %s" % objGate.title().replace("The ", "the "))
 		objOut.arrStops = []
@@ -1380,7 +1380,7 @@ func _find_guards(objSearch: Search, objOut: Plan, arrAt: Array[float]) -> float
 				objOut.arrStops.append(_guard(objGate, objPost, ""))
 		if objOut.arrStops.size() + 1 < mini(resMission.intEnough, resMission.intStops):
 			continue
-		objOut.intAsker = objGate.intFaction
+		objOut.intAsker = objGate.intGroup
 		objOut.strPlace = objGate.title().replace("The ", "the ")
 		var objWay: CityWallGates.Post = CityWallGates.Post.new()
 		objWay.vc2At = objGate.inside(objGate.fltClimb * (CityHighways.FLT_GATE_HALF - 3.0), 0.0)
@@ -1406,7 +1406,7 @@ func _guard(objGate: CityWallGates.Gate, objPost: CityWallGates.Post, strCalled:
 	objOut.vc2iCell = objLayout.cell_at(objOut.fltX, objOut.fltZ)
 	objOut.vc2Out = Vector2.ZERO
 	objOut.fltRise = objPost.fltY - CityGen.ground_height(objOut.fltX, objOut.fltZ)
-	objOut.intPeople = maxi(CityFactions.ARR_OF_PEOPLE.find(objGate.intFaction), 0)
+	objOut.intPeople = maxi(CityFactions.ARR_OF_PEOPLE.find(objGate.intGroup), 0)
 	return objOut
 
 
@@ -1503,7 +1503,7 @@ static func _is_wet_enough(objEvent: NewsEvent, objAddress: CityAddresses.Addres
 	if not objEvent.resKind.bolFlood:
 		return true
 	var vc2Front: Vector2 = Vector2(objAddress.fltX - objEvent.fltBaseX, objAddress.fltZ - objEvent.fltBaseZ) + objAddress.vc2Out * FLT_FRONT
-	return NewsFlood.share_at(objEvent, vc2Front) > 0.5
+	return StreetArea.share_at(objEvent, vc2Front) > 0.5
 
 
 ## The tallest towers there that aren't too tall, by the middle of their roofs.

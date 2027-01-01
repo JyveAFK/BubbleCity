@@ -5,7 +5,7 @@ render_mode cull_disabled;
 // fails). After NoisyTerrain's tree_billboard.gdshader.
 
 #include "city_tree_fade.gdshaderinc"
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 uniform sampler2D card_texture : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool use_card_texture = false;

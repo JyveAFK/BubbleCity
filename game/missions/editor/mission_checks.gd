@@ -66,7 +66,7 @@ static func _whole_problems(resMission: Mission, arrOut: Array[String]) -> void:
 	for strId: String in resMission.arrParts:
 		var resPart: Mission = MissionLibrary.by_id(strId)
 		if resPart != null:
-			var strNow: String = resPart.strLend if resPart.intLend == CityPlayer.Mode.LENT else ""
+			var strNow: String = resPart.strLend if resPart.intLend == Rides.Mode.LENT else ""
 			if strNow != "" and strLast != "" and strNow != strLast:
 				arrOut.append("\"%s\" and the job before it lend two different vehicles from the vehicle editor: there is only ever one of those at a time. Put another job between them." % resPart.strShort)
 			strLast = strNow
@@ -79,7 +79,7 @@ static func _whole_problems(resMission: Mission, arrOut: Array[String]) -> void:
 	if resMission.intFaction < 0 and resMission.intKeep != Mission.INT_NO_VEHICLE:
 		arrOut.append("Pick whose it is (When): the vehicle comes in their colours.")
 	if resMission.intKeep != Mission.INT_NO_VEHICLE and resMission.strHow.strip_edges() == "":
-		arrOut.append("Say how the %s can be had (Words): the phone tells whoever hasn't got it." % CityPlayer.name_of(resMission.intKeep))
+		arrOut.append("Say how the %s can be had (Words): the phone tells whoever hasn't got it." % Rides.name_of(resMission.intKeep))
 
 
 static func _news_problems(resMission: Mission, arrOut: Array[String]) -> void:
@@ -104,24 +104,24 @@ static func _job_problems(resMission: Mission, arrOut: Array[String]) -> void:
 		arrOut.append("What you carry has no name.")
 	if bolDeliver and resMission.intEnough > resMission.intStops:
 		arrOut.append("%d have to be there, but there are only %d." % [resMission.intEnough, resMission.intStops])
-	if resMission.intLend == CityPlayer.Mode.LENT:
+	if resMission.intLend == Rides.Mode.LENT:
 		var resRecipe: VehicleRecipe = resMission.lent_recipe()
 		if resRecipe == null:
 			arrOut.append("The vehicle it lends is gone: %s." % resMission.strLend.get_file())
 		elif not PlayerVehicles.can_lend(resRecipe):
 			arrOut.append("%s can't be lent: of what swims or flies only the game's own can." % resRecipe.strName)
-	if resMission.intLend == CityPlayer.Mode.JETSKI and not (resMission.bolFlood or _news_all(resMission, "bolFlood")) and resMission.bolOnIt:
+	if resMission.intLend == Rides.Mode.JETSKI and not (resMission.bolFlood or _news_all(resMission, "bolFlood")) and resMission.bolOnIt:
 		arrOut.append("It only counts on the jetski, but nothing floods the streets there.")
 	if resMission.lends() and resMission.bolOnIt and bolDeliver and room_of(resMission) < resMission.units_needed(resMission.intStops):
 		arrOut.append("What you carry needs %d units of room, but the %s has %d." % [resMission.units_needed(resMission.intStops), resMission.lent_name(), room_of(resMission)])
-	if bolDeliver and resMission.intWhere == Mission.Where.ROOFS and resMission.lends() and resMission.bolOnIt and resMission.intLend != CityPlayer.Mode.MICROLIGHT:
+	if bolDeliver and resMission.intWhere == Mission.Where.ROOFS and resMission.lends() and resMission.bolOnIt and resMission.intLend != Rides.Mode.MICROLIGHT:
 		arrOut.append("Only the microlight gets to the roofs, but it only counts on the %s." % resMission.lent_name())
 	if resMission.intJob == Mission.Job.KNOCK and resMission.fltCaused <= 0.0 and not resMission.bolWrecks:
 		arrOut.append("You have to knock things about, but the damage you cause is 0.")
 	if resMission.strTrinket != "" and TrinketSettings.load_shared().by_id(resMission.strTrinket) == null:
 		arrOut.append("There is no trinket \"%s\"." % resMission.strTrinket)
 	if resMission.intKeep != Mission.INT_NO_VEHICLE and resMission.strHow.strip_edges() == "":
-		arrOut.append("Say how the %s can be had (Words): the phone tells whoever hasn't got it." % CityPlayer.STR_NAMES[resMission.intKeep])
+		arrOut.append("Say how the %s can be had (Words): the phone tells whoever hasn't got it." % Rides.STR_NAMES[resMission.intKeep])
 	if resMission.bolCorporate and resMission.intPickup == Mission.Pickup.THEIR_DOOR and resMission.vc2FromFar.y < 100.0:
 		arrOut.append("A corporate door that near is hardly ever there.")
 
@@ -158,7 +158,7 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("With no village within %.0f km of the pizza place it goes to doors %.0f to %.0f m away instead." % [resMission.fltVillageFar / 1000.0, resMission.vc2ToFar.x, resMission.vc2ToFar.y])
 	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.GRAVEYARD:
 		arrOut.append("With no graveyard within %.1f km of the start it doesn't come." % (resMission.fltGraveyardFar / 1000.0))
-		if resMission.lends() and resMission.bolOnIt and not [CityPlayer.Mode.BICYCLE, CityPlayer.Mode.HOVERBIKE].has(resMission.intLend):
+		if resMission.lends() and resMission.bolOnIt and not [Rides.Mode.BICYCLE, Rides.Mode.HOVERBIKE].has(resMission.intLend):
 			arrOut.append("The %s may not fit through the graveyard's gates (2.6 m), and it only counts on it or just off it." % resMission.lent_name())
 		if resMission.intEnough < resMission.intStops:
 			arrOut.append("The mausoleum is the last place, so with %d needed of %d it can be earned without it." % [resMission.intEnough, resMission.intStops])
@@ -172,7 +172,7 @@ static func hints(resMission: Mission) -> Array[String]:
 		arrOut.append("There are no homesteads near the city: tick \"Out in the desert\".")
 	if resMission.intJob == Mission.Job.DELIVER and resMission.intWhere == Mission.Where.BLIMP:
 		arrOut.append("It only comes while a massive blimp is within %.1f km of your pizza place, and only if you have something that flies or this lends it." % (resMission.fltBlimpFar / 1000.0))
-		if resMission.lends() and not CityPlayer.is_flyer(resMission.intLend):
+		if resMission.lends() and not Rides.is_flyer(resMission.intLend):
 			arrOut.append("The %s doesn't get up there." % resMission.lent_name())
 		if resMission.intStops > 1:
 			arrOut.append("There is one door up there, so 1 place is the most.")

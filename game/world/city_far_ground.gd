@@ -33,7 +33,7 @@ func setup(objLayoutIn: CityLayout, objOriginIn: CityOrigin, nodCameraIn: Node3D
 	objOrigin = objOriginIn
 	nodCamera = nodCameraIn
 	nodStreamer = nodStreamerIn
-	fltHalf = GameSettings.view_distance()
+	fltHalf = ViewOptions.view_distance()
 	matFar.shader = SHD_FAR
 	nodMesh.material_override = matFar
 	nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

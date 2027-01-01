@@ -185,6 +185,8 @@ func put_leaning(strKind: String, vc2At: Vector2, fltY: float, vc2Front: Vector2
 
 ## The same with a place of its own, its height over the ground.
 func put_at(strKind: String, xfAt: Transform3D, colIn: Color = Color.WHITE) -> void:
+	if StreetKinds.ARR_PARKED.has(strKind) and not TrafficFleet.objNow.has_parked():
+		return
 	objOut.instance(strKind, xfAt, colIn)
 	var vc3Solid: Vector3 = StreetKinds.solid(strKind)
 	if vc3Solid != Vector3.ZERO: # INT_BOX corners, for CityChunk.clear_solid.

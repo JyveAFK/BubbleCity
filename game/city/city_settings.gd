@@ -17,7 +17,7 @@ const STR_SYSTEMS: Array[String] = ["layout", "buildings", "cables", "traffic", 
 const INT_MASK_32: int = 0xFFFFFFFF
 
 ## The master seed: one number makes the whole city. The title screen sets it for each session
-## (GameSettings.intCitySeed).
+## (CityOptions.intCitySeed).
 @export var intMasterSeed: int = 2026
 
 @export_group("District cells")

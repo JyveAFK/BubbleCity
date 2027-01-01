@@ -1,17 +1,14 @@
 class_name TerrainEditor
 extends Node3D
-## The terrain editor, behind "Edit terrain live" on the title's Change map card (MapsMenu): fly over a map while you set how
+## The terrain editor: fly over a map while you set how
 ## hilly it is, and see the ground, the water and the main roads' lines change as you drag (LandPreview). "Show the city"
 ## builds the real city on it, the way the world does; moving a slider goes back to the bare land. Saving
 ## makes a map of your own (OwnMaps): the one you started from never changes.
 ##
 ## Its second page puts pits, mounds, canyons and mesas on the land: where you look, or where you click (LandMarks shows their names and rims).
 ## TerrainPanel is the column with the sliders; the Compass is the game's. Always by day, with no fog over the bare land, so that you can see it.
-## Set intMap and intSeed before changing to this scene (open does that). On the way back the title opens Change map at
-## what take_back() gives.
+## Set intMap and intSeed before changing to this scene. The game opens it by way of MapEditor, which knows its saved games and its title.
 
-const STR_SCENE: String = "res://game/terrain/editor/terrain_editor.tscn"
-const STR_TITLE_SCENE: String = "res://game/title.tscn"
 ## Never closer to the bare land than this, metres.
 const FLT_CLEAR: float = 4.0
 ## How far you can see over the bare land, metres.
@@ -63,12 +60,6 @@ var arrOld: Array[Dictionary] = []
 var bolCityWanted: bool = false
 
 
-static func open(nodTree: SceneTree, intMapIn: int, intSeedIn: int) -> void:
-	intMap = intMapIn
-	intSeed = intSeedIn
-	nodTree.change_scene_to_file(STR_SCENE)
-
-
 ## [map, seed] once after the editor was left, else empty.
 static func take_back() -> Array[int]:
 	var arrOut: Array[int] = arrBack
@@ -77,8 +68,8 @@ static func take_back() -> Array[int]:
 
 
 func _ready() -> void:
-	GameSettings.setup()
-	CityControls.ensure()
+	_prepare()
+	CityWebLooks.add()
 	intMap = OwnMaps.known(intMap)
 	intBase = OwnMaps.base_of(intMap)
 	dicLayout = OwnMaps.layout_of(intMap)
@@ -255,6 +246,21 @@ func _on_form_go() -> void:
 	nodCamera.look_toward(Vector3(nodOrigin.scene_x(resForm.fltX), 0.0, nodOrigin.scene_z(resForm.fltZ)))
 
 
+## The keys, before anything is made. A game also loads its options here.
+func _prepare() -> void:
+	CityControls.ensure()
+
+
+## How many saved games are on a map: then it can't be changed.
+func _games_on(_intMap: int) -> int:
+	return 0
+
+
+## Out of the editor, to where it was opened.
+func _go_back() -> void:
+	get_tree().quit()
+
+
 ## The bare land has been brought up to date.
 func _on_land() -> void:
 	_show_marks()
@@ -268,7 +274,7 @@ func _on_land() -> void:
 
 ## Far sight and no fog over the bare land; over the city as the world has it.
 func _look_as_land(bolLand: bool) -> void:
-	nodCamera.far = FLT_VIEW if bolLand else GameSettings.view_distance()
+	nodCamera.far = FLT_VIEW if bolLand else ViewOptions.view_distance()
 	CityNight.apply_time(dicTime, nodSun, nodEnvironment.environment)
 	nodEnvironment.environment.fog_enabled = not bolLand
 	if bolLand:
@@ -296,7 +302,7 @@ func _build_city() -> void:
 	CityGen.setup_terrain(objCity, resSettings.intMasterSeed)
 	objCity.objAirports.bolNeverWait = true
 	CityChunk.set_peoples(objCity.objCommunities.arrPeoples)
-	CityChunk.fltRangeShare = GameSettings.light().fltDetailRange if GameSettings.is_light() else 1.0
+	CityChunk.fltRangeShare = ViewOptions.light().fltDetailRange if ViewOptions.is_light() else 1.0
 	CityTrees.setup(resSettings, get_tree().root)
 	var vc3At: Vector3 = nodCamera.global_position
 	var arrSquares: Array[Array] = LandSurvey.squares_round(objCity, nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z))
@@ -414,8 +420,8 @@ func _exit_tree() -> void:
 
 func _show_names() -> void:
 	var bolOwn: bool = OwnMaps.is_own(intMap)
-	nodPanel.show_map(MapsMenu.region_name(intMap), intSeed, MapsMenu.made_from_name(intMap))
-	nodPanel.show_saving(not _is_as(OwnMaps.values_of(intMap)), bolOwn, SavedGame.count_on(intMap) if bolOwn else 0)
+	nodPanel.show_map(OwnMaps.region_name(intMap), intSeed, OwnMaps.made_from_name(intMap))
+	nodPanel.show_saving(not _is_as(OwnMaps.values_of(intMap)), bolOwn, _games_on(intMap) if bolOwn else 0)
 
 
 ## Whether the sliders are where these values, on the map this one is made from, have them.
@@ -438,7 +444,7 @@ static func _same(dicA: Dictionary[String, float], dicB: Dictionary[String, floa
 ## bolNew: as another map with this name. Otherwise over the map of yours that is open.
 func _on_save(bolNew: bool, strName: String) -> void:
 	_release_click()
-	if not bolNew and SavedGame.count_on(intMap) > 0:
+	if not bolNew and _games_on(intMap) > 0:
 		return
 	# Only what you changed, so the rest follows the game's own map.
 	var dicKeep: Dictionary[String, float] = {}
@@ -462,7 +468,7 @@ func _leave() -> void:
 		if not await nodConfirm.ask("Leave without saving?", "What you changed on this map is not saved.", "Leave", "Stay here"):
 			return
 	arrBack = [intMap, intSeed]
-	get_tree().change_scene_to_file(STR_TITLE_SCENE)
+	_go_back()
 
 
 ## A click leaves no focus behind, or Space would press the button again instead of flying up.

@@ -37,8 +37,8 @@ static func draw_areas(nodOn: Control, trnMap: Transform2D, nodNews: CityNews) -
 static func draw_names(nodOn: Control, trnMap: Transform2D, nodNews: CityNews, bolBig: bool) -> void:
 	var fntName: Font = nodOn.get_theme_default_font()
 	for objEvent: NewsEvent in nodNews.shown():
-		for objClosure: NewsClosure in objEvent.arrClosures:
-			if objClosure.intKind != NewsClosure.Kind.SHUT:
+		for objClosure: RoadClosure in objEvent.arrClosures:
+			if objClosure.intKind != RoadClosure.Kind.SHUT:
 				_draw_row(nodOn, trnMap, objClosure, nodNews.nodOrigin)
 				continue
 			_draw_closed(nodOn, trnMap, objClosure, nodNews.nodOrigin)
@@ -77,11 +77,11 @@ static func _event_frame(objEvent: NewsEvent, trnMap: Transform2D, nodOrigin: Ci
 
 
 ## A lockdown's bar across a street, or a checkpoint's badge.
-static func _draw_row(nodOn: Control, trnMap: Transform2D, objClosure: NewsClosure, nodOrigin: CityOrigin) -> void:
+static func _draw_row(nodOn: Control, trnMap: Transform2D, objClosure: RoadClosure, nodOrigin: CityOrigin) -> void:
 	var vc2At: Vector2 = trnMap * Vector2(nodOrigin.scene_x(objClosure.fltX), nodOrigin.scene_z(objClosure.fltZ))
 	if not Rect2(Vector2.ZERO, nodOn.size).grow(12.0).has_point(vc2At):
 		return
-	if objClosure.intKind == NewsClosure.Kind.ROW:
+	if objClosure.intKind == RoadClosure.Kind.ROW:
 		var vc2Way: Vector2 = trnMap.basis_xform(objClosure.vc2Way).normalized()
 		var vc2Side: Vector2 = Vector2(-vc2Way.y, vc2Way.x) * 7.0
 		nodOn.draw_line(vc2At - vc2Side * 1.25, vc2At + vc2Side * 1.25, Ui.COL_CARD, 7.0)
@@ -92,7 +92,7 @@ static func _draw_row(nodOn: Control, trnMap: Transform2D, objClosure: NewsClosu
 	nodOn.draw_string(nodOn.get_theme_default_font(), vc2At + Vector2(-8.0, 5.5), "P", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 15, Color.BLACK)
 
 
-static func _draw_closed(nodOn: Control, trnMap: Transform2D, objClosure: NewsClosure, nodOrigin: CityOrigin) -> void:
+static func _draw_closed(nodOn: Control, trnMap: Transform2D, objClosure: RoadClosure, nodOrigin: CityOrigin) -> void:
 	var pckEnds: PackedVector2Array = PackedVector2Array()
 	for intEnd: int in range(2):
 		pckEnds.append(trnMap * Vector2(nodOrigin.scene_x(objClosure.end_x(intEnd)), nodOrigin.scene_z(objClosure.end_z(intEnd))))

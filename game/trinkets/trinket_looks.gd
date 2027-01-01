@@ -154,6 +154,13 @@ static func cloth(intFaction: int) -> StandardMaterial3D:
 	return matCloth
 
 
+## The recipe of one of PlayerVehicles in a faction's paint and stripes, or as it comes (-1).
+static func painted(intMode: int, intFaction: int) -> VehicleRecipe:
+	if intFaction < 0:
+		return PlayerVehicles.recipe(intMode)
+	return PlayerModels.painted(intMode, ARR_CLOTH[intFaction], ARR_THREAD[intFaction], CarStripes.of_faction(intFaction))
+
+
 ## Whether a spot of the tile is thread rather than cloth.
 static func _is_thread(intFaction: int, fltX: float, fltY: float) -> bool:
 	match intFaction:

@@ -127,7 +127,7 @@ func _make_row(intPreset: int, objGroup: ButtonGroup) -> Button:
 	nodWords.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodWords.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nodInside.add_child(nodWords)
-	nodWords.add_child(Ui.text(region_name(intPreset), 23))
+	nodWords.add_child(Ui.text(OwnMaps.region_name(intPreset), 23))
 	var strAbout: String = region_about(intPreset)
 	if not strAbout.is_empty():
 		nodWords.add_child(Ui.soft(strAbout))
@@ -190,8 +190,8 @@ func _make_look(nodSides: HBoxContainer) -> void:
 func open(intMap: int = -1, intSeed: int = -1) -> void:
 	if listed() != dicRows.keys():
 		_fill_list()
-	intLook = shown_preset(GameSettings.intRegionPreset if intMap < 0 else intMap)
-	nodBack.text = "Back, keep %s" % region_name(GameSettings.intRegionPreset)
+	intLook = OwnMaps.shown_preset(GameSettings.intRegionPreset if intMap < 0 else intMap)
+	nodBack.text = "Back, keep %s" % OwnMaps.region_name(GameSettings.intRegionPreset)
 	nodPrevious.visible = GameSettings.intPreviousSeed >= 0
 	nodPrevious.tooltip_text = "The city number before this one: %d" % GameSettings.intPreviousSeed
 	nodSeed.set_value_no_signal(GameSettings.intCitySeed if intSeed < 0 else intSeed)
@@ -216,21 +216,21 @@ func _look_at(intPreset: int) -> void:
 
 func _show_look() -> void:
 	nodBig.show_region(intLook, int(nodSeed.value))
-	nodName.text = "%s, city number %d" % [region_name(intLook), int(nodSeed.value)]
+	nodName.text = "%s, city number %d" % [OwnMaps.region_name(intLook), int(nodSeed.value)]
 	var dicSave: Dictionary = SavedGame.night(intLook, int(nodSeed.value))
 	nodSaved.text = "No saved game in this city" if dicSave.is_empty() else "Saved game here: night %d, %d credits" % [int(dicSave["night"]) + 1, int(dicSave["credits"])]
 	nodDelete.visible = OwnMaps.is_own(intLook)
 	nodLayout.visible = not OwnMaps.layout_of(intLook).is_empty()
 	for intPreset: int in dicRows:
 		dicRows[intPreset].set_pressed_no_signal(intPreset == intLook)
-		dicTags[intPreset].text = "In use now" if intPreset == shown_preset(GameSettings.intRegionPreset) else ""
+		dicTags[intPreset].text = "In use now" if intPreset == OwnMaps.shown_preset(GameSettings.intRegionPreset) else ""
 
 
 ## A map with a saved game must stay as it is, so that one is copied.
 func _edit_layout() -> void:
 	nodSeed.apply()
 	var bolCopy: bool = SavedGame.count_on(intLook) > 0
-	if bolCopy and not await nodConfirm.ask("%s has a saved game" % region_name(intLook),
+	if bolCopy and not await nodConfirm.ask("%s has a saved game" % OwnMaps.region_name(intLook),
 			"Its city would change under that game, so it stays as it is. You can make a copy with another layout.", "Make a copy", "Back"):
 		nodLayout.grab_focus()
 		return
@@ -242,11 +242,11 @@ func _ask_delete() -> void:
 	var intMap: int = intLook
 	var intGames: int = SavedGame.count_on(intMap)
 	if intGames > 0:
-		await nodConfirm.ask("%s has %s" % [region_name(intMap), "a saved game" if intGames == 1 else "%d saved games" % intGames],
+		await nodConfirm.ask("%s has %s" % [OwnMaps.region_name(intMap), "a saved game" if intGames == 1 else "%d saved games" % intGames],
 			"Delete those first, under Your saves. They can't be played without their map.", "OK", "Back")
-	elif await nodConfirm.ask("Delete %s?" % region_name(intMap), "The map you made is gone for good. No saved game is on it.", "Delete it", "Keep it"):
+	elif await nodConfirm.ask("Delete %s?" % OwnMaps.region_name(intMap), "The map you made is gone for good. No saved game is on it.", "Delete it", "Keep it"):
 		var intBase: int = OwnMaps.base_of(intMap)
-		if OwnMaps.delete(intMap):
+		if SavedGame.count_on(intMap) == 0 and OwnMaps.delete(intMap):
 			if GameSettings.intRegionPreset == intMap:
 				GameSettings.intRegionPreset = intBase
 			open(intBase, int(nodSeed.value))
@@ -257,7 +257,7 @@ func _ask_delete() -> void:
 func _use() -> void:
 	nodSeed.apply() # A number typed but not entered yet.
 	GameSettings.intCitySeed = int(nodSeed.value)
-	if intLook != shown_preset(GameSettings.intRegionPreset):
+	if intLook != OwnMaps.shown_preset(GameSettings.intRegionPreset):
 		GameSettings.intRegionPreset = intLook
 	used.emit()
 
@@ -269,39 +269,16 @@ static func listed() -> Array[int]:
 	var arrOut: Array[int] = []
 	for intPreset: int in range(1, CityRegionPreset.STR_PRESET_PATHS.size()):
 		arrOut.append(intPreset)
-	if shown_preset(0) == 0:
+	if OwnMaps.shown_preset(0) == 0:
 		arrOut.append(0)
 	arrOut.append_array(OwnMaps.list())
 	return arrOut
 
 
-## The region meant by 0, "From the city settings": one of the others, or 0 if it is one of its own.
-static func shown_preset(intPreset: int) -> int:
-	if intPreset != 0:
-		var intKnown: int = OwnMaps.known(intPreset)
-		return intKnown if intKnown != 0 else shown_preset(0)
-	var resOwn: CityRegionPreset = (load(LandSurvey.STR_CITY_SETTINGS) as CitySettings).resRegionPreset
-	return maxi(CityRegionPreset.STR_PRESET_PATHS.find(resOwn.resource_path), 0) if resOwn != null else 0
-
-
-## "Miami" of "Miami: long beach island, ...", and the rest of it.
-static func region_name(intPreset: int) -> String:
-	if OwnMaps.is_own(shown_preset(intPreset)):
-		return OwnMaps.name_of(intPreset)
-	return CityRegionPreset.STR_PRESET_NAMES[shown_preset(intPreset)].get_slice(":", 0)
-
-
-## What a map of yours is made from: "Seattle" or "scratch". Empty for one of the game's.
-static func made_from_name(intPreset: int) -> String:
-	if not OwnMaps.is_own(shown_preset(intPreset)):
-		return ""
-	return region_name(OwnMaps.base_of(intPreset)) if OwnMaps.layout_of(intPreset).is_empty() else "scratch"
-
-
 static func region_about(intPreset: int) -> String:
-	if OwnMaps.is_own(shown_preset(intPreset)):
-		return "Your map, made from %s" % made_from_name(intPreset)
-	var strFull: String = CityRegionPreset.STR_PRESET_NAMES[shown_preset(intPreset)]
+	if OwnMaps.is_own(OwnMaps.shown_preset(intPreset)):
+		return "Your map, made from %s" % OwnMaps.made_from_name(intPreset)
+	var strFull: String = CityRegionPreset.STR_PRESET_NAMES[OwnMaps.shown_preset(intPreset)]
 	if not strFull.contains(": "):
 		return ""
 	var strAbout: String = strFull.get_slice(": ", 1)

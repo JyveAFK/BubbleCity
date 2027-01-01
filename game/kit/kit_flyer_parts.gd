@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## As in KitParts: made for the RIGHT-hand side, facing -Z, with the origin where it is fixed on, and the mount places and stretches it.
 ## Sizes are the same within a kind, so any of a kind fits wherever another does: a fan is 1 m in radius, a thruster 0.5 m in radius and
-## 2 m long, an arm 1 m long from the hull out to its tip, landing gear 1 m high, a tail fin 1 m high. Colours are letters, see KitFlyer.colour().
+## 2 m long, an arm 1 m long from the hull out to its tip, landing gear 1 m high, a tail fin 1 m high. Colours are letters, see Shapes.letter_colour().
 
 const STR_PARTS: String = "fan_cowled,fan_open,fan_tucked,rotor_main,rotor_twin,rotor_tail,thruster_round,thruster_square,thruster_slim,rocket_engine,lift_jet,arm_strut,arm_beam,arm_wing,arm_wing_swept,tailfin_tall,tailfin_swept,tailfin_plate,gear_leg,gear_foot,gear_skid,lamp_row,searchlight,beacons_air,beacons_white,running_light,hatch,hardpoint,cargo_pod,cargo_stack,container,crane_sling,marking_bands,marking_teeth,marking_hexagon,marking_pulse,gun_chin,gun_pod,missile_rack"
 ## What only police and security craft may have (FlyerCheck).
@@ -43,15 +43,15 @@ static func build(objTool: SurfaceTool, strPart: String) -> bool:
 
 
 static func _box(objTool: SurfaceTool, strCode: String, vc3At: Vector3, vc3Size: Vector3) -> void:
-	KitParts.box(objTool, vc3At, vc3Size, KitFlyer.colour(strCode), KitFlyer.part(strCode))
+	KitParts.box(objTool, vc3At, vc3Size, Shapes.letter_colour(strCode), Shapes.letter_part(strCode))
 
 
 static func _turned(objTool: SurfaceTool, strCode: String, basTurn: Basis, vc3At: Vector3, vc3Size: Vector3) -> void:
-	KitParts.turned_box(objTool, Transform3D(basTurn, vc3At), Vector3.ZERO, vc3Size, KitFlyer.colour(strCode), KitFlyer.part(strCode))
+	KitParts.turned_box(objTool, Transform3D(basTurn, vc3At), Vector3.ZERO, vc3Size, Shapes.letter_colour(strCode), Shapes.letter_part(strCode))
 
 
 static func _bar(objTool: SurfaceTool, strCode: String, vc3A: Vector3, vc3B: Vector3, fltThick: float) -> void:
-	KitParts.bar(objTool, vc3A, vc3B, fltThick, KitFlyer.colour(strCode), KitFlyer.part(strCode))
+	KitParts.bar(objTool, vc3A, vc3B, fltThick, Shapes.letter_colour(strCode), Shapes.letter_part(strCode))
 
 
 ## Something round along the z axis of trnAt.
@@ -69,7 +69,7 @@ static func _propeller(objTool: SurfaceTool, intBlades: int, fltFrom: float, flt
 	for intK: int in range(intBlades):
 		var basTurn: Basis = Basis(Vector3.UP, TAU * (float(intK) + 0.25) / float(intBlades)) * Basis(Vector3.RIGHT, 0.22)
 		var vc3Mid: Vector3 = basTurn * Vector3((fltFrom + fltTo) * 0.5, 0.0, 0.0) + Vector3(0.0, fltY, 0.0)
-		KitParts.turned_box(objTool, Transform3D(basTurn, vc3Mid), Vector3.ZERO, Vector3(fltTo - fltFrom, 0.015, fltWide), KitFlyer.colour(strCode), TrafficModels.Part.SPIN)
+		KitParts.turned_box(objTool, Transform3D(basTurn, vc3Mid), Vector3.ZERO, Vector3(fltTo - fltFrom, 0.015, fltWide), Shapes.letter_colour(strCode), TrafficModels.Part.SPIN)
 
 
 # ---------------------------------------------------------------- what keeps it up
@@ -106,7 +106,7 @@ static func _blades(objTool: SurfaceTool, strPart: String) -> void:
 			_round(objTool, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO), [[-0.2, 0.0, "m"], [-0.18, 0.1, "m"], [0.1, 0.12, "t"], [0.1, 0.0]], 8)
 			for intK: int in range(4):
 				var basBlade: Basis = Basis(Vector3.RIGHT, TAU * (float(intK) + 0.5) / 4.0) * Basis(Vector3.UP, 0.25)
-				KitParts.turned_box(objTool, Transform3D(basBlade * basSide, Basis(Vector3.RIGHT, TAU * (float(intK) + 0.5) / 4.0) * Vector3(0.1, 0.52, 0.0)), Vector3.ZERO, Vector3(0.94, 0.02, 0.17), KitFlyer.colour("a" if intK % 2 == 0 else "t"), TrafficModels.Part.SPIN_SIDE)
+				KitParts.turned_box(objTool, Transform3D(basBlade * basSide, Basis(Vector3.RIGHT, TAU * (float(intK) + 0.5) / 4.0) * Vector3(0.1, 0.52, 0.0)), Vector3.ZERO, Vector3(0.94, 0.02, 0.17), Shapes.letter_colour("a" if intK % 2 == 0 else "t"), TrafficModels.Part.SPIN_SIDE)
 
 
 static func _thruster(objTool: SurfaceTool, strPart: String) -> void:
@@ -189,7 +189,7 @@ static func _gear(objTool: SurfaceTool, strPart: String) -> void:
 		"gear_leg":
 			_bar(objTool, "m", Vector3(0.0, 0.05, 0.0), Vector3(0.0, -0.8, 0.0), 0.09)
 			_bar(objTool, "t", Vector3(0.0, 0.0, 0.32), Vector3(0.0, -0.55, 0.0), 0.06)
-			KitBodies.disc(objTool, Vector3(0.156, -0.8, 0.0), 0.11, 1.0, KitFlyer.colour("m"))
+			KitBodies.disc(objTool, Vector3(0.156, -0.8, 0.0), 0.11, 1.0, Shapes.letter_colour("m"))
 			for fltX: float in [-0.1, 0.1]:
 				_round(objTool, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(fltX, -0.8, 0.0)), [[-0.05, 0.0, "r"], [-0.05, 0.2, "r"], [0.05, 0.2, "r"], [0.05, 0.0]], 10)
 		"gear_foot":

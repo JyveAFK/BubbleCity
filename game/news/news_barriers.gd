@@ -1,6 +1,6 @@
 class_name NewsBarriers
 extends Node3D
-## Puts up what the news stands on the roads (CityNews, NewsClosure), with a sign that says what it is: barriers
+## Puts up what the news stands on the roads (CityNews, RoadClosure), with a sign that says what it is: barriers
 ## across both ends of a closed road; one row across the streets into a lockdown, with a gap at each kerb
 ## that a bike fits through; and police checkpoints, which have those gaps too, an arm for each way that goes
 ## up for a car once it has waited, and a police car or an armoured truck beside it. They are solid, and high enough that nothing
@@ -40,7 +40,7 @@ const FLT_ARM_PACE: float = 1.6
 var nodNews: CityNews
 var fltLook: float = 0.0
 ## The barriers standing: closure -> [Node3D, Node3D], one an end (or just one), null while it can't be put down.
-var dicStanding: Dictionary[NewsClosure, Array] = {}
+var dicStanding: Dictionary[RoadClosure, Array] = {}
 var matBoard: StandardMaterial3D
 ## The arms' stripes: the light ones and the dark ones.
 var arrArmMats: Array[StandardMaterial3D] = []
@@ -49,9 +49,9 @@ var dicPolice: Dictionary[int, Mesh] = {}
 var matCar: ShaderMaterial
 var matPool: ShaderMaterial
 ## The checkpoint you are waiting at, how long for, seconds, and the one you have been told about.
-var objWaiting: NewsClosure = null
+var objWaiting: RoadClosure = null
 var fltWaited: float = 0.0
-var objTold: NewsClosure = null
+var objTold: RoadClosure = null
 
 
 func setup(nodNewsIn: CityNews) -> void:
@@ -76,10 +76,10 @@ func _ready() -> void:
 		matStripe.emission_energy_multiplier = 0.4
 		arrArmMats.append(WebLooks.solid(matStripe))
 	matPool = ShaderMaterial.new()
-	matPool.shader = load("res://game/traffic/traffic_pool.gdshader") as Shader
-	matCar = TrafficDraw.make_car_material()
-	var objSample: NewsClosure = NewsClosure.new()
-	objSample.intKind = NewsClosure.Kind.CHECK
+	matPool.shader = load("res://game/shared/traffic_pool.gdshader") as Shader
+	matCar = CarLook.make_car_material()
+	var objSample: RoadClosure = RoadClosure.new()
+	objSample.intKind = RoadClosure.Kind.CHECK
 	var nodSample: Node3D = _make(objSample)
 	nodSample.name = "Sample"
 	nodSample.visible = false
@@ -96,14 +96,14 @@ func _process(fltDelta: float) -> void:
 	if fltLook > 0.0:
 		return
 	fltLook = FLT_LOOK
-	var arrClosed: Array[NewsClosure] = NewsRoads.current().arrClosures
-	for objClosure: NewsClosure in dicStanding.keys():
+	var arrClosed: Array[RoadClosure] = RoadState.current().arrClosures
+	for objClosure: RoadClosure in dicStanding.keys():
 		if not arrClosed.has(objClosure) or _away(objClosure) > FLT_KEEP:
 			for nodEnd: Node3D in dicStanding[objClosure]:
 				if nodEnd != null:
 					nodEnd.queue_free()
 			dicStanding.erase(objClosure)
-	for objClosure: NewsClosure in arrClosed:
+	for objClosure: RoadClosure in arrClosed:
 		if _away(objClosure) < FLT_NEAR:
 			_stand(objClosure)
 
@@ -113,13 +113,13 @@ func _you() -> Vector3:
 	return nodPlayer.where()
 
 
-func _away(objClosure: NewsClosure) -> float:
+func _away(objClosure: RoadClosure) -> float:
 	var vc3You: Vector3 = _you()
 	return Vector2(nodNews.nodOrigin.world_x(vc3You.x) - objClosure.fltX, nodNews.nodOrigin.world_z(vc3You.z) - objClosure.fltZ).length() - objClosure.fltLong * 0.5
 
 
 ## Puts up what isn't up yet, once you are out of the way.
-func _stand(objClosure: NewsClosure) -> void:
+func _stand(objClosure: RoadClosure) -> void:
 	if not dicStanding.has(objClosure):
 		dicStanding[objClosure] = [null, null].slice(0, objClosure.rows())
 	var arrEnds: Array = dicStanding[objClosure]
@@ -139,7 +139,7 @@ func _stand(objClosure: NewsClosure) -> void:
 
 
 func _put_in_place() -> void:
-	for objClosure: NewsClosure in dicStanding:
+	for objClosure: RoadClosure in dicStanding:
 		for intEnd: int in range(dicStanding[objClosure].size()):
 			var nodEnd: Node3D = dicStanding[objClosure][intEnd]
 			if nodEnd == null:
@@ -155,12 +155,12 @@ func _put_in_place() -> void:
 ## Moves the arms, and lets you through once you have stood there long enough.
 func _work_checks(fltDelta: float) -> void:
 	var nodPlayer: CityPlayer = nodNews.nodPlayer
-	var bolCar: bool = nodPlayer.bolPlaying and (CityPlayer.is_car(nodPlayer.intMode) or nodPlayer.intMode == CityPlayer.Mode.MICROLIGHT)
+	var bolCar: bool = nodPlayer.bolPlaying and (Rides.is_car(nodPlayer.intMode) or nodPlayer.intMode == Rides.Mode.MICROLIGHT)
 	var fltHeld: float = nodPlayer.objKit.check_times() if nodPlayer.objKit != null else 1.0
 	var vc3You: Vector3 = _you()
-	var objNear: NewsClosure = null
-	for objClosure: NewsClosure in dicStanding:
-		if objClosure.intKind != NewsClosure.Kind.CHECK or dicStanding[objClosure][0] == null:
+	var objNear: RoadClosure = null
+	for objClosure: RoadClosure in dicStanding:
+		if objClosure.intKind != RoadClosure.Kind.CHECK or dicStanding[objClosure][0] == null:
 			continue
 		var nodCheck: Node3D = dicStanding[objClosure][0]
 		var vc3At: Vector3 = nodCheck.global_transform.affine_inverse() * vc3You
@@ -183,13 +183,13 @@ func _work_checks(fltDelta: float) -> void:
 		if bolCar and fltHeld <= 0.0 and absf(vc3At.z) < FLT_PASS and absf(vc3At.x) < objClosure.fltWide * 0.5:
 			if objClosure.pckUp[intMine] <= 0.0 and vc3At.z * nodPlayer.velocity().dot(nodCheck.global_basis.z) <= 0.0:
 				nodPlayer.say("Your pass is good: drive on", 3.0)
-			objClosure.pckUp[intMine] = NewsClosure.FLT_ARM_UP
+			objClosure.pckUp[intMine] = RoadClosure.FLT_ARM_UP
 		elif bolCar and absf(vc3At.z) < FLT_STOP_NEAR and absf(vc3At.x) < objClosure.fltWide * 0.5 and nodPlayer.velocity().length() < FLT_STOPPED:
 			objNear = objClosure
 			fltWaited = fltWaited + fltDelta if objWaiting == objClosure else 0.0
 			if fltWaited > nodNews.resSettings.fltCheckSeconds * fltHeld and objClosure.pckUp[intMine] <= 0.0:
 				fltWaited = 0.0
-				objClosure.pckUp[intMine] = NewsClosure.FLT_ARM_UP * 1.5
+				objClosure.pckUp[intMine] = RoadClosure.FLT_ARM_UP * 1.5
 				nodPlayer.say("Papers in order. Drive on", 3.0)
 	objWaiting = objNear
 
@@ -197,9 +197,9 @@ func _work_checks(fltDelta: float) -> void:
 ## Takes a lockdown's row away while you come up to it in a car with the lanyard on, and puts it back behind you.
 func _work_rows() -> void:
 	var nodPlayer: CityPlayer = nodNews.nodPlayer
-	var bolOpens: bool = nodPlayer.bolPlaying and CityPlayer.is_car(nodPlayer.intMode) and nodPlayer.objKit != null and nodPlayer.objKit.objTrinkets.opens_lockdown()
-	for objClosure: NewsClosure in dicStanding:
-		if objClosure.intKind != NewsClosure.Kind.ROW or dicStanding[objClosure][0] == null:
+	var bolOpens: bool = nodPlayer.bolPlaying and Rides.is_car(nodPlayer.intMode) and nodPlayer.objKit != null and nodPlayer.objKit.objTrinkets.opens_lockdown()
+	for objClosure: RoadClosure in dicStanding:
+		if objClosure.intKind != RoadClosure.Kind.ROW or dicStanding[objClosure][0] == null:
 			continue
 		var nodRow: Node3D = dicStanding[objClosure][0]
 		var vc3To: Vector3 = _you() - nodRow.global_position
@@ -223,10 +223,10 @@ func _keep() -> float:
 # ---------------------------------------------------------------- making them
 
 ## One row across the road, its sign, and what makes it solid. Its -Z faces whoever comes.
-func _make(objClosure: NewsClosure) -> Node3D:
+func _make(objClosure: RoadClosure) -> Node3D:
 	var nodOut: Node3D = Node3D.new()
 	var fltHalf: float = objClosure.fltWide * 0.5
-	if objClosure.intKind == NewsClosure.Kind.SHUT:
+	if objClosure.intKind == RoadClosure.Kind.SHUT:
 		_add_row(nodOut, -fltHalf, fltHalf, 0.0)
 		_add_solid(nodOut, "Solid", -fltHalf, fltHalf)
 		_add_board(nodOut, objClosure.strSign, 0.0)
@@ -238,8 +238,8 @@ func _make(objClosure: NewsClosure) -> Node3D:
 		pckEnds.sort()
 		_add_row(nodOut, pckEnds[0], pckEnds[1], CityStreets.Y_KERB)
 		_add_solid(nodOut, "Pavement%d" % int(fltSide), pckEnds[0], pckEnds[1])
-	var fltOut: float = maxf(fltHalf - NewsClosure.FLT_GAP, 0.8)
-	if objClosure.intKind == NewsClosure.Kind.ROW:
+	var fltOut: float = maxf(fltHalf - RoadClosure.FLT_GAP, 0.8)
+	if objClosure.intKind == RoadClosure.Kind.ROW:
 		var nodMiddle: Node3D = Node3D.new()
 		nodMiddle.name = "Middle"
 		nodOut.add_child(nodMiddle)
@@ -366,17 +366,17 @@ func _add_board(nodOut: Node3D, strSays: String, fltUp: float) -> void:
 
 
 ## Whether an armoured vehicle stands here: the same every time you come back.
-static func _is_armoured(objClosure: NewsClosure) -> bool:
-	if GameSettings.intVehicleEra == 0:
+static func _is_armoured(objClosure: RoadClosure) -> bool:
+	if VehicleOptions.intVehicleEra == 0:
 		return absi(int(objClosure.fltX) + int(objClosure.fltZ)) % 2 == 0
-	return GameSettings.intVehicleEra - 1 == VehicleRecipe.Era.FUTURISTIC
+	return VehicleOptions.intVehicleEra - 1 == VehicleRecipe.Era.FUTURISTIC
 
 
 ## A police vehicle on the pavement behind the barrier, its lights flashing.
 func _add_police(nodOut: Node3D, intKind: int, fltAside: float) -> void:
 	if not dicPolice.has(intKind):
 		dicPolice[intKind] = OwnModels.traffic(intKind, matCar, matPool)
-	var mmsCar: MultiMesh = TrafficDraw.make_copies(dicPolice[intKind], 1)
+	var mmsCar: MultiMesh = CarLook.make_copies(dicPolice[intKind], 1)
 	var vc3Size: Vector3 = TrafficModels.size_of(intKind)
 	mmsCar.set_instance_transform(0, Transform3D())
 	mmsCar.set_instance_custom_data(0, Color(1.0, 8.0, 1.0, 0.0)) # White paint, blue lights: see TrafficDraw._lamps.

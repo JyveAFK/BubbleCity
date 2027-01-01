@@ -132,7 +132,7 @@ func refresh() -> void:
 	for intI: int in range(arrRunners.size()):
 		_refresh_job(arrRunners[intI], arrCards[intI])
 	nodCredits.text = "%d credits  ·  %d this shift" % [nodDelivery.intCredits, nodDelivery.intShiftCredits]
-	nodBagTitle.text = "%s, %s: %s used" % [CityPlayer.title_of(nodDelivery.objKit.intRiding), nodDelivery.objKit.resBox.strName.to_lower(), nodDelivery.room_text()]
+	nodBagTitle.text = "%s, %s: %s used" % [Rides.title_of(nodDelivery.objKit.intRiding), nodDelivery.objKit.resBox.strName.to_lower(), nodDelivery.room_text()]
 	while arrBag.size() < nodDelivery.arrOrders.size():
 		var arrRow: Array = _row("Go", _go.bind(arrBag.size()))
 		nodList.move_child(arrRow[0], nodBagTitle.get_index() + arrBag.size() + 1)

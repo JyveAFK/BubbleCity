@@ -9,7 +9,7 @@ shader_type spatial;
 // camera, but not under cover (rain_cover, from CityRain). How wet it is comes from CityWeather.
 // Grass is any vertex colour whose green clearly beats its red and blue.
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 uniform float glow = 1.0;
 // How much of the road is under puddles (0 to 1).

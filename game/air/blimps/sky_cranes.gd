@@ -71,7 +71,7 @@ func _distance(objCrane: SkyCrane) -> float:
 # ---------------------------------------------------------------- where they work
 
 func _look_round() -> void:
-	var intMany: int = ceili(float(nodBlimps.resSettings.intCranes) * (0.5 if GameSettings.is_light() else 1.0) * nodAir.share() - 0.2)
+	var intMany: int = ceili(float(nodBlimps.resSettings.intCranes) * (0.5 if ViewOptions.is_light() else 1.0) * nodAir.share() - 0.2)
 	if arrCranes.size() >= intMany:
 		return
 	# The first ones may be close by: you have only just come here.

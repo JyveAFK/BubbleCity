@@ -9,7 +9,7 @@
 // The mesh: UV.x = slot, UV.y = corner (0-3). Quads use corners 0 2 1 / 0 3 2, triangles 0 2 1
 // (clockwise from the camera, Godot's front face).
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 uniform sampler2D impostor_atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D impostor_layout : filter_nearest, repeat_disable;

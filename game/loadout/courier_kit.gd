@@ -16,15 +16,15 @@ extends RefCounted
 ## changes nothing you own.
 
 var resSettings: LoadoutSettings
-## What each vehicle costs, by CityPlayer.Mode: added up once, as the parts' costs don't change while you play.
+## What each vehicle costs, by Rides.Mode: added up once, as the parts' costs don't change while you play.
 var dicPrices: Dictionary[int, int] = {}
 ## No shifts tonight (a frozen time or machine time), so nothing to earn: every vehicle is there.
 var bolNoShifts: bool = false
-## The vehicles you own (CityPlayer.Mode), and the boxes (PizzaBox.strId).
+## The vehicles you own (Rides.Mode), and the boxes (PizzaBox.strId).
 var arrVehicles: Array[int] = []
 ## The files of yours from the vehicle editor that you bought and that aren't there now: kept, in case they come back.
 var arrMissing: Array[String] = []
-## Lent to you for a mission (MissionRunner), and how to earn the ones that aren't for sale, by CityPlayer.Mode.
+## Lent to you for a mission (MissionRunner), and how to earn the ones that aren't for sale, by Rides.Mode.
 var arrLent: Array[int] = []
 var dicHow: Dictionary[int, String] = {}
 ## Whose colours a vehicle from a mission is in (CityFactions.Faction).
@@ -44,11 +44,11 @@ var dicPicked: Dictionary[int, int] = {}
 ## The same for the engine part and the gadget in each loadout ("" for none), by VehicleUpgrade.Place.
 var arrFitted: Array[Dictionary] = [{}, {}]
 ## The vehicle picked last.
-var intVehicle: int = CityPlayer.Mode.BICYCLE
-## By vehicle, the ones in CityPlayer.DIC_STRIPED: the stripes on it (CarStripes.Kind). Only for looks.
+var intVehicle: int = Rides.Mode.BICYCLE
+## By vehicle, the ones in Rides.DIC_STRIPED: the stripes on it (CarStripes.Kind). Only for looks.
 var dicStripes: Dictionary[int, int] = {}
 ## The vehicle you were on last, whose room counts.
-var intRiding: int = CityPlayer.Mode.BICYCLE
+var intRiding: int = Rides.Mode.BICYCLE
 ## The units that what you carry takes (CityDelivery.units).
 var cbUnits: Callable = Callable()
 ## This shift's box, and whether its orders are only nearby ones.
@@ -62,7 +62,7 @@ func _init(resNewSettings: LoadoutSettings, resTrinkets: TrinketSettings, bolHas
 	objTrinkets = CourierTrinkets.new(resTrinkets)
 	objTrinkets.cbHasAll = has_all
 	resBox = resSettings.arrBoxes[0]
-	for intWhich: int in CityPlayer.vehicles():
+	for intWhich: int in Rides.vehicles():
 		dicPrices[intWhich] = resSettings.price(intWhich)
 		if price(intWhich) == 0:
 			arrVehicles.append(intWhich)
@@ -75,7 +75,7 @@ func _init(resNewSettings: LoadoutSettings, resTrinkets: TrinketSettings, bolHas
 			arrNone.resize(resSettings.intLoadouts)
 			dicPlace[intWhich] = arrNone
 		dicPicked[intWhich] = 0
-	for intWhich: int in CityPlayer.DIC_STRIPED:
+	for intWhich: int in Rides.DIC_STRIPED:
 		dicStripes[intWhich] = CarStripes.Kind.CLASSIC
 
 
@@ -86,7 +86,7 @@ func has_all() -> bool:
 
 
 func owns(intWhich: int) -> bool:
-	return (has_all() and intWhich != CityPlayer.Mode.LENT) or arrVehicles.has(intWhich) or arrLent.has(intWhich)
+	return (has_all() and intWhich != Rides.Mode.LENT) or arrVehicles.has(intWhich) or arrLent.has(intWhich)
 
 
 func owns_box(resWhich: PizzaBox) -> bool:
@@ -133,7 +133,7 @@ func giver(intWhich: int) -> int:
 
 
 ## Whose colours a vehicle from a mission can be painted in: none until both whoever gave it and their rival have trusted you, then those
-## of everybody who has. Those with stripes to pick (CityPlayer.DIC_STRIPED) need none of this.
+## of everybody who has. Those with stripes to pick (Rides.DIC_STRIPED) need none of this.
 func paints(intWhich: int) -> Array[int]:
 	var arrOut: Array[int] = []
 	var intFrom: int = giver(intWhich)
@@ -254,7 +254,7 @@ func livery(intWhich: int) -> int:
 
 ## The vehicle to offer first: the last one, if it is still yours.
 func last_vehicle() -> int:
-	return intVehicle if owns(intVehicle) else int(CityPlayer.Mode.BICYCLE)
+	return intVehicle if owns(intVehicle) else int(Rides.Mode.BICYCLE)
 
 
 func stripes(intWhich: int) -> int:
@@ -263,7 +263,7 @@ func stripes(intWhich: int) -> int:
 
 ## You get on a vehicle. On foot the last one still counts: that is where the pizzas go.
 func ride(intWhich: int) -> void:
-	if intWhich != CityPlayer.Mode.FOOT:
+	if intWhich != Rides.Mode.FOOT:
 		intRiding = intWhich
 
 
@@ -292,7 +292,7 @@ func begin(intWhich: int) -> void:
 	intVehicle = intWhich
 	intRiding = intWhich
 	resBox = box_in(intWhich, dicPicked[intWhich])
-	bolNearby = intWhich == CityPlayer.Mode.BICYCLE
+	bolNearby = intWhich == Rides.Mode.BICYCLE
 
 
 ## How far off this shift's orders may be, metres in a straight line.
@@ -322,7 +322,7 @@ static func bought_files(dicSaved: Dictionary) -> PackedStringArray:
 
 ## The name of the vehicle picked last in a saved game, or "".
 static func last_name(dicSaved: Dictionary) -> String:
-	return _saved_name(int(dicSaved.get("vehicle", CityPlayer.Mode.LENT)), dicSaved)
+	return _saved_name(int(dicSaved.get("vehicle", Rides.Mode.LENT)), dicSaved)
 
 
 ## The names of the vehicles that are yours in a saved game.
@@ -342,7 +342,7 @@ static func _saved_name(intWhich: int, dicSaved: Dictionary) -> String:
 		var strFile: String = str(dicFiles[intWhich])
 		var resRecipe: VehicleRecipe = load(strFile) as VehicleRecipe if ResourceLoader.exists(strFile) else null
 		return resRecipe.strName if resRecipe != null else ""
-	return CityPlayer.STR_NAMES[intWhich] if CityPlayer.ARR_VEHICLES.has(intWhich) and intWhich != CityPlayer.Mode.LENT else ""
+	return Rides.STR_NAMES[intWhich] if Rides.ARR_VEHICLES.has(intWhich) and intWhich != Rides.Mode.LENT else ""
 
 
 ## The same with the numbers yours from the vehicle editor have now, as those change when you make more or the game gets more.
@@ -382,7 +382,7 @@ func restore(dicFrom: Dictionary) -> void:
 		elif not arrVehicles.has(intOwn):
 			arrVehicles.append(intOwn)
 	for varWhich: Variant in dicSaved.get("vehicles", []):
-		if CityPlayer.vehicles().has(int(varWhich)) and not arrVehicles.has(int(varWhich)):
+		if Rides.vehicles().has(int(varWhich)) and not arrVehicles.has(int(varWhich)):
 			arrVehicles.append(int(varWhich))
 	for varId: Variant in dicSaved.get("boxes", []):
 		if not arrBoxes.has(str(varId)):
@@ -411,13 +411,13 @@ func restore(dicFrom: Dictionary) -> void:
 	objTrinkets.restore(dicSaved.get("trinkets", {}))
 	var dicFitted: Dictionary = dicSaved.get("loadouts", {})
 	var dicLast: Dictionary = dicSaved.get("picked", {})
-	for intWhich: int in CityPlayer.vehicles():
+	for intWhich: int in Rides.vehicles():
 		var arrIds: Array = dicFitted.get(intWhich, [])
 		for intI: int in range(mini(arrIds.size(), resSettings.intLoadouts)):
 			dicLoadouts[intWhich][intI] = str(arrIds[intI])
 		dicPicked[intWhich] = clampi(int(dicLast.get(intWhich, 0)), 0, resSettings.intLoadouts - 1)
 	var intLast: int = int(dicSaved.get("vehicle", intVehicle))
-	if CityPlayer.vehicles().has(intLast):
+	if Rides.vehicles().has(intLast):
 		intVehicle = intLast
 		intRiding = intLast
 	var dicPainted: Dictionary = dicSaved.get("stripes", {})

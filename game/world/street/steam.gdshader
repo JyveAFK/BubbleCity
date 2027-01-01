@@ -4,8 +4,8 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specul
 // wind and thins out. The instance's colour: red is when in time this plume starts, green how high it goes.
 // Lit like anything else, so it takes the colour of the signs beside it.
 
-#include "res://game/world/colour.gdshaderinc"
-#include "res://game/world/street/steam.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
+#include "res://game/shared/steam.gdshaderinc"
 
 varying vec2 life;
 varying float high;

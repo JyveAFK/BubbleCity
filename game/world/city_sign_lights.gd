@@ -3,9 +3,9 @@ extends Node3D
 ## The soft coloured glow that signs, lanterns and runes near the camera throw on the wet road: a
 ## few lamps with no shadows, handed to the brightest and nearest of them. Where the signs are comes with
 ## each cell (CityCellData.pckGlows, from CityGlows). They go off with their street's neon at dawn.
-## How many there are follows GameSettings.intReflections.
+## How many there are follows CityOptions.intReflections.
 
-## Lamps by GameSettings.Reflections.
+## Lamps by CityOptions.Reflections.
 const ARR_LAMPS: Array[int] = [0, 14, 36]
 ## Signs light the road up to this far from the camera, fading over the last part, metres.
 const FLT_REACH: float = 75.0
@@ -25,7 +25,7 @@ var arrKeys: Array[String] = []
 var arrPower: Array[float] = []
 var fltWait: float = 0.0
 ## The light picture (QualitySettings) has fewer lamps.
-var bolLight: bool = GameSettings.is_light()
+var bolLight: bool = ViewOptions.is_light()
 
 
 func setup(nodNewCamera: Camera3D, nodNewStreamer: CityStreamer) -> void:
@@ -36,9 +36,9 @@ func setup(nodNewCamera: Camera3D, nodNewStreamer: CityStreamer) -> void:
 func _process(fltDelta: float) -> void:
 	if nodCamera == null:
 		return
-	var intWant: int = ARR_LAMPS[clampi(GameSettings.intReflections, 0, ARR_LAMPS.size() - 1)]
+	var intWant: int = ARR_LAMPS[clampi(CityOptions.intReflections, 0, ARR_LAMPS.size() - 1)]
 	if bolLight:
-		intWant = mini(intWant, GameSettings.light().intSignLamps)
+		intWant = mini(intWant, ViewOptions.light().intSignLamps)
 	if arrLamps.size() != intWant:
 		_make_lamps(intWant)
 	if intWant == 0:

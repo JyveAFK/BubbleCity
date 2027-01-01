@@ -6,7 +6,7 @@ render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, shadows_
 // The instance's custom data: how much light, from which part of its length on it fades out, as it does not go through walls, and how wide the lamp
 // is, as a part of the end's width.
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 uniform sampler2D depth_seen : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D scene_seen : hint_screen_texture, repeat_disable, filter_nearest;

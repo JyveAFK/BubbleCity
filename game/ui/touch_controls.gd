@@ -120,9 +120,9 @@ func _mode() -> String:
 		return "fly board" if nodTrains.can_board() else "fly"
 	if nodPlayer.bolWaiting:
 		return "wait"
-	if nodPlayer.intMode != CityPlayer.Mode.FOOT:
+	if nodPlayer.intMode != Rides.Mode.FOOT:
 		return "ride %d%s" % [nodPlayer.intMode, " gadget" if nodGadget.is_useful() else ""]
-	if nodPlayer.nearest_vehicle() != CityPlayer.Mode.FOOT:
+	if nodPlayer.nearest_vehicle() != Rides.Mode.FOOT:
 		return "foot use"
 	if nodTrains.can_board():
 		return "foot board"
@@ -144,11 +144,11 @@ func _lay_out() -> void:
 		_hold(DIC_FLYING)
 	elif strMode.begins_with("foot"):
 		_hold(DIC_FOOT)
-	elif intRide == CityPlayer.Mode.MICROLIGHT:
+	elif intRide == Rides.Mode.MICROLIGHT:
 		_hold(DIC_MICROLIGHT)
 	elif intRide >= 0:
 		_hold(DIC_DRIVE)
-		if CityPlayer.is_hover(intRide):
+		if Rides.is_hover(intRide):
 			_hold(DIC_HOVER)
 	if strMode == "foot use" or intRide >= 0:
 		_add("move_use", "Get off" if intRide >= 0 else "Get on", size - VC2_USE * _unit(), FLT_USE, false)
@@ -301,7 +301,7 @@ func _press() -> void:
 		var strWho: String = "fly" if strMode.begins_with("fly") else "move"
 		_want_axis(dicWant, strWho + "_left", strWho + "_right", vc2Push.x)
 		# On wheels the stick only steers: Go and Brake are buttons.
-		if not strMode.begins_with("ride") or nodPlayer.intMode == CityPlayer.Mode.MICROLIGHT:
+		if not strMode.begins_with("ride") or nodPlayer.intMode == Rides.Mode.MICROLIGHT:
 			_want_axis(dicWant, strWho + "_forward", strWho + "_back", vc2Push.y)
 	for strWhat: String in dicFingers.values():
 		if dicButtons.has(strWhat) and bool(dicButtons[strWhat][3]):

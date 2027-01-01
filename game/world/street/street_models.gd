@@ -58,7 +58,7 @@ static func mesh_for(strKind: String) -> Mesh:
 
 
 static func _is_on_sheet(strKind: String) -> bool:
-	return SharedSheet.bolOn and StreetKinds.PARKED.values().has(strKind)
+	return SharedSheet.bolOn and StreetKinds.ARR_PARKED.has(strKind)
 
 
 static func is_steam(strKind: String) -> bool:
@@ -100,9 +100,8 @@ static func _mesh(strKind: String) -> ArrayMesh:
 		return MarkTiles.flat_mesh()
 	if strKind == StreetKinds.PASTED:
 		return MarkTiles.poster_mesh()
-	for intKind: int in StreetKinds.PARKED:
-		if StreetKinds.PARKED[intKind] == strKind:
-			return _parked(intKind)
+	if StreetKinds.ARR_PARKED.has(strKind):
+		return _parked(strKind)
 	var objB: CityMeshBuilder = CityMeshBuilder.new()
 	if strKind.begins_with("sign_"):
 		_sign(strKind, objB)
@@ -609,21 +608,23 @@ static func _sign(strKind: String, objB: CityMeshBuilder) -> void:
 			SignFace.text(objB, "WORK", vc2Mid - Vector2(0.0, 0.095), 0.12, fltIn, COL_SIGN_BLACK)
 
 
-## A traffic car's placeholder with its lamps out and without the light they throw on the road. Painted parts are white, for the
+## A parked car's shape with its lamps out and without the light they throw on the road. Painted parts are white, for the
 ## instance's colour.
-static func _parked(intKind: int) -> ArrayMesh:
-	var arrCar: Array = TrafficModels.make(intKind).surface_get_arrays(0)
+static func _parked(strKind: String) -> ArrayMesh:
+	if not TrafficFleet.objNow.has_parked():
+		return ArrayMesh.new()
+	var arrCar: Array = TrafficFleet.objNow.parked_shape(strKind).surface_get_arrays(0)
 	var pckColours: PackedColorArray = arrCar[Mesh.ARRAY_COLOR]
 	var pckUvs: PackedVector2Array = arrCar[Mesh.ARRAY_TEX_UV]
 	for intI: int in range(pckColours.size()):
 		var intPart: int = roundi(pckUvs[intI].x)
 		var intLook: int = SheetVehicles.look_of(intPart, pckColours[intI])
 		var colPart: Color = pckColours[intI].srgb_to_linear()
-		if intPart == TrafficModels.Part.PAINT:
+		if intPart == Shapes.Part.PAINT:
 			colPart = Color.WHITE
-		elif intPart == TrafficModels.Part.HEADLIGHT:
+		elif intPart == Shapes.Part.HEADLIGHT:
 			colPart = Color(0.5, 0.5, 0.5)
-		elif intPart != TrafficModels.Part.FIXED:
+		elif intPart != Shapes.Part.FIXED:
 			colPart = colPart * 0.4
 		colPart.a = 0.0
 		pckColours[intI] = colPart

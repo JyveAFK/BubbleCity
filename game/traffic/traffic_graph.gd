@@ -177,7 +177,7 @@ var arrJunctions: Array[Junction] = []
 var bolGates: bool = false
 ## 1, or -1 where the city drives on the left.
 var fltKeep: float = 1.0
-## The fastest through a flood (NewsRoads.fltFloodSpeed).
+## The fastest through a flood (RoadState.fltFloodSpeed).
 var fltFloodSpeed: float = 3.5
 ## Edges by the squares they pass.
 var dicBuckets: Dictionary[Vector2i, PackedInt32Array] = {}
@@ -233,7 +233,7 @@ func build(arrCells: Array[CityCellData], resSettings: TrafficSettings) -> void:
 
 ## Notes which roads the news has closed or jammed, where its checkpoints are, which way a race goes, and what is
 ## flooded or has no traffic lights.
-func mark_news(objNews: NewsRoads) -> void:
+func mark_news(objNews: RoadState) -> void:
 	fltFloodSpeed = objNews.fltFloodSpeed
 	for objEdge: Edge in arrEdges:
 		objEdge.bolClosed = false
@@ -258,8 +258,8 @@ func mark_news(objNews: NewsRoads) -> void:
 			objEdge.intSign = Sign.STOP
 		if not objNews.arrRaces.is_empty():
 			objEdge.bolRace = objNews.is_race(fltBaseX + vc2Mid.x, fltBaseZ + vc2Mid.y, objEdge.way(objEdge.fltLength * 0.5))
-		for objClosure: NewsClosure in objNews.arrClosures:
-			if objClosure.intKind == NewsClosure.Kind.CHECK:
+		for objClosure: RoadClosure in objNews.arrClosures:
+			if objClosure.intKind == RoadClosure.Kind.CHECK:
 				_note_check(objEdge, objClosure)
 
 
@@ -280,7 +280,7 @@ func mark_gates(arrCells: Array[CityCellData]) -> void:
 						break
 
 
-func _note_check(objEdge: Edge, objCheck: NewsClosure) -> void:
+func _note_check(objEdge: Edge, objCheck: RoadClosure) -> void:
 	var vc2At: Vector2 = Vector2(objCheck.fltX - fltBaseX, objCheck.fltZ - fltBaseZ)
 	for intK: int in range(objEdge.pckP.size() - 1):
 		var vc2On: Vector2 = CityGeom.closest_on_segment(vc2At, objEdge.pckP[intK], objEdge.pckP[intK + 1])
@@ -636,7 +636,10 @@ func _signs(arrCells: Array[CityCellData]) -> void:
 
 ## The bus stops, on the Edges that pass them (CityBusStops).
 func _add_stops(arrCells: Array[CityCellData]) -> void:
-	var vc3Bus: Vector3 = TrafficModels.size_of(TrafficModels.Kind.BUS)
+	var intBus: int = TrafficFleet.objNow.kind_of(TrafficFleet.Role.BUS)
+	if intBus < 0:
+		return
+	var vc3Bus: Vector3 = TrafficFleet.objNow.size_of(intBus)
 	for objData: CityCellData in arrCells:
 		var vc2Shift: Vector2 = Vector2(objData.fltOriginX - fltBaseX, objData.fltOriginZ - fltBaseZ)
 		for objStop: CityBusStops.Stop in objData.arrBusStops:

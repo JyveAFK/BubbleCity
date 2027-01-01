@@ -1,13 +1,13 @@
 # BubbleCity handover
 
-Last updated 2026-12-28. For anyone (or any Claude session) picking the project up cold.
+Last updated 2027-01-01. For anyone (or any Claude session) picking the project up cold.
 The design lives in [docs/DESIGN.md](docs/DESIGN.md); this file is the short version of where things stand.
 
 ## 1. Project summary
 
 BubbleCity is the city generator for a night-shift pizza courier game, built in Godot 4.8 with GDScript.
 The city is endless, generated per cell on demand, with a floating origin so it stays exact however far you go.
-It is made for desktop first; web and phones get a lighter picture and touch controls. Dawn ends a session. This project covers city generation only; the courier game hooks in at M11.
+It is made for desktop first; web and phones get a lighter picture and touch controls. Dawn ends a session. The city, the vehicles and the pizza game on top are kept apart in the code, to become projects of their own (section 6).
 
 Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night most of the time and the roads are always wet.
 
@@ -26,6 +26,7 @@ Style is cyberpunk, Shadowrun-like: sci-fi with a hint of fantasy. It is night m
 - **Never run a build** (this includes headless or editor checks) unless Jyve explicitly OKs it. Code is written unrun; the first open in Godot is its first test. `gdparse` (gdtoolkit, from pip) is allowed for syntax checks.
 - All work goes up as a PR to BubbleCity. Jyve approves before anything merges to main. Never merge directly.
 - Code style: datatype prefixes from VehicleControllers (`flt`, `bol`, `int`, `vc3`...) plus explicit types, e.g. `var intHealth: int = 100`. Never use `:=` or inferred declarations. SolarPunkGlider and NoisyTerrain use `:=`, so convert when copying.
+- The city, the vehicles and the game stay apart (Jyve, 2027-01-01): run `tools/check_layers.gd` before a PR (how: CLAUDE.md).
 - No GDScript warnings in a PR (Jyve, 2026-12-30): run `tools/check_warnings.gd` first (how: CLAUDE.md). It only loads the scripts, so it needs no separate OK.
 - Districts are never hand-built. Override only by values (block size, height, type) in the inspector or scripts, plus a height texture that raises building heights.
 - Build the city flat first. Terrain is M4, after streets and buildings are settled; code asks one `ground_height(x, z)` which is 0 for now.
@@ -68,6 +69,14 @@ Known open items:
 
 ## 6. Next
 
+**Splitting the project** (Jyve, 2027-01-01). The plan: BubbleCity stays the city, with the traffic and sky traffic driving; [NeonVehicles](https://github.com/JyveAFK/NeonVehicles) gets the
+vehicles, handling, kit, editor, hits and damage; each game is a project of its own that picks which vehicles it uses, with its own prices, unlocks and liveries.
+- Step 1, keeping them apart inside BubbleCity (Jyve's go 2027-01-01, tested in Godot in the cloud): done. CODEMAP.md, "Four parts that stay apart"; `tools/check_layers.gd` checks it;
+  `game/city_demo.tscn` is the city alone. `game/shared/` is what the city and the vehicles both use.
+- Step 2, moving the vehicles and the game out, and step 3, Tactical Drow on top of the city: **no go yet**. To decide then: where `game/shared/` lives. To carry over: saves, own
+  maps and options (`user://` goes by the project's name), and Jyve's own models (`user_models/`, found by id and path). The game's own project is private: nothing from there comes back here.
+
+
 M4 is split in two PRs (Jyve, 2026-12-21) so the ground can be checked before anything is planted on it:
 - **M4a hills**: NoisyTerrain hills, region bands as playable ground, buildings and roads on slopes.
   Ground height and city meshes following it (PR 24 to 26). Second part (2026-12-23): the hills are cut back to `fltRoadGradeMax` (8%, so no road cuttings are needed; mountains are not limited), buildings on sloping lots step up in terraces with retaining walls, and `world/city_far_ground.gd` draws the ground past the built ring (its own coarse mesh, not the `NoiseTerrain` node, so there is still one floating origin). Plazas on a slope are level terraces with steps and ramps (2026-12-30, tested in Godot in the cloud; `world/city_plaza_mesh.gd`). Still to do: terraced courtyards, per-district `ground_scale`, map tool height shading, and the playable NoisyTerrain land past the city (trees and edits).
@@ -97,9 +106,9 @@ Order of work changed (Jyve, 2026-12-22): **M7 sewers and M8 subway come next** 
 - **No stutter as play starts** (Jyve's go 2026-12-31, measured in Godot in the cloud, not on a real graphics card): the flying craft are put together behind the loading cover, and the districts are made gently from the first moment of play, at full speed while you pick a vehicle; DESIGN.md "No stutter as play starts".
 - **Hoverbike: falls, thrust and walls** (Jyve's go 2026-12-27, tested in Godot in the cloud): nothing falls through the world, Space follows `fltAllowThrust` (-1 nothing, 0 jump, above 0 seconds of thrust; 100 for now), and a wall takes its speed; DESIGN.md "M5 getting around". Only here, not in VehicleControllers. The car and bicycle no longer climb walls and the jetski loses its speed at them: in both repos.
 - **Vehicle handling files and test scene** (Jyve's go 2026-12-27, tested in Godot in the cloud): `game/player/handling/*.tres`, tried out in `game/player/test/vehicle_test.tscn` (F6); DESIGN.md "Setting up the handling".
-- **Web, phones and touch** (Jyve's go 2026-12-27, tested in Godot and in a web build in the cloud, not on a real phone): a light quality setting that comes on by itself there (`game/settings/light_quality.tres`), the desktop's colours in the web's renderer (`colour.gdshaderinc`), touch controls (`game/ui/touch_controls.gd`), and a picture that adjusts itself to hold 60 frames a second (`LiveQuality`, 2026-12-28; not tried on a real phone or graphics card); DESIGN.md "Web, phones and touch (as built)". A web export must keep Thread Support on.
+- **Web, phones and touch** (Jyve's go 2026-12-27, tested in Godot and in a web build in the cloud, not on a real phone): a light quality setting that comes on by itself there (`game/shared/light_quality.tres`), the desktop's colours in the web's renderer (`colour.gdshaderinc`), touch controls (`game/ui/touch_controls.gd`), and a picture that adjusts itself to hold 60 frames a second (`LiveQuality`, 2026-12-28; not tried on a real phone or graphics card); DESIGN.md "Web, phones and touch (as built)". A web export must keep Thread Support on.
 - **Crashes, garages, factions, fuel and dials** (Jyve's go 2026-12-27, tested in Godot in the cloud): `vehicle_wear.gd`, `city_garages.gd`, `garage_service.gd`, `city_factions.gd`, `ui/dials.gd`, the phone's Factions app; water garages for the jetski on piers (`city_port.gd`); two options, "Spoil the pizzas" and "Damage the vehicle"; DESIGN.md "Crashes, garages and factions (as built)". Not tested: real frame rate, gamepad, a whole shift by hand, so prices and tank sizes are guesses.
-- **Fewer shaders on the web** (Jyve's go 2026-12-28, tested in a web build in the cloud, without a graphics card): shared shaders, one mix of lights, and Godot's unused ones skipped (`game/web/`), web and phones only; DESIGN.md "No stutter on the web", "Few shaders". The skipping is made for Godot 4.8: take it out with 4.9. Not tested: a real graphics card or phone.
+- **Fewer shaders on the web** (Jyve's go 2026-12-28, tested in a web build in the cloud, without a graphics card): shared shaders, one mix of lights, and Godot's unused ones skipped (`game/world/web/`), web and phones only; DESIGN.md "No stutter on the web", "Few shaders". The skipping is made for Godot 4.8: take it out with 4.9. Not tested: a real graphics card or phone.
 - **Web stutter** (Jyve's go 2026-12-27, tested in a web build in the cloud, without a graphics card): shaders and close-up sounds are got ready behind the loading cover (`city_warmup.gd`, `CitySound.prepare_next`), the world is loaded in pieces behind the title, and on the web and phones the cover waits for 1.5 s of steady frames; DESIGN.md "No stutter on the web". How long each step takes is printed as `[Timing]` lines (`game/world/load_timings.gd`), in a browser to the developer console.
 - **Roundabout lanes and gaps between buildings** (Jyve's go 2026-12-27, tested in Godot in the cloud): traffic keeps to the ring's two lanes; `fltBuildingGap` for each district style, 3 m (1.3 m in the Eixample and gothic quarter); DESIGN.md "Traffic (as built, part 1)" and 3.4.
 - **Doubled roundabouts** (Jyve's go 2026-12-27, tested in Godot in the cloud): districts agree on one where two or three lay over each other (`CityLayout.rings_near`); DESIGN.md "Traffic (as built, part 1)".

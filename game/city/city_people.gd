@@ -11,6 +11,12 @@ extends Resource
 
 enum Kind { HUMAN, DWARF, ELF, HIGH_ELF, GNOME, GOBLIN, TROLL, ORC, DARK_ELF, UNDEAD, DARK_ORDER, MINDFLAYER, OTHERWORLD }
 
+## They keep to six groups, each with its own guards at the gates it holds.
+enum Group { HUMAN, SHORTS, ELVES, GREENSKINS, UNDEAD, OTHERS }
+
+const STR_GROUPS: Array[String] = ["Humans", "Shorts", "Elves", "Greenskins", "Undead", "Others"]
+const ARR_GROUPS: Array[int] = [Group.HUMAN, Group.SHORTS, Group.ELVES, Group.ELVES, Group.SHORTS, Group.GREENSKINS,
+	Group.GREENSKINS, Group.GREENSKINS, Group.ELVES, Group.UNDEAD, Group.UNDEAD, Group.OTHERS, Group.OTHERS]
 const STR_NAMES: Array[String] = ["Humans", "Dwarves", "Elves", "High elves", "Gnomes", "Goblins", "Trolls", "Orcs", "Dark elves",
 	"Undead", "Dark order", "Mindflayers", "Otherworlders"]
 ## The built-in colStruts, by Kind.
@@ -221,3 +227,8 @@ static func default_for(intKind: int) -> CityPeople:
 			resOut.colLight = Color(0.78, 1.0, 0.1)
 			resOut.fltFlicker = 0.3
 	return resOut
+
+
+## The group of a people (Kind).
+static func group_of(intPeople: int) -> int:
+	return ARR_GROUPS[intPeople] if intPeople >= 0 and intPeople < ARR_GROUPS.size() else int(Group.HUMAN)

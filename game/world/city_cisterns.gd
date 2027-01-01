@@ -6,6 +6,7 @@ extends Node3D
 ##
 ## The water is the flood's shader with a material of its own, so a browser has no new shader to prepare.
 
+const SHD_FLOOD: Shader = preload("res://game/world/flood.gdshader")
 ## How long filling and emptying take, seconds.
 const FLT_FILLS: float = 75.0
 const FLT_EMPTIES: float = 180.0
@@ -28,12 +29,11 @@ class Pool:
 	var nodSheet: MeshInstance3D
 
 
-var nodNews: CityNews
 var nodOrigin: CityOrigin
 var nodStreamer: CityStreamer
-var nodPlayer: CityPlayer
+var nodPlayer: Rider
 var matWater: ShaderMaterial
-var objEvent: NewsEvent = null
+var objEvent: StreetArea = null
 var bolRising: bool = false
 ## 0 empty to 1 full.
 var fltFull: float = 0.0
@@ -43,22 +43,18 @@ var bolTold: bool = false
 var dicPools: Dictionary[Vector3i, Pool] = {}
 
 
-func setup(nodNewsIn: CityNews, nodOriginIn: CityOrigin, nodStreamerIn: CityStreamer, nodPlayerIn: CityPlayer) -> void:
-	nodNews = nodNewsIn
+func setup(nodOriginIn: CityOrigin, nodStreamerIn: CityStreamer, nodPlayerIn: Rider) -> void:
 	nodOrigin = nodOriginIn
 	nodStreamer = nodStreamerIn
 	nodPlayer = nodPlayerIn
 	matWater = ShaderMaterial.new()
-	matWater.shader = NewsFlood.SHD_FLOOD
+	matWater.shader = SHD_FLOOD
 	WebLooks.simplify(matWater)
-	nodNews.started.connect(_on_started)
-	nodNews.ended.connect(_on_ended)
 	nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: _put_in_place())
 
 
-func _on_started(objNew: NewsEvent) -> void:
-	if not objNew.resKind.bolFlood:
-		return
+## A flood has begun in the streets there (CityNews).
+func begin(objNew: StreetArea) -> void:
 	_clear() # Another district's, still emptying.
 	objEvent = objNew
 	bolRising = true
@@ -67,7 +63,8 @@ func _on_started(objNew: NewsEvent) -> void:
 	fltLook = 0.0
 
 
-func _on_ended(objOld: NewsEvent) -> void:
+## It is over, if it was that one.
+func end(objOld: StreetArea) -> void:
 	if objOld == objEvent:
 		bolRising = false
 
@@ -131,7 +128,7 @@ func _look_round() -> void:
 			var vc3iKey: Vector3i = Vector3i(vc2iCell.x, vc2iCell.y, intI)
 			var objCistern: CitySewer.Cistern = objData.objSewer.arrCisterns[intI]
 			var vc2At: Vector2 = Vector2(objData.fltOriginX + objCistern.vc2Centre.x - objEvent.fltBaseX, objData.fltOriginZ + objCistern.vc2Centre.y - objEvent.fltBaseZ)
-			if dicPools.has(vc3iKey) or NewsFlood.share_at(objEvent, vc2At) <= 0.0:
+			if dicPools.has(vc3iKey) or StreetArea.share_at(objEvent, vc2At) <= 0.0:
 				continue
 			var objPool: Pool = Pool.new()
 			objPool.objData = objData

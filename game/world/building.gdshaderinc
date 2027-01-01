@@ -30,7 +30,7 @@
 // (CityChunk.set_peoples), so the same stone reads as dwarven or orcish. The look-ups below:
 // their_light, their_metal, their_struts, their_glow.
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 #include "res://game/world/power.gdshaderinc"
 
 #ifdef BUILDING_SHEET
@@ -107,7 +107,7 @@ uniform vec4 paint_areas[16];
 uniform vec3 paint_colours[16];
 uniform int paint_count = 0;
 uniform float paint_amount : hint_range(0.0, 1.0) = 1.0;
-// The traffic's paints (TrafficDraw.paints).
+// The traffic's paints (CarLook.paints).
 uniform vec3 paints[16] : source_color;
 // This one's paint, as light, and 1 if it has any.
 varying flat vec4 paint;

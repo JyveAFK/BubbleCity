@@ -345,10 +345,10 @@ static func cars(objPlot: StreetPlot) -> void:
 			var vc2At: Vector2 = objSite.in_cell(objPlot.objData, Vector2(_bay_line(intI) + 1.4, CityGolf.FLT_CLUB_FRONT + 18.6))
 			if not CityGeom.contains_convex(objPlot.objData.pckPolygon, vc2At) or not objPlot.roll(0.5, objPlot.resSettings.fltParkedCars):
 				continue
-			var intKind: int = CityClutter.ARR_CARS[objPlot.rngRoll.randi() % CityClutter.ARR_CARS.size()]
-			var intPaint: int = objPlot.rngRoll.randi() % TrafficModels.ARR_PAINT.size()
-			objPlot.put_leaning(StreetKinds.PARKED[intKind], vc2At, Y_PAVED, objSite.vc2Front * (1.0 if objPlot.rngRoll.randf() < 0.6 else -1.0), 0.0,
-				TrafficModels.ARR_PAINT[intPaint].srgb_to_linear())
+			var strKind: String = CityClutter.ARR_CARS[objPlot.rngRoll.randi() % CityClutter.ARR_CARS.size()]
+			var intPaint: int = objPlot.rngRoll.randi() % CarLook.ARR_PAINT.size()
+			objPlot.put_leaning(strKind, vc2At, Y_PAVED, objSite.vc2Front * (1.0 if objPlot.rngRoll.randf() < 0.6 else -1.0), 0.0,
+				CarLook.ARR_PAINT[intPaint].srgb_to_linear())
 
 
 # ---------------------------------------------------------------- the holes and the range

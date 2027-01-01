@@ -41,14 +41,8 @@ const STR_PATH: String = "res://game/traffic/traffic_settings.tres"
 @export_range(1.0, 60.0, 1.0) var fltFadeMinutes: float = 10.0
 @export var arrBands: Array[TrafficBand] = []
 
-## More kinds of ordinary car and van, made from the vehicle kit (VehicleRecipe). The ones you make in the vehicle editor
-## don't need to be here: tick "In the city's traffic" there.
-@export var arrMoreVehicles: Array[VehicleRecipe] = []
 
 @export_group("Looks")
-## Used when the Models dock (OwnModels) has none of yours, by TrafficModels.Kind: facing -Z with the
-## origin on the ground, keeping their own materials. Left empty: the placeholder.
-@export var arrMeshes: Array[Mesh] = []
 ## The nearest cars to have real headlights that light the road; the others only look as if.
 @export_range(0, 16) var intHeadlights: int = 4
 

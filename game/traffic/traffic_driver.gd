@@ -141,7 +141,7 @@ static func _choose(objCar: TrafficCar, objGraph: TrafficGraph, intFrom: int) ->
 			if not objOut.bolHighway:
 				if objOut.fltSpeed > 11.0:
 					fltWeight *= 6.0 if objCar.bolOvertakes else 2.0
-				if objCar.intKind == TrafficModels.Kind.BUS and not objOut.pckStops.is_empty():
+				if objCar.enmRole == TrafficFleet.Role.BUS and not objOut.pckStops.is_empty():
 					fltWeight *= 4.0
 				if objGraph.arrJunctions[objOut.intTo].pckOut.size() < 2:
 					fltWeight *= 0.02 # A dead end.
@@ -205,7 +205,7 @@ static func _keep_lane(objCar: TrafficCar, nodTraffic: CityTraffic) -> void:
 	var intWant: int = objCar.intLane
 	if not objEdge.bolHighway:
 		intWant = _lane_wanted(nodTraffic.objGraph, objCar.intEdge, objCar.intNext, objCar.intLane)
-		if objCar.intKind == TrafficModels.Kind.BUS and _stop_ahead(objCar, objEdge) >= 0:
+		if objCar.enmRole == TrafficFleet.Role.BUS and _stop_ahead(objCar, objEdge) >= 0:
 			intWant = intLast # The kerb first, then the lane it turns from.
 	elif objNext.pckLanes.size() == 1:
 		intWant = intLast
@@ -254,7 +254,7 @@ static func _stop_ahead(objCar: TrafficCar, objEdge: TrafficGraph.Edge) -> int:
 ## How hard to pull with a stop ahead: over to the kerb, and stand there a while. Call it after
 ## _weave(), which keeps to the lane.
 static func _for_stop(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: float) -> float:
-	if objCar.intKind != TrafficModels.Kind.BUS:
+	if objCar.enmRole != TrafficFleet.Role.BUS:
 		return objCar.fltPull
 	if objCar.fltAtStop > 0.0:
 		objCar.fltAtStop -= fltSince
@@ -516,16 +516,16 @@ static func _for_junction(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince:
 ## How hard to pull with a police checkpoint ahead: up to it, wait for the arm, and on.
 static func _for_check(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: float) -> float:
 	for arrCheck: Array in objCar.objPath.arrChecks:
-		var objCheck: NewsClosure = arrCheck[1]
+		var objCheck: RoadClosure = arrCheck[1]
 		var fltTo: float = float(arrCheck[0]) - 1.5 - objCar.fltS - objCar.fltHalf
 		if fltTo < -1.5 or fltTo > 90.0 or objCar.objCheck == objCheck:
 			continue
 		if fltTo < 4.0 and objCar.fltSpeed < 0.5:
 			objCar.fltChecked += fltSince
-			if objCar.fltChecked > nodTraffic.nodNews.resSettings.fltCheckSeconds:
+			if objCar.fltChecked > nodTraffic.nodNews.check_seconds():
 				objCar.fltChecked = 0.0
 				objCar.objCheck = objCheck
-				objCheck.pckUp[0 if objCar.objPath.way(float(arrCheck[0])).dot(objCheck.vc2Way) > 0.0 else 1] = NewsClosure.FLT_ARM_UP
+				objCheck.pckUp[0 if objCar.objPath.way(float(arrCheck[0])).dot(objCheck.vc2Way) > 0.0 else 1] = RoadClosure.FLT_ARM_UP
 				return objCar.fltPull
 		return _follow(objCar, maxf(fltTo, 0.0) + FLT_GAP - 0.3, 0.0)
 	return objCar.fltPull

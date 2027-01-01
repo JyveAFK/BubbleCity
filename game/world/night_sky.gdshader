@@ -8,7 +8,7 @@ shader_type sky;
 // (Sky, Sky Material, Shader Parameters).
 render_mode use_debanding;
 
-#include "colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 
 group_uniforms moon;
 /** How wide the moon is, in degrees across the sky. The real one is half a degree. */

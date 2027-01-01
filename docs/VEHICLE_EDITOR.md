@@ -52,7 +52,7 @@ craft over the city are the game's own combinations, not the ones you save here.
 - Landing gear reaches the ground by itself: its mount stretches it. Most craft come with skids (`Skid`). For wheels, take the skid off and add `gear_leg` at `Gear Front` and `Gear Back`; `gear_foot` is a leg with a flat foot.
 - There are 29 ready-made ones under **Open**.
 
-The game's own choices, colours and which part goes on which hull are in `game/kit/flyer_maker.gd`, the roles in `game/kit/flyer_roles.gd`. After changing those, run
+The game's own choices, colours and which part goes on which hull are in `game/kit/flyer_maker.gd`, the roles in `game/shared/flyer_roles.gd`. After changing those, run
 `godot --headless --path . -s tools/check_flyers.gd`: it says if anything it makes isn't safe.
 
 ## In the shop

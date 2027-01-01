@@ -48,9 +48,9 @@ static func weather() -> int:
 	return GameSettings.intWeather
 
 
-## The vehicle to start on (CityPlayer.Mode): the car, or a big van for what the car has no room for.
+## The vehicle to start on (Rides.Mode): the car, or a big van for what the car has no room for.
 static func vehicle() -> int:
-	return int(CityPlayer.Mode.CAR if resTry.units_needed(resTry.intStops) <= LoadoutSettings.load_shared().carries(CityPlayer.Mode.CAR) else CityPlayer.Mode.BIG_VAN)
+	return int(Rides.Mode.CAR if resTry.units_needed(resTry.intStops) <= LoadoutSettings.load_shared().carries(Rides.Mode.CAR) else Rides.Mode.BIG_VAN)
 
 
 # ---------------------------------------------------------------- in the world

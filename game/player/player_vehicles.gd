@@ -1,18 +1,18 @@
 class_name PlayerVehicles
 extends RefCounted
 ## The player's vehicles that come from the vehicle kit's cyberpunk set (the two trucks too), the hearse, and the six rare ones only a whole-shift
-## mission can bring, one row each, in the order of CityPlayer.Mode from
+## mission can bring, one row each, in the order of Rides.Mode from
 ## INT_FIRST on (LENT has none here): their recipe (game/kit/recipes/) and what is particular to driving them. The ten before them have their numbers
 ## where they are used. How each drives is its recipe's handling (game/player/handling/), its price what its parts cost
 ## (LoadoutSettings), and its room for pizzas is in game/loadout/loadout_settings.tres.
 ##
 ## To add one: a Mode at the end of CityPlayer's, its name in STR_NAMES and ARR_VEHICLES there, a row here, and its id in OwnModels
-## and in game/models/model_showroom.tscn.
+## and in game/showroom/model_showroom.tscn.
 ##
-## Yours from the vehicle editor that are for sale (VehicleRecipe.bolForSale) come after all of those, numbered from CityPlayer.Mode.size() on
+## Yours from the vehicle editor that are for sale (VehicleRecipe.bolForSale) come after all of those, numbered from Rides.Mode.size() on
 ## in load_own(). Those numbers change as you make more, so a saved game goes by their files (own_files, CourierKit).
 
-## The first CityPlayer.Mode that has a row here.
+## The first Rides.Mode that has a row here.
 const INT_FIRST: int = 10
 
 ## recipe: the file in game/kit/recipes/. half: half its width and length, and tall: its height, metres. cam: the camera's distance, the
@@ -70,7 +70,7 @@ const FLT_LONG: float = 4.0
 ## A rider's weight, added to a bike's, kg.
 const FLT_RIDER: float = 80.0
 
-## The vehicle from the vehicle editor that a mission lends you (CityPlayer.Mode.LENT), and a row like those above for it, measured from it.
+## The vehicle from the vehicle editor that a mission lends you (Rides.Mode.LENT), and a row like those above for it, measured from it.
 static var resLent: VehicleRecipe = null
 static var dicLent: Dictionary = {}
 
@@ -99,28 +99,28 @@ static func load_own(pckBought: PackedStringArray) -> void:
 
 
 static func is_own(intMode: int) -> bool:
-	return intMode >= CityPlayer.Mode.size()
+	return intMode >= Rides.Mode.size()
 
 
-## All the vehicles in the order they are listed: the bicycle, yours, then the rest of CityPlayer.ARR_VEHICLES. Not to be changed.
+## All the vehicles in the order they are listed: the bicycle, yours, then the rest of Rides.ARR_VEHICLES. Not to be changed.
 static func all() -> Array[int]:
 	if _arrAll.is_empty():
-		_arrAll.assign(CityPlayer.ARR_VEHICLES)
+		_arrAll.assign(Rides.ARR_VEHICLES)
 		for intI: int in range(arrOwn.size()):
-			_arrAll.insert(intI + 1, CityPlayer.Mode.size() + intI)
+			_arrAll.insert(intI + 1, Rides.Mode.size() + intI)
 	return _arrAll
 
 
-## How many CityPlayer.Modes there are with yours, for arrays by them.
+## How many Rides.Modes there are with yours, for arrays by them.
 static func count() -> int:
-	return CityPlayer.Mode.size() + arrOwn.size()
+	return Rides.Mode.size() + arrOwn.size()
 
 
 ## The files of yours by their number now, for a saved game.
 static func own_files() -> Dictionary[int, String]:
 	var dicOut: Dictionary[int, String] = {}
 	for intI: int in range(arrOwn.size()):
-		dicOut[CityPlayer.Mode.size() + intI] = arrOwn[intI].resource_path
+		dicOut[Rides.Mode.size() + intI] = arrOwn[intI].resource_path
 	return dicOut
 
 
@@ -128,25 +128,25 @@ static func own_files() -> Dictionary[int, String]:
 static func own_by_file(strFile: String) -> int:
 	for intI: int in range(arrOwn.size()):
 		if arrOwn[intI].resource_path == strFile:
-			return CityPlayer.Mode.size() + intI
+			return Rides.Mode.size() + intI
 	return -1
 
 
 # ---------------------------------------------------------------- all of them
 
 
-## Whether a CityPlayer.Mode is one of these.
+## Whether a Rides.Mode is one of these.
 static func has(intMode: int) -> bool:
 	if is_own(intMode):
 		return intMode < count()
-	if intMode == CityPlayer.Mode.LENT:
+	if intMode == Rides.Mode.LENT:
 		return resLent != null
 	return intMode >= INT_FIRST and _index(intMode) < ARR_ROWS.size()
 
 
 ## Which row is whose: LENT, which has none, is in the middle.
 static func _index(intMode: int) -> int:
-	return intMode - INT_FIRST - (1 if intMode > CityPlayer.Mode.LENT else 0)
+	return intMode - INT_FIRST - (1 if intMode > Rides.Mode.LENT else 0)
 
 
 static func _row(intMode: int) -> Dictionary:
@@ -154,7 +154,7 @@ static func _row(intMode: int) -> Dictionary:
 		if not _dicOwnRows.has(intMode):
 			_dicOwnRows[intMode] = _measured(recipe(intMode))
 		return _dicOwnRows[intMode]
-	return dicLent if intMode == CityPlayer.Mode.LENT else ARR_ROWS[_index(intMode)]
+	return dicLent if intMode == Rides.Mode.LENT else ARR_ROWS[_index(intMode)]
 
 
 ## Whether one from the vehicle editor can be lent, or sold: those for the water and the microlight have only the game's own,
@@ -180,8 +180,8 @@ static func _measured(resRecipe: VehicleRecipe) -> Dictionary:
 
 static func recipe(intMode: int) -> VehicleRecipe:
 	if is_own(intMode):
-		return arrOwn[intMode - CityPlayer.Mode.size()]
-	if intMode == CityPlayer.Mode.LENT:
+		return arrOwn[intMode - Rides.Mode.size()]
+	if intMode == Rides.Mode.LENT:
 		return resLent
 	if _arrRecipes.is_empty():
 		for dicRow: Dictionary in ARR_ROWS:

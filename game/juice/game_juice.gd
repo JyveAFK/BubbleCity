@@ -63,11 +63,11 @@ func setup(resNewSettings: JuiceSettings, nodPlayerIn: CityPlayer, nodCameraIn: 
 	nodSkids = SkidMarks.new()
 	nodSkids.name = "SkidMarks"
 	add_child(nodSkids)
-	nodSkids.setup(resSettings, fltShare, nodPlayer)
+	nodSkids.setup(roundi(float(resSettings.intSkidPieces) * fltShare), resSettings.fltSkidPiece, resSettings.fltSkidDark, nodPlayer)
 	nodScorches = ScorchMarks.new()
 	nodScorches.name = "ScorchMarks"
 	add_child(nodScorches)
-	nodScorches.setup(resSettings, fltShare, nodPlayer)
+	nodScorches.setup(ceili(float(resSettings.intScorches) * fltShare), resSettings.fltScorchWide, nodPlayer)
 	nodGarageShow = GarageShow.new()
 	nodGarageShow.name = "GarageShow"
 	add_child(nodGarageShow)
@@ -121,7 +121,7 @@ func hit(objHit: VehicleHit) -> void:
 	var fltShare: float = resSettings.hit_share(objHit.into())
 	nodBursts.play(JuiceBursts.Kind.SPARKS, vc3At, vc3Out, lerpf(0.25, 1.0, fltShare))
 	nodBursts.play(JuiceBursts.Kind.BITS, vc3At, vc3Out, lerpf(0.2, 1.0, fltShare))
-	if nodPlayer.intMode == CityPlayer.Mode.JETSKI and nodPlayer.nodJetski.bolAfloat:
+	if nodPlayer.intMode == Rides.Mode.JETSKI and nodPlayer.nodJetski.bolAfloat:
 		nodBursts.play(JuiceBursts.Kind.SPLASH, Vector3(vc3At.x, nodPlayer.nodJetski.global_position.y, vc3At.z), vc3Out, lerpf(0.4, 1.0, fltShare))
 
 

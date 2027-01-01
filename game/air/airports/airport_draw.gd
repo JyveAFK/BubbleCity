@@ -1,6 +1,6 @@
 class_name AirportDraw
 extends Node3D
-## Draws the planes and cargo ships of AirportTraffic: a few designs of each, made up by FlyerMaker, one MultiMesh for each, in FarLook's
+## Draws the planes and cargo ships of AirportTraffic: a few designs of each, made up by SkyFleet, one MultiMesh for each, in FarLook's
 ## material so they show from kilometres away. The nearest are solid while they are slow. And the loaders that take containers from under a
 ## standing ship into the hangar behind it.
 
@@ -68,7 +68,7 @@ func setup(nodTrafficIn: AirportTraffic) -> void:
 		var intMany: int = [resSettings.intPlanes, resSettings.intCargoPlanes, resSettings.intShips][intWhat]
 		if intWhat == AirportPlan.Kind.SHIP and not resSettings.bolShips:
 			intMany = 0
-		for intI: int in range(mini(intMany, 2) if GameSettings.is_light() else intMany):
+		for intI: int in range(mini(intMany, 2) if ViewOptions.is_light() else intMany):
 			arrTodo.append(Vector2i(intWhat, intI))
 	mmsLoader = _add_copies("Loaders", _loader(), INT_LOADERS * 3)
 	mmsBox = _add_copies("Containers", _box(), INT_LOADERS * 3)
@@ -86,7 +86,7 @@ func setup(nodTrafficIn: AirportTraffic) -> void:
 func _add_body(strName: String, intShapes: int) -> AnimatableBody3D:
 	var nodBody: AnimatableBody3D = AnimatableBody3D.new()
 	nodBody.name = strName
-	nodBody.collision_layer = TrafficDraw.INT_LAYER
+	nodBody.collision_layer = CarLook.INT_LAYER
 	nodBody.collision_mask = 0
 	nodBody.sync_to_physics = false
 	for intI: int in range(intShapes):
@@ -100,7 +100,7 @@ func _add_body(strName: String, intShapes: int) -> AnimatableBody3D:
 
 
 func _add_copies(strName: String, mshOf: Mesh, intCount: int) -> MultiMesh:
-	var mmsOut: MultiMesh = TrafficDraw.make_copies(mshOf, intCount)
+	var mmsOut: MultiMesh = CarLook.make_copies(mshOf, intCount)
 	mmsOut.visible_instance_count = 0
 	mmsOut.custom_aabb = AABB(Vector3(-14000.0, -600.0, -14000.0), Vector3(28000.0, 3500.0, 28000.0))
 	var nodCopies: MultiMeshInstance3D = MultiMeshInstance3D.new()
@@ -120,18 +120,18 @@ func make_next(bolPlanes: bool) -> bool:
 	if arrTodo.is_empty() or (arrTodo[0].x != AirportPlan.Kind.SHIP and not bolPlanes):
 		return false
 	var vc2iNext: Vector2i = arrTodo.pop_front()
-	var resRecipe: VehicleRecipe = FlyerMaker.make(ARR_ROLES[vc2iNext.x], nodAir.intSeed * 100 + vc2iNext.y)
+	var objCraft: SkyCraft = SkyFleet.objNow.craft(ARR_ROLES[vc2iNext.x], nodAir.intSeed * 100 + vc2iNext.y)
 	var matFar: ShaderMaterial = FarLook.material(nodAir.nodDraw.matCar)
 	var objNew: Design = Design.new()
 	objNew.intWhat = vc2iNext.x
-	objNew.vc3Size = VehicleKit.measure(resRecipe)
-	objNew.aabbHull = VehicleKit.part(VehicleKit.STR_BODY + resRecipe.strBody, null).get_aabb()
-	objNew.aabbHull.position.y += resRecipe.fltLift
-	var mshBody: ArrayMesh = VehicleKit.mesh(resRecipe, matFar)
+	objNew.vc3Size = objCraft.vc3Size
+	objNew.aabbHull = objCraft.aabbHull
+	objNew.aabbHull.position.y += objCraft.fltLift
+	var mshBody: ArrayMesh = objCraft.mesh(matFar)
 	for vc3P: Vector3 in mshBody.get_faces():
 		if vc3P.x > objNew.vc3Tip.x:
 			objNew.vc3Tip = vc3P
-	objNew.mmsAll = _add_copies("%s%d" % [resRecipe.strBody.to_pascal_case(), vc2iNext.y], VehicleKit.joined([mshBody, _lamps(objNew, matFar)]), INT_MOST)
+	objNew.mmsAll = _add_copies("%s%d" % [objCraft.strHull.to_pascal_case(), vc2iNext.y], OwnMeshes.joined([mshBody, _lamps(objNew, matFar)]), INT_MOST)
 	arrDesigns.append(objNew)
 	return true
 
@@ -147,7 +147,7 @@ func _lamps(objDesign: Design, matFar: ShaderMaterial) -> ArrayMesh:
 	FarLook.add_lamp(objTool, objDesign.vc3Tip, fltSize, AirDraw.COL_RIGHT)
 	for fltSide: float in [-1.0, 1.0]:
 		FarLook.add_lamp(objTool, Vector3(fltSide * aabbHull.size.x * 0.22, vc3Mid.y - aabbHull.size.y * 0.2, aabbHull.position.z - 0.3), fltSize * 1.2, COL_WHITE)
-		FarLook.add_lamp(objTool, Vector3(0.0, vc3Mid.y + fltSide * (aabbHull.size.y * 0.5 + 0.3), vc3Mid.z + aabbHull.size.z * 0.1), fltSize * 1.5, TrafficModels.COL_TAIL, true)
+		FarLook.add_lamp(objTool, Vector3(0.0, vc3Mid.y + fltSide * (aabbHull.size.y * 0.5 + 0.3), vc3Mid.z + aabbHull.size.z * 0.1), fltSize * 1.5, Shapes.COL_TAIL, true)
 	if objDesign.intWhat == AirportPlan.Kind.SHIP:
 		# Along both sides of the load, so its shape can be read from kilometres away at night, and over the bridge.
 		for intI: int in range(6):
@@ -192,12 +192,12 @@ func _loader() -> ArrayMesh:
 	var objTool: SurfaceTool = SurfaceTool.new()
 	objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	objTool.set_smooth_group(-1)
-	KitParts.box(objTool, Vector3(0.0, 0.85, 0.0), Vector3(2.6, 0.5, 7.2), Color(0.62, 0.42, 0.05))
+	Shapes.box(objTool, Vector3(0.0, 0.85, 0.0), Vector3(2.6, 0.5, 7.2), Color(0.62, 0.42, 0.05))
 	for fltEnd: float in [-1.0, 1.0]:
-		KitParts.box(objTool, Vector3(0.0, 0.85, fltEnd * 3.62), Vector3(2.62, 0.16, 0.06), COL_WHITE, TrafficModels.Part.UNDERGLOW)
-		KitParts.box(objTool, Vector3(1.1, 1.35, fltEnd * 3.35), Vector3(0.2, 0.6, 0.2), TrafficModels.COL_AMBER, TrafficModels.Part.UNDERGLOW)
+		Shapes.box(objTool, Vector3(0.0, 0.85, fltEnd * 3.62), Vector3(2.62, 0.16, 0.06), COL_WHITE, Shapes.Part.UNDERGLOW)
+		Shapes.box(objTool, Vector3(1.1, 1.35, fltEnd * 3.35), Vector3(0.2, 0.6, 0.2), Shapes.COL_AMBER, Shapes.Part.UNDERGLOW)
 		for fltZ: float in [0.9, 2.5]:
-			KitParts.bar(objTool, Vector3(-1.2, 0.42, fltEnd * fltZ), Vector3(1.2, 0.42, fltEnd * fltZ), 0.82, TrafficModels.COL_TYRE)
+			Shapes.bar(objTool, Vector3(-1.2, 0.42, fltEnd * fltZ), Vector3(1.2, 0.42, fltEnd * fltZ), 0.82, Shapes.COL_TYRE)
 	return _made(objTool)
 
 
@@ -205,10 +205,10 @@ func _box() -> ArrayMesh:
 	var objTool: SurfaceTool = SurfaceTool.new()
 	objTool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	objTool.set_smooth_group(-1)
-	KitParts.box(objTool, Vector3(0.0, VC3_BOX.y * 0.5, 0.0), VC3_BOX, Color.WHITE, TrafficModels.Part.PAINT)
+	Shapes.box(objTool, Vector3(0.0, VC3_BOX.y * 0.5, 0.0), VC3_BOX, Color.WHITE, Shapes.Part.PAINT)
 	for fltSide: float in [-1.0, 1.0]:
 		for intI: int in range(9):
-			KitParts.box(objTool, Vector3(fltSide * VC3_BOX.x * 0.5, VC3_BOX.y * 0.5, (float(intI) - 4.0) * 0.68), Vector3(0.1, VC3_BOX.y - 0.3, 0.22), Color(0.8, 0.8, 0.8), TrafficModels.Part.PAINT)
+			Shapes.box(objTool, Vector3(fltSide * VC3_BOX.x * 0.5, VC3_BOX.y * 0.5, (float(intI) - 4.0) * 0.68), Vector3(0.1, VC3_BOX.y - 0.3, 0.22), Color(0.8, 0.8, 0.8), Shapes.Part.PAINT)
 	return _made(objTool)
 
 

@@ -55,7 +55,7 @@ static func moving(objTouch: KinematicCollision3D) -> Vector3:
 
 
 static func is_traffic(objCollider: Object) -> bool:
-	return objCollider is AnimatableBody3D and (objCollider as AnimatableBody3D).collision_layer & TrafficDraw.INT_LAYER != 0
+	return objCollider is AnimatableBody3D and (objCollider as AnimatableBody3D).collision_layer & CarLook.INT_LAYER != 0
 
 
 static func level(vc3Any: Vector3) -> Vector3:

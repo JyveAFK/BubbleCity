@@ -16,7 +16,7 @@ const STR_WORLD_SCENE: String = "res://game/world.tscn"
 ## Milliseconds of each frame for loading the world behind the menu, and once Start is pressed.
 const INT_LOAD_MS: int = 4
 const INT_LOAD_MS_STARTING: int = 30
-const STR_PLAYER_SCRIPT: String = "res://game/player/city_player.gd"
+const STR_PLAYER_SCRIPT: String = "res://game/courier/city_player.gd"
 
 ## Height of the camera's circle and its radius, metres.
 @export var fltCameraHeight: float = 45.0

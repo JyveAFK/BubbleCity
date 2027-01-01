@@ -2,7 +2,7 @@ class_name CityWeather
 extends Node
 ## The night's weather (WeatherSettings): what falls, how hard it rains now, and how wet the roads
 ## are. It rolls a night's plan when the world starts, follows it as NightClock goes, and hands the
-## wet to the road's material (CityChunk.set_wet). CityRain draws the rain; the haze is World's.
+## wet to the road's material (CityChunk.set_wet). CityRain draws the rain; the haze is CityWorld's.
 ## The title screen can fix one kind for the whole session instead (GameSettings.intWeather).
 ##
 ## For the game: rain() is 0 (dry) to 1 (a full downpour), wet() how far the puddles have grown.

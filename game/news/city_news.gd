@@ -1,9 +1,9 @@
 class_name CityNews
-extends Node
+extends StreetEvents
 ## The news: once or twice a night something happens in the city (a late match, a jam, a closed bridge...),
 ## announced a little before it starts. This node plans the night, finds each event its place
 ## (NewsPlace, on a worker thread) and starts and ends them. It changes nothing itself: the traffic, the
-## orders and the garages ask it for their numbers, and the routes read NewsRoads.
+## orders and the garages ask it for their numbers, and the routes read RoadState.
 ##
 ## The kinds, how often they come and what they do are the missions that are news (MissionLibrary, NewsKind); the
 ## rest of the numbers are in game/news/news_settings.tres (NewsSettings). A night's events come from the night's seed, so a saved game has the same ones. Only a full
@@ -76,7 +76,7 @@ func setup(resNewSettings: NewsSettings, objLayoutIn: CityLayout, nodOriginIn: C
 	nodPlayer = nodPlayerIn
 	nodHome = nodHomeIn
 	nodClock = nodClockIn
-	NewsRoads.set_current(NewsRoads.new())
+	RoadState.set_current(RoadState.new())
 	var nodBarriers: NewsBarriers = NewsBarriers.new()
 	nodBarriers.name = "Barriers"
 	add_child(nodBarriers)
@@ -304,7 +304,7 @@ func stop(objEvent: NewsEvent) -> void:
 
 ## New closed and jammed roads for the routes and the traffic.
 func _tell_roads() -> void:
-	var objRoads: NewsRoads = NewsRoads.new()
+	var objRoads: RoadState = RoadState.new()
 	objRoads.fltJamCost = resSettings.fltJamCost
 	objRoads.fltFloodSpeed = resSettings.fltFloodTraffic
 	for objEvent: NewsEvent in going_on():
@@ -317,7 +317,7 @@ func _tell_roads() -> void:
 			objRoads.arrDark.append(objEvent)
 		if objEvent.resKind.bolFlood:
 			objRoads.arrFloods.append(objEvent)
-	NewsRoads.set_current(objRoads)
+	RoadState.set_current(objRoads)
 
 
 ## Starts an event of this kind, whatever the time. It is announced first if its kind is, only not for long.
@@ -532,4 +532,34 @@ func _exit_tree() -> void:
 	if intTask >= 0:
 		WorkerThreadPool.wait_for_task_completion(intTask)
 		intTask = -1
-	NewsRoads.set_current(NewsRoads.new())
+	RoadState.set_current(RoadState.new())
+
+
+# ---------------------------------------------------------------- the rest of what the traffic and the trains ask (StreetEvents)
+
+func race_band() -> String:
+	return resSettings.strRaceBand
+
+
+func check_seconds() -> float:
+	return resSettings.fltCheckSeconds
+
+
+func tell(strText: String, fltSeconds: float) -> void:
+	nodPlayer.say(strText, fltSeconds)
+
+
+func jam_cars() -> int:
+	return resSettings.intJamCars
+
+
+func jam_reach() -> float:
+	return resSettings.fltJamReach
+
+
+func jam_goes() -> Vector2:
+	return resSettings.vc2JamGoes
+
+
+func jam_wide() -> float:
+	return resSettings.fltJamWide

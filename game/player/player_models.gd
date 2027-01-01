@@ -24,15 +24,15 @@ const COL_HEADLIGHT: Color = Color(1.0, 0.95, 0.82)
 const COL_TAIL: Color = Color(1.0, 0.08, 0.05)
 const COL_GLOW: Color = Color(0.2, 0.85, 1.0)
 const COL_BAND: Color = Color(0.85, 0.88, 0.92)
-## In the order of CityPlayer.DIC_STRIPED: which of TrafficModels.ARR_STRIPED it is painted.
+## In the order of Rides.DIC_STRIPED: which of CarLook.ARR_STRIPED it is painted.
 const ARR_STRIPED_PAINT: Array[int] = [2, 0, 0, 1]
 
 
-## By CityPlayer.Mode, painted from your texture sheet if there is one.
+## By Rides.Mode, painted from your texture sheet if there is one.
 static func make(intMode: int) -> Node3D:
 	var nodOut: Node3D = _made(intMode)
-	if intMode != CityPlayer.Mode.FOOT:
-		SheetVehicles.dress_model(nodOut)
+	if intMode != Rides.Mode.FOOT:
+		SheetVehicles.dress_model(nodOut, is_paint)
 	return nodOut
 
 
@@ -46,21 +46,21 @@ static func is_paint(colIn: Color) -> bool:
 
 static func _made(intMode: int) -> Node3D:
 	match intMode:
-		CityPlayer.Mode.FOOT:
+		Rides.Mode.FOOT:
 			return person()
-		CityPlayer.Mode.BICYCLE:
+		Rides.Mode.BICYCLE:
 			return bicycle()
-		CityPlayer.Mode.HOVERBIKE:
+		Rides.Mode.HOVERBIKE:
 			return hoverbike()
-		CityPlayer.Mode.JETSKI:
+		Rides.Mode.JETSKI:
 			return jetski()
-		CityPlayer.Mode.MICROLIGHT:
+		Rides.Mode.MICROLIGHT:
 			return microlight()
 	if PlayerVehicles.has(intMode):
-		var nodRoot: Node3D = from_recipe(PlayerVehicles.recipe(intMode), TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size())
-		nodRoot.name = CityPlayer.title_of(intMode).to_pascal_case()
+		var nodRoot: Node3D = from_recipe(PlayerVehicles.recipe(intMode), CarLook.ARR_PAINT.size() + CarLook.ARR_LOUD.size())
+		nodRoot.name = Rides.title_of(intMode).to_pascal_case()
 		return nodRoot
-	return striped(intMode) if CityPlayer.DIC_STRIPED.has(intMode) else car()
+	return striped(intMode) if Rides.DIC_STRIPED.has(intMode) else car()
 
 
 static func person() -> Node3D:
@@ -161,9 +161,9 @@ static func car() -> Node3D:
 
 ## The coupe, the wedge and the vans, from the vehicle kit (VehicleKit), with wheels that turn and the pizza sign on the roof.
 static func striped(intMode: int) -> Node3D:
-	var intPaint: int = TrafficModels.ARR_PAINT.size() + TrafficModels.ARR_LOUD.size() + ARR_STRIPED_PAINT[CityPlayer.DIC_STRIPED.keys().find(intMode)]
-	var nodRoot: Node3D = from_recipe(TrafficModels.recipe(CityPlayer.DIC_STRIPED[intMode]), intPaint)
-	nodRoot.name = CityPlayer.title_of(intMode).to_pascal_case()
+	var intPaint: int = CarLook.ARR_PAINT.size() + CarLook.ARR_LOUD.size() + ARR_STRIPED_PAINT[Rides.DIC_STRIPED.keys().find(intMode)]
+	var nodRoot: Node3D = from_recipe(TrafficModels.recipe(Rides.DIC_STRIPED[intMode]), intPaint)
+	nodRoot.name = Rides.title_of(intMode).to_pascal_case()
 	fit_stripes(nodRoot, CarStripes.Kind.CLASSIC)
 	return nodRoot
 
@@ -173,7 +173,7 @@ static func striped(intMode: int) -> Node3D:
 ## The meshes are MultiMeshes of one, because that is how traffic.gdshader is told the paint and the stripes.
 ## intPaint: which of the traffic's paints, for one without its own.
 static func from_recipe(resRecipe: VehicleRecipe, intPaint: int) -> Node3D:
-	var matCar: ShaderMaterial = TrafficDraw.make_car_material()
+	var matCar: ShaderMaterial = CarLook.make_car_material()
 	var dicMounts: Dictionary[String, Transform3D] = VehicleKit.mounts(resRecipe.strBody)
 	var vc3Lift: Vector3 = Vector3(0.0, resRecipe.fltLift, 0.0)
 	var nodRoot: Node3D = Node3D.new()
@@ -231,7 +231,7 @@ static func _kit_propellers(nodParent: Node3D, resRecipe: VehicleRecipe, matCar:
 		nodPropeller.name = "Propeller"
 		nodPropeller.transform = Transform3D(Basis(trnAt.basis.get_rotation_quaternion()), trnAt.origin)
 		nodParent.add_child(nodPropeller)
-		var mshBlades: ArrayMesh = VehicleKit.moved(arrPiece[1], nodPropeller.transform.affine_inverse() * trnAt)
+		var mshBlades: ArrayMesh = OwnMeshes.moved(arrPiece[1], nodPropeller.transform.affine_inverse() * trnAt)
 		_kit_mesh(nodPropeller, "Blades", mshBlades, intPaint)
 		_blur(nodPropeller, mshBlades.get_aabb().size.x * 0.505)
 
@@ -241,7 +241,7 @@ static func _kit_mesh(nodParent: Node3D, strName: String, mshOf: ArrayMesh, intP
 		return
 	var nodMesh: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	nodMesh.name = strName
-	nodMesh.multimesh = TrafficDraw.make_copies(mshOf, 1)
+	nodMesh.multimesh = CarLook.make_copies(mshOf, 1)
 	nodMesh.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
 	nodMesh.set_meta("paint", intPaint)
 	nodParent.add_child(nodMesh)
@@ -251,8 +251,8 @@ static func _kit_mesh(nodParent: Node3D, strName: String, mshOf: ArrayMesh, intP
 static func paint_of(intMode: int) -> Color:
 	if PlayerVehicles.has(intMode):
 		var resRecipe: VehicleRecipe = PlayerVehicles.recipe(intMode)
-		return resRecipe.colPaint if resRecipe.bolOwnPaint else TrafficModels.ARR_STRIPED[0] # As make() paints it.
-	return TrafficModels.ARR_STRIPED[ARR_STRIPED_PAINT[CityPlayer.DIC_STRIPED.keys().find(intMode)]]
+		return resRecipe.colPaint if resRecipe.bolOwnPaint else CarLook.ARR_STRIPED[0] # As make() paints it.
+	return CarLook.ARR_STRIPED[ARR_STRIPED_PAINT[Rides.DIC_STRIPED.keys().find(intMode)]]
 
 
 ## Changes the stripes (CarStripes.Kind) on one of those. Your own models keep their looks.
@@ -324,56 +324,55 @@ static func microlight() -> Node3D:
 	return nodRoot
 
 
-## Makes a placeholder's pizza box ("Delivery") look like the one fitted: its height, and bands round an
+## Makes a placeholder's pizza box ("Delivery") look like the one fitted: its height, as a multiple of its own, and bands round an
 ## insulated one. The car has none to show, and your own models keep theirs.
-static func fit_box(nodModel: Node3D, resBox: PizzaBox) -> void:
+static func fit_box(nodModel: Node3D, fltTall: float, bolBands: bool) -> void:
 	var nodBox: MeshInstance3D = nodModel.find_child("Delivery", true, false) as MeshInstance3D
 	if nodBox == null or not nodBox.mesh is BoxMesh:
 		return
 	var vc3Size: Vector3 = (nodBox.mesh as BoxMesh).size
 	if not nodBox.has_meta("height"):
 		nodBox.set_meta("height", nodBox.position.y)
-	nodBox.scale = Vector3(1.0, resBox.fltTall, 1.0)
+	nodBox.scale = Vector3(1.0, fltTall, 1.0)
 	# It grows upwards.
-	nodBox.position.y = float(nodBox.get_meta("height")) + vc3Size.y * (resBox.fltTall - 1.0) * 0.5
-	if resBox.bolBands and nodBox.find_children("Band*", "", false, false).is_empty():
+	nodBox.position.y = float(nodBox.get_meta("height")) + vc3Size.y * (fltTall - 1.0) * 0.5
+	if bolBands and nodBox.find_children("Band*", "", false, false).is_empty():
 		for fltUp: float in [-0.25, 0.25]:
 			_box(nodBox, "Band", Vector3(0.0, fltUp * vc3Size.y, 0.0), Vector3(vc3Size.x + 0.02, vc3Size.y * 0.16, vc3Size.z + 0.02), COL_BAND, 0.6)
 	for nodBand: Node in nodBox.find_children("Band*", "", false, false):
-		(nodBand as MeshInstance3D).visible = resBox.bolBands
+		(nodBand as MeshInstance3D).visible = bolBands
 
 
-## Paints a placeholder from a mission (MissionRunner) in a faction's colours and pattern, or back in its own (-1).
-static func fit_livery(nodModel: Node3D, intFaction: int) -> void:
+## Dresses a placeholder in somebody's colours and pattern, or puts it back in its own (null).
+static func fit_livery(nodModel: Node3D, matLivery: Material) -> void:
 	for strPart: String in ["Hull", "Nose", "Hood", "Deck", "BowL", "BowR"]:
 		for nodEach: Node in nodModel.find_children(strPart, "MeshInstance3D", true, false):
 			if (nodEach as MeshInstance3D).mesh is BoxMesh:
-				(nodEach as MeshInstance3D).material_override = TrinketLooks.cloth(intFaction) if intFaction >= 0 else null
+				(nodEach as MeshInstance3D).material_override = matLivery
 
 
-## The same for one made from the vehicle kit (PlayerVehicles): its body is made again in the faction's paint, with its stripes over it.
-static func fit_paint(nodModel: Node3D, intMode: int, intFaction: int) -> void:
+## The same for one made from the vehicle kit (PlayerVehicles): its body is made again as resPainted (painted()) has it, with the stripes
+## over it. intWhose: a number for whose colours they are, so that nothing is done twice. -1: its own.
+static func fit_paint(nodModel: Node3D, resPainted: VehicleRecipe, intWhose: int) -> void:
 	var nodBody: MultiMeshInstance3D = nodModel.get_node_or_null("Body") as MultiMeshInstance3D
-	if nodBody == null or not nodBody.has_meta("paint") or int(nodBody.get_meta("faction", -1)) == intFaction:
+	if nodBody == null or not nodBody.has_meta("paint") or int(nodBody.get_meta("whose", -1)) == intWhose:
 		return
-	nodBody.set_meta("faction", intFaction)
-	var resPainted: VehicleRecipe = painted(intMode, intFaction)
-	nodBody.multimesh.mesh = VehicleKit.body(resPainted, TrafficDraw.make_car_material())
+	nodBody.set_meta("whose", intWhose)
+	nodBody.multimesh.mesh = VehicleKit.body(resPainted, CarLook.make_car_material())
 	fit_stripes(nodModel, maxi(resPainted.intStripes, CarStripes.Kind.NONE))
 
 
-## The recipe of one of PlayerVehicles in the paint and stripes of a faction (CityFactions.Faction), or as it comes for -1 and for the
-## faction whose stripes it was made with.
-static func painted(intMode: int, intFaction: int) -> VehicleRecipe:
+## The recipe of one of PlayerVehicles in other paint and stripes (CarStripes.Kind), or as it comes if those are the stripes it was made with.
+static func painted(intMode: int, colPaint: Color, colSecond: Color, intStripes: int) -> VehicleRecipe:
 	var resOut: VehicleRecipe = PlayerVehicles.recipe(intMode)
-	if intFaction < 0 or resOut.intStripes == CarStripes.of_faction(intFaction):
+	if resOut.intStripes == intStripes:
 		return resOut
 	resOut = resOut.copy()
 	resOut.bolOwnPaint = true
-	resOut.colPaint = TrinketLooks.ARR_CLOTH[intFaction]
+	resOut.colPaint = colPaint
 	resOut.bolOwnSecond = true
-	resOut.colSecond = TrinketLooks.ARR_THREAD[intFaction]
-	resOut.intStripes = CarStripes.of_faction(intFaction)
+	resOut.colSecond = colSecond
+	resOut.intStripes = intStripes
 	return resOut
 
 

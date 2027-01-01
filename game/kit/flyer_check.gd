@@ -128,7 +128,7 @@ static func _check_blades(resRecipe: VehicleRecipe, arrPieces: Array[Array], pck
 			if intJ == intI or strOther.begins_with("arm") or strOther.begins_with("antenna") or _starts(strOther, STR_BLADES):
 				continue
 			if not dicSolid.has(intJ):
-				dicSolid[intJ] = VehicleKit.moved(arrPieces[intJ][1], arrPieces[intJ][2]).generate_triangle_mesh()
+				dicSolid[intJ] = OwnMeshes.moved(arrPieces[intJ][1], arrPieces[intJ][2]).generate_triangle_mesh()
 			var bolHit: bool = false
 			for intK: int in range(arrRim.size()):
 				var vc3Rim: Vector3 = arrRim[intK]

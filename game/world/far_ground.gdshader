@@ -3,7 +3,7 @@ shader_type spatial;
 // its true height beyond them, and open close round the camera so the subway's stairs and the
 // drains are never cut through.
 
-#include "res://game/world/colour.gdshaderinc"
+#include "res://game/shared/colour.gdshaderinc"
 #include "res://game/world/far_ground.gdshaderinc"
 
 varying float away;
