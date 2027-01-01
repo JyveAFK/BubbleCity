@@ -1475,9 +1475,12 @@ where, on the buildings the city already has; new building shapes come later.
 
 ### One sheet for the buildings and your own models (as built, 2026-12-31)
 
-- With a texture sheet in `user_models/shared_sheet/`, all buildings and the models that ask for it share one material
-  (`SharedSheet`, `building_sheet.gdshader`). A district's stone, metal and struts are then one surface (`CityChunk._join`). Without it, the
+- All buildings and the models that ask for it share one material, painted from one texture sheet
+  (`SharedSheet`, `building_sheet.gdshader`). A district's stone, metal and struts are then one surface (`CityChunk._join`). With the option off, the
   three materials above are used.
+- **The game's own sheet** (Jyve, 2027-01-01) is the default, so the game needs nothing installed: `game/world/materials/default_sheet/`, about 0.1 MB, drawn from
+  numbers by `tools/make_default_sheet.gd` in the same layout as Jyve's. Jyve's sheet can't be in the repo; it goes in `user_models/shared_sheet/` and is then picked in
+  Options. Only the pictures in the material change, never the material.
 - **Measured** (seed 1, dusk, downtown, 180 m up, all four ways): 465 to 488 draw calls in view become 376 to 399, and 302 to 405 for shadows become 240 to 308.
   One material by itself saves nothing: each mesh is a draw call of its own, whatever its material.
 - **Repeating**: an area repeated inside one picture shows its neighbours at the edges from afar (its smaller copies mix them), so the
@@ -1491,7 +1494,7 @@ where, on the buildings the city already has; new building shapes come later.
 - **The game's own vehicles** (2026-12-31, `SheetVehicles`): `traffic.gdshader` with `VEHICLE_SHEET` defined, so paints, stripes, lamps, wheels and blades are the same
   code. It lays the same area layers on by the vehicle's own sides, in metres, from where each point was before wheels and blades turn, so the meshes need no
   UVs. Glass and tyres are known by their colour. `FarLook` adds its haze on top. It is a second material beside the buildings', and saves no draw calls:
-  each kind of vehicle is a mesh of its own. Without the sheet the plain shader is used, unchanged.
+  each kind of vehicle is a mesh of its own. With the sheets off the plain shader is used, unchanged.
 - **Windows** stay drawn by the shader: glass from one spot of the sheet, light from the columns of the glow map, each window at its own brightness.
 
 ### Peoples (as built, part 2b: elves, high elves, dark elves, the undead)

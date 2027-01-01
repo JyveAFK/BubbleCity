@@ -59,12 +59,15 @@ func _make_picture(nodColumn: VBoxContainer) -> void:
 		func(intIndex: int) -> void:
 			GameSettings.intReflections = intIndex
 			_changed()), FLT_LABEL))
-	if SharedSheet.is_there():
-		nodColumn.add_child(Ui.row("Building textures", Ui.options(GameSettings.STR_SHEET_NAMES, GameSettings.intSheet,
-			func(intIndex: int) -> void:
-				GameSettings.intSheet = intIndex
-				_changed()), FLT_LABEL))
-		nodColumn.add_child(Ui.soft("Between the two sets of maps it changes at once; off or on again from the next Start."))
+	var arrSheets: Array[int] = SharedSheet.choices()
+	var arrSheetNames: Array[String] = []
+	for intSheet: int in arrSheets:
+		arrSheetNames.append(GameSettings.STR_SHEET_NAMES[intSheet])
+	nodColumn.add_child(Ui.row("Building textures", Ui.options(arrSheetNames, arrSheets.find(SharedSheet.picked()),
+		func(intIndex: int) -> void:
+			GameSettings.intSheet = arrSheets[intIndex]
+			_changed()), FLT_LABEL))
+	nodColumn.add_child(Ui.soft("For vehicles too. A sheet of your own shows here once it is installed. Another sheet shows at once; off, or on again, from the next Start."))
 	var nodTraffic: OptionButton = Ui.options(GameSettings.STR_TRAFFIC_NAMES, GameSettings.intTraffic,
 		func(intIndex: int) -> void:
 			GameSettings.intTraffic = intIndex

@@ -321,8 +321,12 @@ uses vertex colours as albedo. The steam and the graveyards' mist can't be swapp
 
 ## One sheet for everything
 
-One texture sheet (an atlas) can paint all the buildings and any of your models with **one material**. Put the files here, in the project; git ignores
-the folder, so they never go to GitHub:
+One texture sheet (an atlas) paints all the buildings and any of your models with **one material**. The game comes with a plain one, in
+`game/world/materials/default_sheet/`: colour, glow, metallic and roughness, without a normal map. It is used unless you pick another, so nothing needs installing.
+It has the same kinds of thing in the same places as the sheet `sheet_layout.tres` was measured on, so models made for that one fit both.
+`tools/make_default_sheet.gd` draws it, all from numbers; change them there, or paint over the pictures.
+
+**A sheet of your own**: put the files here, in the project; git ignores the folder, so they never go to GitHub:
 
 | Folder | Files |
 | --- | --- |
@@ -332,12 +336,12 @@ the folder, so they never go to GitHub:
 
 - The names don't matter as long as each has one of these words in it: `colour`, `color`, `albedo` or `diffuse`; `emissive` or `glow`; `metallic`; `roughness`; `normal`.
 - Any size will do, and they needn't match. 4096 loads faster than 8K or 16K and looks the same, as 4096 is the most that is used.
-- **Options, Picture, Building textures** picks between your own maps, the clean ones, and off. The row is only there when the colour map is. The
-  windows' glass always has the metal and roughness of your own maps, if they are there.
-- Without the files, or with it off, the buildings look as they did before.
+- Then pick it in **Options, Picture, Building textures**. Yours is listed once it is installed, with your own maps and with the clean ones, beside the game's own
+  sheet and off. With your sheet, the windows' glass always has the metal and roughness of your own maps, if they are there.
+- If the files are gone again, the game's own sheet is used. Off is the plain look from before there were sheets.
 
 **Your models**: name the material `Shared Sheet` in Blender, with the UVs on the sheet as usual. The game swaps it for the shared one, glow and all.
-Other materials stay as they are, and so does this one when there is no sheet, or it is off.
+Other materials stay as they are, and so does this one when the sheets are off.
 
 **Paint on your vehicles**: on a vehicle, the red and yellow panels take the vehicle's paint. Only the panel's own colour changes, as light or dark as it was, so
 its gaps, rivets and vents keep theirs, and so does everything on other parts of the sheet: windows, tyres, lights, bare metal, signs. Lay the bodywork's UVs on a
