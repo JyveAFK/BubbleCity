@@ -20,6 +20,9 @@ enum Kind { VILLAGE, STATION, GATE, CITY }
 ## A road is as wide as the villages' lanes, a farm track narrower, metres.
 const FLT_WIDTH: float = CityVillages.FLT_LANE_WIDTH
 const FLT_TRACK_WIDTH: float = 3.6
+## The roads are this wide out in the desert, widening over so many of their points to each side of where it begins.
+const FLT_DESERT_WIDTH: float = 8.5
+const INT_WIDEN: int = 5
 ## The farthest apart two villages, or a village and a station, gate or city edge, may be to be joined, metres.
 const FLT_FAR_VILLAGE: float = 4600.0
 const FLT_FAR_PORT: float = 5000.0
@@ -78,9 +81,37 @@ class Way:
 	var bolTrack: bool = false
 	## A track that ends at another farm, not at a road.
 	var bolToFarm: bool = false
+	## How wide each piece is (piece i from point i to i + 1), metres.
+	var pckWide: PackedFloat32Array = PackedFloat32Array()
 
-	func finish() -> void:
+	func finish(objRegion: CityRegion) -> void:
 		rctBox = CityHighwayStreets.box(pckLine)
+		pckWide.resize(pckLine.size() - 1)
+		pckWide.fill(FLT_TRACK_WIDTH if bolTrack else FLT_WIDTH)
+		if bolTrack:
+			return
+		var pckDesert: PackedInt32Array = PackedInt32Array()
+		for vc2P: Vector2 in pckLine:
+			pckDesert.append(1 if CityDesert.is_desert(objRegion, fltBaseX + vc2P.x, fltBaseZ + vc2P.y) else 0)
+		for intI: int in range(pckWide.size()):
+			var intFrom: int = maxi(intI + 1 - INT_WIDEN, 0)
+			var intTo: int = mini(intI + 1 + INT_WIDEN, pckLine.size())
+			var intDry: int = 0
+			for intK: int in range(intFrom, intTo):
+				intDry += pckDesert[intK]
+			pckWide[intI] = lerpf(FLT_WIDTH, FLT_DESERT_WIDTH, float(intDry) / float(intTo - intFrom))
+
+	## How wide it is where it is nearest to a spot, metres.
+	func width_near(fltX: float, fltZ: float) -> float:
+		var vc2At: Vector2 = Vector2(fltX - fltBaseX, fltZ - fltBaseZ)
+		var fltBest: float = INF
+		var fltOut: float = FLT_WIDTH
+		for intI: int in range(pckWide.size()):
+			var fltFar: float = CityGeom.closest_on_segment(vc2At, pckLine[intI], pckLine[intI + 1]).distance_to(vc2At)
+			if fltFar < fltBest:
+				fltBest = fltFar
+				fltOut = pckWide[intI]
+		return fltOut
 
 	func reaches(fltX0: float, fltZ0: float, fltX1: float, fltZ1: float, fltMargin: float) -> bool:
 		return rctBox.grow(fltMargin).intersects(Rect2(fltX0 - fltBaseX, fltZ0 - fltBaseZ, fltX1 - fltX0, fltZ1 - fltZ0))
@@ -563,7 +594,7 @@ func _smooth_way(objA: Stop, objB: Stop, strKey: String, vc2Foot0: Vector2, pckM
 			objWay.fltBaseX = objA.fltX
 			objWay.fltBaseZ = objA.fltZ
 			objWay.pckLine = pckTry
-			objWay.finish()
+			objWay.finish(objLayout.objRegion)
 			return objWay
 	return null
 
@@ -735,7 +766,7 @@ func _make_track(vc2iSquare: Vector2i, vc3Farm: Vector3) -> Way:
 		var vc3On: Vector3 = objWay.nearest(vc3Farm.x, vc3Farm.y)
 		if vc3On.z <= FLT_FAR_TRACK:
 			# Up to the road's side, under its edge.
-			var vc2Back: Vector2 = Vector2(vc3Farm.x - objWay.fltBaseX - vc3On.x, vc3Farm.y - objWay.fltBaseZ - vc3On.y).normalized() * (FLT_WIDTH * 0.5 - 0.6)
+			var vc2Back: Vector2 = Vector2(vc3Farm.x - objWay.fltBaseX - vc3On.x, vc3Farm.y - objWay.fltBaseZ - vc3On.y).normalized() * (objWay.width_near(vc3Farm.x, vc3Farm.y) * 0.5 - 0.6)
 			arrTo.append([vc3On.z, objWay.fltBaseX + vc3On.x + vc2Back.x, objWay.fltBaseZ + vc3On.y + vc2Back.y])
 	for objPort: Stop in _ports_in(vc3Farm.x - FLT_FAR_TRACK, vc3Farm.y - FLT_FAR_TRACK, vc3Farm.x + FLT_FAR_TRACK, vc3Farm.y + FLT_FAR_TRACK):
 		var arrExit: Array = objPort.arrExits[0]
@@ -782,7 +813,7 @@ func _make_track(vc2iSquare: Vector2i, vc3Farm: Vector3) -> Way:
 			objWay.fltBaseX = vc3Farm.x
 			objWay.fltBaseZ = vc3Farm.y
 			objWay.pckLine = pckLine
-			objWay.finish()
+			objWay.finish(objLayout.objRegion)
 			return objWay
 	return null
 
