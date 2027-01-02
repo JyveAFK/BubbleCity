@@ -1946,7 +1946,7 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
 
 - **One line per city**: a large port on the mainland and a dock on one big island that no bridge or highway reaches, with two boats going back and forth. It is found from the seed
   alone, so it is always in the same place, and only once, on a worker thread (3 to 8 seconds).
-- **Where**: the first port is at least 1 km from the start, and the crossing 600 m to 4.2 km long. Seattle and Lake and islands have one in every seed tried, Sea with lakes in
+- **Where**: the first port is at least 1 km from the start (1.6 to 5.6 km in the seeds tried), and the crossing some 500 m to 4 km long. Seattle and Lake and islands have one in every seed tried, Sea with lakes in
   about half. None in Endless and Inland (no sea), in Miami, whose keys are all bridged, or behind the giant sea wall.
 - **The way** keeps clear of land, bridges and piers; other piers and boat ramps are left out where they would be in it. The two boats keep to their own side.
 - **Timetable** (`TransitLine`): 45 km/h, up to 72 km/h on a long crossing so that none takes much over three minutes, and 69 seconds at each end. The ramp takes 4 seconds to open and goes up
