@@ -7,6 +7,9 @@ extends RefCounted
 ## Leg i goes from stop i to stop i + 1, the last one back to stop 0. So to and fro is two legs, and a round is as many
 ## as it has stops. The craft are spread evenly over the timetable, so two on a to and fro line are always at, or on the
 ## way to, opposite ends.
+##
+## A craft never turns round at a stop: it comes in with the one end and leaves with the other, so it goes bow first and
+## stern first by turns (Spot.bolBowFirst), also from one round to the next.
 
 
 ## From one stop to the next.
@@ -15,8 +18,15 @@ class Leg:
 	## World metres (x, z), and how far along each point is.
 	var pckPoints: PackedVector2Array = PackedVector2Array()
 	var pckAlong: PackedFloat32Array = PackedFloat32Array()
-	## The craft goes this way stern first: one that never turns round at a stop.
-	var bolBackwards: bool = false
+
+	func set_points(pckPointsIn: PackedVector2Array) -> void:
+		pckPoints = pckPointsIn
+		pckAlong.clear()
+		var fltAlong: float = 0.0
+		for intI: int in range(pckPoints.size()):
+			if intI > 0:
+				fltAlong += pckPoints[intI - 1].distance_to(pckPoints[intI])
+			pckAlong.append(fltAlong)
 
 	func length() -> float:
 		return pckAlong[pckAlong.size() - 1]
@@ -39,6 +49,8 @@ class Spot:
 	var vc2At: Vector2
 	## Where its bow points.
 	var vc2Bow: Vector2
+	## It goes, or will leave, bow first: the stop it is at is at its stern.
+	var bolBowFirst: bool = true
 	## At a stop (intStop), or on its way from there to the next.
 	var bolStopped: bool = true
 	var intStop: int = 0
@@ -59,15 +71,9 @@ var fltStay: float = 60.0
 
 
 ## Adds a leg along these points. The line must have its speed by now.
-func add_leg(pckPoints: PackedVector2Array, bolBackwards: bool) -> void:
+func add_leg(pckPoints: PackedVector2Array) -> void:
 	var objLeg: Leg = Leg.new()
-	objLeg.pckPoints = pckPoints
-	objLeg.bolBackwards = bolBackwards
-	var fltAlong: float = 0.0
-	for intI: int in range(pckPoints.size()):
-		if intI > 0:
-			fltAlong += pckPoints[intI - 1].distance_to(pckPoints[intI])
-		objLeg.pckAlong.append(fltAlong)
+	objLeg.set_points(pckPoints)
 	arrLegs.append(objLeg)
 
 
@@ -101,7 +107,8 @@ func period() -> float:
 
 ## Where craft intWhich is at fltClock seconds on the line's clock.
 func at(intWhich: int, fltClock: float) -> Spot:
-	var fltTime: float = fposmod(fltClock + period() * float(intWhich) / float(intCraft), period())
+	var fltRounds: float = fltClock / period() + float(intWhich) / float(intCraft)
+	var fltTime: float = (fltRounds - floorf(fltRounds)) * period()
 	var objSpot: Spot = Spot.new()
 	for intLeg: int in range(arrLegs.size()):
 		var objLeg: Leg = arrLegs[intLeg]
@@ -110,12 +117,13 @@ func at(intWhich: int, fltClock: float) -> Spot:
 			fltTime -= fltStay + fltGo
 			continue
 		objSpot.intStop = intLeg
+		objSpot.bolBowFirst = posmod(floori(fltRounds) * arrLegs.size() + intLeg, 2) == 0
 		objSpot.bolStopped = fltTime < fltStay
 		objSpot.fltSince = fltTime if objSpot.bolStopped else fltTime - fltStay
 		objSpot.fltLeft = fltStay - fltTime if objSpot.bolStopped else fltStay + fltGo - fltTime
 		var pckAt: PackedVector2Array = objLeg.at(0.0 if objSpot.bolStopped else _along(intLeg, objSpot.fltSince))
 		objSpot.vc2At = pckAt[0]
-		objSpot.vc2Bow = -pckAt[1] if objLeg.bolBackwards else pckAt[1]
+		objSpot.vc2Bow = pckAt[1] if objSpot.bolBowFirst else -pckAt[1]
 		break
 	return objSpot
 

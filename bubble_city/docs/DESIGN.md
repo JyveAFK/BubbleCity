@@ -791,7 +791,7 @@ layout be tuned quickly without starting the game.
 - **The sewer as a bike and foot shortcut**, which gives a real reason to leave the car.
 - **Awkward deliveries**: doors that face only an alley or sit up stairs reward the bike,
   hoverbike or walking over the car.
-- **More ferries, later** (the first is built: "The car ferry"): ferry lines from the waterfront terminals to
+- **More ferries, later** (two are built: "The car ferry" and "The island ferry"): ferry lines from the waterfront terminals to
   islands and across lakes, on a clock timetable like the subway, carrying the player and a
   car or bike, so islands the bridges don't reach are still part of the city.
 - **Later**: elevated roads or a monorail on pillars over the diagonals; rooftop routes for
@@ -1953,4 +1953,20 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
   5 seconds before the boat leaves, with the horn 10 seconds before that. The clock is the game's own: it stops with the game.
 - **On board**: a vehicle is held where it stands while the ramp is up, and you can get out, walk the deck and climb to the roof. What is parked rides along. The clock waits if you are on
   the ramp as it goes up; a vehicle left there is moved further in.
-- **The same timetable** is meant to serve lines with more stops and other craft; only the shuttle of two stops is built.
+- **The same timetable** serves lines with more stops (the island ferry, below), and is meant for other craft too.
+
+### The island ferry as built (Jyve, 2027-01-02)
+
+- **One round per city**, apart from the car ferry: a small pier on the mainland, then 4 islands that no bridge or highway reaches (3 where there are no 4 close enough), one after the other, and back to the
+  mainland. Two boats go round the same way. Seattle, Lake and islands and Sea with lakes had one in every seed tried (5 or 6 each); none in Endless, Inland and Miami. The pier is 1.4 to 4.2 km from the start.
+- **For people on foot and bikes**: a gate on each pier, 2.7 m wide, lets through the bicycle, hoverbike, motorbikes and the narrow jets. No car fits.
+- **Timetable**: 45 km/h. The ramp is down for 30 seconds at each stop. A whole round takes 9 to 17 minutes, so a boat comes every 4.5 to 9.
+- **On board** it is as on the car ferry. The boat docks by its bow and its stern in turn, with a ramp at each.
+- The two ferries' ways stay at least 90 m apart.
+
+### Boats far out (Jyve, 2027-01-02)
+
+- To look at only: they never dock and nobody gets on. Which boats there are comes from the game (`BoatFleet`), as with the craft in the air.
+- At most one for every square kilometre or so of open water, going round and round slowly, at least 170 m from land and 110 m from bridges and the ferries' ways. The same city always has the same ones.
+- They are seen as far as the city and its water are built (2.2 km from the ground), some 1 to 5 at a time in Seattle, Lake and islands and Sea with lakes, and none in some bays. Solid once you are close, so a
+  jetski can't go through them.
