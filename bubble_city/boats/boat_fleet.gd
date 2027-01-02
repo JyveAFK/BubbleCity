@@ -17,6 +17,12 @@ func mesh(_intDesign: int, _matBoat: Material) -> ArrayMesh:
 	return ArrayMesh.new()
 
 
+## Its hull alone, in the mesh's own frame, without what reaches out over the water or is towed: the foam goes along this. With no size, the
+## foam goes round the whole mesh.
+func hull(_intDesign: int) -> AABB:
+	return AABB()
+
+
 ## Boxes that are solid, in the mesh's own frame.
 func solid(_intDesign: int) -> Array[AABB]:
 	return []

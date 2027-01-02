@@ -24,7 +24,8 @@ class Design:
 	var mmsAll: MultiMesh
 	var intShown: int = 0
 	var fltLong: float = 10.0
-	var fltWide: float = 3.0
+	## From the small ferry's foam to this one's: as wide and long as its hull, and where that is.
+	var trnWash: Transform3D = Transform3D.IDENTITY
 	var arrSolid: Array[AABB] = []
 
 
@@ -73,7 +74,7 @@ func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Camera
 		var mshBoat: ArrayMesh = BoatFleet.objNow.mesh(intI, matBoat)
 		objDesign.mmsAll = _add_copies(mshBoat, INT_MOST, null)
 		objDesign.fltLong = mshBoat.get_aabb().size.z
-		objDesign.fltWide = mshBoat.get_aabb().size.x
+		objDesign.trnWash = _wash_for(BoatFleet.objNow.hull(intI), mshBoat.get_aabb())
 		objDesign.arrSolid = BoatFleet.objNow.solid(intI)
 		_arrDesigns.append(objDesign)
 	_mmsWash = _add_copies(SmallFerry.new().wash(), INT_MOST * 2, CityChunk.matBlockout)
@@ -86,6 +87,12 @@ func setup(objLayoutIn: CityLayout, nodOriginIn: CityOrigin, nodCameraIn: Camera
 		add_child(objBody.nodBody)
 		_arrBodies.append(objBody)
 	nodOrigin.origin_shifted.connect(func(_vc3Offset: Vector3) -> void: _bolShifted = true)
+
+
+static func _wash_for(aabHull: AABB, aabMesh: AABB) -> Transform3D:
+	var aabOf: AABB = aabHull if aabHull.has_surface() else aabMesh
+	var vc3Mid: Vector3 = aabOf.get_center()
+	return Transform3D(Basis.from_scale(Vector3(aabOf.size.x / (SmallFerry.FLT_SIDE * 2.0), 1.0, aabOf.size.z / (SmallFerry.FLT_HALF * 2.0))), Vector3(vc3Mid.x, 0.07, vc3Mid.z))
 
 
 func _add_copies(mshOf: Mesh, intMost: int, matOver: Material) -> MultiMesh:
@@ -181,8 +188,7 @@ func _process(fltDelta: float) -> void:
 		objDesign.mmsAll.set_instance_custom_data(objDesign.intShown, Color(0.0, 0.0, clampf((fltSeen - fltFar) / FLT_FADE, 0.0, 1.0), 0.0))
 		objDesign.intShown += 1
 		if intWash < _mmsWash.instance_count and fltFar < fltSeen * 0.6:
-			_mmsWash.set_instance_transform(intWash, trnAt.translated_local(Vector3(0.0, 0.07, 0.0)) \
-				* Transform3D(Basis.from_scale(Vector3(objDesign.fltWide / (SmallFerry.FLT_SIDE * 2.0), 1.0, objDesign.fltLong / (SmallFerry.FLT_HALF * 2.0))), Vector3.ZERO))
+			_mmsWash.set_instance_transform(intWash, trnAt * objDesign.trnWash)
 			intWash += 1
 	for objDesign: Design in _arrDesigns:
 		objDesign.mmsAll.visible_instance_count = objDesign.intShown

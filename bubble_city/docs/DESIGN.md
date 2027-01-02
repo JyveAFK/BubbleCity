@@ -1982,4 +1982,4 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
 - To look at only: they never dock and nobody gets on. Which boats there are comes from the game (`BoatFleet`), as with the craft in the air.
 - At most one for every square kilometre or so of open water, going round and round slowly, at least 170 m from land and 110 m from bridges and the ferries' ways. The same city always has the same ones.
 - They are seen as far as the city and its water are built (2.2 km from the ground), some 1 to 5 at a time in Seattle, Lake and islands and Sea with lakes, and none in some bays. Solid once you are close, so a
-  jetski can't go through them.
+  jetski can't go through them. Their foam is as wide and long as the hull (`BoatFleet.hull`), not the net arms or what is towed.

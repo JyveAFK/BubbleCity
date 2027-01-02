@@ -132,7 +132,7 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 
 ## bubble_city/boats/ (boats far out on the water, only to look at)
 
-- `boat_fleet.gd` (`BoatFleet`): the boats there are (`count`, `speed`, `mesh`, `solid`). Empty here, and then none sail; a game fills in `objNow`.
+- `boat_fleet.gd` (`BoatFleet`): the boats there are (`count`, `speed`, `mesh`, `hull`, `solid`). Empty here, and then none sail; a game fills in `objNow`.
 - `boat_rounds.gd` (`BoatRounds`): which boat goes round where: at most one for each square of sea, an ellipse clear of land, bridges and ferries, always the same for a city (worked out on a worker).
 - `sea_boats.gd` (`SeaBoats`, `CityWorld.nodBoats`): draws the ones near enough, with their wash and rocking, and makes the nearest solid.
 
