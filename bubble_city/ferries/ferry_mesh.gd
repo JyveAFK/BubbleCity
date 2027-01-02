@@ -1,7 +1,7 @@
 class_name FerryMesh
 extends RefCounted
 ## What the car ferry looks like and is made of: the port, the dock on the island (into their district's surfaces, on a
-## worker thread) and the boat (its mesh, its ramps and its solid shapes, for FerryBoats).
+## worker thread) and the boat (its mesh, its ramps and its solid shapes, for FerryHull). The small ferry's: SmallFerry.
 ##
 ## The boat is the same at both ends, so cars drive on at one and off at the other. Its frame: the car deck at y 0, the
 ## bow at -z (at the island), the stern at +z (at the port). In the open, but for the bridge across its middle, which is
@@ -50,7 +50,7 @@ const FLT_GATE: float = 7.0
 
 # ---------------------------------------------------------------- on land (worker thread)
 
-## What stands on the deck of the port or the dock. The deck and its piles are CityBuildings'.
+## What stands on the deck of the port, the dock or a stop. The deck and its piles are CityBuildings'.
 static func landing(objPier: CityCellData.Pier, objOut: CityMeshBuilder, objFine: CityMeshBuilder, objCol: CityMeshBuilder) -> void:
 	var vc2Side: Vector2 = Vector2(-objPier.vc2Dir.y, objPier.vc2Dir.x)
 	var vc2Foot: Vector2 = objPier.vc2Root + objPier.vc2Dir * CityFerries.FLT_INLAND
@@ -59,6 +59,9 @@ static func landing(objPier: CityCellData.Pier, objOut: CityMeshBuilder, objFine
 		Vector3(vc2Foot.x, CityBuildings.Y_DECK, vc2Foot.y))
 	var fltHalf: float = objPier.fltWidth * 0.5
 	var fltLong: float = objPier.fltLength - CityFerries.FLT_INLAND
+	if objPier.intKind == CityCellData.PierKind.STOP:
+		SmallFerry.landing(trnAt, fltHalf, fltLong, objOut, objFine, objCol)
+		return
 	for objInto: CityMeshBuilder in [objOut, objCol]:
 		for fltWay: float in [-1.0, 1.0]:
 			_box(objInto, trnAt, Vector3((fltHalf - 0.15) * fltWay, FLT_EDGE * 0.5, fltLong * 0.5 + 1.5), Vector3(0.3, FLT_EDGE, fltLong - 3.0), COL_WHITE)
@@ -103,8 +106,8 @@ static func _port(trnAt: Transform3D, fltHalf: float, fltLong: float, objOut: Ci
 		_mark(objFine, trnAt, Vector2(fltHalf - 3.4, fltZ), Vector2(5.0, 0.12))
 		fltZ += 2.9
 	for fltLamp: float in [6.0, fltLong * 0.5, fltLong - 6.0]:
-		_lamp(objFine, objCol, trnAt, Vector2(fltHalf - 0.9, fltLamp), 7.0)
-		_lamp(objFine, objCol, trnAt, Vector2(8.0, fltLamp), 7.0)
+		lamp(objFine, objCol, trnAt, Vector2(fltHalf - 0.9, fltLamp), 7.0)
+		lamp(objFine, objCol, trnAt, Vector2(8.0, fltLamp), 7.0)
 
 
 ## The dock's shelter and its lamps.
@@ -114,10 +117,10 @@ static func _dock(trnAt: Transform3D, fltHalf: float, fltLong: float, objOut: Ci
 		_box(objInto, trnAt, Vector3(-fltHalf + 1.1, 2.9, fltLong * 0.5), Vector3(1.8, 0.16, 8.6), COL_FRAME)
 	_box(objFine, trnAt, Vector3(-fltHalf + 1.1, 2.78, fltLong * 0.5), Vector3(0.3, 0.06, 7.6), COL_LAMP)
 	for fltLamp: float in [4.0, fltLong - 5.0]:
-		_lamp(objFine, objCol, trnAt, Vector2(fltHalf - 0.7, fltLamp), 6.0)
+		lamp(objFine, objCol, trnAt, Vector2(fltHalf - 0.7, fltLamp), 6.0)
 
 
-static func _lamp(objFine: CityMeshBuilder, objCol: CityMeshBuilder, trnAt: Transform3D, vc2At: Vector2, fltTall: float) -> void:
+static func lamp(objFine: CityMeshBuilder, objCol: CityMeshBuilder, trnAt: Transform3D, vc2At: Vector2, fltTall: float) -> void:
 	_box(objFine, trnAt, Vector3(vc2At.x, fltTall * 0.5, vc2At.y), Vector3(0.16, fltTall, 0.16), CityBuildings.COL_POLE)
 	_box(objCol, trnAt, Vector3(vc2At.x, 1.5, vc2At.y), Vector3(0.2, 3.0, 0.2), CityBuildings.COL_POLE)
 	_box(objFine, trnAt, Vector3(vc2At.x - 0.5, fltTall, vc2At.y), Vector3(1.4, 0.14, 0.4), COL_LAMP)
@@ -140,7 +143,7 @@ static func _outline(fltGrow: float = 0.0) -> PackedVector2Array:
 		Vector2(fltE, FLT_LONG), Vector2(-fltE, FLT_LONG), Vector2(-fltW, FLT_TAPER), Vector2(-fltW, -FLT_TAPER)])
 
 
-static func _mesh(objB: CityMeshBuilder) -> ArrayMesh:
+static func made(objB: CityMeshBuilder) -> ArrayMesh:
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, objB.arrays())
 	return mshOut
@@ -172,7 +175,7 @@ static func boat() -> ArrayMesh:
 	_box(objB, trnAt, Vector3(0.0, FLT_BRIDGE_TOP + 3.8, 0.0), Vector3(0.3, 0.3, 0.3), COL_LAMP)
 	_box(objB, trnAt, Vector3(-FLT_WIDE + 0.2, FLT_BRIDGE + 0.2, 0.0), Vector3(0.3, 0.35, 0.5), COL_PORT_SIDE)
 	_box(objB, trnAt, Vector3(FLT_WIDE - 0.2, FLT_BRIDGE + 0.2, 0.0), Vector3(0.3, 0.35, 0.5), COL_STARBOARD)
-	return _mesh(objB)
+	return made(objB)
 
 
 ## The house along one side (fltWay 1 or -1 along x), with its stairs at one end, a railing round its roof and a post for the bridge.
@@ -227,12 +230,12 @@ static func _rails(fltWay: float) -> Array[Array]:
 
 
 ## A ramp: from its hinge at the origin out along +z, its top level with the deck.
-static func ramp() -> ArrayMesh:
+static func ramp(fltLanes: float, fltRamp: float) -> ArrayMesh:
 	var objB: CityMeshBuilder = CityMeshBuilder.new()
-	_box(objB, Transform3D.IDENTITY, Vector3(0.0, -FLT_RAMP_THICK * 0.5 + 0.03, FLT_RAMP * 0.5), Vector3(FLT_LANES * 2.0, FLT_RAMP_THICK, FLT_RAMP), COL_ROOF)
-	for intI: int in range(4):
-		_box(objB, Transform3D.IDENTITY, Vector3(0.0, 0.035, 0.7 + float(intI) * 1.2), Vector3(FLT_LANES * 2.0 - 0.6, 0.02, 0.15), COL_PAINT)
-	return _mesh(objB)
+	_box(objB, Transform3D.IDENTITY, Vector3(0.0, -FLT_RAMP_THICK * 0.5 + 0.03, fltRamp * 0.5), Vector3(fltLanes * 2.0, FLT_RAMP_THICK, fltRamp), COL_ROOF)
+	for intI: int in range(floori(fltRamp / 1.2)):
+		_box(objB, Transform3D.IDENTITY, Vector3(0.0, 0.035, 0.7 + float(intI) * 1.2), Vector3(fltLanes * 2.0 - 0.6, 0.02, 0.15), COL_PAINT)
+	return made(objB)
 
 
 ## The foam along the boat and behind it, going bow first; lengthwise it is scaled with the speed.
@@ -245,18 +248,14 @@ static func wash() -> ArrayMesh:
 	# And the screws' behind it.
 	objB.tri_out(Vector3(-4.5, 0.0, FLT_LONG - 1.0), Vector3(4.5, 0.0, FLT_LONG - 1.0), Vector3(2.2, 0.0, FLT_LONG + 60.0), Vector3.UP, COL_FOAM * 0.9)
 	objB.tri_out(Vector3(-4.5, 0.0, FLT_LONG - 1.0), Vector3(2.2, 0.0, FLT_LONG + 60.0), Vector3(-2.2, 0.0, FLT_LONG + 60.0), Vector3.UP, COL_FOAM * 0.9)
-	return _mesh(objB)
+	return made(objB)
 
 
 # ---------------------------------------------------------------- what is solid
 
 ## Puts the boat's solid shapes into a body, but for the ramps'.
 static func add_solid(nodBody: Node3D) -> void:
-	var pckHull: PackedVector3Array = PackedVector3Array()
-	for vc2P: Vector2 in _outline():
-		pckHull.append(Vector3(vc2P.x, FLT_KEEL, vc2P.y))
-		pckHull.append(Vector3(vc2P.x, 0.0, vc2P.y))
-	_convex(nodBody, pckHull)
+	add_hull(nodBody, _outline(), FLT_KEEL)
 	for arrBox: Array in _bulwarks():
 		add_box(nodBody, arrBox[0], arrBox[1])
 	for fltWay: float in [-1.0, 1.0]:
@@ -275,6 +274,15 @@ static func add_solid(nodBody: Node3D) -> void:
 		_convex(nodBody, pckStairs)
 	_box_at(nodBody, Vector3(0.0, FLT_BRIDGE - 0.2, 0.0), Vector3(FLT_WIDE * 2.0, 0.4, 7.0))
 	_box_at(nodBody, Vector3(0.0, (FLT_BRIDGE + FLT_BRIDGE_TOP) * 0.5, 0.0), Vector3(10.0, FLT_BRIDGE_TOP - FLT_BRIDGE, 5.0))
+
+
+## A hull of this outline, from its keel up to the deck.
+static func add_hull(nodBody: Node3D, pckOutline: PackedVector2Array, fltKeel: float) -> void:
+	var pckHull: PackedVector3Array = PackedVector3Array()
+	for vc2P: Vector2 in pckOutline:
+		pckHull.append(Vector3(vc2P.x, fltKeel, vc2P.y))
+		pckHull.append(Vector3(vc2P.x, 0.0, vc2P.y))
+	_convex(nodBody, pckHull)
 
 
 static func _convex(nodBody: Node3D, pckPoints: PackedVector3Array) -> void:

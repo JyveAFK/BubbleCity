@@ -74,6 +74,8 @@ var nodAirports: AirportTraffic
 var nodBlimps: Blimps
 ## The car ferry to an island, where this city has one.
 var nodFerries: FerryBoats
+## The boats in the background.
+var nodBoats: SeaBoats
 var objLayout: CityLayout
 var resEnv: Environment
 var bolHud: bool = false
@@ -224,6 +226,10 @@ func _ready() -> void:
 	nodFerries.name = "Ferries"
 	add_child(nodFerries)
 	nodFerries.setup(objLayout, nodOrigin, nodCamera, nodRider)
+	nodBoats = SeaBoats.new()
+	nodBoats.name = "Boats"
+	add_child(nodBoats)
+	nodBoats.setup(objLayout, nodOrigin, nodCamera, nodStreamer)
 	if not SkyFleet.objNow.is_empty():
 		_make_sky()
 	_add_game()

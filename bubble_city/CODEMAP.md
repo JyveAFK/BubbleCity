@@ -31,7 +31,7 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 - `city_long_way.gd` (`CityLongWay`): the way to and from the desert: streets to the ramps, along the highways, by the service stations and up the farm tracks. `CityWaypoint` uses it where `CityRoute` has no answer; also for the length of the desert's orders.
 - `city_shore.gd`: traces a shore district's coast (used by layout).
 - `city_port.gd`: piers, quays, cranes plan for the working waterfront, and the ones for water garages.
-- `city_shore_ways.gd`: ways out of the water along the waterfront: boat ramps, stairs and beaches where the parapet opens, and the way from the shore onto a car ferry's port or dock (`landing`) (`plan`, near the end of `make_cell`; `kept_spans` tells `CityStreets` where the parapet stays). Stored in `CityCellData.arrWaysOut`.
+- `city_shore_ways.gd`: ways out of the water along the waterfront: boat ramps, stairs and beaches where the parapet opens, and the way from the shore onto a ferry's port, dock or small pier (`landing`) (`plan`, near the end of `make_cell`; `kept_spans` tells `CityStreets` where the parapet stays). Stored in `CityCellData.arrWaysOut`.
 - `city_beach.gd`: long beaches on the open sea's coast (Miami): which shore is beach (`amount`: open sea in front, and a slow roll along the coast), and a district's sand (`plan`, after `CityShore.build`; `CityCellData.pckSand`, `pckBeachShore`). `touches()` keeps piers and ways out off it. Drawn by `world/city_beach_mesh.gd`.
 - `city_bus_stops.gd`: bus stops along the main roads: where (`plan`, at the end of `make_cell`; `CityCellData.arrBusStops`), the shelter, painted bay, bench and collision (`build`, `make_shelter`). Anything put on the pavement keeps clear with `near()`.
 - `city_villages.gd`: villages and farms in the farmland and plains bands: where they are, their lanes, houses and yards.
@@ -112,13 +112,21 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 - `materials/shared_sheet.gd` (`SharedSheet`): one material for all buildings and your own models, from the texture sheet picked in Options, the game's own (`default_sheet/`) or yours if it is installed: cuts the repeating areas into layers, joins the maps, swaps materials named "Shared Sheet", paints vehicles on it (`let_paint`, `paint`, `wear`). `sheet_layout.gd` (+ `sheet_layout.tres`), `sheet_area.gd`: what is where on the sheet, which part of a building gets it, and which areas take a vehicle's paint.
 - Shaders: `building_stone.gdshader`, `building_metal.gdshader`, `building_struts.gdshader` (the buildings' three materials; textures go in `materials/building_*.tres`) sharing `building.gdshaderinc` (and `building_sheet.gdshader`, all three and your own models in one, for `materials/shared_sheet.gd`) (windows, the peoples' trim, tints and glow); `road.gdshader`, `blockout.gdshader` (its code: `blockout.gdshaderinc`), `ground_grid.gdshader`; `night_sky.gdshader` (the sky, the sun and the big moon; its face is `materials/moon.png`), used by `night_environment.tres`.
 
-## bubble_city/ferries/ (the car ferry to an island with no bridge)
+## bubble_city/ferries/ (the car ferry to an island with no bridge, and the island ferry that goes round several)
 
-- `transit_line.gd` (`TransitLine`): a timetable and nothing else: stops, the way between them (`Leg`), how many craft, how fast, how long they stay. `at(which, clock)` says where a craft is. Back and forth between two stops now; it knows no boats, so it can carry other craft.
-- `city_ferries.gd` (`CityFerries`, `CityLayout.objFerries`): which island has the ferry, where its port and dock stand and the way the boats take, found once per city on a worker thread (`make_ready`). `apply` puts the port or dock in its district, `keep_lanes` keeps other piers out of the boats' way (both from `make_cell`).
-- `ferry_boats.gd` (`FerryBoats`, `CityWorld.nodFerries`): the ferry running: the clock, the boats, the boards with the next departure. What a game asks it: `boat_at`, `holds`, `landing_near`, `closes_in`.
+- `transit_line.gd` (`TransitLine`): a timetable and nothing else: stops, the way between them (`Leg`), how many craft, how fast, how long they stay. `at(which, clock)` says where a craft is. Back and forth between two stops, or round and round past several; it knows no boats, so it can carry other craft.
+- `city_ferries.gd` (`CityFerries`, `CityLayout.objFerries`): the city's ferry routes (`arrRoutes`: `objHub`, the car ferry; `objLap`, the island ferry), each a `Route` with its timetable and its `Landing`s (port, dock, small piers), found once per city on a worker thread (`make_ready`). Where a pier fits, and the way over the water clear of land and bridges (`path`). `apply` puts the piers in their districts, `keep_lanes` keeps other piers out of the boats' way (both from `make_cell`).
+- `city_ferry_lap.gd` (`CityFerryLap`): which islands the island ferry goes round, in which order, from which small pier on the mainland.
+- `ferry_boats.gd` (`FerryBoats`, `CityWorld.nodFerries`): the ferries running: a clock for each route, the boats, the boards with the next departure. What a game asks it: `boat_at`, `holds`, `landing_near`, `closes_in`.
 - `ferry_boat.gd` (`FerryBoat`): one boat: where it is, its ramps, horn and wash, and carrying what stands or walks on it (each vehicle's `carry`).
-- `ferry_mesh.gd` (`FerryMesh`): the looks and solid shapes of port, dock and boat. `ferry_horn.gd` (`FerryHorn`): the horn's sound, made in code.
+- `ferry_hull.gd` (`FerryHull`): the car ferry: its sizes, where its deck and roof are, its looks and solid shapes. `small_ferry.gd` (`SmallFerry`): the same of the island ferry, and its small pier with the gate no car fits through.
+- `ferry_mesh.gd` (`FerryMesh`): the looks and solid shapes of port and dock, and what the piers and boats share. `ferry_horn.gd` (`FerryHorn`): the horn's sound, made in code.
+
+## bubble_city/boats/ (boats far out on the water, only to look at)
+
+- `boat_fleet.gd` (`BoatFleet`): the boats there are (`count`, `speed`, `mesh`, `solid`). Empty here, and then none sail; a game fills in `objNow`.
+- `boat_rounds.gd` (`BoatRounds`): which boat goes round where: at most one for each square of sea, an ellipse clear of land, bridges and ferries, always the same for a city (worked out on a worker).
+- `sea_boats.gd` (`SeaBoats`, `CityWorld.nodBoats`): draws the ones near enough, with their wash and rocking, and makes the nearest solid.
 
 ## bubble_city/world/street/ (what stands on the streets and hangs on the walls)
 
@@ -225,7 +233,8 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 - Change the planes and cargo ships at the airports (how many, how long they stay, how fast, how high): `bubble_city/air/airports/airport_settings.tres`.
 - Change the traffic: `bubble_city/traffic/traffic_settings.tres`: how many cars, how it thins out, and the "Bands" list (when, how many, how fast, how well they drive).
 - Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.
-- Change the car ferry: which islands, how far, sizes of port and dock, the constants in `city_ferries.gd`; speed, `fltSpeed` in `transit_line.gd`; how long a boat stays, `FLT_STAY` in `ferry_boats.gd`; ramp and horn times, `ferry_boat.gd`; looks, `ferry_mesh.gd`.
+- Change the ferries: which islands, how far, sizes of the piers, the constants in `city_ferries.gd` (the island ferry's round: `city_ferry_lap.gd`); speed, `fltSpeed` in `transit_line.gd`; how long a boat stays, `FLT_STAY` and `FLT_STAY_SMALL` in `ferry_boats.gd`; ramp and horn times, `ferry_boat.gd`; looks, `ferry_hull.gd`, `small_ferry.gd` and `ferry_mesh.gd`.
+- Change the boats far out: how many and how far from land, the constants in `boat_rounds.gd`; how far they are seen, `FLT_SEEN` in `sea_boats.gd`.
 - Change the beaches: `fltBeachChance`, `fltBeachWidth` and `fltBeachSea` in a region preset, "Beaches"; the shape of the sand, the constants in `city_beach.gd`; its colours and lamps, `city_beach_mesh.gd`.
 - Change the weather: `bubble_city/world/weather_settings.tres`. How the rain looks: the constants in `city_rain.gd`. Puddles and rings: `road.gdshader`. Mirrored streets: `CityNight.set_reflections`; how many signs glow: `ARR_LAMPS` in `city_sign_lights.gd`.
 - Change the moon: `bubble_city/world/night_environment.tres`, Sky, Sky Material, Shader Parameters: size in degrees, brightness, glow, your own picture. Which times have a moon: "moon" in `DIC_TIME_ARRAY` in `city_night.gd`; where it stands: "light" there.

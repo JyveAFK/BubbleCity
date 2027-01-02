@@ -773,7 +773,7 @@ static func _piers_at_water(objData: CityCellData, objLow: CityMeshBuilder, objT
 						intCol += 1
 					fltV += vc3S.z + 0.25
 					intRow += 1
-			CityCellData.PierKind.PORT, CityCellData.PierKind.DOCK:
+			CityCellData.PierKind.PORT, CityCellData.PierKind.DOCK, CityCellData.PierKind.STOP:
 				FerryMesh.landing(objPier, objLow, objDetails, objCol)
 			CityCellData.PierKind.FERRY:
 				var fltHall: float = objPier.fltLength * 0.45

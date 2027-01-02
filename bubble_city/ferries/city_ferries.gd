@@ -1,13 +1,15 @@
 class_name CityFerries
 extends RefCounted
-## The city's car ferry (Jyve, 2027-01-02): one port on the mainland and one dock on a big island that no bridge and no
-## highway reaches, with the boats' way over the water between them. Pure data, found once for each city from its seed
-## alone, for CityLayout.make_cell (apply, keep_lanes) and for the boats (FerryBoats).
+## The city's ferries (Jyve, 2027-01-02): the car ferry (objHub), from one port on the mainland to a dock on a big island that
+## no bridge and no highway reaches, and the small one (objLap) round several others like it. Each has the boats' way over
+## the water. Pure data, found once for each city from its seed alone, for CityLayout.make_cell (apply, keep_lanes) and for
+## the boats (FerryBoats).
 ##
 ## How it is found: the land round the start on a coarse grid, in pieces with water between them. A big and near one that no
 ## bridge and no highway comes to is the island. Then the districts along its shore and along the mainland's, the nearest to
 ## each other first, for a place with a way in from a road, and a path over open water, clear of bridges and highways.
-## Where there is no such island (Endless, Inland, Miami's bridged keys) there is no ferry.
+## Where there is no such island (Endless, Inland, Miami's bridged keys) there is no ferry. Which islands the small ferry
+## goes round is CityFerryLap's.
 ##
 ## It lays out the districts it looks at (make_cell without ferries), so the first to ask waits for a second or two:
 ## on a worker thread. Later ones have it at once.
@@ -34,33 +36,38 @@ const INT_DISTRICTS: int = 8
 const FLT_TOUCHES: float = 230.0
 ## No port nearer the start than this, metres: the first districts never wait for the search.
 const FLT_NEAREST: float = 1000.0
-## The port's and the dock's decks: how wide, and how far out from the shore, metres.
-const FLT_PORT_WIDE: float = 40.0
-const FLT_PORT_LONG: float = 62.0
-const FLT_DOCK_WIDE: float = 15.0
-const FLT_DOCK_LONG: float = 34.0
+## By Kind, the decks: how wide, and how far out from the shore, metres; and half the way in over the shore park.
+const ARR_WIDE: Array[float] = [40.0, 15.0, 7.0]
+const ARR_LONG: Array[float] = [62.0, 34.0, 24.0]
+const ARR_WAY: Array[float] = [6.5, 4.5, 2.6]
+## By Kind: from a deck's end to the middle of a boat lying there (FerryHull: half its length and its ramp), and the room it needs there.
+const ARR_BERTH: Array[float] = [33.5, 33.5, 16.0]
+const ARR_ROOM: Array[float] = [40.0, 30.0, 12.0]
+const ARR_PIERS: Array[int] = [CityCellData.PierKind.PORT, CityCellData.PierKind.DOCK, CityCellData.PierKind.STOP]
 ## A deck runs on this far in under the shore park.
 const FLT_INLAND: float = 8.0
-## Half the way in over the shore park, metres.
-const FLT_PORT_WAY: float = 6.5
-const FLT_DOCK_WAY: float = 4.5
-## From a deck's end to the middle of a boat lying there, metres (FerryMesh: half its length and its ramp).
-const FLT_BERTH: float = 33.5
-## The boats' way: straight for this long at each end, so far from any land, and each way this far to the right.
-const FLT_STRAIGHT: float = 110.0
-const FLT_OFF_LAND: float = 45.0
+## The boats' way, for the large ones and for the small: straight for this long at each end, so far from any land, and found
+## on a grid this fine, with this much room round it. The large ones keep this far to the right.
+const ARR_STRAIGHT: Array[float] = [110.0, 60.0]
+const ARR_OFF_LAND: Array[float] = [45.0, 30.0]
+const ARR_GRID: Array[float] = [100.0, 60.0]
+const ARR_GRID_ROOM: Array[float] = [1200.0, 600.0]
 const FLT_LANE: float = 17.0
 const FLT_PATH_STEP: float = 10.0
-const FLT_GRID: float = 100.0
-const FLT_GRID_ROOM: float = 1200.0
 ## Piers and boat ramps keep this far from it, metres.
 const FLT_KEEP: float = 40.0
 
 
-## The port or the dock.
+enum Kind { PORT, DOCK, STOP }
+
+
+## The port, the dock, or one of the small ferry's stops.
 class Landing:
 	extends RefCounted
-	var bolPort: bool = false
+	var intKind: int = Kind.PORT
+	## Whose it is, and which of its stops.
+	var objRoute: Route
+	var intStop: int = 0
 	var vc2iCell: Vector2i
 	## Its way in from the road, and its deck, both in the district's own metres.
 	var objWay: CityShoreWays.WayOut
@@ -70,7 +77,21 @@ class Landing:
 	var vc2Out: Vector2
 
 	func berth() -> Vector2:
-		return vc2End + vc2Out * FLT_BERTH
+		return vc2End + vc2Out * ARR_BERTH[intKind]
+
+
+## A line with its landings, one for each stop.
+class Route:
+	extends RefCounted
+	var objLine: TransitLine = TransitLine.new()
+	var arrLandings: Array[Landing] = []
+	var bolSmall: bool = false
+
+	func add_stop(objLanding: Landing, strStop: String) -> void:
+		objLanding.objRoute = self
+		objLanding.intStop = arrLandings.size()
+		arrLandings.append(objLanding)
+		objLine.arrStops.append(strStop)
 
 
 ## One piece of land on the grid.
@@ -78,6 +99,7 @@ class Piece:
 	extends RefCounted
 	var arrSpots: Array[Vector2i] = []
 	var intBuilt: int = 0
+	var vc2Middle: Vector2
 	var bolCut: bool = false
 	var fltGap: float = INF
 	var fltWorth: float = -INF
@@ -85,9 +107,10 @@ class Piece:
 
 var objLayout: CityLayout
 var resSettings: CitySettings
-## The port and the dock, and the line between them. Empty and null where there is no ferry.
-var arrLandings: Array[Landing] = []
-var objLine: TransitLine = null
+## The car ferry and the small one, or null where there is none; and all there are.
+var objHub: Route = null
+var objLap: Route = null
+var arrRoutes: Array[Route] = []
 ## How long it took to find, milliseconds.
 var intTook: int = 0
 ## Set from another thread to give up.
@@ -96,6 +119,9 @@ var _objMutex: Mutex = Mutex.new()
 var _bolDone: bool = false
 ## What is on each spot of the grid: 2 built-up land, 1 other land; water is left out.
 var _dicLand: Dictionary[Vector2i, int] = {}
+## While it searches: the bridges that start in each district, and the districts laid out.
+var _dicBridges: Dictionary[Vector2i, Array] = {}
+var _dicCells: Dictionary[Vector2i, CityCellData] = {}
 
 
 func _init(objLayoutIn: CityLayout, resSettingsIn: CitySettings) -> void:
@@ -110,6 +136,8 @@ func make_ready() -> void:
 		var intStart: int = Time.get_ticks_msec()
 		_find()
 		_dicLand.clear()
+		_dicBridges.clear()
+		_dicCells.clear()
 		intTook = Time.get_ticks_msec() - intStart
 		_bolDone = true
 	_objMutex.unlock()
@@ -131,15 +159,16 @@ func _may_reach(objData: CityCellData) -> bool:
 	return fltFar > FLT_NEAREST and fltFar < float(INT_REACH) * FLT_STEP * 1.5
 
 
-## Puts the port or the dock in its district: before the piers, which then keep clear of it.
+## Puts a landing in its district: before the piers, which then keep clear of it.
 func apply(objData: CityCellData) -> void:
 	if not _may_reach(objData):
 		return
 	make_ready()
-	for objLanding: Landing in arrLandings:
-		if objLanding.vc2iCell == objData.vc2iCell:
-			objData.arrPiers.append(objLanding.objPier)
-			objData.arrWaysOut.append(objLanding.objWay)
+	for objRoute: Route in arrRoutes:
+		for objLanding: Landing in objRoute.arrLandings:
+			if objLanding.vc2iCell == objData.vc2iCell:
+				objData.arrPiers.append(objLanding.objPier)
+				objData.arrWaysOut.append(objLanding.objWay)
 
 
 ## Takes away the piers and the ways out of the water that are in the boats' way.
@@ -147,14 +176,13 @@ func keep_lanes(objData: CityCellData) -> void:
 	if not _may_reach(objData):
 		return
 	make_ready()
-	if objLine == null:
-		return
 	var vc2Shift: Vector2 = Vector2(objData.fltOriginX, objData.fltOriginZ)
 	var pckNear: PackedVector2Array = PackedVector2Array()
-	for objLeg: TransitLine.Leg in objLine.arrLegs:
-		for vc2P: Vector2 in objLeg.pckPoints:
-			if (vc2P - vc2Shift - objData.vc2Site).length() < objLayout.fltCell * 1.5:
-				pckNear.append(vc2P - vc2Shift)
+	for objRoute: Route in arrRoutes:
+		for objLeg: TransitLine.Leg in objRoute.objLine.arrLegs:
+			for vc2P: Vector2 in objLeg.pckPoints:
+				if (vc2P - vc2Shift - objData.vc2Site).length() < objLayout.fltCell * 1.5:
+					pckNear.append(vc2P - vc2Shift)
 	if pckNear.is_empty():
 		return
 	var arrPiers: Array[CityCellData.Pier] = []
@@ -193,11 +221,15 @@ func _find() -> void:
 	var dicSeen: Dictionary[Vector2i, bool] = {}
 	var objMain: Piece = _piece_from(Vector2i.ZERO, dicSeen)
 	var arrIslands: Array[Piece] = []
+	var arrAll: Array[Piece] = []
 	for vc2iSpot: Vector2i in _dicLand:
 		if dicSeen.has(vc2iSpot):
 			continue
 		var objPiece: Piece = _piece_from(vc2iSpot, dicSeen)
-		if objPiece.bolCut or objPiece.intBuilt < INT_ISLAND_MIN or objPiece.arrSpots.size() > INT_ISLAND_MAX:
+		if objPiece.bolCut or objPiece.intBuilt == 0 or objPiece.arrSpots.size() > INT_ISLAND_MAX:
+			continue
+		arrAll.append(objPiece)
+		if objPiece.intBuilt < INT_ISLAND_MIN:
 			continue
 		_weigh(objPiece, objMain)
 		if objPiece.fltGap > FLT_CROSSING_MIN and objPiece.fltGap < FLT_CROSSING_MAX:
@@ -206,8 +238,12 @@ func _find() -> void:
 	for objPiece: Piece in arrIslands.slice(0, INT_ISLANDS):
 		if bolStop:
 			return
-		if not _has_way(objPiece) and _join(objMain, objPiece):
-			return
+		if not has_way(objPiece) and _join(objMain, objPiece):
+			arrAll.erase(objPiece)
+			break
+	objLap = CityFerryLap.new(self, objMain, arrAll).find()
+	if objLap != null:
+		arrRoutes.append(objLap)
 
 
 ## The land that hangs together with a spot.
@@ -227,6 +263,8 @@ func _piece_from(vc2iFrom: Vector2i, dicSeen: Dictionary[Vector2i, bool]) -> Pie
 				if _dicLand.has(vc2iNext) and not dicSeen.has(vc2iNext):
 					dicSeen[vc2iNext] = true
 					objOut.arrSpots.append(vc2iNext)
+	for vc2iSpot: Vector2i in objOut.arrSpots:
+		objOut.vc2Middle += Vector2(vc2iSpot) * FLT_STEP / float(objOut.arrSpots.size())
 	return objOut
 
 
@@ -242,11 +280,11 @@ func _weigh(objPiece: Piece, objMain: Piece) -> void:
 
 
 ## Whether a bridge or a highway comes to it: that is a way there.
-func _has_way(objPiece: Piece) -> bool:
+func has_way(objPiece: Piece) -> bool:
 	var rctBox: Rect2 = Rect2(Vector2(objPiece.arrSpots[0]) * FLT_STEP, Vector2.ZERO)
 	for vc2iSpot: Vector2i in objPiece.arrSpots:
 		rctBox = rctBox.expand(Vector2(vc2iSpot) * FLT_STEP)
-	for pckBar: PackedVector2Array in _bars(rctBox.grow(FLT_STEP)):
+	for pckBar: PackedVector2Array in bars(rctBox.grow(FLT_STEP)):
 		for vc2iSpot: Vector2i in objPiece.arrSpots:
 			var vc2At: Vector2 = Vector2(vc2iSpot) * FLT_STEP
 			if CityGeom.closest_on_segment(vc2At, pckBar[0], pckBar[1]).distance_to(vc2At) < FLT_TOUCHES:
@@ -273,39 +311,45 @@ func _highway_points(rctBox: Rect2) -> PackedVector2Array:
 
 func _join(objMain: Piece, objPiece: Piece) -> bool:
 	# The mainland's shore nearest to the island, not too far from the start.
-	var vc2Island: Vector2 = Vector2.ZERO
-	for vc2iSpot: Vector2i in objPiece.arrSpots:
-		vc2Island += Vector2(vc2iSpot) * FLT_STEP / float(objPiece.arrSpots.size())
-	var arrPorts: Array[Landing] = _landings(objMain, vc2Island, 0.3, true, 2)
+	var arrPorts: Array[Landing] = landings(objMain, objPiece.vc2Middle, 0.3, Kind.PORT, 2)
 	for objPort: Landing in arrPorts:
-		for objDock: Landing in _landings(objPiece, objPort.vc2End, 0.0, false, 3):
-			var pckPath: PackedVector2Array = _path(objPort, objDock)
+		for objDock: Landing in landings(objPiece, objPort.vc2End, 0.0, Kind.DOCK, 3):
+			var pckPath: PackedVector2Array = path(objPort, objDock)
 			if pckPath.is_empty():
 				continue
-			arrLandings = [objPort, objDock]
-			objLine = TransitLine.new()
-			objLine.strName = "Ferry"
-			objLine.arrStops = ["the ferry port", "the island"]
+			objHub = Route.new()
+			objHub.add_stop(objPort, "the ferry port")
+			objHub.add_stop(objDock, "the island")
+			var objLine: TransitLine = objHub.objLine
+			objLine.strName = "ferry"
 			objLine.intCraft = 2
 			objLine.fltSpeed = clampf(float(pckPath.size()) * FLT_PATH_STEP / FLT_CROSSING_TIME, FLT_SPEED, FLT_SPEED_MOST)
-			objLine.add_leg(_lane(pckPath), false)
+			objLine.add_leg(_lane(pckPath))
 			pckPath.reverse()
-			objLine.add_leg(_lane(pckPath), true)
+			objLine.add_leg(_lane(pckPath))
+			arrRoutes.append(objHub)
 			return true
 	return false
 
 
-## Places for a landing on a piece of land's shore, one in a district, the nearest to vc2To first (and fltStart times as far from the start).
-func _landings(objPiece: Piece, vc2To: Vector2, fltStart: float, bolPort: bool, intMost: int) -> Array[Landing]:
-	var arrSpots: Array[Vector3] = []
+## About where a piece of land's built-up shore is, on the grid.
+func shore_spots(objPiece: Piece) -> Array[Vector2]:
+	var arrOut: Array[Vector2] = []
 	for vc2iSpot: Vector2i in objPiece.arrSpots:
 		if _dicLand[vc2iSpot] != 2:
 			continue
 		for vc2iSide: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			if not _dicLand.has(vc2iSpot + vc2iSide):
-				# About where the shore is.
-				var vc2At: Vector2 = (Vector2(vc2iSpot) + Vector2(vc2iSide) * 0.5) * FLT_STEP
-				arrSpots.append(Vector3(vc2At.x, vc2At.y, vc2At.distance_to(vc2To) + vc2At.length() * fltStart))
+				arrOut.append((Vector2(vc2iSpot) + Vector2(vc2iSide) * 0.5) * FLT_STEP)
+	return arrOut
+
+
+## Places for a landing (Kind) on a piece of land's shore, one in a district, the nearest to vc2To first (and fltStart times as far
+## from the start). It looks out to vc2Face, or to vc2To.
+func landings(objPiece: Piece, vc2To: Vector2, fltStart: float, intKind: int, intMost: int, vc2Face: Vector2 = Vector2.INF) -> Array[Landing]:
+	var arrSpots: Array[Vector3] = []
+	for vc2At: Vector2 in shore_spots(objPiece):
+		arrSpots.append(Vector3(vc2At.x, vc2At.y, vc2At.distance_to(vc2To) + vc2At.length() * fltStart))
 	arrSpots.sort_custom(func(vc3A: Vector3, vc3B: Vector3) -> bool: return vc3A.z < vc3B.z)
 	var dicDone: Dictionary[Vector2i, bool] = {}
 	var arrOut: Array[Landing] = []
@@ -313,18 +357,26 @@ func _landings(objPiece: Piece, vc2To: Vector2, fltStart: float, bolPort: bool, 
 		if bolStop or dicDone.size() >= INT_DISTRICTS or arrOut.size() >= intMost:
 			break
 		var vc2iCell: Vector2i = objLayout.cell_at(vc3Spot.x, vc3Spot.y)
-		if dicDone.has(vc2iCell) or Vector2(vc3Spot.x, vc3Spot.y).length() < FLT_NEAREST + objLayout.fltCell:
+		if dicDone.has(vc2iCell) or _is_taken(vc2iCell) or Vector2(vc3Spot.x, vc3Spot.y).length() < FLT_NEAREST + objLayout.fltCell:
 			continue
 		dicDone[vc2iCell] = true
-		var objLanding: Landing = _landing_in(vc2iCell, vc2To, bolPort)
+		var objLanding: Landing = _landing_in(vc2iCell, vc2Face if vc2Face.is_finite() else vc2To, intKind)
 		if objLanding != null:
 			arrOut.append(objLanding)
 	return arrOut
 
 
+## Whether a ferry has a landing in this district already.
+func _is_taken(vc2iCell: Vector2i) -> bool:
+	return arrRoutes.any(func(objRoute: Route) -> bool:
+		return objRoute.arrLandings.any(func(objLanding: Landing) -> bool: return objLanding.vc2iCell == vc2iCell))
+
+
 ## The best place for one in a district, or null.
-func _landing_in(vc2iCell: Vector2i, vc2To: Vector2, bolPort: bool) -> Landing:
-	var objData: CityCellData = objLayout.make_cell(vc2iCell, false)
+func _landing_in(vc2iCell: Vector2i, vc2To: Vector2, intKind: int) -> Landing:
+	if not _dicCells.has(vc2iCell):
+		_dicCells[vc2iCell] = objLayout.make_cell(vc2iCell, false)
+	var objData: CityCellData = _dicCells[vc2iCell]
 	if not objData.bolBuilt or objData.pckShore.size() < 2:
 		return null
 	# Ours goes in first: the others find their places round it.
@@ -337,20 +389,19 @@ func _landing_in(vc2iCell: Vector2i, vc2To: Vector2, bolPort: bool) -> Landing:
 	for objChain: CityShoreWays.Chain in CityShoreWays.chains(objData.pckShore):
 		var fltU: float = 12.0
 		while fltU < objChain.length():
-			var objWay: CityShoreWays.WayOut = CityShoreWays.landing(objData, objChain, fltU, FLT_PORT_WAY if bolPort else FLT_DOCK_WAY,
-				FLT_PORT_LONG if bolPort else FLT_DOCK_LONG)
+			var objWay: CityShoreWays.WayOut = CityShoreWays.landing(objData, objChain, fltU, ARR_WAY[intKind], ARR_LONG[intKind])
 			fltU += 10.0
 			if objWay == null:
 				continue
 			var fltFacing: float = objWay.vc2Out.dot((vc2To - vc2Shift - objWay.vc2At).normalized())
 			if fltFacing <= fltBest + 0.02:
 				continue
-			var objPier: CityCellData.Pier = _deck_at(objWay, FLT_PORT_WIDE if bolPort else FLT_DOCK_WIDE, bolPort)
-			if not _has_shore(objData, objWay, objPier) or not _has_water(objData, objPier) or not CityShoreWays.fits(objData, objLayout, objWay, arrAreas):
+			var objPier: CityCellData.Pier = _deck_at(objWay, intKind, vc2iCell)
+			if not _has_shore(objData, objWay, objPier) or not _has_water(objData, objPier, intKind) or not CityShoreWays.fits(objData, objLayout, objWay, arrAreas):
 				continue
 			objWay.intKind = CityShoreWays.Kind.LANDING
 			objBest = Landing.new()
-			objBest.bolPort = bolPort
+			objBest.intKind = intKind
 			objBest.vc2iCell = vc2iCell
 			objBest.objWay = objWay
 			objBest.objPier = objPier
@@ -360,14 +411,14 @@ func _landing_in(vc2iCell: Vector2i, vc2To: Vector2, bolPort: bool) -> Landing:
 	return objBest
 
 
-func _deck_at(objWay: CityShoreWays.WayOut, fltWide: float, bolPort: bool) -> CityCellData.Pier:
+func _deck_at(objWay: CityShoreWays.WayOut, intKind: int, vc2iCell: Vector2i) -> CityCellData.Pier:
 	var objPier: CityCellData.Pier = CityCellData.Pier.new()
-	objPier.intKind = CityCellData.PierKind.PORT if bolPort else CityCellData.PierKind.DOCK
+	objPier.intKind = ARR_PIERS[intKind]
 	objPier.vc2Dir = objWay.vc2Out
 	objPier.vc2Root = objWay.vc2At - objWay.vc2Out * FLT_INLAND
 	objPier.fltLength = objWay.fltLength + FLT_INLAND
-	objPier.fltWidth = fltWide
-	objPier.intSeed = CitySettings.hash_ints([objLayout.intLayoutSeed, 605, 1 if bolPort else 2])
+	objPier.fltWidth = ARR_WIDE[intKind]
+	objPier.intSeed = CitySettings.hash_ints([objLayout.intLayoutSeed, 605, intKind + 1, vc2iCell.x if intKind == Kind.STOP else 0, vc2iCell.y if intKind == Kind.STOP else 0])
 	objPier.pckPolygon = CityPort._deck(objPier)
 	return objPier
 
@@ -384,7 +435,7 @@ func _has_shore(objData: CityCellData, objWay: CityShoreWays.WayOut, objPier: Ci
 
 
 ## Whether all of the deck is inside the district and over water, with no beach there.
-func _has_water(objData: CityCellData, objPier: CityCellData.Pier) -> bool:
+func _has_water(objData: CityCellData, objPier: CityCellData.Pier, intKind: int) -> bool:
 	var pckInside: PackedVector2Array = CityGeom.inset_convex(objData.pckPolygon, CityPort.FLT_BORDER_MARGIN)
 	if pckInside.size() < 3 or CityBeach.touches(objData, objPier.pckPolygon):
 		return false
@@ -394,9 +445,9 @@ func _has_water(objData: CityCellData, objPier: CityCellData.Pier) -> bool:
 	var vc2Side: Vector2 = Vector2(-objPier.vc2Dir.y, objPier.vc2Dir.x)
 	var fltS: float = FLT_INLAND + 6.0
 	# And on where the boat lies, with room beside it.
-	while fltS < objPier.fltLength + FLT_BERTH * 2.0 + 20.0:
+	while fltS < objPier.fltLength + ARR_BERTH[intKind] * 2.0 + 20.0:
 		for fltO: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
-			var vc2P: Vector2 = objPier.vc2Root + objPier.vc2Dir * fltS + vc2Side * ((maxf(objPier.fltWidth, 30.0) + 4.0) * fltO)
+			var vc2P: Vector2 = objPier.vc2Root + objPier.vc2Dir * fltS + vc2Side * ((ARR_ROOM[intKind] + 4.0) * fltO)
 			if not objLayout.objRegion.is_water(objData.fltOriginX + vc2P.x, objData.fltOriginZ + vc2P.y):
 				return false
 		fltS += 8.0
@@ -406,16 +457,18 @@ func _has_water(objData: CityCellData, objPier: CityCellData.Pier) -> bool:
 # ---------------------------------------------------------------- over the water
 
 ## The middle of the boats' way from berth to berth, a point every few metres, or empty if there is none.
-func _path(objPort: Landing, objDock: Landing) -> PackedVector2Array:
-	var vc2From: Vector2 = objPort.berth()
-	var vc2To: Vector2 = objDock.berth()
-	var vc2Off: Vector2 = vc2From + objPort.vc2Out * FLT_STRAIGHT
-	var vc2On: Vector2 = vc2To + objDock.vc2Out * FLT_STRAIGHT
-	var rctBox: Rect2 = Rect2(vc2Off, Vector2.ZERO).expand(vc2On).grow(FLT_GRID_ROOM)
-	var vc2iSize: Vector2i = Vector2i((rctBox.size / FLT_GRID).ceil())
+func path(objFrom: Landing, objTo: Landing) -> PackedVector2Array:
+	var intSize: int = 1 if objFrom.intKind == Kind.STOP else 0
+	var fltGrid: float = ARR_GRID[intSize]
+	var vc2From: Vector2 = objFrom.berth()
+	var vc2To: Vector2 = objTo.berth()
+	var vc2Off: Vector2 = vc2From + objFrom.vc2Out * ARR_STRAIGHT[intSize]
+	var vc2On: Vector2 = vc2To + objTo.vc2Out * ARR_STRAIGHT[intSize]
+	var rctBox: Rect2 = Rect2(vc2Off, Vector2.ZERO).expand(vc2On).grow(ARR_GRID_ROOM[intSize])
+	var vc2iSize: Vector2i = Vector2i((rctBox.size / fltGrid).ceil())
 	var objGrid: AStarGrid2D = AStarGrid2D.new()
 	objGrid.region = Rect2i(Vector2i.ZERO, vc2iSize)
-	objGrid.cell_size = Vector2.ONE * FLT_GRID
+	objGrid.cell_size = Vector2.ONE * fltGrid
 	objGrid.offset = rctBox.position
 	objGrid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	objGrid.update()
@@ -434,15 +487,15 @@ func _path(objPort: Landing, objDock: Landing) -> PackedVector2Array:
 					objGrid.set_point_weight_scale(vc2iNear, 3.0)
 	for vc2iDry: Vector2i in arrDry:
 		objGrid.set_point_solid(vc2iDry)
-	var arrBars: Array[PackedVector2Array] = _bars(rctBox)
+	var arrBars: Array[PackedVector2Array] = bars(rctBox)
 	for pckBar: PackedVector2Array in arrBars:
 		for intI: int in range(ceili(pckBar[0].distance_to(pckBar[1]) / 30.0) + 1):
 			var vc2P: Vector2 = pckBar[0].move_toward(pckBar[1], float(intI) * 30.0)
-			var vc2iAt: Vector2i = Vector2i(((vc2P - rctBox.position) / FLT_GRID).round())
+			var vc2iAt: Vector2i = Vector2i(((vc2P - rctBox.position) / fltGrid).round())
 			if objGrid.is_in_boundsv(vc2iAt):
 				objGrid.set_point_solid(vc2iAt)
-	var vc2iOff: Vector2i = Vector2i(((vc2Off - rctBox.position) / FLT_GRID).round())
-	var vc2iOn: Vector2i = Vector2i(((vc2On - rctBox.position) / FLT_GRID).round())
+	var vc2iOff: Vector2i = Vector2i(((vc2Off - rctBox.position) / fltGrid).round())
+	var vc2iOn: Vector2i = Vector2i(((vc2On - rctBox.position) / fltGrid).round())
 	if objGrid.is_point_solid(vc2iOff) or objGrid.is_point_solid(vc2iOn):
 		return PackedVector2Array()
 	var pckWay: PackedVector2Array = objGrid.get_point_path(vc2iOff, vc2iOn)
@@ -452,12 +505,12 @@ func _path(objPort: Landing, objDock: Landing) -> PackedVector2Array:
 	pckWay[pckWay.size() - 1] = vc2On
 	pckWay.insert(0, vc2From)
 	pckWay.append(vc2To)
-	var pckOut: PackedVector2Array = _smooth(pckWay)
-	return pckOut if _is_open(pckOut, arrBars) else PackedVector2Array()
+	var pckOut: PackedVector2Array = _smooth(pckWay, ARR_STRAIGHT[intSize])
+	return pckOut if _is_open(pckOut, arrBars, ARR_OFF_LAND[intSize]) else PackedVector2Array()
 
 
 ## The bridges and highways over the water in a box, as lines.
-func _bars(rctBox: Rect2) -> Array[PackedVector2Array]:
+func bars(rctBox: Rect2) -> Array[PackedVector2Array]:
 	var arrOut: Array[PackedVector2Array] = []
 	var vc2Last: Vector2 = Vector2.INF
 	for vc2P: Vector2 in _highway_points(rctBox):
@@ -466,25 +519,35 @@ func _bars(rctBox: Rect2) -> Array[PackedVector2Array]:
 		vc2Last = vc2P
 	for intZ: int in range(floori(rctBox.position.y / objLayout.fltCell), floori(rctBox.end.y / objLayout.fltCell) + 1):
 		for intX: int in range(floori(rctBox.position.x / objLayout.fltCell), floori(rctBox.end.x / objLayout.fltCell) + 1):
-			var objData: CityCellData = CityCellData.new()
-			objData.vc2iCell = Vector2i(intX, intZ)
-			objData.fltOriginX = float(intX) * objLayout.fltCell
-			objData.fltOriginZ = float(intZ) * objLayout.fltCell
-			var arrVor: Array = objLayout.voronoi(objData.vc2iCell)
-			objData.pckPolygon = arrVor[0]
-			objData.arrNeighbours = arrVor[1]
-			objData.bolBuilt = objLayout.cell_builds(objData.vc2iCell)
-			for objRoad: CityCellData.Road in objLayout.bridges_near(objData, 1.0, true):
-				if objRoad.intDeck != CityCellData.Deck.GROUND:
-					var vc2Shift: Vector2 = Vector2(objData.fltOriginX, objData.fltOriginZ)
-					arrOut.append(PackedVector2Array([objRoad.vc2A + vc2Shift, objRoad.vc2B + vc2Shift]))
+			arrOut.append_array(_bridges(Vector2i(intX, intZ)))
+	return arrOut
+
+
+## The same of one district.
+func _bridges(vc2iCell: Vector2i) -> Array[PackedVector2Array]:
+	if _dicBridges.has(vc2iCell):
+		return _dicBridges[vc2iCell]
+	var arrOut: Array[PackedVector2Array] = []
+	var objData: CityCellData = CityCellData.new()
+	objData.vc2iCell = vc2iCell
+	objData.fltOriginX = float(vc2iCell.x) * objLayout.fltCell
+	objData.fltOriginZ = float(vc2iCell.y) * objLayout.fltCell
+	var arrVor: Array = objLayout.voronoi(vc2iCell)
+	objData.pckPolygon = arrVor[0]
+	objData.arrNeighbours = arrVor[1]
+	objData.bolBuilt = objLayout.cell_builds(vc2iCell)
+	var vc2Shift: Vector2 = Vector2(objData.fltOriginX, objData.fltOriginZ)
+	for objRoad: CityCellData.Road in objLayout.bridges_near(objData, 1.0, true):
+		if objRoad.intDeck != CityCellData.Deck.GROUND:
+			arrOut.append(PackedVector2Array([objRoad.vc2A + vc2Shift, objRoad.vc2B + vc2Shift]))
+	_dicBridges[vc2iCell] = arrOut
 	return arrOut
 
 
 ## The same way in even steps with its corners rounded off; both ends stay straight.
-static func _smooth(pckWay: PackedVector2Array) -> PackedVector2Array:
+static func _smooth(pckWay: PackedVector2Array, fltStraight: float) -> PackedVector2Array:
 	var pckOut: PackedVector2Array = _even(pckWay)
-	var intEnds: int = floori(FLT_STRAIGHT * 0.6 / FLT_PATH_STEP)
+	var intEnds: int = floori(fltStraight * 0.6 / FLT_PATH_STEP)
 	for intRound: int in range(400):
 		var pckNext: PackedVector2Array = pckOut.duplicate()
 		for intI: int in range(intEnds, pckOut.size() - intEnds):
@@ -518,21 +581,21 @@ static func _lane(pckPath: PackedVector2Array) -> PackedVector2Array:
 	for intI: int in range(pckPath.size()):
 		var vc2Way: Vector2 = (pckPath[mini(intI + 1, pckPath.size() - 1)] - pckPath[maxi(intI - 1, 0)]).normalized()
 		var fltOff: float = minf(float(intI) * FLT_PATH_STEP, fltAll - float(intI) * FLT_PATH_STEP)
-		pckOut.append(pckPath[intI] + Vector2(-vc2Way.y, vc2Way.x) * FLT_LANE * smoothstep(FLT_STRAIGHT * 0.5, FLT_STRAIGHT * 0.5 + 200.0, fltOff))
+		pckOut.append(pckPath[intI] + Vector2(-vc2Way.y, vc2Way.x) * FLT_LANE * smoothstep(ARR_STRAIGHT[0] * 0.5, ARR_STRAIGHT[0] * 0.5 + 200.0, fltOff))
 	return pckOut
 
 
 ## Whether the whole way is over open water, clear of the land, the bridges and the highways.
-func _is_open(pckPath: PackedVector2Array, arrBars: Array[PackedVector2Array]) -> bool:
+func _is_open(pckPath: PackedVector2Array, arrBars: Array[PackedVector2Array], fltOffLand: float) -> bool:
 	var fltAll: float = float(pckPath.size() - 1) * FLT_PATH_STEP
 	for intI: int in range(0, pckPath.size(), 2):
 		var fltOff: float = minf(float(intI) * FLT_PATH_STEP, fltAll - float(intI) * FLT_PATH_STEP)
-		var fltRoom: float = lerpf(14.0, FLT_OFF_LAND, clampf(fltOff / 150.0, 0.0, 1.0))
+		var fltRoom: float = lerpf(fltOffLand * 0.3, fltOffLand, clampf(fltOff / (fltOffLand * 3.4), 0.0, 1.0))
 		for intK: int in range(8):
 			var vc2P: Vector2 = pckPath[intI] + Vector2.from_angle(TAU * float(intK) / 8.0) * fltRoom
 			if not objLayout.objRegion.is_water(vc2P.x, vc2P.y):
 				return false
 		for pckBar: PackedVector2Array in arrBars:
-			if CityGeom.closest_on_segment(pckPath[intI], pckBar[0], pckBar[1]).distance_to(pckPath[intI]) < FLT_OFF_LAND + 25.0:
+			if CityGeom.closest_on_segment(pckPath[intI], pckBar[0], pckBar[1]).distance_to(pckPath[intI]) < fltOffLand + 25.0:
 				return false
 	return true

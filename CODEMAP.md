@@ -27,6 +27,6 @@ Jyve, 2027-01-01: the city, the vehicles and each game are projects of their own
 
 What the city needs from a game it asks for through something of its own, which does nothing until the game fills it in:
 
-- `TrafficFleet.objNow` (which vehicles drive and park) and `SkyFleet.objNow` (which craft fly). With neither, as here, the roads and the sky are empty.
+- `TrafficFleet.objNow` (which vehicles drive and park), `SkyFleet.objNow` (which craft fly) and `BoatFleet.objNow` (which boats sail far out). With none, as here, the roads, the sky and the open water are empty. The ferries are the city's own.
 - `StreetEvents` (news on the streets), `Rider` (whoever is out in the city) and `CityWorld` (the world): a game extends them.
 - `CityOptions` holds the options the city reads; a game extends it, and saves them. `StartUp` runs the script named in the project settings as `game/start_up`, if there is one.

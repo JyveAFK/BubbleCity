@@ -1,6 +1,6 @@
 class_name FerryBoat
 extends Node3D
-## One of the ferry line's boats: drawn where the timetable has it, its ramps, its horn, and its deck, which carries along
+## One of a ferry line's boats (which kind: FerryHull): drawn where the timetable has it, its ramps, its horn, and its deck, which carries along
 ## whoever and whatever is on it. FerryBoats runs them all: tick() every physics tick, before anybody else moves.
 ##
 ## How it carries is BlimpDeck's way: every tick what is aboard is moved by as much as the boat has moved, outside its own
@@ -30,8 +30,8 @@ const FLT_SOLID: float = 220.0
 const FLT_SEEN: float = 3500.0
 ## A vehicle that is this far from where it was left has been taken elsewhere, metres.
 const FLT_MOVED: float = 0.5
-## Vehicles on deck are kept this far apart when they are moved off the ramp, metres.
-const FLT_APART: float = 5.5
+## Vehicles on deck are kept this share of its half length apart when they are moved off the ramp.
+const FLT_APART: float = 0.19
 
 
 ## A vehicle that stands on board: where, in the boat's frame, and where it was put last, in the scene.
@@ -45,6 +45,7 @@ var nodPlayer: Rider
 var nodOrigin: CityOrigin
 var objLine: TransitLine
 var intWhich: int = 0
+var objHull: FerryHull
 ## Where it is, by the timetable.
 var objSpot: TransitLine.Spot
 ## Where it is in the scene: a tick ago, now as the physics have it, and where it goes next (a body that is moved gets
@@ -67,38 +68,40 @@ var _bolShifted: bool = false
 var _bolHorn: bool = false
 
 
-func setup(nodPlayerIn: Rider, nodOriginIn: CityOrigin, objLineIn: TransitLine, intWhichIn: int, fltClock: float) -> void:
+func setup(nodPlayerIn: Rider, nodOriginIn: CityOrigin, objLineIn: TransitLine, intWhichIn: int, objHullIn: FerryHull, fltClock: float) -> void:
 	nodPlayer = nodPlayerIn
 	nodOrigin = nodOriginIn
 	objLine = objLineIn
 	intWhich = intWhichIn
-	_add_mesh(FerryMesh.boat(), self)
+	objHull = objHullIn
+	_add_mesh(objHull.boat(), self)
 	for fltWay: float in [1.0, -1.0]:
 		var nodHinge: Node3D = Node3D.new()
-		nodHinge.transform = Transform3D(Basis(Vector3.UP, 0.0 if fltWay > 0.0 else PI), Vector3(0.0, 0.0, FerryMesh.FLT_LONG * fltWay))
+		nodHinge.transform = Transform3D(Basis(Vector3.UP, 0.0 if fltWay > 0.0 else PI), Vector3(0.0, 0.0, objHull.fltLong * fltWay))
 		add_child(nodHinge)
-		_arrRamps.append(_add_mesh(FerryMesh.ramp(), nodHinge))
-	_nodWash = _add_mesh(FerryMesh.wash(), self)
+		_arrRamps.append(_add_mesh(objHull.ramp(), nodHinge))
+	_nodWash = _add_mesh(objHull.wash(), self)
 	nodBody = AnimatableBody3D.new()
 	nodBody.name = "Solid"
 	nodBody.sync_to_physics = false
 	nodBody.top_level = true
 	nodBody.collision_layer = INT_LAYER
 	nodBody.collision_mask = 0
-	FerryMesh.add_solid(nodBody)
+	objHull.add_solid(nodBody)
 	for fltWay: float in [1.0, -1.0]:
-		_arrFlat.append(FerryMesh.add_box(nodBody, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.03 - 0.25, (FerryMesh.FLT_LONG + FerryMesh.FLT_RAMP * 0.5) * fltWay)),
-			Vector3(FerryMesh.FLT_LANES * 2.0, 0.5, FerryMesh.FLT_RAMP)))
-		_arrWall.append(FerryMesh.add_box(nodBody, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.5, (FerryMesh.FLT_LONG + 0.2) * fltWay)),
-			Vector3(FerryMesh.FLT_END * 2.0, 3.0, 0.4)))
+		_arrFlat.append(FerryMesh.add_box(nodBody, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.03 - 0.25, (objHull.fltLong + objHull.fltRamp * 0.5) * fltWay)),
+			Vector3(objHull.fltLanes * 2.0, 0.5, objHull.fltRamp)))
+		_arrWall.append(FerryMesh.add_box(nodBody, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.5, (objHull.fltLong + 0.2) * fltWay)),
+			Vector3(objHull.fltEnd * 2.0, 3.0, 0.4)))
 	add_child(nodBody)
 	nodHorn = AudioStreamPlayer3D.new()
 	nodHorn.name = "Horn"
 	nodHorn.stream = FerryHorn.stream()
+	nodHorn.pitch_scale = objHull.fltPitch
 	nodHorn.bus = CitySound.STR_BUS
 	nodHorn.unit_size = 30.0
 	nodHorn.max_distance = 900.0
-	nodHorn.position = Vector3(0.0, FerryMesh.FLT_BRIDGE_TOP + 1.0, 0.0)
+	nodHorn.position = Vector3(0.0, objHull.fltHorn, 0.0)
 	add_child(nodHorn)
 	nodOrigin.origin_shifted.connect(_on_shifted)
 	_look_up(fltClock)
@@ -150,9 +153,9 @@ func closes_in() -> float:
 	return objSpot.fltLeft - FLT_CLOSES
 
 
-## 1: the land is at its stern (the port), -1: at its bow.
+## 1: the land it is at, or has left, is at its stern, -1: at its bow.
 func _land_way() -> float:
-	return 1.0 if objSpot.intStop == 0 else -1.0
+	return 1.0 if objSpot.bolBowFirst else -1.0
 
 
 func _local(vc3At: Vector3) -> Vector3:
@@ -162,8 +165,8 @@ func _local(vc3At: Vector3) -> Vector3:
 ## Whether a scene position is on board: on a deck or anywhere over one.
 func is_aboard(vc3At: Vector3) -> bool:
 	var vc3In: Vector3 = _local(vc3At)
-	var fltLong: float = FerryMesh.FLT_LONG + (FerryMesh.FLT_RAMP if is_open() and vc3In.z * _land_way() > 0.0 else 0.3)
-	return absf(vc3In.x) < FerryMesh.FLT_WIDE + 0.1 and absf(vc3In.z) < fltLong and vc3In.y > -0.5 and vc3In.y < FLT_TALL
+	var fltLong: float = objHull.fltLong + (objHull.fltRamp if is_open() and vc3In.z * _land_way() > 0.0 else 0.3)
+	return absf(vc3In.x) < objHull.fltWide + 0.1 and absf(vc3In.z) < fltLong and vc3In.y > -0.5 and vc3In.y < FLT_TALL
 
 
 ## Whether a vehicle there is held in its place: on the car deck, with the ramp up.
@@ -175,7 +178,7 @@ func holds(vc3At: Vector3) -> bool:
 func is_on_ramp(vc3At: Vector3, fltHalf: float) -> bool:
 	var vc3In: Vector3 = _local(vc3At)
 	var fltOut: float = vc3In.z * _land_way()
-	return absf(vc3In.x) < FerryMesh.FLT_LANES + 0.5 and fltOut > FerryMesh.FLT_LONG - fltHalf and fltOut < FerryMesh.FLT_LONG + FerryMesh.FLT_RAMP \
+	return absf(vc3In.x) < objHull.fltLanes + 0.5 and fltOut > objHull.fltLong - fltHalf and fltOut < objHull.fltLong + objHull.fltRamp \
 		and vc3In.y > -0.5 and vc3In.y < FLT_TALL
 
 
@@ -240,12 +243,12 @@ func _clear_ramp() -> void:
 	for intVehicle: int in dicParked:
 		var objParked: Parked = dicParked[intVehicle]
 		var fltWay: float = signf(objParked.trnLocal.origin.z)
-		if absf(objParked.trnLocal.origin.z) < FerryMesh.FLT_LONG - 3.0:
+		if absf(objParked.trnLocal.origin.z) < objHull.fltLong - 3.0:
 			continue
-		var fltZ: float = FerryMesh.FLT_LONG - 4.0
-		while fltZ > -FerryMesh.FLT_LONG + 4.0:
+		var fltZ: float = objHull.fltLong - 4.0
+		while fltZ > -objHull.fltLong + 4.0:
 			var vc3To: Vector3 = Vector3(objParked.trnLocal.origin.x, objParked.trnLocal.origin.y, fltZ * fltWay)
-			if dicParked.values().all(func(objOther: Parked) -> bool: return objOther == objParked or objOther.trnLocal.origin.distance_to(vc3To) > FLT_APART):
+			if dicParked.values().all(func(objOther: Parked) -> bool: return objOther == objParked or objOther.trnLocal.origin.distance_to(vc3To) > FLT_APART * objHull.fltLong):
 				objParked.trnLocal.origin = vc3To
 				break
 			fltZ -= 1.0
