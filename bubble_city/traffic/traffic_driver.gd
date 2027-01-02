@@ -13,6 +13,14 @@ const FLT_CLEARANCE: float = 0.35
 const FLT_GAP: float = 2.2
 ## Things this far above or below are on another road, metres.
 const FLT_LEVEL: float = 3.0
+## Someone it was overtaking who has got this far ahead has got away, metres.
+const FLT_PASS_LOST: float = 60.0
+## Cars behind each other are a row, to be passed all at once, if the gap between them is no longer than its own car and this, metres.
+const FLT_ROW_GAP: float = 8.0
+## Moving out and back in again takes about this long, seconds.
+const FLT_PASS_SIDEWAYS: float = 2.5
+## It only pulls out if at least this much road would be left between it and whoever comes the other way, metres.
+const FLT_PASS_SPARE: float = 30.0
 ## Turns this close to each other can't both be driven at once, metres.
 const FLT_CONFLICT: float = 2.7
 ## Added for each lorry: its trailer cuts the corner, metres.
@@ -435,18 +443,21 @@ static func _for_cars(objCar: TrafficCar, nodTraffic: CityTraffic, fltSince: flo
 		if fltTheirs < objCar.objPath.fltSpeed * objCar.fltPace * 0.8 and fltGap < 40.0 and fltSame > -0.7:
 			objSlow = objOther
 	if bolOncoming:
-		_swerve(objCar)
+		_swerve(objCar, nodTraffic)
 	else:
 		_overtake(objCar, nodTraffic, objSlow, fltSince)
 	return fltOut
 
 
 ## Someone is coming the other way on its side of the road, or it is on theirs: over to the side.
-static func _swerve(objCar: TrafficCar) -> void:
+static func _swerve(objCar: TrafficCar, nodTraffic: CityTraffic) -> void:
 	if objCar.bolTurning:
 		return
-	objCar.bolPassing = false
 	var fltLane: float = objCar.objPath.pckLanes[mini(objCar.intLane, objCar.objPath.pckLanes.size() - 1)]
+	if objCar.bolPassing and not _room(objCar, nodTraffic, fltLane):
+		return # Not into the one beside it: it brakes, and goes in behind that one.
+	objCar.bolPassing = false
+	objCar.objPassed = null
 	objCar.fltSideTo = clampf(fltLane + signf(fltLane) * 1.3, objCar.objPath.fltLeast, objCar.objPath.fltMost)
 
 
@@ -457,8 +468,10 @@ static func _overtake(objCar: TrafficCar, nodTraffic: CityTraffic, objSlow: Traf
 	var fltLane: float = objEdge.pckLanes[objCar.intLane]
 	if objCar.bolPassing:
 		objCar.fltPassing -= fltSince
-		if objCar.fltPassing <= 0.0 or (objSlow == null and _room(objCar, nodTraffic, fltLane)):
+		# Once it has steered out nothing is in its way any more, but it isn't past until the other is behind it.
+		if (objCar.fltPassing <= 0.0 or _is_past(objCar, objCar.objPassed)) and _room(objCar, nodTraffic, fltLane):
 			objCar.bolPassing = false
+			objCar.objPassed = null
 			objCar.fltSideTo = fltLane
 		return
 	# The others only go round what stands in the road.
@@ -472,7 +485,15 @@ static func _overtake(objCar: TrafficCar, nodTraffic: CityTraffic, objSlow: Traf
 			_take_lane(objCar, intLane)
 			return
 	# Out onto the other side of the road, if it is clear for long enough.
-	if objCar.is_long() or objEdge.intTwin < 0 or objCar.intLane != 0 or objEdge.fltLine - objCar.fltS < objCar.fltSpeed * 4.0 + 20.0:
+	if objCar.is_long() or objEdge.intTwin < 0 or objCar.intLane != 0:
+		return
+	# It has to pass the whole row, and none that is as fast as it is once it gets going. And be past before the next junction.
+	var objFirst: TrafficCar = _first_of_row(objCar, nodTraffic, objSlow)
+	if objFirst.fltSpeed > 0.5 and objFirst.driver().fltPace > objCar.fltPace * 0.85:
+		return
+	var fltTakes: float = _pass_seconds(objCar, objFirst) + FLT_PASS_SIDEWAYS
+	var fltDrives: float = _pass_metres(objCar, objFirst) + objFirst.fltSpeed * fltTakes
+	if objEdge.fltLine - objCar.fltS < fltDrives + objCar.fltSpeed + 20.0:
 		return
 	var fltOut: float = -fltLane
 	if fltOut < objEdge.fltLeast or fltOut > objEdge.fltMost or not _room(objCar, nodTraffic, fltOut):
@@ -481,11 +502,59 @@ static func _overtake(objCar: TrafficCar, nodTraffic: CityTraffic, objSlow: Traf
 		var vc2To: Vector2 = objOther.vc2At - objCar.vc2At
 		var fltAhead: float = objCar.vc2Way.dot(vc2To)
 		if objOther != objCar and fltAhead > 0.0 and objCar.vc2Way.dot(objOther.vc2Way) < -0.7 and absf(objCar.vc2Way.cross(vc2To)) < 9.0 \
-				and fltAhead < (maxf(objCar.fltSpeed, 6.0) + objOther.fltSpeed) * 4.0 + 10.0:
+				and fltAhead < (maxf(objCar.fltSpeed, 6.0) + objOther.fltSpeed) * fltTakes + 10.0:
+			return
+	# Those further off than near() looks, all along this road: a racer can come from there in time to meet it.
+	for objOther: TrafficCar in nodTraffic.arrCars:
+		if objOther.intEdge != objEdge.intTwin or objOther.bolTurning or objOther.bolLeaving:
+			continue
+		var fltApart: float = objEdge.fltLength - objOther.fltS - objCar.fltS
+		if fltApart > 0.0 and fltApart < fltDrives + maxf(objOther.fltSpeed, objEdge.fltSpeed * objOther.fltPace) * fltTakes + FLT_PASS_SPARE:
 			return
 	objCar.bolPassing = true
+	objCar.objPassed = objFirst
 	objCar.fltPassing = 8.0
 	objCar.fltSideTo = fltOut
+
+
+## Whether it is done with the one it set out to overtake: that one is behind it, far ahead or off the road, or it had to brake and is
+## left behind.
+static func _is_past(objCar: TrafficCar, objPassed: TrafficCar) -> bool:
+	if objPassed == null or objPassed.bolGone or objPassed.bolLeaving:
+		return true
+	var fltAhead: float = objCar.vc2Way.dot(objPassed.vc2At - objCar.vc2At)
+	var bolLeft: bool = fltAhead > 0.0 and objCar.fltSpeed < objPassed.fltSpeed * 0.5
+	return bolLeft or fltAhead < -objCar.fltTail - objPassed.fltHalf or fltAhead > FLT_PASS_LOST
+
+
+## The first of the row that objSlow drives in, with no gaps in it to go in at: the one it has to be past.
+static func _first_of_row(objCar: TrafficCar, nodTraffic: CityTraffic, objSlow: TrafficCar) -> TrafficCar:
+	var objFirst: TrafficCar = objSlow
+	var fltRoom: float = 2.0 * objCar.fltHalf + FLT_ROW_GAP
+	var bolMore: bool = true
+	while bolMore:
+		bolMore = false
+		for objOther: TrafficCar in nodTraffic.near(objCar.vc2At):
+			if objOther == objCar or objOther == objFirst or objOther.intEdge != objCar.intEdge or objOther.bolTurning or objOther.intLane != objCar.intLane:
+				continue
+			var fltOn: float = objCar.vc2Way.dot(objOther.vc2At - objFirst.vc2At)
+			if fltOn > 0.1 and fltOn - objFirst.fltHalf - objOther.fltTail < fltRoom:
+				objFirst = objOther
+				bolMore = true
+				break
+	return objFirst
+
+
+## How much further than the other it has to drive to be past it, metres.
+static func _pass_metres(objCar: TrafficCar, objPassed: TrafficCar) -> float:
+	return maxf(objCar.vc2Way.dot(objPassed.vc2At - objCar.vc2At), 0.0) + objCar.fltTail + objPassed.fltHalf
+
+
+## About how long that takes it, seconds, pulling a bit less than it can.
+static func _pass_seconds(objCar: TrafficCar, objPassed: TrafficCar) -> float:
+	var fltPull: float = objCar.fltPull * 0.6
+	var fltFaster: float = objCar.fltSpeed - objPassed.fltSpeed
+	return (sqrt(maxf(fltFaster * fltFaster + 2.0 * fltPull * _pass_metres(objCar, objPassed), 0.0)) - fltFaster) / fltPull
 
 
 ## Whether a standing car is only waiting its turn at a junction.
