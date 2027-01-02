@@ -69,6 +69,8 @@ class Landing:
 	var objRoute: Route
 	var intStop: int = 0
 	var vc2iCell: Vector2i
+	## The land it is on (land_at).
+	var intLand: int = 0
 	## Its way in from the road, and its deck, both in the district's own metres.
 	var objWay: CityShoreWays.WayOut
 	var objPier: CityCellData.Pier
@@ -78,6 +80,10 @@ class Landing:
 
 	func berth() -> Vector2:
 		return vc2End + vc2Out * ARR_BERTH[intKind]
+
+	## Where its deck comes on to the land, world metres.
+	func land_end() -> Vector2:
+		return vc2End - vc2Out * objPier.fltLength
 
 
 ## A line with its landings, one for each stop.
@@ -93,10 +99,38 @@ class Route:
 		arrLandings.append(objLanding)
 		objLine.arrStops.append(strStop)
 
+	## Its landing on a piece of land, or null.
+	func landing_on(intLand: int) -> Landing:
+		for objLanding: Landing in arrLandings:
+			if objLanding.intLand == intLand:
+				return objLanding
+		return null
+
+	## The boats' way from one stop to another, past those between, world metres.
+	func way(intFrom: int, intTo: int) -> PackedVector2Array:
+		var pckOut: PackedVector2Array = objLine.arrLegs[intFrom].pckPoints.duplicate()
+		var intStop: int = objLine.next_stop(intFrom)
+		while intStop != intTo and intStop != intFrom:
+			pckOut.append_array(objLine.arrLegs[intStop].pckPoints)
+			intStop = objLine.next_stop(intStop)
+		return pckOut
+
+
+## Once on a boat: on at one landing and off at another of the same route.
+class Ride:
+	extends RefCounted
+	var objFrom: Landing
+	var objTo: Landing
+
+	func _init(objFromIn: Landing, objToIn: Landing) -> void:
+		objFrom = objFromIn
+		objTo = objToIn
+
 
 ## One piece of land on the grid.
 class Piece:
 	extends RefCounted
+	var intLand: int = 0
 	var arrSpots: Array[Vector2i] = []
 	var intBuilt: int = 0
 	var vc2Middle: Vector2
@@ -119,6 +153,9 @@ var _objMutex: Mutex = Mutex.new()
 var _bolDone: bool = false
 ## What is on each spot of the grid: 2 built-up land, 1 other land; water is left out.
 var _dicLand: Dictionary[Vector2i, int] = {}
+## The land each spot of it belongs to, by number: 0 is the mainland.
+var _dicWhose: Dictionary[Vector2i, int] = {}
+var _intLands: int = 0
 ## While it searches: the bridges that start in each district, and the districts laid out.
 var _dicBridges: Dictionary[Vector2i, Array] = {}
 var _dicCells: Dictionary[Vector2i, CityCellData] = {}
@@ -205,6 +242,74 @@ static func _is_in_way(pckPoly: PackedVector2Array, pckPath: PackedVector2Array)
 	return false
 
 
+# ---------------------------------------------------------------- getting about, once it is ready
+
+## The land a spot is on, or right by, as a number: 0 for the mainland, and for whatever no ferry goes to (a bridge leads there, or
+## nothing does). World metres.
+func land_at(fltX: float, fltZ: float) -> int:
+	var vc2iMiddle: Vector2i = Vector2i((Vector2(fltX, fltZ) / FLT_STEP).round())
+	var vc2At: Vector2 = Vector2(fltX, fltZ)
+	var fltBest: float = INF
+	var intOut: int = 0
+	for intZ: int in range(-2, 3):
+		for intX: int in range(-2, 3):
+			var vc2iSpot: Vector2i = vc2iMiddle + Vector2i(intX, intZ)
+			if not _dicWhose.has(vc2iSpot):
+				continue
+			# One over a strait may be nearer than any on this side.
+			var fltFar: float = (Vector2(vc2iSpot) * FLT_STEP).distance_to(vc2At)
+			if fltFar < fltBest and not is_dry(vc2At, Vector2(vc2iSpot) * FLT_STEP):
+				fltFar += FLT_STEP * 3.0
+			if fltFar < fltBest:
+				fltBest = fltFar
+				intOut = _dicWhose[vc2iSpot]
+	return intOut if arrRoutes.any(func(objRoute: Route) -> bool: return objRoute.landing_on(intOut) != null) else 0
+
+
+## The rides it takes from one land to another (land_at): none on the same one, and two by way of the mainland between islands of
+## different ferries.
+func rides(intFrom: int, intTo: int) -> Array[Ride]:
+	var arrOut: Array[Ride] = []
+	if intFrom == intTo:
+		return arrOut
+	for objRoute: Route in arrRoutes:
+		var objOn: Landing = objRoute.landing_on(intFrom)
+		var objOff: Landing = objRoute.landing_on(intTo)
+		if objOn != null and objOff != null:
+			arrOut.append(Ride.new(objOn, objOff))
+			return arrOut
+	if intFrom != 0 and intTo != 0:
+		arrOut = rides(intFrom, 0)
+		arrOut.append_array(rides(0, intTo))
+	return arrOut
+
+
+## The districts on a land with something of the city in them, going by its grid.
+func cells_on(intLand: int) -> Array[Vector2i]:
+	var arrOut: Array[Vector2i] = []
+	for vc2iSpot: Vector2i in _dicWhose:
+		if _dicWhose[vc2iSpot] == intLand:
+			var vc2iCell: Vector2i = objLayout.cell_at(float(vc2iSpot.x) * FLT_STEP, float(vc2iSpot.y) * FLT_STEP)
+			if not arrOut.has(vc2iCell) and objLayout.cell_builds(vc2iCell):
+				arrOut.append(vc2iCell)
+	# A small one may fall between the spots of the grid.
+	for objRoute: Route in arrRoutes:
+		var objLanding: Landing = objRoute.landing_on(intLand)
+		if objLanding != null and not arrOut.has(objLanding.vc2iCell):
+			arrOut.append(objLanding.vc2iCell)
+	return arrOut
+
+
+## Whether the straight line between two world spots is all over land.
+func is_dry(vc2From: Vector2, vc2To: Vector2) -> bool:
+	var intParts: int = maxi(ceili(vc2From.distance_to(vc2To) / 10.0), 1)
+	for intI: int in range(intParts + 1):
+		var vc2P: Vector2 = vc2From.lerp(vc2To, float(intI) / float(intParts))
+		if objLayout.objRegion.is_water(vc2P.x, vc2P.y):
+			return false
+	return true
+
+
 # ---------------------------------------------------------------- finding it
 
 func _find() -> void:
@@ -246,21 +351,24 @@ func _find() -> void:
 		arrRoutes.append(objLap)
 
 
-## The land that hangs together with a spot.
+## The land that hangs together with a spot: the spots round it with no strait between, however narrow, for no street crosses that.
 func _piece_from(vc2iFrom: Vector2i, dicSeen: Dictionary[Vector2i, bool]) -> Piece:
 	var objOut: Piece = Piece.new()
+	objOut.intLand = _intLands
+	_intLands += 1
 	objOut.arrSpots.append(vc2iFrom)
 	dicSeen[vc2iFrom] = true
 	var intAt: int = 0
 	while intAt < objOut.arrSpots.size():
 		var vc2iHere: Vector2i = objOut.arrSpots[intAt]
+		_dicWhose[vc2iHere] = objOut.intLand
 		intAt += 1
 		objOut.intBuilt += 1 if _dicLand[vc2iHere] == 2 else 0
 		objOut.bolCut = objOut.bolCut or absi(vc2iHere.x) == INT_REACH or absi(vc2iHere.y) == INT_REACH
 		for intDz: int in range(-1, 2):
 			for intDx: int in range(-1, 2):
 				var vc2iNext: Vector2i = vc2iHere + Vector2i(intDx, intDz)
-				if _dicLand.has(vc2iNext) and not dicSeen.has(vc2iNext):
+				if _dicLand.has(vc2iNext) and not dicSeen.has(vc2iNext) and is_dry(Vector2(vc2iHere) * FLT_STEP, Vector2(vc2iNext) * FLT_STEP):
 					dicSeen[vc2iNext] = true
 					objOut.arrSpots.append(vc2iNext)
 	for vc2iSpot: Vector2i in objOut.arrSpots:
@@ -362,6 +470,7 @@ func landings(objPiece: Piece, vc2To: Vector2, fltStart: float, intKind: int, in
 		dicDone[vc2iCell] = true
 		var objLanding: Landing = _landing_in(vc2iCell, vc2Face if vc2Face.is_finite() else vc2To, intKind)
 		if objLanding != null:
+			objLanding.intLand = objPiece.intLand
 			arrOut.append(objLanding)
 	return arrOut
 

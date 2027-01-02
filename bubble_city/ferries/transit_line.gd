@@ -128,6 +128,21 @@ func at(intWhich: int, fltClock: float) -> Spot:
 	return objSpot
 
 
+## How long a ride from one stop to another takes once it has left the first, with the stays at those between, seconds.
+func ride_time(intFrom: int, intTo: int) -> float:
+	var fltOut: float = leg_time(intFrom)
+	var intStop: int = next_stop(intFrom)
+	while intStop != intTo and intStop != intFrom:
+		fltOut += fltStay + leg_time(intStop)
+		intStop = next_stop(intStop)
+	return fltOut
+
+
+## The longest anybody waits for a craft, seconds.
+func longest_wait() -> float:
+	return period() / float(intCraft)
+
+
 func next_stop(intStop: int) -> int:
 	return (intStop + 1) % arrStops.size()
 
