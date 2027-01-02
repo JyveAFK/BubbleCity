@@ -25,6 +25,8 @@ var bolPasses: bool = false
 var bolAlleys: bool = true
 ## On: the lanes of the villages out in the country and the roads between them as well. Not the single-track roads up the mountains.
 var bolVillages: bool = false
+## On: with no way all the way, the one to the spot nearest to the end that can be reached.
+var bolPartial: bool = false
 var fltBaseX: float = 0.0
 var fltBaseZ: float = 0.0
 ## Each road piece: [Vector2 start, Vector2 end, cost per metre, its CityCellData.Road, the district's
@@ -63,7 +65,7 @@ func find(arrCells: Array[CityCellData], fltFromX: float, fltFromZ: float, fltTo
 	arrCuts[intTo].append((arrPieces[intTo][0] as Vector2).distance_to(vc2To))
 	for intI: int in range(arrPieces.size()):
 		_connect_piece(intI)
-	return objStar.get_point_path(_point(vc2From), _point(vc2To))
+	return objStar.get_point_path(_point(vc2From), _point(vc2To), bolPartial)
 
 
 func _add_cell(objData: CityCellData) -> void:

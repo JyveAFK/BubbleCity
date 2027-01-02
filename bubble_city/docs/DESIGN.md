@@ -1957,19 +1957,21 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
 
 - **One line per city**: a large port on the mainland and a dock on one big island that no bridge or highway reaches, with two boats going back and forth. It is found from the seed
   alone, so it is always in the same place, and only once, on a worker thread (3 to 8 seconds).
-- **Where**: the first port is at least 1 km from the start (1.6 to 5.6 km in the seeds tried), and the crossing some 500 m to 4 km long. Seattle and Lake and islands have one in every seed tried, Sea with lakes in
-  about half. None in Endless and Inland (no sea), in Miami, whose keys are all bridged, or behind the giant sea wall.
+- **Where**: the first port is at least 1 km from the start (1.5 to 5.6 km in the seeds tried), and the crossing some 500 m to 4 km long. Lake and islands had one in every seed tried, Seattle in 4 of 5, Sea with lakes in
+  1 of 5. An island with even a narrow strait round it is no mainland, so a road from the start leads to every port. None in Endless and Inland (no sea), in Miami, whose keys are all bridged, or behind the giant sea wall.
 - **The way** keeps clear of land, bridges and piers; other piers and boat ramps are left out where they would be in it. The two boats keep to their own side.
 - **Timetable** (`TransitLine`): 45 km/h, up to 72 km/h on a long crossing so that none takes much over three minutes, and 69 seconds at each end. The ramp takes 4 seconds to open and goes up
   5 seconds before the boat leaves, with the horn 10 seconds before that. The clock is the game's own: it stops with the game.
 - **On board**: a vehicle is held where it stands while the ramp is up, and you can get out, walk the deck and climb to the roof. What is parked rides along. The clock waits if you are on
   the ramp as it goes up; a vehicle left there is moved further in.
+- **What a game can ask** (`CityFerries`): which land a spot is on (`land_at`), the rides from one land to another (`rides`, by way of the mainland between the two ferries' islands), and the districts on an island (`cells_on`);
+  how long a ride takes and the longest wait (`TransitLine`); a boat's way still to go (`FerryBoats.way_left`).
 - **The same timetable** serves lines with more stops (the island ferry, below), and is meant for other craft too.
 
 ### The island ferry as built (Jyve, 2027-01-02)
 
 - **One round per city**, apart from the car ferry: a small pier on the mainland, then 4 islands that no bridge or highway reaches (3 where there are no 4 close enough), one after the other, and back to the
-  mainland. Two boats go round the same way. Seattle, Lake and islands and Sea with lakes had one in every seed tried (5 or 6 each); none in Endless, Inland and Miami. The pier is 1.4 to 4.2 km from the start.
+  mainland. Two boats go round the same way. Seattle, Lake and islands and Sea with lakes had one in every seed tried (5 or 6 each); none in Endless, Inland and Miami. The pier is 1.4 to 3.3 km from the start.
 - **For people on foot and bikes**: a gate on each pier, 2.7 m wide, lets through the bicycle, hoverbike, motorbikes and the narrow jets. No car fits.
 - **Timetable**: 45 km/h. The ramp is down for 30 seconds at each stop. A whole round takes 9 to 17 minutes, so a boat comes every 4.5 to 9.
 - **On board** it is as on the car ferry. The boat docks by its bow and its stern in turn, with a ramp at each.

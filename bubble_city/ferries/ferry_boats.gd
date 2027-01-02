@@ -6,7 +6,7 @@ extends Node3D
 ## Each line's clock is the game's own time: it stops when the game is paused, so nobody misses a boat in a menu. It also
 ## waits while you are on a boat's ramp as that is about to go up (waiting).
 ##
-## For a game: boat_at, holds, landing_near and closes_in say what to tell whoever rides along.
+## For a game: boat_at, holds, landing_near and closes_in say what to tell whoever rides along; route_of and way_left where a boat goes.
 
 ## You are in the way of the ramp: it waits for you to go on or off.
 signal waiting
@@ -191,6 +191,23 @@ func _running(objRoute: CityFerries.Route) -> Running:
 		if objRun.objRoute == objRoute:
 			return objRun
 	return null
+
+
+func route_of(nodBoat: FerryBoat) -> CityFerries.Route:
+	for objRun: Running in arrRunning:
+		if nodBoat in objRun.arrBoats:
+			return objRun.objRoute
+	return null
+
+
+## The rest of a boat's way to its next stop, from where it is, world metres.
+func way_left(nodBoat: FerryBoat) -> PackedVector2Array:
+	var pckWay: PackedVector2Array = nodBoat.objLine.arrLegs[nodBoat.objSpot.intStop].pckPoints
+	var intNearest: int = 0
+	for intI: int in range(pckWay.size()):
+		if pckWay[intI].distance_squared_to(nodBoat.objSpot.vc2At) < pckWay[intNearest].distance_squared_to(nodBoat.objSpot.vc2At):
+			intNearest = intI
+	return pckWay.slice(intNearest)
 
 
 ## Seconds until the ramp of the next boat to leave a landing goes up.
