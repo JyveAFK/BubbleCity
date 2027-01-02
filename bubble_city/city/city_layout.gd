@@ -124,6 +124,8 @@ var objAirports: CityAirports
 var objCountry: CityCountry
 ## Who lives where: the peoples and their communities.
 var objCommunities: CityCommunities
+## The car ferry: its port, its dock on an island, and the way between them.
+var objFerries: CityFerries
 
 
 ## Call on the main thread (it reads textures). resSettingsIn is used as it is (the world
@@ -144,6 +146,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	objAirports = CityAirports.new(self, resSettings, intLayoutSeed)
 	objCountry = CityCountry.new(self, resSettings, intLayoutSeed)
 	objCommunities = CityCommunities.new(self, resSettings)
+	objFerries = CityFerries.new(self, resSettings)
 	for resOverride: CityCellOverride in resSettings.arrCellOverrides:
 		if resOverride != null:
 			dicCellOverrides[resOverride.vc2iCell] = resOverride
@@ -849,8 +852,9 @@ func on_route(vc2iA: Vector2i, vc2iB: Vector2i) -> bool:
 
 # ---------------------------------------------------------------- one cell
 
-## Makes one district's layout. Safe on worker threads.
-func make_cell(vc2iCell: Vector2i) -> CityCellData:
+## Makes one district's layout. Safe on worker threads. bolFerries: with the ferry's port or dock, if it is there (off for
+## CityFerries itself, which looks for the place).
+func make_cell(vc2iCell: Vector2i, bolFerries: bool = true) -> CityCellData:
 	var objData: CityCellData = CityCellData.new()
 	objData.vc2iCell = vc2iCell
 	objData.fltOriginX = float(vc2iCell.x) * fltCell
@@ -911,6 +915,8 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	objAirports.apply(objData)
 	if objData.bolShore:
 		objBeach.plan(objData, CityShore.build(objData, objRegion, resSettings.fltShoreStep, maxf(resSettings.fltShoreParkWidth, 0.0)))
+		if bolFerries:
+			objFerries.apply(objData)
 		CityPort.plan(objData, objRegion, resSettings.fltWaterGarages)
 		CityAirports.clear_piers(objData)
 		CityHighwayStreets.clear_piers(objData, objHighways)
@@ -927,6 +933,8 @@ func make_cell(vc2iCell: Vector2i) -> CityCellData:
 	_widen_gaps(objData, resStyle)
 	objData.arrSubwayHoles = objSubway.holes_for(vc2iCell)
 	CityShoreWays.plan(objData, self)
+	if objData.bolShore and bolFerries:
+		objFerries.keep_lanes(objData)
 	CityAddresses.assign(objData, self)
 	objCommunities.assign(objData, cell_override(vc2iCell))
 	CityGarages.add_water_garages(objData)

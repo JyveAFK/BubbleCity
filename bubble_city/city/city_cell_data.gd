@@ -10,8 +10,9 @@ enum JunctionType { GIVE_WAY, ALL_WAY_STOP, LIGHTS, ROUNDABOUT }
 enum BlockType { BUILDINGS, PLAZA, PARK, LANDMARK, COURTYARD_BLOCK }
 enum Deck { GROUND, BRIDGE, FLOATING }
 enum LotType { EMPTY, SKYSCRAPER, MIDRISE, GOTHIC, SHOP, WAREHOUSE, LANDMARK, COURTYARD, PLAZA, KIOSK, PARK, PARKING, CONTAINERS, HOUSE, GRAVES }
-## Piers on the waterfront (M3): a plain pier, a container quay with cranes, a ferry terminal, a water garage.
-enum PierKind { PIER, CRANES, FERRY, GARAGE }
+## Piers on the waterfront (M3): a plain pier, a container quay with cranes, a ferry terminal, a water garage,
+## and the car ferry's port and the dock on its island (CityFerries).
+enum PierKind { PIER, CRANES, FERRY, GARAGE, PORT, DOCK }
 ## Buildings out past the city (M3), the SolarPunkGlider placeholders: houses round a
 ## village's crossroads and the farmsteads in the fields.
 enum RuralKind { COTTAGE, FARMHOUSE, BARN, SHED, SILO, CHAPEL, FUEL_CANOPY, DINER, STATION_SIGN, RADIO_MAST, OBSERVATORY,
@@ -369,6 +370,10 @@ class Pier:
 	## quarter) and how far along from vc2Root each one stands, metres.
 	var fltCraneSide: float = 1.0
 	var pckCranes: PackedFloat32Array = PackedFloat32Array()
+
+	## The car ferry's own port or dock.
+	func is_ferrys() -> bool:
+		return intKind == PierKind.PORT or intKind == PierKind.DOCK
 
 
 ## A building out past the city (M3): which placeholder, where its footprint's middle is,

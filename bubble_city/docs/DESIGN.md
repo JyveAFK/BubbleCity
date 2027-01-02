@@ -495,10 +495,10 @@ of small islands; the big keys and the seven smaller ones have Keys homes.
   waterline, and lots that end up too small become waterfront plazas or piers.
 - A **waterfront road** follows the coast (like Alaskan Way), with a seawall, and shore
   districts take a **Waterfront** style: piers, warehouses, a container port with cranes, a
-  ferry terminal (unused until ferries come).
+  ferry terminal (for looks; the car ferry has a port of its own, "The car ferry").
 - **Bridges** carry arterials and diagonals across water up to `bridge_max_span`: ordinary
   bridges over channels, long low floating bridges over lakes (like I-90 and 520). Land the
-  roads can't reach is left to the hoverbike (and later, ferries).
+  roads can't reach is left to the hoverbike, and one such island to the car ferry.
 - **Sewers** drain out to the water through outfalls in the seawall.
 - **Subway** lines tunnel under water up to `subway_max_underwater`; past that, a line turns
   back at the shore.
@@ -791,7 +791,7 @@ layout be tuned quickly without starting the game.
 - **The sewer as a bike and foot shortcut**, which gives a real reason to leave the car.
 - **Awkward deliveries**: doors that face only an alley or sit up stairs reward the bike,
   hoverbike or walking over the car.
-- **Later: ferries** (Jyve wants these noted): ferry lines from the waterfront terminals to
+- **More ferries, later** (the first is built: "The car ferry"): ferry lines from the waterfront terminals to
   islands and across lakes, on a clock timetable like the subway, carrying the player and a
   car or bike, so islands the bridges don't reach are still part of the city.
 - **Later**: elevated roads or a monorail on pillars over the diagonals; rooftop routes for
@@ -926,7 +926,7 @@ Written, not yet run (Jyve runs it first).
   bollards and lamps, container quays (Waterfront only) with one or two gantry cranes along
   a side (a crane is left out where it, boom included, would come within 8 m of another
   pier's cranes or reach past the district) and stacks of containers, and one ferry terminal in about half of the districts
-  (a glass hall and a gangway, unused until ferries). Decks are level with the shore park
+  (a glass hall and a gangway, for looks). Decks are level with the shore park
   and walkable (in the cell's collision); the parapet opens where a pier starts. A quarter
   of the Waterfront's warehouse lots are now open container yards. Straight mooring quays
   are still not done.
@@ -1941,3 +1941,16 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
   land up to 112 m out, so halls reach 116 m each way.
 - Platforms are 20% wider; halls are 23/23/28/35.5 m.
 - Entrance stairs are steep until 13 m down (under the drains), then run gently to the foot.
+
+### The car ferry as built (Jyve, 2027-01-02)
+
+- **One line per city**: a large port on the mainland and a dock on one big island that no bridge or highway reaches, with two boats going back and forth. It is found from the seed
+  alone, so it is always in the same place, and only once, on a worker thread (3 to 8 seconds).
+- **Where**: the first port is at least 1 km from the start (1.6 to 5.6 km in the seeds tried), and the crossing some 500 m to 4 km long. Seattle and Lake and islands have one in every seed tried, Sea with lakes in
+  about half. None in Endless and Inland (no sea), in Miami, whose keys are all bridged, or behind the giant sea wall.
+- **The way** keeps clear of land, bridges and piers; other piers and boat ramps are left out where they would be in it. The two boats keep to their own side.
+- **Timetable** (`TransitLine`): 45 km/h, up to 72 km/h on a long crossing so that none takes much over three minutes, and 69 seconds at each end. The ramp takes 4 seconds to open and goes up
+  5 seconds before the boat leaves, with the horn 10 seconds before that. The clock is the game's own: it stops with the game.
+- **On board**: a vehicle is held where it stands while the ramp is up, and you can get out, walk the deck and climb to the roof. What is parked rides along. The clock waits if you are on
+  the ramp as it goes up; a vehicle left there is moved further in.
+- **The same timetable** is meant to serve lines with more stops and other craft; only the shuttle of two stops is built.
