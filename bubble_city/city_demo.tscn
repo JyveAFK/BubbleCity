@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://bubble_city/world/city_world.gd" id="1_world"]
+[ext_resource type="Script" path="res://bubble_city/maps/city_visit.gd" id="1_world"]
 [ext_resource type="Resource" path="res://bubble_city/city/city_settings.tres" id="2_cityset"]
 [ext_resource type="Environment" path="res://bubble_city/world/night_environment.tres" id="3_nightenv"]
 

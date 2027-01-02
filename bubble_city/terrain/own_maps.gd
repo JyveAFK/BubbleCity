@@ -4,7 +4,7 @@ extends RefCounted
 ## into its region preset. A map of yours is one of the game's maps with its ground set differently: the file holds which map
 ## it is made from, your name for it and the values (LandValues). The water, districts, roads and so on stay those of the map
 ## it is made from, which is never changed itself.
-## A map made from scratch (NewMapMenu) has its water, bands, city size and lakes from its own layout (MapLayout) as well.
+## A map made from scratch (CityNewMapMenu) has its water, bands, city size and lakes from its own layout (MapLayout) as well.
 ##
 ## The game's own maps are numbered as in CityRegionPreset.STR_PRESET_PATHS; yours from INT_FIRST up. A number is never used
 ## again, so a saved game (SavedGame) can't end up on another map than its own. One file each in user://maps/, because
@@ -18,7 +18,7 @@ const INT_NAME_LONG: int = 28
 ## Remembers the last number given out.
 const STR_COUNT_PATH: String = "user://maps/count.txt"
 
-## Read from the files once: number -> {name, base, values, layout}.
+## Read from the files once: number -> {name, base, values, layout, city}.
 static var dicMaps: Dictionary[int, Dictionary] = {}
 static var bolRead: bool = false
 
@@ -119,27 +119,14 @@ static func save(intMap: int, strName: String, intBase: int, dicValues: Dictiona
 	var intNumber: int = intMap if is_own(intMap) else _next_number()
 	if intNumber == 0:
 		return 0
-	var objConfig: ConfigFile = ConfigFile.new()
-	objConfig.set_value("map", "version", INT_VERSION)
-	objConfig.set_value("map", "name", free_name(strName, intNumber))
-	objConfig.set_value("map", "base", _file_name(intBase))
-	for strValue: String in dicValues:
-		objConfig.set_value("land", strValue, dicValues[strValue])
-	for strValue: String in dicLayout:
-		objConfig.set_value("layout", strValue, dicLayout[strValue])
-	# Under another name first, so that quitting halfway never leaves half a file.
 	var strPath: String = _path(intNumber)
-	var intError: Error = objConfig.save(strPath + ".part")
-	if intError == OK:
-		intError = DirAccess.rename_absolute(strPath + ".part", strPath)
-	if intError != OK:
-		push_warning("[OwnMaps] Could not save to %s: %s" % [strPath, error_string(intError)])
+	if not _write(_as_config(free_name(strName, intNumber), intBase, dicValues, dicLayout), strPath):
 		return 0
 	dicMaps[intNumber] = _read(strPath)
 	return intNumber
 
 
-## Deletes a map of yours for good. Not for one that has saved games (MapsMenu looks): they could not be opened any more.
+## Deletes a map of yours for good. Not for one that has saved games (CityMapsMenu looks): they could not be opened any more.
 static func delete(intMap: int) -> bool:
 	if not is_own(intMap) or not exists(intMap):
 		return false
@@ -196,7 +183,54 @@ static func made_from_name(intPreset: int) -> String:
 	return region_name(base_of(intPreset)) if layout_of(intPreset).is_empty() else "scratch"
 
 
+# ---------------------------------------------------------------- to another project and back
+
+## Each project keeps its own maps, so this is how one goes from one to the other: the same file as in user://maps/, with the city number you
+## had with it. False if it could not be written.
+static func to_file(intMap: int, intSeed: int, strPath: String) -> bool:
+	if not is_own(intMap) or not exists(intMap):
+		return false
+	var objConfig: ConfigFile = _as_config(name_of(intMap), base_of(intMap), values_of(intMap), layout_of(intMap))
+	objConfig.set_value("city", "number", intSeed)
+	return _write(objConfig, strPath)
+
+
+## Adds the map in such a file to yours, as a new one: [its number here, its city number or -1]. Empty if it can't be read or kept.
+static func from_file(strPath: String) -> Array[int]:
+	var dicMap: Dictionary = _read(strPath)
+	if dicMap.is_empty():
+		return []
+	var dicValues: Dictionary[String, float] = dicMap["values"]
+	var dicLayout: Dictionary[String, float] = dicMap["layout"]
+	var intNumber: int = save(0, str(dicMap["name"]), int(dicMap["base"]), dicValues, dicLayout)
+	if intNumber == 0:
+		return []
+	return [intNumber, int(dicMap["city"])]
+
+
 # ---------------------------------------------------------------- the files
+
+static func _as_config(strName: String, intBase: int, dicValues: Dictionary[String, float], dicLayout: Dictionary[String, float]) -> ConfigFile:
+	var objConfig: ConfigFile = ConfigFile.new()
+	objConfig.set_value("map", "version", INT_VERSION)
+	objConfig.set_value("map", "name", strName)
+	objConfig.set_value("map", "base", _file_name(intBase))
+	for strValue: String in dicValues:
+		objConfig.set_value("land", strValue, dicValues[strValue])
+	for strValue: String in dicLayout:
+		objConfig.set_value("layout", strValue, dicLayout[strValue])
+	return objConfig
+
+
+## Under another name first, so that quitting halfway never leaves half a file.
+static func _write(objConfig: ConfigFile, strPath: String) -> bool:
+	var intError: Error = objConfig.save(strPath + ".part")
+	if intError == OK:
+		intError = DirAccess.rename_absolute(strPath + ".part", strPath)
+	if intError != OK:
+		push_warning("[OwnMaps] Could not save to %s: %s" % [strPath, error_string(intError)])
+	return intError == OK
+
 
 static func _path(intMap: int) -> String:
 	return STR_FOLDER.path_join("map%d.cfg" % intMap)
@@ -224,7 +258,9 @@ static func _read_all() -> void:
 
 static func _read(strPath: String) -> Dictionary:
 	var objConfig: ConfigFile = ConfigFile.new()
-	if objConfig.load(strPath) != OK or int(objConfig.get_value("map", "version", 0)) != INT_VERSION:
+	# A file from someone else must hold nothing but words and numbers: Godot would make any object written in it, scripts and all.
+	var strText: String = FileAccess.get_file_as_string(strPath)
+	if strText.contains("Object(") or strText.contains("Resource(") or objConfig.parse(strText) != OK or int(_number(objConfig, "map", "version")) != INT_VERSION:
 		push_warning("[OwnMaps] Could not read %s" % strPath)
 		return {}
 	var strBase: String = str(objConfig.get_value("map", "base", ""))
@@ -239,16 +275,23 @@ static func _read(strPath: String) -> Dictionary:
 	if objConfig.has_section("land"):
 		for strValue: String in objConfig.get_section_keys("land"):
 			if LandValues.DIC_SLIDERS.has(strValue):
-				dicValues[strValue] = LandValues.fitted(strValue, float(objConfig.get_value("land", strValue, 0.0)))
+				dicValues[strValue] = LandValues.fitted(strValue, _number(objConfig, "land", strValue))
 			elif LandValues.is_shape(strValue):
-				dicValues[strValue] = float(objConfig.get_value("land", strValue, 0.0))
+				dicValues[strValue] = _number(objConfig, "land", strValue)
 		LandValues.set_shapes(dicValues, LandValues.shapes_of(dicValues)) # Within their ranges.
 	var dicLayout: Dictionary[String, float] = {}
 	if objConfig.has_section("layout"):
 		for strValue: String in objConfig.get_section_keys("layout"):
-			dicLayout[strValue] = float(objConfig.get_value("layout", strValue, 0.0))
+			dicLayout[strValue] = _number(objConfig, "layout", strValue)
 		dicLayout = MapLayout.fitted(dicLayout)
-	return {"name": str(objConfig.get_value("map", "name", "My map")), "base": intBase, "values": dicValues, "layout": dicLayout}
+	return {"name": str(objConfig.get_value("map", "name", "My map")), "base": intBase, "values": dicValues, "layout": dicLayout,
+		"city": int(_number(objConfig, "city", "number", -1.0))}
+
+
+## 0 for what is no number.
+static func _number(objConfig: ConfigFile, strSection: String, strValue: String, fltElse: float = 0.0) -> float:
+	var varValue: Variant = objConfig.get_value(strSection, strValue, fltElse)
+	return float(varValue) if (varValue is float or varValue is int) and is_finite(float(varValue)) else 0.0
 
 
 ## Counted in a file of its own, so a deleted map's number is not given out again. 0 if that can't be written.

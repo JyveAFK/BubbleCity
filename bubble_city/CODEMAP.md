@@ -51,12 +51,20 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 
 - `city_terrain_settings.gd`: the height function: gentle hills (faded out towards water, cut back to the road grade limit), the region's mountains, and the pits, mounds, canyons and mesas.
 - `city_landform.gd` (`CityLandform`): one pit, mound, canyon or mesa put on a map, as its region preset holds it. `city_landforms.gd` (`CityLandforms`, `CityRegion.objForms`): all of a map's as changes to the ground, and the scattered canyons and mesas.
-- `editor/`: the terrain editor, behind "Edit terrain live" on Change map. `terrain_editor.tscn` and `.gd` (`TerrainEditor`; open it with `open`): the flying, "Show the city", saving, the way back. `terrain_panel.gd` (`TerrainPanel`): the column with the sliders. `shapes_panel.gd` (`ShapesPanel`): its second page, for pits, mounds, canyons and mesas. `land_marks.gd` (`LandMarks`): their names and rims over the land. `land_preview.gd` (`LandPreview`) and `land_preview.gdshader`: the bare land round the camera, with height lines and the main roads' lines, made again on a worker as a slider moves.
+- `editor/`: the terrain editor, behind "Edit terrain live" on the map cards (`maps/`). `terrain_editor.tscn` and `.gd` (`TerrainEditor`; open it with `open_from`): the flying, "Show the city", saving, the way back. `terrain_panel.gd` (`TerrainPanel`): the column with the sliders. `shapes_panel.gd` (`ShapesPanel`): its second page, for pits, mounds, canyons and mesas. `land_marks.gd` (`LandMarks`): their names and rims over the land. `land_preview.gd` (`LandPreview`) and `land_preview.gdshader`: the bare land round the camera, with height lines and the main roads' lines, made again on a worker as a slider moves.
 - `city_mountain_lakes.gd`: the occasional lakes and ponds in the mountains, each at its own height (not in `CityRegion.is_water`): where they are, their outline, and the ground dug for them. Ask `CityGen.mountain_lake_at(x, z)`.
 - `city_forest.gd`: where trees may grow (M4b, used by `world/city_flora.gd` past the city): cover from moisture, height, tree line and slope, and the keep-roll limit; NoisyTerrain's rules.
 - `noise_terrain_settings.gd`, `noise_terrain_cell_override.gd`: from NoisyTerrain, converted to the coding rules (`thread_copy()` is NoisyTerrain's per-thread copy).
-- `own_maps.gd` (`OwnMaps`): the maps made in the terrain editor, one file each in `user://maps/`, numbered from 1001, and the one place that turns a map's number into its region preset (`preset`). `land_values.gd` (`LandValues`): the values those can change, with their sliders' ranges and words, the San Francisco starting point, and the placed pits, mounds, canyons and mesas as numbers. `map_layout.gd` (`MapLayout`): the values of a map made from scratch (what lies each way and how far off, or the lines the land is drawn with and how they run; city size, lakes, mountain height) and how they go into a region preset.
+- `own_maps.gd` (`OwnMaps`): the maps made in the terrain editor, one file each in `user://maps/`, numbered from 1001, taken to another project and back with `to_file` and `from_file`, and the one place that turns a map's number into its region preset (`preset`). `land_values.gd` (`LandValues`): the values those can change, with their sliders' ranges and words, the San Francisco starting point, and the placed pits, mounds, canyons and mesas as numbers. `map_layout.gd` (`MapLayout`): the values of a map made from scratch (what lies each way and how far off, or the lines the land is drawn with and how they run; city size, lakes, mountain height) and how they go into a region preset.
 - `region_picture.gd`: the small map of a region and seed, or of a map not saved yet, made from `CityRegion` on a worker (the title's cards and the terrain editor).
+
+## bubble_city/maps/ (picking and making a map)
+
+- `city_start.gd` (`CityStart`, + `city_start.tscn`): the city's own start screen, which Play opens: shows the cards below, starts the city (`city_demo.tscn`) or the terrain editor, and has the land of the city picked surveyed meanwhile.
+- `city_maps_menu.gd` (`CityMapsMenu`): the card to pick a map on, for any game's title: the list with pictures, city number, New map, Edit terrain live, Edit layout, Delete map, and a map saved to a file or opened from one. What a game adds: the functions under that heading. `city_start_menu.gd` (`CityStartMenu`) is the start screen's, with the time, the weather and what the city is built with.
+- `city_new_map_menu.gd` (`CityNewMapMenu`): the New map card, also for Edit layout. `city_land_line.gd` (`CityLandLine`): the line to draw the land with on it.
+- `city_start_options.gd` (`CityStartOptions`): keeps what was picked in `user://city_start.cfg`; only when the city runs by itself (`game/start_up` in project.godot).
+- `city_visit.gd` (`CityVisit`): `CityWorld` with Esc back to the start screen, in `city_demo.tscn`.
 
 ## bubble_city/world/ (turning the city into 3D)
 
@@ -192,7 +200,7 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 
 ## The rest
 
-- `city_demo.tscn`: the city alone, to fly round (F6).
+- `city_demo.tscn`: the city alone, to fly round (`maps/city_visit.gd`); F6 goes straight to the city picked last.
 - `bubble_city/world/live_quality.gd` (`LiveQuality`): with the light picture on Automatic, holds 60 frames a second by lowering the 3D resolution, traffic, rain and small details, and raising them again; on computers with room, above the light picture. The world adds it; the values are in `light_quality.tres`.
 - `bubble_city/world/load_timings.gd`: prints how long each loading step took, and on the web and phones the long frames in play, as lines starting with `[Timing]` (the browser's developer console).
 - `bubble_city/world/city_warmup.gd`: on the web and phones, draws every material once behind the loading cover, so no shader is prepared in play. A material that is not in the world's nodes at the start must be added there.

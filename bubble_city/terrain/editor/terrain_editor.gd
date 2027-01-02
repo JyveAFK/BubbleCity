@@ -7,7 +7,7 @@ extends Node3D
 ##
 ## Its second page puts pits, mounds, canyons and mesas on the land: where you look, or where you click (LandMarks shows their names and rims).
 ## TerrainPanel is the column with the sliders; the Compass is the game's. Always by day, with no fog over the bare land, so that you can see it.
-## Set intMap and intSeed before changing to this scene. The game opens it by way of MapEditor, which knows its saved games and its title.
+## open_from opens it and says where its Back goes. A game with saved games extends it, to say which maps can't be changed (_games_on).
 
 ## Never closer to the bare land than this, metres.
 const FLT_CLEAR: float = 4.0
@@ -27,6 +27,8 @@ static var intMap: int = 0
 static var intSeed: int = 1
 ## The map and seed to look at when the title is back, or empty.
 static var arrBack: Array[int] = []
+## The scene that Back goes to; empty: none, it quits.
+static var strBackTo: String = ""
 
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
@@ -58,6 +60,13 @@ var intSurvey: int = -1
 ## Old cities on their way out: their workers must finish first.
 var arrOld: Array[Dictionary] = []
 var bolCityWanted: bool = false
+
+
+static func open_from(nodTree: SceneTree, intMapIn: int, intSeedIn: int, strSceneBack: String) -> void:
+	intMap = intMapIn
+	intSeed = intSeedIn
+	strBackTo = strSceneBack
+	nodTree.change_scene_to_file("res://bubble_city/terrain/editor/terrain_editor.tscn")
 
 
 ## [map, seed] once after the editor was left, else empty.
@@ -246,9 +255,9 @@ func _on_form_go() -> void:
 	nodCamera.look_toward(Vector3(nodOrigin.scene_x(resForm.fltX), 0.0, nodOrigin.scene_z(resForm.fltZ)))
 
 
-## The keys, before anything is made. A game also loads its options here.
+## The keys and options, before anything is made.
 func _prepare() -> void:
-	CityControls.ensure()
+	StartUp.run()
 
 
 ## How many saved games are on a map: then it can't be changed.
@@ -258,7 +267,10 @@ func _games_on(_intMap: int) -> int:
 
 ## Out of the editor, to where it was opened.
 func _go_back() -> void:
-	get_tree().quit()
+	if strBackTo == "":
+		get_tree().quit()
+	else:
+		get_tree().change_scene_to_file(strBackTo)
 
 
 ## The bare land has been brought up to date.
@@ -460,7 +472,7 @@ func _on_save(bolNew: bool, strName: String) -> void:
 	intMap = intSaved
 	dicSaved = dicValues.duplicate()
 	_show_names()
-	nodPanel.say_saved("Saved as \"%s\". It is on the Change map list now." % OwnMaps.name_of(intMap))
+	nodPanel.say_saved("Saved as \"%s\". It is on the list of maps now." % OwnMaps.name_of(intMap))
 
 
 func _leave() -> void:

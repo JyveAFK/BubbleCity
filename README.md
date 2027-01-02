@@ -7,8 +7,10 @@ The pizza game that grew up here is a project of its own since 2027-01-01, and s
 
 ## Trying it
 
-Press Play: it starts `bubble_city/city_demo.tscn`, the city alone, to fly round. There are no cars or flying craft, as those come from the game that uses the city. The map is
-`resRegionPreset` in `bubble_city/city/city_settings.tres`, and the seed `intCitySeed` in `bubble_city/city/city_options.gd`.
+Press Play for the start screen (`bubble_city/maps/city_start.tscn`): pick Seattle, Miami or another map, the city number (seed), the time and the weather, and whether the
+city has highways, giant walls, a subway and sewers, then fly there. Esc comes back. **New map** makes one from scratch and **Edit terrain live** changes the land of any map;
+both are kept as maps of your own. **Save to a file** and **Open a map file** take one of those to another project, as each project keeps its own maps.
+There are no cars or flying craft, as those come from the game that uses the city.
 
 You fly over an endless city blockout: ground coloured by band (city, farmland, plains,
 desert, mountains) with water a little lower, road ribbons by class (arterials orange,
@@ -29,6 +31,7 @@ you go.
 | Teleport to coordinates (`x, z` in metres, `1000km, 0`, or `cell 12, -3`) | T | |
 | Jump 10 / 100 / 1000 km ahead | 1 / 2 / 3 | |
 | Show / hide the debug overlay (hidden at the start; it lists these keys too) | F3 | |
+| Back to the start screen | Esc | Start |
 
 The overlay shows the seed, time and region, the true world position (64-bit, exact a
 thousand kilometres out), the district id, style and density under you, land or water and
@@ -50,6 +53,7 @@ area to `user://city_map.png` from the same layout (see the script's header for 
 
 | Path | What |
 | --- | --- |
+| `bubble_city/maps/` | The start screen, and the cards to pick, make, save and open a map |
 | `bubble_city/city_demo.tscn`, `bubble_city/world/city_world.gd` | `CityWorld`: the city by itself: Sun, WorldEnvironment; fly camera, floating origin, city streamer, overlay, teleport, loading cover |
 | `bubble_city/world/night_environment.tres` | The night environment (edit it here) |
 | `bubble_city/world/city_night.gd` | `CityNight`: times of night and the clock's day (colours and light angle) |
