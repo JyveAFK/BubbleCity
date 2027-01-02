@@ -9,6 +9,8 @@
   division that drops the remainder on purpose. Never turn a warning off in the project settings.
 - This is the city alone (Jyve, 2027-01-01): `bubble_city/` never names the vehicles or a game, and `neon_shared/` names only itself. Before opening a PR, run
   `godot --headless --path . -s neon_shared/tools/check_layers.gd`: it must end in "ALL GOOD". How a game joins in: CODEMAP.md, "Four parts that stay apart".
+- Vehicle designs go in NeonVehicles, not here (Jyve, 2027-01-02); a game hands them to the city (`TrafficFleet`, `SkyFleet`, `BoatFleet`). The exception is the ferries (`bubble_city/ferries/`), because their decks and ramps have to fit
+  the docks. In any doubt about where a vehicle belongs, ask Jyve.
 - `neon_shared/` and `addons/model_override/`: fixed copies from NeonShared (`parts.cfg`). Never change them here. Make the change there, then bring it in with
   `godot --headless --path . -s neon_shared/tools/parts.gd -- --update=neon_shared`. Before opening a PR, run the same without the part after `--`: it must end in "ALL GOOD".
 - Games hold fixed copies of `bubble_city/` and `addons/land_surveys/`, so everything of the city stays inside those. After a merge here, each game needs a PR to take the new version.
