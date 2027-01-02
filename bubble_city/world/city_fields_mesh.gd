@@ -38,7 +38,7 @@ const COL_LAMP: Color = Color(1.0, 0.72, 0.4, 2.6)
 const COL_WIRE: Color = Color(0.03, 0.03, 0.035, 0.0)
 const FLT_GATE: float = 4.4
 const FLT_MAIZE_HIGH: float = 2.3
-## Telegraph poles: every so many of a road's points, their height, and how far from its middle, metres.
+## Telegraph poles: every so many of a road's points, their height, and how far from its middle (further on a wider one), metres.
 const INT_POLE_EVERY: int = 2
 const FLT_POLE_HIGH: float = 7.5
 const FLT_POLE_OUT: float = 5.9
@@ -340,7 +340,7 @@ static func _poles(objData: CityCellData, objFields: CityFields, objOut: CityMes
 		var vc2Last: Vector2 = Vector2.INF
 		for intI: int in range(4, objWay.pckLine.size() - 4, INT_POLE_EVERY):
 			var vc2D: Vector2 = (objWay.pckLine[intI + 1] - objWay.pckLine[intI - 1]).normalized()
-			var vc2At: Vector2 = objWay.pckLine[intI] + vc2Base + vc2D.orthogonal() * (FLT_POLE_OUT * fltSide)
+			var vc2At: Vector2 = objWay.pckLine[intI] + vc2Base + vc2D.orthogonal() * ((FLT_POLE_OUT + (objWay.pckWide[intI] - CityCountryRoads.FLT_WIDTH) * 0.5) * fltSide)
 			if not CityHighwayStreets.box(objData.pckPolygon).grow(55.0).has_point(vc2At) or (objFields != null and not objFields.is_free(vc2At)):
 				vc2Last = Vector2.INF
 				continue
@@ -482,7 +482,8 @@ static func furnish(objPlot: StreetPlot) -> void:
 		var vc2At: Vector2 = objWay.pckLine[intLast] - vc2D * 2.6 + vc2D.orthogonal() * 2.9 + Vector2(objWay.fltBaseX - objData.fltOriginX, objWay.fltBaseZ - objData.fltOriginZ)
 		var bolRoom: bool = _dry_here(objData, vc2At)
 		for objOther: CityCountryRoads.Way in objData.arrWays:
-			bolRoom = bolRoom and (objOther.bolTrack or objOther.nearest(objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y).z > CityCountryRoads.FLT_WIDTH * 0.5 + 1.0)
+			bolRoom = bolRoom and (objOther.bolTrack or objOther.nearest(objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y).z
+					> objOther.width_near(objData.fltOriginX + vc2At.x, objData.fltOriginZ + vc2At.y) * 0.5 + 1.0)
 		if bolRoom:
 			objPlot.put(StreetKinds.MAILBOX, vc2At, 0.0, vc2D)
 

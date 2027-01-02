@@ -1270,7 +1270,7 @@ airports, service stations and single-lane mountain roads, then whole landmark d
 
 **Farmland** (`city_country_roads.gd`, `city_fields.gd`, `city_fields_mesh.gd`; Jyve's go 2026-12-30, tested in Godot):
 
-- **Country roads** (`CityCountryRoads`, `bolCountryRoads`): 6.5 m, two lanes, no kerb. Each village is joined to its nearest
+- **Country roads** (`CityCountryRoads`, `bolCountryRoads`): 6.5 m, 8.5 m out in the desert (`FLT_DESERT_WIDTH`), two lanes, no kerb. Each village is joined to its nearest
   neighbours and to the nearest service station (within 5 km), else to a wall gate or the city's edge, so you can always reach
   on/off ramps where there are any. A highway with no station by chance gets one if a village is within 4.2 km. Stations are
   joined on both sides of the highway; nothing crosses it but the road under its deck.

@@ -188,8 +188,7 @@ static func _add_way(objData: CityCellData, objWay: CityCountryRoads.Way) -> voi
 		# Run on a little at each bend, so there is no gap on its outside.
 		var vc2A: Vector2 = pckLine[intI] + vc2Base - vc2D * (0.4 if intI > 0 else 0.0)
 		var vc2B: Vector2 = pckLine[intI + 1] + vc2Base + vc2D * (0.4 if intI < intLast - 1 else 0.0)
-		var objRoad: CityCellData.Road = _add_road(objData, vc2A, vc2B, CityCountryRoads.FLT_TRACK_WIDTH if objWay.bolTrack else CityCountryRoads.FLT_WIDTH,
-			CityCellData.RoadClass.STREET)
+		var objRoad: CityCellData.Road = _add_road(objData, vc2A, vc2B, objWay.pckWide[intI], CityCellData.RoadClass.STREET)
 		if objRoad == null:
 			continue
 		objRoad.bolCurved = true

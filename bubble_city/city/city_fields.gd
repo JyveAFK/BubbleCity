@@ -269,9 +269,8 @@ func _fill_room(rctCell: Rect2) -> void:
 	pckTaken.resize(intRoomW * intRoomH)
 	for objWay: CityCountryRoads.Way in objData.arrWays:
 		var vc2Base: Vector2 = Vector2(objWay.fltBaseX - objData.fltOriginX, objWay.fltBaseZ - objData.fltOriginZ)
-		var fltR: float = (CityCountryRoads.FLT_TRACK_WIDTH if objWay.bolTrack else CityCountryRoads.FLT_WIDTH) * 0.5 + FLT_VERGE
 		for intI: int in range(objWay.pckLine.size() - 1):
-			_take_line(objWay.pckLine[intI] + vc2Base, objWay.pckLine[intI + 1] + vc2Base, fltR)
+			_take_line(objWay.pckLine[intI] + vc2Base, objWay.pckLine[intI + 1] + vc2Base, objWay.pckWide[intI] * 0.5 + FLT_VERGE)
 	for objRoad: CityCellData.Road in objData.arrVillageRoads:
 		if objRoad.intRoadId == 0:
 			_take_line(objRoad.vc2A, objRoad.vc2B, objRoad.fltWidth * 0.5 + FLT_VERGE)

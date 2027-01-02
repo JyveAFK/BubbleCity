@@ -10,8 +10,8 @@ const STR_PATH: String = "res://bubble_city/traffic/traffic_settings.tres"
 @export_range(0, 120) var intCars: int = 60
 ## At most this many for each kilometre of road near you, so a few country roads don't fill up.
 @export var fltPerKilometre: float = 10.0
-## Out on the desert's highways there are this many times as many as that, so that there is always somebody to overtake.
-@export_range(0.0, 10.0, 0.1) var fltDesert: float = 3.5
+## Out in the desert there are this many times as many as that, so that there is always somebody to overtake.
+@export_range(0.0, 10.0, 0.1) var fltDesert: float = 2.5
 ## Of those, how many are city buses and articulated lorries at the busiest hour. They thin out with the rest, but
 ## one night bus always runs. Buses keep to the arterials and avenues, lorries to those and the highways.
 @export_range(0, 20) var intBuses: int = 5
