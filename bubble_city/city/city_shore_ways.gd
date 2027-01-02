@@ -12,7 +12,8 @@ extends RefCounted
 ## and clear of bridges, piers, highways and stair holes. Where the giant sea wall stands there
 ## are none on the sea (it stays a barrier); lakes still have them.
 
-enum Kind { RAMP, STAIRS, BEACH }
+## LANDING: the way in to the car ferry's port or dock (CityFerries), which puts it there itself.
+enum Kind { RAMP, STAIRS, BEACH, LANDING }
 
 ## How far under the water's surface they reach: past a swimmer's feet (WalkController), metres.
 const FLT_DEEP: float = 2.0
@@ -118,6 +119,18 @@ static func plan(objData: CityCellData, objLayout: CityLayout) -> void:
 				objData.arrWaysOut.append(objWay)
 
 
+## The way in to a ferry landing at fltU along a run of shoreline, fltLong metres out over the water, or null. As a boat
+## ramp at first, as fits() then also wants a way to a road behind it.
+static func landing(objData: CityCellData, objChain: Chain, fltU: float, fltHalf: float, fltLong: float) -> WayOut:
+	var objWay: WayOut = _make(objData, objChain, fltU, Kind.RAMP, fltHalf)
+	if objWay == null:
+		return null
+	objWay.fltLength = fltLong
+	objWay.pckPolygon = CityGeom.positive(PackedVector2Array([objWay.to_cell(-fltHalf, 0.0), objWay.to_cell(-fltHalf, fltLong),
+		objWay.to_cell(fltHalf, fltLong), objWay.to_cell(fltHalf, 0.0)]))
+	return objWay
+
+
 ## The shoreline's short segments joined into runs, in the order they are in the cell.
 static func chains(pckShore: PackedVector2Array) -> Array[Chain]:
 	var dicFrom: Dictionary[Vector2i, int] = {}
@@ -169,7 +182,7 @@ static func _find(objData: CityCellData, objLayout: CityLayout, objChain: Chain,
 			if objWay == null:
 				continue
 			objWay.intSeed = intSeed
-			if _fits(objData, objLayout, objWay, arrAreas):
+			if fits(objData, objLayout, objWay, arrAreas):
 				return objWay
 	return null
 
@@ -246,7 +259,8 @@ static func step_rise(fltTop: float, fltWaterLevel: float) -> float:
 	return fltOver / (roundf(fltOver / FLT_STEP_RISE - 0.5) + 0.5)
 
 
-static func _fits(objData: CityCellData, objLayout: CityLayout, objWay: WayOut, arrAreas: Array[PackedVector2Array]) -> bool:
+## Whether there is room for one: open water, clear of everything else, and for a boat ramp a way to a road.
+static func fits(objData: CityCellData, objLayout: CityLayout, objWay: WayOut, arrAreas: Array[PackedVector2Array]) -> bool:
 	for vc2P: Vector2 in objWay.pckPolygon:
 		if not CityGeom.contains_convex(objData.pckPolygon, vc2P):
 			return false

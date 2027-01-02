@@ -14,6 +14,8 @@ const COL_SAND_WET: Color = Color(0.3, 0.25, 0.17, 0.02)
 const FLT_FOOT: float = 2.5
 ## Sand up to this far over the water is wet, metres.
 const FLT_WASH: float = 0.35
+## From a ferry landing's way in down to its deck, metres.
+const FLT_DOWN: float = 1.5
 ## The sand goes round past the ends of its front edge by this much, to run in under the land.
 const FLT_ROUND: float = PI * 0.5 + 0.6
 
@@ -34,6 +36,12 @@ static func build(objData: CityCellData, dicB: Dictionary[String, CityMeshBuilde
 			CityShoreWays.Kind.BEACH:
 				_landing(objWay, objStreet, objCol, fltFoot, COL_SAND, CityBlockout.VC2_UV_DRY)
 				_beach(objData, objWay, objStreet, objCol)
+			CityShoreWays.Kind.LANDING:
+				_landing(objWay, objStreet, objCol, fltFoot, COL_CONCRETE, Vector2.ZERO)
+				# Down onto the ferry's deck, which goes on from here.
+				for objInto: CityMeshBuilder in [objStreet, objCol]:
+					_slope(objWay, objInto, -objWay.fltHalf, objWay.fltHalf, 0.0, FLT_DOWN, objWay.fltTop, CityBuildings.Y_DECK, CityBuildings.Y_DECK - 0.3, COL_CONCRETE)
+				_paving(objWay, objStreet, objCol)
 		_lamps(objWay, dicB["details"])
 
 
