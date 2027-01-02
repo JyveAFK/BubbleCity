@@ -32,6 +32,8 @@ class Dock:
 	## At an airport, blimps lie along the runway: this way or the opposite.
 	var bolAirport: bool = false
 	var vc2Along: Vector2 = Vector2.ZERO
+	## High over the roofs, at the neighbourhood in the sky (SkyTown): blimps come in and leave at its height, and lie with their nose along vc2Along.
+	var bolHigh: bool = false
 
 	## The same mast always has the same key, also once its district has been made again.
 	func key() -> Vector2i:

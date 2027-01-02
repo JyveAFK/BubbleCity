@@ -76,6 +76,7 @@ static func ways(objLayoutIn: CityLayout) -> CityHighways:
 
 
 func run() -> void:
+	objLayout.objSkyTown.make_ready()
 	CityGen.use_task_terrain()
 	var arrNew: Array[CityHighways.Route] = []
 	for objRoute: CityHighways.Route in objWays.routes_in(fltAtX - fltReach, fltAtZ - fltReach, fltAtX + fltReach, fltAtZ + fltReach, true):
@@ -154,7 +155,8 @@ func _on(objRoute: CityHighways.Route) -> Massive:
 	pckRing.append_array(_turn(pckBack[-2], pckBack[-1], pckOut[0]))
 	pckRing = _rounded(_even(pckRing), INT_ROUND)
 	for intI: int in range(0, pckRing.size(), 4):
-		if BlimpPlan.is_in_strip(arrSites, fltFrameX + pckRing[intI].x, fltFrameZ + pckRing[intI].y, false):
+		if BlimpPlan.is_in_strip(arrSites, fltFrameX + pckRing[intI].x, fltFrameZ + pckRing[intI].y, false) \
+				or objLayout.objSkyTown.is_near(fltFrameX + pckRing[intI].x, fltFrameZ + pckRing[intI].y, SkyTownPlace.FLT_MASSIVE):
 			return null
 	var intStop: int = -1
 	if not arrPort.is_empty():

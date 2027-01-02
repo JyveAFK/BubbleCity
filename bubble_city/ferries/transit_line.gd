@@ -18,18 +18,29 @@ class Leg:
 	## World metres (x, z), and how far along each point is.
 	var pckPoints: PackedVector2Array = PackedVector2Array()
 	var pckAlong: PackedFloat32Array = PackedFloat32Array()
+	## For what flies: how high each point is, metres. Empty: it all stays level.
+	var pckHigh: PackedFloat32Array = PackedFloat32Array()
 
-	func set_points(pckPointsIn: PackedVector2Array) -> void:
+	func set_points(pckPointsIn: PackedVector2Array, pckHighIn: PackedFloat32Array = PackedFloat32Array()) -> void:
 		pckPoints = pckPointsIn
+		pckHigh = pckHighIn
 		pckAlong.clear()
 		var fltAlong: float = 0.0
 		for intI: int in range(pckPoints.size()):
 			if intI > 0:
-				fltAlong += pckPoints[intI - 1].distance_to(pckPoints[intI])
+				var fltStep: float = pckPoints[intI - 1].distance_to(pckPoints[intI])
+				fltAlong += fltStep if pckHigh.is_empty() else Vector2(fltStep, pckHigh[intI] - pckHigh[intI - 1]).length()
 			pckAlong.append(fltAlong)
 
 	func length() -> float:
 		return pckAlong[pckAlong.size() - 1]
+
+	## How high it is so far along, metres: 0 on a level one.
+	func high(fltAlong: float) -> float:
+		if pckHigh.is_empty():
+			return 0.0
+		var intI: int = clampi(pckAlong.bsearch(fltAlong), 1, pckAlong.size() - 1)
+		return lerpf(pckHigh[intI - 1], pckHigh[intI], clampf(inverse_lerp(pckAlong[intI - 1], pckAlong[intI], fltAlong), 0.0, 1.0))
 
 	## [where, which way it goes there] so far along.
 	func at(fltAlong: float) -> PackedVector2Array:
@@ -47,6 +58,8 @@ class Leg:
 class Spot:
 	extends RefCounted
 	var vc2At: Vector2
+	## How high, for what flies (Leg.pckHigh).
+	var fltHigh: float = 0.0
 	## Where its bow points.
 	var vc2Bow: Vector2
 	## It goes, or will leave, bow first: the stop it is at is at its stern.
@@ -70,10 +83,10 @@ var fltPush: float = 0.5
 var fltStay: float = 60.0
 
 
-## Adds a leg along these points. The line must have its speed by now.
-func add_leg(pckPoints: PackedVector2Array) -> void:
+## Adds a leg along these points, and for what flies how high each is. The line must have its speed by now.
+func add_leg(pckPoints: PackedVector2Array, pckHigh: PackedFloat32Array = PackedFloat32Array()) -> void:
 	var objLeg: Leg = Leg.new()
-	objLeg.set_points(pckPoints)
+	objLeg.set_points(pckPoints, pckHigh)
 	arrLegs.append(objLeg)
 
 
@@ -121,7 +134,9 @@ func at(intWhich: int, fltClock: float) -> Spot:
 		objSpot.bolStopped = fltTime < fltStay
 		objSpot.fltSince = fltTime if objSpot.bolStopped else fltTime - fltStay
 		objSpot.fltLeft = fltStay - fltTime if objSpot.bolStopped else fltStay + fltGo - fltTime
-		var pckAt: PackedVector2Array = objLeg.at(0.0 if objSpot.bolStopped else _along(intLeg, objSpot.fltSince))
+		var fltAlong: float = 0.0 if objSpot.bolStopped else _along(intLeg, objSpot.fltSince)
+		var pckAt: PackedVector2Array = objLeg.at(fltAlong)
+		objSpot.fltHigh = objLeg.high(fltAlong)
 		objSpot.vc2At = pckAt[0]
 		objSpot.vc2Bow = pckAt[1] if objSpot.bolBowFirst else -pckAt[1]
 		break

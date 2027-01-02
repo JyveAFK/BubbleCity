@@ -126,6 +126,8 @@ var objCountry: CityCountry
 var objCommunities: CityCommunities
 ## The car ferry: its port, its dock on an island, and the way between them.
 var objFerries: CityFerries
+## Where the neighbourhood in the sky is, and the way up to it.
+var objSkyTown: SkyTownPlace
 
 
 ## Call on the main thread (it reads textures). resSettingsIn is used as it is (the world
@@ -147,6 +149,7 @@ func _init(resSettingsIn: CitySettings) -> void:
 	objCountry = CityCountry.new(self, resSettings, intLayoutSeed)
 	objCommunities = CityCommunities.new(self, resSettings)
 	objFerries = CityFerries.new(self, resSettings)
+	objSkyTown = SkyTownPlace.new(self)
 	for resOverride: CityCellOverride in resSettings.arrCellOverrides:
 		if resOverride != null:
 			dicCellOverrides[resOverride.vc2iCell] = resOverride

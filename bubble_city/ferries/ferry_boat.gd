@@ -58,11 +58,11 @@ var fltDown: float = 0.0
 var dicParked: Dictionary[int, Parked] = {}
 var nodBody: AnimatableBody3D
 var nodHorn: AudioStreamPlayer3D
-var _arrRamps: Array[MeshInstance3D] = []
+var _arrRamps: Array[Node3D] = []
 ## The ramps' shapes, lying down and standing up: the stern's, then the bow's.
 var _arrFlat: Array[CollisionShape3D] = []
 var _arrWall: Array[CollisionShape3D] = []
-var _nodWash: MeshInstance3D
+var _nodWash: Node3D = null
 var _bolSolid: bool = true
 var _bolShifted: bool = false
 var _bolHorn: bool = false
@@ -80,7 +80,9 @@ func setup(nodPlayerIn: Rider, nodOriginIn: CityOrigin, objLineIn: TransitLine, 
 		nodHinge.transform = Transform3D(Basis(Vector3.UP, 0.0 if fltWay > 0.0 else PI), Vector3(0.0, 0.0, objHull.fltLong * fltWay))
 		add_child(nodHinge)
 		_arrRamps.append(_add_mesh(objHull.ramp(), nodHinge))
-	_nodWash = _add_mesh(objHull.wash(), self)
+	var mshWash: ArrayMesh = objHull.wash()
+	if mshWash != null:
+		_nodWash = _add_mesh(mshWash, self)
 	nodBody = AnimatableBody3D.new()
 	nodBody.name = "Solid"
 	nodBody.sync_to_physics = false
@@ -111,7 +113,7 @@ func setup(nodPlayerIn: Rider, nodOriginIn: CityOrigin, objLineIn: TransitLine, 
 	_show_now()
 
 
-func _add_mesh(mshIn: Mesh, nodInto: Node3D) -> MeshInstance3D:
+func _add_mesh(mshIn: Mesh, nodInto: Node3D) -> Node3D:
 	var nodMesh: MeshInstance3D = MeshInstance3D.new()
 	nodMesh.mesh = mshIn
 	nodMesh.material_override = CityChunk.matBlockout
@@ -294,6 +296,8 @@ func _show_now() -> void:
 	for intEnd: int in range(2):
 		var bolLand: bool = (intEnd == 0) == (_land_way() > 0.0)
 		_arrRamps[intEnd].rotation.x = -FLT_UP * (1.0 - (fltDown if bolLand else 0.0))
+	if _nodWash == null:
+		return
 	# The foam is behind it, whichever way it goes, and grows with its speed.
 	var vc3Going: Vector3 = (trnNow.origin - trnWas.origin) * float(Engine.physics_ticks_per_second)
 	var fltShare: float = clampf(vc3Going.length() / objLine.fltSpeed, 0.0, 1.0)

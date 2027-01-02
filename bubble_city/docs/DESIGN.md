@@ -1984,3 +1984,16 @@ Godot 4.8 (map tool and renders under the ground). Differences from section 8:
 - At most one for every square kilometre or so of open water, going round and round slowly, at least 170 m from land and 110 m from bridges and the ferries' ways. The same city always has the same ones.
 - They are seen as far as the city and its water are built (2.2 km from the ground), some 1 to 5 at a time in Seattle, Lake and islands and Sea with lakes, and none in some bays. Solid once you are close, so a
   jetski can't go through them. Their foam is as wide and long as the hull (`BoatFleet.hull`), not the net arms or what is towed.
+
+### The neighbourhood in the sky as built (Jyve, 2027-01-02)
+
+Jyve: fixed in place, never on the ground, "always seen in the sky and you wonder how you can get to it as you see other ships coming and going, and even blimps docking with it". Sizes, looks and times are Claude's picks.
+
+- **One per city**, held up by seven balloons, with eight fans under its edge. It hangs 560 to 900 m from the skyport nearest the start, at least 62 m over the tallest roof around it: 236 to 431 m up in the 18 cities tried (the
+  6 maps, 3 seeds each), 130 m to 3.5 km from the start. It is off the runways and highways, and massive blimps keep away from it. The same city always has it in the same place.
+- **On it**: a round deck 92 m across with a square and a mast in the middle, a pizza place, a market, noodles, a bar, tools, a casino and two blocks of homes (fronts only), a balcony, a pier for the shuttle, one pad with a fuel
+  pump for you, three pads for visitors and two masts for blimps. Solid while you are within 900 m.
+- **Visitors**: everyday craft come in from 1.4 km off, stay 25 to 80 s and leave. Cargo blimps come to the two masts as they do to the docking spires, in and out at its own height; one is there from the start.
+- **The shuttle** works as the ferries do (`TransitLine`, `FerryBoat`): two craft, 39 s at each end, 62 to 74 s on the way, first steeply up and then level. For people on foot and bikes: the gate is too narrow for a car. How it looks
+  comes from the game (`SkyFleet.shuttle`).
+- **Falling off**, on foot or on a bike, is told to the game (`SkyTown.fell`) 40 m down.

@@ -24,6 +24,9 @@ const FLT_STRIP_LONG: float = 8800.0
 ## Beside the runway, where the masts are, a blimp comes in from the side away from it.
 const FLT_BESIDE: float = -125.0
 
+## Where there is a free mast at the neighbourhood in the sky, this share of those that could go to any go there.
+const FLT_HIGH_SHARE: float = 0.5
+
 # ---------------- asked
 var resSettings: BlimpSettings
 var objMap: SkyMap
@@ -70,8 +73,9 @@ func run() -> void:
 			continue
 		# The lower it can stay, the better it is seen.
 		var fltHigh: float = 0.0
-		for vc3P: Vector3 in objTry.pckAt:
-			fltHigh = maxf(fltHigh, vc3P.y)
+		if _objAim == null or not _objAim.bolHigh:
+			for vc3P: Vector3 in objTry.pckAt:
+				fltHigh = maxf(fltHigh, vc3P.y)
 		if fltHigh < fltBest:
 			fltBest = fltHigh
 			objFlight = objTry
@@ -84,8 +88,12 @@ func run() -> void:
 
 ## Stands at a free mast that has room.
 func _begin_docked() -> void:
-	for intTry: int in range(arrDocks.size()):
-		var objDock: DockingSpires.Dock = arrDocks[(intTry + intSeed) % arrDocks.size()]
+	var arrOrder: Array[DockingSpires.Dock] = []
+	for intI: int in range(arrDocks.size()):
+		arrOrder.append(arrDocks[(intI + intSeed) % arrDocks.size()])
+	if _objDice.randf() < FLT_HIGH_SHARE:
+		arrOrder = _high(arrOrder) + arrOrder
+	for objDock: DockingSpires.Dock in arrOrder:
 		var fltYaw: float = heading_at(objDock)
 		if is_nan(fltYaw):
 			continue
@@ -135,6 +143,10 @@ static func yaw_of(vc2Way: Vector2) -> float:
 	return atan2(-vc2Way.x, -vc2Way.y)
 
 
+static func _high(arrOf: Array[DockingSpires.Dock]) -> Array[DockingSpires.Dock]:
+	return arrOf.filter(func(objDock: DockingSpires.Dock) -> bool: return objDock.bolHigh)
+
+
 static func _docked(vc2Mast: Vector2, objDock: DockingSpires.Dock, fltYaw: float) -> Vector3:
 	var vc2At: Vector2 = vc2Mast - way(fltYaw) * (BlimpModels.FLT_NOSE + DockingSpires.FLT_COUPLING)
 	return Vector3(vc2At.x, objDock.fltY - FLT_LOW, vc2At.y)
@@ -147,6 +159,8 @@ func _spot_of(objDock: DockingSpires.Dock) -> Vector2:
 ## A way to face at a mast with room for all of it, and for it to come in; NAN if there is none.
 func heading_at(objDock: DockingSpires.Dock) -> float:
 	var intFirst: int = _objDice.randi() % INT_HEADINGS
+	if objDock.bolHigh:
+		return yaw_of(objDock.vc2Along)
 	if objDock.bolAirport:
 		for intI: int in range(2):
 			var fltAlong: float = yaw_of(objDock.vc2Along * (1.0 if (intFirst + intI) % 2 == 0 else -1.0))
@@ -207,6 +221,9 @@ func _try(intTry: int) -> AirFlight:
 	var arrFree: Array[DockingSpires.Dock] = arrDocks.filter(func(objDock: DockingSpires.Dock) -> bool:
 		return objDock != objFrom and _spot_of(objDock).distance_to(vc2From) > FLT_SHORT)
 	if not arrFree.is_empty() and intTry < INT_TRIES - 5 and _objDice.randf() < resSettings.fltDocks:
+		var arrHigh: Array[DockingSpires.Dock] = _high(arrFree)
+		if not arrHigh.is_empty() and _objDice.randf() < FLT_HIGH_SHARE:
+			arrFree = arrHigh
 		_objAim = arrFree[_objDice.randi() % arrFree.size()]
 		fltDockYaw = heading_at(_objAim)
 		if is_nan(fltDockYaw):
@@ -229,7 +246,8 @@ func _try(intTry: int) -> AirFlight:
 	for vc2P: Vector2 in pckWay:
 		if is_in_strip(arrSites, objMap.base_x() + vc2P.x, objMap.base_z() + vc2P.y, true):
 			return null
-	var pckHigh: PackedFloat32Array = _heights(pckWay, fltHave if objBefore != null else NAN)
+	var pckHigh: PackedFloat32Array = _heights(pckWay, fltHave if objBefore != null or (objFrom != null and objFrom.bolHigh) else NAN,
+		_objAim.fltY - FLT_LOW if _objAim != null and _objAim.bolHigh else NAN)
 	if pckHigh.is_empty():
 		return null
 	# Now fly it.
@@ -301,8 +319,9 @@ func _bow(vc2From: Vector2, vc2To: Vector2, vc2Tangent: Vector2) -> PackedVector
 	return pckOut
 
 
-## How high it has to be at each step, climbing and sinking gently. fltHave: how high it is at the first. Empty: over somewhere unknown.
-func _heights(pckWay: PackedVector2Array, fltHave: float) -> PackedFloat32Array:
+## How high it has to be at each step, climbing and sinking gently. fltHave: how high it is at the first, fltNeed: how high it has to be at the last
+## (NAN: as the roofs have it). Empty: over somewhere unknown.
+func _heights(pckWay: PackedVector2Array, fltHave: float, fltNeed: float) -> PackedFloat32Array:
 	var pckOut: PackedFloat32Array = PackedFloat32Array()
 	for vc2P: Vector2 in pckWay:
 		var fltTop: float = objMap.wide(vc2P)
@@ -317,6 +336,8 @@ func _heights(pckWay: PackedVector2Array, fltHave: float) -> PackedFloat32Array:
 				pckOut[intEnd] = maxf(pckOut[intEnd], fltTop + resSettings.fltCargoOver * 0.5)
 	if not is_nan(fltHave):
 		pckOut[0] = maxf(pckOut[0], fltHave)
+	if not is_nan(fltNeed):
+		pckOut[-1] = maxf(pckOut[-1], fltNeed)
 	for intI: int in range(1, pckOut.size()):
 		pckOut[intI] = maxf(pckOut[intI], pckOut[intI - 1] - FLT_SLOPE * FLT_STEP)
 	for intI: int in range(pckOut.size() - 2, -1, -1):
