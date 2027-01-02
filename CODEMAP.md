@@ -28,7 +28,7 @@ Jyve, 2027-01-01: the city, the vehicles and each game are projects of their own
 
 What the city needs from a game it asks for through something of its own, which does nothing until the game fills it in:
 
-- `TrafficFleet.objNow` (which vehicles drive and park), `SkyFleet.objNow` (which craft fly) and `BoatFleet.objNow` (which boats sail far out). With none, as here, the roads, the sky and the open water are empty. The ferries are the city's own.
+- `TrafficFleet.objNow` (which vehicles drive and park), `SkyFleet.objNow` (which craft fly) and `BoatFleet.objNow` (which boats sail far out). With none, as here, the roads, the sky and the open water are empty. The ferries are the city's own. The shuttle up to the neighbourhood in the sky looks as `SkyFleet.shuttle` says; without one there is no shuttle.
 - `StreetEvents` (news on the streets), `Rider` (whoever is out in the city) and `CityWorld` (the world): a game extends them.
 - `CityOptions` holds the options the city reads; a game extends it, and saves them. `StartUp` runs the script named in the project settings as `game/start_up`, if there is one; here that is `bubble_city/maps/city_start_options.gd`.
 - `CityMapsMenu` (Change map) asks about saved games through functions a game fills in (`_games_on`, `_note_on`).

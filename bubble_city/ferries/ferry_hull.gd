@@ -28,7 +28,7 @@ func ramp() -> ArrayMesh:
 	return FerryMesh.ramp(fltLanes, fltRamp)
 
 
-## The foam along it and behind it.
+## The foam along it and behind it; null for what flies.
 func wash() -> ArrayMesh:
 	return FerryMesh.wash()
 

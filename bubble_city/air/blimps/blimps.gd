@@ -46,6 +46,8 @@ var arrMassive: Array[MassivePlan.Massive] = []
 var objMap: SkyMap = null
 var arrDocks: Array[DockingSpires.Dock] = []
 var arrSites: Array[CityAirports.Site] = []
+## Masts that are not in any district: those of the neighbourhood in the sky (SkyTown puts them here).
+var arrMore: Array[DockingSpires.Dock] = []
 
 var _objDice: RandomNumberGenerator = RandomNumberGenerator.new()
 var _arrDesigns: Array[MultiMesh] = []
@@ -66,6 +68,8 @@ var _objPlan: BlimpPlan = null
 var _objPlanFor: Blimp = null
 var _bolDropPlan: bool = false
 var _bolFirst: bool = true
+## None has been put at arrMore's masts yet since you came here.
+var _bolMoreFirst: bool = false
 ## Plans for a new one that came to nothing, and no new try before this moment.
 var _intFailed: int = 0
 var _fltPlanWait: float = 0.0
@@ -197,6 +201,7 @@ func _watch_jumps() -> void:
 		_fltMidX = INF
 		_fltMapWait = 0.0
 		_bolFirst = true
+		_bolMoreFirst = not arrMore.is_empty()
 		_intFailed = 0
 		_objPlanFor = null
 		_bolDropPlan = _intPlanTask >= 0
@@ -245,6 +250,7 @@ func _take_map() -> void:
 		return # You have jumped meanwhile.
 	objMap = _objNewMap
 	arrDocks = _arrNewDocks
+	_add_more_docks()
 	arrSites = objLayout.objAirports.known(CityAirports.Kind.AIRPORT)
 	_objNewMap = null
 	for objBlimp: Blimp in arrBlimps:
@@ -253,6 +259,20 @@ func _take_map() -> void:
 			objBlimp.objNext = null
 		if not objBlimp.bolDocked and objMap.is_blocked(objBlimp.objFlight, nodAir.fltClock - objBlimp.fltStart):
 			objBlimp.bolLeaving = true
+
+
+## Masts that stand on something else than the city's districts (a neighbourhood in the sky). One has a blimp at it from the start.
+func add_docks(arrOf: Array[DockingSpires.Dock]) -> void:
+	arrMore.append_array(arrOf)
+	_bolMoreFirst = true
+	if objMap != null and _fltMidX != INF:
+		_add_more_docks()
+
+
+func _add_more_docks() -> void:
+	for objDock: DockingSpires.Dock in arrMore:
+		if not arrDocks.has(objDock) and Vector2(objDock.fltX - _fltMidX, objDock.fltZ - _fltMidZ).length() < reach() - 200.0:
+			arrDocks.append(objDock)
 
 
 # ---------------------------------------------------------------- cargo blimps
@@ -278,6 +298,10 @@ func _look_round() -> void:
 			objDue = objBlimp
 	if objDue != null:
 		_plan(objDue)
+	elif _bolMoreFirst and arrDocks.any(func(objDock: DockingSpires.Dock) -> bool: return arrMore.has(objDock)):
+		_bolMoreFirst = false
+		if not arrBlimps.any(func(objBlimp: Blimp) -> bool: return arrMore.has(objBlimp.objDock) or arrMore.has(objBlimp.objNextDock)):
+			_plan(null, true)
 	elif intHave < _wanted():
 		if _fltPlanWait < nodAir.fltClock:
 			_plan(null)
@@ -287,7 +311,8 @@ func _look_round() -> void:
 			objFurthest.bolLeaving = true
 
 
-func _plan(objBlimp: Blimp) -> void:
+## bolAtMore: one that stands at one of arrMore's masts already.
+func _plan(objBlimp: Blimp, bolAtMore: bool = false) -> void:
 	_objPlan = BlimpPlan.new()
 	_objPlan.resSettings = resSettings
 	_objPlan.objMap = objMap
@@ -300,15 +325,15 @@ func _plan(objBlimp: Blimp) -> void:
 			if objDock != null and (objOther != objBlimp or objDock == objOther.objDock):
 				dicTaken[objDock.key()] = true
 	for objDock: DockingSpires.Dock in arrDocks:
-		if not dicTaken.has(objDock.key()):
+		if not dicTaken.has(objDock.key()) and (not bolAtMore or arrMore.has(objDock)):
 			_objPlan.arrDocks.append(objDock)
 	for objGiant: AirGiant in nodAir.arrGiants:
 		if objBlimp == null or objGiant != objBlimp.objGiant:
 			_objPlan.arrGiants.append(objGiant.kept())
 	if objBlimp == null:
 		# Some are docked and some on their way when you get there.
-		_objPlan.bolUnderWay = _bolFirst
-		_objPlan.bolDocked = _bolFirst and _intFailed < 3 and _objDice.randf() < 0.45 and not _objPlan.arrDocks.is_empty()
+		_objPlan.bolUnderWay = _bolFirst or bolAtMore
+		_objPlan.bolDocked = bolAtMore or (_bolFirst and _intFailed < 3 and _objDice.randf() < 0.45 and not _objPlan.arrDocks.is_empty())
 	else:
 		_objPlan.fltNow = maxf(objBlimp.ends(), nodAir.fltClock + (0.5 if objBlimp.bolDocked else 0.0))
 		if objBlimp.bolDocked:

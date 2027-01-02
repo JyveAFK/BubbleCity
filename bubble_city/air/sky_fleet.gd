@@ -21,6 +21,11 @@ func bare(_intRole: FlyerRoles.Role, _intNumber: int, _bolLamps: bool = true) ->
 	return SkyCraft.new()
 
 
+## The shuttle that goes up to the neighbourhood in the sky (SkyTown), with its looks in this material: it flies, so it has no wash. Null: none goes.
+func shuttle(_matCraft: Material) -> FerryHull:
+	return null
+
+
 ## The shape of a blimp's gas bag from nose to tail: [metres along it, radius].
 func bag() -> Array:
 	return []

@@ -122,7 +122,7 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 
 ## bubble_city/ferries/ (the car ferry to an island with no bridge, and the island ferry that goes round several)
 
-- `transit_line.gd` (`TransitLine`): a timetable and nothing else: stops, the way between them (`Leg`), how many craft, how fast, how long they stay. `at(which, clock)` says where a craft is. Back and forth between two stops, or round and round past several; it knows no boats, so it can carry other craft. `ride_time`, `longest_wait`.
+- `transit_line.gd` (`TransitLine`): a timetable and nothing else: stops, the way between them (`Leg`), how many craft, how fast, how long they stay. `at(which, clock)` says where a craft is. Back and forth between two stops, or round and round past several; it knows no boats, so it can carry other craft; a way can have heights (`Leg.pckHigh`), as the sky shuttle's has. `ride_time`, `longest_wait`.
 - `city_ferries.gd` (`CityFerries`, `CityLayout.objFerries`): the city's ferry routes (`arrRoutes`: `objHub`, the car ferry; `objLap`, the island ferry), each a `Route` with its timetable and its `Landing`s (port, dock, small piers), found once per city on a worker thread (`make_ready`). Where a pier fits, and the way over the water clear of land and bridges (`path`). `apply` puts the piers in their districts, `keep_lanes` keeps other piers out of the boats' way (both from `make_cell`). Which land a spot is on, and the rides between two: `land_at`, `rides`, `cells_on`, `is_dry`, `Route.way`.
 - `city_ferry_lap.gd` (`CityFerryLap`): which islands the island ferry goes round, in which order, from which small pier on the mainland.
 - `ferry_boats.gd` (`FerryBoats`, `CityWorld.nodFerries`): the ferries running: a clock for each route, the boats, the boards with the next departure. What a game asks it: `boat_at`, `holds`, `landing_near`, `closes_in`, `route_of`, `way_left`.
@@ -150,7 +150,7 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 
 ## bubble_city/air/ (the craft in the air)
 
-- `sky_fleet.gd` (`SkyFleet`) and `sky_craft.gd` (`SkyCraft`): the craft there are to fly, and one of them (mesh, size, blades, lamps). Empty here, and then nothing flies; the game's is `PizzaSky`.
+- `sky_fleet.gd` (`SkyFleet`) and `sky_craft.gd` (`SkyCraft`): the craft there are to fly, and one of them (mesh, size, blades, lamps); `shuttle` is the one up to the neighbourhood in the sky. Empty here, and then nothing flies; the game's is `PizzaSky`.
 - `air_traffic.gd`: the hub: how many of each kind there are round you, which roof each starts from, giving out flights, waiting while you stand on a pad, jumps and origin shifts.
 - `air_settings.gd` (+ `air_settings.tres`): how far out, and the kinds (`air_kind.gd`): role, how many, speed, heights, trips, waits.
 - `air_plan.gd`: plans one flight on a worker: a way round the towers, rounded corners, heights, speeds, clear of the other flights; where police and security hover (`_pick_place`), a limo's escorts (`_escorts`). `air_flight.gd`: the finished flight, where a craft is at a moment. `air_craft.gd`: one craft's state.
@@ -162,13 +162,20 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 
 `bubble_city/air/blimps/` (cargo blimps, docking spires, flying cranes, massive blimps):
 
-- `blimps.gd`: the hub: the map and plans on workers, docking and undocking, the massive blimps and their hoists over a quay, drawing, solid bodies, origin shifts. `blimp.gd`: one cargo blimp's state.
+- `blimps.gd`: the hub: the map and plans on workers, docking and undocking, the massive blimps and their hoists over a quay, drawing, solid bodies, origin shifts, masts that stand on something else than the districts (`add_docks`). `blimp.gd`: one cargo blimp's state.
 - `blimp_deck.gd` (`BlimpDeck`): being on top of a massive blimp: carries you and what you ride or park along with it (`carry` on the walker, hoverbike and microlight), its door for deliveries (`doors`, `is_at_door`), its fuel pad (`pad_at`), falling off (`fell`).
 - `blimp_settings.gd` (+ `blimp_settings.tres`): the numbers: how many, speeds, how long docked, how large (`fltMassive`) and how rare a massive one is.
 - `blimp_plan.gd`: plans a cargo blimp's flight on a worker: mast to mast or drifting by, clear of buildings and of the strips airliners use (`is_in_strip`). `massive_plan.gd`: a massive blimp's way along the highways' curves, its height and the port it pauses over.
 - `docking_spires.gd`: the masts on a few corporate towers (called by `_roof` in `city_buildings.gd`) and beside each airport's runway (`at_airport`, called by `city_airport_mesh.gd`), kept in `CityCellData.arrDocks`.
 - `sky_cranes.gd`: the flying cranes: where they work (`CityCellData.pckStacks`), their round, the rope and the container. `sky_crane.gd`: one crane's state.
 - `blimp_models.gd`: the meshes: cargo blimp (the kit's own), skycrane, rope, spreader, container, trolley, massive blimp.
+
+### bubble_city/air/town/ (the neighbourhood that hangs in the sky under its balloons, and the shuttle up to it)
+
+- `sky_town.gd` (`SkyTown`, `CityWorld.nodTown`): the hub: waits for the place, puts it all there, what is solid, the boards with the next shuttle, falling off (`fell`; `cbFlies` says what doesn't fall). What a game asks it: `has_town`, `has_shuttle`, `is_aboard`, `boat_at`, `holds`, `stop_near`, `closes_in`, `stand_spot`, `pad_at`, `hose_at`.
+- `sky_town_place.gd` (`SkyTownPlace`, `CityLayout.objSkyTown`): where it hangs, how high, at which skyport its shuttle stands and the shuttle's timetable, always the same for a city (worked out on a worker).
+- `sky_town_model.gd` (`SkyTownModel`): its looks and solid shapes, and the shuttle's stand on the ground.
+- `sky_shuttle.gd` (`SkyShuttle`, extends `FerryBoat`): one shuttle: a ferry with heights and turning blades. `sky_visitors.gd` (`SkyVisitors`): the craft that come in from far off, stand on its pads and leave again.
 
 ### bubble_city/air/airports/ (planes and giant cargo ships)
 
@@ -242,6 +249,7 @@ Everything in `bubble_city/`. What it asks of a game, and the other parts: `CODE
 - Change the traffic: `bubble_city/traffic/traffic_settings.tres`: how many cars, how many out in the desert (`fltDesert`), how it thins out, and the "Bands" list (when, how many, how fast, how well they drive).
 - Change the ways out of the water: how often, `fltShoreWays` and `fltShoreWayEvery` in `city_settings.tres`, "Shore and bridges"; sizes, slopes and where they fit, `city_shore_ways.gd`; looks, `city_shore_ways_mesh.gd`.
 - Change the ferries: which islands, how far, sizes of the piers, the constants in `city_ferries.gd` (the island ferry's round: `city_ferry_lap.gd`); speed, `fltSpeed` in `transit_line.gd`; how long a boat stays, `FLT_STAY` and `FLT_STAY_SMALL` in `ferry_boats.gd`; ramp and horn times, `ferry_boat.gd`; looks, `ferry_hull.gd`, `small_ferry.gd` and `ferry_mesh.gd`.
+- Change the neighbourhood in the sky: how far from the skyport, how high and how fast the shuttle, the constants in `sky_town_place.gd`; what stands on it, `sky_town_model.gd`; how busy its pads are, `VC2_STAY` and `VC2_EMPTY` in `sky_visitors.gd`; how often a blimp picks its masts, `FLT_HIGH_SHARE` in `blimp_plan.gd`.
 - Change the boats far out: how many and how far from land, the constants in `boat_rounds.gd`; how far they are seen, `FLT_SEEN` in `sea_boats.gd`.
 - Change the beaches: `fltBeachChance`, `fltBeachWidth` and `fltBeachSea` in a region preset, "Beaches"; the shape of the sand, the constants in `city_beach.gd`; its colours and lamps, `city_beach_mesh.gd`.
 - Change the weather: `bubble_city/world/weather_settings.tres`. How the rain looks: the constants in `city_rain.gd`. Puddles and rings: `road.gdshader`. Mirrored streets: `CityNight.set_reflections`; how many signs glow: `ARR_LAMPS` in `city_sign_lights.gd`.

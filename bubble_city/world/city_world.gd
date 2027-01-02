@@ -72,6 +72,8 @@ var nodAir: AirTraffic
 var nodAirports: AirportTraffic
 ## Cargo blimps, massive ones, and flying cranes.
 var nodBlimps: Blimps
+## The neighbourhood in the sky, with its shuttle and its visitors.
+var nodTown: SkyTown
 ## The car ferry to an island, where this city has one.
 var nodFerries: FerryBoats
 ## The boats in the background.
@@ -278,6 +280,10 @@ func _make_sky() -> void:
 	nodBlimps.name = "Blimps"
 	add_child(nodBlimps)
 	nodBlimps.setup(resBlimps if resBlimps != null else BlimpSettings.load_shared(), nodAir, objLayout)
+	nodTown = SkyTown.new()
+	nodTown.name = "SkyTown"
+	add_child(nodTown)
+	nodTown.setup(objLayout, nodAir, nodBlimps)
 
 
 # ---------------------------------------------------------------- what a game adds
