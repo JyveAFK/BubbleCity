@@ -207,6 +207,13 @@ static func _fence(objOut: CityMeshBuilder, objCol: CityMeshBuilder, vc2P: Vecto
 		for vc3Out: Vector3 in [vc3Side, -vc3Side]:
 			var vc3Off: Vector3 = vc3Out * 0.07
 			objOut.quad_out(vc3A + vc3Off, vc3B + vc3Off, vc3B + vc3Off + Vector3.UP * 0.13, vc3A + vc3Off + Vector3.UP * 0.13, vc3Out, COL_RAIL)
+		# Its top, underside and ends.
+		var vc3Half: Vector3 = vc3Side * 0.07
+		var vc3Tall: Vector3 = Vector3.UP * 0.13
+		objOut.quad_out(vc3A + vc3Half + vc3Tall, vc3B + vc3Half + vc3Tall, vc3B - vc3Half + vc3Tall, vc3A - vc3Half + vc3Tall, Vector3.UP, COL_RAIL)
+		objOut.quad_out(vc3A + vc3Half, vc3B + vc3Half, vc3B - vc3Half, vc3A - vc3Half, Vector3.DOWN, COL_RAIL)
+		for vc3End: Vector3 in [vc3A, vc3B]:
+			objOut.quad_out(vc3End + vc3Half, vc3End - vc3Half, vc3End - vc3Half + vc3Tall, vc3End + vc3Half + vc3Tall, vc3End - (vc3A + vc3B) * 0.5, COL_RAIL)
 	for vc3Out: Vector3 in [vc3Side, -vc3Side]:
 		var vc3A: Vector3 = Vector3(vc2P.x, -0.1, vc2P.y) + vc3Out * 0.08
 		var vc3B: Vector3 = Vector3(vc2Q.x, -0.1, vc2Q.y) + vc3Out * 0.08
@@ -259,6 +266,10 @@ static func _maize(objFields: CityFields, objField: CityFields.Field, objOut: Ci
 			objOut.quad_out(vc3P + vc3S * 1.0, vc3Q + vc3S * 1.0, vc3Q + vc3S * 0.55 + Vector3.UP * fltHigh, vc3P + vc3S * 0.55 + Vector3.UP * fltHigh, vc3S, colRow)
 		var vc3W: Vector3 = Vector3(vc2S.x, 0.0, vc2S.y) * 0.55
 		var vc3Up: Vector3 = Vector3.UP * fltHigh
+		var vc3Foot: Vector3 = Vector3(vc2S.x, 0.0, vc2S.y)
+		var vc3Along: Vector3 = (vc3Q - vc3P).normalized()
+		objOut.quad_out(vc3P + vc3Foot, vc3P - vc3Foot, vc3P - vc3W + vc3Up, vc3P + vc3W + vc3Up, -vc3Along, colRow)
+		objOut.quad_out(vc3Q + vc3Foot, vc3Q - vc3Foot, vc3Q - vc3W + vc3Up, vc3Q + vc3W + vc3Up, vc3Along, colRow)
 		objOut.quad_out(vc3P + vc3W + vc3Up, vc3Q + vc3W + vc3Up, vc3Q - vc3W + vc3Up, vc3P - vc3W + vc3Up, Vector3.UP, colRow * Color(1.5, 1.4, 1.2, 1.0))
 
 

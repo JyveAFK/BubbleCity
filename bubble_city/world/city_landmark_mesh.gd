@@ -510,6 +510,11 @@ static func _market_hall(objSite: Site) -> void:
 		var fltX: float = fltSide * 17.5
 		CityPlaceholders.quad(objSite.objBig, objSite.xfSite, [Vector3(fltX, 4.8, -fltL * 0.5), Vector3(fltX, 4.8, fltL * 0.5),
 			Vector3(fltSide * fltR, fltWall + 0.4, fltL * 0.5), Vector3(fltSide * fltR, fltWall + 0.4, -fltL * 0.5)], Vector3(fltSide * 0.3, 1.0, 0.0), COL_WARM_GLASS)
+		# And at its ends, just inside the iron beam's.
+		for fltWay: float in [-1.0, 1.0]:
+			var fltEnd: float = fltWay * (fltL * 0.5 - 0.05)
+			CityPlaceholders.quad(objSite.objBig, objSite.xfSite, [Vector3(fltX, 4.5, fltEnd), Vector3(fltSide * fltR, 4.5, fltEnd),
+				Vector3(fltSide * fltR, fltWall + 0.4, fltEnd), Vector3(fltX, 4.8, fltEnd)], Vector3(0.0, 0.0, fltWay), COL_WARM_GLASS)
 		_box(objSite, true, Vector3(fltSide * fltR, fltWall, 0.0), Vector3(0.6, 0.8, fltL), COL_IRON)
 	_mass(objSite, _rect(objSite, 0.0, 0.0, fltR * 2.0, fltL), 4.6, fltWall, COL_IRON, CityBuildings.WindowStyle.NONE)
 	_vault(objSite, 0.0, 0.0, fltR, fltL, fltWall, false, 8, COL_WARM_GLASS, COL_IRON)
