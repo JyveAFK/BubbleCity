@@ -3,7 +3,7 @@ extends Node3D
 ## The city as a place to be in (M1): the endless city streamed round a free-fly camera, with a floating origin so it holds together however far
 ## out you fly, and its night, weather, sound, trains, street things, traffic and sky traffic. It knows no game and no vehicles: a game's world
 ## extends this one and adds its own in the functions under "what a game adds" (the pizza game's is PizzaWorld). By itself it is a city to
-## fly round: bubble_city/city_demo.tscn.
+## fly round: bubble_city/city_demo.tscn (CityVisit).
 ##
 ## As it enters the tree it copies the city settings and sets the master seed (and region
 ## preset, if one was picked) from the title screen. The Sun and WorldEnvironment are nodes in

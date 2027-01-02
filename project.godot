@@ -5,7 +5,7 @@ config_version=5
 
 config/name="BubbleCity"
 config/description="An endless procedural cyberpunk city, to fly round or to build a game on."
-run/main_scene="res://bubble_city/city_demo.tscn"
+run/main_scene="res://bubble_city/maps/city_start.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/image="res://neon_shared/LuvDGodot.png"
@@ -21,6 +21,10 @@ window/handheld/orientation=4
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/land_surveys/plugin.cfg", "res://addons/model_override/plugin.cfg")
+
+[game]
+
+start_up="res://bubble_city/maps/city_start_options.gd"
 
 [physics]
 

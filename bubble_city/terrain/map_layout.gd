@@ -1,6 +1,6 @@
 class_name MapLayout
 extends RefCounted
-## The values of a map made from scratch (NewMapMenu, kept by OwnMaps): what lies each way from the start and how far off, how
+## The values of a map made from scratch (CityNewMapMenu, kept by OwnMaps): what lies each way from the start and how far off, how
 ## big the city is, and its lakes; and how they go into a region preset. It starts from the Endless map, where
 ## the city goes on for ever each way.
 ##

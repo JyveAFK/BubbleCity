@@ -1488,6 +1488,17 @@ the people's own towers stands on the floors between them.
 - **With both settings at 0** the city is exactly as it was before (64 districts compared).
 - **Finding them**: "Bridged blocks" and "Gate tower" in "Find nearest", and both are named on the map.
 
+### The start screen (as built)
+
+Jyve, 2027-01-02: "bring back the ability to create/edit different maps into this", to "see/test stuff before other projects work with it". `bubble_city/maps/`.
+
+- **Play** opens one card: every map with its picture, and for the one picked the city number, time, weather, and highways, giant walls, subway and sewers on or off.
+  All of it is kept for the next launch. "Fly over ..." goes there; Esc comes back, also while it is still loading.
+- **New map**, **Edit terrain live**, **Edit layout** and **Delete map** work as described below, without saved games to mind.
+- **A map as a file**: each project keeps its own maps, so "Save to a file" writes one of yours to a `.citymap` file, with the city number you had, and "Open a map
+  file" adds it to the maps of the project you open it in, always as a new one. A file that holds anything but words and numbers is refused. Not in a browser.
+- **One copy for every game**: the cards are the city's. A game extends `CityMapsMenu` to add its saved games, and puts the cards on its own title.
+
 ### The terrain editor and maps of your own (as built)
 
 Jyve's go 2026-12-31, part one: "but all done in game with sliders and live view". `bubble_city/terrain/editor/`.
@@ -1510,7 +1521,7 @@ Jyve's go 2026-12-31, part one: "but all done in game with sliders and live view
   wall down to the lowest ground; the small corner shops are built higher where the ground behind them rises. The game's own maps are
   under the limit and are built as before.
 - **The compass** is the game's own (Jyve, 2026-12-31), left of the sliders. A map without mountains says how to get them.
-- **New map** (Jyve's go 2026-12-31: "add that option to create a new map type with values"; `NewMapMenu`, `MapLayout`), on Change map: a map
+- **New map** (Jyve's go 2026-12-31: "add that option to create a new map type with values"; `CityNewMapMenu`, `MapLayout`), on Change map: a map
   from scratch. It starts as Endless, a city all round. For north, south, east and west you pick city, sea, farmland, plains,
   desert or mountains and where that begins (sea from 1.5 km, the others from 2 km, so there is always a city round the start); then the
   city's size, lakes, and the mountains' height. The picture follows, with each direction named on it. It is saved as a map of your own with a
@@ -1518,7 +1529,7 @@ Jyve's go 2026-12-31, part one: "but all done in game with sliders and live view
 - **Mountains on such a map** begin where the ground starts to rise. They reach full height 10 m further out for every metre of
   height (`FLT_RISE`), as the highways could not climb anything steeper. Where they meet the sea they come down to the shore over 2 km
   (`CityRegion.FLT_SEA_SLOPE`) instead of ending in a cliff.
-- **Drawn land** (Jyve's go 2026-12-31: "is there a way to draw a curve", "add this and build"; `CityLandCurve`, `CityDrawnLand`, `LandLineEdit`):
+- **Drawn land** (Jyve's go 2026-12-31: "is there a way to draw a curve", "add this and build"; `CityLandCurve`, `CityDrawnLand`, `CityLandLine`):
   under "Made by" on New map, the land can be a line seen from the side: below 0 sea, 0 to 10 flat city, up to 30 hills, then mountains to 100.
   Past the line's ends the land carries on as it is there.
   - **Straight line** runs west to east. A second one, north to south, lifts or sinks the first: level, the land is the same all the way; dipped at one
