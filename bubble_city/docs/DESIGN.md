@@ -1667,7 +1667,8 @@ jammed roads ("News events"). Values in `bubble_city/traffic/traffic_settings.tr
   at 9 pm, about a third at 1 am, under a tenth from 4 am. Vehicles of all kinds are everywhere, whatever the district.
 - **Bands** (`TrafficBand`, a list to add to): street racers and cops 11 pm to 1 am, drunks 2 to 3 am, criminals 3 to 4 am.
   Each has its count, speed, control, twitch and vehicles. Every night each band moves up to 20 game minutes either way.
-  Racers overtake, on the wrong side if it is clear, and may run lights. A cop only turns up behind a racer and
+  Racers overtake, on the wrong side if it is clear for as long as that takes, staying out until they are past the whole
+  row, and may run lights. A cop only turns up behind a racer and
   follows its trail with lights flashing; cops never chase you. Drunks weave over the road and brake late. Criminals
   crawl, and jerk about.
 - **The roads** (`TrafficGraph`): the streets, avenues and bridges of the nine nearest districts and the highways through them,

@@ -126,6 +126,8 @@ var fltPushes: float = 0.0
 ## Which side it is overtaking on (0: it isn't), seconds left of it.
 var bolPassing: bool = false
 var fltPassing: float = 0.0
+## The one it set out to overtake: it stays out until it is past that one.
+var objPassed: TrafficCar = null
 ## Seconds it still stands with its hazard lights on after being hit.
 var fltHurt: float = 0.0
 ## Crushed (CityTraffic._wreck): it lies where it is, no longer solid, until fltHurt is over and it is towed away.
